@@ -540,6 +540,8 @@ class Tool(unittest.TestCase):
             r = run_tool(["to-dfu"], u.target, sysfs=fs.root, env={"CHIMERA_DFU_WAIT": "1"})
         self.assertEqual(r.returncode, 1)
         self.assertIn(b"marker clobbered", r.stderr)
+        self.assertIn(b"If the screen is blank", r.stderr)
+        self.assertIn(b"dfu-util -a0 -d 0x0483:0xdf11 -s 0x8020000:leave -D '<file.bin>'", r.stderr)
 
     def test_to_dfu_with_the_jumper_sends_nothing(self):
         with FakeSysfs({(0x0483, 0xDF11)}) as fs, FakeUnit({}) as u:
@@ -1341,7 +1343,7 @@ class Bank2(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 0, "", "")
 
         saved = tool.to_dfu, tool.wait_console, tool.subprocess.run
-        tool.to_dfu, tool.wait_console, tool.subprocess.run = (lambda t, e: 0), (lambda e, s: 0), run
+        tool.to_dfu, tool.wait_console, tool.subprocess.run = (lambda target, env, *rest: 0), (lambda e, s: 0), run
         try:
             tool.dfu_flash(None, {}, self.local("x.bin", b"fw"))
         finally:
@@ -1358,7 +1360,7 @@ class Bank2(unittest.TestCase):
                 return subprocess.CompletedProcess(cmd, 0, listing, "")
 
             saved = tool.to_dfu, tool.subprocess.run
-            tool.to_dfu, tool.subprocess.run = (lambda t, e: 0), run
+            tool.to_dfu, tool.subprocess.run = (lambda target, env, *rest: 0), run
             err = io.StringIO()
             try:
                 with contextlib.redirect_stderr(err):
@@ -1379,7 +1381,7 @@ class Bank2(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 74, "File downloaded successfully\n", "")
 
         saved = tool.to_dfu, tool.wait_console, tool.subprocess.run
-        tool.to_dfu, tool.wait_console, tool.subprocess.run = (lambda t, e: 0), (lambda e, s: 0), run
+        tool.to_dfu, tool.wait_console, tool.subprocess.run = (lambda target, env, *rest: 0), (lambda e, s: 0), run
         try:
             f = self.local("x.bin", b"fw")
             self.assertEqual(tool.dfu_flash(None, {}, f), 0)
@@ -1387,6 +1389,104 @@ class Bank2(unittest.TestCase):
             tool.to_dfu, tool.wait_console, tool.subprocess.run = saved
         self.assertEqual(argv[0], "dfu-util")
         self.assertEqual(argv[-2:], ["-s", "0x8020000:leave"])
+
+    def flash_with(self, results, env=None, shown="CHIMERA.BIN", clock=None, one_stream=False):
+        """dfu_flash against flashing dfu-util runs answering `results` in
+        turn: its exit code, the flashing calls and stderr (with stdout
+        too, in the order written, if `one_stream`). `clock` stands in for
+        time.monotonic."""
+        flashes = []
+
+        def run(cmd, **kw):
+            if cmd[:2] == ["dfu-util", "-l"]:
+                return subprocess.CompletedProcess(cmd, 0, DFU1, "")
+            flashes.append(cmd)
+            return results[min(len(flashes), len(results)) - 1]
+
+        saved = tool.to_dfu, tool.subprocess.run, tool.time.sleep, tool.time.monotonic
+        tool.to_dfu, tool.subprocess.run, tool.time.sleep = (lambda target, env, *rest: 0), run, (lambda secs: None)
+        if clock is not None:
+            tool.time.monotonic = clock
+        err = io.StringIO()
+        out = err if one_stream else io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+                rc = tool.dfu_flash(None, {} if env is None else env, self.local("x.bin", b"fw"), shown)
+        finally:
+            tool.to_dfu, tool.subprocess.run, tool.time.sleep, tool.time.monotonic = saved
+        return rc, flashes, err.getvalue()
+
+    BUSY = subprocess.CompletedProcess(
+        [], 74, "Opening DFU capable USB device...\nClaiming USB DFU Interface...\n", "dfu-util: Cannot claim interface - LIBUSB_ERROR_BUSY\n"
+    )
+    FLASHED = subprocess.CompletedProcess([], 74, "Claiming USB DFU Interface...\nFile downloaded successfully\n", "")
+
+    def test_a_claim_taken_for_a_moment_is_tried_again(self):
+        # fwupd's DFU plugin claims a new 0483:df11 as it probes it (#1153)
+        rc, flashes, err = self.flash_with([self.BUSY, self.BUSY, self.FLASHED])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(flashes), 3)
+
+    def test_a_claim_refused_on_a_merged_stream_is_tried_again(self):
+        merged = subprocess.CompletedProcess([], 74, self.BUSY.stdout + self.BUSY.stderr, "")
+        rc, flashes, err = self.flash_with([merged, self.FLASHED])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(flashes), 2)
+
+    def test_a_claim_never_freed_stops_with_the_recovery_line(self):
+        rc, flashes, err = self.flash_with([self.BUSY], env={"CHIMERA_DFU_WAIT": "0"})
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(flashes), 1)
+        self.assertIn("LIBUSB_ERROR_BUSY", err)
+        self.assertIn("dfu-util -a0 -d 0x0483:0xdf11 -s 0x8020000:leave -D CHIMERA.BIN", err)
+
+    def test_the_retries_stop_at_the_deadline(self):
+        ticks = iter([0.0, 3.0, 6.0, 9.0, 10.5])
+        rc, flashes, err = self.flash_with([self.BUSY], env={"CHIMERA_DFU_WAIT": "10"}, clock=lambda: next(ticks))
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(flashes), 4)
+        self.assertIn("LIBUSB_ERROR_BUSY for 10 s", err)
+
+    def test_a_claim_message_with_exit_0_is_not_tried_again(self):
+        odd = subprocess.CompletedProcess([], 0, "Cannot claim interface 1: busy\nFile downloaded successfully\n", "")
+        rc, flashes, err = self.flash_with([odd, self.FLASHED])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(flashes), 1)
+
+    def test_dfu_util_stdout_comes_before_its_stderr_and_the_failure_last(self):
+        broke = subprocess.CompletedProcess([], 74, "Claiming USB DFU Interface...\nErase\n", "dfu-util: Error during download\n")
+        rc, flashes, both = self.flash_with([broke], one_stream=True)
+        self.assertEqual(rc, 1)
+        self.assertLess(both.index("Erase"), both.index("dfu-util: Error during download"))
+        self.assertLess(both.index("dfu-util: Error during download"), both.index("update: dfu-util failed"))
+
+    def test_the_recovery_line_quotes_the_path(self):
+        rc, flashes, err = self.flash_with([self.BUSY], env={"CHIMERA_DFU_WAIT": "0"}, shown="my unit/CHIMERA.BIN")
+        self.assertIn("-D 'my unit/CHIMERA.BIN'", err)
+
+    def test_no_dfu_device_listed_says_loader_only_if_the_screen_is_blank(self):
+        def run(cmd, **kw):
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        saved = tool.to_dfu, tool.subprocess.run
+        tool.to_dfu, tool.subprocess.run = (lambda target, env, *rest: 0), run
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err):
+                rc = tool.dfu_flash(None, {}, self.local("x.bin", b"fw"), "CHIMERA.BIN")
+        finally:
+            tool.to_dfu, tool.subprocess.run = saved
+        self.assertEqual(rc, 1)
+        self.assertIn("If the screen is blank", err.getvalue())
+        self.assertNotIn("The unit is waiting", err.getvalue())
+
+    def test_a_failure_after_the_claim_is_never_run_again(self):
+        broke = subprocess.CompletedProcess([], 74, "Claiming USB DFU Interface...\nErase\n", "dfu-util: Error during download\n")
+        rc, flashes, err = self.flash_with([broke, self.FLASHED])
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(flashes), 1)
+        self.assertIn("Error during download", err)
+        self.assertIn("dfu-util -a0 -d 0x0483:0xdf11 -s 0x8020000:leave -D CHIMERA.BIN", err)
 
     def test_the_public_tool_names_nothing_private(self):
         leak = re.compile(r"/home/|/Users/|https?://|ADR|docs/|chimera-(core|board|engine|desktop|stm32)|\.rs\b|joegiralt")
@@ -1445,7 +1545,7 @@ class Update(unittest.TestCase):
             return 0
 
         tool.send = record_send
-        tool.to_dfu = lambda t, e: self.events.append("to-dfu") or 0
+        tool.to_dfu = lambda target, env, *rest: self.events.append("to-dfu") or 0
         tool.subprocess.run = run
         tool.wait_console = wait
         # The wait's clock is fake: no test sleeps through it. A fixture

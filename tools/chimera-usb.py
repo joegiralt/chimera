@@ -70,7 +70,8 @@ add yourself to the dialout group (then log out and in again), or run the
 CHIMERA_SHOTS picks another. Where there is no /sys (macOS, Windows),
 to-dfu, wait-console and update find the unit with pyserial (pip install
 pyserial) and dfu-util -l. CHIMERA_SYSFS and CHIMERA_DFU_WAIT (s,
-default 10) are for to-dfu and wait-console; CHIMERA_POLL_S (s, default
+default 10) are for to-dfu, wait-console and update's wait for the
+DFU device to be free to claim; CHIMERA_POLL_S (s, default
 10) is card-wait's.
 """
 
@@ -86,6 +87,7 @@ import os
 import pathlib
 import re
 import select
+import shlex
 import socket
 import struct
 import subprocess
@@ -786,7 +788,7 @@ def open_conn(t: Target) -> Conn:
         sys.exit(fail("no console at %s: %s. Is the unit on, running Chimera, and connected by USB? CHIMERA_USB=<port> picks another port." % (describe(t), e.strerror or e)))
 
 
-def to_dfu(t: Target, env) -> int:
+def to_dfu(t: Target, env, shown: str = "<file.bin>") -> int:
     ids = usb_devices(env)
     if ROM_DFU_ID in ids:
         return 0
@@ -814,7 +816,7 @@ def to_dfu(t: Target, env) -> int:
         if ROM_DFU_ID in usb_devices(env):
             return 0
         time.sleep(0.1)
-    return fail("no DFU device after dfu: marker clobbered? re-plug and try again")
+    return fail("no DFU device after dfu: marker clobbered? re-plug and try again" + in_dfu(shown, seen=False))
 
 
 def wait_console(env, secs) -> int:
@@ -994,23 +996,63 @@ def read_files(bin_path: str, bk2_path: str) -> Package:
     return check_pair(pathlib.Path(bin_path).name[:-4], bin_data, bk2)
 
 
-def dfu_flash(t: Target, env, local: str) -> int:
-    """`local` into the firmware area by DFU; the unit then resets."""
-    rc = to_dfu(t, env)
+def claim_refused(run: subprocess.CompletedProcess) -> bool:
+    """dfu-util stopped at the claim, before it touched the flash (its
+    error read from either stream: a wrapper may merge them)."""
+    return run.returncode != 0 and "Cannot claim interface" in run.stdout + run.stderr
+
+
+def in_dfu(shown: str, seen: bool = True) -> str:
+    """How to finish by hand from the ROM loader: `seen` when a DFU device
+    is on the bus, else only if the screen says so."""
+    lead = "The unit is waiting in its USB loader (blank screen)." if seen else "If the screen is blank, the unit is waiting in its USB loader."
+    return (
+        "\n%s Flash the .bin by hand:\n"
+        "    dfu-util -a0 -d 0x0483:0xdf11 -s 0x8020000:leave -D %s\n"
+        "then it restarts (a .bk2 staged on the card installs as it boots)." % (lead, shlex.quote(shown))
+    )
+
+
+def flash_until_claimed(local: str, wait: float) -> subprocess.CompletedProcess:
+    """dfu-util's write of `local`, run again while its claim is refused,
+    for up to `wait` s. A new 0483:df11 is claimed for a moment by whatever
+    probes it (fwupd's DFU plugin does, as the ROM loader comes up), and
+    dfu-util then stops at "Claiming USB DFU Interface" with
+    LIBUSB_ERROR_BUSY. That run touched nothing; a run past the claim is
+    never repeated. Raises OSError without dfu-util."""
+    deadline = time.monotonic() + wait
+    while True:
+        # no timeout: killing dfu-util mid-write strands the unit
+        run = subprocess.run(["dfu-util", "-a0", "-d", "0483:df11", "-D", local, "-s", FLASH_AT], capture_output=True, text=True)
+        if not claim_refused(run) or time.monotonic() >= deadline:
+            return run
+        time.sleep(0.25)
+
+
+def dfu_flash(t: Target, env, local: str, shown: str = "<file.bin>") -> int:
+    """`local` into the firmware area by DFU; the unit then resets.
+    `shown` names the .bin in the line that finishes by hand."""
+    rc = to_dfu(t, env, shown)
     if rc:
         return rc
     devs = dfu_listing()
     if len(devs) != 1:
-        return fail("update: want exactly one DFU device, dfu-util -l shows %d%s" % (len(devs), "".join("\n  " + d for d in devs)))
-    try:  # no timeout: killing dfu-util mid-write strands the unit
-        r = subprocess.run(["dfu-util", "-a0", "-d", "0483:df11", "-D", local, "-s", FLASH_AT], capture_output=True, text=True)
-    except OSError as e:
-        return fail("update: dfu-util: %s" % (e.strerror or e))
-    sys.stdout.write(r.stdout)
-    sys.stderr.write(r.stderr)
+        listed = "".join("\n  " + dev for dev in devs)
+        return fail("update: want exactly one DFU device, dfu-util -l shows %d%s%s" % (len(devs), listed, in_dfu(shown, seen=bool(devs))))
+    wait = float(env.get("CHIMERA_DFU_WAIT", "10"))
+    try:
+        run = flash_until_claimed(local, wait)
+    except OSError as err:
+        return fail("update: dfu-util: %s%s" % (err.strerror or err, in_dfu(shown)))
+    sys.stdout.write(run.stdout)
+    sys.stdout.flush()  # before stderr, so a pipe keeps dfu-util's order and the failure stays last
+    sys.stderr.write(run.stderr)
     # `:leave` resets the unit under dfu-util, which then exits 74.
-    if r.returncode not in (0, 74) or (r.returncode == 74 and "File downloaded successfully" not in r.stdout):
-        return fail("update: dfu-util failed (%d)" % r.returncode)
+    if run.returncode not in (0, 74) or (run.returncode == 74 and "File downloaded successfully" not in run.stdout):
+        why = ((run.stderr.strip() or run.stdout.strip()).splitlines() or [""])[-1]
+        if claim_refused(run):
+            why += " for %g s: another program holds the DFU device (fwupd? close other USB tools)" % wait
+        return fail("update: dfu-util failed (%d): %s%s" % (run.returncode, why, in_dfu(shown)))
     return 0
 
 
@@ -1286,7 +1328,7 @@ def updated(t: Target, pkg: Package, got: Optional[Back] = None) -> int:
     return fail("update: flashed, but status says %r, not %r (a staged .bk2 stays on the card for the next boot)" % (got, want))
 
 
-def update(t: Target, env, pkg: Package) -> int:
+def update(t: Target, env, pkg: Package, shown: str = "<file.bin>") -> int:
     """One update: the .bk2 staged under the running firmware, the .bin by
     DFU, the first boot's install waited for, then `status` checked. Older
     firmware takes the .bk2 after the flash instead."""
@@ -1298,7 +1340,7 @@ def update(t: Target, env, pkg: Package) -> int:
         b.write_bytes(pkg.bin)
         k.write_bytes(pkg.bk2)
         serial = unit_serial(t, env)  # the unit before the flash, to know it after
-        rc = dfu_flash(t, env, str(b))
+        rc = dfu_flash(t, env, str(b), shown)
         if rc:
             return rc
         try:
@@ -1368,7 +1410,7 @@ def main(argv, env) -> int:
             pkg = read_files(argv[1], argv[2])
         except BadPackage as e:
             return fail("update: %s" % e)
-        return update(t, env, pkg)
+        return update(t, env, pkg, argv[1])
     if argv[0] == "card-wait":
         return card_wait(t, env, argv[1:]) if len(argv) > 1 else fail("card-wait takes <bench> [N|kind]")
     if argv[0] == "tuning":
