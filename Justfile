@@ -615,6 +615,7 @@ check $CHIMERA_STAMP_CLEAN="1":
 # export's scan among them), against a fake unit.
 check-tools $CHIMERA_STAMP_CLEAN="1":
     python3 -m unittest discover -s tools -p 'test_*.py'
+    just file-size
 
 # The host tests: every crate's, each feature set's, the doors', the
 # dosfstools cross-checks, the desktop and the fuzz crates compiled.
@@ -800,8 +801,9 @@ test-firmware-features:
 test-fat-tools:
     cargo test -p chimera-fat --features chimera-hal/testkit --test dosfstools_test --test console_put_test --test stock_files_test -- --ignored
 
-# Clippy on every target and feature set `check` builds, test targets included
-clippy: clippy-main clippy-bench
+# Clippy on every target and feature set `check` builds, test targets included,
+# and the single-letter names' ratchet
+clippy: clippy-main clippy-bench idents
 
 # Clippy on the host crates and the shipping firmware sets
 clippy-main:
@@ -830,6 +832,38 @@ clippy-bench:
     # usb-console alone: `stats` answers from no reader
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features usb-console -- -D warnings
     cargo clippy -p chimera-bootloader --target thumbv7em-none-eabihf -- -D warnings
+
+# No single-letter names (ADR 0342): clippy's `min_ident_chars` (`i` and `j`
+# allowed in clippy.toml) over the host crates, bank 2's proxies, the ORBIT
+# firmware, every bench area and the jump stub, in a target dir of its own so
+# the lint's flag never re-checks `clippy`'s; tools/idents.py drops one-line
+# closures' parameters and holds each file to tools/idents-baseline.txt, a
+# ratchet that only goes down (`IDENTS_LOWER=1 just idents` lowers it).
+idents:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export CARGO_TARGET_DIR={{target_dir}}/idents
+    # Each run's records to a file of its own, parsed only once every run
+    # has passed: IDENTS_LOWER never rewrites the baseline from part of them.
+    mkdir -p "$CARGO_TARGET_DIR"; out=$(mktemp -d "$CARGO_TARGET_DIR/json.XXXXXX"); trap 'rm -rf "$out"' EXIT
+    lint=(-q --message-format=json-diagnostic-short)
+    flag=(-- -W clippy::min_ident_chars)
+    # The lint's records only (the host crates' whole JSON is ~800 MB); a
+    # failed cargo still fails the pipe.
+    keep() { grep -F '"clippy::min_ident_chars"' || [ $? -eq 1 ]; }
+    cargo clippy "${lint[@]}" -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits -p chimera-screen --features chimera-hal/testkit --all-targets "${flag[@]}" | keep > "$out/host.json"
+    cargo clippy "${lint[@]}" -p chimera-core --features bank2,test-support --all-targets "${flag[@]}" | keep > "$out/core-bank2.json"
+    cargo clippy "${lint[@]}" -p chimera-engine --features bank2,test-support --all-targets "${flag[@]}" | keep > "$out/engine-bank2.json"
+    cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit "${flag[@]}" | keep > "$out/orbit.json"
+    cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features {{bench_all}},master-tape "${flag[@]}" | keep > "$out/bench.json"
+    cargo clippy "${lint[@]}" -p chimera-bootloader --target thumbv7em-none-eabihf "${flag[@]}" | keep > "$out/bootloader.json"
+    python3 -I tools/idents.py "$out"/*.json
+
+# File size limits (ADR 0342): .rs files over 1,000 lines warned, over 2,000
+# failed unless on tools/file-size-allowlist.txt, a ratchet that only goes
+# down (`FILE_SIZE_LOWER=1 just file-size` lowers it).
+file-size:
+    python3 -I tools/file_size.py
 
 # Render every screen (the golden cases and the atlas) with the real renderer
 # and write docs/screens/<case>.png at 2x (nearest neighbour), replacing the

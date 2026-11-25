@@ -4,3 +4,9 @@ disallowed-methods = [
     { path = "f32::clamp", reason = "links float formatting; use chimera_core::dsp::clampf" },
     { path = "f64::clamp", reason = "links float formatting; use chimera_core::dsp::clampf" },
 ]
+
+# Single-letter names (ADR 0342), under `just idents`' `clippy::min_ident_chars`
+# (replacing clippy's default i, j, x, y, z, w, n): `x` and `y` only, and only
+# for screen coordinates and DSP samples, a scope clippy can't see, so review
+# holds it. Indices get names (`idx`, `voice_idx`, `row`).
+allowed-idents-below-min-chars = ["x", "y"]
