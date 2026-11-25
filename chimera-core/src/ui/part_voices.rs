@@ -31,6 +31,9 @@ pub(crate) enum Ask<'a> {
     Why(Refusal, &'a mut Option<Line>),
     /// RESERVE's focus band: the reserves booked.
     Note(&'a Parts, &'a mut Option<Line>),
+    /// MAX VOICES' focus band on a TAPE Part with a source and a cap over 8:
+    /// streamed notes stay at eight, the rings' (ADR 0341).
+    Streams(&'a Parts, PartId, &'a mut Option<Line>),
 }
 
 /// What is judged against the rule.
@@ -94,10 +97,12 @@ static RESERVE_BYTES: [u8; 8] = *b"RESERVE ";
 static MAX_BYTES: [u8; 11] = *b" \xc2\xb7 VOICES ";
 static RESERVES_BYTES: [u8; 9] = *b"RESERVES ";
 static POOL_BYTES: [u8; 15] = *b" \xc2\xb7 POOL HOLDS ";
+static STREAMS_BYTES: [u8; 20] = *b"STREAMED NOTES MAX 8";
 static RESERVE_W: &str = text(&RESERVE_BYTES);
 static MAX_W: &str = text(&MAX_BYTES);
 static RESERVES_W: &str = text(&RESERVES_BYTES);
 static POOL_W: &str = text(&POOL_BYTES);
+static STREAMS_W: &str = text(&STREAMS_BYTES);
 
 const fn text(b: &'static [u8]) -> &'static str {
     match core::str::from_utf8(b) {
@@ -111,6 +116,22 @@ pub(crate) fn ask_in(a: Ask<'_>) {
     match a {
         Ask::Judge(j) => judge(j),
         Ask::Why(r, out) => *out = Some(why(r)),
+        Ask::Streams(parts, at, out) => {
+            let part = &parts[at.index()];
+            // Over 8 asked (AUTO is the whole pool) of a TAPE Part with a
+            // source: its streams can't pass the rings'. The UI can't see
+            // whether the source streams, so a RAM source shows it too.
+            let over = match part.mix.voices().max {
+                crate::voice_limit::MaxVoices::Auto => true,
+                m => usize::from(m.code()) > crate::hw::STREAM_VOICES,
+            };
+            if over
+                && part.sound.params.engine() == crate::params::EngineType::Tape
+                && part.sound.source.is_some()
+            {
+                *out = Some(Line::new(STREAMS_W));
+            }
+        }
         Ask::Note(parts, out) => {
             *out = Some(note(&Shares::from_parts(
                 &parts.each_ref().map(|p| p.mix.voices()),

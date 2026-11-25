@@ -18,7 +18,7 @@ use super::ring::{CardSide, Claim, Rings, SLOTS};
 use super::slot::SlotState;
 use super::stats::StreamStats;
 use super::units::{AudioBlocks, Generation};
-use crate::hw::MAX_VOICES;
+use crate::hw::STREAM_VOICES;
 
 pub enum ServeStep<'r> {
     /// Read `claimed`'s chunk (`row.read()`); the row stays held until
@@ -100,7 +100,7 @@ pub fn readable<'a>(
 /// the UI reads it.
 pub struct Parked {
     /// The want parked at each voice's slot (`Parked::mark`); 0 none.
-    slots: [[AtomicU32; SLOTS]; MAX_VOICES],
+    slots: [[AtomicU32; SLOTS]; STREAM_VOICES],
     epoch: AtomicU32,
 }
 
@@ -116,7 +116,7 @@ impl Default for Parked {
 impl Parked {
     pub const fn new() -> Parked {
         Parked {
-            slots: [const { [const { AtomicU32::new(0) }; SLOTS] }; MAX_VOICES],
+            slots: [const { [const { AtomicU32::new(0) }; SLOTS] }; STREAM_VOICES],
             epoch: AtomicU32::new(0),
         }
     }
@@ -151,7 +151,7 @@ impl Parked {
                 .flatten()
                 .for_each(|s| s.store(0, Ordering::Relaxed));
         }
-        let mut unread = [[0; SLOTS]; MAX_VOICES];
+        let mut unread = [[0; SLOTS]; STREAM_VOICES];
         for w in servable(rings, reg) {
             let SlotState::Wanted {
                 chunk, generation, ..
@@ -197,7 +197,7 @@ pub fn serve_step<'r>(
     let rot = &*rot;
     let rings = card.rings();
     parked.renew(rings, reg, rot, stats);
-    let mut passed = [[false; SLOTS]; MAX_VOICES];
+    let mut passed = [[false; SLOTS]; STREAM_VOICES];
     loop {
         let open =
             readable(rings, reg, parked).filter(|w| !passed[w.voice.index()][w.slot.index()]);

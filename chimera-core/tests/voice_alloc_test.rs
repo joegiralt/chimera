@@ -4,15 +4,21 @@
 //! Digitone-style voice allocation (instrument-core spec § Voice allocation).
 
 use chimera_core::MidiNote;
-use chimera_core::hw::{AUDIO_BUDGET_PERCENT, CPU_HZ_REV_V, Cost, MAX_VOICES, SampleBudget};
+use chimera_core::hw::{
+    AUDIO_BUDGET_PERCENT, BASE_VOICES, CPU_HZ_REV_V, Cost, MAX_VOICES, SampleBudget,
+};
 use chimera_core::part::PartMode::{self, Mono, Poly};
 use chimera_core::project::PartId;
-use chimera_core::voice_alloc::{Alloc, Allocator};
+use chimera_core::voice_alloc::{Alloc, Allocator, Place};
 
 /// The 7,000 cycles a sample these scenarios' bills were written against,
 /// whatever share of the chip audio gets.
 const BUDGET: SampleBudget =
     SampleBudget::for_cpu((7_000 * 4_800_000 / AUDIO_BUDGET_PERCENT as u64) as u32);
+/// Room for the whole pool of `NOTE_COST` voices (12 x 610 = 7,320), for the
+/// scenarios about the pool, not the budget.
+const POOL_BUDGET: SampleBudget =
+    SampleBudget::for_cpu((8_000 * 4_800_000 / AUDIO_BUDGET_PERCENT as u64) as u32);
 const NOTE_COST: Cost = Cost(610);
 const NONE: Cost = Cost::ZERO;
 
@@ -39,23 +45,162 @@ fn voice(r: Alloc) -> usize {
 
 #[test]
 fn poly_takes_free_voices_round_robin() {
-    let mut a = Allocator::new(BUDGET);
+    let mut a = Allocator::new(POOL_BUDGET);
     let got: Vec<usize> = (0..3).map(|i| voice(on(&mut a, 0, Poly, 60 + i))).collect();
     assert_eq!(got, [0, 1, 2]);
     a.release(VoiceIdx::ALL[0]);
     a.release_finished(VoiceIdx::ALL[0]);
-    // The next notes continue after the last voice used, wrapping, instead
-    // of reusing the just-freed voice 0.
+    // The next notes continue after the last voice used, wrapping round the
+    // first eight, instead of reusing the just-freed voice 0, and only
+    // then (none of the eight free) take the voices past them (ADR 0341).
     let got: Vec<usize> = (0..MAX_VOICES as u8 - 2)
         .map(|i| voice(on(&mut a, 0, Poly, 70 + i)))
         .collect();
-    let want: Vec<usize> = (3..MAX_VOICES).chain([0]).collect();
+    let want: Vec<usize> = (3..BASE_VOICES)
+        .chain([0])
+        .chain(BASE_VOICES..MAX_VOICES)
+        .collect();
     assert_eq!(got, want);
+}
+
+/// A passage the old pool of eight held plays on the same voices: the ones
+/// past the eighth are only for what the first eight cannot hold.
+#[test]
+fn the_first_eight_voices_are_taken_before_the_rest() {
+    let mut a = Allocator::new(POOL_BUDGET);
+    let mut busy: Vec<(usize, u8)> = Vec::new();
+    let mut next_note = 0u8;
+    // A seeded walk of at most eight notes sounding at once: every voice
+    // picked is one of the first eight, round-robin as the old pool was.
+    let mut rr = 0usize;
+    let mut x = 0x9E37_79B9_7F4A_7C15u64;
+    for step in 0..2_000u32 {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        if busy.len() == BASE_VOICES || (busy.len() > 2 && x.is_multiple_of(3)) {
+            let at = (x >> 8) as usize % busy.len();
+            let (v, _) = busy.swap_remove(at);
+            a.release(VoiceIdx::ALL[v]);
+            a.release_finished(VoiceIdx::ALL[v]);
+            continue;
+        }
+        // A key none sounds: a re-strike takes its own voice (rule 2).
+        let note = loop {
+            next_note = (next_note + 1) % 80;
+            if !busy.iter().any(|b| b.1 == 30 + next_note) {
+                break 30 + next_note;
+            }
+        };
+        let v = voice(on(&mut a, 0, Poly, note));
+        let want = (0..BASE_VOICES)
+            .map(|i| (rr + i) % BASE_VOICES)
+            .find(|w| !busy.iter().any(|b| b.0 == *w))
+            .unwrap();
+        assert_eq!(v, want, "step {step}");
+        rr = (v + 1) % BASE_VOICES;
+        busy.push((v, note));
+    }
+}
+
+/// A streamed note's pick is held to the voices that have rings (ADR
+/// 0341): with the first eight busy it steals the oldest of them rather
+/// than take a free voice past them, which an unrestricted pick takes.
+#[test]
+fn a_pick_within_the_streaming_voices_never_leaves_them() {
+    use chimera_core::hw::STREAM_VOICES;
+    let mut a = Allocator::new(POOL_BUDGET);
+    for i in 0..STREAM_VOICES as u8 {
+        on(&mut a, 0, Poly, 40 + i);
+    }
+    let pick = |a: &Allocator, within: VoiceSet| {
+        a.pick_where(
+            PartId::ALL[1],
+            Poly,
+            n(90),
+            (NOTE_COST, NONE),
+            &|_| true,
+            Place {
+                within,
+                ..Place::ANY
+            },
+        )
+        .map(VoiceIdx::index)
+    };
+    assert_eq!(pick(&a, VoiceSet::ALL), Some(STREAM_VOICES), "a free one");
+    assert_eq!(pick(&a, VoiceSet::STREAMING), Some(0), "the oldest");
+    // However the pool fills, a streaming pick stays among the first eight.
+    for i in 0..4u8 {
+        on(&mut a, 0, Poly, 60 + i);
+        let v = pick(&a, VoiceSet::STREAMING).unwrap();
+        assert!(v < STREAM_VOICES, "voice {v}");
+    }
+}
+
+/// While a source streams a plain note takes the voices past the first
+/// eight first (`Place::high_first`), keeping 0 to 7 free for streams, and
+/// only then the first eight; the free voices 8 to 11 are used before a
+/// steal either way.
+#[test]
+fn a_plain_note_beside_a_stream_takes_the_high_voices_first() {
+    let mut a = Allocator::new(POOL_BUDGET);
+    let high = Place {
+        high_first: true,
+        ..Place::ANY
+    };
+    let mut got = Vec::new();
+    for i in 0..MAX_VOICES as u8 {
+        let v = a
+            .pick_where(
+                PartId::ALL[0],
+                Poly,
+                n(40 + i),
+                (NOTE_COST, NONE),
+                &|_| true,
+                high,
+            )
+            .unwrap();
+        a.book(v, PartId::ALL[0], Poly, n(40 + i), NOTE_COST);
+        got.push(v.index());
+    }
+    assert_eq!(got, [8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7]);
+}
+
+/// A DRUM hit beside a stream takes 8 to 11 first too (`pick_hit_at`).
+#[test]
+fn a_hit_beside_a_stream_takes_the_high_voices_first() {
+    let a = Allocator::new(POOL_BUDGET);
+    let hit = |high| {
+        a.pick_hit_at(
+            PartId::ALL[0],
+            Poly,
+            n(0),
+            (NOTE_COST, NONE),
+            (Steal::Any, high),
+        )
+        .map(VoiceIdx::index)
+    };
+    assert_eq!(hit(false), Some(0));
+    assert_eq!(hit(true), Some(8));
+}
+
+/// All twelve voices play and then the oldest is stolen, round the whole
+/// pool.
+#[test]
+fn twelve_voices_play_and_the_thirteenth_steals_the_oldest() {
+    let mut a = Allocator::new(POOL_BUDGET);
+    let got: Vec<usize> = (0..MAX_VOICES as u8)
+        .map(|i| voice(on(&mut a, 0, Poly, 40 + i)))
+        .collect();
+    assert_eq!(got, (0..MAX_VOICES).collect::<Vec<_>>());
+    assert_eq!(a.slots().iter().filter(|s| !s.is_free()).count(), 12);
+    assert_eq!(voice(on(&mut a, 1, Poly, 90)), 0, "the oldest");
+    assert_eq!(voice(on(&mut a, 1, Poly, 91)), 1, "then the next");
 }
 
 #[test]
 fn full_pool_steals_the_oldest_voice_across_parts() {
-    let mut a = Allocator::new(BUDGET);
+    let mut a = Allocator::new(POOL_BUDGET);
     for i in 0..MAX_VOICES as u8 {
         on(&mut a, i % 2, Poly, 60 + i); // parts 0 and 1 interleaved
     }
@@ -345,7 +490,7 @@ fn recost_sheds_a_tail_before_a_held_note() {
 /// fade ends. A note-on takes it only when no voice is free.
 #[test]
 fn a_dying_voice_keeps_its_slot_until_freed() {
-    let mut a = Allocator::new(BUDGET);
+    let mut a = Allocator::new(POOL_BUDGET);
     let fx = Cost(600);
     for i in 0..MAX_VOICES as u8 {
         on(&mut a, 0, Poly, 60 + i);
@@ -437,7 +582,7 @@ fn poly_to_mono_switch_releases_the_held_chord() {
 /// drone survives newer tails.
 #[test]
 fn full_pool_steals_a_tail_before_a_held_drone() {
-    let mut a = Allocator::new(BUDGET);
+    let mut a = Allocator::new(POOL_BUDGET);
     let drone = voice(on(&mut a, 0, Poly, 36)); // oldest, held
     let tails: Vec<usize> = (1..MAX_VOICES as u8)
         .map(|i| voice(on(&mut a, 1, Poly, 60 + i)))
@@ -491,10 +636,10 @@ fn allocator_honours_the_budget_it_was_given() {
 /// fade: the one shed first.
 #[test]
 fn a_note_on_takes_the_dying_voice_shed_first() {
-    let mut a = Allocator::new(BUDGET);
+    let mut a = Allocator::new(POOL_BUDGET);
     let fx = Cost(600);
     // A cost at which `live` voices are just over the budget and one fewer fit.
-    let room = BUDGET.as_cost().0 - fx.0;
+    let room = POOL_BUDGET.as_cost().0 - fx.0;
     let one_over = |live: usize| Cost(room / (live as u32 - 1));
     for i in 0..MAX_VOICES as u8 {
         on(&mut a, 0, Poly, 60 + i);
@@ -611,7 +756,7 @@ use chimera_core::voice_alloc::{Steal, VoiceIdx, VoiceSet};
 /// pad's, stacked (the allocator knows pads only by `own`; each booked
 /// under its own key, as `note_on` re-strikes a key). `own`: that pad's.
 fn stacked() -> (Allocator, Steal) {
-    let mut a = Allocator::new(BUDGET);
+    let mut a = Allocator::new(POOL_BUDGET);
     on(&mut a, 0, Poly, 1);
     let mut own = VoiceSet::EMPTY;
     for i in 1..MAX_VOICES as u8 {

@@ -29,7 +29,7 @@ use chimera_core::stream::ring::{Rings, ThirdSlots};
 use chimera_core::stream::stage::heads_for;
 use chimera_core::stream::stats::StreamStats;
 use chimera_core::stream::units::{AudioBlocks, Frames, SourceRate};
-use chimera_core::voice_alloc::VoiceIdx;
+use chimera_core::voice_alloc::StreamVoice;
 use chimera_desktop::card_stream::{CardStream, ClockUs, FaultAfter, Latency, stream_file};
 use chimera_desktop::listen::write_wav;
 use chimera_desktop::store::DirStore;
@@ -39,7 +39,7 @@ use chimera_hal::units::Bytes;
 use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-const V: VoiceIdx = VoiceIdx::ALL[0];
+const V: StreamVoice = StreamVoice::ALL[0];
 /// A block's time on the card's clock: 64 samples at 48 kHz, in µs × 3.
 const BLOCK_US_X3: u64 = 4_000;
 /// A read fault's drop-out, cleared after this many blocks: ~33 ms, a
@@ -485,7 +485,7 @@ fn stream_qa_stressed() {
             let mut turn = audio.turn();
             let mut port = StreamPort {
                 turn: &mut turn,
-                voice: VoiceIdx::ALL[v],
+                voice: StreamVoice::ALL[v],
                 frames: &frames,
                 now,
                 bus: &bus,

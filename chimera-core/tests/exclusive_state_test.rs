@@ -394,7 +394,9 @@ fn a_steal_across_kinds_plays_the_new_kind_clean() {
     let mut shared = AudioShared::default();
     *shared.parts[0].params = tri();
     *shared.parts[1].params = sym();
+    // A budget the whole pool of twelve fits: the pool, not the budget, is full.
     let (mut inst, mut fx) = instrument();
+    *inst = Instrument::new(SR, SampleBudget::for_cpu(u32::MAX));
     let mut scope = scope_writer();
     let mut dac = Box::new(DacBlocks::new());
     for n in 0..MAX_VOICES as u8 {

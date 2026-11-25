@@ -197,7 +197,7 @@ pub fn boot(mut cp: cortex_m::Peripherals, dp: pac::Peripherals, checked: dfu::C
     chimera_core::console::SRAM4
         .store(unsafe { cache::sram4_self_test(&mut cp.SCB, &shared::sram4_words()) });
     #[cfg(not(feature = "sd-probe"))]
-    shared::zero_rings();
+    shared::zero_rings(itcm);
     // Bank 2 judged before anything could call into it (ADR 0137), a
     // fault's mark first; the cycle counter bounds its erase.
     #[cfg(not(feature = "sd-probe"))]
@@ -666,7 +666,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     controls::enable();
 
     let (scope_w, mut scope_r) = shared::take_scope().expect("scope buffer taken once");
-    let (formant_w, mut formant_r) = shared::take_formant().expect("formant views taken once");
+    let (formant_w, mut formant_r) = shared::take_formant(itcm).expect("formant views taken once");
     let (mut shared_w, shared_r, knobs) =
         shared::take_audio(itcm, ui.project().perf()).expect("audio buffer taken once");
     // The kits, published before the audio starts (ADR 0265).

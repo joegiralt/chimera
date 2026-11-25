@@ -1711,7 +1711,7 @@ mod bench {
     use crate::shared::dwt;
     use chimera_core::stream::bench::{BENCH, BenchBeds};
     use chimera_core::stream::layout::ChunkIdx;
-    use chimera_core::voice_alloc::VoiceIdx;
+    use chimera_core::voice_alloc::StreamVoice;
     use chimera_fat::sd_proto::ProtoError;
     use chimera_hal::card_bus::CardFault;
     use chimera_hal::store::StoreError;
@@ -1847,7 +1847,7 @@ mod bench {
     /// `check`'s cycles, which `DMA2_STR0` takes out of its own.
     pub(super) static CHECK_CYCLES: AtomicU32 = AtomicU32::new(0);
 
-    pub(super) fn check(v: VoiceIdx, c: ChunkIdx, bytes: &[u8]) {
+    pub(super) fn check(v: StreamVoice, c: ChunkIdx, bytes: &[u8]) {
         let t0 = dwt();
         if let Some(b) = beds().and_then(|b| b.check(v))
             && !b.verify(c, bytes)

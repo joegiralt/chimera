@@ -9,8 +9,11 @@
 //! 2. A Poly part re-striking a key it sounds, held or ringing, takes that
 //!    voice back if the budget allows: a re-plucked string (UAT,
 //!    2026-09-30); if not, the rules below.
-//!    Else a free voice, round-robin; with none free, a dying
-//!    one, nearest the end of its fade (its note starts when the fade ends).
+//!    Else a free voice of the first eight, round-robin; with none free, a
+//!    dying one, nearest the end of its fade (its note starts when the
+//!    fade ends); then a free voice 8 to 11 (ADR 0341). Beside a streamed
+//!    source (`Place::high_first`) a free 8 to 11 comes first, leaving 0
+//!    to 7 to the streams.
 //! 3. Pool full: steal from any part the oldest released (note-off'd, tail
 //!    ringing) non-mono voice; if none, the oldest held non-mono voice;
 //!    refuse if every voice is mono.
@@ -37,7 +40,7 @@
 //! (`fade_from`, ADR 0091).
 
 use crate::MidiNote;
-use crate::hw::{Cost, MAX_VOICES, SampleBudget};
+use crate::hw::{BASE_VOICES, Cost, MAX_VOICES, STREAM_VOICES, SampleBudget};
 use crate::part::PartMode;
 use crate::project::PartId;
 use crate::voice_limit::{MaxVoices, Reserved, Shares, VoiceCount};
@@ -57,6 +60,18 @@ impl VoiceIdx {
         all
     };
 
+    /// The voices a streamed note may take: the first `STREAM_VOICES`,
+    /// which have rings (ADR 0341).
+    pub const STREAMING: [VoiceIdx; STREAM_VOICES] = {
+        let mut s = [VoiceIdx(0); STREAM_VOICES];
+        let mut i = 0;
+        while i < STREAM_VOICES {
+            s[i] = Self::ALL[i];
+            i += 1;
+        }
+        s
+    };
+
     pub const fn new(i: usize) -> Option<Self> {
         if i < MAX_VOICES {
             Some(Self(i as u8))
@@ -68,18 +83,102 @@ impl VoiceIdx {
     pub fn index(self) -> usize {
         self.0 as usize
     }
+}
 
-    /// `n` voices on, round the pool.
-    pub const fn wrapping_add(self, n: usize) -> VoiceIdx {
-        VoiceIdx(((self.0 as usize + n) % MAX_VOICES) as u8)
+/// A voice that has a stream ring: one of the first `STREAM_VOICES`. Every
+/// ring, third slot and cursor is indexed by one, so a voice 8 to 11 cannot
+/// reach them by construction (ADR 0341).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct StreamVoice(VoiceIdx);
+
+impl StreamVoice {
+    pub const ALL: [StreamVoice; STREAM_VOICES] = {
+        let mut all = [StreamVoice(VoiceIdx(0)); STREAM_VOICES];
+        let mut i = 0;
+        while i < STREAM_VOICES {
+            all[i] = StreamVoice(VoiceIdx::ALL[i]);
+            i += 1;
+        }
+        all
+    };
+
+    /// Its index, below `STREAM_VOICES`.
+    pub fn index(self) -> usize {
+        self.0.index()
+    }
+
+    /// The pool's voice.
+    pub fn voice(self) -> VoiceIdx {
+        self.0
     }
 }
 
+impl TryFrom<VoiceIdx> for StreamVoice {
+    type Error = VoiceIdx;
+
+    /// The voice itself back if it has no ring.
+    fn try_from(v: VoiceIdx) -> Result<Self, VoiceIdx> {
+        if v.index() < STREAM_VOICES {
+            Ok(StreamVoice(v))
+        } else {
+            Err(v)
+        }
+    }
+}
+
+/// Where the round-robin over the first `BASE_VOICES` resumes: always one
+/// of them, so no voice past them ever starts it (ADR 0341).
+#[derive(Clone, Copy, Debug)]
+struct RoundRobin(u8);
+
+impl RoundRobin {
+    const START: RoundRobin = RoundRobin(0);
+
+    /// The first eight in order from here.
+    fn order(self) -> impl Iterator<Item = VoiceIdx> {
+        (0..BASE_VOICES).map(move |i| VoiceIdx::ALL[(self.0 as usize + i) % BASE_VOICES])
+    }
+
+    /// After `v` was booked: on past it if it is one of the first eight,
+    /// else where it was.
+    fn booked(self, v: VoiceIdx) -> RoundRobin {
+        if v.index() < BASE_VOICES {
+            RoundRobin(((v.index() + 1) % BASE_VOICES) as u8)
+        } else {
+            self
+        }
+    }
+}
+
+/// Where a pick may land beyond the Part's own rules (ADR 0341).
+#[derive(Clone, Copy, Debug)]
+pub struct Place {
+    /// What rules 3 and 4 may steal (ADR 0280).
+    pub steal: Steal,
+    /// The voices it may take at all: a streamed note's are `STREAMING`.
+    pub within: VoiceSet,
+    /// A plain note takes the voices past the first eight first, keeping
+    /// them free for streams (`Instrument` sets it while a source streams).
+    pub high_first: bool,
+}
+
+impl Place {
+    /// Any voice, the first eight first: the 0.4 order.
+    pub const ANY: Place = Place {
+        steal: Steal::Any,
+        within: VoiceSet::ALL,
+        high_first: false,
+    };
+}
+
+/// A voice set's storage: a bit a voice, wide enough for the pool.
+pub type VoiceBits = u16;
+
 /// A set of voices, a bit each.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct VoiceSet(u8);
+pub struct VoiceSet(VoiceBits);
 
-const _: () = assert!(MAX_VOICES <= u8::BITS as usize);
+const _: () = assert!(MAX_VOICES <= VoiceBits::BITS as usize);
 
 impl VoiceSet {
     pub const EMPTY: VoiceSet = VoiceSet(0);
@@ -89,6 +188,16 @@ impl VoiceSet {
         let (mut s, mut i) = (VoiceSet::EMPTY, 0);
         while i < MAX_VOICES {
             s = s.with(VoiceIdx::ALL[i]);
+            i += 1;
+        }
+        s
+    };
+
+    /// The voices a streamed note may take (`VoiceIdx::STREAMING`).
+    pub const STREAMING: VoiceSet = {
+        let (mut s, mut i) = (VoiceSet::EMPTY, 0);
+        while i < STREAM_VOICES {
+            s = s.with(VoiceIdx::STREAMING[i]);
             i += 1;
         }
         s
@@ -291,8 +400,8 @@ pub enum Alloc {
 pub struct Allocator {
     slots: [VoiceSlot; MAX_VOICES],
     clock: u32,
-    /// Next slot to try for a free voice.
-    rr: VoiceIdx,
+    /// Where the free-voice round-robin resumes.
+    rr: RoundRobin,
     refused: u32,
     /// Counts sheds: a lower `dying` is nearer the end of its fade.
     sheds: u32,
@@ -306,7 +415,7 @@ impl Allocator {
         Self {
             slots: [VoiceSlot::default(); MAX_VOICES],
             clock: 0,
-            rr: VoiceIdx::ALL[0],
+            rr: RoundRobin::START,
             refused: 0,
             sheds: 0,
             budget,
@@ -341,6 +450,7 @@ impl Allocator {
     }
 
     /// Part `part`'s note may take no more voices: it is at its cap.
+    #[optimize(size)]
     pub(crate) fn capped(&self, part: PartId) -> bool {
         match self.shares.ask(part).max {
             MaxVoices::Auto => false,
@@ -534,7 +644,7 @@ impl Allocator {
     ) {
         let mono = mode == PartMode::Mono;
         self.clock = self.next_age();
-        self.rr = v.wrapping_add(1);
+        self.rr = self.rr.booked(v);
         self.slots[v.index()] = VoiceSlot {
             booking: Some(Booking { part, note, strike }),
             age: self.clock,
@@ -610,6 +720,7 @@ impl Allocator {
     /// whatever the budget, and return it: the load net's (ADR 0273), which
     /// takes only a voice whose fade frees something. `None` once no booked
     /// voice is both live and accepted.
+    #[optimize(size)]
     pub fn shed_one(&mut self, sounds: impl Fn(VoiceIdx) -> bool) -> Option<VoiceIdx> {
         // A Part at or below its reserve last (ADR 0281).
         let guarded = self.guarded(None);
@@ -634,6 +745,7 @@ impl Allocator {
     /// A project load (ADR 0046): every booked slot dying, as if shed, so
     /// none is re-struck, retriggered or stolen while it fades. Not counted:
     /// nothing was refused.
+    #[optimize(size)]
     pub fn kill_all(&mut self) {
         for v in VoiceIdx::ALL {
             self.kill(v);
@@ -641,6 +753,7 @@ impl Allocator {
     }
 
     /// One slot dying, as `kill_all` does (CC 120).
+    #[optimize(size)]
     pub fn kill(&mut self, voice: VoiceIdx) {
         if let Some(s) = self
             .slots
@@ -673,7 +786,7 @@ impl Allocator {
         cost: Cost,
         reserved: Cost,
     ) -> Option<VoiceIdx> {
-        self.pick_where(part, mode, note, (cost, reserved), &|_| true, Steal::Any)
+        self.pick_where(part, mode, note, (cost, reserved), &|_| true, Place::ANY)
     }
 
     /// A DRUM hit's voice (ADR 0280): no re-strike; rule 3 within `steal`,
@@ -689,13 +802,73 @@ impl Allocator {
         reserved: Cost,
         steal: Steal,
     ) -> Option<VoiceIdx> {
-        self.pick_where(part, mode, note, (cost, reserved), &|_| false, steal)
+        self.pick_hit_at(part, mode, note, (cost, reserved), (steal, false))
+    }
+
+    /// `pick_hit`, beside a streamed source (`high_first`) taking 8 to 11
+    /// first as a plain note does (ADR 0341).
+    #[inline(always)]
+    pub fn pick_hit_at(
+        &self,
+        part: PartId,
+        mode: PartMode,
+        note: MidiNote,
+        (cost, reserved): (Cost, Cost),
+        (steal, high_first): (Steal, bool),
+    ) -> Option<VoiceIdx> {
+        self.pick_where(
+            part,
+            mode,
+            note,
+            (cost, reserved),
+            &|_| false,
+            Place {
+                steal,
+                high_first,
+                ..Place::ANY
+            },
+        )
+    }
+
+    /// A voice for a note that fits: the first eight round-robin, then the
+    /// dying voice nearest the end of its fade, as 0.4 had it; the voices
+    /// past the eight only then: where 0.4 would steal or refuse (ADR 0341).
+    /// A plain note beside a streaming source takes them first
+    /// (`high_first`).
+    #[inline(never)]
+    #[optimize(size)]
+    fn pick_free(&self, within: VoiceSet, high_first: bool) -> Option<VoiceIdx> {
+        let mut high = None;
+        for v in VoiceIdx::ALL[BASE_VOICES..].iter().copied() {
+            if within.contains(v) && self.slot(v).is_free() {
+                high = Some(v);
+                break;
+            }
+        }
+        if high_first && high.is_some() {
+            return high;
+        }
+        for v in self.rr.order() {
+            if within.contains(v) && self.slot(v).is_free() {
+                return Some(v);
+            }
+        }
+        let mut dying: Option<(u32, VoiceIdx)> = None;
+        for v in VoiceIdx::ALL {
+            if let (true, Some(d)) = (within.contains(v), self.slot(v).dying)
+                && dying.is_none_or(|(e, _)| d < e)
+            {
+                dying = Some((d, v));
+            }
+        }
+        dying.map(|(_, v)| v).or(high)
     }
 
     /// `pick`, where rule 2 re-strikes only voices `restrike` accepts: a key
     /// held by another origin is a voice of its own (`Instrument::handle_from`).
     /// Rules 3 and 4 steal within `steal` (ADR 0280) and what the Part's
     /// limits leave stealable (`stealable`, ADR 0281).
+    #[optimize(size)]
     pub fn pick_where(
         &self,
         part: PartId,
@@ -703,7 +876,11 @@ impl Allocator {
         note: MidiNote,
         (cost, reserved): (Cost, Cost),
         restrike: &dyn Fn(VoiceIdx) -> bool,
-        steal: Steal,
+        Place {
+            steal,
+            within,
+            high_first,
+        }: Place,
     ) -> Option<VoiceIdx> {
         let fits = |freed: Cost| {
             let total = reserved.0 + self.live_cost().0 + cost.0;
@@ -713,7 +890,7 @@ impl Allocator {
         if mode == PartMode::Mono
             && let Some(v) = VoiceIdx::ALL.into_iter().find(|&v| {
                 let s = self.slot(v);
-                s.mono && !s.dying() && s.part() == Some(part)
+                within.contains(v) && s.mono && !s.dying() && s.part() == Some(part)
             })
         {
             return fits(self.slot(v).cost()).then_some(v);
@@ -724,7 +901,8 @@ impl Allocator {
         if mode != PartMode::Mono
             && let Some(v) = VoiceIdx::ALL.into_iter().find(|&v| {
                 let s = self.slot(v);
-                !s.mono
+                within.contains(v)
+                    && !s.mono
                     && !s.dying()
                     && s.part() == Some(part)
                     && s.note() == Some(note)
@@ -736,16 +914,7 @@ impl Allocator {
         }
         // At its cap a Part steals its own, free voices or not (ADR 0281).
         let capped = self.capped(part);
-        let free = (0..MAX_VOICES)
-            .map(|i| self.rr.wrapping_add(i))
-            .find(|&v| self.slot(v).is_free())
-            .or_else(|| {
-                VoiceIdx::ALL
-                    .into_iter()
-                    .filter_map(|v| self.slot(v).dying.map(|d| (d, v)))
-                    .min_by_key(|&(d, _)| d)
-                    .map(|(_, v)| v)
-            });
+        let free = self.pick_free(within, high_first);
         if !capped
             && let Some(v) = free
             && fits(Cost::ZERO)
@@ -755,7 +924,7 @@ impl Allocator {
         // Rules 3 and 4: steal the oldest non-mono voice — tails before held
         // notes — if that makes room: at the cap the Part's own, else none
         // of a guarded Part's (ADR 0281).
-        let pool = steal.pool().and(self.stealable(part));
+        let pool = steal.pool().and(self.stealable(part)).and(within);
         // At the cap with no other voice of its own, its mono one (MODE
         // switched while it rang): a capped Part always reuses its own.
         let v = self

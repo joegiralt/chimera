@@ -218,28 +218,30 @@ pub struct PartParams {
     pub role: Role,
 }
 
-/// MODE with MAX VOICES and RESERVE (ADR 0281) in one byte: the Part
-/// block holds them without growing. Each Part's block is copied into
-/// the audio's three snapshots (ADR 0021), where a separate field would
-/// cost 4 B × 6 Parts × 3 = 72 B of AXI, past ADR 0087's margin on ORBIT.
+/// MODE with MAX VOICES and RESERVE (ADR 0281) in one `u16`: the Part
+/// block holds them without growing (the 12-voice pool's 338 values no
+/// longer fit a byte, ADR 0341; a `u8` field's place and a byte of
+/// padding make the `u16`). Each Part's block is copied into the audio's
+/// three snapshots (ADR 0021), where a separate field would cost 4 B × 6
+/// Parts × 3 = 72 B of AXI, past ADR 0087's margin on ORBIT.
 ///
-/// The byte is a mixed-radix number, `(mode × VALUES + max) × VALUES +
-/// reserve`, with `VALUES` = 9 (each count 0..=8; MAX VOICES' place 0 is
-/// AUTO). Each digit is below its radix, so the byte is below `MODES ×
-/// VALUES²` = 162 (asserted to fit a `u8`), and `new` is the only way
-/// in. Every byte below it decodes:
+/// The number is mixed-radix, `(mode × VALUES + max) × VALUES + reserve`,
+/// with `VALUES` = 13 (each count 0..=12; MAX VOICES' place 0 is AUTO).
+/// Each digit is below its radix, so it is below `MODES × VALUES²` = 338
+/// (asserted to fit a `u16`), and `new` is the only way in. Every value
+/// below it decodes:
 /// `% VALUES` and `/ VALUES % VALUES` are counts by construction, and the
 /// mode digit is `< MODES`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Voicing(u8);
+pub struct Voicing(u16);
 
 /// Each count digit's radix: 0..=`POOL`.
-const VALUES: u8 = VoiceCount::VALUES;
+const VALUES: u16 = VoiceCount::VALUES as u16;
 /// The mode digit's radix: MONO and POLY.
 const MODES: u8 = PartMode::ALL.len() as u8;
 /// Bytes that decode: every digit within its radix.
-const VOICINGS: u16 = MODES as u16 * VALUES as u16 * VALUES as u16;
-const _: () = assert!(VOICINGS <= 256);
+const VOICINGS: u32 = MODES as u32 * VALUES as u32 * VALUES as u32;
+const _: () = assert!(VOICINGS <= u16::MAX as u32 + 1);
 
 impl Voicing {
     pub const fn new(mode: PartMode, a: Asked) -> Voicing {
@@ -247,7 +249,7 @@ impl Voicing {
             PartMode::Mono => 0,
             PartMode::Poly => 1,
         };
-        Voicing((m * VALUES + a.max.code()) * VALUES + a.reserve.code())
+        Voicing((m * VALUES + a.max.code() as u16) * VALUES + a.reserve.code() as u16)
     }
 
     pub const fn mode(self) -> PartMode {
@@ -260,8 +262,8 @@ impl Voicing {
 
     pub const fn asked(self) -> Asked {
         Asked {
-            max: MaxVoices::at(VoiceCount::saturating(self.0 / VALUES % VALUES)),
-            reserve: Reserve::new(VoiceCount::saturating(self.0 % VALUES)),
+            max: MaxVoices::at(VoiceCount::saturating((self.0 / VALUES % VALUES) as u8)),
+            reserve: Reserve::new(VoiceCount::saturating((self.0 % VALUES) as u8)),
         }
     }
 }
@@ -362,13 +364,15 @@ impl Default for PartParams {
 }
 
 /// Nothing here is modulatable: the mixer applies these, not the voice (ADR 0010).
-/// MAX VOICES' choices (ADR 0281): AUTO, then a cap of 1 to 8; a
+/// MAX VOICES' choices (ADR 0281): AUTO, then a cap of 1 to 12; a
 /// choice's index is its code (`MaxVoices::code`).
-pub const MAX_VOICES_NAMES: [&str; VoiceCount::VALUES as usize] =
-    ["AUTO", "1", "2", "3", "4", "5", "6", "7", "8"];
+pub const MAX_VOICES_NAMES: [&str; VoiceCount::VALUES as usize] = [
+    "AUTO", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+];
 /// RESERVE's choices: a count, 0 to the pool.
-pub const RESERVE_NAMES: [&str; VoiceCount::VALUES as usize] =
-    ["0", "1", "2", "3", "4", "5", "6", "7", "8"];
+pub const RESERVE_NAMES: [&str; VoiceCount::VALUES as usize] = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+];
 
 pub static PART_SPECS: [ParamSpec; 15] = [
     ParamSpec::choice(0, "CH", ValFmt::OneBased(15), 15.0, 0.0, Change::Snap).ident("CH"),

@@ -54,7 +54,7 @@ use crate::stream::admit::{Age, Bill, ReadRatio};
 use crate::stream::port::{CtxBase, NoPorts, Port, VoicePorts};
 use crate::stream::stats::StreamStats;
 use crate::tracked::Tracked;
-use crate::voice_alloc::{Allocator, Steal, VoiceIdx};
+use crate::voice_alloc::{Allocator, Place, Steal, VoiceIdx, VoiceSet};
 use crate::{MidiChannel, MidiNote, Velocity};
 
 mod admission;
@@ -994,6 +994,7 @@ impl Instrument {
         unsafe { by_value(|slot| Self::init_in_place(slot, sample_rate, budget)) }
     }
 
+    #[optimize(size)]
     pub fn init_in_place(
         slot: &mut MaybeUninit<Self>,
         sample_rate: u32,
@@ -1358,6 +1359,7 @@ impl Instrument {
     /// The voice a note-on books: a streamed note through admission
     /// (`AdmitDoor::pick`), any other the plain pick. Returns what the
     /// note is paid; `None`: refused, counted.
+    #[optimize(size)]
     fn pick_admitted(
         &mut self,
         at: admission::PickAt,
@@ -1370,7 +1372,7 @@ impl Instrument {
         {
             return r;
         }
-        let v = self.pick_one(at, costs.0);
+        let v = self.pick_one(at, costs.0, (VoiceSet::ALL, at.high_first));
         if v.is_none() {
             self.alloc.refuse();
         }
@@ -1378,9 +1380,15 @@ impl Instrument {
     }
 
     /// The allocator's pick for a note-on (`Allocator::pick_where`), among
-    /// voices of its origin. Bank 1's: its filter is a `dyn Fn`, whose
-    /// table bank 1 holds.
-    fn pick_one(&mut self, at: admission::PickAt, cost: Cost) -> Option<VoiceIdx> {
+    /// voices of its origin, within `within` (a streamed note's are the
+    /// voices that have rings, `VoiceSet::STREAMING`). Bank 1's: its filter
+    /// is a `dyn Fn`, whose table bank 1 holds.
+    fn pick_one(
+        &mut self,
+        at: admission::PickAt,
+        cost: Cost,
+        (within, high_first): (VoiceSet, bool),
+    ) -> Option<VoiceIdx> {
         let reserved = self.reserved();
         let origins = &self.note_origin;
         self.alloc.pick_where(
@@ -1389,7 +1397,11 @@ impl Instrument {
             at.note,
             (cost, reserved),
             &|v| origins[v.index()] == at.origin,
-            Steal::Any,
+            Place {
+                within,
+                high_first,
+                ..Place::ANY
+            },
         )
     }
 
@@ -1407,7 +1419,7 @@ impl Instrument {
     /// Voices playing a streamed note now: the card's load.
     pub fn streaming(&self) -> Option<StreamCount> {
         let n = self.voices.iter().filter(|v| v.streams()).count();
-        // At most `MAX_VOICES`, which `StreamCount::MAX` is.
+        // At most `STREAM_VOICES`, which `StreamCount::MAX` is.
         StreamCount::new(n as u8)
     }
 
@@ -1484,6 +1496,9 @@ impl Instrument {
             NoteKind::On(vel) => {
                 let smart_load = self.smart_load(shared);
                 let live = from == NoteOrigin::Live;
+                // Beside a streamed source, plain notes leave voices 0 to 7
+                // (the rings') to it (ADR 0341).
+                let high_first = Self::admission(|d| d.streams(shared, src)).unwrap_or(false);
                 // A zone's member channel plays its master's Parts.
                 // ORBIT's notes are on their Part's channel already.
                 let heard = if live {
@@ -1555,6 +1570,7 @@ impl Instrument {
                         mode,
                         note,
                         origin: from,
+                        high_first,
                     };
                     let Some((vi, stream)) = self.pick_admitted(
                         pick,
@@ -2274,7 +2290,11 @@ impl Instrument {
                 };
             let reserved = self.reserved();
             let mode = part.mix.mode();
-            let Some(vi) = self.alloc.pick_hit(q, mode, key, cost, reserved, mine) else {
+            let high_first = Self::admission(|d| d.streams(shared, src)).unwrap_or(false);
+            let Some(vi) =
+                self.alloc
+                    .pick_hit_at(q, mode, key, (cost, reserved), (mine, high_first))
+            else {
                 self.alloc.refuse();
                 continue;
             };
@@ -2380,6 +2400,7 @@ impl Instrument {
     /// and `render` step 5 frees it. Once a block: a later note-on, or the
     /// render, on the same snapshot reuses it (ADR 0091), so a burst of
     /// notes, admitted or refused, costs the Parts once.
+    #[optimize(size)]
     fn recost(&mut self, shared: &AudioShared) {
         // SMART EQ's bands starting or coming to rest move the Parts'
         // bills with the same snapshot.
@@ -2574,6 +2595,7 @@ impl Instrument {
     /// Voice `v`, marked dying, fades out: a note waiting for it is dropped
     /// unheard (ADR 0027). Any slot promised or bound to it goes when it
     /// rests, freed.
+    #[optimize(size)]
     fn shed(&mut self, v: VoiceIdx) {
         let queued = self.voices[v.index()].kill();
         if self.waiting[v.index()].take().is_some() || queued {

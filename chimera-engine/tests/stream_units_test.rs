@@ -59,8 +59,16 @@ fn source_rate_in_format_range() {
 
 #[test]
 fn voice_idx_below_max_voices() {
-    assert!(VoiceIdx::new(7).is_some() && VoiceIdx::new(8).is_none());
-    assert_eq!(VoiceIdx::ALL.len(), 8);
+    assert!(VoiceIdx::new(11).is_some() && VoiceIdx::new(12).is_none());
+    assert_eq!(VoiceIdx::ALL.len(), 12);
+}
+
+/// The stream rings stay at 8 voices whatever the pool is (ADR 0341).
+#[test]
+fn stream_voices_stay_at_eight() {
+    assert_eq!(VoiceIdx::STREAMING.len(), 8);
+    assert_eq!(VoiceIdx::STREAMING, VoiceIdx::ALL[..8]);
+    assert_eq!(chimera_hal::units::StreamCount::MAX.get(), 8);
 }
 
 #[test]

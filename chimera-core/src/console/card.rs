@@ -655,7 +655,7 @@ pub struct StreamLines {
     /// Fills the UI saw too late to time: the ring had moved past them.
     pub fills_lost: u32,
     /// Each bed's runs on the card: over 1, its chunks can straddle one.
-    pub runs: [u32; crate::hw::MAX_VOICES],
+    pub runs: [u32; crate::hw::STREAM_VOICES],
 }
 
 /// Each verb's own lines.

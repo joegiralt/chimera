@@ -301,7 +301,7 @@ const GOLDENS: &[(&str, u64)] = &[
     #[cfg(not(feature = "master-tape"))]
     ("mixer_part", 0xf3f3d1a43b585b81),
     #[cfg(not(feature = "master-tape"))]
-    ("mixer_part_voices", 0xefa1c087d6aad31a),
+    ("mixer_part_voices", 0x53ebc8ea314713c2),
     // mixer_sends, mixer_out_p2 re-recorded: the sends are the Sound's OUT block (ADR 0123).
     #[cfg(not(feature = "master-tape"))]
     ("mixer_sends", 0x35e09ae3385236bb),
@@ -369,7 +369,7 @@ const GOLDENS: &[(&str, u64)] = &[
     #[cfg(feature = "master-tape")]
     ("mixer_part", 0x0b8145c7369cec63),
     #[cfg(feature = "master-tape")]
-    ("mixer_part_voices", 0x6bacb821270f6d4c),
+    ("mixer_part_voices", 0xff983f205e596134),
     #[cfg(feature = "master-tape")]
     ("mixer_sends", 0x4f5f9daa56c5aea5),
     // DLY's branch hides REV's label it ran into (TAPE Task 15). With master-tape

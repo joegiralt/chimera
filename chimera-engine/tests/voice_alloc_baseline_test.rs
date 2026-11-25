@@ -16,11 +16,17 @@
 mod old;
 
 use chimera_engine::MidiNote;
-use chimera_engine::hw::{AUDIO_BUDGET_PERCENT, Cost, MAX_PARTS, MAX_VOICES, SampleBudget};
+use chimera_engine::hw::{AUDIO_BUDGET_PERCENT, Cost, MAX_PARTS, SampleBudget};
 use chimera_engine::part::PartMode;
 use chimera_engine::project::PartId;
 use chimera_engine::voice_alloc as new;
 use chimera_engine::voice_limit::{Asked, MaxVoices, Reserve, Shares, VoiceCap};
+
+/// The pool the fixture was written for: the twelve play as eight while at
+/// most eight voices are live or dying (ADR 0341; `voice_alloc_differential_test`
+/// has 0.4's own caps and reserves).
+const MAX_OLD: usize = 8;
+const MAX_VOICES: usize = MAX_OLD;
 
 /// `k` cycles a sample at the share audio gets.
 fn budget(k: u64) -> SampleBudget {
@@ -42,7 +48,7 @@ impl Rng {
 type Slot = (Option<usize>, Option<MidiNote>, u32, bool, bool, u32);
 
 fn slots_new(a: &new::Allocator) -> Vec<Slot> {
-    a.slots()
+    a.slots()[..MAX_OLD]
         .iter()
         .map(|s| {
             let p = s.part().map(PartId::index);
@@ -90,17 +96,19 @@ fn run(seed: u64, shares: Shares, steps: usize, k: u64, seen: &mut Seen) {
         let note = MidiNote::new(36 + ((x >> 20) % 24) as u8).unwrap();
         let cost = Cost(200 + ((x >> 30) % 1500) as u32);
         let reserved = Cost(((x >> 40) % 800) as u32);
-        let mask = (x >> 48) as u8;
+        let mask = (x >> 48) as u16;
         let ctx = format!("seed {seed:#x} k {k} step {step}");
+        let room = a.slots().iter().filter(|s| !s.is_free()).count() < MAX_OLD
+            || a.slots()[..MAX_OLD].iter().any(|s| s.dying());
         match (x >> 16) % 12 {
-            0..=2 => {
+            0..=2 if room => {
                 let ra = a.pick_where(
                     pn,
                     mode,
                     note,
                     (cost, reserved),
                     &|w| (mask >> w.index()) & 1 == 0,
-                    new::Steal::Any,
+                    new::Place::ANY,
                 );
                 let rb = b.pick_where(
                     po,
@@ -121,7 +129,7 @@ fn run(seed: u64, shares: Shares, steps: usize, k: u64, seen: &mut Seen) {
                     }
                 }
             }
-            3 => {
+            3 if room => {
                 let only = (0..MAX_VOICES).filter(|w| (mask >> w) & 1 == 1);
                 let (sa, sb) = if (x >> 60) & 1 == 0 {
                     (new::Steal::Any, old::Steal::Any)
@@ -141,7 +149,7 @@ fn run(seed: u64, shares: Shares, steps: usize, k: u64, seen: &mut Seen) {
                     b.book(w, po, mode, note, cost);
                 }
             }
-            4 | 5 => {
+            0..=5 => {
                 a.release(new::VoiceIdx::ALL[v]);
                 b.release(v);
             }

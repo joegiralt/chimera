@@ -33,7 +33,11 @@
 //! (`fade_from`, ADR 0091).
 
 use chimera_engine::MidiNote;
-use chimera_engine::hw::{Cost, MAX_VOICES, SampleBudget};
+use chimera_engine::hw::{Cost, SampleBudget};
+
+/// The 0.4 pool this file was written for (the one change to the fixture:
+/// the crate's `MAX_VOICES` is twelve now, ADR 0341).
+const MAX_VOICES: usize = 8;
 use chimera_engine::part::PartMode;
 
 /// A voice's index in the pool: always `< MAX_VOICES`.

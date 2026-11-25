@@ -11,8 +11,10 @@
 
 use crate::voice_alloc::VoiceIdx;
 
-/// Sympathetic notes sounding at once (Rings' `kMaxPolyphony`).
+/// Sympathetic notes sounding at once (Rings' `kMaxPolyphony`): 4 sets of
+/// lines, not one a voice, so the pool of twelve (ADR 0341) leaves it.
 pub const SYM_SLOTS: usize = 4;
+const _: () = assert!(SYM_SLOTS == 4 && SYM_SLOTS <= crate::hw::MAX_VOICES);
 
 /// A pool slot's index: always `< SYM_SLOTS`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -5,13 +5,13 @@ use chimera_engine::stream::edf::{Pick, Want, pick, wants};
 use chimera_engine::stream::layout::ChunkIdx;
 use chimera_engine::stream::ring::{Rings, ThirdSlots};
 use chimera_engine::stream::units::{AudioBlocks, SlotIdx};
-use chimera_engine::voice_alloc::VoiceIdx;
+use chimera_engine::voice_alloc::StreamVoice;
 
 const NOW: AudioBlocks = AudioBlocks::new(1_000);
 
 fn want(v: usize, deadline: AudioBlocks) -> Want {
     Want {
-        voice: VoiceIdx::ALL[v],
+        voice: StreamVoice::ALL[v],
         slot: SlotIdx::A,
         deadline,
     }
@@ -59,7 +59,12 @@ fn wants_lists_only_wanted_slots() {
     let third = Box::new(ThirdSlots::new());
     let (mut audio, mut card) = rings.sides(&third).unwrap();
     let turn = audio.turn();
-    let (v, a, b, c) = (VoiceIdx::ALL[2], SlotIdx::A, SlotIdx::B, VoiceIdx::ALL[6]);
+    let (v, a, b, c) = (
+        StreamVoice::ALL[2],
+        SlotIdx::A,
+        SlotIdx::B,
+        StreamVoice::ALL[6],
+    );
     let d = AudioBlocks::new(77);
     turn.want(v, a, ix(0), d).unwrap();
     turn.want(v, b, ix(1), d).unwrap();

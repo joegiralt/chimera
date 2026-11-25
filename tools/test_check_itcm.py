@@ -23,6 +23,9 @@ SYNTH = """\
 00000978 b chimera_board::shared::KITS
 0000203c b chimera_board::shared::AUDIO
 00007a7c b chimera_engine::dsp::drum::view::KIT_VIEW
+00008a00 b chimera_board::shared::KNOBS
+00009600 b chimera_board::shared::REGISTRY
+00009d00 b chimera_board::shared::FORMANT
 00008000 A AXI_MARGIN
 08031000 T chimera_board::shared::take_audio
 08031100 t chimera_board::shared::take_ui
@@ -41,14 +44,17 @@ PROBE = """\
 
 
 class Load(unittest.TestCase):
-    def test_the_file_lists_the_five(self):
+    def test_the_file_lists_the_eight(self):
         self.assertEqual(
             sorted(RESIDENTS),
             sorted(
                 [
                     "chimera_board::shared::AUDIO",
                     "chimera_board::shared::ED",
+                    "chimera_board::shared::FORMANT",
                     "chimera_board::shared::KITS",
+                    "chimera_board::shared::KNOBS",
+                    "chimera_board::shared::REGISTRY",
                     "chimera_engine::dsp::drum::view::KIT_VIEW",
                     "chimera_engine::part_eq::PART_EQS",
                 ]

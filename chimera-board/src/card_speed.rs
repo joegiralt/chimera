@@ -28,7 +28,7 @@ use chimera_core::console::{
     xorshift64,
 };
 use chimera_core::dsp::tape_engine::read::Shape;
-use chimera_core::hw::MAX_VOICES;
+use chimera_core::hw::STREAM_VOICES;
 use chimera_core::note_queue::{NoteEvent, NoteKind, NoteProducer};
 use chimera_core::perf::load::AudioStats;
 use chimera_core::storage::{
@@ -41,7 +41,7 @@ use chimera_core::stream::layout::{ChunkIdx, StreamFile};
 use chimera_core::stream::registry::StreamRegistry;
 use chimera_core::stream::units::SourceRate;
 use chimera_core::triple::Reader;
-use chimera_core::voice_alloc::VoiceIdx;
+use chimera_core::voice_alloc::StreamVoice;
 use chimera_core::{MidiChannel, MidiNote, Velocity};
 use chimera_fat::Medium;
 use chimera_fat::sd_addr::AddrMode;
@@ -710,7 +710,7 @@ struct Dma {
     /// B5's test file's runs.
     stall: Option<Extents>,
     /// Each bed's runs on the card.
-    runs: [u32; MAX_VOICES],
+    runs: [u32; STREAM_VOICES],
 }
 
 impl Dma {
@@ -722,7 +722,7 @@ impl Dma {
             bed0: None,
             rate: None,
             stall: None,
-            runs: [0; MAX_VOICES],
+            runs: [0; STREAM_VOICES],
         }
     }
 }
@@ -735,7 +735,7 @@ fn cycles_us(cpu_hz: u32, cycles: u32) -> Micros {
 /// The beds' files, once set: the registry's bed rows.
 fn loaded_beds() -> impl Iterator<Item = &'static StreamFile> {
     let reg = card_dma::beds().and(registry());
-    VoiceIdx::ALL
+    StreamVoice::ALL
         .into_iter()
         .filter_map(move |v| reg?.get(bed_id(v)))
 }
@@ -914,7 +914,7 @@ impl CardBench {
         let table = BedTable::parse(&self.bufs.table[..n]).map_err(|_| DmaRefusal::Beds)?;
         let reg = registry().ok_or(DmaRefusal::Beds)?;
         let mut first = None;
-        let mut runs = [0; MAX_VOICES];
+        let mut runs = [0; STREAM_VOICES];
         let ok = card_dma::fill_beds(|beds| {
             table.count() > 0
                 && beds
@@ -935,7 +935,7 @@ impl CardBench {
                     })
         });
         if !ok {
-            for v in VoiceIdx::ALL {
+            for v in StreamVoice::ALL {
                 // SAFETY: the beds were never Ready, so the bench was never
                 // armed: no want names a bed, and neither the audio nor the
                 // IRQ (`card_dma::bed`) has read a bed's row.

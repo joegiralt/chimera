@@ -14,14 +14,15 @@
 
 use crate::hw::{MAX_PARTS, MAX_VOICES};
 use crate::project::PartId;
+use crate::voice_alloc::VoiceBits;
 
 /// A number of voices, 0..=`POOL` by construction.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct VoiceCount(u8);
 
 const _: () = assert!(MAX_VOICES < u8::MAX as usize);
-// A `VoiceSet` is a `u8`, a bit a voice: its count never passes the pool's.
-const _: () = assert!(u8::BITS as usize == MAX_VOICES);
+// A `VoiceSet` is a `VoiceBits`, a bit a voice: its count never passes the pool's.
+const _: () = assert!(VoiceBits::BITS as usize >= MAX_VOICES);
 
 impl VoiceCount {
     pub const ZERO: VoiceCount = VoiceCount(0);
@@ -58,9 +59,9 @@ impl VoiceCount {
         self.0
     }
 
-    /// The bits set in `mask`, a set of the pool's voices (`VoiceSet`): at
-    /// most its 8 bits, which are the pool's, so a count by construction.
-    pub const fn of_pool_bits(mask: u8) -> VoiceCount {
+    /// The bits set in `mask`, a set of the pool's voices (`VoiceSet`): no
+    /// bit past the pool's, so a count by construction.
+    pub const fn of_pool_bits(mask: VoiceBits) -> VoiceCount {
         VoiceCount(mask.count_ones() as u8)
     }
 
@@ -102,7 +103,7 @@ impl Edge {
 }
 
 /// MAX VOICES: none (AUTO, the pool's rules alone) or a cap. Its cell
-/// lists AUTO, then 1 to 8: a choice's place is its code.
+/// lists AUTO, then 1 to 12: a choice's place is its code.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MaxVoices {
     #[default]

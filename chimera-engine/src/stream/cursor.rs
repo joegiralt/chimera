@@ -30,7 +30,7 @@ use super::units::{
     AudioBlocks, Frames, Generation, Inc, OutSamples, SlotIdx, SourceFrame, SourceRate,
 };
 use crate::project::SourceId;
-use crate::voice_alloc::VoiceIdx;
+use crate::voice_alloc::StreamVoice;
 
 /// A drop-out's fade, out and back in.
 pub const DROP_FADE: OutSamples = OutSamples::new(144);
@@ -649,7 +649,12 @@ impl Cursor {
 
     /// Slot `s`'s bytes, if Ready under this cursor's want: what a
     /// `SpanSrc::Slot` run reads, for the block `turn` is.
-    pub fn ready<'t>(&self, turn: &'t AudioTurn<'_>, v: VoiceIdx, s: SlotIdx) -> Option<Ready<'t>> {
+    pub fn ready<'t>(
+        &self,
+        turn: &'t AudioTurn<'_>,
+        v: StreamVoice,
+        s: SlotIdx,
+    ) -> Option<Ready<'t>> {
         turn.ready(v, s, self.wants[s.index()])
     }
 

@@ -69,6 +69,15 @@ fn init_drum_has_exactly_eight_groups() {
     assert!(!g.over());
 }
 
+/// ADR 0280's eight is the kit's limit, not the pool's: it stays eight with
+/// twelve voices (ADR 0341).
+#[test]
+fn the_group_limit_is_not_the_pool() {
+    assert_eq!(VoiceGroups::MAX.get(), 8);
+    assert_eq!(chimera_core::hw::DRUM_GROUPS, 8);
+    const _: () = assert!(chimera_core::hw::MAX_VOICES > chimera_core::hw::DRUM_GROUPS);
+}
+
 #[test]
 fn a_group_counts_once_and_an_off_pad_once() {
     assert_eq!(VoiceGroups::of(&all_off()).get(), 12);

@@ -55,9 +55,10 @@ static mut RINGS: MaybeUninit<Rings> = MaybeUninit::uninit();
 // only the CPU touches either.
 #[unsafe(link_section = ".ram_d2")]
 static mut THIRD: MaybeUninit<ThirdSlots> = MaybeUninit::uninit();
-// The stream registry (slice 1 § 5.5): NOLOAD in D2, zeroed by
-// `zero_rings` too.
-#[unsafe(link_section = ".ram_d2")]
+// The stream registry (slice 1 § 5.5): ITCM (ADR 0341), CPU only (the
+// card interrupt and the audio's tags), NOLOAD, zeroed by `zero_rings` too
+// (after `zero_itcm`).
+#[unsafe(link_section = ".itcm")]
 static mut REGISTRY: MaybeUninit<StreamRegistry> = MaybeUninit::uninit();
 static RINGS_TAKEN: AtomicBool = AtomicBool::new(false);
 static RINGS_ZEROED: AtomicBool = AtomicBool::new(false);
@@ -76,8 +77,9 @@ pub fn sram4_words() -> [*mut u32; SRAM4_WORDS] {
 }
 
 /// Every slot Empty and every registry row free: after
-/// `cache::sram4_self_test`, once.
-pub fn zero_rings() {
+/// `cache::sram4_self_test`, once. The registry is ITCM's: it takes the
+/// proof ITCM was zeroed.
+pub fn zero_rings(_: ItcmZeroed) {
     if RINGS_TAKEN.swap(true, Ordering::AcqRel) {
         return;
     }
@@ -140,7 +142,7 @@ pub fn build_waves() {
 // `UiState` is ~27 KB: it lives in D2, not in `main`'s frame on the
 // ~63.75 KB DTCM stack (ADR 0025), nor in AXI, which the MIDI map's 96 B a
 // Sound filled to the margin (ADR 0087, 0139). NOLOAD: built in place by
-// `take_ui`. D2 is cacheable apart from the 16 KB DMA window (`cache.rs`).
+// `take_ui`. D2 is cacheable apart from the 8 KB DMA window (`cache.rs`).
 #[unsafe(link_section = ".ram_d2")]
 static mut UI: MaybeUninit<UiState> = MaybeUninit::uninit();
 static UI_TAKEN: AtomicBool = AtomicBool::new(false);
@@ -261,9 +263,10 @@ pub unsafe fn bench_audio(_: ItcmZeroed) -> &'static mut MaybeUninit<AudioShared
 }
 
 // The UI side of the knobs, beside the writer it publishes through (ADR
-// 0115): 2.2 KB of the UI's, in D2, not AXI, which the bench builds hold
-// within 8 KiB of full (ADR 0087). NOLOAD: written at `take_audio`.
-#[unsafe(link_section = ".ram_d2")]
+// 0115): 3 KB of the UI's, in ITCM (ADR 0341: it left D2 for the 12-voice
+// pool), CPU only, not AXI, which the bench builds hold within 8 KiB of
+// full (ADR 0087). NOLOAD: written at `take_audio`.
+#[unsafe(link_section = ".itcm")]
 static mut KNOBS: MaybeUninit<KnobPublisher> = MaybeUninit::uninit();
 
 /// The triple buffer's ends and the knobs' publisher, which every publish
@@ -317,14 +320,14 @@ pub fn take_orbit() -> Option<(Writer<OrbitView>, Reader<OrbitView>)> {
     Some(TripleBuffer::init_in_place(slot, OrbitView::default).split())
 }
 
-// The voices' formant views, from the audio to the OP pages: in D2, not
-// AXI, which the ORBIT build fills to its margin (ADR 0087), as `KNOBS`.
-// NOLOAD: built at `take_formant`.
-#[unsafe(link_section = ".ram_d2")]
+// The voices' formant views, from the audio to the OP pages: in ITCM (ADR
+// 0341), not AXI, which the ORBIT build fills to its margin (ADR 0087), as
+// `KNOBS`. NOLOAD: built at `take_formant`, which needs ITCM zeroed.
+#[unsafe(link_section = ".itcm")]
 static mut FORMANT: MaybeUninit<TripleBuffer<FormantViews>> = MaybeUninit::uninit();
 static FORMANT_TAKEN: AtomicBool = AtomicBool::new(false);
 
-pub fn take_formant() -> Option<(Writer<FormantViews>, Reader<FormantViews>)> {
+pub fn take_formant(_: ItcmZeroed) -> Option<(Writer<FormantViews>, Reader<FormantViews>)> {
     if FORMANT_TAKEN.swap(true, Ordering::AcqRel) {
         return None;
     }

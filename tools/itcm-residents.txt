@@ -11,3 +11,8 @@ chimera_board::shared::KITS | Kits | 1 | chimera_board::shared::take_ui
 chimera_engine::dsp::drum::view::KIT_VIEW | KitView | 1 | <chimera_engine::dsp::drum::view::KitWriter>::publish_all
 chimera_board::shared::AUDIO | AudioShared | 3 | chimera_board::shared::take_audio
 chimera_engine::part_eq::PART_EQS | PartEqs | 1 | <chimera_engine::instrument::Instrument>::part_eq
+# ADR 0341: the 12-voice pool's D2 came from these three. `take_formant` is
+# inlined and `REGISTRY` has no taker, so neither has an owner symbol.
+chimera_board::shared::KNOBS | KnobPublisher | 1 | chimera_board::shared::take_audio
+chimera_board::shared::REGISTRY | StreamRegistry | 1
+chimera_board::shared::FORMANT | FormantViews | 1

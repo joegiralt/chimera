@@ -32,6 +32,8 @@ pub(crate) struct PickAt {
     pub(crate) mode: PartMode,
     pub(crate) note: MidiNote,
     pub(crate) origin: NoteOrigin,
+    /// A plain note takes voices 8 to 11 first: a source streams.
+    pub(crate) high_first: bool,
 }
 
 /// A note asking the card: the key struck, the note it plays (snapped or
@@ -64,6 +66,7 @@ pub struct AdmitDoor {
     follows: fn(&Instrument) -> [Cost; MAX_VOICES],
     fade_replaced: fn(&mut Instrument, &AudioShared),
     ramps: fn(&AudioShared) -> super::part_sound::Ramps,
+    streams: fn(&AudioShared, &GateView<'_>) -> bool,
 }
 
 /// `AdmitDoor::strike_ready`'s entry.
@@ -107,6 +110,12 @@ impl AdmitDoor {
     #[inline(always)]
     pub(crate) fn ramps(&self, shared: &AudioShared) -> super::part_sound::Ramps {
         (self.ramps)(shared)
+    }
+
+    /// Whether a Part plays a streamed source (`Instrument::streams_in`).
+    #[inline(always)]
+    pub(crate) fn streams(&self, shared: &AudioShared, src: &GateView<'_>) -> bool {
+        (self.streams)(shared, src)
     }
 
     #[inline(always)]
@@ -185,7 +194,22 @@ impl Instrument {
         follows: Self::follows_in,
         fade_replaced: Self::fade_replaced_in,
         ramps: Self::ramps_in,
+        streams: Self::streams_in,
     };
+
+    /// Whether any Part plays TAPE on a streamed source: its notes may
+    /// need a ring, so plain notes leave voices 0 to 7 to them (ADR 0341).
+    #[optimize(size)]
+    fn streams_in(shared: &AudioShared, src: &GateView<'_>) -> bool {
+        use crate::dsp::tape_engine::read::Descriptor;
+        shared.parts.iter().any(|a| {
+            a.params.engine() == EngineType::Tape
+                && a.source
+                    .and_then(|id| src.bytes(id))
+                    .and_then(Descriptor::from_bytes)
+                    .is_some_and(|d| d.is_streamed())
+        })
+    }
 
     /// What key `key`'s note `note` on Part `p`, reading `source`, asks of
     /// the card (slice 1 § 5.5): its bill at the fastest it can read, from
@@ -360,6 +384,7 @@ impl Instrument {
     /// isn't another Part's guarded one goes (`Allocator::card_stealable`,
     /// ADR 0281), at the note's Part's cap too: the cap limits voices, not
     /// bandwidth.
+    #[optimize(size)]
     fn admit_stream(
         &self,
         new: Bill,
@@ -370,7 +395,7 @@ impl Instrument {
         if fault != CardFault::Clear {
             return Admit::Refuse;
         }
-        let others = VoiceIdx::ALL
+        let others = VoiceIdx::STREAMING
             .iter()
             .zip(&self.streaming)
             .filter(|&(&v, _)| Some(v) != on)
@@ -406,12 +431,13 @@ impl Instrument {
     /// make room, none goes. Only voices that aren't another Part's
     /// guarded ones go (`Allocator::card_stealable`, ADR 0281). False: it
     /// doesn't fit now.
+    #[optimize(size)]
     fn admit_mid(&mut self, v: VoiceIdx, new: Bill) -> bool {
         let Some(part) = self.alloc.slot(v).part() else {
             return false;
         };
         let alloc = &self.alloc;
-        let others = VoiceIdx::ALL
+        let others = VoiceIdx::STREAMING
             .iter()
             .zip(&self.streaming)
             .filter(|&(&w, _)| w != v)
@@ -463,7 +489,7 @@ impl Instrument {
         src: &GateView<'_>,
         stats: Option<&StreamStats>,
     ) {
-        for vi in VoiceIdx::ALL {
+        for vi in VoiceIdx::STREAMING {
             let v = vi.index();
             let s = *self.alloc.slot(vi);
             let (Some(q), Some(note)) = (s.part(), s.note()) else {
@@ -504,6 +530,7 @@ impl Instrument {
     /// steals, the top-ranked; else refused, nothing stolen. A STEAL GLIDE
     /// retrigger carries on the held note, admitted mid-note (`raise`).
     /// Returns what the note is paid; `None`: refused, counted.
+    #[optimize(size)]
     fn pick_streamed(
         &mut self,
         at: PickAt,
@@ -511,7 +538,7 @@ impl Instrument {
         new: Paid,
         (stats, fault): (Option<&StreamStats>, CardFault),
     ) -> Option<(VoiceIdx, Option<Paid>)> {
-        if let Some(vi) = self.pick_one(at, cost) {
+        if let Some(vi) = self.pick_one(at, cost, (VoiceSet::STREAMING, false)) {
             let v = vi.index();
             let s = *self.alloc.slot(vi);
             let replaces = !s.dying()
@@ -538,10 +565,13 @@ impl Instrument {
             let moves = !replaces && !capped;
             // Behind a fade already running (a cut's, a shed's), the note
             // shares that ring's bill: no steal (#764, #706).
-            let behind = VoiceIdx::ALL.into_iter().filter(|_| moves).find(|&d| {
-                self.alloc.slot(d).dying()
-                    && self.admit_stream(new.bill, Some(d), at.part, fault) == Admit::Ok
-            });
+            let behind = VoiceIdx::STREAMING
+                .into_iter()
+                .filter(|_| moves)
+                .find(|&d| {
+                    self.alloc.slot(d).dying()
+                        && self.admit_stream(new.bill, Some(d), at.part, fault) == Admit::Ok
+                });
             if let Some(d) = behind {
                 return Some((d, Some(new)));
             }

@@ -5,11 +5,11 @@
 
 use super::ring::Rings;
 use super::units::{AudioBlocks, SlotIdx};
-use crate::voice_alloc::VoiceIdx;
+use crate::voice_alloc::StreamVoice;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Want {
-    pub voice: VoiceIdx,
+    pub voice: StreamVoice,
     pub slot: SlotIdx,
     pub deadline: AudioBlocks,
 }

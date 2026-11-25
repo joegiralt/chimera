@@ -28,10 +28,10 @@ use loom::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use super::layout::{CHUNK_BYTES, ChunkIdx};
 use super::slot::{Finish, Slot, SlotState};
 use super::units::{AudioBlocks, Frames, Generation, Packing, SlotIdx};
-use crate::hw::MAX_VOICES;
+use crate::hw::STREAM_VOICES;
 use crate::project::SourceId;
 use crate::storage::twelve::unpack12;
-use crate::voice_alloc::VoiceIdx;
+use crate::voice_alloc::StreamVoice;
 
 /// Frames of the chunk before, ahead of a slot's own.
 pub const GUARD_FRAMES: Frames = Frames::new(4);
@@ -125,7 +125,7 @@ const _: () = assert!(SourceId::ALL.len() < u8::MAX as usize);
 
 /// Each voice's slot C bytes. All-zero bytes are valid, not yet taken.
 pub struct ThirdSlots {
-    bytes: [SlotCell; MAX_VOICES],
+    bytes: [SlotCell; STREAM_VOICES],
     taken: AtomicBool,
 }
 
@@ -144,7 +144,7 @@ impl ThirdSlots {
     #[cfg(not(loom))]
     pub const fn new() -> ThirdSlots {
         ThirdSlots {
-            bytes: [const { UnsafeCell::new([0; SLOT_BYTES]) }; MAX_VOICES],
+            bytes: [const { UnsafeCell::new([0; SLOT_BYTES]) }; STREAM_VOICES],
             taken: AtomicBool::new(false),
         }
     }
@@ -198,7 +198,7 @@ impl Ring {
 /// at generation 0, Unguarded, its sides not yet taken. The board builds
 /// it so, in place in SRAM4, and its `ThirdSlots` in D2.
 pub struct Rings {
-    rings: [Ring; MAX_VOICES],
+    rings: [Ring; STREAM_VOICES],
     taken: AtomicBool,
 }
 
@@ -213,7 +213,7 @@ impl Rings {
     #[cfg(not(loom))]
     pub const fn new() -> Rings {
         Rings {
-            rings: [const { Ring::new() }; MAX_VOICES],
+            rings: [const { Ring::new() }; STREAM_VOICES],
             taken: AtomicBool::new(false),
         }
     }
@@ -242,14 +242,14 @@ impl Rings {
             AudioSide { at },
             CardSide {
                 at,
-                live: [[false; SlotIdx::ALL.len()]; MAX_VOICES],
+                live: [[false; SlotIdx::ALL.len()]; STREAM_VOICES],
             },
         ))
     }
 
     /// Every Wanted slot and its deadline, for EDF.
-    pub fn wants(&self) -> impl Iterator<Item = (VoiceIdx, SlotIdx, AudioBlocks)> + '_ {
-        VoiceIdx::ALL.into_iter().flat_map(move |v| {
+    pub fn wants(&self) -> impl Iterator<Item = (StreamVoice, SlotIdx, AudioBlocks)> + '_ {
+        StreamVoice::ALL.into_iter().flat_map(move |v| {
             SlotIdx::ALL
                 .into_iter()
                 .filter_map(move |s| match self.slot(v, s).seen() {
@@ -260,22 +260,22 @@ impl Rings {
     }
 
     /// Slot `s` of voice `v`'s state, as the card sees it.
-    pub fn seen(&self, v: VoiceIdx, s: SlotIdx) -> SlotState {
+    pub fn seen(&self, v: StreamVoice, s: SlotIdx) -> SlotState {
         self.slot(v, s).seen()
     }
 
     /// The source voice `v`'s wants read (`AudioTurn::stream`). Read
     /// after a claim, whose `Acquire` saw the want's `Release`: the
     /// source its note set before it.
-    pub fn source(&self, v: VoiceIdx) -> Option<SourceId> {
+    pub fn source(&self, v: StreamVoice) -> Option<SourceId> {
         self.rings[v.index()].source.load(Ordering::Relaxed)
     }
 
-    fn slot(&self, v: VoiceIdx, s: SlotIdx) -> &Slot {
+    fn slot(&self, v: StreamVoice, s: SlotIdx) -> &Slot {
         &self.rings[v.index()].slots[s.index()]
     }
 
-    fn guard(&self, v: VoiceIdx, s: SlotIdx) -> &AtomicU8 {
+    fn guard(&self, v: StreamVoice, s: SlotIdx) -> &AtomicU8 {
         &self.rings[v.index()].guard[s.index()]
     }
 }
@@ -288,15 +288,15 @@ struct Store<'r> {
 }
 
 impl<'r> Store<'r> {
-    fn slot(self, v: VoiceIdx, s: SlotIdx) -> &'r Slot {
+    fn slot(self, v: StreamVoice, s: SlotIdx) -> &'r Slot {
         self.rings.slot(v, s)
     }
 
-    fn guard(self, v: VoiceIdx, s: SlotIdx) -> &'r AtomicU8 {
+    fn guard(self, v: StreamVoice, s: SlotIdx) -> &'r AtomicU8 {
         self.rings.guard(v, s)
     }
 
-    fn cell(self, v: VoiceIdx, s: SlotIdx) -> &'r SlotCell {
+    fn cell(self, v: StreamVoice, s: SlotIdx) -> &'r SlotCell {
         let near = &self.rings.rings[v.index()].bytes;
         match s {
             SlotIdx::A => &near[0],
@@ -326,20 +326,20 @@ impl<'s> AudioTurn<'s> {
     /// Voice `v`'s wants read `id` from here on: set at a note's start,
     /// its last note's slots cancelled, before its wants (whose `Release`
     /// publishes it).
-    pub fn stream(&self, v: VoiceIdx, id: SourceId) {
+    pub fn stream(&self, v: StreamVoice, id: SourceId) {
         self.at.rings.rings[v.index()]
             .source
             .store(id, Ordering::Relaxed);
     }
 
-    pub fn seen(&self, v: VoiceIdx, s: SlotIdx) -> SlotState {
+    pub fn seen(&self, v: StreamVoice, s: SlotIdx) -> SlotState {
         self.at.slot(v, s).seen()
     }
 
     /// Empty → Wanted: the generation its fill will carry.
     pub fn want(
         &self,
-        v: VoiceIdx,
+        v: StreamVoice,
         s: SlotIdx,
         c: ChunkIdx,
         by: AudioBlocks,
@@ -353,11 +353,11 @@ impl<'s> AudioTurn<'s> {
     /// use chimera_engine::stream::layout::ChunkIdx;
     /// use chimera_engine::stream::ring::Rings;
     /// use chimera_engine::stream::units::{AudioBlocks, SlotIdx};
-    /// use chimera_engine::voice_alloc::VoiceIdx;
+    /// use chimera_engine::voice_alloc::StreamVoice;
     /// use chimera_engine::stream::ring::ThirdSlots;
     /// static RINGS: Rings = Rings::new();
     /// static THIRD: ThirdSlots = ThirdSlots::new();
-    /// let (v, s) = (VoiceIdx::ALL[0], SlotIdx::A);
+    /// let (v, s) = (StreamVoice::ALL[0], SlotIdx::A);
     /// let (mut audio, mut card) = RINGS.sides(&THIRD).unwrap();
     /// let mut turn = audio.turn();
     /// let g = turn.want(v, s, ChunkIdx::new(0).unwrap(), AudioBlocks::new(9)).unwrap();
@@ -373,11 +373,11 @@ impl<'s> AudioTurn<'s> {
     /// use chimera_engine::stream::layout::ChunkIdx;
     /// use chimera_engine::stream::ring::Rings;
     /// use chimera_engine::stream::units::{AudioBlocks, SlotIdx};
-    /// use chimera_engine::voice_alloc::VoiceIdx;
+    /// use chimera_engine::voice_alloc::StreamVoice;
     /// use chimera_engine::stream::ring::ThirdSlots;
     /// static RINGS: Rings = Rings::new();
     /// static THIRD: ThirdSlots = ThirdSlots::new();
-    /// let (v, s) = (VoiceIdx::ALL[0], SlotIdx::A);
+    /// let (v, s) = (StreamVoice::ALL[0], SlotIdx::A);
     /// let (mut audio, _card) = RINGS.sides(&THIRD).unwrap();
     /// let mut turn = audio.turn();
     /// let g = turn.want(v, s, ChunkIdx::new(0).unwrap(), AudioBlocks::new(9)).unwrap();
@@ -385,25 +385,25 @@ impl<'s> AudioTurn<'s> {
     /// turn.release(v, s);
     /// drop(ready);
     /// ```
-    pub fn release(&mut self, v: VoiceIdx, s: SlotIdx) {
+    pub fn release(&mut self, v: StreamVoice, s: SlotIdx) {
         self.at.slot(v, s).release();
     }
 
     /// Whatever the slot holds → Empty, under a new generation: a fill in
     /// flight is dropped.
-    pub fn cancel(&mut self, v: VoiceIdx, s: SlotIdx) {
+    pub fn cancel(&mut self, v: StreamVoice, s: SlotIdx) {
         self.at.slot(v, s).cancel();
     }
 
     /// Every slot of voice `v` cancelled.
-    pub fn cancel_all(&mut self, v: VoiceIdx) {
+    pub fn cancel_all(&mut self, v: StreamVoice) {
         for s in SlotIdx::ALL {
             self.cancel(v, s);
         }
     }
 
     /// The slot's samples, if it is Ready under `g`.
-    pub fn ready<'t>(&'t self, v: VoiceIdx, s: SlotIdx, g: Generation) -> Option<Ready<'t>> {
+    pub fn ready<'t>(&'t self, v: StreamVoice, s: SlotIdx, g: Generation) -> Option<Ready<'t>> {
         let chunk = self.at.slot(v, s).ready(g)?;
         // `Acquire`: a guard the card patched in later (`fill_done`) is
         // written whole when seen.
@@ -481,7 +481,7 @@ impl<'a> Ready<'a> {
 /// check.
 #[must_use = "finish with fill_done or requeue"]
 pub struct Claim {
-    voice: VoiceIdx,
+    voice: StreamVoice,
     slot: SlotIdx,
     chunk: ChunkIdx,
     generation: Generation,
@@ -492,7 +492,7 @@ impl Claim {
         self.chunk
     }
 
-    pub fn voice(&self) -> VoiceIdx {
+    pub fn voice(&self) -> StreamVoice {
         self.voice
     }
 
@@ -504,7 +504,7 @@ impl Claim {
 /// The card's side: the one writer of slot bytes.
 pub struct CardSide<'r> {
     at: Store<'r>,
-    live: [[bool; SlotIdx::ALL.len()]; MAX_VOICES],
+    live: [[bool; SlotIdx::ALL.len()]; STREAM_VOICES],
 }
 
 impl<'r> CardSide<'r> {
@@ -514,7 +514,7 @@ impl<'r> CardSide<'r> {
     }
 
     /// Wanted → Filling.
-    pub fn claim(&mut self, v: VoiceIdx, s: SlotIdx) -> Option<Claim> {
+    pub fn claim(&mut self, v: StreamVoice, s: SlotIdx) -> Option<Claim> {
         if self.live[v.index()][s.index()] {
             return None;
         }
@@ -543,11 +543,11 @@ impl<'r> CardSide<'r> {
     /// use chimera_engine::stream::layout::ChunkIdx;
     /// use chimera_engine::stream::ring::Rings;
     /// use chimera_engine::stream::units::{AudioBlocks, SlotIdx};
-    /// use chimera_engine::voice_alloc::VoiceIdx;
+    /// use chimera_engine::voice_alloc::StreamVoice;
     /// use chimera_engine::stream::ring::ThirdSlots;
     /// static RINGS: Rings = Rings::new();
     /// static THIRD: ThirdSlots = ThirdSlots::new();
-    /// let v = VoiceIdx::ALL[0];
+    /// let v = StreamVoice::ALL[0];
     /// let (mut audio, mut card) = RINGS.sides(&THIRD).unwrap();
     /// let turn = audio.turn();
     /// let at = AudioBlocks::new(9);

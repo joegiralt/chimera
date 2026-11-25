@@ -27,7 +27,8 @@ fn closed_lands_open_refuses() {
 
     DOOR_CELL.close();
     for cell in [held::RESERVE, held::MAX_VOICES] {
-        let note = view::voices_note(cell, ui.project().perf().parts()).expect("the rule is off");
+        let note = view::voices_note(cell, ui.project().perf().parts(), PartId::ALL[0])
+            .expect("the rule is off");
         assert_eq!(note.as_str(), view::RULE_OFF);
     }
     assert!(ui.edit_to(p1, held::RESERVE, 2.0), "closed: a plain edit");
@@ -40,9 +41,17 @@ fn closed_lands_open_refuses() {
 
     // Open: 10 booked shows; up is refused, down lands.
     DOOR_CELL.open_host();
-    let note = view::voices_note(held::RESERVE, ui.project().perf().parts()).unwrap();
-    assert_eq!(note.as_str(), "RESERVES 10/8");
-    assert!(view::voices_note(held::MAX_VOICES, ui.project().perf().parts()).is_none());
+    let note =
+        view::voices_note(held::RESERVE, ui.project().perf().parts(), PartId::ALL[0]).unwrap();
+    assert_eq!(note.as_str(), "RESERVES 10/12");
+    assert!(
+        view::voices_note(
+            held::MAX_VOICES,
+            ui.project().perf().parts(),
+            PartId::ALL[0]
+        )
+        .is_none()
+    );
     let rev = ui.project().rev();
     assert!(!ui.edit_to(p1, held::RESERVE, 3.0));
     assert_eq!(ui.project().rev(), rev);

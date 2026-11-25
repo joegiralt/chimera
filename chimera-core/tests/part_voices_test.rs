@@ -30,7 +30,7 @@ use chimera_core::voice_limit::{
 use common::drum::{PLAY_BUDGET, drum_hits, drum_rig};
 
 const BUDGET: SampleBudget =
-    SampleBudget::for_cpu((7_000 * 4_800_000 / AUDIO_BUDGET_PERCENT as u64) as u32);
+    SampleBudget::for_cpu((8_000 * 4_800_000 / AUDIO_BUDGET_PERCENT as u64) as u32);
 const NOTE_COST: Cost = Cost(610);
 const NONE: Cost = Cost::ZERO;
 
@@ -106,14 +106,14 @@ fn counts_and_caps_are_bounded() {
     assert_eq!(VoiceCount::new(MAX_VOICES as u8), Some(VoiceCount::POOL));
     assert_eq!(VoiceCount::new(MAX_VOICES as u8 + 1), None);
     assert_eq!(VoiceCap::new(0), None, "a Part always gets a voice");
-    assert!(VoiceCap::new(1).is_some() && VoiceCap::new(9).is_none());
+    assert!(VoiceCap::new(1).is_some() && VoiceCap::new(MAX_VOICES as u8 + 1).is_none());
     for c in 0..=VoiceCount::POOL.get() {
         assert_eq!(MaxVoices::from_code(c).unwrap().code(), c);
         assert_eq!(Reserve::from_code(c).unwrap().code(), c);
     }
     assert_eq!(MaxVoices::from_code(0), Some(MaxVoices::Auto));
-    assert_eq!(MaxVoices::from_code(9), None);
-    assert_eq!(Reserve::from_code(9), None);
+    assert_eq!(MaxVoices::from_code(MAX_VOICES as u8 + 1), None);
+    assert_eq!(Reserve::from_code(MAX_VOICES as u8 + 1), None);
     assert_eq!(VoiceLimit::default(), VoiceLimit::AUTO);
     assert_eq!(PartParams::for_part(3).voices(), Asked::AUTO);
 }
@@ -131,26 +131,26 @@ fn a_cap_is_reached_at_its_count_and_a_reserve_guards_up_to_it() {
 fn reserves_are_booked_within_the_pool() {
     let mut l = Limits::AUTO;
     assert_eq!(l.booked().count(), VoiceCount::ZERO);
-    let two = VoiceLimit::new(MaxVoices::Auto, reserve(2)).unwrap();
+    let three = VoiceLimit::new(MaxVoices::Auto, reserve(3)).unwrap();
     for p in PartId::ALL.into_iter().take(4) {
-        assert_eq!(l.try_set(p, two), Ok(()));
+        assert_eq!(l.try_set(p, three), Ok(()));
     }
     assert_eq!(l.booked().count(), VoiceCount::POOL);
-    let refused = l.try_set(part(4), two).unwrap_err();
-    assert!(matches!(refused, Refusal::Overbooked(b) if b.sum().get() == 10));
+    let refused = l.try_set(part(4), three).unwrap_err();
+    assert!(matches!(refused, Refusal::Overbooked(b) if b.sum().get() == 15));
     assert_eq!(l.booked().count(), VoiceCount::POOL, "nothing written");
-    assert_eq!(Booked::new(9), None);
+    assert_eq!(Booked::new(MAX_VOICES as u8 + 1), None);
     assert_eq!(
         Booked::sum(&[
-            reserve(5),
-            reserve(4),
+            reserve(7),
+            reserve(6),
             Reserve::NONE,
             Reserve::NONE,
             Reserve::NONE,
             Reserve::NONE
         ])
         .map_err(|o| o.sum().get()),
-        Err(9)
+        Err(13)
     );
 }
 
@@ -159,7 +159,7 @@ fn a_reserve_over_its_cap_is_unlawful() {
     let o = VoiceLimit::new(cap(2), reserve(3)).unwrap_err();
     assert_eq!((o.reserve(), o.cap().count().get()), (reserve(3), 2));
     assert!(VoiceLimit::new(cap(2), reserve(2)).is_ok());
-    assert!(VoiceLimit::new(MaxVoices::Auto, reserve(8)).is_ok());
+    assert!(VoiceLimit::new(MaxVoices::Auto, reserve(MAX_VOICES as u8)).is_ok());
     let a = Asked {
         max: cap(1),
         reserve: reserve(4),
@@ -171,11 +171,11 @@ fn a_reserve_over_its_cap_is_unlawful() {
 #[test]
 fn shares_are_lawful_or_over() {
     assert!(matches!(
-        Shares::from_parts(&asks(&[reserved(0, 8)])),
+        Shares::from_parts(&asks(&[reserved(0, MAX_VOICES as u8)])),
         Shares::Lawful(_)
     ));
     assert!(matches!(
-        Shares::from_parts(&asks(&[reserved(0, 5), reserved(1, 4)])),
+        Shares::from_parts(&asks(&[reserved(0, 7), reserved(1, 6)])),
         Shares::Over(_)
     ));
     let over_cap = Asked {
@@ -192,16 +192,16 @@ fn the_cells_steps_saturate_and_end() {
     use chimera_core::voice_limit::Edge;
     assert_eq!(MaxVoices::Auto.stepped(-1), MaxVoices::Auto);
     assert_eq!(MaxVoices::Auto.stepped(1), cap(1));
-    assert_eq!(cap(7).stepped(5), cap(8));
-    assert_eq!(MaxVoices::ended(Edge::High), cap(8));
+    assert_eq!(cap(11).stepped(5), cap(12));
+    assert_eq!(MaxVoices::ended(Edge::High), cap(12));
     assert_eq!(MaxVoices::ended(Edge::Low), MaxVoices::Auto);
     assert_eq!(reserve(1).stepped(-3), Reserve::NONE);
-    assert_eq!(Reserve::ended(Edge::High), reserve(8));
+    assert_eq!(Reserve::ended(Edge::High), reserve(12));
     assert_eq!(MaxVoices::from_f32(f32::NAN), MaxVoices::Auto);
     assert_eq!(MaxVoices::from_f32(-2.0), MaxVoices::Auto);
     assert_eq!(MaxVoices::from_f32(3.9), cap(3));
-    assert_eq!(MaxVoices::from_f32(300.0), cap(8));
-    assert_eq!(Reserve::from_f32(9.0), reserve(8));
+    assert_eq!(MaxVoices::from_f32(300.0), cap(12));
+    assert_eq!(Reserve::from_f32(13.0), reserve(12));
 }
 
 /// The cells' names are their types' codes: `names[code]` is the code's
@@ -339,7 +339,7 @@ fn a_reserve_raised_mid_note_guards_from_then_on() {
     for i in 0..4 {
         on(&mut a, 0, 60 + i);
     }
-    for i in 0..4 {
+    for i in 0..MAX_VOICES as u8 - 4 {
         on(&mut a, 1, 70 + i);
     }
     assert_eq!(voice(on(&mut a, 1, 80)), 0, "unguarded: Part 1's oldest");
@@ -385,7 +385,7 @@ fn a_reserved_part_keeps_its_voices() {
     for i in 0..4 {
         on(&mut a, 0, 60 + i);
     }
-    for i in 0..4 {
+    for i in 0..MAX_VOICES as u8 - 4 {
         on(&mut a, 1, 70 + i);
     }
     assert_eq!(voice(on(&mut a, 1, 80)), 4);
@@ -400,7 +400,7 @@ fn a_part_above_its_reserve_loses_down_to_it() {
     for i in 0..5 {
         on(&mut a, 0, 60 + i);
     }
-    for i in 0..3 {
+    for i in 0..MAX_VOICES as u8 - 5 {
         on(&mut a, 1, 70 + i);
     }
     let got: Vec<usize> = (0..4).map(|i| voice(on(&mut a, 1, 80 + i))).collect();
@@ -415,10 +415,10 @@ fn a_tail_of_a_guarded_part_is_fair_game() {
     let mut a = limited(&[reserved(0, 1)]);
     on(&mut a, 0, 60);
     a.release(VoiceIdx::ALL[0]);
-    for i in 0..7 {
+    for i in 0..MAX_VOICES as u8 - 1 {
         on(&mut a, 1, 70 + i);
     }
-    assert_eq!(voice(on(&mut a, 1, 80)), 0, "Part 1's tail, oldest first");
+    assert_eq!(voice(on(&mut a, 1, 90)), 0, "Part 1's tail, oldest first");
 }
 
 /// Two held notes and a tail on RESERVE 2: the held ones count, so the
@@ -430,7 +430,7 @@ fn only_held_notes_count_toward_the_reserve() {
         on(&mut a, 0, 60 + i);
     }
     a.release(VoiceIdx::ALL[2]);
-    for i in 0..5 {
+    for i in 0..MAX_VOICES as u8 - 3 {
         on(&mut a, 1, 70 + i);
     }
     assert_eq!(voice(on(&mut a, 1, 80)), 2, "the tail");
@@ -443,8 +443,8 @@ fn only_held_notes_count_toward_the_reserve() {
 
 #[test]
 fn every_voice_guarded_refuses_another_part() {
-    let mut a = limited(&[reserved(0, 8)]);
-    for i in 0..8 {
+    let mut a = limited(&[reserved(0, MAX_VOICES as u8)]);
+    for i in 0..MAX_VOICES as u8 {
         on(&mut a, 0, 60 + i);
     }
     assert_eq!(on(&mut a, 1, 80), Alloc::Refused);
@@ -454,9 +454,11 @@ fn every_voice_guarded_refuses_another_part() {
 /// A reserve holds no free voice back.
 #[test]
 fn a_reserve_takes_nothing_while_voices_are_free() {
-    let mut a = limited(&[reserved(0, 8)]);
-    let got: Vec<usize> = (0..8).map(|i| voice(on(&mut a, 1, 60 + i))).collect();
-    assert_eq!(got, (0..8).collect::<Vec<_>>());
+    let mut a = limited(&[reserved(0, MAX_VOICES as u8)]);
+    let got: Vec<usize> = (0..MAX_VOICES as u8)
+        .map(|i| voice(on(&mut a, 1, 60 + i)))
+        .collect();
+    assert_eq!(got, (0..MAX_VOICES).collect::<Vec<_>>());
     assert_eq!(voice(on(&mut a, 0, 80)), 0, "Part 0 steals Part 1's oldest");
 }
 
@@ -703,7 +705,10 @@ fn the_part_block_reads_and_writes_both() {
     m.set(PartParams::MAX_VOICES, 0.0);
     assert_eq!(m.voices().max, MaxVoices::Auto);
     assert_eq!(m.enum_ident(PartParams::MAX_VOICES), Some("AUTO"));
-    assert!(!m.set_enum_code(PartParams::RESERVE, 9), "past the pool");
+    assert!(
+        !m.set_enum_code(PartParams::RESERVE, MAX_VOICES as u8 + 1),
+        "past the pool"
+    );
     assert_eq!(m.voices().reserve, reserve(2));
 }
 
@@ -827,28 +832,28 @@ fn the_rule_refuses_a_reserve_over_its_cap_and_reserves_past_the_pool() {
         s.refusal(p, limit(2, 3)),
         Some(Refusal::OverCap(o)) if o.reserve() == reserve(3) && o.cap() == VoiceCap::new(2).unwrap()
     ));
-    let s = Shares::from_parts(&asks(&[(1, limit(0, 6))]));
-    assert_eq!(s.refusal(p, limit(0, 2)), None, "8 fits");
+    let s = Shares::from_parts(&asks(&[(1, limit(0, 8))]));
+    assert_eq!(s.refusal(p, limit(0, 4)), None, "12 fits");
     assert!(matches!(
-        s.refusal(p, limit(0, 3)),
-        Some(Refusal::Overbooked(b)) if b.sum().get() == 9
+        s.refusal(p, limit(0, 5)),
+        Some(Refusal::Overbooked(b)) if b.sum().get() == 13
     ));
     // Past the rule already (a file): coming down lands, going up doesn't.
-    let s = Shares::from_parts(&asks(&[(1, limit(0, 6)), (0, limit(0, 5))]));
+    let s = Shares::from_parts(&asks(&[(1, limit(0, 8)), (0, limit(0, 7))]));
     assert!(matches!(s, Shares::Over(_)));
     assert_eq!(s.refusal(p, limit(0, 4)), None);
-    assert!(s.refusal(p, limit(0, 6)).is_some());
+    assert!(s.refusal(p, limit(0, 8)).is_some());
     let s = Shares::from_parts(&asks(&[(0, limit(1, 4))]));
     assert_eq!(s.refusal(p, limit(2, 4)), None, "cap up, the excess down");
     assert!(s.refusal(p, limit(1, 5)).is_some(), "the excess up");
 }
 
-/// Part 2 reserves 6; Part 1's RESERVE turned to 3 would book 9: held
+/// Part 2 reserves 10; Part 1's RESERVE turned to 3 would book 13: held
 /// dimmed with its reason, nothing written; back to 2 it lands.
 #[test]
 fn a_reserve_past_the_pool_is_held_with_its_reason() {
     let mut ui = voices_page(ButtonId::B1, |p| {
-        p.edit_part(part(1)).mix.set_voices(limit(0, 6))
+        p.edit_part(part(1)).mix.set_voices(limit(0, 10))
     });
     feed(&mut ui, Input::turn(EncoderId::C, 2));
     assert_eq!(ui.project().part(part(0)).mix.voices(), limit(0, 2));
@@ -861,9 +866,9 @@ fn a_reserve_past_the_pool_is_held_with_its_reason() {
     );
     let shown = ui.held_choice().expect("3 held");
     assert_eq!(shown.held.code(), 3);
-    assert!(matches!(shown.why, Reason::Voices(Refusal::Overbooked(b)) if b.sum().get() == 9));
+    assert!(matches!(shown.why, Reason::Voices(Refusal::Overbooked(b)) if b.sum().get() == 13));
     let why = held::reason(shown.why);
-    assert_eq!(why.as_str(), "RESERVES 9 · POOL HOLDS 8");
+    assert_eq!(why.as_str(), "RESERVES 13 · POOL HOLDS 12");
     fits_band(why.as_str());
     let shot = screen::render_ui(&ui);
     assert!(screen::cell_reads(&shot, 2, "3"), "the held 3 shows");
@@ -899,12 +904,12 @@ fn a_reserve_over_its_cap_is_held_either_way() {
 #[test]
 fn a_set_past_the_pool_is_refused_aloud() {
     let mut ui = voices_page(ButtonId::B1, |p| {
-        p.edit_part(part(1)).mix.set_voices(limit(0, 8))
+        p.edit_part(part(1)).mix.set_voices(limit(0, 12))
     });
     assert!(!ui.edit_to(part(0), held::RESERVE, 1.0));
     assert_eq!(ui.project().part(part(0)).mix.voices(), Asked::AUTO);
     match ui.step_toast(0) {
-        ToastStep::Show(l) => assert_eq!(l.as_str(), "RESERVES 9 · POOL HOLDS 8"),
+        ToastStep::Show(l) => assert_eq!(l.as_str(), "RESERVES 13 · POOL HOLDS 12"),
         s => panic!("no toast: {s:?}"),
     }
     assert!(ui.edit_to(part(0), held::MAX_VOICES, 4.0));
@@ -917,9 +922,42 @@ fn the_reserve_cell_shows_the_reserves_booked() {
         p.edit_part(part(3)).mix.set_voices(limit(0, 3))
     });
     let parts = ui.project().perf().parts();
-    let note = view::voices_note(held::RESERVE, parts).unwrap();
-    assert_eq!(note.as_str(), "RESERVES 3/8");
-    assert!(view::voices_note(held::MAX_VOICES, parts).is_none());
+    let note = view::voices_note(held::RESERVE, parts, part(0)).unwrap();
+    assert_eq!(note.as_str(), "RESERVES 3/12");
+    assert!(view::voices_note(held::MAX_VOICES, parts, part(0)).is_none());
+}
+
+/// A TAPE Part's MAX VOICES says its streams hold at eight, the rings'
+/// (ADR 0341), whatever the cap; other engines say nothing.
+#[test]
+fn a_tape_parts_max_voices_says_streamed_notes_max_8() {
+    use chimera_core::params::{EngineType, ParamSnapshot};
+    use chimera_core::storage::{SourceRef, TapeSource};
+    let ui = voices_page(ButtonId::B1, |p| {
+        let e = p.edit_part(part(1));
+        e.sound.params = ParamSnapshot::for_engine(EngineType::Tape);
+        e.sound.source = Some(TapeSource {
+            r: SourceRef {
+                crc: 1,
+                frames: 100,
+                rate: 24_000,
+            },
+            tune: None,
+        });
+        e.mix.set_voices(limit(10, 0));
+    });
+    let parts = ui.project().perf().parts();
+    let note = |p| view::voices_note(held::MAX_VOICES, parts, part(p));
+    assert_eq!(note(1).unwrap().as_str(), "STREAMED NOTES MAX 8");
+    assert!(note(0).is_none(), "not TAPE");
+    // Capped at 8, nothing to say.
+    let ui = voices_page(ButtonId::B1, |p| {
+        let e = p.edit_part(part(1));
+        e.sound.params = ParamSnapshot::for_engine(EngineType::Tape);
+        e.mix.set_voices(limit(8, 0));
+    });
+    let parts = ui.project().perf().parts();
+    assert!(view::voices_note(held::MAX_VOICES, parts, part(1)).is_none());
 }
 
 /// Under STACK: EDIT from PRT is VOICES, SEQ back up; EDIT on from
@@ -942,9 +980,10 @@ fn voices_sits_between_prt_and_the_sound_rung() {
     assert!(ui.location().browse().is_some(), "the Sound rung");
 }
 
-/// MODE, MAX VOICES and RESERVE share one byte, every combination round
-/// trips, and the Part block holds them in one byte (ADR 0281); 20 B with
-/// the EQ's byte (ADR 0284), once the snapshots left AXI (ADR 0286).
+/// MODE, MAX VOICES and RESERVE share one `u16` (338 combinations, ADR
+/// 0341), every combination round trips, and the Part block holds them
+/// without growing (ADR 0281); 20 B with the EQ's byte (ADR 0284), once
+/// the snapshots left AXI (ADR 0286).
 #[test]
 fn voicing_packs_mode_cap_and_reserve() {
     use chimera_core::part::{PartMode, Voicing};
@@ -960,7 +999,7 @@ fn voicing_packs_mode_cap_and_reserve() {
             }
         }
     }
-    assert_eq!(core::mem::size_of::<Voicing>(), 1);
+    assert_eq!(core::mem::size_of::<Voicing>(), 2);
     assert_eq!(core::mem::size_of::<PartParams>(), 20);
 }
 
@@ -971,7 +1010,7 @@ fn voicing_packs_mode_cap_and_reserve() {
 fn a_held_value_stays_through_other_edits_and_drops_on_a_rule_change() {
     use chimera_core::part::PartParams as P;
     let mut ui = voices_page(ButtonId::B1, |p| {
-        p.edit_part(part(1)).mix.set_voices(limit(0, 6))
+        p.edit_part(part(1)).mix.set_voices(limit(0, 10))
     });
     feed(&mut ui, Input::turn(EncoderId::C, 3));
     assert!(ui.held_choice().is_some(), "3 held");

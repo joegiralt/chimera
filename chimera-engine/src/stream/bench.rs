@@ -23,14 +23,14 @@ use super::registry::StreamRegistry;
 use super::ring::{AudioTurn, Ready};
 use super::slot::SlotState;
 use super::units::{AudioBlocks, SlotIdx, SourceFrame, SourceRate};
-use crate::hw::{BLOCK_SIZE, MAX_VOICES};
+use crate::hw::{BLOCK_SIZE, STREAM_VOICES};
 use crate::project::SourceId;
 use crate::storage::Crc32;
-use crate::voice_alloc::VoiceIdx;
+use crate::voice_alloc::StreamVoice;
 
 /// A 1 MiB bed (`put`'s cap) is under 259 chunks.
 pub const MAX_BED_CHUNKS: usize = 264;
-const MAX_BEDS: usize = MAX_VOICES;
+const MAX_BEDS: usize = STREAM_VOICES;
 
 // A head in thousandths of a frame, a block past a whole bed, fits `u32`.
 const _: () = assert!(
@@ -71,13 +71,13 @@ impl Ratio {
 const _: () = assert!(MAX_BEDS <= SourceId::ALL.len());
 
 /// Stream `v`'s row in the stream registry.
-pub fn bed_id(v: VoiceIdx) -> SourceId {
+pub fn bed_id(v: StreamVoice) -> SourceId {
     SourceId::ALL[v.index()]
 }
 
 /// `file` registered as stream `v`'s bed, if a table of `chunks` covers
 /// exactly its chunks.
-fn admit(reg: &StreamRegistry, v: VoiceIdx, file: StreamFile, chunks: usize) -> bool {
+fn admit(reg: &StreamRegistry, v: StreamVoice, file: StreamFile, chunks: usize) -> bool {
     chunks == file.last_chunk().get() as usize + 1
         && file.frames().get() > 0
         && reg.insert(bed_id(v), file).is_ok()
@@ -291,7 +291,7 @@ impl<'a> BedTable<'a> {
         reg: &StreamRegistry,
         slot: &mut Option<BedCheck>,
     ) -> bool {
-        let (Some(&v), Some((_, crcs))) = (VoiceIdx::ALL.get(k), self.entry(k)) else {
+        let (Some(&v), Some((_, crcs))) = (StreamVoice::ALL.get(k), self.entry(k)) else {
             return false;
         };
         admit(reg, v, file, crcs.len() / 4) && self.check_into(k, slot.insert(NO_CHECK))
@@ -361,7 +361,7 @@ impl BenchBeds {
     pub fn set(
         &mut self,
         reg: &StreamRegistry,
-        v: VoiceIdx,
+        v: StreamVoice,
         file: StreamFile,
         check: BedCheck,
     ) -> bool {
@@ -373,7 +373,7 @@ impl BenchBeds {
     }
 
     /// Stream `v`'s table.
-    pub fn check(&self, v: VoiceIdx) -> Option<&BedCheck> {
+    pub fn check(&self, v: StreamVoice) -> Option<&BedCheck> {
         self.checks[v.index()].as_ref()
     }
 
@@ -489,7 +489,7 @@ struct Tick {
 
 /// A slot freed: Ready released, anything else (a want, a fill in flight)
 /// cancelled.
-fn free(turn: &mut AudioTurn<'_>, v: VoiceIdx, s: SlotIdx) {
+fn free(turn: &mut AudioTurn<'_>, v: StreamVoice, s: SlotIdx) {
     if matches!(turn.seen(v, s), SlotState::Ready { .. }) {
         turn.release(v, s);
     } else {
@@ -497,7 +497,7 @@ fn free(turn: &mut AudioTurn<'_>, v: VoiceIdx, s: SlotIdx) {
     }
 }
 
-fn ready<'t>(turn: &'t AudioTurn<'_>, v: VoiceIdx, s: SlotIdx) -> Option<Ready<'t>> {
+fn ready<'t>(turn: &'t AudioTurn<'_>, v: StreamVoice, s: SlotIdx) -> Option<Ready<'t>> {
     match turn.seen(v, s) {
         SlotState::Ready { generation, .. } => turn.ready(v, s, generation),
         _ => None,
@@ -531,7 +531,7 @@ impl BenchStreams {
         listen: Listen,
     ) -> Result<(), ArmError> {
         let k = usize::from(n.get());
-        if VoiceIdx::ALL[..k]
+        if StreamVoice::ALL[..k]
             .iter()
             .any(|&v| reg.get(bed_id(v)).is_none())
         {
@@ -539,7 +539,7 @@ impl BenchStreams {
         }
         // Off while the rest is written: a block that preempts does nothing.
         self.n.store(0, Ordering::Release);
-        for (h, v) in self.heads.iter().zip(VoiceIdx::ALL) {
+        for (h, v) in self.heads.iter().zip(StreamVoice::ALL) {
             h.primed.store(false, Ordering::Relaxed);
             let frames = reg.get(bed_id(v)).map_or(1, |f| f.frames().get());
             h.frames.store(frames, Ordering::Relaxed);
@@ -581,7 +581,7 @@ impl BenchStreams {
 
     /// The card IRQ's: a fill of `stream` failed its bed's table. The fill
     /// is published all the same.
-    pub fn check_failed(&self, stream: VoiceIdx) {
+    pub fn check_failed(&self, stream: StreamVoice) {
         self.check_errors[stream.index()].fetch_add(1, Ordering::Relaxed);
     }
 
@@ -611,7 +611,7 @@ impl BenchStreams {
         };
         self.blocks.fetch_add(1, Ordering::Relaxed);
         let mut asked = Asked::Nothing;
-        let streams = VoiceIdx::ALL.into_iter().zip(&self.heads);
+        let streams = StreamVoice::ALL.into_iter().zip(&self.heads);
         for (v, head) in streams.take(usize::from(n.get())) {
             if let Some(file) = reg.get(bed_id(v))
                 && self.step(turn, v, head, file, &tick)
@@ -627,7 +627,7 @@ impl BenchStreams {
     fn step(
         &self,
         turn: &mut AudioTurn<'_>,
-        v: VoiceIdx,
+        v: StreamVoice,
         head: &Head,
         file: &StreamFile,
         tick: &Tick,
@@ -715,7 +715,7 @@ impl BenchStreams {
         if !self.listening() {
             return;
         }
-        let v = VoiceIdx::ALL[0];
+        let v = StreamVoice::ALL[0];
         let head = &self.heads[0];
         let slots = SlotIdx::ALL.map(|s| ready(turn, v, s));
         let frames = head.frames.load(Ordering::Relaxed).max(1);
@@ -747,7 +747,7 @@ impl BenchStreams {
 /// An Empty slot wanted with chunk `c` by `due`.
 fn want(
     turn: &AudioTurn<'_>,
-    v: VoiceIdx,
+    v: StreamVoice,
     head: &Head,
     s: SlotIdx,
     c: ChunkIdx,

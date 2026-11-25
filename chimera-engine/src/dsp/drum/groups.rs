@@ -3,12 +3,12 @@
 
 //! A kit's voice groups (ADR 0280): each choke group in use counts once,
 //! each pad with choke OFF once; a NONE pad too, so NONE, a new group
-//! and a machine again can't take a kit past the bound (ADR 0318). DRUM plays in the 8-voice pool by
-//! keeping a kit to 8 groups, so a choke edit never grows a kit past
-//! them; a kit from before the bound loads and plays as it is. The UI's,
+//! and a machine again can't take a kit past the bound (ADR 0318). A kit
+//! keeps to 8 groups (`DRUM_GROUPS`, not the pool's twelve, ADR 0341), so a
+//! choke edit never grows a kit past them; a kit from before the bound loads and plays as it is. The UI's,
 //! linked into bank 2 with its door (`ui::kit_groups`).
 
-use crate::hw::MAX_VOICES;
+use crate::hw::DRUM_GROUPS;
 
 use super::types::{ChokeGroup, Kit, PadId};
 
@@ -64,11 +64,11 @@ impl KitChokes {
 pub struct VoiceGroups(u8);
 
 // One group fits a voice; a kit of only OFF pads has a group a pad.
-const _: () = assert!(MAX_VOICES >= 1 && MAX_VOICES <= PadId::ALL.len());
+const _: () = assert!(DRUM_GROUPS >= 1 && DRUM_GROUPS <= PadId::ALL.len());
 
 impl VoiceGroups {
-    /// The most a choke edit may take a kit to: one group a voice.
-    pub const MAX: VoiceGroups = VoiceGroups(MAX_VOICES as u8);
+    /// The most a choke edit may take a kit to: one group a drum voice (8).
+    pub const MAX: VoiceGroups = VoiceGroups(DRUM_GROUPS as u8);
 
     /// `kit`'s groups.
     pub fn of(kit: &Kit) -> VoiceGroups {

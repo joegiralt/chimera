@@ -274,9 +274,9 @@ fn a_parts_set_lands_on_its_part_and_leaves_the_box() {
 fn reserves_past_the_pool_are_refused_as_the_box_refuses_them() {
     chimera_core::bank2::DOOR_CELL.open_host_if_linked();
     let mut f = Fake::new();
-    set(&mut f, "PART2.RESERVE", "8");
-    assert_eq!(get(&mut f, "PART2.RESERVE").0, 8.0);
-    // Another Part's reserve past the pool's 8 writes nothing.
+    set(&mut f, "PART2.RESERVE", "12");
+    assert_eq!(get(&mut f, "PART2.RESERVE").0, 12.0);
+    // Another Part's reserve past the pool's 12 writes nothing.
     set(&mut f, "PART3.RESERVE", "2");
     assert_eq!(get(&mut f, "PART3.RESERVE").0, 0.0);
 }

@@ -30,7 +30,7 @@ use chimera_core::dsp::tape_engine::{
     COST_STREAM, Direction, FADE_HOLD, INC_MAX, Retrig, SliceCode, TapeEngine, TapeEngineParams,
     Wow, inc, ratio_max, tape_runs,
 };
-use chimera_core::hw::SampleBudget;
+use chimera_core::hw::{STREAM_VOICES, SampleBudget};
 use chimera_core::instrument::NoteOrigin;
 use chimera_core::mod_path::ModDestRegistry;
 use chimera_core::modulation::{ModSource, ModState};
@@ -49,7 +49,7 @@ use chimera_core::stream::ring::{AudioSide, Rings, ThirdSlots};
 use chimera_core::stream::stage::heads_for;
 use chimera_core::stream::test_card::TestCard;
 use chimera_core::stream::units::AudioBlocks;
-use chimera_core::voice_alloc::VoiceIdx;
+use chimera_core::voice_alloc::StreamVoice;
 use chimera_core::{MidiNote, Velocity};
 use chimera_hal::card_bus::{CardFault, Quiet};
 use chimera_hal::{BLOCK_SIZE, Ms};
@@ -65,7 +65,7 @@ const FRAMES: u32 = 720_000;
 const FILE: NonZeroU32 = NonZeroU32::new(FRAMES).unwrap();
 /// `HEAD_MS`, and room for XFADE's 100 ms before the loop.
 const HF: u32 = 4_800;
-const V: VoiceIdx = VoiceIdx::ALL[0];
+const V: StreamVoice = StreamVoice::ALL[0];
 /// A script's START turn under the note's head (`streamed_equals_whole`).
 const WARM: usize = usize::MAX;
 
@@ -109,7 +109,7 @@ impl<'r> Stream<'r> {
     }
 
     /// Voice `v`'s port this block.
-    fn with<R>(&mut self, v: VoiceIdx, f: impl FnOnce(&mut StreamPort<'_, '_>) -> R) -> R {
+    fn with<R>(&mut self, v: StreamVoice, f: impl FnOnce(&mut StreamPort<'_, '_>) -> R) -> R {
         let mut turn = self.audio.turn();
         let mut port = self.card.port(&mut turn, v, AudioBlocks::new(self.now));
         f(&mut port)
@@ -444,7 +444,7 @@ fn chord_burst_holds() {
             if k >= 5 {
                 st.serve();
             }
-            for (v, e) in VoiceIdx::ALL.into_iter().zip(decks.iter_mut()) {
+            for (v, e) in StreamVoice::ALL.into_iter().zip(decks.iter_mut()) {
                 st.with(v, |port| {
                     if k == 0 {
                         e.set_pitch(333.0);
@@ -619,7 +619,7 @@ fn a_start_turn_never_cuts_a_note() {
     for k in 0..420 {
         st.serve();
         let q = if k < 10 { p } else { moved };
-        let (va, vb) = (VoiceIdx::ALL[0], VoiceIdx::ALL[1]);
+        let (va, vb) = (StreamVoice::ALL[0], StreamVoice::ALL[1]);
         st.with(va, |port| {
             if k == 0 {
                 decks[0].start(60, &q, &stale.view(), SR, Some(port));
@@ -655,7 +655,7 @@ fn a_start_turn_never_cuts_a_note() {
     let mut out = Vec::new();
     for k in 0..100 {
         st.serve();
-        st.with(VoiceIdx::ALL[2], |port| {
+        st.with(StreamVoice::ALL[2], |port| {
             if k == 0 {
                 decks[2].start(60, &moved, &fresh.view(), SR, Some(port));
             }
@@ -1114,8 +1114,12 @@ fn ninth_stream_steals_oldest_released() {
         );
     }
     assert!(
-        pl.rig.inst.active().iter().all(|&a| a),
+        pl.rig.inst.active()[..STREAM_VOICES].iter().all(|&a| a),
         "eight streams play"
+    );
+    assert!(
+        pl.rig.inst.active()[STREAM_VOICES..].iter().all(|&a| !a),
+        "none past the rings'"
     );
 }
 
@@ -1492,6 +1496,88 @@ fn held_notes(notes: core::ops::Range<u8>, released: &[u8]) -> (Played<'static>,
     (pl, billed)
 }
 
+/// A streamed TAPE Part 1 beside plain Part 2 notes (ADR 0341).
+fn streamed_beside_plain() -> Played<'static> {
+    let whole = held_plain(&sine(RATE, 300.0, FRAMES), RATE);
+    let (rings, third) = rings();
+    let (rings, third) = (Box::leak(rings), Box::leak(third));
+    let st = Stream::new(rings, third, &whole, 0);
+    let p = TapeEngineParams {
+        tape: 0.0,
+        ..one_hold()
+    };
+    let src = OneSource::new(&st.card.held(&[0], HF));
+    Played::new(st, src, &[(0, p)])
+}
+
+/// ADR 0341: the stream rings are the first eight voices'. While a Part
+/// plays a streamed source, plain notes take voices 8 to 11 first, so an
+/// ALGO chord of eight leaves voices 4 to 7 free and the streamed note
+/// steals nothing; it never takes a voice without a ring.
+#[test]
+fn a_streamed_note_steals_nothing_while_the_high_voices_are_free() {
+    let mut pl = streamed_beside_plain();
+    for n in 0..8u8 {
+        pl.on(1, 40 + n);
+    }
+    pl.block();
+    let slots = pl.rig.inst.allocator().slots();
+    assert!(
+        slots[STREAM_VOICES..].iter().all(|s| !s.is_free()),
+        "the chord took 8 to 11 first"
+    );
+    pl.on(0, 60);
+    pl.block();
+    let v = pl.voice_of(0, 60).expect("the streamed note sounds");
+    assert!(v < 8, "voice {v} has no ring");
+    assert_eq!(pl.rig.inst.allocator().refused(), 0);
+    let held = pl
+        .rig
+        .inst
+        .allocator()
+        .slots()
+        .iter()
+        .filter(|s| s.part() == Some(PartId::ALL[1]) && s.held())
+        .count();
+    assert_eq!(held, 8, "no chord note was stolen");
+}
+
+/// RESERVE 8 on Part 2 guards eight notes; its plain notes took 8 to 11
+/// first, so the streamed Part 1 is not refused while they are free.
+#[test]
+fn a_reserve_beside_a_stream_does_not_refuse_it() {
+    use chimera_core::voice_limit::{Asked, MaxVoices, Reserve, VoiceCount};
+    let mut pl = streamed_beside_plain();
+    pl.rig.shared.parts[1].mix.set_voices(Asked {
+        max: MaxVoices::Auto,
+        reserve: Reserve::new(VoiceCount::new(8).unwrap()),
+    });
+    for n in 0..8u8 {
+        pl.on(1, 40 + n);
+    }
+    pl.block();
+    pl.on(0, 60);
+    pl.block();
+    let v = pl.voice_of(0, 60).expect("the streamed note sounds");
+    assert!(v < 8, "voice {v} has no ring");
+    assert_eq!(pl.rig.inst.allocator().refused(), 0);
+}
+
+/// With no stream the plain notes take the first eight, as 0.4 did, and the
+/// voices past them stay free.
+#[test]
+fn with_no_stream_plain_notes_take_the_first_eight() {
+    let mut pl = streamed_beside_plain();
+    pl.rig.shared.parts[0].source = None;
+    for n in 0..8u8 {
+        pl.on(1, 40 + n);
+    }
+    pl.block();
+    let slots = pl.rig.inst.allocator().slots();
+    assert!(slots[..8].iter().all(|s| !s.is_free()));
+    assert!(slots[8..].iter().all(|s| s.is_free()));
+}
+
 /// #595: a knob turn never steals a held voice. Past what the card takes,
 /// the rest hold at their caps, counted.
 #[test]
@@ -1508,10 +1594,15 @@ fn a_knob_turn_never_steals_a_held_voice() {
     }
     let slots = pl.rig.inst.allocator().slots();
     assert!(
-        slots.iter().all(|s| s.held() && !s.dying()),
+        slots[..STREAM_VOICES]
+            .iter()
+            .all(|s| s.held() && !s.dying()),
         "all eight held"
     );
-    assert!(pl.rig.inst.active().iter().all(|&a| a), "all eight play");
+    assert!(
+        pl.rig.inst.active()[..STREAM_VOICES].iter().all(|&a| a),
+        "all eight play"
+    );
     assert!(pl.st.card.stats.held_at_cap.load(Ordering::Relaxed) > 0);
     let capped = (0..8).filter(|&v| {
         let (wants, cap, _) = speeds(&pl, v);
@@ -1538,7 +1629,7 @@ fn a_knob_turn_steals_released_voices_only() {
         );
     }
     let slots = pl.rig.inst.allocator().slots();
-    for (v, s) in slots.iter().enumerate() {
+    for (v, s) in slots.iter().enumerate().take(STREAM_VOICES) {
         if !gone.contains(&v) {
             assert!(s.held() && !s.dying(), "voice {v} held on");
         }
@@ -2018,7 +2109,7 @@ fn ring_empty(pl: &mut Played<'_>, v: usize) -> bool {
     let turn = pl.st.audio.turn();
     SlotIdx::ALL
         .iter()
-        .all(|&s| turn.seen(VoiceIdx::ALL[v], s) == SlotState::Empty)
+        .all(|&s| turn.seen(StreamVoice::ALL[v], s) == SlotState::Empty)
 }
 
 /// #586: a killed voice (a project load's fade) drops its ring's slots

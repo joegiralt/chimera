@@ -16,13 +16,13 @@ use crate::dsp::engines::EngineCtx;
 use crate::dsp::modal::SymPool;
 use crate::project::{PartId, SourceId};
 use crate::source_table::GateView;
-use crate::voice_alloc::VoiceIdx;
+use crate::voice_alloc::{StreamVoice, VoiceIdx};
 
 /// Built a block, a voice: it borrows the block's `AudioTurn`, so no
 /// `Ready` outlives the block.
 pub struct StreamPort<'a, 's> {
     pub turn: &'a mut AudioTurn<'s>,
-    pub voice: VoiceIdx,
+    pub voice: StreamVoice,
     /// A streamed source's frames, `None` for one that isn't: the deck
     /// asks for the source it latched (#594).
     pub frames: &'a dyn Fn(SourceId) -> Option<Frames>,
@@ -147,14 +147,18 @@ impl VoicePorts for Streams<'_, '_> {
         port: Port,
         f: impl FnOnce(&mut EngineCtx<'_>) -> R,
     ) -> R {
+        // A voice without a ring (8..) never streams (`VoiceSet::STREAMING`).
         let Port::On(ratio_max) = port else {
             return NoPorts.ctx(base, v, port, f);
+        };
+        let Ok(voice) = StreamVoice::try_from(v) else {
+            return NoPorts.ctx(base, v, Port::Off, f);
         };
         let c = &self.card;
         let mut turn = self.audio.turn();
         let mut port = StreamPort {
             turn: &mut turn,
-            voice: v,
+            voice,
             frames: c.frames,
             now: c.now,
             bus: c.bus,
@@ -173,6 +177,9 @@ impl VoicePorts for Streams<'_, '_> {
     }
 
     fn drop_ring(&mut self, v: VoiceIdx) {
+        let Ok(v) = StreamVoice::try_from(v) else {
+            return;
+        };
         let mut turn = self.audio.turn();
         turn.cancel_all(v);
     }

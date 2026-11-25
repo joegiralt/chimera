@@ -20,13 +20,13 @@ use chimera_engine::stream::serve::{Parked, Rot, ServeStep, readable, serve_step
 use chimera_engine::stream::slot::SlotState;
 use chimera_engine::stream::stats::StreamStats;
 use chimera_engine::stream::units::{AudioBlocks, Frames, SlotIdx};
-use chimera_engine::voice_alloc::VoiceIdx;
+use chimera_engine::voice_alloc::StreamVoice;
 use chimera_hal::store::{FileRuns, Runs, Seal};
 use chimera_hal::units::{BlockCount, Bytes, Lba};
 
 const NOW: AudioBlocks = AudioBlocks::new(100);
-const V1: VoiceIdx = VoiceIdx::ALL[1];
-const V2: VoiceIdx = VoiceIdx::ALL[2];
+const V1: StreamVoice = StreamVoice::ALL[1];
+const V2: StreamVoice = StreamVoice::ALL[2];
 
 /// A `Plain` file of `frames` in one run at `lba`.
 fn file(frames: u32, lba: u32) -> StreamFile {
@@ -100,7 +100,7 @@ fn step<'r>(card: &mut CardSide<'_>, reg: &'r StreamRegistry) -> ServeStep<'r> {
 
 /// Runs a `Read` as the interrupt does: its chunk's bytes into the slot,
 /// then Ready. The chunk's first byte says which file it came from.
-fn land(card: &mut CardSide<'_>, s: ServeStep<'_>) -> (VoiceIdx, SlotIdx, Frames) {
+fn land(card: &mut CardSide<'_>, s: ServeStep<'_>) -> (StreamVoice, SlotIdx, Frames) {
     let ServeStep::Read { claimed, row } = s else {
         panic!("a read");
     };
@@ -187,7 +187,7 @@ fn a_want_the_card_cannot_read_is_passed_over() {
     let rig = Rig::new();
     let (mut audio, mut card) = rig.sides();
     let turn = audio.turn();
-    let v0 = VoiceIdx::ALL[0];
+    let v0 = StreamVoice::ALL[0];
     turn.want(v0, SlotIdx::A, ix(0), NOW).unwrap();
     turn.stream(V1, id(9));
     turn.want(V1, SlotIdx::A, ix(0), NOW).unwrap();

@@ -21,7 +21,7 @@ use chimera_engine::stream::registry::StreamRegistry;
 use chimera_engine::stream::ring::{AudioSide, CardSide, Rings, ThirdSlots};
 use chimera_engine::stream::slot::SlotState;
 use chimera_engine::stream::units::{AudioBlocks, SlotIdx, SourceRate};
-use chimera_engine::voice_alloc::VoiceIdx;
+use chimera_engine::voice_alloc::StreamVoice;
 use chimera_hal::store::{FileRuns, ReadSink, Runs, Seal, Store};
 use chimera_hal::testkit::MemStore;
 use chimera_hal::units::{BlockCount, Bytes, Lba, StreamCount};
@@ -105,7 +105,7 @@ struct Beds {
 }
 
 /// Stream `v`'s bed, its file and its table.
-fn bed_of(beds: Beds, v: VoiceIdx) -> (&'static StreamFile, &'static BedCheck) {
+fn bed_of(beds: Beds, v: StreamVoice) -> (&'static StreamFile, &'static BedCheck) {
     let file = beds.reg.get(bed_id(v)).unwrap();
     (file, beds.checks.check(v).unwrap())
 }
@@ -123,7 +123,7 @@ fn beds_of(all: &[(Vec<i16>, u32)]) -> (Beds, Vec<Vec<u8>>) {
     let reg: &'static StreamRegistry = Box::leak(Box::new(StreamRegistry::new()));
     let mut checks = Box::new(BenchBeds::new());
     let mut devs = Vec::new();
-    for ((s, stem), v) in all.iter().zip(VoiceIdx::ALL) {
+    for ((s, stem), v) in all.iter().zip(StreamVoice::ALL) {
         let (sf, check, dev) = bed(s, *stem);
         assert!(checks.set(reg, v, sf, check));
         devs.push(dev);
@@ -308,7 +308,7 @@ impl Rig {
 
     fn wanted(&mut self) -> usize {
         let turn = self.audio.turn();
-        VoiceIdx::ALL
+        StreamVoice::ALL
             .iter()
             .flat_map(|&v| SlotIdx::ALL.map(|s| turn.seen(v, s)))
             .filter(|s| matches!(s, SlotState::Wanted { .. }))
@@ -352,7 +352,7 @@ fn wants_carry_deadlines_in_blocks() {
     let now = r.now;
     r.bench.block(&mut r.audio.turn(), r.beds.reg, now);
     let turn = r.audio.turn();
-    let v = VoiceIdx::ALL[0];
+    let v = StreamVoice::ALL[0];
     assert!(matches!(
         turn.seen(v, SlotIdx::A),
         SlotState::Wanted { chunk, deadline, .. } if chunk.get() == 0 && deadline == now
@@ -382,7 +382,7 @@ fn the_chunk_after_a_short_last_chunk_is_due_sooner() {
     let turn = r.audio.turn();
     let half = (CF / 2) * 1_000 / 38_400;
     assert!(matches!(
-        turn.seen(VoiceIdx::ALL[0], SlotIdx::C),
+        turn.seen(StreamVoice::ALL[0], SlotIdx::C),
         SlotState::Wanted { chunk, deadline, .. }
             if chunk.get() == 0 && deadline == now.after(70 + half)
     ));
@@ -520,7 +520,7 @@ fn a_wrong_chunk_is_caught_on_any_stream() {
 fn misordered(k: usize) -> (u32, Vec<i32>) {
     let mut r = Rig::new(beds8());
     r.arm(24_000, 1_000, 8, Listen::Stream0);
-    let v = VoiceIdx::ALL[k];
+    let v = StreamVoice::ALL[k];
     let four = ChunkIdx::new(4).unwrap();
     // The want of chunk 4 goes out as the head enters chunk 3.
     let slot = (0..10 * blocks_per_chunk(32_000)).find_map(|_| {
@@ -636,7 +636,7 @@ fn a_bed_needs_its_table_to_match_its_chunks() {
     let s: Vec<i16> = vec![0; 3 * CF as usize];
     let (l, data, file) = source(&s);
     let sf = StreamFile::from_layout(&l, on_device(&file).0).unwrap();
-    let [v0, v1, ..] = VoiceIdx::ALL;
+    let [v0, v1, ..] = StreamVoice::ALL;
     let reg = StreamRegistry::new();
     let mut beds = BenchBeds::new();
     assert!(!beds.set(&reg, v0, sf, check(1, 2)));

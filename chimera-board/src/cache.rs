@@ -7,9 +7,9 @@ use stm32h7xx_hal::pac;
 
 const DMA_REGION_BASE: u32 = 0x3000_0000;
 pub(crate) const RBAR_VALID: u32 = 1 << 4;
-// XN | AP = full access | TEX 001, C 0, B 0 (Normal, non-cacheable) | S 0 | SIZE 13 (16 KB) | ENABLE
-const DMA_REGION_RASR: u32 = (1 << 28) | (0b011 << 24) | (0b001 << 19) | (13 << 1) | 1;
-const _: () = assert!(DMA_REGION_RASR == 0x1308_001B);
+// XN | AP = full access | TEX 001, C 0, B 0 (Normal, non-cacheable) | S 0 | SIZE 12 (8 KB) | ENABLE
+const DMA_REGION_RASR: u32 = (1 << 28) | (0b011 << 24) | (0b001 << 19) | (12 << 1) | 1;
+const _: () = assert!(DMA_REGION_RASR == 0x1308_0019);
 // ENABLE | PRIVDEFENA: the default memory map everywhere else.
 const MPU_CTRL: u32 = 0b101;
 
@@ -89,7 +89,7 @@ pub fn init(mpu: &mut MPU, scb: &mut SCB, cpuid: &mut CPUID) {
     cortex_m::asm::dmb();
     // SAFETY: the MPU is reprogrammed with both caches still off and no DMA
     // running; regions 3-15 are disabled in case a bootloader left any,
-    // region 0 covers exactly the linker-asserted 16 KB DMA block, and
+    // region 0 covers exactly the linker-asserted 8 KB DMA block, and
     // regions 1 and 2 bank 2, where nothing bank 1 links lives (memory.x
     // ends FLASH at 0x08100000), so no code or data in use loses access.
     unsafe {

@@ -6,9 +6,9 @@ use chimera_engine::stream::layout::{CHUNK_BYTES, CHUNK_FRAMES, ChunkIdx};
 use chimera_engine::stream::ring::{AudioTurn, CardSide, Guard, Rings, ThirdSlots};
 use chimera_engine::stream::slot::SlotState;
 use chimera_engine::stream::units::{AudioBlocks, Generation, SlotIdx};
-use chimera_engine::voice_alloc::VoiceIdx;
+use chimera_engine::voice_alloc::StreamVoice;
 
-const V: VoiceIdx = VoiceIdx::ALL[3];
+const V: StreamVoice = StreamVoice::ALL[3];
 const A: SlotIdx = SlotIdx::A;
 const B: SlotIdx = SlotIdx::B;
 const C: SlotIdx = SlotIdx::C;
@@ -29,7 +29,7 @@ impl Store {
         self.r.sides(&self.third)
     }
 
-    fn wants(&self) -> impl Iterator<Item = (VoiceIdx, SlotIdx, AudioBlocks)> + '_ {
+    fn wants(&self) -> impl Iterator<Item = (StreamVoice, SlotIdx, AudioBlocks)> + '_ {
         self.r.wants()
     }
 }
@@ -293,7 +293,7 @@ fn wants_lists_wanted_slots_with_their_deadlines() {
     let r = rings();
     let (mut audio, mut card) = r.sides().unwrap();
     let turn = audio.turn();
-    let w = VoiceIdx::ALL[7];
+    let w = StreamVoice::ALL[7];
     turn.want(V, B, ix(1), AudioBlocks::new(9)).unwrap();
     turn.want(w, A, ix(2), AudioBlocks::new(3)).unwrap();
     turn.want(w, B, ix(3), D).unwrap();
@@ -315,7 +315,7 @@ fn zeroed_rings_are_empty() {
     let (mut audio, _card) = r.sides(&third).unwrap();
     assert!(r.sides(&third).is_none());
     let turn = audio.turn();
-    for v in VoiceIdx::ALL {
+    for v in StreamVoice::ALL {
         for s in SlotIdx::ALL {
             assert_eq!(turn.seen(v, s), SlotState::Empty);
         }
@@ -385,7 +385,7 @@ fn a_ring_names_the_source_it_reads() {
     let turn = audio.turn();
     turn.stream(V, SourceId::ALL[5]);
     assert_eq!(r.r.source(V), Some(SourceId::ALL[5]));
-    assert_eq!(r.r.source(VoiceIdx::ALL[0]), None);
+    assert_eq!(r.r.source(StreamVoice::ALL[0]), None);
     let last = *SourceId::ALL.last().unwrap();
     turn.stream(V, last);
     assert_eq!(r.r.source(V), Some(last));

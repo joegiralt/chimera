@@ -29,13 +29,14 @@ fn main() {
     fs::write(
         out_dir.join("ram_d2.x"),
         r#"
-/* The DMA rings and the card's staging alone in the first 16 KB of D2: the
-   one MPU region that is non-cacheable (ADR 0020). The voice pool follows. */
+/* The DMA rings and the card's staging alone in the first 8 KB of D2 (they
+   use 7,840 B): the one MPU region that is non-cacheable (ADR 0020, 0341).
+   The voice pool follows. */
 SECTIONS {
-    .ram_d2_dma (NOLOAD) : ALIGN(16384) {
+    .ram_d2_dma (NOLOAD) : ALIGN(8192) {
         __sram_d2_dma = .;
         *(.ram_d2.dma .ram_d2.dma.*);
-        . = __sram_d2_dma + 16384;
+        . = __sram_d2_dma + 8192;
         __eram_d2_dma = .;
     } > RAM_D2
     .ram_d2 (NOLOAD) : ALIGN(32) {
@@ -46,7 +47,7 @@ SECTIONS {
 }
 INSERT AFTER .uninit;
 ASSERT(__sram_d2_dma == ORIGIN(RAM_D2), "the DMA region must start D2, where the MPU region is");
-ASSERT(__eram_d2_dma - __sram_d2_dma == 16384, "the DMA region must fill exactly its 16 KB MPU region");
+ASSERT(__eram_d2_dma - __sram_d2_dma == 8192, "the DMA region must fill exactly its 8 KB MPU region");
 "#,
     )
     .unwrap();

@@ -13,12 +13,12 @@ use chimera_engine::stream::ring::{AudioSide, CardSide, Rings, ThirdSlots};
 use chimera_engine::stream::slot::SlotState;
 use chimera_engine::stream::stats::StreamStats;
 use chimera_engine::stream::units::{AudioBlocks, Frames, Inc, SlotIdx, SourceFrame};
-use chimera_engine::voice_alloc::VoiceIdx;
+use chimera_engine::voice_alloc::StreamVoice;
 use chimera_hal::card_bus::CardBus;
 use chimera_hal::{BLOCK_SIZE, Ms};
 use std::sync::atomic::Ordering;
 
-const V: VoiceIdx = VoiceIdx::ALL[2];
+const V: StreamVoice = StreamVoice::ALL[2];
 const CF: u32 = CHUNK_FRAMES.get();
 const FILE: Frames = Frames::new(40 * CF);
 const SRC: Streamed = Streamed {

@@ -19,9 +19,9 @@ use loom::thread;
 use chimera_engine::stream::layout::ChunkIdx;
 use chimera_engine::stream::ring::{AudioTurn, Rings, ThirdSlots};
 use chimera_engine::stream::units::{AudioBlocks, Generation, SlotIdx};
-use chimera_engine::voice_alloc::VoiceIdx;
+use chimera_engine::voice_alloc::StreamVoice;
 
-const V: VoiceIdx = VoiceIdx::ALL[0];
+const V: StreamVoice = StreamVoice::ALL[0];
 
 /// If slot `s` is Ready under `g`, its bytes must be `chunk`'s.
 fn read(turn: &AudioTurn, s: SlotIdx, g: Generation, chunk: u32, shadow: &UnsafeCell<u32>) {

@@ -24,7 +24,7 @@ use crate::dsp::tape_engine::read::{
     DESC_LEN, Descriptor, HeadSpec, Shape, streamed_held_len, write_head_table,
 };
 use crate::project::SourceId;
-use crate::voice_alloc::VoiceIdx;
+use crate::voice_alloc::StreamVoice;
 
 /// Its one file, as a frame error names it: stem 0 at block 0.
 const FILE: FileKey = FileKey::new(
@@ -166,7 +166,7 @@ impl<'r> TestCard<'r> {
     pub fn port<'a, 's>(
         &'a self,
         turn: &'a mut AudioTurn<'s>,
-        voice: VoiceIdx,
+        voice: StreamVoice,
         now: AudioBlocks,
     ) -> StreamPort<'a, 's> {
         StreamPort {

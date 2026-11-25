@@ -9,10 +9,10 @@ use core::ops::{Mul, Sub};
 use chimera_hal::units::{Bytes, Millis, StreamCount};
 use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 
-use crate::hw::MAX_VOICES;
+use crate::hw::STREAM_VOICES;
 
-// One ring a voice.
-const _: () = assert!(StreamCount::MAX.get() as usize == MAX_VOICES);
+// One ring a streaming voice.
+const _: () = assert!(StreamCount::MAX.get() as usize == STREAM_VOICES);
 
 /// How frames sit in the file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

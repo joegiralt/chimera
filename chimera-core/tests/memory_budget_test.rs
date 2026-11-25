@@ -285,9 +285,9 @@ fn sympathetic_pool_fits_d2() {
         ("SympatheticSet", size_of::<SympatheticSet>()),
         ("SymPool", size_of::<SymPool>()),
         ("Voice", size_of::<Voice>()),
-        ("[Voice; 8]", size_of::<[Voice; hw::MAX_VOICES]>()),
+        ("[Voice; 12]", size_of::<[Voice; hw::MAX_VOICES]>()),
         (
-            "[NoteOrigin; 8]",
+            "[NoteOrigin; 12]",
             size_of::<[chimera_core::instrument::NoteOrigin; hw::MAX_VOICES]>(),
         ),
         ("Instrument", inst),
@@ -368,9 +368,9 @@ fn arena_needs_the_delay() {
     );
 }
 
-/// D2 holds the voices' Instrument, the DMA rings' reserve, the UI's knob
-/// publisher (ADR 0115), the formant views and the stream rings' third
-/// slots, and keeps room: the figure ADR 0115 records.
+/// D2 holds the voices' Instrument, the DMA window and the stream rings'
+/// third slots, and keeps room (the UI's knob publisher and the formant
+/// views left it for ITCM, ADR 0341; `itcm_residents_fit` counts them).
 #[test]
 fn d2_holds_the_knob_publisher() {
     use chimera_core::dsp::knobs::KnobPublisher;
@@ -378,12 +378,11 @@ fn d2_holds_the_knob_publisher() {
         size_of::<chimera_core::instrument::Instrument>(),
         size_of::<KnobPublisher>(),
     );
-    assert_eq!(knobs, hw::D2_KNOBS);
-    let used = inst + hw::D2_DMA_RESERVE + knobs + hw::D2_FORMANT + hw::D2_THIRD_SLOTS;
+    assert_eq!(knobs, hw::ITCM_KNOBS);
+    let used = inst + hw::D2_DMA_RESERVE + hw::D2_THIRD_SLOTS;
     eprintln!(
-        "D2: Instrument {inst} + DMA reserve {} + knobs {knobs} + formant views {} + third slots {} = {used} B, {} B free",
+        "D2: Instrument {inst} + DMA window {} + third slots {} = {used} B, {} B free",
         hw::D2_DMA_RESERVE,
-        hw::D2_FORMANT,
         hw::D2_THIRD_SLOTS,
         hw::D2_SRAM - used
     );
@@ -464,7 +463,7 @@ fn itcm_residents_fit() {
 
 /// ITCM's residents: the type and count `tools/itcm-residents.txt` gives
 /// each, and the bytes of the static holding them.
-fn itcm_parts() -> [(&'static str, usize, usize); 5] {
+fn itcm_parts() -> [(&'static str, usize, usize); 8] {
     use chimera_core::console::EdState;
     use chimera_core::dsp::drum::view::KitView;
     use chimera_core::instrument::AudioShared;
@@ -476,6 +475,21 @@ fn itcm_parts() -> [(&'static str, usize, usize); 5] {
         ("EdState", 1, size_of::<EdState>()),
         ("AudioShared", 3, size_of::<TripleBuffer<AudioShared>>()),
         ("PartEqs", 1, size_of::<chimera_core::part_eq::PartEqs>()),
+        (
+            "KnobPublisher",
+            1,
+            size_of::<chimera_core::dsp::knobs::KnobPublisher>(),
+        ),
+        (
+            "StreamRegistry",
+            1,
+            size_of::<chimera_core::stream::registry::StreamRegistry>(),
+        ),
+        (
+            "FormantViews",
+            1,
+            size_of::<TripleBuffer<chimera_core::dsp::algo::engine::FormantViews>>(),
+        ),
     ]
 }
 

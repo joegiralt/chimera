@@ -982,15 +982,17 @@ fn voices_at(cpu_hz: u32, p: &AlgoParams) -> u32 {
     ((budget - FxBus::COST.0) / voice).min(MAX_VOICES as u32)
 }
 
-/// ADR 0026, 0040: a one-operator patch gets every voice; the pool, not
-/// the budget, is what stops it.
+/// ADR 0026, 0040: a one-operator patch gets every voice of the pool of
+/// eight it was written for (and with the pool at twelve, ADR 0341, the
+/// budget holds it to ten); the pool, not the budget, stopped it at eight.
 #[test]
 fn a_one_operator_patch_gets_every_voice() {
     let one = AlgoParams::single(chimera_core::dsp::algo::waves::WaveId::W1);
-    assert_eq!(voices_beside_fx(&one), MAX_VOICES as u32);
     let budget = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0;
     let voice = Voice::CHAIN_COST.0 + ModRouting::BASE.0 + cost(&one);
-    assert!((budget - FxBus::COST.0) / voice > MAX_VOICES as u32);
+    let fits = (budget - FxBus::COST.0) / voice;
+    assert!(fits >= chimera_core::hw::BASE_VOICES as u32);
+    assert_eq!(voices_beside_fx(&one), fits.min(MAX_VOICES as u32));
 }
 
 /// A16 ∪ A17 at MORPH 64, six operators with feedback: 12 links, ADR
@@ -1023,7 +1025,10 @@ fn the_costliest_patch_gets_six_voices_on_rev_v() {
     let bus = if TAPE { 1_494 } else { 1_190 };
     assert_eq!(FxBus::COST.0, bus, "{:?}", FxBus::COST);
     assert_eq!(voices_at(CPU_HZ_REV_V, &p), 6);
-    assert_eq!(MAX_VOICES, 8, "the budget stops it short of the pool");
+    assert!(
+        voices_at(CPU_HZ_REV_V, &p) < MAX_VOICES as u32,
+        "the budget stops it short of the pool"
+    );
     assert_eq!(voices_at(CPU_HZ_REV_Y, &p), 5);
     // ADR 0091: while ORBIT plays, its own block (171) and a five-note
     // burst (857) are reserved beside the bus: five on rev V
@@ -1077,15 +1082,17 @@ fn formant_sounds_keep_the_floor_with_their_routes() {
 fn every_factory_sound_gets_at_least_six_voices_on_rev_v() {
     use chimera_core::instrument::Instrument;
     use chimera_core::orbit::runner::OrbitRunner;
+    // The single-oscillator Sounds (4, 5) are held by the budget, not the
+    // pool, now that the pool is twelve (ADR 0341).
     const FITS: [u32; 8] = if TAPE {
-        [8, 8, 8, 8, 8, 8, 6, 6]
+        [8, 8, 8, 8, 10, 9, 6, 6]
     } else {
-        [8, 8, 8, 8, 8, 8, 7, 7]
+        [8, 8, 8, 8, 10, 10, 7, 7]
     };
     const ORBIT: [u32; 8] = if TAPE {
         [7, 7, 6, 7, 8, 8, 5, 5]
     } else {
-        [7, 7, 7, 7, 8, 8, 6, 6]
+        [7, 7, 7, 7, 9, 8, 6, 6]
     };
     for i in 0..8 {
         let s = chimera_core::factory::factory_sound(i).unwrap();
@@ -1297,9 +1304,9 @@ fn modal_bills_each_model() {
     use ResonatorMode::{Bowed, Modal, String, Sympathetic};
     // Voices on rev V and rev Y, then with the master tape (ADR 0055).
     for (p, billed, voices, taped) in [
-        (sound(String, 0.0, 0.0), 330, (8, 8), (8, 8)),
-        (sound(String, 0.3, 0.0), 410, (8, 8), (8, 8)),
-        (sound(String, 0.3, 0.5), 550, (8, 7), (8, 7)),
+        (sound(String, 0.0, 0.0), 330, (12, 11), (12, 10)),
+        (sound(String, 0.3, 0.0), 410, (12, 9), (11, 9)),
+        (sound(String, 0.3, 0.5), 550, (9, 7), (9, 7)),
         (sound(Bowed, 0.3, 0.5), 640, (8, 6), (7, 6)),
         (sound(Sympathetic, 0.0, 0.0), 740, (7, 5), (6, 5)),
         (sound(Sympathetic, 0.3, 0.0), 820, (6, 5), (6, 4)),
@@ -1665,10 +1672,10 @@ fn tape_bills_each_model() {
         // tape_loop_bill_test).
         (lp, 520, LP_OFF, LP_BOTH),
         (ping, 490, PING_OFF, PING_BOTH),
-        (Way::Scrub, 480, [8, 7, 8, 8], [8, 6, 8, 8]),
-        (Way::Wave, 455, [8, 7, 8, 8], [8, 7, 8, 8]),
+        (Way::Scrub, 480, [9, 7, 9, 9], [9, 6, 8, 8]),
+        (Way::Wave, 455, [10, 7, 9, 9], [9, 7, 9, 8]),
         (Way::Stretch, 540, [8, 6, 8, 8], [8, 6, 7, 7]),
-        (one, 345, [8, 8, 8, 8], [8, 8, 8, 8]),
+        (one, 345, [12, 9, 12, 11], [11, 8, 11, 10]),
         (Way::Tron, 520, LP_OFF, LP_BOTH),
     ] {
         for reversed in [false, true] {
@@ -1720,9 +1727,9 @@ fn tape_bills_each_model() {
 
 /// LOOP's and TRON's voices at their floor, TAPE and AGE off and both at
 /// ½; PING-PONG's.
-const LP_OFF: [u32; 4] = [8, 6, 8, 8];
+const LP_OFF: [u32; 4] = [9, 6, 8, 8];
 const LP_BOTH: [u32; 4] = [8, 6, 8, 7];
-const PING_OFF: [u32; 4] = [8, 7, 8, 8];
+const PING_OFF: [u32; 4] = [9, 7, 9, 8];
 const PING_BOTH: [u32; 4] = [8, 6, 8, 8];
 
 /// STRETCH bills by TYPE (ADR 0204): CLASSIC 540, GRAIN 945 (the unit's

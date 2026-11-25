@@ -49,6 +49,7 @@ impl Instrument {
     /// What this block may still clear (#306, ADR 0311): its room as the
     /// bookings stand less what it has cleared, within the one worst
     /// note-on a block `clear_left` keeps.
+    #[optimize(size)]
     pub(super) fn clear_avail_in(&self) -> usize {
         use super::SYM_CLEAR_BUDGET;
         self.clear_room_in()

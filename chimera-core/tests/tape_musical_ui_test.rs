@@ -111,7 +111,7 @@ fn streamed_source_shows_its_polyphony() {
         notes: None,
     };
     assert_eq!(band(h48.streaming(false)), "48K · 1.0 S · 3 STREAMS");
-    // 16 kHz fits 11 at ROOT, but there are eight voices (#706).
+    // 16 kHz fits 11 at ROOT, but there are eight stream rings (#706, ADR 0341).
     let h16 = SourceState::Held {
         rate: SourceRate::new(16_000).unwrap(),
         frames: 24_000,

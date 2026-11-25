@@ -37,6 +37,7 @@ impl Instrument {
     /// toward a restart stops restarting. A released tail rings on, landed
     /// on the new Sound's knobs, as before. Called before a block's notes
     /// and its render, so a note after the load plays the new Sound.
+    #[optimize(size)]
     pub(super) fn fade_replaced_in(&mut self, shared: &AudioShared) {
         for (q, part) in PartId::ALL.into_iter().zip(&shared.parts) {
             if self.faded[q.index()] == part.loads {

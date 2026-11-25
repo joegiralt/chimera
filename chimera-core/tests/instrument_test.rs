@@ -109,20 +109,23 @@ impl Rig {
     fn rev_v() -> Self {
         Self::with_budget(SampleBudget::for_cpu(CPU_HZ_REV_V))
     }
-    /// Rev V, or with the master tape (where ALGO INIT plays seven since
-    /// ADR 0060) a budget for eight: the pool full of INIT.
+    /// A budget for eight voices of ALGO INIT (rev V's, with the master tape
+    /// seven since ADR 0060), so the eight fill it: the pool of twelve is
+    /// bigger than the budget.
     fn full_pool() -> Self {
         let mut rig = Self::rev_v();
-        if cfg!(feature = "master-tape") {
-            let init = AudioShared::default();
-            let p = &init.parts[0];
-            let voice = chimera_core::dsp::voice::Voice::cost(&p.params, &p.mod_state).0;
-            // And two Parts' knobs (ADR 0112): never a ninth voice.
-            *rig.inst = Instrument::new(SR, budget_for(8 * voice + 2 * Knobs::COST.0));
-        }
+        let init = AudioShared::default();
+        let p = &init.parts[0];
+        let voice = chimera_core::dsp::voice::Voice::cost(&p.params, &p.mod_state).0;
+        // And two Parts' knobs (ADR 0112): never a ninth voice.
+        *rig.inst = Instrument::new(SR, budget_for(8 * voice + 2 * Knobs::COST.0));
         rig
     }
 }
+
+/// The INIT voices rev V's budget holds (ADR 0040): the pool of twelve is
+/// not what stops them.
+const INIT_VOICES: u8 = 8;
 
 /// Left and right halves of an interleaved pair.
 fn lr(pair: &[f32; BLOCK_SIZE * 2]) -> ([f32; BLOCK_SIZE], [f32; BLOCK_SIZE]) {
@@ -681,7 +684,7 @@ fn reverb_send_on_passes_the_sanity_gate() {
 
 const CHORD6: [u8; 6] = [48, 55, 60, 64, 67, 72];
 /// One note per voice: the pool full.
-const CHORD_FULL: [u8; MAX_VOICES] = [48, 52, 55, 60, 64, 67, 72, 76];
+const CHORD_FULL: [u8; MAX_VOICES] = [48, 52, 55, 60, 64, 67, 72, 76, 79, 84, 88, 91];
 
 fn factory(i: usize) -> Performance {
     let mut perf = Performance::new();
@@ -741,8 +744,9 @@ fn the_test_budget_keeps_the_pre_diet_voice_share() {
     );
 }
 
-/// ADR 0040: on rev V a light patch (SAW LEAD, 555) plays every voice of the
-/// pool; the budget would allow ten.
+/// ADR 0040: on rev V a light patch (SAW LEAD, 555) plays every voice the
+/// budget allows, ten of the pool's twelve (ADR 0341; eight, the whole old
+/// pool, before).
 #[test]
 fn a_light_patch_plays_every_voice_on_rev_v() {
     let shared = AudioShared::from_performance(&factory(4));
@@ -753,11 +757,41 @@ fn a_light_patch_plays_every_voice_on_rev_v() {
     rig.block(&shared);
     let a = rig.inst.allocator();
     assert_eq!(a.refused(), 0);
-    assert_eq!(
-        a.slots().iter().filter(|s| !s.is_free()).count(),
-        MAX_VOICES
-    );
+    assert_eq!(a.slots().iter().filter(|s| !s.is_free()).count(), 10);
     assert!(a.sounding_cost() + FxBus::COST <= SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost());
+}
+
+/// ADR 0341: all twelve voices play on a budget that holds them, none
+/// refused, and a thirteenth note steals the oldest.
+#[test]
+fn twelve_voices_play_and_a_thirteenth_steals_the_oldest() {
+    let shared = AudioShared::from_performance(&factory(4));
+    let mut rig = Rig::with_budget(SampleBudget::for_cpu(u32::MAX));
+    for n in CHORD_FULL {
+        rig.inst.handle(on(0, n), &shared);
+    }
+    rig.block(&shared);
+    let sounding = |rig: &Rig| {
+        let slots = rig.inst.allocator().slots();
+        (
+            slots.iter().filter(|s| !s.is_free()).count(),
+            rig.inst.sounding(),
+        )
+    };
+    assert_eq!(rig.inst.allocator().refused(), 0);
+    assert_eq!(sounding(&rig).0, 12);
+    assert_eq!(rig.inst.sounding(), 12);
+    rig.inst.handle(on(0, 100), &shared);
+    rig.block(&shared);
+    let slots = rig.inst.allocator().slots();
+    assert_eq!(sounding(&rig).0, 12);
+    assert_eq!(rig.inst.allocator().refused(), 0);
+    assert!(
+        slots
+            .iter()
+            .all(|s| s.note() != MidiNote::new(CHORD_FULL[0]))
+    );
+    assert!(slots.iter().any(|s| s.note() == MidiNote::new(100)));
 }
 
 /// Spec "Done when" and ADR 0040: on rev V the allocator grants the
@@ -960,7 +994,8 @@ fn sound_change_mid_chord_stays_in_budget() {
 
 /// ADR 0040, 0049: eight held INIT notes all sound at rev V's budget, with
 /// or without the master tape (ADR 0055; seven at the 70 % share, before
-/// ADR 0124).
+/// ADR 0124); twelve are held and the budget, not the pool of twelve (ADR
+/// 0341), keeps eight sounding.
 #[test]
 fn eight_init_voices_fit_rev_v() {
     let mut rig = Rig::rev_v();
@@ -972,8 +1007,10 @@ fn eight_init_voices_fit_rev_v() {
         rig.block(&shared);
     }
     let a = rig.inst.allocator();
-    assert_eq!(MAX_VOICES, 8);
-    assert_eq!(a.slots().iter().filter(|s| !s.is_free()).count(), 8);
+    assert_eq!(
+        a.slots().iter().filter(|s| !s.is_free()).count(),
+        INIT_VOICES as usize
+    );
     let budget = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost();
     assert!(
         a.sounding_cost() + FxBus::COST <= budget,
@@ -1020,8 +1057,8 @@ fn stealing_a_releasing_voice_does_not_free_the_new_note() {
         .flat_map(|a| [(a, 0), (a, 20)])
     {
         let mut rig = Rig::full_pool();
-        for k in 0..MAX_VOICES as u8 {
-            rig.inst.handle(on(0, 60 + k), &shared); // the pool full, voice 0 oldest
+        for k in 0..INIT_VOICES {
+            rig.inst.handle(on(0, 60 + k), &shared); // the budget full, voice 0 oldest
         }
         for _ in 0..20 {
             rig.block(&shared);
@@ -1635,7 +1672,7 @@ fn a_restrike_reuses_its_string_and_nothing_clicks() {
     string_blocks(&mut rig, &shared, 40, &mut out);
     rig.inst.handle(off(0, 36), &shared);
     // Part 2's ALGO INIT fills the rest, on its own bus.
-    for n in 0..MAX_VOICES as u8 - 1 {
+    for n in 0..INIT_VOICES - 1 {
         rig.inst.handle(on(1, 60 + n), &shared);
     }
     string_blocks(&mut rig, &shared, 20, &mut out);

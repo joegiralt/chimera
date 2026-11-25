@@ -123,12 +123,11 @@ impl MidiSlot {
         use core::sync::atomic::{AtomicBool, Ordering};
         #[cfg_attr(feature = "midi-map", unsafe(link_section = ".ram_d2"))]
         static mut SLOT: MaybeUninit<MidiSlot> = MaybeUninit::uninit();
-        // NOLOAD D2: `recall_ready` says when it is written. Only with the
-        // map: without it `midi::program` isn't built (the door's `hear` is
-        // `deaf`, so no program change is heard), and the bench's D2 has no
-        // room.
+        // AXI (ADR 0341: it left D2 for the 12-voice pool): `recall_ready`
+        // says when it is written. Only with the map: without it
+        // `midi::program` isn't built (the door's `hear` is `deaf`, so no
+        // program change is heard).
         #[cfg(feature = "midi-map")]
-        #[unsafe(link_section = ".ram_d2")]
         static mut RECALL: MaybeUninit<Recalls> = MaybeUninit::uninit();
         // AXI `.bss` (ADR 0323), zeroed: all zero is a pool at rest, read
         // before bank 2 first builds it.

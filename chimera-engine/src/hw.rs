@@ -10,7 +10,20 @@ use core::ops::Add;
 pub use chimera_hal::units::Cycles;
 pub use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 
-pub const MAX_VOICES: usize = 8;
+pub const MAX_VOICES: usize = 12;
+/// The pool before the twelve (ADR 0341): free voices are taken from these
+/// round-robin, and only when all are taken from the rest, so a passage
+/// the old pool held plays on the same voices (and the same filter chips,
+/// one a slot) as it did.
+pub const BASE_VOICES: usize = 8;
+/// The voices a streamed TAPE note may take, 0..`STREAM_VOICES`: the
+/// stream rings (SRAM4 and D2) are one a voice of these, and twelve would
+/// not fit (ADR 0341). Pinned to 8, not to `MAX_VOICES`.
+pub const STREAM_VOICES: usize = 8;
+/// A DRUM kit's voice groups at most (ADR 0280): 8, not `MAX_VOICES`.
+pub const DRUM_GROUPS: usize = 8;
+const _: () =
+    assert!(BASE_VOICES <= MAX_VOICES && STREAM_VOICES <= MAX_VOICES && DRUM_GROUPS <= MAX_VOICES);
 pub const MAX_PARTS: usize = 6;
 pub const DAC_PAIRS: usize = 3;
 /// Voices the heaviest Sound must still allow (ADR 0026).
@@ -78,25 +91,25 @@ pub const DTCM: usize = 128 * 1024; // tables, audio stack
 include!("itcm_geometry.rs");
 const _: () = assert!(ITCM_ORIGIN + ITCM_STATE == 64 * 1024 && ITCM_MARGIN < ITCM_STATE);
 
-/// D2 kept free, as one non-cacheable MPU region (16 KB), for the audio DMA
-/// rings (3 SAI × 2 halves × 64 frames × 2 ch × 4 B = 3 KB,
-/// `chimera-stm32/src/audio/dma.rs`), MIDI buffers and the card's staging.
-pub const D2_DMA_RESERVE: usize = 16 * 1024;
+/// D2 kept free, as one non-cacheable MPU region (8 KB, ADR 0341), for the
+/// audio DMA rings (3 SAI × 2 halves × 64 frames × 2 ch × 4 B = 3 KB,
+/// `chimera-stm32/src/audio/dma.rs`) and the card's staging (4,768 B):
+/// 7,840 B used.
+pub const D2_DMA_RESERVE: usize = 8 * 1024;
 /// D3 SRAM4 at 0x3800_0000: the stream rings, but for their third slots.
 pub const SRAM4: usize = 64 * 1024;
-/// The UI's knob publisher, kept in D2 beside the voices on the board, not
-/// in AXI, which the bench builds hold within 8 KiB of full (ADR 0115).
-pub const D2_KNOBS: usize = core::mem::size_of::<crate::dsp::knobs::KnobPublisher>();
-/// The voices' formant views to the OP pages, a triple buffer in D2 beside
-/// the knobs, for the same reason.
-pub const D2_FORMANT: usize =
+/// The UI's knob publisher: ITCM (ADR 0341), CPU only, beside the audio's
+/// snapshots it publishes to (it was D2, ADR 0115).
+pub const ITCM_KNOBS: usize = core::mem::size_of::<crate::dsp::knobs::KnobPublisher>();
+/// The voices' formant views to the OP pages, a triple buffer: ITCM too
+/// (ADR 0341).
+pub const ITCM_FORMANT: usize =
     core::mem::size_of::<crate::triple::TripleBuffer<crate::dsp::algo::engine::FormantViews>>();
 /// The stream rings' third slots, which SRAM4 has no room for: in D2.
 pub const D2_THIRD_SLOTS: usize = core::mem::size_of::<crate::stream::ring::ThirdSlots>();
-/// `[Voice; MAX_VOICES]` lives in D2 beside the DMA buffers, the knob
-/// publisher, the formant views and the third slots.
-pub const VOICE_RAM_BUDGET: usize =
-    D2_SRAM - D2_DMA_RESERVE - D2_KNOBS - D2_FORMANT - D2_THIRD_SLOTS;
+/// `[Voice; MAX_VOICES]` lives in D2 beside the DMA buffers and the third
+/// slots.
+pub const VOICE_RAM_BUDGET: usize = D2_SRAM - D2_DMA_RESERVE - D2_THIRD_SLOTS;
 /// A `Voice` less its `EngineSlot`: the chain, modulators and bookkeeping
 /// (ADR 0051, 2,048 B; ADR 0101 raises it to 2,112 for the 2040's state;
 /// 2,176 for the formant operators' 13 glided settings in `AlgoLive`, which

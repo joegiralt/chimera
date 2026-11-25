@@ -60,7 +60,8 @@ use chimera_engine::dsp::voice_fx::params::FxType;
 use chimera_engine::factory::{Demo, demo_sound};
 use chimera_engine::factory::{FACTORY_LEN, factory_sound};
 use chimera_engine::hw::{
-    BLOCK_SIZE, BlockBudget, MAX_PARTS, MAX_VOICES, SAMPLE_RATE, SampleBudget, VOICE_RAM_BUDGET,
+    BASE_VOICES, BLOCK_SIZE, BlockBudget, MAX_PARTS, MAX_VOICES, SAMPLE_RATE, STREAM_VOICES,
+    SampleBudget, VOICE_RAM_BUDGET,
 };
 use chimera_engine::instrument::{
     AudioShared, DacBlocks, Instrument, MixState, NoteOrigin, PartAudio, mix_parts,
@@ -85,7 +86,7 @@ use chimera_engine::stream::units::{AudioBlocks, Frames, SlotIdx, SourceRate};
 use chimera_engine::sym_alloc::SymAlloc;
 use chimera_engine::taps::TapOp;
 use chimera_engine::triple::{TripleBuffer, Writer};
-use chimera_engine::voice_alloc::VoiceIdx;
+use chimera_engine::voice_alloc::StreamVoice;
 use chimera_engine::{MidiChannel, MidiNote, Velocity};
 use chimera_engine::{
     dsp::knobs::{KnobPublisher, Knobs},
@@ -115,9 +116,15 @@ pub const BENCH_TEXT_LEN: usize = if cfg!(feature = "bench-routing") {
 type Text = Report<BENCH_TEXT_LEN>;
 
 // A `static mut`, not a `singleton!`: that builds its value on the caller's
-// stack before moving it in, 6 KB on `synth`'s frame. In D2, out of AXI's
-// margin: nothing times it.
-#[unsafe(link_section = ".ram_d2.voices")]
+// stack before moving it in, 6 KB on `synth`'s frame. In AXI (`.uninit`,
+// NOLOAD) wherever the bench's margin has room, so the 12 voices keep D2
+// (ADR 0341); in D2 for ALGO, whose AXI holds its kernel tables instead.
+// Nothing times it.
+#[cfg_attr(feature = "bench-algo", unsafe(link_section = ".ram_d2.voices"))]
+#[cfg_attr(
+    not(feature = "bench-algo"),
+    unsafe(link_section = ".uninit.bench_report")
+)]
 static mut REPORT: MaybeUninit<Text> = MaybeUninit::uninit();
 static REPORT_TAKEN: AtomicBool = AtomicBool::new(false);
 
@@ -1871,7 +1878,7 @@ impl TapeRig<'_> {
         &mut self,
         perf: &Performance,
         &(_, _, setup, each): &TapeRow,
-        ids: &[SourceId; MAX_VOICES],
+        ids: &[SourceId; BENCH_SOURCES],
         (voices, cold): (usize, bool),
     ) -> u32 {
         // SAFETY: the bench runs alone, before interrupts are unmasked;
@@ -1919,12 +1926,12 @@ impl TapeRig<'_> {
         &mut self,
         perf: &Performance,
         setup: fn(&mut ParamSnapshot),
-        ids: &[SourceId; MAX_VOICES],
+        ids: &[SourceId; BENCH_SOURCES],
         (voices, one, fresh): (usize, bool, &mut u32),
     ) -> u32 {
         // SAFETY: as `time_cold`'s.
         let mut cp = unsafe { cortex_m::Peripherals::steal() };
-        let same = [ids[0]; MAX_VOICES];
+        let same = [ids[0]; BENCH_SOURCES];
         let ids = if one { &same } else { ids };
         let mut worst = 0u32;
         for _ in 0..COLD_RUNS {
@@ -1966,6 +1973,10 @@ fn tape_block(
     inst.run_block(sources, out, shared, |_, _| {});
 }
 
+/// The TAPE and STREAM rows' sources and voices: eight (L8, GN8/8, ...), the
+/// stream rings' and the arena's, not the pool's twelve (ADR 0341).
+const BENCH_SOURCES: usize = STREAM_VOICES;
+
 /// The STRIKE screen's rows (#777): label, set-up, voices, all on one
 /// source. Labels short, as their bytes land in bank 1: L LOOP, GP GRAIN
 /// with PERIOD, GN GRAIN with none, CN CLASSIC POLY with none; voices, and
@@ -1973,30 +1984,30 @@ fn tape_block(
 type StrikeRow = (&'static str, fn(&mut ParamSnapshot), usize, bool);
 #[unsafe(link_section = ".bank2.rodata.bench")]
 static STRIKES: [StrikeRow; 6] = [
-    ("L8", |p| p.tape.xfade = 0.5, MAX_VOICES, false),
+    ("L8", |p| p.tape.xfade = 0.5, BENCH_SOURCES, false),
     (
         "GP8",
         |p| stretch(p, StretchType::Grain, 109.0),
-        MAX_VOICES,
+        BENCH_SOURCES,
         false,
     ),
     ("GN1", |p| stretch(p, StretchType::Grain, 0.0), 1, false),
     (
         "GN8/1",
         |p| stretch(p, StretchType::Grain, 0.0),
-        MAX_VOICES,
+        BENCH_SOURCES,
         true,
     ),
     (
         "GN8/8",
         |p| stretch(p, StretchType::Grain, 0.0),
-        MAX_VOICES,
+        BENCH_SOURCES,
         false,
     ),
     (
         "CN8",
         |p| stretch(p, StretchType::Poly, 0.0),
-        MAX_VOICES,
+        BENCH_SOURCES,
         false,
     ),
 ];
@@ -2007,7 +2018,7 @@ fn hit(
     sources: &mut AudioToken,
     inst: &mut Instrument,
     shared: &mut AudioShared,
-    (ids, voices): (&[SourceId; MAX_VOICES], usize),
+    (ids, voices): (&[SourceId; BENCH_SOURCES], usize),
     h: Hit,
 ) {
     if h == Hit::Hold {
@@ -2034,7 +2045,7 @@ fn hit(
 
 /// Eight sources of `t`; `None` if the arena can't take them (a booted
 /// project's own sources and Sounds in it: boot NEW).
-fn tape_sources(project: &mut Project, t: Tapes) -> Option<[SourceId; MAX_VOICES]> {
+fn tape_sources(project: &mut Project, t: Tapes) -> Option<[SourceId; BENCH_SOURCES]> {
     let (shape, count, frames, rate) = match t {
         Tapes::Long => (Shape::Plain, 1, 12_000, 24_000),
         Tapes::Wave => (Shape::Transwave, 4, 4 * wave::frame_len(512), 48_000),
@@ -2043,7 +2054,7 @@ fn tape_sources(project: &mut Project, t: Tapes) -> Option<[SourceId; MAX_VOICES
     };
     let len = DESC_LEN + 3 * frames.div_ceil(2) as usize;
     let desc = Descriptor::whole(shape, count, rate)?;
-    let mut ids = [None; MAX_VOICES];
+    let mut ids = [None; BENCH_SOURCES];
     for (i, id) in ids.iter_mut().enumerate() {
         let crc = 0xBE7C_0000 | (t as u32) << 8 | i as u32;
         let r = SourceRef { crc, frames, rate };
@@ -2111,13 +2122,13 @@ fn tape_page(
             Some(ids) => {
                 let perf = project.perf();
                 let none = rig.time_cold(perf, row, &ids, (0, true));
-                let all = rig.time_cold(perf, row, &ids, (MAX_VOICES, true));
-                let per = all.saturating_sub(none) / MAX_VOICES as u32;
+                let all = rig.time_cold(perf, row, &ids, (BENCH_SOURCES, true));
+                let per = all.saturating_sub(none) / BENCH_SOURCES as u32;
                 let _ = write!(line, "{} {per}/{bill}", row.0);
                 if i == 0 {
-                    let warm = rig.time_cold(perf, row, &ids, (MAX_VOICES, false));
+                    let warm = rig.time_cold(perf, row, &ids, (BENCH_SOURCES, false));
                     let warm0 = rig.time_cold(perf, row, &ids, (0, false));
-                    let warm = warm.saturating_sub(warm0) / MAX_VOICES as u32;
+                    let warm = warm.saturating_sub(warm0) / BENCH_SOURCES as u32;
                     let _ = write!(line, " WARM {warm} 8V {all}");
                 }
             }
@@ -2198,9 +2209,9 @@ fn stream_sound(row: &StreamRow) -> ParamSnapshot {
 /// Eight streamed rows of a `STREAM_FRAMES` file for `p`: each its heads
 /// (`heads_for`, as a load stages them) of seeded noise; `None` if the
 /// arena can't take them.
-fn stream_sources(project: &mut Project, p: &ParamSnapshot) -> Option<[SourceId; MAX_VOICES]> {
+fn stream_sources(project: &mut Project, p: &ParamSnapshot) -> Option<[SourceId; BENCH_SOURCES]> {
     use chimera_engine::dsp::tape_engine::read::{streamed_held_len, write_head_table};
-    let mut ids = [None; MAX_VOICES];
+    let mut ids = [None; BENCH_SOURCES];
     for (i, id) in ids.iter_mut().enumerate() {
         let crc = 0x57E4_0000 | i as u32;
         let r = SourceRef {
@@ -2236,7 +2247,7 @@ fn noise(seed: u32, b: &mut [u8]) {
 /// Every Wanted slot read at once, as an on-time card: noise in, the
 /// guard, Ready. Outside the timing.
 fn serve_all(card: &mut CardSide<'_>) {
-    for v in VoiceIdx::ALL {
+    for v in StreamVoice::ALL {
         for s in SlotIdx::ALL {
             let Some(c) = card.claim(v, s) else {
                 continue;
@@ -2294,7 +2305,7 @@ impl TapeRig<'_> {
         &mut self,
         perf: &Performance,
         row: &StreamRow,
-        ids: &[SourceId; MAX_VOICES],
+        ids: &[SourceId; BENCH_SOURCES],
         (st, streamed): (&mut StreamRig<'_, '_>, bool),
     ) -> (u32, u8) {
         // SAFETY: as `time_cold`'s: the bench runs alone, before interrupts.
@@ -2347,7 +2358,7 @@ fn strike(
     inst: &mut Instrument,
     shared: &mut AudioShared,
     (st, on, b): (&mut StreamRig<'_, '_>, &[SourceId], u32),
-    ids: &[SourceId; MAX_VOICES],
+    ids: &[SourceId; BENCH_SOURCES],
 ) {
     st.ports(on, b, |ports| {
         let view = sources.begin_block();
@@ -2418,7 +2429,7 @@ fn stream_page(
         };
         match (streamed, ram) {
             (Some((s, n)), Some(r)) => {
-                let per = s.saturating_sub(r) / MAX_VOICES as u32;
+                let per = s.saturating_sub(r) / BENCH_SOURCES as u32;
                 // Within `FmtBuf`'s 32: +PER over the 8 voices' STREAMED/RAM
                 // cycles, S streams, U underruns.
                 let _ = write!(
@@ -2630,7 +2641,7 @@ fn time_rebuild() -> u32 {
     // these references end when this returns.
     let (slot, pool) = unsafe { (&mut *addr_of_mut!(SLOT), &mut *addr_of_mut!(SYM)) };
     let slot = EngineSlot::init_in_place(slot, SlotKind::Algo);
-    let voice = VoiceIdx::ALL[0];
+    let voice = chimera_engine::voice_alloc::VoiceIdx::ALL[0];
     let sym = black_box(SlotKind::Modal(ResonatorMode::Sympathetic));
     let mut cycles = 0u32;
     for _ in 0..ROUNDS {
@@ -2653,10 +2664,12 @@ fn time_rebuild() -> u32 {
 /// the most notes, or with none ringing, those that sounded.
 #[derive(Clone, Copy)]
 struct Counts {
-    /// Cycles a sample at 0..=8 voices.
-    cycles: [u32; MAX_VOICES + 1],
+    /// Cycles a sample at 0..=`MAX_VOICES` voices; a `u16` (a sample's cycles
+    /// never reach 65,536) so the 13 counts of every row stay small on
+    /// `algo_pages`' frame (the stack check's 8 KB a step, ADR 0341).
+    cycles: [u16; MAX_VOICES + 1],
     /// Each count's costliest block, cycles a sample.
-    worst: [u32; MAX_VOICES + 1],
+    worst: [u16; MAX_VOICES + 1],
     spans: usize,
     /// `Voice::cost` of the row's Sound and routes, a voice: the bill its
     /// `/VOICE` answers.
@@ -2676,10 +2689,18 @@ impl Default for Counts {
 
 impl Counts {
     fn add(&mut self, notes: usize, (cycles, worst, spans, bill): (u32, u32, usize, u32)) {
-        self.cycles[notes] = cycles;
-        self.worst[notes] = worst;
+        self.cycles[notes] = u16::try_from(cycles).unwrap_or(u16::MAX);
+        self.worst[notes] = u16::try_from(worst).unwrap_or(u16::MAX);
         self.spans = spans;
         self.bill = bill;
+    }
+
+    /// A count saturated its `u16`: shown as OVER, never 65,535.
+    fn over(&self) -> bool {
+        self.cycles
+            .iter()
+            .chain(&self.worst)
+            .any(|&c| c == u16::MAX)
     }
 
     /// The cost of a voice that sounds, or for Sympathetic that rings:
@@ -2687,16 +2708,14 @@ impl Counts {
     /// notes past play bare, cheaper, and would dilute the slope).
     fn per_voice(&self) -> u32 {
         let k = self.spans.clamp(2, MAX_VOICES);
-        self.cycles[k].saturating_sub(self.cycles[1]) / (k as u32 - 1)
+        u32::from(self.cycles[k].saturating_sub(self.cycles[1])) / (k as u32 - 1)
     }
 
     /// `per_voice` of the costliest blocks, rounded up: a voice's worst
     /// marginal cost (#883).
     fn worst_voice(&self) -> u32 {
         let k = self.spans.clamp(2, MAX_VOICES);
-        self.worst[k]
-            .saturating_sub(self.worst[1])
-            .div_ceil(k as u32 - 1)
+        u32::from(self.worst[k].saturating_sub(self.worst[1])).div_ceil(k as u32 - 1)
     }
 }
 
@@ -3325,18 +3344,25 @@ fn show_phases(rec: &mut Recorder<'_>, rows: &[(&str, Phases)]) {
     rec.flush();
 }
 
-// `time_kernel`'s plan, voices and blocks: in D2, as the audio's voices
-// are, and off its frame (the stack check's 8 KB). NOLOAD, so garbage at
-// boot: sound because each is `MaybeUninit` and `time_kernel` writes every
-// element (`fill`) before any read.
-#[unsafe(link_section = ".ram_d2.voices")]
+/// The kernels `time_kernel` times: the 0.4 readings' eight, not the pool's
+/// twelve (ADR 0341), so its rows stay comparable and its tables small.
+const KERNEL_VOICES: usize = BASE_VOICES;
+
+// `time_kernel`'s plan, voices and blocks: in AXI (`.uninit`, NOLOAD, above
+// the bench's margin), not D2, which the 12 voices fill (ADR 0341), and off
+// its frame (the stack check's 8 KB). Garbage at boot: sound because each
+// is `MaybeUninit` and `time_kernel` writes every element (`fill`) before
+// any read. The timed loop's 10.8 KB fit the data cache once warm, so where
+// the tables live does not move its rows.
+#[unsafe(link_section = ".uninit.bench_kernel")]
 static mut KERNEL_PLAN: MaybeUninit<EvalPlan> = MaybeUninit::uninit();
-#[unsafe(link_section = ".ram_d2.voices")]
-static mut KERNELS: MaybeUninit<[Kernel; MAX_VOICES]> = MaybeUninit::uninit();
-#[unsafe(link_section = ".ram_d2.voices")]
-static mut KERNEL_ENVS: MaybeUninit<[[OpEnv; OPS]; MAX_VOICES]> = MaybeUninit::uninit();
-#[unsafe(link_section = ".ram_d2.voices")]
-static mut KERNEL_BLOCKS: MaybeUninit<[KernelBlock<'static>; MAX_VOICES]> = MaybeUninit::uninit();
+#[unsafe(link_section = ".uninit.bench_kernel")]
+static mut KERNELS: MaybeUninit<[Kernel; KERNEL_VOICES]> = MaybeUninit::uninit();
+#[unsafe(link_section = ".uninit.bench_kernel")]
+static mut KERNEL_ENVS: MaybeUninit<[[OpEnv; OPS]; KERNEL_VOICES]> = MaybeUninit::uninit();
+#[unsafe(link_section = ".uninit.bench_kernel")]
+static mut KERNEL_BLOCKS: MaybeUninit<[KernelBlock<'static>; KERNEL_VOICES]> =
+    MaybeUninit::uninit();
 
 /// Every element of `*slot` from `f`, written in place, one at a time: the
 /// array is never built on the caller's stack.
@@ -3429,7 +3455,8 @@ fn time_kernel() -> u32 {
     let mut out = [0.0f32; BLOCK_SIZE];
     // No tap wanted: the rows go untouched, as on a tap-free Sound.
     let mut taps = chimera_engine::taps::TapRows::new([false; 2]);
-    let mut run = |kernels: &mut [Kernel; MAX_VOICES], envs: &mut [[OpEnv; OPS]; MAX_VOICES]| {
+    let mut run = |kernels: &mut [Kernel; KERNEL_VOICES],
+                   envs: &mut [[OpEnv; OPS]; KERNEL_VOICES]| {
         for ((k, env), blk) in kernels.iter_mut().zip(envs.iter_mut()).zip(blocks.iter()) {
             k.render(black_box(blk), env, &mut out, &mut taps);
         }
@@ -3443,7 +3470,7 @@ fn time_kernel() -> u32 {
     }
     let cycles = DWT::cycle_count().wrapping_sub(start);
     black_box(&out);
-    cycles / (TIMED_BLOCKS * BLOCK_SIZE as u32 * MAX_VOICES as u32)
+    cycles / (TIMED_BLOCKS * BLOCK_SIZE as u32 * KERNEL_VOICES as u32)
 }
 
 const ALL: u8 = 0b11_1111;
@@ -3766,11 +3793,18 @@ fn voice_row(rec: &mut Recorder<'_>, line: &mut FmtBuf, y: i32, label: &str, cou
     if counts.spans < MAX_VOICES {
         let _ = write!(line, " ({} V)", counts.spans);
     }
+    if counts.over() {
+        let _ = write!(line, " OVER");
+    }
     rec.line(Face::Label(theme::INK), line.as_str(), (4, y));
     // One cell per count: the counts together overflow a `FmtBuf`.
     for (i, c) in counts.worst.iter().enumerate() {
         line.clear();
-        let _ = write!(line, "{c}");
+        if *c == u16::MAX {
+            let _ = write!(line, "OVER");
+        } else {
+            let _ = write!(line, "{c}");
+        }
         rec.line(
             Face::Label(theme::INK2),
             line.as_str(),

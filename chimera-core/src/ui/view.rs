@@ -440,8 +440,8 @@ impl SourceState {
                     frames,
                     cost,
                     name,
-                    // No more streams than voices.
-                    notes: Some(n.min(crate::hw::MAX_VOICES as u32) as u8),
+                    // No more streams than rings (`STREAM_VOICES`, ADR 0341).
+                    notes: Some(n.min(crate::hw::STREAM_VOICES as u32) as u8),
                 }
             }
             s => s,
@@ -1243,12 +1243,13 @@ pub fn groups_note(
 }
 
 /// What MAX VOICES' and RESERVE's focus band says (ADR 0281): on RESERVE
-/// the reserves booked across the Parts, `RESERVES 3/8` (bank 2's,
+/// the reserves booked across the Parts, `RESERVES 3/12` (bank 2's,
 /// `part_voices`); with the door closed, on either, that the rule is off.
 #[inline(never)]
 pub fn voices_note(
     addr: ParamAddr,
     parts: &[crate::preset::Part; crate::hw::MAX_PARTS],
+    active: crate::project::PartId,
 ) -> Option<crate::project::Line> {
     let cell = crate::ui::held::VoiceCell::of(addr)?;
     let mut out = None;
@@ -1256,7 +1257,9 @@ pub fn voices_note(
         crate::ui::held::VoiceCell::Reserve => {
             crate::bank2::voices(crate::ui::part_voices::Ask::Note(parts, &mut out))
         }
-        crate::ui::held::VoiceCell::Max => crate::bank2::ui_door(|_| ()),
+        crate::ui::held::VoiceCell::Max => crate::bank2::voices(
+            crate::ui::part_voices::Ask::Streams(parts, active, &mut out),
+        ),
     };
     match open {
         Some(()) => out,
@@ -1271,8 +1274,9 @@ pub fn kit_or_voices_note(
     addr: ParamAddr,
     kit: &crate::dsp::drum::types::Kit,
     parts: &[crate::preset::Part; crate::hw::MAX_PARTS],
+    active: crate::project::PartId,
 ) -> Option<crate::project::Line> {
-    groups_note(addr, kit).or_else(|| voices_note(addr, parts))
+    groups_note(addr, kit).or_else(|| voices_note(addr, parts, active))
 }
 
 /// MAX VOICES' and RESERVE's band with bank 2 closed: nothing checks

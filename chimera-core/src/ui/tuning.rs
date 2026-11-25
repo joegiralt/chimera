@@ -278,8 +278,8 @@ fn from_card(
     }
 }
 
-/// The card read's buffer, in D2 (NOLOAD, where AXI has no room), not on
-/// the stack: a door entry's depth is charged to every call through a
+/// The card read's buffer, in AXI (ADR 0341: it left D2 for the 12-voice
+/// pool), not on the stack: a door entry's depth is charged to every call through a
 /// pointer (`stack_depth.py`).
 struct ReadBuf(core::cell::UnsafeCell<core::mem::MaybeUninit<Buf>>);
 
@@ -287,7 +287,6 @@ struct ReadBuf(core::cell::UnsafeCell<core::mem::MaybeUninit<Buf>>);
 unsafe impl Sync for ReadBuf {}
 
 #[cfg(feature = "tuning")]
-#[cfg_attr(target_os = "none", unsafe(link_section = ".ram_d2"))]
 static BUF: ReadBuf = ReadBuf(core::cell::UnsafeCell::new(core::mem::MaybeUninit::uninit()));
 
 #[cfg(feature = "tuning")]

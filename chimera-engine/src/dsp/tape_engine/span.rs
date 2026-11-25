@@ -15,7 +15,7 @@ use crate::stream::cursor::{self, Cursor, HeadIdx, Plan, RamHead, SpanSrc};
 use crate::stream::layout::CHUNK_FRAMES;
 use crate::stream::ring::{AudioTurn, GUARD_FRAMES, Ready};
 use crate::stream::units::{Frames, SlotIdx, SourceFrame};
-use crate::voice_alloc::VoiceIdx;
+use crate::voice_alloc::StreamVoice;
 
 // A slot's span starts on a 12-bit pair: `SourceView::span` takes an even
 // first frame only.
@@ -177,7 +177,7 @@ impl<'a> Reads<'a> {
         row: &StreamRow<'a>,
         cursor: &Cursor,
         turn: &'a AudioTurn<'_>,
-        v: VoiceIdx,
+        v: StreamVoice,
         wrap: Option<(u32, u32)>,
     ) -> Reads<'a> {
         let silent = row.silent();

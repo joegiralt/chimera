@@ -28,7 +28,7 @@ use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::dsp::lpg::{self, LPG_COST};
 use chimera_core::dsp::tape_engine::params::Retrig;
 use chimera_core::dsp::voice::Voice;
-use chimera_core::hw::{BlockBudget, CPU_HZ_REV_V, Cost, Cycles};
+use chimera_core::hw::{BlockBudget, CPU_HZ_REV_V, Cost, Cycles, MAX_VOICES};
 use chimera_core::modulation::ModState;
 use chimera_core::params::{EngineType, ParamSnapshot};
 use chimera_core::perf::load::{CycleCounter, LoadNet};
@@ -608,7 +608,7 @@ fn a_hit_whose_filter_route_rises_books_its_moving_path() {
     assert_eq!(mid, before + FilterKind::Ladder.move_cost());
 }
 
-/// Eight Part 1 hits on a budget that admits all, then a note on the
+/// Eight Part 1 hits on a budget that admits all, then two notes on the
 /// layered Parts (channel 16) steals their voices: each stolen voice
 /// still sounds Part 1's hit through its fade, so its follow reads Part
 /// 1's kit, unpublished since the strike: no follow billed (#962).
@@ -634,7 +634,9 @@ fn a_stolen_hit_follows_its_own_parts_kit() {
     }
     r.note_on_vel(0, key(pad(9)), 127);
     r.render(1);
+    // Two layered notes, more voices than the pool has left of its twelve.
     r.note_on_vel(15, 60, 100);
+    r.note_on_vel(15, 61, 100);
     r.render(1);
     // A block on, a note-on no Part hears recosts the voices as they
     // stand: the stolen ones fading under the layered Parts' bookings.
@@ -812,7 +814,7 @@ fn the_load_net_sheds_only_a_sounding_voice() {
 fn the_load_net_skips_a_booked_voice_still_fading() {
     let mut r = common::InstRig::with_budget(chimera_core::hw::SampleBudget::for_cpu(u32::MAX));
     r.shared.parts[1].mix.channel = chimera_core::MidiChannel::new(1).unwrap();
-    for n in 0..8 {
+    for n in 0..MAX_VOICES as u8 {
         r.note_on(0, 60 + n);
         r.render(1);
     }
@@ -839,7 +841,7 @@ fn the_load_net_skips_a_booked_voice_still_fading() {
     assert_eq!(shed.len(), 1);
     assert_eq!(
         s[shed[0]].note().map(|n| n.get()),
-        Some(67),
+        Some(60 + MAX_VOICES as u8 - 1),
         "Part 1's newest"
     );
 }

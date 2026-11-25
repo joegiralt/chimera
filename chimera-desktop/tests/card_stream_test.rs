@@ -18,7 +18,7 @@ use chimera_core::stream::registry::StreamRegistry;
 use chimera_core::stream::ring::{Rings, ThirdSlots};
 use chimera_core::stream::stats::StreamStats;
 use chimera_core::stream::units::{AudioBlocks, SlotIdx};
-use chimera_core::voice_alloc::VoiceIdx;
+use chimera_core::voice_alloc::StreamVoice;
 use chimera_desktop::card_stream::{CardStream, ClockUs, FaultAfter, Latency, stream_file};
 use chimera_desktop::store::DirStore;
 use chimera_hal::card_bus::{CardBus, CardFault};
@@ -82,7 +82,7 @@ fn card_stream_serves_wanted_slots() {
         (&bus, &stats),
         (Latency::M1, FaultAfter::NEVER),
     );
-    let v = VoiceIdx::ALL[5];
+    let v = StreamVoice::ALL[5];
     let now = AudioBlocks::new(0);
     {
         let turn = audio.turn();
@@ -141,7 +141,7 @@ fn card_fault_after_n_reads() {
         (&bus, &stats),
         (Latency::Zero, fault),
     );
-    let v = VoiceIdx::ALL[0];
+    let v = StreamVoice::ALL[0];
     let now = AudioBlocks::new(0);
     {
         let turn = audio.turn();

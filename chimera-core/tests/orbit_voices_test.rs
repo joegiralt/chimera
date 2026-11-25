@@ -22,7 +22,7 @@ fn ring(i: u8) -> NoteOrigin {
 }
 
 /// The budget a voice share of `voice_share` gives, the FX bus's own cost
-/// folded in (`instrument_test.rs`), so the pool's eight voices fit with or
+/// folded in (`instrument_test.rs`), so the pool's twelve voices fit with or
 /// without `master-tape`.
 const fn budget_for(voice_share: u32) -> SampleBudget {
     SampleBudget::for_cpu(
@@ -31,8 +31,8 @@ const fn budget_for(voice_share: u32) -> SampleBudget {
     )
 }
 
-/// Room for eight voices of the Parts' default Sounds.
-const VOICE_SHARE: u32 = 7_000;
+/// Room for twelve voices of the Parts' default Sounds.
+const VOICE_SHARE: u32 = 10_500;
 
 fn rig() -> InstRig {
     InstRig::with_budget(budget_for(VOICE_SHARE))
@@ -139,11 +139,11 @@ fn live_off_never_releases_an_orbit_note() {
 #[test]
 fn orbit_shares_voices() {
     let mut r = rig();
-    let chord = [48, 52, 55, 59];
+    let chord = [48, 52, 55, 59, 62, 64, 67, 71];
     for n in chord {
         play(&mut r, NoteOrigin::Live, n, true);
     }
-    // Five rings: nine notes on eight voices, so one tail goes, not a key.
+    // Five rings: thirteen notes on twelve voices, so one tail goes, not a key.
     for i in 0..5u8 {
         play(&mut r, ring(i), 70 + i, true);
         play(&mut r, ring(i), 70 + i, false);
