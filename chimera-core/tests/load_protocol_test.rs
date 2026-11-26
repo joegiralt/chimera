@@ -227,9 +227,10 @@ fn kill_all_quiets_a_free_ringing_string_and_a_glide_part() {
 fn one_voice(params: &ParamSnapshot) -> InstRig {
     let r = rev_v();
     let cost = Voice::cost(params, &r.shared.parts[0].mod_state).0;
-    // And its Part's knobs (ADR 0112).
-    let hz = ((FxBus::COST.0 + Knobs::RESERVE.0 + LfoClock::RESERVE.0 + cost + Knobs::COST.0)
-        as u64
+    // And its Part's fixed overhead (ADR 0112, 0343), and a second Part's,
+    // whose note steals the voice while the first Part's fades.
+    let parts = 2 * chimera_core::budget::PART_FIRST.0;
+    let hz = ((FxBus::COST.0 + Knobs::RESERVE.0 + LfoClock::RESERVE.0 + cost + parts) as u64
         * 4_800_000)
         .div_ceil(chimera_core::hw::AUDIO_BUDGET_PERCENT as u64) as u32;
     InstRig::with_budget(SampleBudget::for_cpu(hz))

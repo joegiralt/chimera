@@ -237,7 +237,15 @@ fn a_stack_pad_refuses_where_only_another_pads_voice_would_fit() {
     // Free room under the COWBELL hit by midway between a KICK and a
     // COWBELL: the KICK's steal doesn't fit, the COWBELL's would.
     let budget = reserve + pool + cowbell - (kick + cowbell) / 2;
-    let mut r = drum_rig(&mut w, SampleBudget::for_cpu(budget * 64_000), &k, &k);
+    let mut r = drum_rig(
+        &mut w,
+        SampleBudget::for_cpu(
+            (u64::from(budget) * 4_800_000 / u64::from(chimera_core::hw::AUDIO_BUDGET_PERCENT))
+                as u32,
+        ),
+        &k,
+        &k,
+    );
     assert_eq!(r.inst.allocator().budget().as_cost().0, budget);
     play(&mut r, &mut w);
     let before = live(&r);

@@ -129,7 +129,7 @@ fn chord(
     let voice = Voice::cost(&shared.parts[0].params, &shared.parts[0].mod_state).0;
     // And the Part's knobs (ADR 0112).
     let reserved = FxBus::COST.0 + Knobs::RESERVE.0 + LfoClock::RESERVE.0;
-    let eight = ((reserved + 8 * voice + Knobs::COST.0) as u64 * 4_800_000)
+    let eight = ((reserved + 8 * voice + chimera_core::budget::PART_FIRST.0) as u64 * 4_800_000)
         .div_ceil(chimera_core::hw::AUDIO_BUDGET_PERCENT as u64) as u32;
     let mut inst = Box::new(Instrument::new(
         SAMPLE_RATE,

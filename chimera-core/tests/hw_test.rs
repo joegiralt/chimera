@@ -5,26 +5,26 @@
 
 use chimera_core::hw::{self, BlockBudget, Cost, Cycles, SampleBudget};
 
-/// 75 % of each clock's cycles per 48 kHz sample.
+/// 80 % of each clock's cycles per 48 kHz sample (ADR 0343).
 #[test]
 fn sample_budgets_follow_the_cpu_clock() {
     assert_eq!(
         SampleBudget::for_cpu(hw::CPU_HZ_REV_V).as_cost(),
-        Cost(7_500)
+        Cost(8_000)
     );
     assert_eq!(
         SampleBudget::for_cpu(hw::CPU_HZ_REV_Y).as_cost(),
-        Cost(6_250)
+        Cost(6_666)
     );
 }
 
-/// Cycles per 64-sample block, and their 75 % share.
+/// Cycles per 64-sample block, and their 80 % share.
 #[test]
 fn block_budgets_follow_the_cpu_clock() {
     let v = BlockBudget::for_cpu(hw::CPU_HZ_REV_V);
-    assert_eq!((v.block_cycles(), v.budget_cycles()), (640_000, 480_000));
+    assert_eq!((v.block_cycles(), v.budget_cycles()), (640_000, 512_000));
     let y = BlockBudget::for_cpu(hw::CPU_HZ_REV_Y);
-    assert_eq!((y.block_cycles(), y.budget_cycles()), (533_333, 399_999));
+    assert_eq!((y.block_cycles(), y.budget_cycles()), (533_333, 426_666));
 }
 
 /// The load net fires past 95 % of the block's deadline (ADR 0273): a
@@ -45,6 +45,6 @@ fn costs_add_and_compare() {
         [Cost(1), Cost(2), Cost(3)].into_iter().sum::<Cost>(),
         Cost(6)
     );
-    assert!(Cost(7_501) > SampleBudget::for_cpu(hw::CPU_HZ_REV_V).as_cost());
+    assert!(Cost(8_001) > SampleBudget::for_cpu(hw::CPU_HZ_REV_V).as_cost());
     assert_eq!(Cost::ZERO, Cost(0));
 }

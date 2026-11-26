@@ -86,16 +86,14 @@ fn run(rig: &mut OrbitRig, blocks: usize, mut each: impl FnMut(&mut OrbitRig, us
 }
 
 /// NEW's INIT scene from PLAY, two bars at 120 BPM.
-fn init_scene() -> Hashes {
-    let mut rig = OrbitRig::new();
+fn init_scene(mut rig: OrbitRig) -> Hashes {
     rig.play(true);
     run(&mut rig, 3000, |_, _| {})
 }
 
 /// The frozen ORBIT fixture: eight scenes, drift, a CUSTOM scale, a played
 /// chord, 97 BPM; played, then slot 3 queued onto the loop, then STOP.
-fn fixture() -> Hashes {
-    let mut rig = OrbitRig::new();
+fn fixture(mut rig: OrbitRig) -> Hashes {
     let f = std::fs::read(ORBIT_FIXTURE).expect("the fixture");
     decode_project(&f, &mut rig.project).expect("loads");
     rig.load();
@@ -114,8 +112,7 @@ fn fixture() -> Hashes {
 
 /// Every ring busy: MUTATE high, a STEP ring, 173 BPM, a live capture into
 /// ring 2 and a BPM change mid-run.
-fn dense() -> Hashes {
-    let mut rig = OrbitRig::new();
+fn dense(mut rig: OrbitRig) -> Hashes {
     rig.song().edit(&mut |s| {
         for (i, r) in s.rings.iter_mut().enumerate() {
             r.set(SceneRing::MUTE, 0.0);
@@ -151,8 +148,7 @@ fn dense() -> Hashes {
 
 /// A DAW's clock under SYNC EXT: Start, 24 clocks a beat at 125 BPM (one
 /// every 7.5 blocks), Stop, Continue.
-fn midi_clock() -> Hashes {
-    let mut rig = OrbitRig::new();
+fn midi_clock(mut rig: OrbitRig) -> Hashes {
     rig.sync = SyncMode::Ext;
     let mut next = 0.0f64;
     run(&mut rig, 3000, |rig, b| {
@@ -173,10 +169,17 @@ fn midi_clock() -> Hashes {
 }
 
 /// The songs' hashes, as main played them before ORBIT moved (5a2e50e7).
-/// Dense's audio through the master tape stage (`master-tape`).
-const DENSE_MASTER_TAPE_AUDIO: u64 = 15922354969037509021;
+/// The audio of the songs the master tape stage (`master-tape`) changes:
+/// dense's sum is loud enough to reach it.
+const MASTER_TAPE_AUDIO: [(&str, u64); 1] = [("dense", DENSE_MASTER_TAPE_AUDIO)];
+const DENSE_MASTER_TAPE_AUDIO: u64 = 10962893205964539993;
 
 // Events re-pinned after Task 1: the type rename moved the Debug text (Key/Channel); view and audio are identical.
+// Fixture's, dense's and midi_clock's audio re-pinned with ADR 0343's bills and share:
+// their notes are admitted otherwise than 0.4 admitted them. With no budget in the way every song's
+// audio is 0.4's bit for bit (init 9854053139712201217, fixture
+// 10384387778418183061, dense 5840889551685404145, midi_clock
+// 12730830347656552525, on both).
 const WANT: [(&str, Hashes); 4] = [
     (
         "init",
@@ -192,7 +195,7 @@ const WANT: [(&str, Hashes); 4] = [
         Hashes {
             events: 14975909431943274182,
             view: 1229182318731282432,
-            audio: 15971897362130718941,
+            audio: 14452077723643099289,
             ons: 32,
         },
     ),
@@ -201,7 +204,7 @@ const WANT: [(&str, Hashes); 4] = [
         Hashes {
             events: 10289365257650624116,
             view: 4960121372176126917,
-            audio: 17711922175692260089,
+            audio: 8199130779328651533,
             ons: 47,
         },
     ),
@@ -210,14 +213,14 @@ const WANT: [(&str, Hashes); 4] = [
         Hashes {
             events: 7189842878401238995,
             view: 8363854142273624929,
-            audio: 9572824533099946957,
+            audio: 11906094997882255537,
             ons: 27,
         },
     ),
 ];
 
 /// A song: its name and its run.
-type Song = (&'static str, fn() -> Hashes);
+type Song = (&'static str, fn(OrbitRig) -> Hashes);
 
 fn songs() -> [Song; 4] {
     [
@@ -260,7 +263,10 @@ mod door {
 #[test]
 fn orbit_plays_as_it_did_before_the_move() {
     let _open = door::open();
-    let got: Vec<_> = songs().into_iter().map(|(name, f)| (name, f())).collect();
+    let got: Vec<_> = songs()
+        .into_iter()
+        .map(|(name, f)| (name, f(OrbitRig::new())))
+        .collect();
     for (name, h) in &got {
         println!("{name}: {h:?}");
     }
@@ -269,15 +275,34 @@ fn orbit_plays_as_it_did_before_the_move() {
         assert!(got.ons > 0, "{name}: ORBIT played nothing");
         // The master tape stage (ADR 0055) colours a sum loud enough to
         // reach it: only dense's.
-        let want = if cfg!(feature = "master-tape") && name == "dense" {
-            Hashes {
-                audio: DENSE_MASTER_TAPE_AUDIO,
-                ..want
-            }
-        } else {
-            want
+        let taped = MASTER_TAPE_AUDIO.iter().find(|(song, _)| *song == name);
+        let want = match taped {
+            Some(&(_, audio)) if cfg!(feature = "master-tape") => Hashes { audio, ..want },
+            _ => want,
         };
         assert_eq!(got, want, "{name}");
+    }
+}
+
+/// With no budget in the way, every song's audio is 0.4's bit for bit
+/// (origin/0.4, 096d58f2): the re-pinned hashes above moved by admission
+/// alone (ADR 0343).
+const UNBOUNDED_AUDIO: [(&str, u64); 4] = [
+    ("init", 9854053139712201217),
+    ("fixture", 10384387778418183061),
+    ("dense", 5840889551685404145),
+    ("midi_clock", 12730830347656552525),
+];
+
+#[test]
+fn orbit_with_no_budget_plays_as_0_4_did() {
+    let _open = door::open();
+    for ((name, play), (want_name, audio)) in songs().into_iter().zip(UNBOUNDED_AUDIO) {
+        assert_eq!(name, want_name);
+        let unbounded = chimera_core::hw::SampleBudget::for_cpu(u32::MAX);
+        let got = play(OrbitRig::with_budget(unbounded));
+        // The master tape too: unbounded, dense's sum doesn't reach it.
+        assert_eq!(got.audio, audio, "{name}");
     }
 }
 
@@ -289,7 +314,7 @@ fn orbit_with_the_door_closed_plays_nothing() {
     let _g = door::turn();
     assert!(!chimera_core::bank2::DOOR_CELL.is_open());
     for (name, f) in songs() {
-        let got = f();
+        let got = f(OrbitRig::new());
         assert_eq!(got.ons, 0, "{name}");
     }
     let mut rig = OrbitRig::new();

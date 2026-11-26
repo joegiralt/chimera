@@ -955,6 +955,14 @@ flash-bench area extra="":
         echo "bench running ~4 min; console appears after"
     elif [ "$rc" -ne 0 ]; then exit "$rc"; fi
 
+# The performance acceptance scene (chimera-releases#41 item 10) on the
+# firmware the unit runs: six Parts, ORBIT, MPE, built-in CC bursts, the FX
+# woken near the voice limit, the Part EQ and the compressor's key; its
+# worst block against the deadline, overruns and sheds. The gate for a bill
+# or share change. `just accept-scene --seconds 90 --wav take.wav`.
+accept-scene *args:
+    python3 tools/accept_scene.py {{args}}
+
 # Flash the fault-injection build (console `fault dma <1|2>`, for #25;
 # `fault card`) with its bank 2, both halves as `flash` does: `fault-inject`
 # less `put`, so TAPE streams and `fault card` has reads to fail. A test

@@ -67,6 +67,7 @@ pub struct AdmitDoor {
     fade_replaced: fn(&mut Instrument, &AudioShared),
     ramps: fn(&AudioShared) -> super::part_sound::Ramps,
     streams: fn(&AudioShared, &GateView<'_>) -> bool,
+    make_room: fn(&mut Instrument, PickAt, Cost) -> Option<VoiceIdx>,
 }
 
 /// `AdmitDoor::strike_ready`'s entry.
@@ -116,6 +117,16 @@ impl AdmitDoor {
     #[inline(always)]
     pub(crate) fn streams(&self, shared: &AudioShared, src: &GateView<'_>) -> bool {
         (self.streams)(shared, src)
+    }
+
+    #[inline(always)]
+    pub(crate) fn make_room(
+        &self,
+        inst: &mut Instrument,
+        at: PickAt,
+        cost: Cost,
+    ) -> Option<VoiceIdx> {
+        (self.make_room)(inst, at, cost)
     }
 
     #[inline(always)]
@@ -195,6 +206,7 @@ impl Instrument {
         fade_replaced: Self::fade_replaced_in,
         ramps: Self::ramps_in,
         streams: Self::streams_in,
+        make_room: Self::make_room_in,
     };
 
     /// Whether any Part plays TAPE on a streamed source: its notes may

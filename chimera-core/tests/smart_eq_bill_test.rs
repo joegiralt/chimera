@@ -69,7 +69,8 @@ fn each_part_is_billed_what_its_bands_run() {
     assert_eq!(wash(&rev, runs), Cost::ZERO);
 }
 
-/// Part 1's first voice's bill and its second's, under `eq`, `role`, `smart`.
+/// Part 1's terms (its EQ among them, ADR 0343) and a voice's bill, under
+/// `eq`, `role`, `smart`.
 fn bills(eq: PartEq, role: Role, smart: SmartEq) -> (Cost, Cost) {
     chimera_core::bank2::DOOR_CELL.open_host_if_linked();
     let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
@@ -88,15 +89,16 @@ fn bills(eq: PartEq, role: Role, smart: SmartEq) -> (Cost, Cost) {
         .map(|s| s.cost())
         .collect();
     costs.sort();
-    (costs[1], costs[0])
+    assert_eq!(costs[0], costs[1], "no voice carries the Part's EQ");
+    (rig.inst.part_terms_now(), costs[0])
 }
 
 #[test]
-fn the_first_voice_of_a_part_carries_its_eq_at_note_on_and_at_recost() {
+fn a_part_carries_its_eq_at_note_on_and_at_recost() {
     let (plain_first, plain_next) = bills(PartEq::FLAT, Role::Mid, SmartEq::OFF);
     let (first, next) = bills(TILTED, Role::Mid, ON);
     assert_eq!(first.0, plain_first.0 + TILT.0 + CUT.0);
-    assert_eq!(next, plain_next, "only the first voice carries it");
+    assert_eq!(next, plain_next, "the Part carries it, no voice");
     let (front, _) = bills(PartEq::FLAT, Role::Front, ON);
     assert_eq!(front.0, plain_first.0 + LISTEN.0);
 }
@@ -109,9 +111,11 @@ fn a_full_pool_admits_fewer_voices_with_smart_eq_on() {
     let count = |smart: SmartEq| {
         // The reverb's return is billed beside the bus while SMART EQ runs.
         let reserved = FxBus::COST + CONTROL_RESERVE + WASH_CUT;
-        let room = Cost(reserved.0 + first.0 + 3 * next.0 + CUT.0 / 2);
-        // The audio's 75 % share of `cpu` Hz is `cpu × 0.75 / 48 000` a sample.
-        let mut rig = InstRig::with_budget(SampleBudget::for_cpu(room.0 * 64_000 + 63_999));
+        let room = Cost(reserved.0 + first.0 + 4 * next.0 + CUT.0 / 2);
+        // The audio's share of `cpu` Hz is `cpu × share / 48 000` a sample.
+        let share = u64::from(chimera_core::hw::AUDIO_BUDGET_PERCENT);
+        let cpu = (u64::from(room.0 + 1) * 4_800_000).div_ceil(share) - 1;
+        let mut rig = InstRig::with_budget(SampleBudget::for_cpu(cpu as u32));
         rig.shared.fx.comp.smart = smart;
         for n in 0..6 {
             rig.note_on(0, 48 + n);
@@ -141,15 +145,8 @@ fn a_cut_part_moved_to_front_keeps_the_cut_bill_until_its_cuts_let_go() {
     rig.shared.fx.comp.smart = SmartEq::new(Switch::On, Amount::from_f32(127.0));
     rig.note_on(0, 36);
     rig.note_on(1, 36);
-    let most = |rig: &InstRig| {
-        let slots = rig.inst.allocator().slots();
-        slots
-            .iter()
-            .filter(|s| !s.is_free())
-            .map(|s| s.cost())
-            .max()
-            .unwrap()
-    };
+    // Part 2's terms: both Parts' less Part 1's (FRONT, LISTEN).
+    let most = |rig: &InstRig| Cost(rig.inst.part_terms_now().0 - plain.0 - LISTEN.0);
     rig.render(3_000);
     assert_eq!(most(&rig).0, plain.0 + CUT.0);
     rig.shared.parts[1].mix.role = Role::Front;

@@ -290,7 +290,7 @@ chimera-core/tests/console_shot_test.rs 13
 chimera-core/tests/console_status_test.rs 4
 chimera-core/tests/controller_map_test.rs 107
 chimera-core/tests/controller_page_test.rs 65
-chimera-core/tests/cost_test.rs 241
+chimera-core/tests/cost_test.rs 240
 chimera-core/tests/delay_grain_test.rs 82
 chimera-core/tests/delay_mechanics_test.rs 16
 chimera-core/tests/delay_sync_clock_test.rs 17
@@ -811,7 +811,7 @@ chimera-engine/src/fmt_buf.rs 2
 chimera-engine/src/glyph.rs 5
 chimera-engine/src/import/tx81z.rs 20
 chimera-engine/src/in_place.rs 11
-chimera-engine/src/instrument.rs 198
+chimera-engine/src/instrument.rs 195
 chimera-engine/src/instrument/admission.rs 45
 chimera-engine/src/instrument/part_sound.rs 5
 chimera-engine/src/instrument/sym_admit.rs 10

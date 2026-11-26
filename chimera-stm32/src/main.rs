@@ -31,6 +31,10 @@ compile_error!(
 mod audio;
 #[cfg(all(feature = "bench", not(feature = "sd-probe")))]
 mod bench;
+#[cfg(all(feature = "bench", not(feature = "sd-probe")))]
+mod bench_notes;
+#[cfg(all(feature = "bench", not(feature = "sd-probe")))]
+mod bench_rows;
 #[cfg(feature = "filter-probes")]
 mod filter_probes;
 #[cfg(all(feature = "midi-din", not(feature = "sd-probe")))]

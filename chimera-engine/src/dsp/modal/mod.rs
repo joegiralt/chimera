@@ -438,7 +438,7 @@ impl ModalEngine {
     /// +18. BODY and the ensemble bill apart.
     /// The 0.3 unit's top voice at MDL STR0, its Part's routes off, reads
     /// 11 over 310, so it stays (ADR 0218).
-    pub const COST_STRING: Cost = Cost(330);
+    pub const COST_STRING: Cost = Cost(305); // 0.4 unit, 12 voices: STR0, STR, STR+ slack (ADR 0343)
     /// The one-loop bow (ADR 0064), counted in the thumbv7em release build
     /// (`render_bowed` kept out of line so it can be): its per-sample loop,
     /// traced on the bowed path with both `fast_tanh`s off their clamps,
@@ -452,7 +452,7 @@ impl ModalEngine {
     /// Then the unit's 2026-11-16 max window, 750 whole voice (INIT MODAL
     /// C4, eb442a48), less the voice's other 113 (643 − 530: chain, PITCH),
     /// 637, rounded up to 640 (ADR 0275).
-    pub const COST_BOWED: Cost = Cost(640);
+    pub const COST_BOWED: Cost = Cost(550); // 0.4 unit, 12 voices: BOW+ 681 against 771 (ADR 0343)
     /// 809 (benched, ADR 0054) − 271, rounded up to 540: 419 instructions a
     /// sample to 187, −306 cycles. Each halo string runs its block in
     /// spans, 19 a sample (42 before, 87 at task 11); the main string 15;
@@ -467,7 +467,7 @@ impl ModalEngine {
     /// Then the 2026-11-16 reading, C7 whole voice 870 (INIT MODAL, no
     /// routes), less the voice's other 136 (781 − 645: chain, PITCH, the
     /// halo's retune), 734, rounded up to 740 (ADR 0275).
-    pub const COST_SYMPATHETIC: Cost = Cost(740);
+    pub const COST_SYMPATHETIC: Cost = Cost(685); // 0.4 unit: SYM+ 1,027 against 1,096 (ADR 0343)
     /// The resonator bank: this plus `COST_MODE` per mode. Its sample loop
     /// as benched (MDL RES /VOICE 1,865; less the chain's 57, 1,808 at 32
     /// modes against 1,900 billed), and the macros' easing is a few
@@ -478,12 +478,12 @@ impl ModalEngine {
     /// 12.54) × 0.9.
     /// The 0.3 unit reads 310 and 17 a mode (ADR 0218); kept until its
     /// eight-note chord's limiter rule is ruled on, as six voices break it.
-    pub const COST_BANK: Cost = Cost(400);
-    pub const COST_MODE: Cost = Cost(45);
+    pub const COST_BANK: Cost = Cost(400); // 0.4's bill: its strikes, unbilled by the 0.4 rows, are phase 3 (ADR 0343)
+    pub const COST_MODE: Cost = Cost(45); // 0.4's, as COST_BANK
 
     /// More on STRING and SYMP with BODY above 0: three band-passes over
     /// the block, their state in registers, 47 instructions a sample.
-    pub const BODY: Cost = Cost(80);
+    pub const BODY: Cost = Cost(70); // was 80: MDL STR - STR0 reads 64 (ADR 0343)
     /// More on STRING and SYMP with ENS MIX above 0: two interpolated heads
     /// and the LFO's rotation, 82 instructions a sample on STRING (65 on
     /// SYMP's main string).

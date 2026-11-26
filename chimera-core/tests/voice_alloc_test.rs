@@ -628,8 +628,9 @@ fn allocator_honours_the_budget_it_was_given() {
         assert_eq!(a.budget(), SampleBudget::for_cpu(cpu_hz));
         a.slots().iter().filter(|s| !s.is_free()).count()
     };
-    assert_eq!(sounding(480_000_000), 5);
-    assert_eq!(sounding(400_000_000), 4);
+    // Rev V at 80 % (ADR 0343): (8,000 - 600) / 1,210 = 6.1.
+    assert_eq!(sounding(480_000_000), 6);
+    assert_eq!(sounding(400_000_000), 5);
 }
 
 /// Rule 2 with no voice free takes the dying voice nearest the end of its

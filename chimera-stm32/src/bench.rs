@@ -506,9 +506,8 @@ fn worst_comp(s: &mut AudioShared) {
         (0.0, Ratio::ALL[7], 0.0, 0.0, 0.5, 1.0);
 }
 
-const ROUTING_ROWS: usize = 93;
-/// Rows per ROUTING screen: ten from y 46 at `ROW_H` 25 end at 283.
-const ROUTING_PAGE: usize = 10;
+const ROUTING_ROWS: usize = 94;
+const ROUTING_PAGE: usize = 10; // rows a ROUTING screen: ten from y 46 at `ROW_H` 25 end at 283
 
 /// A ROUTING row: its label, the Part it plays (params and matrix), set
 /// before the notes, and what it changes before every block. Each VCA row
@@ -527,6 +526,7 @@ static ROUTING: [RoutingRow; ROUTING_ROWS] = [
     ("SVF", |p| filter_mode(p, FilterMode::Lp24), STILL),
     ("NOTCH2", |p| filter_mode(p, FilterMode::Phaser), STILL),
     ("CLEAN MOVE", |p| filter_mode(p, FilterMode::Lp24), sweep),
+    ("ENV TOP", |p| crate::bench_rows::env_top(p, one_op), STILL),
     (
         "2040",
         |p| {
@@ -2726,7 +2726,7 @@ fn hold(clocks: Clocks) {
 }
 
 impl Rig<'_> {
-    /// Voice `v` plays note `low + step * v`; `each` runs before every
+    /// Voice `v` plays `bench_notes::note(low, step, v)`; `each` runs before every
     /// block, its time counted (a few cycles a block), every effect at its
     /// worst and every send at ½, so the voices run under the bus's cache
     /// traffic as STRESS's do (#883). Returns the cycles per sample, the
@@ -2756,7 +2756,7 @@ impl Rig<'_> {
         }
         let bill = Voice::cost(&shared.parts[0].params, &shared.parts[0].mod_state).0;
         for v in 0..voices {
-            let note = MidiNote::new(low + step * v as u8).unwrap_or(MidiNote::A4);
+            let note = crate::bench_notes::note(low, step, v);
             let ev = NoteEvent {
                 channel: MidiChannel::clamped(0),
                 note,

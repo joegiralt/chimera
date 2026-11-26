@@ -4,7 +4,7 @@
 //! Every factory Sound's bill is an upper bound of what the unit read it
 //! costs (#448, #883, ADR 0249): `Voice::cost` at or over a model built
 //! only from the worst-block readings (the unit bench's notes,
-//! rev V at 480 MHz, 2026-11-11, 280c8c2e), term by term, each the worst
+//! rev V at 480 MHz, 2026-11-25, 096d58f2 at 12 voices, ADR 0343), term by term, each the worst
 //! row that holds it. Run with `--nocapture` for the census: bill, model
 //! and voices on rev V per Sound.
 
@@ -31,152 +31,157 @@ use chimera_desktop::factory_sounds::{build, source};
 use std::path::Path;
 
 // Worst-block rows, cycles a sample a voice: each row's costliest block
-// at 1..8 voices, every effect at its worst and every send at ½, the
-// slope (`W`) or, where a voice climbs with its note (VA, ALGO's FRMT and
-// table rows), the costliest one voice added (the top's). Every row
-// carries only its own routes (`matrix`, ADR 0218). What a block costs
-// with no voice is not a voice's: it is the block's own (#883).
+// at 1..12 voices (the 0.4 unit, rev V at 480 MHz, 2026-11-25, 096d58f2,
+// ADR 0343), every effect at its worst and every send at ½, the slope
+// (`W`) or, where a voice climbs with its note (VA, ALGO's FRMT and table
+// rows), the costliest one voice added (the top's). Every row carries only
+// its own routes (`matrix`, ADR 0218). What a block costs with no voice is
+// not a voice's: it is the block's own (#883); a Part's first voice is
+// `PART_FIRST`'s.
 
 /// 1 DEST (1 OP, CLEAN LP24, LFO 1 → MORPH) less one destination: the bare
 /// one-operator voice, chain, pool, an LFO and CLEAN in it.
-const BARE: u32 = 470 - DEST_FIRST;
+const BARE: u32 = 513 - DEST_FIRST;
 /// The first destination's sum and offset: 1 CUTOFF − 1 OP.
-const DEST_FIRST: u32 = 463 - 455;
-/// (VEL 4R − VEL 1R) / 3, up: each further destination, outputs' ramps
-/// and all.
-const DEST: u32 = 5;
+const DEST_FIRST: u32 = 510 - 500;
+/// (VEL 7R − VEL 1R) / 6, up: each further destination, outputs' ramps
+/// and all (the widest span; VEL 4R's three read 12, VEL 7R's six 37).
+const DEST: u32 = 7;
 /// VEL VCA − BARE: the VCA's clamp with one plain source.
-const VCA_OTHER: u32 = 491 - BARE;
+const VCA_OTHER: u32 = 537 - BARE;
 /// 2 VCA − VEL VCA: each further plain source.
-const VCA_MORE: u32 = 499 - 491;
+const VCA_MORE: u32 = 548 - 537;
 /// A VCA − BARE: an ENV of type A on the VCA, the clamp in it.
-const VCA_ENV_A: u32 = 511 - BARE;
+const VCA_ENV_A: u32 = 556 - BARE;
 /// B GLIDE − BARE: type B on the VCA, its costliest steady row.
-const VCA_ENV_B: u32 = 605 - BARE;
+const VCA_ENV_B: u32 = 658 - BARE;
 /// BURST AD − BARE: type B in BURST.
-const VCA_BURST: u32 = 663 - BARE;
+const VCA_BURST: u32 = 722 - BARE;
 /// A SLIDE − A VCA: a slot's TIME/RISE/FALL/SHAPE routes, their four
 /// destinations in it.
-const SLIDE: u32 = 548 - 511;
+const SLIDE: u32 = 598 - 556;
 /// FUNC LFO − 1 DEST.
-const FUNC: u32 = 472 - 470;
-/// ALGO's table operators and links over 1 OP (ALGO's 463), scaled from
+const FUNC: u32 = 517 - 513;
+/// ALGO's table operators and links over 1 OP (ALGO's 509), scaled from
 /// their bill: the worst table row over bill, each at the higher of its
-/// slope and its top voice: CHAIN (853 − 463) / (853 − 513) = 1.147.
-const ALGO_SCALE: f64 = 1.15;
+/// slope and its top voice: WC (988 − 509) / (883 − 513) = 1.295.
+const ALGO_SCALE: f64 = 1.30;
 /// A formant or noise operator's charge over a table operator's, the same
 /// way, less its tables at `ALGO_SCALE`: FRMT PM's costliest added voice
-/// (942 − 463 − 1.15 × 68) / 390 = 1.028; NOIS's (500 − 463) / 20 = 1.85.
-const FRMT_SCALE: f64 = 1.03;
-const NOIS_SCALE: f64 = 1.85;
-/// The filter kinds over CLEAN (SVF 455): 2040 R2, 2040 (EXP), LADDER, SEM;
+/// (950 − 509 − 1.30 × 68) / 410 = 0.86; NOIS's (539 − 509) / 35 = 0.86.
+const FRMT_SCALE: f64 = 0.87;
+const NOIS_SCALE: f64 = 0.86;
+/// The filter kinds over CLEAN (SVF 499): 2040 R2, 2040 (EXP), LADDER, SEM;
 /// DIRTY and NOTCH2 read under CLEAN.
-const K2040_REV2: u32 = 554 - 455;
-const K2040_EXP: u32 = 602 - 455;
-const LADDER: u32 = 656 - 455;
-const SEM: u32 = 512 - 455;
-/// A moving filter, CUTOFF stepped every block, over its kind's steady
-/// row: CLEAN MOVE − SVF, 2040 SWEEP − 2040 R2, LADDER SWEEP − LADDER, SEM
-/// SWEEP − SEM.
+const K2040_REV2: u32 = 567 - 499;
+const K2040_EXP: u32 = 616 - 499;
+const LADDER: u32 = 672 - 499;
+const SEM: u32 = 530 - 499;
+/// A moving filter, CUTOFF stepped every block or routed, over its kind's
+/// steady row, the costlier: SVF MOVE − SVF, 2040 SWEEP − 2040 R2, LADDER
+/// SWEEP − LADDER, SEM SWEEP − SEM.
 const fn moving(k: FilterKind) -> u32 {
     match k {
-        FilterKind::Svf => 484 - 455,
+        FilterKind::Svf => 509 - 499,
         // DIRTY's one loop reads its arrays every block: nothing moving adds.
         FilterKind::Dirty => 0,
-        FilterKind::K2040 => 579 - 554,
-        FilterKind::Ladder => 688 - 656,
-        FilterKind::Sem => 541 - 512,
+        FilterKind::K2040 => 588 - 567,
+        FilterKind::Ladder => 696 - 672,
+        FilterKind::Sem => 554 - 530,
     }
 }
-/// FB at ½ over each kind's row: the moving path every block and FB.
+/// FB at ½ over each kind's row: the moving path every block and FB (and
+/// CLEAN's open top, ADR 0338).
 const fn fb(k: FilterKind) -> u32 {
     match k {
-        FilterKind::Svf => 669 - 455,
-        FilterKind::Dirty => 566 - 451,
-        FilterKind::K2040 => 796 - 602,
-        FilterKind::Ladder => 830 - 656,
-        FilterKind::Sem => 643 - 512,
+        FilterKind::Svf => 846 - 499,
+        FilterKind::Dirty => 577 - 465,
+        FilterKind::K2040 => 809 - 616,
+        FilterKind::Ladder => 844 - 672,
+        FilterKind::Sem => 663 - 530,
     }
 }
 /// STABILITY ½ over the chip's row, the costliest (2040 STAB − 2040).
-const STAB: u32 = 607 - 602;
+const STAB: u32 = 620 - 616;
 /// LP24 HOT − SVF: CLEAN's LEVEL clipper driven at LEVEL 1, RES 1.
-const LEVEL: u32 = 526 - 455;
+const LEVEL: u32 = 551 - 499;
 /// TAP FREQ − 1 OP less CLEAN's moving path (the filter's, counted
-/// there), and TAP VCA − 1 OP.
-const TAP_FREQ: u32 = 656 - 455 - (484 - 455);
-const TAP_VCA: u32 = 500 - 455;
+/// there), and TAP VCA − 1 OP. TAP FREQ plays CLEAN, its open top in it
+/// (ADR 0338); a tap on another kind is read from it too, erring high.
+const TAP_FREQ: u32 = 892 - 500 - (509 - 499);
+const TAP_VCA: u32 = 543 - 500;
 /// The FX slot over 1 OP: FOLD, SOFT LO (SOFT's worst), FUZZ; FOLD TAP.
-const FOLD: u32 = 536 - 455;
-const SOFT: u32 = 547 - 455;
-const FUZZ: u32 = 696 - 455;
-const FOLD_TAP: u32 = 640 - 455;
+const FOLD: u32 = 582 - 500;
+const SOFT: u32 = 593 - 500;
+const FUZZ: u32 = 740 - 500;
+const FOLD_TAP: u32 = 685 - 500;
 /// A routed slot's ramp: SOFT RT, FOLD RT, FUZZ MOVE less 1 DEST and the
 /// type at that P1 (SOFT, FOLD HALF, FUZZ).
-const SOFT_RAMP: u32 = 577 - 470 - (538 - 455);
-const FOLD_RAMP: u32 = 570 - 470 - (533 - 455);
-const FUZZ_RAMP: u32 = 751 - 470 - FUZZ;
+const SOFT_RAMP: u32 = 629 - 513 - (587 - 500);
+const FOLD_RAMP: u32 = 617 - 513 - (578 - 500);
+const FUZZ_RAMP: u32 = 801 - 513 - FUZZ;
 /// AMP's gate: LPG RT − A VCA.
-const GATE: u32 = 613 - 511;
+const GATE: u32 = 662 - 556;
 /// VA NOISE over VA, by KIND.
 const fn noise(k: NoiseKind) -> u32 {
     match k {
-        NoiseKind::White => 629 - 614,
-        NoiseKind::Pink => 652 - 614,
-        NoiseKind::Red => 647 - 614,
-        NoiseKind::Digital => 643 - 614,
+        NoiseKind::White => 612 - 596,
+        NoiseKind::Pink => 634 - 596,
+        NoiseKind::Red => 627 - 596,
+        NoiseKind::Digital => 624 - 596,
     }
 }
 /// MODAL's engine bills over its rows: each model's least bill over its
-/// worst-block slope (B − W), so its engine reads at most its bill less
-/// that. STRING: STR+ 672 − 601; BOWED: BOW+ 651 − 640; SYMPATHETIC: SYM+
-/// 1001 − 987; MODAL: RES 1953 − 883.
+/// worst-block slope (B − W) at ADR 0343's bills, so its engine reads at
+/// most its bill less that. STRING: STR+ 651 − 650; BOWED: BOW+ 681 − 681;
+/// SYMPATHETIC: SYM+ 1031 − 1027; MODAL: RES 1953 − 989 (0.4's bill).
 const fn modal_slack(m: ResonatorMode) -> u32 {
     match m {
-        ResonatorMode::String => 672 - 601,
-        ResonatorMode::Bowed => 651 - 640,
-        ResonatorMode::Sympathetic => 1001 - 987,
-        ResonatorMode::Modal => 1953 - 883,
+        ResonatorMode::String => 651 - 650,
+        // BOW+ bills 681 and reads 681.
+        ResonatorMode::Bowed => 0,
+        ResonatorMode::Sympathetic => 1031 - 1027,
+        ResonatorMode::Modal => 1953 - 989,
     }
 }
 /// VA's WAVE crossing a segment every block: VA WAVE − VA.
-const VA_WAVE: u32 = 706 - 614;
+const VA_WAVE: u32 = 723 - 596;
 /// VA's MODE rows at their top voice, less the 2040 REV2 they play: the
-/// voice to CLEAN's equal.
+/// voice to CLEAN's equal. MIX the costlier of the ALGO screen's and the
+/// ROUTING screen's VA row.
 const fn va_core(m: VaMode) -> u32 {
     let top = match m {
-        VaMode::Mix => 669,
-        VaMode::Sync => 696,
-        VaMode::Ring => 675,
-        VaMode::Xor => 673,
-        VaMode::Bits => 691,
-        VaMode::Fm => 731,
-        VaMode::Am => 680,
-        VaMode::Max => 667,
-        VaMode::LoopFm => 626,
-        VaMode::SoftSync => 716,
-        VaMode::Phase => 715,
+        VaMode::Mix => 629,
+        VaMode::Sync => 685,
+        VaMode::Ring => 647,
+        VaMode::Xor => 652,
+        VaMode::Bits => 655,
+        VaMode::Fm => 745,
+        VaMode::Am => 768,
+        VaMode::Max => 664,
+        VaMode::LoopFm => 635,
+        VaMode::SoftSync => 733,
+        VaMode::Phase => 686,
     };
     top - K2040_REV2
 }
 
-/// The ALGO terms as billed when the rows were read (883b, 280c8c2e), so
-/// the model stays the readings' as the bills move: base, a table
-/// operator, a link and FDBK; a FRMT's and a NOIS's charges over a table
-/// operator.
+/// The ALGO terms as billed when the rows were read (0.4, 096d58f2), so
+/// the model stays the readings' as the bills move: a table operator, a
+/// link and FDBK; a FRMT's and a NOIS's charges over a table operator.
 const OP: u32 = 60;
 const LINK: u32 = 8;
 const FEEDBACK: u32 = 1;
 const fn frmt_charge(skirt: u8, linked: bool) -> u32 {
     match (skirt == 0, linked) {
-        (true, false) => 210 + 40 - OP,
-        (false, false) => 220 + 40 - OP,
-        (true, true) => 380 + 60 - OP,
-        (false, true) => 390 + 60 - OP,
+        (true, false) => 220 + 40 - OP,
+        (false, false) => 230 + 40 - OP,
+        (true, true) => 400 + 60 - OP,
+        (false, true) => 410 + 60 - OP,
     }
 }
 const fn nois_charge(linked: bool) -> u32 {
-    if linked { 100 - OP } else { 80 - OP }
+    if linked { 125 - OP } else { 95 - OP }
 }
 /// The bench's 1 OP (A1, OP1 a table at LEVEL 99): its tables' term.
 const ONE_OP_TABLES: u32 = OP;
@@ -341,7 +346,12 @@ fn rest_model(p: &ParamSnapshot, m: &ModState) -> u32 {
     let taps = if !algo {
         0
     } else if p.taps.moving(FixedCol::Freq) || p.taps.moving(FixedCol::Q) {
-        TAP_FREQ
+        // TAP FREQ plays CLEAN, its open top in it; another kind has none,
+        // and no row reads one tapped: its share is the open top's bill.
+        match p.filter.kind() {
+            FilterKind::Svf => TAP_FREQ,
+            _ => TAP_FREQ - chimera_core::dsp::filter::CLEAN_OPEN_COST.0,
+        }
     } else if p.taps.moving(FixedCol::Vca) {
         TAP_VCA
     } else {
@@ -384,12 +394,13 @@ fn model(s: &Sound) -> u32 {
     core + filter_model(p, m) + routes_model(p, m) + rest_model(p, m)
 }
 
-/// Voices of `bill` a sample on rev V beside the bus and the control
-/// reserve (QUAD, no ORBIT): the pool caps it.
+/// Voices of `bill` a sample on rev V beside the bus, the control
+/// reserve and one Part's first voice (QUAD, no ORBIT): the pool caps it.
 fn voices(bill: u32) -> (u32, u32) {
     let room = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0
         - FxBus::COST.0
-        - chimera_core::budget::CONTROL_RESERVE.0;
+        - chimera_core::budget::CONTROL_RESERVE.0
+        - chimera_core::budget::PART_FIRST.0;
     let n = room / bill;
     (n.min(MAX_VOICES as u32), n)
 }
@@ -407,10 +418,11 @@ fn factory() -> Vec<(String, Sound)> {
 }
 
 /// Sounds the model reads over their bill, each with the margin it may
-/// not fall under: VOWEL BUZZ and THROAT SING (a 2040 tapped and routed)
-/// and MORPH BASS, 1 or 2 under, left as chosen (ADR 0262). A bill
-/// cut that widens one fails here; closing one moves it out.
-const KNOWN_UNDER: &[(&str, i64)] = &[("VOWEL BUZZ", -2), ("THROAT SING", -2), ("MORPH BASS", -1)];
+/// not fall under: VOWEL BUZZ and THROAT SING (a 2040 tapped and routed,
+/// read from CLEAN's tap row, ADR 0262), 4 under, and NYLON, 1 under on
+/// its routes (ADR 0343). A bill cut that widens one fails here; closing
+/// one moves it out.
+const KNOWN_UNDER: &[(&str, i64)] = &[("VOWEL BUZZ", -4), ("THROAT SING", -4), ("NYLON", -1)];
 
 #[test]
 fn every_factory_sound_is_billed_at_or_over_its_reading() {
@@ -457,17 +469,123 @@ fn every_known_gap_is_still_open() {
     }
 }
 
-/// NOIS's term bills under its reading, known (ADR 0262): its charge over a
-/// table operator reads × 1.85 (NOIS's costliest added voice), billed at
-/// 95/125 so CRACK SNARE keeps six voices. Unlinked 2, linked 9 short a
-/// NOIS operator; every factory Sound still bills over its model. Raising
-/// the bill to the reading takes this off.
+/// NOIS's term bills at or over its reading (ADR 0343; ADR 0262 left it
+/// 2 and 9 short): its charge over a table operator at `NOIS_SCALE`, the
+/// table operator it replaces at `ALGO_SCALE`.
 #[test]
-fn nois_term_shortfall_is_known() {
+fn nois_term_covers_its_reading() {
     use chimera_core::dsp::algo::engine::AlgoEngine;
-    let short = |linked| {
-        let read = (f64::from(nois_charge(linked)) * NOIS_SCALE).ceil() as u32;
-        read - (AlgoEngine::nois_cost(linked) - AlgoEngine::COST_OP.0)
+    for linked in [false, true] {
+        let read = f64::from(OP) * ALGO_SCALE + f64::from(nois_charge(linked)) * NOIS_SCALE;
+        let bill = AlgoEngine::nois_cost(linked);
+        assert!(
+            f64::from(bill) >= read,
+            "linked {linked}: bill {bill}, read {read}"
+        );
+    }
+}
+
+/// Each model's costliest first voice over its worst slope on the 0.4 rows
+/// (W1 − W0 − W, ADR 0343), the knob-move rows of ADR 0262 point 4 left
+/// out: ALGO's CLEAN MOVE, VA's NZ RED, MODAL's by model; TAPE and DRUM
+/// unread (`None`).
+fn first_read(params: &ParamSnapshot) -> Option<u32> {
+    Some(match params.engine() {
+        EngineType::Algo => 277,
+        EngineType::Va => 221,
+        EngineType::Modal => match params.modal.mode {
+            ResonatorMode::String => 191,
+            ResonatorMode::Bowed => 241,
+            ResonatorMode::Sympathetic => 166,
+            ResonatorMode::Modal => 371,
+        },
+        // Unread: the bench's rows don't cover them.
+        EngineType::Tape | EngineType::Drum => return None,
+    })
+}
+
+/// A Part's first voice bills its fixed overhead (`PART_FIRST`) and its
+/// model's extra (`EngineSlot::first_voice`): at or over its reading.
+#[test]
+fn every_factory_sounds_first_voice_is_billed_at_or_over_its_reading() {
+    use chimera_core::budget::PART_FIRST;
+    for (name, sound) in factory() {
+        let Some(read) = first_read(&sound.params) else {
+            continue;
+        };
+        let billed = PART_FIRST.0 + EngineSlot::first_voice(&sound.params).0;
+        assert!(
+            billed >= read,
+            "{name}: first voice billed {billed}, read {read}"
+        );
+    }
+}
+
+/// 1 OP (A1, OP1 a table at LEVEL 99) as the bench's routing rows play it.
+fn one_op() -> ParamSnapshot {
+    let mut params = ParamSnapshot::for_engine(EngineType::Algo);
+    for (idx, op) in params.algo.ops.iter_mut().enumerate() {
+        op.level = if idx == 0 { 99 } else { 0 };
+    }
+    params
+}
+
+/// The bench's quiet destinations, in its order.
+fn quiet_dests() -> [ParamAddr; 7] {
+    use chimera_core::dsp::algo::params::AlgoParams;
+    let out = |id| ParamAddr::new(BlockRef::Out, id);
+    [
+        ParamAddr::new(BlockRef::Algo, AlgoParams::MORPH),
+        out(OutParams::VOLUME),
+        out(OutParams::PAN),
+        out(OutParams::SEND1),
+        out(OutParams::SEND2),
+        out(OutParams::SEND3),
+        out(OutParams::VCA_VEL),
+    ]
+}
+
+fn matrix(routes: &[(ModSource, ParamAddr, i8)]) -> ModState {
+    let mut mods = ModState::with_sources(chimera_core::modulation::MAX_MOD_SOURCES);
+    for &(source, addr, amount) in routes {
+        mods.set_route_addr(source.index(), addr, amount);
+    }
+    mods
+}
+
+/// Routing rows that read over their bills (ADR 0343), pinned: the row, its
+/// worst slope on the 0.4 unit, and the gap it may not pass. A cut that
+/// widens one fails; closing one shows here.
+#[test]
+fn routing_rows_under_their_reading_are_pinned() {
+    let dests = quiet_dests();
+    let lfos = matrix(&[
+        (ModSource::Lfo1, dests[0], 127),
+        (ModSource::Lfo2, dests[1], 64),
+        (ModSource::Lfo3, dests[2], 64),
+    ]);
+    let vel = |count: usize| {
+        let mut routes = vec![(ModSource::Env2, VCA, 127)];
+        routes.extend(
+            dests[..count]
+                .iter()
+                .map(|&dest| (ModSource::Vel, dest, 32)),
+        );
+        matrix(&routes)
     };
-    assert_eq!((short(false), short(true)), (2, 9));
+    let rows = [
+        ("3 LFO", lfos, 571, 25),
+        ("VEL 4R", vel(4), 613, 15),
+        ("VEL 7R", vel(7), 613, 15),
+    ];
+    let params = one_op();
+    for (row, mods, read, gap) in rows {
+        let bill = Voice::cost(&params, &mods).0;
+        let under = i64::from(read) - i64::from(bill);
+        println!("ROW\t{row}\tbill {bill}\tread {read}\tunder {under}");
+        assert!(
+            under <= gap,
+            "{row}: {under} under its reading, pinned at {gap}"
+        );
+    }
 }

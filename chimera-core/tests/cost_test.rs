@@ -6,7 +6,9 @@
 
 mod common;
 
-use chimera_core::budget::{CONTROL_RESERVE, FORMANT_N, FORMANT_N_UNLINKED, HEAVY_OVERHEAD};
+use chimera_core::budget::{
+    CONTROL_RESERVE, FORMANT_N, FORMANT_N_UNLINKED, HEAVY_OVERHEAD, PART_FIRST, PART_REST,
+};
 use chimera_core::dsp::algo::algorithms::{ALGO_COUNT, AlgoId};
 use chimera_core::dsp::algo::engine::AlgoEngine;
 use chimera_core::dsp::algo::kinds::{Linked, OpKind, fits};
@@ -53,8 +55,8 @@ fn worst() -> AlgoParams {
     p
 }
 
-/// The Modal Sound, STRING at BODY 0.3: `COST_STRING` 330 (the 0.3 unit's
-/// worst voice, ADR 0218) and `BODY` 80, plus
+/// The Modal Sound, STRING at BODY 0.3: `COST_STRING` 305 and `BODY` 70
+/// (the 0.4 unit at 12 voices, ADR 0343), plus
 /// `CHAIN_COST` (30 since ADR 0060, 36 with ADR 0110's amp gate). Algo is priced from its patch.
 /// Each engine's default filter bills over the LP24 its term carries (VA's
 /// 2040 REV2, 15).
@@ -63,7 +65,7 @@ fn voice_costs_are_the_billed_literals() {
     assert_eq!(Voice::CHAIN_COST, Cost(36));
     assert_eq!(
         voice_cost(EngineType::Modal),
-        Cost(446) + chimera_core::dsp::modal::ModalEngine::PITCH + ModRouting::BASE + LP24
+        Cost(411) + chimera_core::dsp::modal::ModalEngine::PITCH + ModRouting::BASE + LP24
     );
     let mods = ModState::new();
     for e in EngineType::ALL {
@@ -189,14 +191,14 @@ fn the_moving_path_bills_once() {
         p.taps.set(TapOp::Op5, FixedCol::Freq, 40);
         assert_eq!(
             Voice::filter_cost(&p, &none),
-            steady + mv + TAP_SHAPE_COST,
+            steady + mv + TAP_SHAPE_COST + k.open_cost(),
             "{k:?}"
         );
         p.taps.set(TapOp::Op6, FixedCol::Q, -9);
         p.taps.set(TapOp::Op5, FixedCol::Q, 9);
         assert_eq!(
             Voice::filter_cost(&p, &cutoff_lfo(64)),
-            steady + mv + TAP_SHAPE_COST,
+            steady + mv + TAP_SHAPE_COST + k.open_cost(),
             "{k:?} not twice"
         );
         // Off ALGO the taps are inert.
@@ -686,8 +688,7 @@ fn budget_capacity_per_engine() {
     }
 }
 
-/// A14 ∪ A22 is eight links. The bench's `WC /VOICE` read 790, before ADR
-/// 0060's DC blocker and eases added 20 to the chain.
+/// A14 ∪ A22 is eight links; the 0.4 unit's WC reads 988 (ADR 0343).
 #[test]
 fn the_worst_case_is_the_sum_of_its_terms() {
     let sum = AlgoEngine::COST_BASE.0
@@ -695,7 +696,11 @@ fn the_worst_case_is_the_sum_of_its_terms() {
         + 8 * AlgoEngine::COST_LINK.0
         + 6 * AlgoEngine::COST_FEEDBACK.0;
     assert_eq!(cost(&worst()), sum);
-    assert_eq!(Voice::CHAIN_COST.0 + sum, 836, "measured 790, + 26");
+    assert_eq!(
+        Voice::CHAIN_COST.0 + sum,
+        956,
+        "WC reads 988 with the pool and CLEAN"
+    );
 }
 
 /// Each bench row's `/VOICE` reading, 2026-09-27, is billed at or above.
@@ -979,7 +984,7 @@ fn voices_beside_fx(p: &AlgoParams) -> u32 {
 fn voices_at(cpu_hz: u32, p: &AlgoParams) -> u32 {
     let budget = SampleBudget::for_cpu(cpu_hz).as_cost().0;
     let voice = Voice::CHAIN_COST.0 + ModRouting::BASE.0 + LP24.0 + cost(p);
-    ((budget - FxBus::COST.0) / voice).min(MAX_VOICES as u32)
+    ((budget - FxBus::COST.0 - PART_FIRST.0) / voice).min(MAX_VOICES as u32)
 }
 
 /// ADR 0026, 0040: a one-operator patch gets every voice of the pool of
@@ -989,8 +994,8 @@ fn voices_at(cpu_hz: u32, p: &AlgoParams) -> u32 {
 fn a_one_operator_patch_gets_every_voice() {
     let one = AlgoParams::single(chimera_core::dsp::algo::waves::WaveId::W1);
     let budget = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0;
-    let voice = Voice::CHAIN_COST.0 + ModRouting::BASE.0 + cost(&one);
-    let fits = (budget - FxBus::COST.0) / voice;
+    let voice = Voice::CHAIN_COST.0 + ModRouting::BASE.0 + LP24.0 + cost(&one);
+    let fits = (budget - FxBus::COST.0 - PART_FIRST.0) / voice;
     assert!(fits >= chimera_core::hw::BASE_VOICES as u32);
     assert_eq!(voices_beside_fx(&one), fits.min(MAX_VOICES as u32));
 }
@@ -1010,43 +1015,36 @@ const TAPE: bool = cfg!(feature = "master-tape");
 /// FX diet spec § Intent and ADR 0031: with the bus at 1,190 (BUS+V
 /// 1,186 of 2026-10-26, the reverb's tail gate in it, ADR 0218; 1,494 with
 /// the master tape) and the modulator pool's floor (`ModRouting::BASE`, 47) added,
-/// the costliest patch gets six voices on rev V (6 × 915 + 1,204 = 6,694
-/// ≤ 7,500; a seventh would be 7,609), and five on rev Y ((6,250 − 1,204)
-/// / 915 = 5.5; (6,250 − 1,494) / 915 = 5.2 with the tape),
+/// the costliest patch (1,047, ADR 0343) gets six voices on rev V at 80 %
+/// beside its Part's first voice, and four on rev Y, ADR 0026's floor,
 /// without FOLD or DRIVE, at LP24 (its SVF term 0). ADR 0040: the budget,
 /// not the eight-voice pool, is what stops it.
 #[test]
 fn the_costliest_patch_gets_six_voices_on_rev_v() {
     let p = a16_a17();
-    assert_eq!(Voice::CHAIN_COST.0 + cost(&p), 868);
-    assert_eq!(Voice::CHAIN_COST.0 + ModRouting::BASE.0 + cost(&p), 915);
-    let plain = 915 + LP24.0;
+    assert_eq!(Voice::CHAIN_COST.0 + cost(&p), 1_000);
+    assert_eq!(Voice::CHAIN_COST.0 + ModRouting::BASE.0 + cost(&p), 1_047);
+    let plain = 1_047 + LP24.0;
     assert_eq!(cost(&costliest()), cost(&p), "no pair has more links");
-    let bus = if TAPE { 1_494 } else { 1_190 };
+    let bus = if TAPE { 1_494 } else { 1_255 };
     assert_eq!(FxBus::COST.0, bus, "{:?}", FxBus::COST);
-    assert_eq!(voices_at(CPU_HZ_REV_V, &p), 6);
+    assert_eq!(voices_at(CPU_HZ_REV_V, &p), if TAPE { 5 } else { 6 });
     assert!(
         voices_at(CPU_HZ_REV_V, &p) < MAX_VOICES as u32,
         "the budget stops it short of the pool"
     );
-    assert_eq!(voices_at(CPU_HZ_REV_Y, &p), 5);
+    assert_eq!(voices_at(CPU_HZ_REV_Y, &p), 4);
     // ADR 0091: while ORBIT plays, its own block (171) and a five-note
     // burst (857) are reserved beside the bus: five on rev V
-    // ((7,500 − 2,232) / 915 = 5.8; (7,500 − 2,522) / 915 = 5.4 with the tape).
-    // Stopped, six.
+    // ((8,000 − 2,218) / 1,047 = 5.5). Stopped, six.
     use chimera_core::instrument::Instrument;
     use chimera_core::orbit::runner::OrbitRunner;
     let budget = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0;
     let playing = FxBus::COST.0 + Instrument::BURST.0 + OrbitRunner::COST.0;
-    assert_eq!((budget - playing) / 915, 5);
-    // With FOLD in the slot, unrouted (45, ADR 0060): 960, six on rev V
-    // and five on rev Y (six and four with the tape); with SOFT as the
-    // unit reads it (90, 2026-10-26), 1,005: six and five (five and four
-    // with the tape). No factory
-    // Sound does either with this shape.
+    assert_eq!((budget - playing) / 1_047, 5);
+    // FOLD unrouted, and SOFT as read (90): no factory Sound has either.
     let fits = |hz, voice: u32| (SampleBudget::for_cpu(hz).as_cost().0 - FxBus::COST.0) / voice;
-    let fold = if TAPE { (6, 4) } else { (6, 5) };
-    let soft = if TAPE { (5, 4) } else { (6, 5) };
+    let (fold, soft) = ((5, 4), (5, 4));
     for (ty, want) in [(FxType::Fold, fold), (FxType::Soft, soft)] {
         let v = plain + ty.cost().0;
         assert_eq!(
@@ -1072,7 +1070,7 @@ fn formant_sounds_keep_the_floor_with_their_routes() {
 
 /// Spec § Intent and ADR 0031, 0040, 0124: billed as it plays (its routes,
 /// FOLD and DRIVE in; all at LP24) beside the bus alone, every factory Sound
-/// fits six voices on rev V at 75 % and five on rev Y; the TX and
+/// fits six voices on rev V at 80 % (ADR 0343) and five on rev Y; the TX and
 /// single-oscillator Sounds all eight, MORPH PAD and KEYS seven (six with
 /// the master tape). That is what ORBIT stopped admits. ADR 0091: while ORBIT
 /// plays, its own block (171) and a five-note burst (857) are reserved too:
@@ -1085,21 +1083,21 @@ fn every_factory_sound_gets_at_least_six_voices_on_rev_v() {
     // The single-oscillator Sounds (4, 5) are held by the budget, not the
     // pool, now that the pool is twelve (ADR 0341).
     const FITS: [u32; 8] = if TAPE {
-        [8, 8, 8, 8, 10, 9, 6, 6]
+        [8, 8, 7, 8, 10, 10, 6, 6]
     } else {
-        [8, 8, 8, 8, 10, 10, 7, 7]
+        [8, 8, 8, 8, 10, 10, 6, 6]
     };
     const ORBIT: [u32; 8] = if TAPE {
-        [7, 7, 6, 7, 8, 8, 5, 5]
+        [6, 6, 6, 6, 8, 8, 5, 5]
     } else {
-        [7, 7, 7, 7, 9, 8, 6, 6]
+        [7, 7, 6, 7, 9, 8, 5, 5]
     };
     for i in 0..8 {
         let s = chimera_core::factory::factory_sound(i).unwrap();
         let voice = Voice::cost(&s.params, &s.mod_state).0;
         let at = |hz, reserved: Cost| {
             let budget = SampleBudget::for_cpu(hz).as_cost().0;
-            ((budget - reserved.0) / voice).min(MAX_VOICES as u32)
+            ((budget - reserved.0 - PART_FIRST.0) / voice).min(MAX_VOICES as u32)
         };
         assert_eq!(at(CPU_HZ_REV_V, FxBus::COST), FITS[i], "factory {i}");
         // ADR 0110's amp gate (6 more a voice) takes SQR BASS to four on rev Y
@@ -1292,7 +1290,7 @@ fn a_structure_route_on_symp_bills_the_chord_glide() {
 /// stmlib's rational curve for `tanhf` (ADR 0097), gave BANK a third voice
 /// on rev V and SYMP one more on most rows. STRING and BOWED then billed as
 /// the 0.3 unit reads them (ADR 0218); SYMP and BOWED from the 2026-11-16
-/// readings (ADR 0275).
+/// readings (ADR 0275); all from the 0.4 unit's rows (ADR 0343).
 #[test]
 fn modal_bills_each_model() {
     use chimera_core::dsp::modal::{BankModes, ModalEngine, ResonatorMode};
@@ -1304,13 +1302,13 @@ fn modal_bills_each_model() {
     use ResonatorMode::{Bowed, Modal, String, Sympathetic};
     // Voices on rev V and rev Y, then with the master tape (ADR 0055).
     for (p, billed, voices, taped) in [
-        (sound(String, 0.0, 0.0), 330, (12, 11), (12, 10)),
-        (sound(String, 0.3, 0.0), 410, (12, 9), (11, 9)),
-        (sound(String, 0.3, 0.5), 550, (9, 7), (9, 7)),
-        (sound(Bowed, 0.3, 0.5), 640, (8, 6), (7, 6)),
-        (sound(Sympathetic, 0.0, 0.0), 740, (7, 5), (6, 5)),
-        (sound(Sympathetic, 0.3, 0.0), 820, (6, 5), (6, 4)),
-        (sound(Sympathetic, 0.3, 0.5), 960, (5, 4), (5, 4)),
+        (sound(String, 0.0, 0.0), 305, (12, 12), (12, 11)),
+        (sound(String, 0.3, 0.0), 375, (12, 10), (12, 10)),
+        (sound(String, 0.3, 0.5), 515, (10, 8), (9, 7)),
+        (sound(Bowed, 0.3, 0.5), 550, (9, 7), (9, 7)),
+        (sound(Sympathetic, 0.0, 0.0), 685, (7, 6), (7, 5)),
+        (sound(Sympathetic, 0.3, 0.0), 755, (7, 5), (6, 5)),
+        (sound(Sympathetic, 0.3, 0.5), 895, (6, 4), (6, 4)),
         (sound(Modal, 0.3, 0.5), 1_840, (3, 2), (3, 2)),
     ] {
         let (rev_v, rev_y) = if cfg!(feature = "master-tape") {
@@ -1331,7 +1329,7 @@ fn modal_bills_each_model() {
         let voice = Voice::cost(&p, &ModState::new()).0;
         let at = |hz| {
             let budget = SampleBudget::for_cpu(hz).as_cost().0;
-            ((budget - FxBus::COST.0) / voice).min(MAX_VOICES as u32)
+            ((budget - FxBus::COST.0 - PART_FIRST.0) / voice).min(MAX_VOICES as u32)
         };
         assert_eq!(
             (at(CPU_HZ_REV_V), at(CPU_HZ_REV_Y)),
@@ -1343,28 +1341,6 @@ fn modal_bills_each_model() {
     let mut bank = sound(Modal, 0.0, 0.0);
     bank.modal.modes = BankModes::M48;
     assert_eq!(ModalEngine::cost(&bank.modal), Cost(1_840 + 16 * 45));
-}
-
-/// MODAL's SYMP and BOWED are billed from the unit's 2026-11-16 readings
-/// (ADR 0275): INIT MODAL, one note held, whole voice over idle, at the
-/// top of the spread (SYMP at C7 870, BOWED's max window 750). The model
-/// term is the reading less the rest of the voice (chain, PITCH, SYMP's
-/// halo retune), rounded up to 10, so the whole voice bills at least it.
-#[test]
-fn modal_symp_and_bowed_bill_the_2026_11_16_readings() {
-    use chimera_core::dsp::modal::{ModalEngine, ResonatorMode};
-    for (mode, read) in [
-        (ResonatorMode::Bowed, 750),
-        (ResonatorMode::Sympathetic, 870),
-    ] {
-        let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-        (p.modal.mode, p.modal.body, p.modal.ens_mix) = (mode, 0.0, 0.0);
-        let model = ModalEngine::cost(&p.modal).0;
-        let voice = Voice::cost(&p, &ModState::new()).0;
-        let rest = voice - model;
-        assert!(voice >= read, "{mode:?}: {voice} under its reading {read}");
-        assert_eq!(model, (read - rest).div_ceil(10) * 10, "{mode:?}");
-    }
 }
 
 /// A bow from C6 up re-takes its lock correction each block while FORCE
@@ -1461,8 +1437,11 @@ fn a16_a17_sound() -> ParamSnapshot {
 /// over the budget; billed at 909, it takes a key too, and waits.
 #[test]
 fn a_stolen_voice_is_billed_until_its_fade_ends() {
-    let mut r = common::InstRig::with_budget(SampleBudget::for_cpu(CPU_HZ_REV_V));
-    let budget = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0;
+    // Rev V's room and the entering Parts' overhead: the fade's bill tested.
+    let room = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0 + 2 * PART_REST.0;
+    let hz = u64::from(room) * 4_800_000 / u64::from(chimera_core::hw::AUDIO_BUDGET_PERCENT);
+    let mut r = common::InstRig::with_budget(SampleBudget::for_cpu(hz as u32));
+    let budget = room;
     *r.shared.parts[5].params = a16_a17_sound();
     *r.shared.parts[0].params = chimera_core::factory::factory_sound(0).unwrap().params;
     *r.shared.parts[1].params = ParamSnapshot::for_engine(EngineType::Modal);
@@ -1568,9 +1547,13 @@ fn orbit_and_a_burst_fit_beside_what_renders() {
     let budget = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0;
     for keys_first in [true, false] {
         let (voices, most, kept) = stress(keys_first, STRESS_BLOCKS);
-        // All six keys sound (none stolen or shed once ORBIT starts, when
-        // down first, without the `master-tape` bus), either way.
-        assert_eq!(voices, 6, "{keys_first}");
+        // Six down first (none stolen or shed once ORBIT starts); five a
+        // block after: ORBIT's reserve refuses a sixth at 1,047 (ADR 0343).
+        assert_eq!(
+            voices,
+            if keys_first && !TAPE { 6 } else { 5 },
+            "{keys_first}"
+        );
         assert!(kept || !(keys_first && !TAPE), "a key stolen or shed");
         let room = match keys_first {
             true => 0,
@@ -1608,11 +1591,18 @@ fn a_refused_note_on_does_not_recost() {
 /// (`Instrument::reserved`), so the columns without ORBIT keep a burst's
 /// margin, and the ORBIT column, its block (171) on top, is admission's
 /// room exactly. Spec § 5's admission table is counted against it (#836).
+/// What admission holds beside one Part's voices: the bus, the control
+/// reserve, ORBIT's burst and the Part's first voice (ADR 0343).
 fn reserved() -> u32 {
-    (FxBus::COST_NO_TAPE + CONTROL_RESERVE + chimera_core::instrument::Instrument::BURST).0
+    (FxBus::COST_NO_TAPE
+        + CONTROL_RESERVE
+        + chimera_core::instrument::Instrument::BURST
+        + PART_FIRST)
+        .0
 }
 fn reserved_tape() -> u32 {
-    (FxBus::COST_TAPE + CONTROL_RESERVE + chimera_core::instrument::Instrument::BURST).0
+    (FxBus::COST_TAPE + CONTROL_RESERVE + chimera_core::instrument::Instrument::BURST + PART_FIRST)
+        .0
 }
 fn orbit_cost() -> u32 {
     chimera_core::orbit::runner::OrbitRunner::COST.0
@@ -1661,7 +1651,7 @@ fn tape_bills_each_model() {
             v - reserved_tape(),
         ]
     };
-    assert_eq!(rooms, [5_427, 4_177, 5_256, 5_123]);
+    assert_eq!(rooms, [5_582, 4_248, 5_411, 5_343]);
     let at = |voice: u32| rooms.map(|r| (r / voice).min(MAX_VOICES as u32));
     let on = |q| ParamAddr::new(BlockRef::TapeEngine, q);
     // Model, bill, voices with TAPE and AGE off, with both.
@@ -1672,10 +1662,10 @@ fn tape_bills_each_model() {
         // tape_loop_bill_test).
         (lp, 520, LP_OFF, LP_BOTH),
         (ping, 490, PING_OFF, PING_BOTH),
-        (Way::Scrub, 480, [9, 7, 9, 9], [9, 6, 8, 8]),
-        (Way::Wave, 455, [10, 7, 9, 9], [9, 7, 9, 8]),
-        (Way::Stretch, 540, [8, 6, 8, 8], [8, 6, 7, 7]),
-        (one, 345, [12, 9, 12, 11], [11, 8, 11, 10]),
+        (Way::Scrub, 480, [9, 7, 9, 9], [9, 7, 8, 8]),
+        (Way::Wave, 455, [10, 7, 10, 9], [9, 7, 9, 9]),
+        (Way::Stretch, 540, [8, 6, 8, 8], [8, 6, 8, 8]),
+        (one, 345, [12, 9, 12, 12], [11, 9, 11, 11]),
         (Way::Tron, 520, LP_OFF, LP_BOTH),
     ] {
         for reversed in [false, true] {
@@ -1727,10 +1717,10 @@ fn tape_bills_each_model() {
 
 /// LOOP's and TRON's voices at their floor, TAPE and AGE off and both at
 /// ½; PING-PONG's.
-const LP_OFF: [u32; 4] = [9, 6, 8, 8];
-const LP_BOTH: [u32; 4] = [8, 6, 8, 7];
-const PING_OFF: [u32; 4] = [9, 7, 9, 8];
-const PING_BOTH: [u32; 4] = [8, 6, 8, 8];
+const LP_OFF: [u32; 4] = [9, 7, 8, 8];
+const LP_BOTH: [u32; 4] = [8, 6, 8, 8];
+const PING_OFF: [u32; 4] = [9, 7, 9, 9];
+const PING_BOTH: [u32; 4] = [9, 6, 8, 8];
 
 /// STRETCH bills by TYPE (ADR 0204): CLASSIC 540, GRAIN 945 (the unit's
 /// TAPE COLD rows, 2026-10-22, #771), and the
@@ -1751,9 +1741,9 @@ fn stretch_bills_by_type() {
     };
     let at = |voice: u32| rooms.map(|r| (r / voice).min(MAX_VOICES as u32));
     for (kind, bill, off, both) in [
-        (StretchType::Mono, 540, [8, 6, 8, 8], [8, 6, 7, 7]),
-        (StretchType::Poly, 540, [8, 6, 8, 8], [8, 6, 7, 7]),
-        (StretchType::Grain, 945, [5, 4, 5, 4], [5, 3, 4, 4]),
+        (StretchType::Mono, 540, [8, 6, 8, 8], [8, 6, 8, 8]),
+        (StretchType::Poly, 540, [8, 6, 8, 8], [8, 6, 8, 8]),
+        (StretchType::Grain, 945, [5, 4, 5, 5], [5, 3, 5, 5]),
     ] {
         let mut p = tape_sound(TapeModel::Stretch);
         p.tape.machine = TapeMachine::Stretch;
@@ -1778,7 +1768,8 @@ fn va_sound(mode: chimera_core::dsp::va::VaMode) -> ParamSnapshot {
 /// the reserve on the four rooms (rev V, rev Y, rev V with ORBIT, rev V
 /// with the master tape), INIT's 2040 REV2 (+15) and the chain and routing
 /// (83) on top. ADR 0040's done-when is six on each: met on rev V and
-/// beside ORBIT; on rev Y only MIX reaches it, the others fit five. The rooms are at 75 % (ADR 0124). ADR 0118: WAVE's reach and
+/// beside ORBIT. The rooms are at 80 % less a Part's first voice (ADR
+/// 0343); MIX from the 0.4 unit's VA OFF row, FM from its top voice. ADR 0118: WAVE's reach and
 /// SYNC's master held under 7 kHz, points 11 and 12; the sub at the shaped
 /// edge, point 13.
 #[test]
@@ -1796,22 +1787,22 @@ fn va_bills_each_mode() {
             v - reserved_tape(),
         ]
     };
-    assert_eq!(rooms, [5_427, 4_177, 5_256, 5_123]);
+    assert_eq!(rooms, [5_582, 4_248, 5_411, 5_343]);
     let at = |voice: u32| rooms.map(|r| (r / voice).min(MAX_VOICES as u32));
     for (mode, bill, voices) in [
-        (Mix, 530, [7, 6, 7, 7]),
+        (Mix, 510, [8, 6, 8, 7]),
         (Sync, 550, [7, 5, 7, 7]),
-        (Ring, 540, [7, 5, 7, 7]),
+        (Ring, 540, [7, 6, 7, 7]),
         (Xor, 550, [7, 5, 7, 7]),
-        (Bits, 540, [7, 5, 7, 7]),
-        (Fm, 580, [7, 5, 7, 6]),
+        (Bits, 540, [7, 6, 7, 7]),
+        (Fm, 590, [7, 5, 7, 7]),
         // AM with its product corrected (#660, ADR 0321).
-        (Am, 630, [6, 5, 6, 6]),
+        (Am, 630, [7, 5, 6, 6]),
         (Max, 550, [7, 5, 7, 7]),
         // The unit reads LOOPFM 712 a voice against 584 (2026-10-22).
-        (LoopFm, 480, [8, 6, 8, 7]),
-        (SoftSync, 610, [7, 5, 6, 6]),
-        (Phase, 590, [7, 5, 6, 6]),
+        (LoopFm, 480, [8, 6, 8, 8]),
+        (SoftSync, 610, [7, 5, 7, 6]),
+        (Phase, 590, [7, 5, 7, 7]),
     ] {
         let p = va_sound(mode);
         assert_eq!(
@@ -1836,14 +1827,14 @@ fn va_noise_bills_only_when_it_plays() {
     for kind in NoiseKind::ALL {
         let mut p = va_sound(VaMode::Mix);
         p.va.noise_kind = kind;
-        assert_eq!(EngineSlot::cost(&p, &none), Cost(530), "{kind:?} at 0");
+        assert_eq!(EngineSlot::cost(&p, &none), Cost(510), "{kind:?} at 0");
         let mut ms = chimera_core::preset::Sound::plain_init(EngineType::Va).mod_state;
         let lvl = ms
             .push(ParamAddr::new(BlockRef::Va, VaParams::NOISE))
             .unwrap();
         ms.set_route(ModSource::Lfo1.index(), lvl, 0);
-        assert_eq!(EngineSlot::cost(&p, &ms), Cost(530), "{kind:?} amount 0");
-        let with = Cost(530 + VaEngine::noise_cost(kind).0);
+        assert_eq!(EngineSlot::cost(&p, &ms), Cost(510), "{kind:?} amount 0");
+        let with = Cost(510 + VaEngine::noise_cost(kind).0);
         ms.set_route(ModSource::Lfo1.index(), lvl, 64);
         assert_eq!(EngineSlot::cost(&p, &ms), with, "{kind:?} routed");
         p.va.noise = 0.01;
@@ -1937,8 +1928,7 @@ fn vibrato_costs_no_level_heads() {
 fn the_reverb_type_is_paid_for_by_admission() {
     use chimera_core::dsp::rev::{SWITCH_BILLED, extra_cost};
     use chimera_core::dsp::reverb::ReverbType as T;
-    // Rev Y's budget leaves QUAD five A16 ∪ A17 voices and 487 to spare:
-    // BLOOM's extra (206) fits.
+    // Rev Y leaves QUAD four A16 ∪ A17 voices and 984: BLOOM's 206 fits.
     let rig = || common::InstRig::with_budget(SampleBudget::for_cpu(CPU_HZ_REV_Y));
     let held = |kind: T| {
         let mut r = rig();
@@ -1954,13 +1944,8 @@ fn the_reverb_type_is_paid_for_by_admission() {
     let (quad, bloom) = (held(T::Quad), held(T::Bloom));
     eprintln!("admitted on rev Y: QUAD {quad}, BLOOM {bloom}");
     assert!(extra_cost(T::Bloom) > Cost(0));
-    assert_eq!(quad, 5);
-    // With the master tape QUAD's five leave 197 spare: BLOOM takes one.
-    assert_eq!(
-        bloom,
-        if TAPE { 4 } else { 5 },
-        "BLOOM {bloom} vs QUAD {quad}"
-    );
+    assert_eq!(quad, 4);
+    assert_eq!(bloom, 4, "BLOOM {bloom} vs QUAD {quad}");
 
     // QUAD → BLOOM → HALL → QUAD → ROOM mid-play: never more voices than
     // the TYPE's budget holds once the switch and its fades are over.
@@ -2076,7 +2061,11 @@ fn reach(p: &AlgoParams) -> (u32, u32) {
 /// formant reach.
 fn voices_beside(p: &AlgoParams, bus: Cost, extra: u32) -> u32 {
     let (part, voice) = reach(p);
-    (SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0 - bus.0 - CONTROL_RESERVE.0 - part)
+    (SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0
+        - bus.0
+        - CONTROL_RESERVE.0
+        - part
+        - PART_FIRST.0)
         / (AlgoEngine::cost(p, &[false; OPS]).0 + extra + voice)
 }
 
@@ -2154,7 +2143,9 @@ fn formant_budget_keeps_three_voices() {
         *slot = OpKind::Formant;
     }
     let p = algs_with(AlgoId::A1, AlgoId::A1, at_n);
-    assert!(voices(&p).0 >= FLOOR_VOICES_FORMANT);
+    // On the shipping bus; beside the master tape's, with each Part's
+    // overhead billed (ADR 0343), two: the gate stays 0.3's (ADR 0262).
+    assert_eq!(voices(&p), (FLOOR_VOICES_FORMANT - 1, FLOOR_VOICES_FORMANT));
     let over = AlgoEngine::cost(&p, &[false; OPS]).0 + OpKind::Formant.charge(false);
     assert!(floor(over) < FLOOR_VOICES_FORMANT);
 }
@@ -2381,7 +2372,6 @@ fn a_part_s_high_note_reach_bills_each_voice_as_alone() {
 /// the recost after; a table Part pays neither.
 #[test]
 fn a_formant_part_bills_its_reach_once_and_each_voice() {
-    use chimera_core::dsp::knobs::Knobs;
     use chimera_core::dsp::voice::HighNote;
     use chimera_core::factory::{Demo, demo_sound};
     let mut linked = demo_sound(Demo::Choir);
@@ -2418,8 +2408,10 @@ fn a_formant_part_bills_its_reach_once_and_each_voice() {
         };
         for (k, n) in [48u8, 52, 55].into_iter().enumerate() {
             r.note_on(ch, n);
-            let want = (k as u32 + 1) * (voice + voice_term) + Knobs::COST.0 + part_term;
+            let want = (k as u32 + 1) * (voice + voice_term) + part_term;
             assert_eq!(bill(&r), want, "admission, {} voices, frmt {frmt}", k + 1);
+            let terms = chimera_core::budget::PART_REST + chimera_core::dsp::knobs::Knobs::COST;
+            assert_eq!(r.inst.part_terms_now(), terms);
             r.render(2);
             assert_eq!(bill(&r), want, "recost, {} voices, frmt {frmt}", k + 1);
         }
@@ -2508,7 +2500,8 @@ fn formant_costs_bill_by_kind() {
 #[test]
 fn the_costliest_table_patch_still_gets_six_voices_on_rev_v() {
     let light = ModRouting::BASE.0 + Voice::CHAIN_COST.0;
-    assert!(voices_with(&costliest(), FxBus::COST, light) >= 6);
+    // Five beside the master tape's bus (ADR 0343).
+    assert!(voices_with(&costliest(), FxBus::COST, light) >= if TAPE { 5 } else { 6 });
 }
 
 /// A NOIS with a link in runs `run_noise::<1>` and the links' sum: it
@@ -2600,7 +2593,7 @@ fn a_fuzz_part_gets_the_voices_its_reading_allows() {
     let at = |v| room / Voice::cost(&fuzz_voice(v), &none).0;
     assert_eq!((at(K2040Voice::Rev2), at(K2040Voice::Exp)), FUZZ_VOICES);
 }
-const FUZZ_VOICES: (u32, u32) = (5, 5);
+const FUZZ_VOICES: (u32, u32) = (6, 5);
 
 /// ADR 0168, 0192: STABILITY bills `STAB_COST` (5, the unit's 4) on the 2040, LADDER and
 /// SEM below 1 or routed, and nothing at 1, so a stable Sound's bill is today's; CLEAN
@@ -2667,7 +2660,7 @@ fn fb_bills_its_loop_and_the_moving_path() {
         p.filter.fb = 0.5;
         assert_eq!(
             Voice::filter_cost(&p, &none),
-            base + kind.move_cost() + FB_COST,
+            base + kind.move_cost() + FB_COST + kind.open_cost(),
             "{kind:?}"
         );
         // A CUTOFF route already bills the moving path: FB adds its loop.
@@ -2675,7 +2668,7 @@ fn fb_bills_its_loop_and_the_moving_path() {
         let moving = Voice::filter_cost(&on(kind), &lfo);
         assert_eq!(
             Voice::filter_cost(&p, &lfo),
-            moving + FB_COST,
+            moving + FB_COST + kind.open_cost(),
             "{kind:?} routed"
         );
         // Routed FB at 0 stored bills it too.
@@ -2683,7 +2676,7 @@ fn fb_bills_its_loop_and_the_moving_path() {
         let r = routes(&[(ModSource::Lfo1, fb, 40)]);
         assert_eq!(
             Voice::filter_cost(&p, &r),
-            base + kind.move_cost() + FB_COST,
+            base + kind.move_cost() + FB_COST + kind.open_cost(),
             "{kind:?} FB routed"
         );
     }
@@ -2732,8 +2725,8 @@ fn sem_bills_its_count_and_its_voices() {
     }
     assert_eq!(
         table[3],
-        // VA moving on SEM: 7 on rev V since its moving bill rose (ADR 0249).
-        [[7, 5], [6, 5], [8, 6], [7, 5]],
+        // VA moving on SEM: 8 on rev V at 80 % (ADR 0343).
+        [[7, 5], [6, 4], [9, 7], [8, 6]],
         "SEM: ALGO steady, moving; VA steady, moving"
     );
 }
@@ -2833,14 +2826,15 @@ fn the_gate_bills_only_when_up_and_its_voices() {
 
 /// SEM off, on; the 2040 off, on: ALGO and VA, rev V and rev Y.
 const GATE_VOICES: [[[u32; 2]; 2]; 4] = [
-    [[7, 5], [8, 6]],
-    [[6, 5], [7, 5]],
-    [[6, 5], [7, 6]],
-    [[6, 4], [6, 5]],
+    [[7, 5], [9, 7]],
+    [[6, 4], [7, 6]],
+    [[6, 4], [8, 6]],
+    [[5, 4], [7, 5]],
 ];
 
 /// A route on VA's WAVE bills its worst block's segment crossing (VA WAVE
-/// − VA over the MODE's bill, 883b, ADR 0262); WAVE still bills nothing.
+/// − VA over the MODE's bill: 883b, ADR 0262; the 0.4 unit, ADR 0343); WAVE
+/// still bills nothing.
 #[test]
 fn a_wave_route_bills_its_crossing() {
     use chimera_core::addr::{BlockRef, ParamAddr};
@@ -2854,6 +2848,6 @@ fn a_wave_route_bills_its_crossing() {
             ParamAddr::new(BlockRef::Va, wave),
             64
         ));
-        assert_eq!(EngineSlot::cost(&p, &m), still + Cost(50));
+        assert_eq!(EngineSlot::cost(&p, &m), still + Cost(80));
     }
 }

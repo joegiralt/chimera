@@ -404,7 +404,7 @@ pub const VA_OUT_GAIN: f32 = 3.631;
 /// 0218; bench 2026-10-26, rev V at 480 MHz, 4eae5d81): the row's top note
 /// (a voice costs more as it climbs), its Part's routes off, rounded up to
 /// 10. AM, MAX, SOFT SYNC and PHASE moved; the rest read at these counts.
-pub const COST_MIX: Cost = Cost(530);
+pub const COST_MIX: Cost = Cost(510); // 0.4 unit: VA OFF top 670 against 691 (ADR 0343)
 /// SYNC: 121.7 (master at 7 kHz) + 184.1 (SINE/TRI slave: a reset's 197.5
 /// × 7/48) + 36.2 + 75.0 + 31.0 + 95 = 543.0.
 pub const COST_SYNC: Cost = Cost(550);
@@ -417,7 +417,7 @@ pub const COST_BITS: Cost = Cost(540);
 /// FM: 209.3 (SINE/TRI, OSC 1's MOD instance: its edges follow the read,
 /// crossed either way at the 0.45 cap, a divide a crossing) + 134.4 + 29.4
 /// + 77.8 (5.1 of it the modulator's scaling) + 29.9 + 95 = 575.8.
-pub const COST_FM: Cost = Cost(580);
+pub const COST_FM: Cost = Cost(590); // 0.4 unit: FM top 751 against 741 (ADR 0343)
 /// LOOPFM: 84.7 (OSC 1's `render_loop`: its round with the closed form's
 /// divide, the wrap at the 0.45 cap with the jitter's draw; the scale
 /// ramps per block) + 70.1 (OSC 2's) + 37.8 + 52.9 (no VarOsc runs: the

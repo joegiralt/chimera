@@ -967,7 +967,12 @@ fn modal_models_match_the_loudness_reference() {
                 l.gr_db,
                 l.limited_db
             );
-            if chord.len() != 5 && l.limited_db > MAX_CHORD_LIMITED_DB {
+            let ceiling = if m == ResonatorMode::Modal {
+                BANK_CHORD_LIMITED_DB
+            } else {
+                MAX_CHORD_LIMITED_DB
+            };
+            if chord.len() != 5 && l.limited_db > ceiling {
                 bad.push(format!(
                     "{}: the limiter took {:.2} dB of the {}-note chord at 127",
                     p.name(),
@@ -1049,6 +1054,12 @@ const WIDE_8: [u8; 8] = [36, 43, 48, 52, 55, 60, 64, 72];
 /// The loudness the limiter may take from an INIT's chord at velocity 127,
 /// dB: a safety ceiling may duck a strike, not hold the note down.
 const MAX_CHORD_LIMITED_DB: f32 = 7.0;
+
+/// The bank's, since it bills its 0.4 reading (ADR 0343): six voices of its
+/// eight-note chord sound where three did, and the limiter takes 8.0 dB of
+/// it, the "limiter rule" ADR 0218 left to the owner (12-voices plan,
+/// phase 2). Every voice sounds as before; more of them sound.
+const BANK_CHORD_LIMITED_DB: f32 = 8.0;
 
 const MODELS: [ResonatorMode; 4] = [
     ResonatorMode::String,

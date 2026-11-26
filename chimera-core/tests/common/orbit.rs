@@ -127,13 +127,18 @@ pub struct OrbitRig {
 impl OrbitRig {
     /// NEW, as `+ CREATE NEW` or an empty card makes it.
     pub fn new() -> Self {
+        Self::with_budget(SampleBudget::for_cpu(CPU_HZ_REV_V))
+    }
+
+    /// `new` on `budget`: `u32::MAX`'s for admission out of the way.
+    pub fn with_budget(budget: SampleBudget) -> Self {
         let (project, _) = Project::boxed();
         let shared = Box::new(AudioShared::from_performance(project.perf()));
         let runner = Box::new(OrbitRunner::new(
             core::num::NonZeroU32::new(SR).expect("a rate"),
         ));
         let last_view = runner.view();
-        let inst = Box::new(Instrument::new(SR, SampleBudget::for_cpu(CPU_HZ_REV_V)));
+        let inst = Box::new(Instrument::new(SR, budget));
         let slots = inst.allocator().slots().to_vec();
         OrbitRig {
             project,

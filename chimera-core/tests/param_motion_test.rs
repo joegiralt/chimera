@@ -306,28 +306,27 @@ fn scrub_position_follows_the_jog_directly() {
     }
 }
 
-/// A sounding Part's knobs are billed once, on one of its voices, however
-/// many it plays (ADR 0112): the allocator's bill is the voices' own plus
-/// `Knobs::COST` a Part.
+/// A sounding Part's knobs are billed once however many voices it plays
+/// (ADR 0112): its terms, reserved, never a voice's (ADR 0343).
 #[test]
 fn a_sounding_part_is_billed_its_knobs_once() {
-    use chimera_core::dsp::knobs::Knobs;
     let mut s = Sound::init(EngineType::Algo);
     s.params.envelopes[0].sustain = 1.0;
     let mut r = Rig::new([s, Sound::init(EngineType::Algo)]);
     r.key(0, 57, true);
     r.render();
-    let one = r.inst.allocator().sounding_cost().0;
+    let voice = r.inst.allocator().sounding_cost().0;
+    let terms = (chimera_core::budget::PART_REST + chimera_core::dsp::knobs::Knobs::COST).0;
+    assert_eq!(r.inst.part_terms_now().0, terms);
     r.key(0, 60, true);
     r.key(0, 64, true);
     r.render();
-    let three = r.inst.allocator().sounding_cost().0;
-    let voice = one - Knobs::COST.0;
-    assert_eq!(three, 3 * voice + Knobs::COST.0);
+    assert_eq!(r.inst.allocator().sounding_cost().0, 3 * voice);
+    assert_eq!(r.inst.part_terms_now().0, terms);
     r.key(1, 57, true);
     r.render();
-    let two_parts = r.inst.allocator().sounding_cost().0;
-    assert_eq!(two_parts, three + voice + Knobs::COST.0);
+    assert_eq!(r.inst.allocator().sounding_cost().0, 4 * voice);
+    assert_eq!(r.inst.part_terms_now().0, 2 * terms);
 }
 
 /// A knob gliding is billed what it costs while it glides: each voice of

@@ -43,17 +43,20 @@ use chimera_core::perf::load::{CycleCounter, LoadNet};
 /// bus's own cost folded in: the smallest `cpu_hz` whose `SampleBudget`
 /// rounds up to at least `FxBus::COST + voice_share` (`for_cpu` truncates).
 const fn budget_for(voice_share: u32) -> SampleBudget {
-    // The bus and the knobs, reserved (ADR 0116).
-    let reserved = FxBus::COST.0 + Knobs::RESERVE.0 + LfoClock::RESERVE.0;
+    // The bus and the knobs, reserved (ADR 0116), and one sounding Part's
+    // fixed overhead (ADR 0343).
+    let reserved =
+        FxBus::COST.0 + Knobs::RESERVE.0 + LfoClock::RESERVE.0 + chimera_core::budget::PART_REST.0;
     SampleBudget::for_cpu(
         ((reserved + voice_share) as u64 * 4_800_000).div_ceil(AUDIO_BUDGET_PERCENT as u64) as u32,
     )
 }
 
-/// The voices' share before the FX diet (7,000 − 3,310). After the diet
+/// The voices' share before the FX diet (7,000 − 3,310), raised with 0.4's
+/// ALGO bills (ADR 0343) so TX EPIANO still fits five. After the diet
 /// nothing sheds on rev V, so the allocation, stealing and shedding tests
 /// here keep the share they were written against, whatever the bus costs.
-const VOICE_SHARE: u32 = 3_690;
+const VOICE_SHARE: u32 = 3_900;
 const BUDGET: SampleBudget = budget_for(VOICE_SHARE);
 
 /// `Voice::cost` of factory Sound `i`, its own params and mod routing —
@@ -78,6 +81,7 @@ fn morph_pad_plus_sqr_bass_budget() -> SampleBudget {
         (MAX_VOICES as u32 - 2) * factory_voice_cost(6)
             + factory_voice_cost(5)
             + 2 * Knobs::COST.0
+            + chimera_core::budget::PART_REST.0
             + (MAX_VOICES as u32 - 1) * glide,
     )
 }
@@ -118,7 +122,10 @@ impl Rig {
         let p = &init.parts[0];
         let voice = chimera_core::dsp::voice::Voice::cost(&p.params, &p.mod_state).0;
         // And two Parts' knobs (ADR 0112): never a ninth voice.
-        *rig.inst = Instrument::new(SR, budget_for(8 * voice + 2 * Knobs::COST.0));
+        *rig.inst = Instrument::new(
+            SR,
+            budget_for(8 * voice + 2 * Knobs::COST.0 + chimera_core::budget::PART_REST.0),
+        );
         rig
     }
 }
@@ -579,8 +586,11 @@ fn each_overloaded_block_sheds_one_voice_until_none_is_left() {
 /// voice is mono, so nothing can be stolen.
 #[test]
 fn refused_notes_are_counted_and_silent() {
+    // Six Parts: five more Parts' fixed overhead beside `budget_for`'s one.
     let mut rig = Rig::with_budget(budget_for(
-        6 * factory_voice_cost(7) + factory_voice_cost(7) / 2,
+        6 * factory_voice_cost(7)
+            + factory_voice_cost(7) / 2
+            + 5 * chimera_core::budget::PART_REST.0,
     ));
     let mut perf = Performance::new();
     for p in PartId::ALL {
@@ -740,7 +750,11 @@ fn a_six_note_tx_epiano_chord_stays_in_budget() {
 fn the_test_budget_keeps_the_pre_diet_voice_share() {
     assert_eq!(
         BUDGET.as_cost().0,
-        FxBus::COST.0 + Knobs::RESERVE.0 + LfoClock::RESERVE.0 + VOICE_SHARE
+        FxBus::COST.0
+            + Knobs::RESERVE.0
+            + LfoClock::RESERVE.0
+            + chimera_core::budget::PART_REST.0
+            + VOICE_SHARE
     );
 }
 
@@ -814,7 +828,9 @@ fn the_costliest_patch_plays_six_voices_on_rev_v() {
     rig.block(&shared);
     let a = rig.inst.allocator();
     assert_eq!(a.refused(), 0);
-    assert_eq!(a.slots().iter().filter(|s| !s.is_free()).count(), 6);
+    // Five with the master tape's bus (ADR 0343).
+    let costliest = if cfg!(feature = "master-tape") { 5 } else { 6 };
+    assert_eq!(a.slots().iter().filter(|s| !s.is_free()).count(), costliest);
     assert!(a.sounding_cost() + FxBus::COST <= SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost());
 }
 
@@ -958,9 +974,11 @@ fn sound_change_mid_chord_stays_in_budget() {
         rig.inst.handle(on(0, 60 + n), &shared);
     }
     rig.block(&shared);
+    // Beside the bus, the control reserve and the Part's fixed overhead.
     let fits = |p: &ParamSnapshot| {
-        ((budget.as_cost().0 - FxBus::COST.0) / Voice::cost(p, &ModState::new()).0)
-            .min(MAX_VOICES as u32) as usize
+        let reserved = FxBus::COST.0 + chimera_core::budget::CONTROL_RESERVE.0;
+        let room = budget.as_cost().0 - reserved - chimera_core::budget::PART_FIRST.0;
+        (room / Voice::cost(p, &ModState::new()).0).min(MAX_VOICES as u32) as usize
     };
     let held = fits(&shared.parts[0].params);
     assert_eq!(
@@ -980,16 +998,13 @@ fn sound_change_mid_chord_stays_in_budget() {
         &ParamSnapshot::for_engine(EngineType::Modal),
         &shared.parts[0].mod_state,
     );
-    let expected =
-        ((budget.as_cost().0 - FxBus::COST.0 - Knobs::COST.0) / modal.0).min(held as u32);
+    let expected = ((budget.as_cost().0 - FxBus::COST.0 - chimera_core::budget::PART_FIRST.0)
+        / modal.0)
+        .min(held as u32);
     let busy: Vec<_> = a.slots().iter().filter(|s| !s.is_free()).collect();
     assert_eq!(busy.len(), expected as usize);
-    // Each a MODAL voice; one carries the Part's knobs (ADR 0112).
-    assert!(
-        busy.iter()
-            .all(|s| s.cost() == modal || s.cost() == modal + Knobs::COST)
-    );
-    assert_eq!(busy.iter().filter(|s| s.cost() != modal).count(), 1);
+    // Each a MODAL voice; the Part's knobs are its terms (ADR 0112, 0343).
+    assert!(busy.iter().all(|s| s.cost() == modal));
 }
 
 /// ADR 0040, 0049: eight held INIT notes all sound at rev V's budget, with
@@ -1007,9 +1022,15 @@ fn eight_init_voices_fit_rev_v() {
         rig.block(&shared);
     }
     let a = rig.inst.allocator();
+    // Seven beside the master tape's bus (ADR 0343).
+    let fit = if cfg!(feature = "master-tape") {
+        7
+    } else {
+        INIT_VOICES
+    };
     assert_eq!(
         a.slots().iter().filter(|s| !s.is_free()).count(),
-        INIT_VOICES as usize
+        fit as usize
     );
     let budget = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost();
     assert!(
@@ -1421,7 +1442,11 @@ fn full_pool(mode: PartMode) -> (Rig, AudioShared) {
     }
     p.edit(PartId::ALL[1]).mix.set_mode(mode);
     let shared = AudioShared::from_performance(&p);
-    let mut rig = Rig::new();
+    // Three Parts play: room for the two more Parts' fixed overhead
+    // (`PART_REST`, ADR 0343) beside the one `budget_for` holds.
+    let mut rig = Rig::with_budget(budget_for(
+        VOICE_SHARE + 2 * chimera_core::budget::PART_REST.0,
+    ));
     for n in CHORD6 {
         rig.inst.handle(on(0, n), &shared);
     }
@@ -1703,9 +1728,7 @@ fn the_voice_budget_reserves_the_reverb_types_cost() {
     let p = &init.parts[0];
     let voice = chimera_core::dsp::voice::Voice::cost(&p.params, &p.mod_state).0;
     let sheds = |kind: ReverbType| {
-        let mut rig = Rig::with_budget(budget_for(
-            6 * voice + chimera_core::dsp::knobs::Knobs::COST.0 + 10,
-        ));
+        let mut rig = Rig::with_budget(budget_for(6 * voice + Knobs::COST.0 + 10));
         for n in 0..6 {
             rig.note_on(0, 48 + n);
         }

@@ -444,14 +444,15 @@ const DETUNE_TOP: f32 = exp2(3.0 * DETUNE_CENTS / 1200.0);
 impl AlgoEngine {
     // Cycles/sample terms of `cost`, solved from the bench rows and rounded
     // up. The mip crossfade always runs, so it is in `COST_OP`.
-    // BASE: the unit reads every table row 55–65 over its bill (2026-10-22,
-    // bench ALGO: 1 OP 657 against 596, A16+17 1,050 against 998). Kept at
-    // 0.2: 0.3.0's efficiency pass makes ALGO cheaper instead
-    // (private issue #793).
-    pub const COST_BASE: Cost = Cost(370); // measured 2026-09-27, bench, rev V at 480 MHz
-    pub const COST_OP: Cost = Cost(60); // measured 2026-09-27, bench, rev V at 480 MHz
-    pub const COST_LINK: Cost = Cost(8); // measured 2026-09-27, bench, rev V at 480 MHz
-    pub const COST_FEEDBACK: Cost = Cost(1); // measured 2026-09-27, bench, rev V at 480 MHz
+    // The 0.4 unit's worst blocks at 12 voices (ADR 0343), each table row
+    // at the higher of its slope and its top voice: 6 OP 891, CHAIN 928,
+    // WC 988, A16+17 987 read 4 to 12 % over 0.4's 370/60/8/1, so the
+    // operator and the link rise to the costliest row's scale over 1 OP
+    // (WC's 1.30) and BASE + OP stays 430: 1 OP bills 513 as before.
+    pub const COST_BASE: Cost = Cost(352); // was 370, measured 2026-09-27
+    pub const COST_OP: Cost = Cost(78); // was 60: (891 - 509) / 5 = 76.4; 60 x 1.30
+    pub const COST_LINK: Cost = Cost(11); // was 8: WC (988 - 897 - 12) / 8 = 9.9; 8 x 1.30 = 10.4
+    pub const COST_FEEDBACK: Cost = Cost(2); // was 1: 1 x 1.30
     /// A priced table operator under a fast pitch route (#164): its
     /// block's start increment (`render_ramped`).
     pub const COST_RAMP: Cost = Cost(RAMP_CYCLES);
@@ -461,16 +462,16 @@ impl AlgoEngine {
     // `tick_at`'s longest path), each at its worst block for a grain clock
     // up to `SPAN_TOP_HZ`: `SPANS_COVERED` spans (fires, linked). A higher
     // clock pays `high_note_extra` per voice.
-    pub const COST_FRMT_ONE: Cost = Cost(220); // the 883b worst blocks (FRMT PM), charge × 1.03, rounded up (ADR 0262); was 210, counted (Task 15)
-    pub const COST_FRMT: Cost = Cost(230); // the 883b worst blocks (FRMT PM), charge × 1.03, rounded up (ADR 0262); was 220, counted (Task 15)
+    pub const COST_FRMT_ONE: Cost = Cost(230); // the 883b worst blocks (FRMT PM), charge × 1.03, rounded up (ADR 0262); was 210, counted (Task 15)
+    pub const COST_FRMT: Cost = Cost(240); // the 883b worst blocks (FRMT PM), charge × 1.03, rounded up (ADR 0262); was 220, counted (Task 15)
     pub const COST_FRMT_ONE_LINKED: Cost = Cost(400); // the 883b worst blocks (FRMT PM), charge × 1.03, rounded up (ADR 0262); was 380, counted (Task 15)
     pub const COST_FRMT_LINKED: Cost = Cost(410); // the 883b worst blocks (FRMT PM), charge × 1.03, rounded up (ADR 0262); was 390, counted (Task 15)
     // `run_noise::<0>` (`::<1>` with a link in, its sum and `link_sum`),
     // `noise_op` and its band law taken afresh every block
     // (`take_noise_law` 213 instructions and 5 divides or roots): a route
     // or a knob on its way moves it any block.
-    pub const COST_NOIS: Cost = Cost(95); // the 883b worst blocks (NOIS), charge × 1.6, rounded up (ADR 0262); was 80, counted (Task 15)
-    pub const COST_NOIS_LINKED: Cost = Cost(125); // the 883b worst blocks (NOIS), charge × 1.6, rounded up (ADR 0262); was 100, counted (Task 15)
+    pub const COST_NOIS: Cost = Cost(109); // the 0.4 unit's NOIS 539 at 12 voices over 1 OP's 509, charge x 0.86, beside a table operator at 78 (ADR 0343); the 883b worst blocks (NOIS), charge × 1.6, rounded up (ADR 0262); was 80, counted (Task 15)
+    pub const COST_NOIS_LINKED: Cost = Cost(134); // as COST_NOIS, the linked charge (ADR 0343); the 883b worst blocks (NOIS), charge × 1.6, rounded up (ADR 0262); was 100, counted (Task 15)
     /// A formant law taken afresh: `take_laws` 507 instructions and 6
     /// divides, its scan of 15 edges (+105) and its six operators' turns
     /// (+55), `formant_law_pm` 290 and 10, `LawBlock::new` 113 and 6,
@@ -522,6 +523,16 @@ impl AlgoEngine {
             (false, true) => Self::COST_FRMT_LINKED.0 + Self::COST_FRMT_MOVE_LINKED.0,
         }
     }
+
+    /// A priced FRMT at SKIRT 1-3, its costlier lanes, bills at least the
+    /// gate's frozen charge over the table operator it replaces (ADR 0262,
+    /// 0343), linked or not.
+    const FRMT_COVERS_THE_GATE: () = {
+        use super::kinds::OpKind;
+        let op = Self::COST_OP.0;
+        assert!(Self::frmt_cost(1, false) >= op + OpKind::Formant.charge(false));
+        assert!(Self::frmt_cost(1, true) >= op + OpKind::Formant.charge(true));
+    };
 
     /// A priced NOIS operator, with a link in or without.
     pub const fn nois_cost(linked: bool) -> u32 {
@@ -1478,3 +1489,5 @@ mod kern {
         e.block(out, p, live, sample_rate, taps);
     }
 }
+
+const _: () = AlgoEngine::FRMT_COVERS_THE_GATE;

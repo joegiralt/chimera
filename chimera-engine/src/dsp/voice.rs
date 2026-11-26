@@ -1817,6 +1817,7 @@ impl FilterTerms {
             + when(self.fb, FB_COST)
             + when(self.moving || moves, kind.move_cost())
             + when(self.shaped, TAP_SHAPE_COST)
+            + when(self.fb || self.shaped, kind.open_cost())
             + when(self.level, kind.level_cost())
     }
 }

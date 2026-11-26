@@ -15,7 +15,7 @@ use crate::dsp::fx_bus::FxBus;
 use crate::dsp::knobs::Knobs;
 use crate::dsp::lfo::LfoClock;
 use crate::dsp::voice::{HighNote, Voice};
-use crate::hw::{CPU_HZ_REV_V, Cost, FLOOR_VOICES, FLOOR_VOICES_FORMANT, SampleBudget};
+use crate::hw::{Cost, FLOOR_VOICES, FLOOR_VOICES_FORMANT};
 use crate::modulation::ModRouting;
 
 const TABLE_OP: AlgoOpParams = {
@@ -32,6 +32,20 @@ pub const COSTLIEST_TABLE: AlgoParams =
 pub const HEAVY_OVERHEAD: Cost =
     Cost(ModRouting::HEAVY.0 + CLEAN_MOVE_COST.0 + FILTER_LEVEL_COST.0 + Voice::CHAIN_COST.0);
 
+/// What a sounding Part costs once, on its first voice, beside its EQ
+/// (`part_eq::bill::first_voice`): its knobs (`Knobs::COST`, ADR 0112),
+/// its bus, pan, sends and meters, and its voices' shared per-block work.
+/// The unit's worst first voice over its row's worst slope (W1 - W0 - W),
+/// the costliest row's, rounded up (ADR 0343): unbilled before, it ran in
+/// the UI's share (ADR 0262).
+pub const PART_FIRST: Cost = Cost(280); // CLEAN MOVE's and LADDER SWEEP's 277 (the 0.4 unit, 2026-11-25, rev V at 480 MHz, 096d58f2, 12 voices)
+const _: () = assert!(PART_FIRST.0 >= Knobs::COST.0);
+
+/// `PART_FIRST` less the knobs its first voice's slot carries (ADR 0112):
+/// reserved beside the voices once a Part with a booked voice, so a voice
+/// stolen from a Part that sounds on frees only its own bill (ADR 0343).
+pub const PART_REST: Cost = Cost(PART_FIRST.0 - Knobs::COST.0);
+
 /// What admission reserves beside the bus every block, before any voice:
 /// the knobs' settle (ADR 0116) and the LFO clocks (ADR 0135).
 pub const CONTROL_RESERVE: Cost = Cost(Knobs::RESERVE.0 + LfoClock::RESERVE.0);
@@ -43,17 +57,20 @@ pub const CONTROL_RESERVE: Cost = Cost(Knobs::RESERVE.0 + LfoClock::RESERVE.0);
 /// patch.
 pub const GATE_HEAVY: Cost = Cost(472);
 pub const GATE_TABLE: Cost = Cost(832);
+/// The share the gate was worked out of, kept when the share rose to 80 %
+/// (ADR 0343), as the bills above: rev V at 0.3's 75 % (ADR 0124).
+pub const GATE_SHARE: Cost = Cost(7_500);
+const _: () = assert!(
+    GATE_SHARE.0 as u64
+        == crate::hw::CPU_HZ_REV_V as u64 * 75 / 100 / crate::hw::SAMPLE_RATE as u64
+);
 
 /// What the costliest table voice leaves of a share of `floor` voices,
 /// for formant and noise operators' charges, less a formant Part's reach
 /// (`part` once, `voice` a voice).
 const fn formant_budget(floor: u32, part: Cost, voice: Cost) -> Cost {
     Cost(
-        (SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0
-            - FxBus::COST_TAPE.0
-            - CONTROL_RESERVE.0
-            - part.0)
-            / floor
+        (GATE_SHARE.0 - FxBus::COST_TAPE.0 - CONTROL_RESERVE.0 - part.0) / floor
             - GATE_HEAVY.0
             - GATE_TABLE.0
             - voice.0,

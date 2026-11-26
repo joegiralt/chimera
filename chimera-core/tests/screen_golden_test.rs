@@ -505,7 +505,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // ADR 0260: AUDIO ROUTING › USB AUDIO.
     #[cfg(feature = "usb-audio")]
     ("settings_audio_usb", 0x51fd69f7c785bc65),
-    ("settings_system_diag_aud_load", 0x18fe4d081416e4cb),
+    ("settings_system_diag_aud_load", 0x7a49b957d6e98d9e),
     // Re-recorded: NEW holds TAPE's INIT too (TAPE Task 12), each Sound
     // sparser with the fixed columns, then VA's INIT: `12 · 2.2K`, 157K free.
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).

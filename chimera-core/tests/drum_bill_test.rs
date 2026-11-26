@@ -716,7 +716,14 @@ fn hat_after_kicks(w: &mut KitWriter, n: usize) -> (bool, u32) {
 fn a_hat_among_kick_tails_on_rev_v() {
     let mut w = common::drum::locked(&WRITER);
     assert_eq!(hat_after_kicks(&mut w, 4), (true, 0));
-    assert_eq!(hat_after_kicks(&mut w, 8), (false, 1));
+    // Beside the master tape's bus fewer tails sound, and the HAT fits
+    // (ADR 0343).
+    let among_eight = if cfg!(feature = "master-tape") {
+        (true, 0)
+    } else {
+        (false, 1)
+    };
+    assert_eq!(hat_after_kicks(&mut w, 8), among_eight);
 }
 
 /// INIT DRUM's 12 pads a block apart, keys held, on rev V's budget (the

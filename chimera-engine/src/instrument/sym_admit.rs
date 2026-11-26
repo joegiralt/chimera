@@ -28,14 +28,7 @@ impl Instrument {
         // Judged at the render, after every note-on of the block has
         // booked (`Plays::Strike`, ADR 0311): the bookings as they stand.
         let booked = now;
-        let parts = self
-            .alloc
-            .slots()
-            .iter()
-            .filter_map(|s| s.part())
-            .fold(crate::project::PartSet::EMPTY, |s, p| s.with(p))
-            .len();
-        let parts = parts as u32;
+        let parts = self.alloc.booked_parts().len() as u32;
         // A sample's cycles stay far under `u32::MAX / 100` at any clock.
         let deadline = budget.as_cost().0 * 100 / crate::hw::AUDIO_BUDGET_PERCENT;
         let used = booked

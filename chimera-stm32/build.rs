@@ -481,8 +481,11 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // TRON's run-out onset (#1126): `tape_engine::run_out`, called from
     // bank 2's TAPE render a block a note; an S4 group (S0-S3 is full).
     let tron = "    *(.text.*11tape_engine7run_out* .rodata.*11tape_engine7run_out*);\n";
+    // A Part's first note's room (ADR 0343, `AdmitDoor::make_room`):
+    // `instrument::room`; an S4 group (S0-S3 is full on ORBIT).
+    let room = "    *(.text.*10instrument4room* .rodata.*10instrument4room*);\n";
     let s4 = format!(
-        "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}"
+        "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}"
     );
     fs::write(
         out_dir.join("bank2.x"),

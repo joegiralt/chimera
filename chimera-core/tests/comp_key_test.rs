@@ -789,9 +789,13 @@ fn a_full_pool_admits_fewer_voices_under_a_key() {
     let (next, first) = (costs(&rig)[0], costs(&rig)[1]);
     let count = |key: CompKey| {
         let reserved = FxBus::COST + CONTROL_RESERVE;
-        let room = Cost(reserved.0 + first.0 + 3 * next.0 + bill::HIT.0 / 2);
-        // The audio's 75 % share of `cpu` Hz is `cpu × 0.75 / 48 000` a sample.
-        let mut rig = InstRig::with_budget(SampleBudget::for_cpu(room.0 * 64_000 + 63_999));
+        let room = Cost(
+            reserved.0 + chimera_core::budget::PART_REST.0 + first.0 + 3 * next.0 + bill::HIT.0 / 2,
+        );
+        // The audio's share of `cpu` Hz is `cpu × share / 48 000` a sample.
+        let share = u64::from(chimera_core::hw::AUDIO_BUDGET_PERCENT);
+        let cpu = (u64::from(room.0 + 1) * 4_800_000).div_ceil(share) - 1;
+        let mut rig = InstRig::with_budget(SampleBudget::for_cpu(cpu as u32));
         rig.shared.fx.comp.key = key;
         for n in 0..6 {
             rig.note_on(0, 48 + n);

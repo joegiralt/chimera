@@ -589,6 +589,17 @@ impl EngineSlot {
         }
     }
 
+    /// What a Part's first voice playing `params` costs past `PART_FIRST`: MODAL's
+    /// bank (RES), whose first voice reads 307 (RES) and 371 (RES48) over
+    /// its row's worst slope, the costliest of every row (W1 − W0 − W, the
+    /// 0.4 unit, ADR 0343); nothing for the rest.
+    pub fn first_voice(params: &ParamSnapshot) -> Cost {
+        match params.engine() {
+            EngineType::Modal if params.modal.mode == ResonatorMode::Modal => BANK_FIRST,
+            _ => Cost::ZERO,
+        }
+    }
+
     /// Cycles/sample of one engine instance playing `p` (ADR 0013).
     pub fn cost(p: &ParamSnapshot, mods: &ModState) -> Cost {
         match p.engine() {
@@ -621,10 +632,18 @@ impl EngineSlot {
     }
 }
 
+/// RES's first voice past `PART_FIRST` (`EngineSlot::first_voice`): the
+/// 0.4 unit's RES48 first voice over its row's worst slope, 371, less 280,
+/// rounded up; readings, whatever RES bills. At 0.4's 400 + 45 a mode RES
+/// bills 1,953 a voice against its 989 steady reading, so this is cover
+/// the voice's bill already holds; kept as the heavy scene read 92 % with
+/// it (ADR 0343).
+pub const BANK_FIRST: Cost = Cost(95);
+
 /// A route on VA's WAVE: a segment crossed in a block costs the voice
 /// that block (VA WAVE − VA, 92, at the worst block; the MODE's bill
 /// holds the rest, ADR 0262).
-const COST_WAVE_MOVE: Cost = Cost(50);
+const COST_WAVE_MOVE: Cost = Cost(80); // the 0.4 unit's VA WAVE top 748 over MIX's 671 bill: 77, rounded up (ADR 0343); was 50
 
 fn wave_routed(mods: &ModState) -> bool {
     [VaParams::WAVE1, VaParams::WAVE2]

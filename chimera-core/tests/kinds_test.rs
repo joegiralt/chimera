@@ -23,7 +23,7 @@ use chimera_core::dsp::algo::plan::OPS;
 use chimera_core::dsp::algo::waves::WaveId;
 use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::dsp::voice::HighNote;
-use chimera_core::hw::{CPU_HZ_REV_V, FLOOR_VOICES, FLOOR_VOICES_FORMANT, SampleBudget};
+use chimera_core::hw::{FLOOR_VOICES, FLOOR_VOICES_FORMANT};
 use chimera_core::params::EngineType;
 use chimera_core::part::PartParams;
 use chimera_core::preset::Sound;
@@ -56,7 +56,9 @@ fn op_kind_codes_are_frozen() {
 /// still loads; it never charges over today's bill.
 #[test]
 fn the_budget_is_0_3s_cost_model() {
-    let bus = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0
+    // The share it was worked out of: 0.3's 75 % (ADR 0343 kept it).
+    assert_eq!(chimera_core::budget::GATE_SHARE.0, 7_500);
+    let bus = chimera_core::budget::GATE_SHARE.0
         - FxBus::COST_TAPE.0
         - chimera_core::budget::CONTROL_RESERVE.0;
     let (heavy, table) = (GATE_HEAVY.0, GATE_TABLE.0);

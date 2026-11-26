@@ -8,9 +8,9 @@ chimera-stm32/src/bench.rs 3840
 chimera-engine/src/dsp/tape_engine/mod.rs 3537
 chimera-desktop/tests/factory_sounds_test.rs 3511
 chimera-core/tests/screen/mod.rs 3507
-chimera-engine/src/instrument.rs 3240
+chimera-engine/src/instrument.rs 3225
 chimera-core/tests/tape_stream_test.rs 3027
-chimera-core/tests/cost_test.rs 2859
+chimera-core/tests/cost_test.rs 2853
 chimera-engine/src/dsp/modal/mod.rs 2692
 chimera-engine/src/dsp/va/osc.rs 2397
 chimera-core/tests/reverb_loop_test.rs 2342

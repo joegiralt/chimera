@@ -234,9 +234,11 @@ fn a_steal_holds_the_waiting_notes_source() {
     let (rb, hb) = plain(2, 37.0);
     let a = p.source_store(ra, &ha).unwrap();
     let b = p.source_store(rb, &hb).unwrap();
-    // Room for one TAPE voice beside the bus.
+    // Room for one TAPE voice beside the bus, and both Parts' fixed
+    // overhead while the stolen voice fades (ADR 0343).
     let one = Voice::cost(&Sound::init(EngineType::Tape).params, &ModState::new());
-    let target = u64::from(FxBus::COST.0 + one.0 * 3 / 2);
+    let rests = 2 * chimera_core::budget::PART_REST.0;
+    let target = u64::from(FxBus::COST.0 + one.0 * 3 / 2 + rests);
     let hz = target * 100 * u64::from(SR) / u64::from(AUDIO_BUDGET_PERCENT) + u64::from(SR);
     let mut r = Rig::with_budget(p.pool().table(), SampleBudget::for_cpu(hz as u32));
     r.tape(0, TapeModel::Walk, Some(a));

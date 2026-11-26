@@ -292,7 +292,11 @@ fn the_knobs_are_reserved_once() {
     r.publish();
     let part = &r.shared.parts[0];
     let voice = Voice::cost(&part.params, &part.mod_state).0;
-    let need = FxBus::COST.0 + Knobs::RESERVE.0 + LfoClock::RESERVE.0 + voice + Knobs::COST.0;
+    let need = FxBus::COST.0
+        + Knobs::RESERVE.0
+        + LfoClock::RESERVE.0
+        + voice
+        + chimera_core::budget::PART_FIRST.0;
     for (cost, admitted) in [(need, 1), (need - 1, 0)] {
         let hz = (cost as u64 * 4_800_000).div_ceil(AUDIO_BUDGET_PERCENT as u64) as u32;
         *r.inst = Instrument::new(SAMPLE_RATE, SampleBudget::for_cpu(hz));

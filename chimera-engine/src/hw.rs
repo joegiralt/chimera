@@ -5,7 +5,7 @@
 //! builds (ADR 0013): a design that cannot run on the chip fails on both.
 
 use core::iter::Sum;
-use core::ops::Add;
+use core::ops::{Add, Mul};
 
 pub use chimera_hal::units::Cycles;
 pub use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
@@ -35,8 +35,12 @@ pub const FLOOR_VOICES_FORMANT: u32 = 3;
 pub const CPU_HZ_REV_V: u32 = 480_000_000;
 pub const CPU_HZ_REV_Y: u32 = 400_000_000;
 
-/// 25% is left for UI, MIDI and interrupt overhead (ADR 0124).
-pub const AUDIO_BUDGET_PERCENT: u32 = 75;
+/// The audio's share of a block that admission books: 80 % since each
+/// sounding Part's first voice bills its fixed overhead (ADR 0343; 75 %
+/// before, ADR 0124). The rest is the UI's, MIDI's and the interrupts'; the
+/// unbilled block floor (about 160 cycles a sample, ADR 0262) runs in it.
+/// Under a full load the UI loop runs about 1.5 times slower than at 75 %.
+pub const AUDIO_BUDGET_PERCENT: u32 = 80;
 
 // No `Default`: a rev Y chip must never silently get the 480 MHz budget.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -156,6 +160,15 @@ impl Add for Cost {
 
     fn add(self, rhs: Cost) -> Cost {
         Cost(self.0 + rhs.0)
+    }
+}
+
+/// `n` of the same cost: `PART_REST` a sounding Part (ADR 0343).
+impl Mul<u32> for Cost {
+    type Output = Cost;
+
+    fn mul(self, times: u32) -> Cost {
+        Cost(self.0 * times)
     }
 }
 

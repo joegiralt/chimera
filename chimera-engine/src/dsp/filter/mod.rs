@@ -134,6 +134,12 @@ const CLEAN_LABELS: [&str; 8] = ["LP1", "LP2", "LP4", "BP2", "BP4", "HP4", "NOTC
 /// less steady LP4's 41 + 3.25 = 75: 75. NOTCH2 moves for 90 − 35 = 55;
 /// the one-stage modes run less.
 pub const CLEAN_MOVE_COST: Cost = Cost(75);
+
+/// CLEAN LP4's open top (ADR 0338) under a FREQ or Q tap or FB, over its
+/// moving path: the 0.4 unit at 12 voices reads TAP FREQ 901 against 718
+/// and SVF FB 846 against 718 (ADR 0343): the costlier, rounded up. The
+/// other kinds have no open top.
+pub const CLEAN_OPEN_COST: Cost = Cost(185);
 /// The 2040's moving path (ADR 0096's +12 instructions, 2 `vdiv`), with
 /// `ramps`' fill by adding (6.25): REV2 80 + 6.25 + 2.31 block
 /// instructions, 2.02 `vdiv`, 170 less steady 110 = 60; EXP 100 + 6.25 +
@@ -334,6 +340,15 @@ impl FilterKind {
         match self {
             FilterKind::Dirty => Cost::ZERO,
             _ => Cost(5),
+        }
+    }
+
+    /// CLEAN's open top under taps or FB (`CLEAN_OPEN_COST`): nothing on
+    /// the other kinds.
+    pub const fn open_cost(self) -> Cost {
+        match self {
+            FilterKind::Svf => CLEAN_OPEN_COST,
+            _ => Cost::ZERO,
         }
     }
 

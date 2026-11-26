@@ -625,7 +625,9 @@ impl ModRouting {
     /// Each such destination after the first: what the MODS row leaves over
     /// every other term, over its five further destinations (0.2; the floor).
     /// The worst block reads (VEL 4R − VEL 1R) / 3, 4.3 (883b, ADR 0262): 5.
-    pub const DEST: Cost = Cost(5);
+    /// The 0.4 unit at 12 voices reads (VEL 7R − VEL 1R) / 6, 6.2: 7 (ADR
+    /// 0343).
+    pub const DEST: Cost = Cost(7);
     /// Each LFO slot of type FUNC, routed or not (every slot runs every
     /// block), over a CLASSIC one: FUNC LFO less 1 DEST.
     pub const FUNC: Cost = Cost(5);

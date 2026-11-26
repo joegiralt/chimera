@@ -500,7 +500,7 @@ impl Allocator {
     /// Rule 3's victim in `pool`: the oldest booked, live voice whose
     /// `mono` is as asked, a tail before a held note; the first of equals.
     #[inline(never)]
-    fn oldest(&self, pool: VoiceSet, mono: bool) -> Option<VoiceIdx> {
+    pub(crate) fn oldest(&self, pool: VoiceSet, mono: bool) -> Option<VoiceIdx> {
         let mut best: Option<(VoiceIdx, (bool, u32))> = None;
         for v in VoiceIdx::ALL {
             let s = self.slot(v);
@@ -513,6 +513,16 @@ impl Allocator {
             }
         }
         best.map(|(v, _)| v)
+    }
+
+    /// The Parts with a booked voice, a fading one too.
+    #[inline(never)]
+    #[optimize(size)]
+    pub fn booked_parts(&self) -> crate::project::PartSet {
+        self.slots.iter().filter_map(VoiceSlot::part).fold(
+            crate::project::PartSet::EMPTY,
+            crate::project::PartSet::with,
+        )
     }
 
     /// The voices a note on `part` may steal (ADR 0281): at its cap only
@@ -567,7 +577,7 @@ impl Allocator {
     }
 
     /// `sounding_cost` without the dying voices.
-    fn live_cost(&self) -> Cost {
+    pub(crate) fn live_cost(&self) -> Cost {
         self.slots
             .iter()
             .filter(|s| s.dying.is_none())

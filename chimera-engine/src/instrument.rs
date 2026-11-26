@@ -59,6 +59,8 @@ use crate::{MidiChannel, MidiNote, Velocity};
 
 mod admission;
 mod part_sound;
+mod part_terms;
+mod room;
 mod sym_admit;
 pub use admission::AdmitDoor;
 use chimera_theory::{Note, snap};
@@ -929,6 +931,9 @@ pub struct Instrument {
     /// (ADR 0202), and the reverb's tracker.
     rev_extra: Cost,
     rev_bill: RevBill,
+    /// Each Part's terms past `PART_REST` while it sounds (`part_cost`),
+    /// as `recost` last read them: `reserved`'s, never a voice's.
+    part_bills: [Cost; MAX_PARTS],
     /// SETTINGS > TUNING in cents, eased a block at a time (never snap),
     /// and in semitones as the engines read it.
     tune_ease: Ease,
@@ -973,7 +978,7 @@ pub const SYM_CLEAR_CYCLES_PER_BYTE: u32 = 8;
 pub const BLOCK_OVERHEAD: Cost = Cost(160);
 pub const PART_OVERHEAD: Cost = Cost(230);
 
-crate::in_place::field_list!(Instrument => Instrument { voices, sym, alloc, note_channel, note_origin, keys, held_keys, harmony, tempo, resnap_to, sounding, waiting, buses, sends, mix, sample_rate, last_kind, clear_left, clear_backlog, costs, costed, costings, wheel, expr, master, poly, pedal, sustained, bend_k, knobs, lfo_clocks, knob_pace, rev_extra, rev_bill, tune_ease, tune, tuned, streaming, eq, widths, faded, ramps });
+crate::in_place::field_list!(Instrument => Instrument { voices, sym, alloc, note_channel, note_origin, keys, held_keys, harmony, tempo, resnap_to, sounding, waiting, buses, sends, mix, sample_rate, last_kind, clear_left, clear_backlog, costs, costed, costings, wheel, expr, master, poly, pedal, sustained, bend_k, knobs, lfo_clocks, knob_pace, rev_extra, rev_bill, part_bills, tune_ease, tune, tuned, streaming, eq, widths, faded, ramps });
 
 const SYMPATHETIC: SlotKind = SlotKind::Modal(ResonatorMode::Sympathetic);
 
@@ -1061,6 +1066,7 @@ impl Instrument {
             addr_of_mut!((*p).eq).write(crate::part_eq::EqHome::new());
             addr_of_mut!((*p).widths).write(crate::stereo::PartWidths::REST);
             addr_of_mut!((*p).faded).write([Loads::NONE; MAX_PARTS]);
+            addr_of_mut!((*p).part_bills).write([Cost::ZERO; MAX_PARTS]);
             addr_of_mut!((*p).ramps).write(0);
             slot.assume_init_mut()
         }
@@ -1116,21 +1122,6 @@ impl Instrument {
         self.alloc.cost_pct(self.reserved())
     }
 
-    /// What a sounding Part costs once, on its first voice: its knobs
-    /// (ADR 0112) and its EQ with SMART EQ's bands (ADR 0296).
-    #[inline(never)]
-    fn part_cost(part: &PartAudio, smart: SmartBill, q: PartId) -> Cost {
-        use crate::part_eq::smart::PartKind;
-        Knobs::COST
-            + crate::part_eq::bill::first_voice(
-                part.mix.eq,
-                part.mix.role,
-                PartKind::of(part.params.engine()),
-                smart,
-                q,
-            )
-    }
-
     /// Whether SMART EQ's bands run, and whose still run cut: what is
     /// billed (`SmartBill`).
     fn smart_load(&mut self, shared: &AudioShared) -> SmartBill {
@@ -1146,7 +1137,7 @@ impl Instrument {
             Some(_) => OrbitRunner::COST + Self::BURST,
             None => Cost::ZERO,
         };
-        FxBus::COST + self.rev_extra + crate::budget::CONTROL_RESERVE + orbit
+        self.fixed_reserve() + orbit
     }
 
     /// Voices that ring a pool set, at most `SYM_SLOTS`: for the bench,
@@ -1372,11 +1363,14 @@ impl Instrument {
         {
             return r;
         }
-        let v = self.pick_one(at, costs.0, (VoiceSet::ALL, at.high_first));
-        if v.is_none() {
+        // A Part's first note short only its term: one more voice fades.
+        let picked = self
+            .pick_one(at, costs.0, (VoiceSet::ALL, at.high_first))
+            .or_else(|| Self::admission(|door| door.make_room(self, at, costs.0)).flatten());
+        if picked.is_none() {
             self.alloc.refuse();
         }
-        v.map(|v| (v, None))
+        picked.map(|voice| (voice, None))
     }
 
     /// The allocator's pick for a note-on (`Allocator::pick_where`), among
@@ -1389,20 +1383,22 @@ impl Instrument {
         cost: Cost,
         (within, high_first): (VoiceSet, bool),
     ) -> Option<VoiceIdx> {
-        let reserved = self.reserved();
+        let reserved = self.reserved() + self.entry_terms(at.part);
         let origins = &self.note_origin;
-        self.alloc.pick_where(
-            at.part,
-            at.mode,
-            at.note,
-            (cost, reserved),
-            &|v| origins[v.index()] == at.origin,
-            Place {
-                within,
-                high_first,
-                ..Place::ANY
-            },
-        )
+        self.alloc
+            .pick_where(
+                at.part,
+                at.mode,
+                at.note,
+                (cost, reserved),
+                &|v| origins[v.index()] == at.origin,
+                Place {
+                    within,
+                    high_first,
+                    ..Place::ANY
+                },
+            )
+            .filter(|&voice| self.fade_fits(voice, at.part, (cost, reserved)))
     }
 
     /// Voice `v`'s port this call, capped at what it is paid, only while
@@ -1494,7 +1490,6 @@ impl Instrument {
         self.fade_replaced(shared);
         match ev.kind {
             NoteKind::On(vel) => {
-                let smart_load = self.smart_load(shared);
                 let live = from == NoteOrigin::Live;
                 // Beside a streamed source, plain notes leave voices 0 to 7
                 // (the rings') to it (ADR 0341).
@@ -1545,14 +1540,7 @@ impl Instrument {
                         self.cut_part(q);
                     }
                     // A Part's first voice brings its knobs (ADR 0112).
-                    let first = !self.alloc.slots().iter().any(|s| s.part() == Some(q));
-                    let knobs = if first {
-                        Self::part_cost(part, smart_load, q)
-                    } else {
-                        Cost::ZERO
-                    };
-                    let mut cost =
-                        self.costs[p].whole() + knobs + self.high_note(q, shared, note, first);
+                    let mut cost = self.costs[p].whole() + self.high_note(q, shared, note);
                     let at = admission::BillAt {
                         key: ev.note,
                         note,
@@ -2263,7 +2251,6 @@ impl Instrument {
         let NoteKind::On(vel) = ev.kind else {
             return;
         };
-        let smart_load = self.smart_load(shared);
         for (q, part) in PartId::ALL.into_iter().zip(&shared.parts) {
             let p = q.index();
             if part.mix.channel != heard || part.params.engine() != EngineType::Drum {
@@ -2279,21 +2266,15 @@ impl Instrument {
             let Some((hit, mine)) = self.choke(q, key) else {
                 continue;
             };
-            let first = !self.alloc.slots().iter().any(|s| s.part() == Some(q));
             // The bill `recost` worked out, so the kit it read.
-            let own = self.costs[p].hit(HitKernel::Sounding(hit.bill(self.sample_rate)));
-            let cost = own
-                + if first {
-                    Self::part_cost(part, smart_load, q)
-                } else {
-                    Cost::ZERO
-                };
-            let reserved = self.reserved();
+            let cost = self.costs[p].hit(HitKernel::Sounding(hit.bill(self.sample_rate)));
+            let reserved = self.reserved() + self.entry_terms(q);
             let mode = part.mix.mode();
             let high_first = Self::admission(|d| d.streams(shared, src)).unwrap_or(false);
-            let Some(vi) =
-                self.alloc
-                    .pick_hit_at(q, mode, key, (cost, reserved), (mine, high_first))
+            let Some(vi) = self
+                .alloc
+                .pick_hit_at(q, mode, key, (cost, reserved), (mine, high_first))
+                .filter(|&voice| self.fade_fits(voice, q, (cost, reserved)))
             else {
                 self.alloc.refuse();
                 continue;
@@ -2446,8 +2427,9 @@ impl Instrument {
         self.alloc.set_shares(shares_of(shared));
         #[cfg(feature = "probe")]
         crate::probe::acc(8, crate::probe::now().wrapping_sub(t0));
-        // A sounding Part's knobs and formant reach, once: on its first
-        // voice (ADR 0112, ADR 0131).
+        // A sounding Part's knobs, EQ and RES bank, `reserved`'s (ADR 0112,
+        // 0343); its formant reach on its first voice (ADR 0131).
+        self.bill_parts(shared, smart_load);
         let mut knobs = [false; MAX_PARTS];
         let mut reach: [Option<HighNote>; MAX_PARTS] = [None; MAX_PARTS];
         for vi in VoiceIdx::ALL {
@@ -2468,16 +2450,19 @@ impl Instrument {
                     (Some(n), Some(h)) => h.bill(n, self.voices[v].algo_slide(), first),
                     _ => Cost::ZERO,
                 };
-                let held = self.voices[v].held_model_extra(&part.params)
-                    + self.voices[v].held_level_extra(&part.params, &part.mod_state)
-                    + self.voices[v].held_ops_extra(&part.params, &part.mod_state)
-                    + self.streaming[v].looped
-                    + high;
-                let k = if first {
-                    Self::part_cost(part, smart_load, q)
-                } else {
+                // A voice still fading out on another Part plays that Part's
+                // engine, billed as its fade (`fade_from`): no held extra
+                // of this Part's reads it.
+                let waits = self.sounding[v] != Some(q) && self.voices[v].is_active();
+                let voice = &self.voices[v];
+                let held = if waits {
                     Cost::ZERO
-                };
+                } else {
+                    voice.held_model_extra(&part.params)
+                        + voice.held_level_extra(&part.params, &part.mod_state)
+                        + voice.held_ops_extra(&part.params, &part.mod_state)
+                } + self.streaming[v].looped
+                    + high;
                 // A hit bills its own kernel, not its kit's costliest; a
                 // flat bill (not DRUM) has no kernel, so `Ended` is whole.
                 let hit = match part.params.engine() {
@@ -2491,17 +2476,16 @@ impl Instrument {
                 // A hit's live follow (#962), as a knob's glide: admission's.
                 let follow = follows[v];
                 self.alloc
-                    .recost_with_glide(vi, own + held + k, glides[p] + follow);
+                    .recost_with_glide(vi, own + held, glides[p] + follow);
             }
         }
         // Only the bus, the reverb's extra, the knobs' reads and the LFO
         // clocks: ORBIT's
         // reserve refuses new voices, it never fades out sounding ones
         // (ADR 0091).
-        while let Some(v) = self
-            .alloc
-            .shed(FxBus::COST + self.rev_extra + crate::budget::CONTROL_RESERVE)
-        {
+        // A shed voice stays booked till it frees: the Parts, so this, hold.
+        let fixed = self.fixed_reserve();
+        while let Some(v) = self.alloc.shed(fixed) {
             self.shed(v);
         }
     }
@@ -2525,8 +2509,9 @@ impl Instrument {
     /// glide steal's start too: any of the Part's sounding voices may be
     /// taken, so its highest note and largest slide.
     #[inline(never)]
-    fn high_note(&self, q: PartId, shared: &AudioShared, note: MidiNote, first: bool) -> Cost {
+    fn high_note(&self, q: PartId, shared: &AudioShared, note: MidiNote) -> Cost {
         let part = &shared.parts[q.index()];
+        let first = !self.alloc.booked_parts().contains(q);
         let (mut top, mut slide) = (note.get(), 1.0f32);
         if part.params.pitch.steal_glide().is_some() {
             for vi in VoiceIdx::ALL {

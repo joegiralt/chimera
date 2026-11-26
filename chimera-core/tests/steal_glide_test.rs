@@ -46,7 +46,7 @@ impl Rig {
         let p = &shared.parts[0];
         let cost = chimera_core::dsp::voice::Voice::cost(&p.params, &p.mod_state).0;
         let reserved = FxBus::COST.0 + Knobs::RESERVE.0 + LfoClock::RESERVE.0;
-        let need = (reserved + cost + 2 * Knobs::COST.0) as u64;
+        let need = (reserved + cost + 2 * chimera_core::budget::PART_FIRST.0) as u64;
         Self::with_budget(SampleBudget::for_cpu(
             (need * 4_800_000).div_ceil(chimera_core::hw::AUDIO_BUDGET_PERCENT as u64) as u32,
         ))
