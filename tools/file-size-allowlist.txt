@@ -7,10 +7,5 @@ chimera-desktop/tests/factory_sounds_test.rs 3511
 chimera-core/tests/screen/mod.rs 3507
 chimera-core/tests/tape_stream_test.rs 3027
 chimera-core/tests/cost_test.rs 2853
-chimera-engine/src/dsp/modal/mod.rs 2692
-chimera-engine/src/dsp/va/osc.rs 2397
 chimera-core/tests/reverb_loop_test.rs 2342
-chimera-utils/src/drums/machines.rs 2275
 chimera-core/tests/modal_resonator_test.rs 2177
-chimera-engine/src/dsp/va/mod.rs 2053
-chimera-board/src/card_dma.rs 2034

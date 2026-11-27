@@ -247,7 +247,7 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // with `ModalEngine::block` inlined, and the loops only it reaches:
     // BOWED's, and STRING's and SYMP's main string with its colour. Text
     // and rodata.
-    let modal = "    *(.text.*5modal4kern* .rodata.*5modal4kern* .text.*5modal12render_bowed* .rodata.*5modal12render_bowed*
+    let modal = "    *(.text.*5modal4kern* .rodata.*5modal4kern* .text.*5modal5bowed12render_bowed* .rodata.*5modal5bowed12render_bowed*
       .text.*11StringVoice6render* .rodata.*11StringVoice6render* .text.*11StringVoice6colour* .rodata.*11StringVoice6colour*);
 ";
     // The filters' FB loops (ADR 0190): each type's `fed` module, text only

@@ -40,6 +40,7 @@ CC_BY = "(CC BY 4.0; see THIRD_PARTY.md)"
 # Upstream lines, above ours, by path (THIRD_PARTY.md has the full credits).
 UPSTREAM = {
     "chimera-engine/src/dsp/modal/mod.rs": [GILLET_RINGS],
+    "chimera-engine/src/dsp/modal/bank.rs": ["Copyright 2014-2015 Emilie Gillet (Mutable Instruments Rings, MIT; notice: see dsp/modal/mod.rs)"],
     "chimera-engine/src/dsp/modal/rings.rs": [GILLET_RINGS],
     "chimera-engine/src/dsp/modal/dispersion.rs": [GILLET_RINGS],
     "chimera-engine/src/dsp/modal/chords.rs": ["Copyright 2015 Emilie Gillet (Mutable Instruments Rings, MIT; notice below)"],
@@ -76,6 +77,7 @@ MIT = "MIT"
 BSD = "BSD-3-Clause"
 EXTRA_LICENCE = {
     "chimera-engine/src/dsp/modal/mod.rs": MIT,
+    "chimera-engine/src/dsp/modal/bank.rs": MIT,
     "chimera-engine/src/dsp/modal/rings.rs": MIT,
     "chimera-engine/src/dsp/modal/dispersion.rs": MIT,
     "chimera-engine/src/dsp/modal/chords.rs": MIT,
