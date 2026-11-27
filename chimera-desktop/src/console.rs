@@ -246,8 +246,8 @@ impl Out for StreamOut<'_> {
         loop {
             match self.s.read(&mut byte) {
                 Ok(1) => return Some(byte[0]),
-                Err(e) if e.kind() == ErrorKind::Interrupted => {}
-                Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                Err(err) if err.kind() == ErrorKind::Interrupted => {}
+                Err(err) if err.kind() == ErrorKind::WouldBlock => {
                     if (self.now)().since(start) >= wait_ms {
                         return None;
                     }
