@@ -103,3 +103,46 @@ fn a_refusal_is_a_status_never_a_panic() {
         Err(run::Fail::Import(_))
     ));
 }
+
+/// A mono 16-bit 48 kHz WAV of `seconds` of a quiet sine.
+fn long_wav(seconds: u32) -> Vec<u8> {
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 48_000,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut out = std::io::Cursor::new(Vec::new());
+    let mut wav = hound::WavWriter::new(&mut out, spec).unwrap();
+    for idx in 0..48_000 * seconds {
+        wav.write_sample(((idx as f32 * 0.03).sin() * 8_000.0) as i16)
+            .unwrap();
+    }
+    wav.finalize().unwrap();
+    out.into_inner()
+}
+
+#[test]
+fn a_piece_too_long_is_refused_before_any_resample() {
+    let held = run::load(long_wav(120), "long.wav").unwrap();
+    let start = std::time::Instant::now();
+    assert!(matches!(
+        run::convert(&held, "--rate\n24k", 0, held.frames),
+        Err(run::Fail::Import(ImportError::TooBig { .. }))
+    ));
+    assert!(matches!(
+        run::convert(&held, "--transwave\n480", 0, held.frames),
+        Err(run::Fail::Long)
+    ));
+    // A resample of two minutes takes seconds; the refusal, a read of the WAV.
+    assert!(start.elapsed().as_secs_f32() < 1.0, "{:?}", start.elapsed());
+}
+
+#[test]
+fn where_it_plays_from_is_the_engines_load_kind() {
+    let held = run::load(long_wav(25), "long.wav").unwrap();
+    let small = run::convert(&held, "--rate\n24k", 0, 48_000).unwrap();
+    assert_eq!(run::fit(&small.head), ("whole", "-"));
+    let big = run::convert(&held, "--rate\n24k", 0, held.frames).unwrap();
+    assert_eq!(run::fit(&big.head), ("streams", "-"));
+}

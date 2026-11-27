@@ -10,22 +10,33 @@ use core::ops::ControlFlow;
 use std::path::Path;
 
 use chimera_core::console::PUT_MAX_BYTES;
+use chimera_core::dsp::tape_engine::params::TapeEngineParams;
 use chimera_core::dsp::tape_engine::read::Shape;
 use chimera_core::project::SOURCE_HEAD;
 use chimera_core::project::arena::Cost;
+use chimera_core::project::{LoadKind, Refusal, load_kind};
 use chimera_core::storage::{
-    Card, Crc32, SaveError, SourceHead, held_len, source_file, write_source,
+    Card, Crc32, SaveError, SourceHead, SourceRef, held_len, source_file, source_file_min_len,
+    write_source,
 };
 use chimera_hal::store::{ReadSink, Store, StoreError};
 use chimera_hal::testkit::MemStore;
 
 use crate::preview::{Preview, preview};
 use crate::tape::convert::{Channel, WavError, read_wav};
-use crate::tape::{Built, ImportError, MAX_WAV_BYTES, TapeOpts, build, free_beside_new, name_of};
+use crate::tape::{
+    Built, Form, ImportError, MAX_WAV_BYTES, TapeOpts, build, free_beside_new, name_of,
+};
 
-/// The largest WAV the editor takes: what fits a 32-bit page's memory
-/// held four times over as it converts, far past `put`'s 1 MiB of source.
-pub const MAX_EDITOR_WAV: u64 = 256 << 20;
+/// The largest WAV the editor takes: a song (6 min of 44.1 kHz 16-bit
+/// stereo), held about four times over as it reads, in a page's memory.
+/// The editor converts a piece of it at a time, `put`'s 1 MiB at most.
+pub const MAX_EDITOR_WAV: u64 = 64 << 20;
+
+/// The most input a wavetable is cut from: a minute at the file's rate.
+/// Its cycles are spread over the piece, and the piece is stretched
+/// whole first.
+pub const MAX_WAVETABLE_SECONDS: u32 = 60;
 const _: () = assert!(MAX_EDITOR_WAV <= MAX_WAV_BYTES);
 
 /// A WAV that reads: its bytes, kept for each `convert` (which reads them
@@ -59,6 +70,8 @@ pub enum Fail {
     Range,
     /// `convert` before any `load`.
     NoWav,
+    /// A wavetable from more than `MAX_WAVETABLE_SECONDS`.
+    Long,
     Import(ImportError),
     /// The source wouldn't land on the card the importer writes.
     Write(SaveError),
@@ -97,6 +110,7 @@ pub fn convert(held: &Held, args: &str, from: u32, to: u32) -> Result<Made, Fail
     if from >= to || to > held.frames {
         return Err(Fail::Range);
     }
+    fits(held, opts.form, to - from)?;
     let mut mono = read_wav(&held.wav, opts.channel).map_err(Fail::Wav)?;
     mono.samples = mono
         .samples
@@ -114,6 +128,36 @@ pub fn convert(held: &Held, args: &str, from: u32, to: u32) -> Result<Made, Fail
         head: built.head,
         file,
     })
+}
+
+/// `frames` of `held` under `form` refused before any work when they can't
+/// make a source `put` takes: a plain source's resampled length past its
+/// 1 MiB (the trim of silence can only shorten it), or a wavetable cut from
+/// more than a minute. Without it a long take is resampled whole first.
+fn fits(held: &Held, form: Form, frames: u32) -> Result<(), Fail> {
+    match form {
+        Form::Plain { rate, .. } => {
+            let out = (u64::from(frames) * u64::from(rate.hz())).div_ceil(u64::from(held.rate));
+            let sref = SourceRef {
+                crc: 0,
+                frames: u32::try_from(out).unwrap_or(u32::MAX),
+                rate: rate.hz(),
+            };
+            match source_file_min_len(sref) {
+                Some(bytes) if bytes <= PUT_MAX_BYTES => Ok(()),
+                bytes => Err(Fail::Import(ImportError::TooBig {
+                    bytes: bytes.map_or(u64::MAX, u64::from),
+                })),
+            }
+        }
+        Form::Transwave { .. } => {
+            if u64::from(frames) > u64::from(held.rate) * u64::from(MAX_WAVETABLE_SECONDS) {
+                Err(Fail::Long)
+            } else {
+                Ok(())
+            }
+        }
+    }
 }
 
 /// The file `write_source` writes for `built`, read back off a card in RAM.
@@ -142,15 +186,23 @@ fn written(built: &Built) -> Result<Vec<u8>, Fail> {
     Ok(out.0)
 }
 
-/// Where a source plays from in a project of NEW (`load_kind`'s rule):
-/// whole in the arena, else streamed (a plain source only), else not at all.
-pub fn fit(head: &SourceHead) -> &'static str {
-    let fits =
-        held_len(head.sref).is_some_and(|held| Cost::of(SOURCE_HEAD + held) <= free_beside_new());
-    match (fits, head.shape) {
-        (true, _) => "whole",
-        (false, Shape::Plain) => "streams",
-        (false, Shape::Transwave | Shape::ZoneSet) => "refused",
+/// Where a source plays from in a project of NEW, as SOURCE picking it into
+/// a neutral TAPE Sound would load it: the engine's own `load_kind`.
+/// `refused` carries why, as `<word>`.
+pub fn fit(head: &SourceHead) -> (&'static str, &'static str) {
+    match load_kind(head, free_beside_new(), &TapeEngineParams::default()) {
+        LoadKind::Whole => ("whole", "-"),
+        LoadKind::Streamed(_) => ("streams", "-"),
+        LoadKind::Refused(why) => (
+            "refused",
+            match why {
+                Refusal::NeedsRam(_) => "needs-ram",
+                Refusal::Transwave => "transwave",
+                Refusal::ZoneSet => "zoneset",
+                Refusal::TooShort => "too-short",
+                Refusal::Closed => "closed",
+            },
+        ),
     }
 }
 
@@ -179,7 +231,7 @@ pub fn made_report(made: &Made) -> String {
     let mut out = String::new();
     let _ = write!(
         out,
-        "stem {stem}\nbytes {}\ncrc {:08X}\nname {}\nshape {shape}\nrate {}\nframes {}\ncount {}\nroot {}\nperiod {}\ncost {cost}\nfree {}\nfit {}\nlimit {PUT_MAX_BYTES}\n",
+        "stem {stem}\nbytes {}\ncrc {:08X}\nname {}\nshape {shape}\nrate {}\nframes {}\ncount {}\nroot {}\nperiod {}\ncost {cost}\nfree {}\nfit {}\nwhy {}\nlimit {PUT_MAX_BYTES}\n",
         made.file.len(),
         crc.finish(),
         head.name.as_str(),
@@ -189,7 +241,8 @@ pub fn made_report(made: &Made) -> String {
         head.root,
         head.period_q16,
         free_beside_new().bytes(),
-        fit(head),
+        fit(head).0,
+        fit(head).1,
     );
     out
 }
@@ -204,6 +257,7 @@ pub fn message(fail: &Fail) -> String {
         Fail::Args(said) => said.clone(),
         Fail::Range => "the frames asked for aren't in the WAV".into(),
         Fail::NoWav => "no WAV held".into(),
+        Fail::Long => format!("a wavetable from {MAX_WAVETABLE_SECONDS} s at most"),
         Fail::Import(error) => error.to_string(),
         Fail::Write(error) => format!("the source didn't write: {error:?}"),
     }

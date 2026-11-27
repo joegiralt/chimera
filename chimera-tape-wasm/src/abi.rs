@@ -44,6 +44,8 @@ pub enum Status {
     BadText = -13,
     /// `write_source` refused it: never for what `build` made.
     Unwritten = -14,
+    /// A wavetable from more than a minute of the take.
+    TooLong = -15,
 }
 
 fn status_of(fail: &Fail) -> Status {
@@ -55,6 +57,7 @@ fn status_of(fail: &Fail) -> Status {
         Fail::Args(_) => Status::BadArgs,
         Fail::Range => Status::BadRange,
         Fail::NoWav => Status::NoWav,
+        Fail::Long => Status::TooLong,
         Fail::Import(ImportError::Silent) => Status::Silent,
         Fail::Import(ImportError::TooShort { .. }) => Status::TooShort,
         Fail::Import(ImportError::Resample) => Status::Resample,
