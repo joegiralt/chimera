@@ -11,6 +11,8 @@ use chimera_core::console::{
 };
 use chimera_core::ui::UiState;
 use chimera_hal::Ms;
+
+use chimera_desktop::store::DirStore;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
@@ -157,6 +159,9 @@ pub struct DeskUnit<'a> {
     pub hands: Option<&'a mut Hands>,
     /// `ed set`'s queue. `None`: it answers not in this build.
     pub ed: Option<&'a mut chimera_core::console::EdState>,
+    /// The sim's card, for `ls` and `put` (TAPE sources from the editor).
+    /// `None`: they answer not in this build.
+    pub files: Option<&'a mut DirStore>,
 }
 
 impl Unit for DeskUnit<'_> {
@@ -200,9 +205,9 @@ impl Unit for DeskUnit<'_> {
     fn hands(&mut self) -> Option<&mut Hands> {
         self.hands.as_deref_mut()
     }
-    type Files = chimera_core::console::NoCard;
+    type Files = DirStore;
     fn files(&mut self) -> Option<&mut Self::Files> {
-        None
+        self.files.as_deref_mut()
     }
 }
 
@@ -227,6 +232,30 @@ impl<'a> StreamOut<'a> {
 impl Out for StreamOut<'_> {
     fn now(&self) -> Ms {
         (self.now)()
+    }
+
+    fn fresh(&mut self) {
+        self.clock = AnswerClock::start((self.now)());
+    }
+
+    /// `put`'s data: the next byte the client sent, or `None` once
+    /// `wait_ms` pass without one (or it left).
+    fn recv(&mut self, wait_ms: u32) -> Option<u8> {
+        let start = (self.now)();
+        let mut byte = [0u8; 1];
+        loop {
+            match self.s.read(&mut byte) {
+                Ok(1) => return Some(byte[0]),
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                    if (self.now)().since(start) >= wait_ms {
+                        return None;
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                _ => return None,
+            }
+        }
     }
 
     fn put(&mut self, mut bytes: &[u8]) -> Result<(), Stalled> {
@@ -338,6 +367,7 @@ mod tests {
         let unit = &mut DeskUnit {
             hands: None,
             ed: None,
+            files: None,
             ui: &ui,
             frame: Frame {
                 fb: &fb,
@@ -355,6 +385,126 @@ mod tests {
         }
     }
 
+    /// `bytes` as base64, padded.
+    fn base64(bytes: &[u8]) -> String {
+        const ALPHABET: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for group in bytes.chunks(3) {
+            let word = group.iter().enumerate().fold(0u32, |word, (idx, &byte)| {
+                word | u32::from(byte) << (16 - 8 * idx)
+            });
+            for place in 0..4 {
+                out.push(if place <= group.len() {
+                    char::from(ALPHABET[(word >> (18 - 6 * place) & 63) as usize])
+                } else {
+                    '='
+                });
+            }
+        }
+        out
+    }
+
+    /// A TAPE source's file, as `write_source` frames one: 30 000 frames.
+    fn source_file() -> (String, Vec<u8>) {
+        use chimera_core::dsp::tape_engine::read::Shape;
+        use chimera_core::name::SoundName;
+        use chimera_core::storage::{
+            Card, SourceHead, SourceRef, WholeShape, source_crc, source_file, write_source,
+        };
+        use chimera_hal::store::{ReadSink, Store};
+        use core::ops::ControlFlow;
+        struct Bytes(Vec<u8>);
+        impl ReadSink for Bytes {
+            fn begin(&mut self, _: u32) -> ControlFlow<()> {
+                ControlFlow::Continue(())
+            }
+            fn chunk(&mut self, bytes: &[u8]) -> ControlFlow<()> {
+                self.0.extend_from_slice(bytes);
+                ControlFlow::Continue(())
+            }
+        }
+        let frames = 30_000u32;
+        let data: Vec<u8> = (0..3 * frames.div_ceil(2) as usize)
+            .map(|idx| (idx as u32).wrapping_mul(29) as u8)
+            .collect();
+        let head = SourceHead {
+            sref: SourceRef {
+                crc: source_crc(WholeShape::Plain, 1, &data),
+                frames,
+                rate: 24_000,
+            },
+            shape: Shape::Plain,
+            count: 1,
+            root: 6_900,
+            period_q16: 0,
+            name: SoundName::new("TAPE").unwrap(),
+        };
+        let mut card = chimera_hal::testkit::MemStore::new(1);
+        let mut out = Bytes(Vec::new());
+        let file = source_file(head.sref);
+        Card::new()
+            .run(&mut card, |store, ready| {
+                write_source(store, ready, &head, &data)?;
+                store.read(ready.volume(), file, &mut out)?;
+                Ok::<(), chimera_core::storage::SaveError>(())
+            })
+            .and_then(|outcome| outcome.result)
+            .unwrap();
+        (String::from_utf8_lossy(file.stem()).into_owned(), out.0)
+    }
+
+    /// A TAPE source onto the sim's card, as the editor sends one (ADR
+    /// 0106): READY, its chunk and `end <crc>`, ACK, then OK once read
+    /// back and sealed; the same source again answers OK PRESENT.
+    #[test]
+    fn put_lands_a_tape_source_on_the_sim_card() {
+        let root = crate::qa::tests::unique_root();
+        let mut store = DirStore::new(root.clone());
+        let (stem, file) = source_file();
+        let crc = {
+            let mut crc = chimera_core::storage::Crc32::new();
+            crc.update(&file);
+            crc.finish()
+        };
+        let request = format!("put /CHIMERA/TAPES/{stem}.SRC {} {crc:08X}\n", file.len());
+        let (ui, fb, pal) = fb_unit();
+        let mut con = SocketConsole::bind("127.0.0.1:0").unwrap();
+        for want in ["OK\n", "OK PRESENT\n"] {
+            let mut link = client(&con);
+            link.write_all(request.as_bytes()).unwrap();
+            let sent = file.clone();
+            let talk = std::thread::spawn(move || {
+                let first = read_line(&mut link);
+                if first != "READY\n" {
+                    return first;
+                }
+                let mut lines: String = sent.chunks(48).map(|line| base64(line) + "\n").collect();
+                let mut chunk_crc = chimera_core::storage::Crc32::new();
+                chunk_crc.update(&sent);
+                lines.push_str(&format!("end {:08x}\n", chunk_crc.finish()));
+                link.write_all(lines.as_bytes()).unwrap();
+                let ack = read_line(&mut link);
+                assert_eq!(ack, format!("ACK {}\n", sent.len()));
+                read_line(&mut link)
+            });
+            let unit = &mut DeskUnit {
+                hands: None,
+                ed: None,
+                files: Some(&mut store),
+                ui: &ui,
+                frame: Frame {
+                    fb: &fb,
+                    palette: pal,
+                },
+            };
+            assert!(serve_until_answered(&mut con, unit));
+            assert_eq!(talk.join().unwrap(), want);
+        }
+        let landed = std::fs::read(root.join("CHIMERA/TAPES").join(format!("{stem}.SRC"))).unwrap();
+        assert_eq!(landed, file);
+    }
+
     #[test]
     fn status_after_a_key_walk_names_the_place() {
         let mut desk = crate::qa::Desk::launch(crate::qa::tests::unique_root());
@@ -366,6 +516,7 @@ mod tests {
         let unit = &mut DeskUnit {
             hands: None,
             ed: None,
+            files: None,
             ui: &desk.ui,
             frame: Frame {
                 fb: &fb,
@@ -398,6 +549,7 @@ mod tests {
         let mut unit = DeskUnit {
             hands: None,
             ed: None,
+            files: None,
             ui: &ui,
             frame: Frame {
                 fb: &fb,
@@ -422,6 +574,7 @@ mod tests {
         let mut unit = DeskUnit {
             hands: None,
             ed: None,
+            files: None,
             ui: &ui,
             frame: Frame {
                 fb: &fb,
@@ -444,6 +597,7 @@ mod tests {
         let mut unit = DeskUnit {
             hands: None,
             ed: None,
+            files: None,
             ui: &ui,
             frame: Frame {
                 fb: &fb,
@@ -471,6 +625,7 @@ mod tests {
         let unit = &mut DeskUnit {
             hands: None,
             ed: None,
+            files: None,
             ui: &ui,
             frame: Frame {
                 fb: &fb,
@@ -501,6 +656,7 @@ mod tests {
         let mut unit = DeskUnit {
             hands: None,
             ed: None,
+            files: None,
             ui: &ui,
             frame: Frame {
                 fb: &fb,
@@ -588,6 +744,7 @@ mod tests {
         let mut unit = DeskUnit {
             hands: None,
             ed: None,
+            files: None,
             ui: &ui,
             frame: Frame {
                 fb: &fb,
@@ -611,6 +768,7 @@ mod tests {
         let unit = &mut DeskUnit {
             hands: None,
             ed: None,
+            files: None,
             ui: &ui,
             frame: Frame {
                 fb: &fb,
@@ -630,6 +788,7 @@ mod tests {
         let mut unit = DeskUnit {
             hands: None,
             ed: None,
+            files: None,
             ui: &ui,
             frame: Frame {
                 fb: &fb,
@@ -708,6 +867,7 @@ mod tests {
                 },
                 hands: Some(&mut by_console.hands),
                 ed: None,
+                files: None,
             };
             assert!(serve_until_answered(&mut con, unit));
             assert_eq!(read_line(&mut c), "OK\n", "{line}");

@@ -393,6 +393,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "chimera-tape-wasm"
+version = "0.4.0"
+dependencies = [
+ "chimera-core",
+ "chimera-hal",
+ "hound",
+ "rubato",
+ "rustfft",
+]
+
+[[package]]
 name = "chimera-theory"
 version = "0.4.0"
 dependencies = [

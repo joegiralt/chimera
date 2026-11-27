@@ -167,6 +167,7 @@ fn main() {
                 frame: display.frame(),
                 hands: Some(&mut hands),
                 ed: Some(&mut ed),
+                files: Some(&mut store),
             })
         });
         let now = Instant::now();

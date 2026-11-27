@@ -39,8 +39,9 @@ editor-sim:
 # The unit's protocol text (`ed describe` of every engine, MIXER, SETTINGS,
 # MAP and ORBIT; each engine's INIT panels; the engines; a Part refusal),
 # held current by chimera-core's fixture tests first (`BLESS=1` rewrites
-# them), and screen.wasm (`editor-screen`); KIT stamps the version and the
-# commit. `just editor-kit 0.4`
+# them), screen.wasm (`editor-screen`), tape.wasm (`editor-tape`) and its
+# reference set (`editor-tape-refs`); KIT stamps the version and the commit.
+# `just editor-kit 0.4`
 editor-kit version:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -50,18 +51,50 @@ editor-kit version:
     mkdir -p "$out/fixtures"
     cp chimera-core/tests/fixtures/editor/*.txt "$out/fixtures/"
     just editor-screen "$out/screen.wasm"
+    just editor-tape "$out/tape.wasm"
+    just editor-tape-refs "$out/tape"
     rev=$(git rev-parse --short=9 HEAD)
     if ! git diff --quiet HEAD; then rev="$rev-dirty"; fi
     printf 'chimera %s\nfirmware %s\n' "{{version}}" "$rev" > "$out/KIT"
     echo "editor kit: $out"
 
 # The editor's glyphs: chimera-screen (the firmware's Renderer) for wasm32
-# into `out`. Stripped, then wasm-opt'd by the one whose sha256 is the pinned
-# release binary's (`just editor-wasm-opt`'s, else one on PATH; any other is
-# not run, and without it nothing is built: every kit's wasm is the same
-# build); each size printed, and checked for build paths. Its own target dir (target-wasm): the
-# host's builds aren't touched.
-editor-screen out="target/editor-kit/screen.wasm":
+# into `out`, as `_editor-wasm` builds it.
+editor-screen out="target/editor-kit/screen.wasm": (_editor-wasm "chimera-screen" out)
+
+# The editor's TAPE import: chimera-tape-wasm (`chimera-import tape`'s own
+# converter) for wasm32 into `out`, as `_editor-wasm` builds it.
+editor-tape out="target/editor-kit/tape.wasm": (_editor-wasm "chimera-tape-wasm" out)
+
+# The TAPE import's reference set into `out`: tape-refs' WAVs and cases.txt,
+# and each case's .SRC as `chimera-import tape` writes it (`just tape`'s own
+# binary) from the case's frames alone, each on a card of its own under
+# target/tape-refs-cards. The editor's tape.check.js holds tape.wasm to them.
+editor-tape-refs out="target/editor-kit/tape":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="{{out}}"
+    cards=target/tape-refs-cards
+    rm -rf "$out" "$cards"
+    mkdir -p "$out" "$cards"
+    cargo run -q -p chimera-tape-wasm --bin tape-refs -- "$out"
+    cargo build -q -p chimera-desktop --bin chimera-import
+    while read -r case from to flags; do
+        mkdir -p "$cards/$case"
+        IFS="|" read -ra argv <<< "$flags"
+        file=$(CHIMERA_CARD="$cards/$case" target/debug/chimera-import tape "$out/cli/$case.wav" "${argv[@]}" | sed -n 's/^FILE *//p')
+        cp "$cards/$case$file" "$out/$case.SRC"
+        chmod u+w "$out/$case.SRC"
+    done < "$out/cases.txt"
+    rm -r "$out/cli"
+    echo "tape refs: $(wc -l < "$out/cases.txt") cases in $out"
+
+# A crate for wasm32 into `out`. Stripped, then wasm-opt'd by the one whose
+# sha256 is the pinned release binary's (`just editor-wasm-opt`'s, else one
+# on PATH; any other is not run, and without it nothing is built: every
+# kit's wasm is the same build); each size printed, and checked for build
+# paths. Its own target dir (target-wasm): the host's builds aren't touched.
+_editor-wasm crate out:
     #!/usr/bin/env bash
     set -euo pipefail
     export CARGO_TARGET_DIR=target-wasm
@@ -70,11 +103,12 @@ editor-screen out="target/editor-kit/screen.wasm":
     T=wasm32-unknown-unknown
     cargo_home="${CARGO_HOME:-$HOME/.cargo}"
     flags="['-Zlocation-detail=none','--remap-path-prefix=$HOME=/build/hm','--remap-path-prefix=$cargo_home=/build/cargo','--remap-path-prefix=$PWD=/build/chimera']"
-    cargo build -q -p chimera-screen --target $T --profile wasm --config "target.$T.rustflags=$flags"
+    cargo build -q -p {{crate}} --lib --target $T --profile wasm --config "target.$T.rustflags=$flags"
     out="{{out}}"
+    name="$(basename "$out")"
     mkdir -p "$(dirname "$out")"
-    cp target-wasm/wasm32-unknown-unknown/wasm/chimera_screen.wasm "$out"
-    size() { echo "screen.wasm $1: $(stat -c %s "$out") bytes, $(gzip -9c "$out" | wc -c) gzipped"; }
+    cp "target-wasm/wasm32-unknown-unknown/wasm/$(echo {{crate}} | tr - _).wasm" "$out"
+    size() { echo "$name $1: $(stat -c %s "$out") bytes, $(gzip -9c "$out" | wc -c) gzipped"; }
     size built
     bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
     "$bin/llvm-strip" "$out"
@@ -88,19 +122,19 @@ editor-screen out="target/editor-kit/screen.wasm":
                 opt="$c"
                 break
             fi
-            echo "screen.wasm: $c is not the pinned wasm-opt (sha256), not run"
+            echo "$name: $c is not the pinned wasm-opt (sha256), not run"
         fi
     done
     if [ -n "$opt" ]; then
         BINARYEN_CORES=10 "$opt" -Oz --all-features "$out" -o "$out"
         size wasm-opt
     else
-        echo "screen.wasm: no pinned wasm-opt: \`just editor-wasm-opt\` fetches it" >&2
+        echo "$name: no pinned wasm-opt: \`just editor-wasm-opt\` fetches it" >&2
         exit 1
     fi
     just check-bin-paths "$out"
 
-# binaryen's wasm-opt for editor-screen, pinned, into tools/binaryen/ (gitignored):
+# binaryen's wasm-opt for the editor's wasm, pinned, into tools/binaryen/ (gitignored):
 # the release's static binary alone, its tarball's sha256 and its own checked.
 editor-wasm-opt:
     #!/usr/bin/env bash
@@ -624,6 +658,8 @@ check-host $CHIMERA_STAMP_CLEAN="1":
     cargo test -p chimera-core -p chimera-engine --features master-tape
     # The editor's glyph renderer against the console's `ed` and the sim's frame.
     cargo test -p chimera-screen
+    # The editor's TAPE import: its steps make the CLI's files.
+    cargo test -p chimera-tape-wasm
     cargo test -p chimera-core -p chimera-engine --no-default-features
     cargo test -p chimera-core --features fault-inject --test console_fault_test --test console_answer_test
     # The whole page walks, normal and LARGE (~15 s): ignored by `test` for their time (#637).
@@ -810,6 +846,7 @@ clippy-main:
     cargo clippy -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit --all-targets -- -D warnings
     cargo clippy -p chimera-core -p chimera-engine --features master-tape --all-targets -- -D warnings
     cargo clippy -p chimera-screen --all-targets -- -D warnings
+    cargo clippy -p chimera-tape-wasm --all-targets -- -D warnings
     cargo clippy -p chimera-core -p chimera-engine --no-default-features --all-targets -- -D warnings
     cargo clippy -p chimera-desktop --no-default-features --all-targets -- -D warnings
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf -- -D warnings

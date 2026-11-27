@@ -5,7 +5,7 @@
 
 use chimera_hal::card_bus::{CardBus, CardFault};
 use chimera_hal::store::{
-    ByteSink, CHUNK, Dir, FileName, FileRuns, ReadSink, RunsError, Seal, Store, StoreError,
+    ByteSink, CHUNK, Dir, FileName, FileRuns, Files, ReadSink, RunsError, Seal, Store, StoreError,
     VolumeId, synthetic_runs,
 };
 use chimera_hal::units::Bytes;
@@ -163,6 +163,12 @@ impl ByteSink for FileSink<'_> {
     fn put(&mut self, bytes: &[u8]) -> Result<(), StoreError> {
         self.0.write_all(bytes).map_err(io_err)
     }
+}
+
+/// The console's `ls` and `put` on the sim's card. A directory has no SD
+/// card's write cap to bound: `put`'s own deadlines are the only ones.
+impl Files for DirStore {
+    fn cap(&mut self, _: Option<u32>) {}
 }
 
 impl Store for DirStore {

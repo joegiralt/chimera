@@ -16,6 +16,7 @@ members = [
     "chimera-utils",
     "chimera-circuits",
     "chimera-screen",
+    "chimera-tape-wasm",
 ]
 exclude = ["chimera-core/fuzz", "chimera-desktop/fuzz", "chimera-midi/fuzz"]
 default-members = [
