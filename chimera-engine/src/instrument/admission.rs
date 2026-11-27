@@ -533,6 +533,17 @@ impl Instrument {
         }
     }
 
+    /// What booking `voice` frees of the CPU: a live voice's cost, a free
+    /// or dying one's nothing (it no longer counts).
+    fn credit(&self, voice: VoiceIdx) -> Cost {
+        let slot = self.alloc.slot(voice);
+        if slot.dying() {
+            Cost::ZERO
+        } else {
+            slot.cost()
+        }
+    }
+
     /// The voice a streamed note-on books (`Allocator::pick_where`), and
     /// the card's room for it (`admit_on`, #764): on the picked voice's own
     /// ring (a free or dying one, the note's own, or any at the Part's cap)
@@ -577,9 +588,13 @@ impl Instrument {
             let moves = !replaces && !capped;
             // Behind a fade already running (a cut's, a shed's), the note
             // shares that ring's bill: no steal (#764, #706).
+            // The CPU judged the pick crediting its voice (a live victim's
+            // cost whole): another voice the note books must free as much,
+            // or the booking overruns by the victim never stolen (#1158).
+            let judged = self.credit(vi);
             let behind = VoiceIdx::STREAMING
                 .into_iter()
-                .filter(|_| moves)
+                .filter(|_| moves && judged == Cost::ZERO)
                 .find(|&d| {
                     self.alloc.slot(d).dying()
                         && self.admit_stream(new.bill, Some(d), at.part, fault) == Admit::Ok
@@ -592,6 +607,7 @@ impl Instrument {
             // until its fade ends, so refused, nothing stolen.
             if let Admit::Steal(w) = first
                 && moves
+                && self.credit(w) >= judged
             {
                 self.alloc.kill(w);
                 self.shed(w);
