@@ -3,11 +3,8 @@
 # one shrank and its line was not lowered, or if one is back under 2,000
 # and still listed (`FILE_SIZE_LOWER=1 just file-size` lowers and drops).
 # Never add a file: split it (CONTRIBUTING.md, Code rules).
-chimera-stm32/src/bench.rs 3840
-chimera-engine/src/dsp/tape_engine/mod.rs 3537
 chimera-desktop/tests/factory_sounds_test.rs 3511
 chimera-core/tests/screen/mod.rs 3507
-chimera-engine/src/instrument.rs 3225
 chimera-core/tests/tape_stream_test.rs 3027
 chimera-core/tests/cost_test.rs 2853
 chimera-engine/src/dsp/modal/mod.rs 2692
