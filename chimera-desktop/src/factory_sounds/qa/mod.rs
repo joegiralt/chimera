@@ -11,17 +11,19 @@
 
 pub mod baseline;
 pub mod demo;
+pub mod kit;
 pub mod measure;
 pub mod page;
 pub mod render;
 
+use chimera_core::dsp::drum::types::PadId;
 use chimera_core::hw::SampleBudget;
 use chimera_core::part::PartMode;
 use chimera_core::storage::FactoryId;
 use chimera_hal::SAMPLE_RATE;
 
 use super::about::{self, Fact};
-use super::phrase::{Plan, hit, phrase_plan, plan};
+use super::phrase::{Plan, groove_plan, hit, pad_plan, phrase_plan, plan};
 use super::source::{self, Badge, Phrase, Round, Script, Source, patch, to_sound, trimmed};
 use crate::listen;
 use baseline::Baseline;
@@ -39,11 +41,28 @@ const LEVEL_HOLD_S: f32 = 1.0;
 
 /// `a` played as the page plays it, at `budget`: its most voices at once.
 fn voices_at(src: &Source, a: Audition, budget: SampleBudget) -> Result<usize, String> {
-    let p = match a {
+    Ok(play_at(
+        &to_sound(src)?,
+        &src.kit,
+        src.demo,
+        &audition_plan(src, a)?,
+        budget,
+    )
+    .voices)
+}
+
+/// What `a` plays for `src`.
+pub(super) fn audition_plan(src: &Source, audition: Audition) -> Result<Plan, String> {
+    Ok(match audition {
         Audition::Phrase(ph) => phrase_plan(ph, src.home),
         Audition::Script(sc) => plan(sc, src.home),
-    };
-    Ok(play_at(&to_sound(src)?, src.demo, &p, budget).voices)
+        Audition::Groove => groove_plan(
+            src.groove
+                .as_ref()
+                .ok_or_else(|| format!("{}: no groove", src.at(src.id_line)))?,
+        ),
+        Audition::Pad(pad) => pad_plan(pad),
+    })
 }
 
 /// `src`'s render `a` sounds more voices at once at an unlimited budget
@@ -76,6 +95,10 @@ pub fn voice_cause(r: &mut Report, src: &Source) -> Result<(), String> {
 pub enum Audition {
     Phrase(Phrase),
     Script(Script),
+    /// A kit's groove (`groove`).
+    Groove,
+    /// A kit's pad alone.
+    Pad(PadId),
 }
 
 impl Audition {
@@ -84,6 +107,8 @@ impl Audition {
         match self {
             Audition::Phrase(p) => format!("phrase-{}", p.word()),
             Audition::Script(s) => s.word().into(),
+            Audition::Groove => "groove".into(),
+            Audition::Pad(pad) => format!("pad-{:02}", pad.number()),
         }
     }
 
@@ -92,6 +117,8 @@ impl Audition {
         match self {
             Audition::Phrase(p) => format!("{} PHRASE", p.word().to_uppercase()),
             Audition::Script(s) => s.word().to_uppercase(),
+            Audition::Groove => "GROOVE".into(),
+            Audition::Pad(pad) => format!("PAD {}", pad.number()),
         }
     }
 
@@ -100,7 +127,7 @@ impl Audition {
     pub fn bar(self) -> f32 {
         match self {
             Audition::Phrase(Phrase::Pad | Phrase::Sweep) => LIMIT_CHORD_DB,
-            Audition::Phrase(_) => LIMIT_SINGLE_DB,
+            Audition::Phrase(_) | Audition::Groove | Audition::Pad(_) => LIMIT_SINGLE_DB,
             Audition::Script(s) => limiter_bar(Some(s)),
         }
     }
@@ -122,6 +149,16 @@ pub enum Check {
     /// The phrase render holds no NaN or infinity (the count of samples
     /// that are not finite).
     Finite(Phrase),
+    /// A kit's groove: its sample peak after the limiter.
+    Peak,
+    /// A kit's groove: its RMS, reported beside its peak.
+    Rms,
+    /// A kit's groove holds no NaN or infinity.
+    GrooveFinite,
+    /// A kit's pad alone: its peak against the kit's loudest pad's.
+    Pad(PadId),
+    /// A kit's groove (`None`) or a pad alone: its offset once rung out.
+    Offset(Option<PadId>),
 }
 
 impl Check {
@@ -136,6 +173,12 @@ impl Check {
             Check::Tail => "tail".into(),
             Check::Tap => "tap".into(),
             Check::Finite(p) => format!("finite {} phrase", p.word()),
+            Check::Peak => "groove peak".into(),
+            Check::Rms => "groove RMS".into(),
+            Check::GrooveFinite => "finite groove".into(),
+            Check::Pad(pad) => format!("pad {} level", pad.number()),
+            Check::Offset(None) => "groove offset".into(),
+            Check::Offset(Some(pad)) => format!("pad {} offset", pad.number()),
         }
     }
 
@@ -144,10 +187,10 @@ impl Check {
             Check::Loudness => "LUFS",
             Check::Limiter(_) => "dB GR",
             Check::Clicks(_) => "x",
-            Check::Dc(_) => "dB rel",
+            Check::Dc(_) | Check::Pad(_) | Check::Offset(_) => "dB rel",
             Check::Aliasing(_) | Check::Tap => "dB",
-            Check::Tail => "dBFS",
-            Check::Finite(_) => "bad",
+            Check::Tail | Check::Peak | Check::Rms => "dBFS",
+            Check::Finite(_) | Check::GrooveFinite => "bad",
         }
     }
 }
@@ -268,6 +311,9 @@ fn held_lufs(t: &Take) -> f32 {
 
 /// Every gate on `src`, through the renders its gates and `plays` need.
 pub fn gates(src: &Source) -> Result<Report, String> {
+    if src.engine == chimera_core::params::EngineType::Drum {
+        return kit::gates(src);
+    }
     // Every gate plays dry; the page's renders carry the sends.
     let wet = to_sound(src)?;
     let crc = source::approval_crc(src)?;
@@ -286,7 +332,7 @@ pub fn gates(src: &Source) -> Result<Report, String> {
 
     // The level render: the home note at v100, held 1 s, then its tail.
     let level = held_note(src.home, 100, within + 2.0 * TAIL_WINDOW_S);
-    let t = play(&snd, src.demo, &level);
+    let t = play(&snd, &src.kit, src.demo, &level);
     let lufs = held_lufs(&t);
     gate(
         Check::Loudness,
@@ -305,7 +351,7 @@ pub fn gates(src: &Source) -> Result<Report, String> {
     let hard = held_note(src.home, 127, 0.05);
     gate(
         Check::Dc(127),
-        held_dc(&play(&snd, src.demo, &hard).stereo, &hard.hits),
+        held_dc(&play(&snd, &src.kit, src.demo, &hard).stereo, &hard.hits),
     );
     gate(
         Check::Tail,
@@ -316,7 +362,7 @@ pub fn gates(src: &Source) -> Result<Report, String> {
     // The phrase first, as heard (its sends on): for the ear, not a gate,
     // but it must be finite.
     if let Some(ph) = src.phrase {
-        let t = play(&wet, src.demo, &phrase_plan(ph, src.home));
+        let t = play(&wet, &src.kit, src.demo, &phrase_plan(ph, src.home));
         gate(Check::Finite(ph), finite(&t.stereo));
         let r = t.reduced_db;
         renders.push(heard(Audition::Phrase(ph), t, &with, Some(r)));
@@ -324,7 +370,7 @@ pub fn gates(src: &Source) -> Result<Report, String> {
     let mut dry_long = None;
     for &s in &src.plays {
         let p = plan(s, src.home);
-        let t = play(&snd, src.demo, &p);
+        let t = play(&snd, &src.kit, src.demo, &p);
         let mono = t.mono();
         gate(
             Check::Limiter(Some(s)),
@@ -337,7 +383,7 @@ pub fn gates(src: &Source) -> Result<Report, String> {
         let (t, limited_db) = if with.is_empty() {
             (t, None)
         } else {
-            let w = play(&wet, src.demo, &p);
+            let w = play(&wet, &src.kit, src.demo, &p);
             let r = w.reduced_db;
             (w, Some(r))
         };
@@ -349,7 +395,7 @@ pub fn gates(src: &Source) -> Result<Report, String> {
     let harmonic = src.harmonic;
     for n in ALIAS_NOTES {
         let x = if harmonic {
-            held_part(&play(&snd, src.demo, &plan(Script::Long, n)).mono())
+            held_part(&play(&snd, &src.kit, src.demo, &plan(Script::Long, n)).mono())
         } else {
             Vec::new()
         };
@@ -359,14 +405,14 @@ pub fn gates(src: &Source) -> Result<Report, String> {
     let (long, long_lufs) = match dry_long {
         Some(x) => x,
         None => {
-            let t = play(&snd, src.demo, &plan(Script::Long, src.home));
+            let t = play(&snd, &src.kit, src.demo, &plan(Script::Long, src.home));
             (t.mono(), listen::lufs(&t.stereo))
         }
     };
     if !src.taps.is_empty() {
         let mut bare = snd.clone();
         bare.params.taps = Default::default();
-        let without = play(&bare, src.demo, &plan(Script::Long, src.home)).mono();
+        let without = play(&bare, &src.kit, src.demo, &plan(Script::Long, src.home)).mono();
         let err = spectral_error(&erb_bands(&long), &erb_bands(&without));
         gate(Check::Tap, (err, tap(err)));
     }
@@ -387,7 +433,7 @@ pub fn gates(src: &Source) -> Result<Report, String> {
         about: about::of(src)?,
         baseline: None,
         free_lfos: about::free_lfos(&wet),
-        voices: voices_of(&snd, src.demo),
+        voices: voices_of(&snd, &src.kit, src.demo),
     })
 }
 
@@ -413,7 +459,11 @@ pub fn level_trim(src: &Source, lufs: f32) -> Result<f32, String> {
 /// levels pinned by ear keep theirs.
 pub fn levelled(text: &str, all: &[Source]) -> Result<String, String> {
     let mut trims = Vec::new();
-    for s in all.iter().filter(|s| s.level.is_none()) {
+    // A kit is levelled by its peaks (`kit`), never centred on a LUFS.
+    for s in all
+        .iter()
+        .filter(|s| s.level.is_none() && s.engine != chimera_core::params::EngineType::Drum)
+    {
         if s.badge(source::approval_crc(s)?) != Badge::New {
             continue;
         }
@@ -462,7 +512,7 @@ pub fn over_limit(src: &Source) -> Result<bool, String> {
     takes.extend(src.plays.iter().map(|&s| (Some(s), plan(s, src.home))));
     Ok(takes
         .iter()
-        .any(|(s, p)| limiter(play(&snd, src.demo, p).reduced_db, *s) == Verdict::Fail))
+        .any(|(s, p)| limiter(play(&snd, &src.kit, src.demo, p).reduced_db, *s) == Verdict::Fail))
 }
 
 /// The level render's LUFS (`fmt --level` centres it).
@@ -470,6 +520,7 @@ pub fn level_lufs(src: &Source) -> Result<f32, String> {
     let snd = dried(&to_sound(src)?);
     Ok(held_lufs(&play(
         &snd,
+        &src.kit,
         src.demo,
         &held_note(src.home, 100, 0.05),
     )))

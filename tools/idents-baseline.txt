@@ -636,11 +636,11 @@ chimera-desktop/src/factory_sounds/project.rs 59
 chimera-desktop/src/factory_sounds/qa/baseline.rs 11
 chimera-desktop/src/factory_sounds/qa/demo.rs 28
 chimera-desktop/src/factory_sounds/qa/measure.rs 39
-chimera-desktop/src/factory_sounds/qa/mod.rs 38
+chimera-desktop/src/factory_sounds/qa/mod.rs 37
 chimera-desktop/src/factory_sounds/qa/page.rs 52
 chimera-desktop/src/factory_sounds/qa/render.rs 15
 chimera-desktop/src/factory_sounds/run.rs 11
-chimera-desktop/src/factory_sounds/source.rs 96
+chimera-desktop/src/factory_sounds/source.rs 95
 chimera-desktop/src/factory_tapes.rs 97
 chimera-desktop/src/import/tape/convert.rs 34
 chimera-desktop/src/import/tape/mod.rs 39

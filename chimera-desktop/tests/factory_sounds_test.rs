@@ -1229,7 +1229,7 @@ fn facts_use_full_words() {
                 w.len() > 1 && w.starts_with('A') && w[1..].bytes().all(|b| b.is_ascii_digit());
             let number = w.parse::<f32>().is_ok();
             let vowel = after == "VOWEL" && VOWELS.contains(&w);
-            if number || alg || vowel || w == "2040" {
+            if number || alg || vowel || about::kit_word(after, w) || w == "2040" {
                 continue;
             }
             let short = about::WORDS.iter().chain(&about::VALUES).any(|x| x.0 == w);

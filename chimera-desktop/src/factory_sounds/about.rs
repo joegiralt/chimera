@@ -10,6 +10,8 @@ use chimera_core::addr::{BlockRead, BlockRef, Op, ParamAddr};
 use chimera_core::block::ValFmt;
 use chimera_core::dsp::algo::kinds::OpKind;
 use chimera_core::dsp::algo::params::{AlgoOpParams, AlgoParams};
+use chimera_core::dsp::drum::laws::spec;
+use chimera_core::dsp::drum::types::{ChokeGroup, Kit, PadId, PadMachine, Tonal};
 use chimera_core::dsp::lfo::LfoParams;
 use chimera_core::dsp::modal::{EXCITER_NAMES, ModalPage, ModalParams, page_cells};
 use chimera_core::dsp::modulator::LfoSlot;
@@ -485,7 +487,8 @@ pub fn about(snd: &Sound, demo: PartMode) -> Vec<Fact> {
         EngineType::Va => "VIRTUAL ANALOG",
         EngineType::Modal => "MODAL",
         EngineType::Algo => "FM ALGO",
-        _ => "TAPE",
+        EngineType::Drum => "DRUM",
+        EngineType::Tape => "TAPE",
     };
     let mut v: Vec<Fact> = vec![("ENGINE", vec![name.into()])];
     v.extend(engine(snd, &ctx));
@@ -496,5 +499,47 @@ pub fn about(snd: &Sound, demo: PartMode) -> Vec<Fact> {
 
 /// `about` the Sound `src` builds.
 pub fn of(src: &Source) -> Result<Vec<Fact>, String> {
-    Ok(about(&to_sound(src)?, src.demo))
+    let mut facts = about(&to_sound(src)?, src.demo);
+    if src.engine == EngineType::Drum {
+        facts.insert(1, ("KIT", kit(&src.kit)));
+    }
+    Ok(facts)
+}
+
+/// The words a kit's facts add (`kit`): full words, and a choke
+/// group's letter after CHOKE.
+pub fn kit_word(prev: &str, word: &str) -> bool {
+    const WORDS: [&str; 19] = [
+        "DRUM", "KIT", "PAD", "CHOKE", "TONAL", "TONE", "KICK", "SNARE", "TOM", "CLAP", "COWBELL",
+        "CYMBAL", "METAL", "HAT", "JINGLE", "BODY", "SHAKER", "PLAIN", "IMPULSE",
+    ];
+    WORDS.contains(&word) || (prev == "CHOKE" && matches!(word, "A" | "B" | "C" | "D"))
+}
+
+/// A kit's pads, a line each: machine, level, choke; then TONAL.
+fn kit(kit: &Kit) -> Vec<String> {
+    let mut lines: Vec<String> = PadId::ALL
+        .into_iter()
+        .map(|id| {
+            let pad = kit.pad(id);
+            let machine = match pad.machine() {
+                PadMachine::Machine(machine) => spec(machine).name,
+                PadMachine::None => "NONE",
+            };
+            let choke = match pad.choke() {
+                ChokeGroup::Off => String::new(),
+                group => format!(" · CHOKE {group:?}"),
+            };
+            format!(
+                "PAD {} {machine} · LEVEL {}{choke}",
+                id.number(),
+                pad.level().get()
+            )
+        })
+        .collect();
+    lines.push(match kit.tonal() {
+        Tonal::Off => "TONAL OFF".into(),
+        Tonal::Pad(id) => format!("TONAL PAD {}", id.number()),
+    });
+    lines
 }

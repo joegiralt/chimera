@@ -5,7 +5,11 @@
 //! `Instrument` (as `loudness_test` plays a scene: Part 1, P1, after the
 //! limiter), offline at 48 kHz, at the unit's voice budget.
 
+use std::sync::{LazyLock, Mutex};
+
 use chimera_core::dsp::SendLevel;
+use chimera_core::dsp::drum::types::Kit;
+use chimera_core::dsp::drum::view::KitWriter;
 use chimera_core::dsp::fx_bus::{FX_SENDS, FxBus, FxParams};
 use chimera_core::dsp::limiter::OUTPUT_GAIN;
 use chimera_core::dsp::rev::sync::Tempo;
@@ -64,6 +68,11 @@ thread_local! {
         std::cell::RefCell::new(ScopeWriter::new(Box::leak(Box::new(scope_buffer())).split().0));
 }
 
+/// The process's one kit writer (`KIT_VIEW` is the process's one): a
+/// play holds it while it renders, its kit published on Part 1 from boot.
+static KITS: LazyLock<Mutex<KitWriter>> =
+    LazyLock::new(|| Mutex::new(KitWriter::take().expect("the kit writer, once")));
+
 /// The shipping unit's budget (rev V; `Instrument` reserves the build's
 /// FX bus, with or without the master tape): every render plays the voices
 /// the unit can, stealing past them.
@@ -71,30 +80,51 @@ pub const UNIT_BUDGET: SampleBudget = SampleBudget::for_cpu(CPU_HZ_REV_V);
 /// The chip `UNIT_BUDGET` is, as the page and report name it.
 pub const UNIT_REV: &str = "rev V (480 MHz)";
 
-/// `plan` played by `snd` on Part 1 in `mode`, offline at 48 kHz through
-/// `Instrument`: what `loudness_test`'s scenes measure.
-pub(super) fn play(snd: &Sound, mode: PartMode, plan: &Plan) -> Take {
-    play_at(snd, mode, plan, UNIT_BUDGET)
+/// `plan` played by `snd` (on DRUM, its `kit`) on Part 1 in `mode`,
+/// offline at 48 kHz through `Instrument`: what `loudness_test`'s scenes
+/// measure.
+pub(super) fn play(snd: &Sound, kit: &Kit, mode: PartMode, plan: &Plan) -> Take {
+    play_at(snd, kit, mode, plan, UNIT_BUDGET)
 }
 
 /// `play` at `budget`.
-pub(super) fn play_at(snd: &Sound, mode: PartMode, plan: &Plan, budget: SampleBudget) -> Take {
+pub(super) fn play_at(
+    snd: &Sound,
+    kit: &Kit,
+    mode: PartMode,
+    plan: &Plan,
+    budget: SampleBudget,
+) -> Take {
     let mut perf = Performance::new();
     let e = perf.edit(PartId::ALL[0]);
     **e.sound = snd.clone();
     e.mix.set_mode(plan.mode.unwrap_or(mode));
     let channel = perf.part(PartId::ALL[0]).mix.channel;
-    play_on(&perf, channel, plan, budget)
+    play_on(&perf, kit, channel, plan, budget)
 }
 
 /// `plan` played on `channel` of `perf`, every Part and the FX bus as
-/// set: the Parts on that channel sound.
+/// set, Part 1's kit `kit` and the others DRUM INIT's: the Parts on that
+/// channel sound.
 pub(super) fn play_on(
     perf: &Performance,
+    kit: &Kit,
     channel: MidiChannel,
     plan: &Plan,
     budget: SampleBudget,
 ) -> Take {
+    let mut kits = KITS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    kits.reset();
+    for part in PartId::ALL {
+        kits.publish(
+            part,
+            if part == PartId::ALL[0] {
+                kit
+            } else {
+                &Kit::DEFAULT
+            },
+        );
+    }
     let shared = Box::new(AudioShared::from_performance(perf));
     let mut inst = Box::new(Instrument::new(SAMPLE_RATE, budget));
     let mut fx = Box::new(FxBus::new());
@@ -103,7 +133,7 @@ pub(super) fn play_on(
         note: MidiNote::new(note).expect("a MIDI note"),
         kind,
     };
-    SCOPE.with_borrow_mut(|scope| {
+    let take = SCOPE.with_borrow_mut(|scope| {
         metered(block(plan.secs), |b, dac| {
             for h in plan.hits.iter().filter(|h| block(h.off) == b) {
                 inst.handle_with(ev(h.note, NoteKind::Off), &shared, &GateView::empty());
@@ -115,7 +145,9 @@ pub(super) fn play_on(
             inst.render_with(&mut fx, dac, &shared, scope, &GateView::empty());
             inst.sounding()
         })
-    })
+    });
+    drop(kits);
+    take
 }
 
 /// `blocks` blocks, each rendered into the DAC by `render`, kept as P1
@@ -152,10 +184,10 @@ pub(super) fn metered(
 /// The most voices the unit sounds for `src` on its own Part: eight notes
 /// struck together and held 1 s (a note past the budget steals or waits).
 pub fn unit_voices(src: &Source) -> Result<usize, String> {
-    Ok(voices_of(&dried(&to_sound(src)?), src.demo))
+    Ok(voices_of(&dried(&to_sound(src)?), &src.kit, src.demo))
 }
 
-pub(super) fn voices_of(snd: &Sound, mode: PartMode) -> usize {
+pub(super) fn voices_of(snd: &Sound, kit: &Kit, mode: PartMode) -> usize {
     let held = Plan {
         hits: (0..MAX_VOICES as u8)
             .map(|i| hit(0.0, 1.0, 48 + 2 * i, 100))
@@ -163,25 +195,37 @@ pub(super) fn voices_of(snd: &Sound, mode: PartMode) -> usize {
         secs: 1.0,
         mode: Some(mode),
     };
-    play(snd, mode, &held).voices
+    play(snd, kit, mode, &held).voices
 }
 
 /// The most voices sounding at once while `src` plays `s`.
 pub fn most_voices(src: &Source, s: Script) -> Result<usize, String> {
-    Ok(play(&dried(&to_sound(src)?), src.demo, &plan(s, src.home)).voices)
+    Ok(play(
+        &dried(&to_sound(src)?),
+        &src.kit,
+        src.demo,
+        &plan(s, src.home),
+    )
+    .voices)
 }
 
 /// The listening render: the Source's Sound played under `s` at 48 kHz,
 /// mono `(L + R)/2`, its sends (if any) through the FX bus at NEW's
 /// settings (`Performance::new`).
 pub fn render(src: &Source, s: Script) -> Result<Vec<f32>, String> {
-    Ok(play(&to_sound(src)?, src.demo, &plan(s, src.home)).mono())
+    Ok(play(&to_sound(src)?, &src.kit, src.demo, &plan(s, src.home)).mono())
 }
 
 /// `render` with the Sound's sends at 0: what the gates measure, so levels
 /// compare with ADR 0109's whatever the effects add.
 pub fn dry(src: &Source, s: Script) -> Result<Vec<f32>, String> {
-    Ok(play(&dried(&to_sound(src)?), src.demo, &plan(s, src.home)).mono())
+    Ok(play(
+        &dried(&to_sound(src)?),
+        &src.kit,
+        src.demo,
+        &plan(s, src.home),
+    )
+    .mono())
 }
 
 /// `snd` with its sends (ADR 0123) at 0.

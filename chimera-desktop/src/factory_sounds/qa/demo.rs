@@ -7,6 +7,7 @@
 
 use chimera_core::block::DiskCode;
 use chimera_core::dsp::SendLevel;
+use chimera_core::dsp::drum::types::Kit;
 use chimera_core::dsp::fx_bus::FX_SENDS;
 use chimera_core::project::{PartId, Performance};
 use chimera_hal::BLOCK_SIZE;
@@ -227,7 +228,11 @@ pub fn demo_gates(d: &Demo, sounds: &[Source], stims: &Stims) -> Result<DemoRepo
                     let mut p = plan(script, home);
                     p.secs += DEMO_TAIL_S;
                     let ch = perf.part(part).mix.channel;
-                    (play_on(&perf, ch, &p, UNIT_BUDGET), note_ons(&p), ex)
+                    (
+                        play_on(&perf, &Kit::DEFAULT, ch, &p, UNIT_BUDGET),
+                        note_ons(&p),
+                        ex,
+                    )
                 }
                 DemoTake::Hats | DemoTake::Snare => {
                     let x = sounding(if take == DemoTake::Hats {

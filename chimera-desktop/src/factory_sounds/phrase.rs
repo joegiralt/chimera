@@ -5,12 +5,13 @@
 //! phrases, as timed notes (`Plan`), and the swell a `sweep` Sound must
 //! hold. Pure: no rendering, so the build checks a sweep without the QA.
 
+use chimera_core::dsp::drum::types::PadId;
 use chimera_core::dsp::modulator::law::{B_TIME, speed_ranges};
 use chimera_core::dsp::modulator::{EnvSlot, EnvType};
 use chimera_core::modulation::{FixedCol, ModSource};
 use chimera_core::part::PartMode;
 
-use super::source::{Phrase, Script, Source, patch};
+use super::source::{Groove, Phrase, Script, Source, patch};
 
 /// After the last note-off, each script's tail (but `long`'s 2 s).
 const TAIL_S: f32 = 1.5;
@@ -573,6 +574,38 @@ pub fn phrase_plan(p: Phrase, home: u8) -> Plan {
     Plan {
         hits,
         secs: end + PHRASE_TAIL_S,
+        mode: None,
+    }
+}
+
+/// After a kit's last hit: its longest decay rings out.
+const KIT_TAIL_S: f32 = 2.0;
+
+/// A kit's groove twice through, each hit struck on its pad's own key
+/// (notes 0-11 strike the kit whatever its TONAL) and held a step.
+pub fn groove_plan(groove: &Groove) -> Plan {
+    let (step, len) = (groove.step_s(), groove.steps());
+    let hits = (0..2 * len)
+        .flat_map(|at| {
+            groove.rows.iter().filter_map(move |(pad, steps)| {
+                let vel = steps[at % len];
+                let on = at as f32 * step;
+                (vel > 0).then(|| hit(on, on + step, pad.index() as u8, vel))
+            })
+        })
+        .collect();
+    Plan {
+        hits,
+        secs: 2.0 * len as f32 * step + KIT_TAIL_S,
+        mode: None,
+    }
+}
+
+/// Pad `pad` alone, struck once at velocity 100 and held a sixteenth.
+pub fn pad_plan(pad: PadId) -> Plan {
+    Plan {
+        hits: vec![hit(0.0, SIXTEENTH_S, pad.index() as u8, 100)],
+        secs: SIXTEENTH_S + KIT_TAIL_S,
         mode: None,
     }
 }

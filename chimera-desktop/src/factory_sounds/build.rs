@@ -18,9 +18,16 @@ use chimera_core::preset::Sound;
 
 use super::source::{self, Edit, Source};
 
-/// The Sound Sources, in curated order (spec § 2: VA, FM, MODAL).
+/// The Sound Sources, in curated order (spec § 2: VA, FM, MODAL; then
+/// the DRUM kits).
 /// `projects.toml` holds the demo projects.
-pub const SOUND_FILES: [&str; 4] = ["va.toml", "fm.toml", "modal.toml", "ports.toml"];
+pub const SOUND_FILES: [&str; 5] = [
+    "va.toml",
+    "fm.toml",
+    "modal.toml",
+    "drum.toml",
+    "ports.toml",
+];
 
 /// One built file, as the release lists it.
 #[derive(Clone, Debug, PartialEq)]

@@ -37,6 +37,8 @@ pub use kit_library::{
     FileKit, KitCrc, KitDoor, KitFound, KitMark, KitPut, KitScan, KitSeen, KitState, ReadKit,
 };
 pub use kits::{FollowHold, Kits, PadLights};
+#[cfg(not(target_os = "none"))]
+pub use library::encode_factory_sound;
 pub use library::{
     AdoptError, Adopted, LibEntry, LibFile, LibNote, LibPage, LibRead, LibSeen, LibraryPart,
     PageAt, PartCheck, PartSave, ReadPart, SavedPart, Shelf, SourceNeed, Staged, list_library,

@@ -147,6 +147,21 @@ impl<'a> PartSave<'a> {
     }
 }
 
+/// A factory Sound's records (`factory-sounds`, ADR 0134): its Sound
+/// with its note, then a DRUM Sound's kit as a Part's save writes it
+/// (ADR 0305), so the FACTORY tab loads it as any library file. Host
+/// only: the firmware never writes a factory file.
+#[cfg(not(target_os = "none"))]
+pub fn encode_factory_sound(
+    save: PartSave<'_>,
+    stamp: &BuildStamp,
+    note: &Note,
+    writer: &mut RecordWriter<'_>,
+) -> Result<KitPut, StoreError> {
+    crate::storage::encode_library_sound(save.sound(), stamp, Some(note), writer)?;
+    save.put_kit(writer)
+}
+
 impl Project {
     /// What Part `id`'s library save writes: by its engine, nothing else.
     #[optimize(size)]
