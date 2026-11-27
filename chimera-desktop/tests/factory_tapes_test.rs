@@ -426,8 +426,9 @@ fn factory_sounds_save_as_loaded() {
         // record differs; the old layout still hashes to 0xEF0F_4F49.
         // ADR 0278: TINZ's sends re-voiced for the send taper.
         // ADR 0327: 18 sources re-rendered (their CRCs in each head), PLUCK
-        // HIT, PLUCK LOW and HARP HIT re-trimmed.
-        assert_eq!(all.finish(), 0xE49A_B3B1, "{} Sounds", r.sounds.len());
+        // HIT, PLUCK LOW and HARP HIT re-trimmed. ADR 0345: 10 sources'
+        // CRCs moved with the scalar resampler; 12 Sounds re-pointed.
+        assert_eq!(all.finish(), 0x740E_8FF7, "{} Sounds", r.sounds.len());
     } else {
         let absent = r.sources.iter().zip(built).filter(|(_, b)| b.is_none());
         let names: Vec<_> = absent.map(|(x, _)| x.name.as_str()).collect();

@@ -280,6 +280,10 @@ morph = "sweep"
 # samples as raw f32 LE, read back instead of rendered again: the engine's
 # sine table changed under it, and TINZ plays this source bit for bit.
 frozen = "frozen/WAVE-MORPH.f32"
+# Kept (ADR 0345): its 12-bit samples as the AVX resampler built them, so
+# its CRC stays FD87A9B7 and TINZ the owner's file; the scalar resampler
+# would move 2 of its 19 456 samples 1 LSB.
+kept = "frozen/WAVE-MORPH.12"
 # C3: 48 000 / 130.8128 Hz.
 transwave = "366.94"
 

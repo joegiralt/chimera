@@ -3,7 +3,9 @@
 
 //! WAV to 12-bit samples (TAPE spec § 6 steps 1–4 and 6): read, clean, pitch,
 //! resample, quantise. Pure functions over `f32` buffers; the packing is
-//! `chimera-core`'s `pack12`, so host and unit share the bytes.
+//! `chimera-core`'s `pack12`, so host and unit share the bytes. Every
+//! transcendental is libm's and the resampler scalar (ADR 0345): the same
+//! bits on every host and in the browser's wasm32.
 
 use chimera_core::dsp::clampf;
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
@@ -188,7 +190,7 @@ fn smpl(c: &[u8], frames: usize) -> Option<Smpl> {
 /// The 5 Hz high-pass: one pole, τ = 1/(2π · 5) ≈ 31.8 ms, primed on the first
 /// sample so an offset is no step.
 pub fn high_pass(x: &mut [f32], rate: u32) {
-    let r = (-std::f32::consts::TAU * 5.0 / rate as f32).exp();
+    let r = libm::expf(-std::f32::consts::TAU * 5.0 / rate as f32);
     let (mut x1, mut y1) = (x.first().copied().unwrap_or(0.0), 0.0f32);
     for s in x.iter_mut() {
         let y = *s - x1 + r * y1;
@@ -204,7 +206,7 @@ pub fn clean(m: &mut Mono) -> Range<usize> {
     high_pass(&mut m.samples, m.rate);
     let x = &mut m.samples;
     let peak = x.iter().fold(0f32, |a, s| a.max(s.abs()));
-    let floor = peak * 10f32.powf(-60.0 / 20.0);
+    let floor = peak * libm::powf(10.0, -60.0 / 20.0);
     // Under 1e-9 (−180 dBFS) is silence: a subnormal peak overflows the gain.
     let Some(first) = x
         .iter()
@@ -217,7 +219,7 @@ pub fn clean(m: &mut Mono) -> Range<usize> {
     let last = x.iter().rposition(|s| s.abs() > floor).unwrap_or(first);
     x.truncate(last + 1);
     x.drain(..first);
-    let gain = 10f32.powf(-0.5 / 20.0) / peak;
+    let gain = libm::powf(10.0, -0.5 / 20.0) / peak;
     x.iter_mut().for_each(|s| *s *= gain);
     first..last + 1
 }
@@ -362,7 +364,7 @@ pub fn yin(x: &[f32], rate: u32) -> Pitch {
     if period < f64::from(rate) / TOP_HZ {
         return Pitch::Unpitched;
     }
-    let cents = 6_900.0 + 1_200.0 * (f64::from(rate) / period / 440.0).log2();
+    let cents = 6_900.0 + 1_200.0 * libm::log2(f64::from(rate) / period / 440.0);
     Pitch::Pitched {
         period: period as f32,
         root_cents: clampf(cents.round() as f32, 0.0, 12_700.0) as u16,
@@ -378,7 +380,7 @@ fn lanczos(d: &[f64], x: f64) -> f64 {
         if x == 0.0 {
             1.0
         } else {
-            (PI * x).sin() / (PI * x)
+            libm::sin(PI * x) / (PI * x)
         }
     };
     let i0 = x.floor() as i64;

@@ -310,6 +310,7 @@ dependencies = [
  "embedded-graphics",
  "embedded-graphics-core",
  "hound",
+ "libm",
  "midir",
  "minifb",
  "proptest",
@@ -399,6 +400,7 @@ dependencies = [
  "chimera-core",
  "chimera-hal",
  "hound",
+ "libm",
  "rubato",
  "rustfft",
 ]
@@ -1848,11 +1850,10 @@ checksum = "dc897dd8d9e8bd1ed8cdad82b5966c3e0ecae09fb1907d58efaa013543185d0a"
 [[package]]
 name = "rubato"
 version = "5.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc1e951b9f5432ec1422f4dcfa5733fc501265902612edf5ef8bd8ecdd960930"
 dependencies = [
  "audioadapter",
  "audioadapter-buffers",
+ "libm",
  "num-integer",
  "num-traits",
  "visibility",
@@ -2650,9 +2651,8 @@ checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
 [[package]]
 name = "windowfunctions"
 version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90628d739333b7c5d2ee0b70210b97b8cddc38440c682c96fd9e2c24c2db5f3a"
 dependencies = [
+ "libm",
  "num-traits",
 ]
 

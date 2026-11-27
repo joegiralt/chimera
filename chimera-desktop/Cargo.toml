@@ -16,6 +16,8 @@ embedded-graphics-core = "0.4"
 # and the transwave mips' FFT.
 hound = "3.5"
 rubato = { version = "5.0", default-features = false }
+# libm's transcendentals, the same bits on every host and wasm32 (ADR 0345).
+libm = "0.2.16"
 rustfft = "6"
 sha2 = "0.10"
 

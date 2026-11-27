@@ -93,6 +93,10 @@ EXTRA_LICENCE = {
 }
 
 
+# Third-party crates kept under their own notices (ADR 0345): never ours.
+VENDORED = "vendor/"
+
+
 def spdx(path):
     extra = EXTRA_LICENCE.get(path)
     return f"{LICENCE} AND {extra}" if extra else LICENCE
@@ -147,7 +151,11 @@ def published(root=ROOT):
         paths = [p for p in out.decode().split("\0") if p]
     else:
         paths = [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()]
-    return sorted(p for p in paths if style(p) and not oss.private(p) and (root / p).is_file())
+    return sorted(
+        p
+        for p in paths
+        if style(p) and not oss.private(p) and not p.startswith(VENDORED) and (root / p).is_file()
+    )
 
 
 def missing(root=ROOT):

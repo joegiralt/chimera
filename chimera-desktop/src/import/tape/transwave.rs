@@ -11,7 +11,8 @@
 
 use chimera_core::dsp::clampf;
 use chimera_core::dsp::tape_engine::wave::{MIN_LOG2, harmonics, nominal_top, stored_log2};
-use rustfft::FftPlanner;
+// Scalar (ADR 0345): AVX and Neon FFTs round in their own order.
+use rustfft::FftPlannerScalar;
 use rustfft::num_complex::Complex;
 
 use super::convert::resample_ratio;
@@ -69,7 +70,7 @@ fn spectrum(cycle: &[f32], prev: Option<&[Complex<f64>]>) -> Vec<Complex<f64>> {
     if l < 3 {
         return vec![Complex::new(0.0, 0.0)];
     }
-    let mut planner = FftPlanner::<f64>::new();
+    let mut planner = FftPlannerScalar::<f64>::new();
     let mut x: Vec<Complex<f64>> = cycle.iter().map(|&v| Complex::new(v as f64, 0.0)).collect();
     planner.plan_fft_forward(l).process(&mut x);
     let mut x: Vec<Complex<f64>> = x[..=(l - 1) / 2].iter().map(|c| c / l as f64).collect();
@@ -101,7 +102,7 @@ fn spectrum(cycle: &[f32], prev: Option<&[Complex<f64>]>) -> Vec<Complex<f64>> {
 /// Levels from a turned spectrum: nominal `top / 2` down to 16, each at
 /// its stored length, keeping `wave::harmonics` (those the cycle has).
 fn levels_of(x: &[Complex<f64>], top: u32) -> Vec<f32> {
-    let mut planner = FftPlanner::<f64>::new();
+    let mut planner = FftPlannerScalar::<f64>::new();
     let mut out = Vec::new();
     let mut nl = nominal_top(top).trailing_zeros();
     while nl >= MIN_LOG2 {
@@ -152,7 +153,7 @@ pub fn round12(x: &[f32]) -> Option<Vec<i16>> {
     if peak <= 0.0 {
         return None;
     }
-    let gain = 10f32.powf(-0.5 / 20.0) / peak;
+    let gain = libm::powf(10.0, -0.5 / 20.0) / peak;
     Some(
         x.iter()
             .map(|s| clampf((s * gain * 2048.0).round(), -2048.0, 2047.0) as i16)

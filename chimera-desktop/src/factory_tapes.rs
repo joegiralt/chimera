@@ -24,7 +24,8 @@ use chimera_core::name::SoundName;
 use chimera_core::params::EngineType;
 use chimera_core::preset::Sound;
 use chimera_core::storage::{
-    Card, FileKind, Generation, Header, SourceHead, encode_sound, write_file, write_source,
+    Card, FileKind, Generation, Header, SourceHead, WholeShape, encode_sound, source_crc,
+    write_file, write_source,
 };
 use chimera_core::ui::mod_grid::dest_label;
 use chimera_hal::SAMPLE_RATE;
@@ -73,10 +74,13 @@ pub enum Origin {
     /// A render taken once and kept (`frozen`, a path under
     /// `tools/factory-tapes/`): its 48 kHz samples as raw f32 LE, read back
     /// bit for bit instead of rendered, so an engine change never moves its
-    /// pin or the Sounds on it (#352). `from` is the render it was.
+    /// pin or the Sounds on it (#352). `from` is the render it was;
+    /// `kept`, its packed 12-bit samples as they were built, held in place
+    /// of the build's (ADR 0345: the resampler changed under it).
     Frozen {
         file: String,
         from: Render,
+        kept: Option<String>,
     },
     /// The tool's own synthesis, seeded: no recording in it.
     Synth {
@@ -228,6 +232,7 @@ fn source_recipe(name: SoundName, t: &Table) -> Result<SourceRecipe, String> {
                 Some(file) => Origin::Frozen {
                     file: file.into(),
                     from: r,
+                    kept: get(t, "kept").map(Into::into),
                 },
                 None => Origin::Render(r),
             }
@@ -369,7 +374,7 @@ pub fn audio(r: &SourceRecipe, dir: &Path) -> Result<Option<Mono>, String> {
         smpl: None,
     };
     Ok(Some(match &r.origin {
-        Origin::Frozen { file, from } => {
+        Origin::Frozen { file, from, .. } => {
             let path = format!("{ROOT}/tools/factory-tapes/{file}");
             let bytes = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
             let (samples, rest) = bytes.as_chunks::<4>();
@@ -576,9 +581,37 @@ fn kit_hit(i: usize, t: f32, rng: &mut Rng) -> f32 {
     }
 }
 
-/// `r` built from `m`, as `just tape` builds one.
+/// `r` built from `m`, as `just tape` builds one; a `kept` source's
+/// samples are its file's, the head (and so the CRC) over them.
 pub fn source(r: &SourceRecipe, m: Mono) -> Result<Built, String> {
-    build(m, r.form, r.name).map_err(|e| format!("{}: {e}", r.name.as_str()))
+    let built = build(m, r.form, r.name).map_err(|e| format!("{}: {e}", r.name.as_str()))?;
+    let Origin::Frozen {
+        kept: Some(file), ..
+    } = &r.origin
+    else {
+        return Ok(built);
+    };
+    let path = format!("{ROOT}/tools/factory-tapes/{file}");
+    let packed = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
+    if packed.len() != built.packed.len() {
+        return Err(format!(
+            "{path}: {} B, not its build's {}",
+            packed.len(),
+            built.packed.len()
+        ));
+    }
+    let shape = match built.head.shape {
+        Shape::Plain => WholeShape::Plain,
+        Shape::Transwave => WholeShape::Transwave,
+        Shape::ZoneSet => return Err(format!("{path}: a zone set is never built")),
+    };
+    let mut head = built.head;
+    head.sref.crc = source_crc(shape, head.count, &packed);
+    Ok(Built {
+        head,
+        packed,
+        ..built
+    })
 }
 
 /// The bytes the arena holds for a built source: its descriptor, then its

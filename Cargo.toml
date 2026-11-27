@@ -18,7 +18,7 @@ members = [
     "chimera-screen",
     "chimera-tape-wasm",
 ]
-exclude = ["chimera-core/fuzz", "chimera-desktop/fuzz", "chimera-midi/fuzz"]
+exclude = ["chimera-core/fuzz", "chimera-desktop/fuzz", "chimera-midi/fuzz", "vendor"]
 default-members = [
     "chimera-core",
     "chimera-engine",
@@ -30,6 +30,12 @@ default-members = [
     "chimera-fat",
     "chimera-theory",
 ]
+
+# rubato's resampler with its scalar dot product and libm's sin and cos on
+# every target (ADR 0345): the TAPE importer's bits never depend on the host.
+[patch.crates-io]
+rubato = { path = "vendor/rubato" }
+windowfunctions = { path = "vendor/windowfunctions" }
 
 [workspace.package]
 version = "0.4.0"

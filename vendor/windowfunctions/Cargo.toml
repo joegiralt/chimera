@@ -1,0 +1,23 @@
+# windowfunctions 0.1.1 from crates.io (MIT, Henrik Enquist), patched for
+# Chimera (ADR 0345): the cosine windows take libm's cos, in f64, on every
+# target (`src/lib.rs`, `cos`), so rubato's sinc table is the same bits on
+# every host and wasm32.
+
+[package]
+edition = "2021"
+rust-version = "1.60"
+name = "windowfunctions"
+version = "0.1.1"
+authors = ["HEnquist"]
+description = "Common window functions for apodization"
+readme = "README.md"
+license = "MIT"
+repository = "https://github.com/HEnquist/windowfunctions-rs"
+
+[lib]
+name = "windowfunctions"
+path = "src/lib.rs"
+
+[dependencies]
+libm = "0.2.16"
+num-traits = "0.2"

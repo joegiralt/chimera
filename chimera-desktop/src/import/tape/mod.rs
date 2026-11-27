@@ -687,7 +687,11 @@ fn suggest(lp: (u32, u32), kept: Range<usize>, out: usize, s: SourceRef) -> Opti
     let (ls, ll, w) = (from * scale, (to - from) * scale, f64::from(s.frames));
     let min = f64::from(MIN_LOOP_S) * f64::from(s.rate);
     let size = if w > min {
-        clampf(((ll.max(min) / min).ln() / (w / min).ln()) as f32, 0.0, 1.0)
+        clampf(
+            (libm::log(ll.max(min) / min) / libm::log(w / min)) as f32,
+            0.0,
+            1.0,
+        )
     } else {
         1.0
     };

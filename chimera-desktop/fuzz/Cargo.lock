@@ -199,6 +199,7 @@ dependencies = [
  "embedded-graphics",
  "embedded-graphics-core",
  "hound",
+ "libm",
  "minifb",
  "rubato",
  "rustfft",
