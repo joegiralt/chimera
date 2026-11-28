@@ -54,6 +54,8 @@ static HEADER: [u8; 32] = BLOB_HEADER;
 /// the handoff writes 1-4, the flasher these, then the run's own steps.
 const STEP_ENTERED: u32 = 0x10;
 const STEP_PLANNED: u32 = 0x11;
+/// The mark written: the last breadcrumb before a reset.
+const STEP_MARKED: u32 = 0x2F;
 
 /// Set once `Writing` is marked: a fault then can't go back.
 static WRITING: AtomicBool = AtomicBool::new(false);
@@ -80,7 +82,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
             word = word.add(1);
         }
     }
-    regs::write(rtc::BKP17R, STEP_ENTERED);
+    backup_write(rtc::BKP17R, STEP_ENTERED);
     regs::caches_and_mpu_off();
     regs::cycle_counter_on();
     // SAFETY: the plan the handoff wrote at its fixed address, read as
@@ -90,7 +92,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
         backup_mark(Bank1Mark::Aborted(AbortWhy::Plan), 0);
         reset();
     };
-    regs::write(rtc::BKP17R, STEP_PLANNED);
+    backup_write(rtc::BKP17R, STEP_PLANNED);
     // SAFETY: the one write, before anything reads it.
     unsafe { BAR = plan.bar };
     let mut clock = Dwt;
@@ -162,8 +164,23 @@ fn reset() -> ! {
 }
 
 fn backup_mark(mark: Bank1Mark, crc: u32) {
-    regs::write(rtc::BKP16R, crc);
-    regs::write(rtc::BKP15R, mark.word());
+    backup_write(rtc::BKP16R, crc);
+    backup_write(rtc::BKP15R, mark.word());
+    backup_write(rtc::BKP17R, STEP_MARKED);
+}
+
+/// Polls of a backup register's read-back: its write crosses into the RTC's
+/// domain, and a reset right after one loses it (seen on the unit).
+const BACKUP_POLLS: u32 = 100_000;
+
+/// A backup register written and read back until it holds, so the reset
+/// after it can't lose it.
+fn backup_write(reg: Reg, value: u32) {
+    regs::write(reg, value);
+    let _ = (0..BACKUP_POLLS).any(|_| {
+        Dwt.kick();
+        regs::read(reg) == value
+    });
 }
 
 /// The DWT cycle counter, and IWDG1's KR.
@@ -183,7 +200,7 @@ struct Backup;
 
 impl Marks for Backup {
     fn step(&mut self, step: u8) {
-        regs::write(rtc::BKP17R, 0x20 | u32::from(step));
+        backup_write(rtc::BKP17R, 0x20 | u32::from(step));
     }
 
     fn set(&mut self, mark: Bank1Mark, crc: u32) {

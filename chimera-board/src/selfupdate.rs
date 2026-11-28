@@ -254,9 +254,9 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
     // and every register written is a fixed one of RM0433's map, written
     // to stop what it drives. Nothing returns to the firmware.
     unsafe {
-        write_volatile(backup(STEP), 1);
+        backup_write(STEP, 1);
         quiesce();
-        write_volatile(backup(STEP), 2);
+        backup_write(STEP, 2);
         let core = cortex_m::Peripherals::steal();
         // The caches and the MPU are the flasher's to turn off: ITCM is
         // neither cached nor behind the MPU's regions.
@@ -266,22 +266,22 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
         }
         let copied = core::slice::from_raw_parts(ITCM_BLOB as *const u8, FLASHER.len());
         if !blob_ok(copied) {
-            write_volatile(backup(MARK_CRC), 0);
-            write_volatile(
-                backup(MARK),
+            backup_write(MARK_CRC, 0);
+            backup_write(
+                MARK,
                 chimera_image::bank1::Bank1Mark::Aborted(chimera_image::bank1::AbortWhy::Blob).word(),
             );
             soft_reset();
         }
-        write_volatile(backup(STEP), 3);
+        backup_write(STEP, 3);
         let place = ITCM_PLAN as *mut u8;
         for (index, &byte) in plan.iter().enumerate() {
             write_volatile(place.add(index), byte);
         }
-        write_volatile(backup(INTENT), SOFT_INTENT);
+        backup_write(INTENT, SOFT_INTENT);
         cortex_m::asm::dsb();
         cortex_m::asm::isb();
-        write_volatile(backup(STEP), 4);
+        backup_write(STEP, 4);
         core.SCB.vtor.write(ITCM_BLOB);
         let entry = read_volatile((ITCM_BLOB + 4) as *const u32);
         cortex_m::asm::bootstrap(ITCM_STACK_TOP as *const u32, entry as *const u32)
@@ -349,13 +349,24 @@ fn status(out: &mut dyn Write) -> fmt::Result {
 
 /// RTC_BKP17R's breadcrumb: where the handoff got to, for the gate.
 fn step(at: u32) {
-    // SAFETY: BKP17R, the self-update's own backup register.
-    unsafe { write_volatile(backup(STEP), at) };
+    backup_write(STEP, at);
+}
+
+/// Read-backs of a backup register before giving up: its write crosses
+/// into the RTC's domain, and a reset right after one loses it.
+const BACKUP_POLLS: u32 = 100_000;
+
+/// Backup register `index` written and read back until it holds.
+fn backup_write(index: usize, value: u32) {
+    // SAFETY: one of this module's backup registers (`backup`).
+    unsafe {
+        write_volatile(backup(index), value);
+        let _ = (0..BACKUP_POLLS).any(|_| read_volatile(backup(index)) == value);
+    }
 }
 
 /// A reset with the soft intent set: the old firmware, untouched.
 fn soft_reset() -> ! {
-    // SAFETY: BKP13R, the intent word every firmware reset sets (`dfu`).
-    unsafe { write_volatile(backup(INTENT), SOFT_INTENT) };
+    backup_write(INTENT, SOFT_INTENT);
     cortex_m::peripheral::SCB::sys_reset()
 }
