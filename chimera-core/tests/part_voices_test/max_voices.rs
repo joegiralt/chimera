@@ -113,32 +113,6 @@ fn a_cap_lowered_mid_note_takes_effect_at_the_next_note() {
     assert_eq!(voice(on(&mut a, 0, 71)), 4, "a free voice again");
 }
 
-/// A reserve set while the Part sounds guards it from the next steal on.
-#[test]
-fn a_reserve_raised_mid_note_guards_from_then_on() {
-    let mut a = limited(&[]);
-    for i in 0..4 {
-        on(&mut a, 0, 60 + i);
-    }
-    for i in 0..MAX_VOICES as u8 - 4 {
-        on(&mut a, 1, 70 + i);
-    }
-    assert_eq!(voice(on(&mut a, 1, 80)), 0, "unguarded: Part 1's oldest");
-    a.set_shares(Shares::from_parts(&asks(&[reserved(0, 3)])));
-    assert_eq!(voice(on(&mut a, 1, 81)), 4, "guarded: Part 2's own");
-}
-
-/// A dying voice no longer counts: under the cap again, the note takes a
-/// free voice.
-#[test]
-fn a_shed_voice_leaves_the_cap() {
-    let mut a = limited(&[capped(0, 2)]);
-    on(&mut a, 0, 60);
-    on(&mut a, 0, 61);
-    a.kill(VoiceIdx::ALL[0]);
-    assert_eq!(voice(on(&mut a, 0, 62)), 2);
-}
-
 /// Its own oldest frees too little for the note: refused, nothing else
 /// taken.
 #[test]

@@ -90,3 +90,8 @@ fn matrix_edits_redraw_through_the_region_keys() {
     );
     assert_eq!(fb.at(x, y), theme::ACCENT, "cursor on screen");
 }
+
+#[test]
+fn matrix_dirty_render_equals_full_render() {
+    assert!(render("mod_matrix").px == render_dirty("mod_matrix").px);
+}

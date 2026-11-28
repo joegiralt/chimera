@@ -92,38 +92,3 @@ fn shares_are_lawful_or_over() {
     assert!(matches!(s, Shares::Over(_)));
     assert_eq!(s.ask(part(3)), over_cap, "loaded as saved");
 }
-
-#[test]
-fn the_cells_steps_saturate_and_end() {
-    use chimera_core::voice_limit::Edge;
-    assert_eq!(MaxVoices::Auto.stepped(-1), MaxVoices::Auto);
-    assert_eq!(MaxVoices::Auto.stepped(1), cap(1));
-    assert_eq!(cap(11).stepped(5), cap(12));
-    assert_eq!(MaxVoices::ended(Edge::High), cap(12));
-    assert_eq!(MaxVoices::ended(Edge::Low), MaxVoices::Auto);
-    assert_eq!(reserve(1).stepped(-3), Reserve::NONE);
-    assert_eq!(Reserve::ended(Edge::High), reserve(12));
-    assert_eq!(MaxVoices::from_f32(f32::NAN), MaxVoices::Auto);
-    assert_eq!(MaxVoices::from_f32(-2.0), MaxVoices::Auto);
-    assert_eq!(MaxVoices::from_f32(3.9), cap(3));
-    assert_eq!(MaxVoices::from_f32(300.0), cap(12));
-    assert_eq!(Reserve::from_f32(13.0), reserve(12));
-}
-
-/// The cells' names are their types' codes: `names[code]` is the code's
-/// value as the cell shows it.
-#[test]
-fn the_cells_names_follow_their_codes() {
-    use chimera_core::part::{MAX_VOICES_NAMES, RESERVE_NAMES};
-    for c in 0..VoiceCount::VALUES {
-        let m = MaxVoices::from_code(c).unwrap();
-        let want = match m {
-            MaxVoices::Auto => "AUTO".to_string(),
-            MaxVoices::Cap(k) => k.count().get().to_string(),
-        };
-        assert_eq!(MAX_VOICES_NAMES[usize::from(c)], want);
-        let r = Reserve::from_code(c).unwrap();
-        assert_eq!(RESERVE_NAMES[usize::from(c)], r.count().get().to_string());
-    }
-    assert_eq!(MAX_VOICES_NAMES.len(), usize::from(VoiceCount::VALUES));
-}

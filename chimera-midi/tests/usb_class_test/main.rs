@@ -31,7 +31,6 @@ use usbd_serial::SerialPort;
 
 mod cables;
 mod cut_reads;
-mod device_state;
 mod host;
 mod parses;
 mod statics;

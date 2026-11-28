@@ -208,3 +208,38 @@ fn device_class_follows_the_layout() {
         }
     }
 }
+
+/// The shipping layout with playback: 332 B, past the 256-B buffer,
+/// served whole through usb-device's own poll and cut to each wLength
+/// (Linux asks 9 first, Windows 255).
+#[test]
+fn duplex_layout_reaches_the_host_past_the_control_buffer() {
+    let want = bytes(&DUPLEX);
+    assert_eq!(want.len(), 332);
+    assert!(want.len() > CONTROL_BUF);
+    assert_eq!(usize::from(le16(&want, 2)), want.len());
+    let lens = [9u16, 255, 331, 332, 512, 0x03FF];
+    let a = static_session(
+        want.clone(),
+        &lens.iter().map(|&n| get_config(n)).collect::<Vec<_>>(),
+    );
+    for (n, a) in lens.iter().zip(&a) {
+        assert!(!a.stalled, "wLength {n}");
+        assert_eq!(
+            a.sent,
+            want[..usize::from(*n).min(want.len())],
+            "wLength {n}"
+        );
+    }
+}
+
+/// The full layout: 375 B, served whole.
+#[test]
+fn full_layout_reaches_the_host_past_the_control_buffer() {
+    let want = bytes(&FULL);
+    assert_eq!(want.len(), 375);
+    let a = static_session(want.clone(), &[get_config(9), get_config(0x03FF)]);
+    assert!(!a[0].stalled && !a[1].stalled);
+    assert_eq!(a[0].sent, want[..9]);
+    assert_eq!(a[1].sent, want);
+}

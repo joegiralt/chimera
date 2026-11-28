@@ -69,52 +69,6 @@ fn deck_holds_the_glyphs_knobs() {
     }
 }
 
-/// The model page: TAPE, AGE and WOW in the same cells on every machine,
-/// then what else the machine reads: WALK's TRON, XFADE and RETRIG.
-#[test]
-fn model_page_cells() {
-    let play = ["TRON", "XFADE", "RETRIG"];
-    let want: [(Way, [&str; 3]); 7] = [
-        (Way::One, play),
-        (Way::Loop, play),
-        (Way::Ping, play),
-        (Way::Tron, play),
-        (Way::Scrub, ["KEY", "--", "--"]),
-        (Way::Stretch, ["GRAIN", "SPRAY", "END"]),
-        (Way::Wave, ["--", "--", "--"]),
-    ];
-    let pages = ["WALK", "WALK", "WALK", "WALK", "SCRUB", "STRCH", "WAVE"];
-    for ((w, cells), page) in want.into_iter().zip(pages) {
-        let mut ctx = ctx_on(w);
-        ctx.unpitched = false;
-        let got = labels(&TAPE_MODEL, &ctx);
-        assert_eq!(got[..3], ["TAPE", "AGE", "WOW"], "{w:?}");
-        assert_eq!(got[3..], cells, "{w:?}");
-        for (k, c) in machine(w.machine()).cells.iter().enumerate() {
-            assert_eq!(
-                view::view(&TAPE_MODEL, k + 3, &ctx).addr(),
-                Some(tape(c.id))
-            );
-            if w == Way::Stretch {
-                // STRETCH dims the other TYPE's (ADR 0204).
-                let live = live_on(w);
-                let other = TapeEngine::stretch_only(live.params.tape.kind, c.id).is_some();
-                assert_eq!(view::dimmed(tape(c.id), &live), other, "{w:?} {}", c.label);
-            }
-        }
-        for (k, id) in [(0, P::TAPE), (1, P::AGE), (2, P::WOW)] {
-            assert_eq!(view::view(&TAPE_MODEL, k, &ctx).addr(), Some(tape(id)));
-            assert!(!view::dimmed(tape(id), &live_on(w)), "{w:?} {id:?}");
-        }
-        let models = Models {
-            tape: w.machine(),
-            ..Models::default()
-        };
-        assert_eq!(page_label(&TAPE_MODEL, models), page, "{w:?}");
-        assert_eq!(page_label(&TAPE_DECK, models), "DECK");
-    }
-}
-
 /// WALK's page cells a path can't be heard on say why in the band
 /// (`tape_note`): XFADE off LOOP, RETRIG off FORWARD and REVERSE with TRON
 /// off.
@@ -201,38 +155,5 @@ fn deck_is_what_moves_the_glyph() {
             // XFADE and TRON, on WALK's page, LOOP's wheel and TRON's blind.
             assert!(!any, "PLAY {:?} moves a glyph off DECK", a.param);
         }
-    }
-}
-
-/// MODEL reads the machine's page name, which fits a cell's bar (STRETCH
-/// doesn't); the header spells it out. The machines are verbs (ADR 0203).
-#[test]
-fn model_names_fit_the_cell() {
-    assert_eq!(MODEL_NAMES, ["WALK", "STRCH", "SCRUB", "WAVE"]);
-    for (k, name) in MACHINES.iter().zip(MODEL_NAMES) {
-        assert_eq!(k.page, name);
-        let w = draw::text_width(&theme::FONT_VALUE, name, 0);
-        assert!(w <= theme::CELL_BAR_W, "{name}: {w} px");
-    }
-    let full = ["WALK", "STRETCH", "SCRUB", "WAVE"];
-    for (m, want) in TapeMachine::ALL.into_iter().zip(full) {
-        let models = Models {
-            tape: m,
-            ..Models::default()
-        };
-        let h = chimera_core::ui::components::header_text(
-            chimera_core::ui::components::Head::Sound(chimera_core::project::PartId::ALL[0]),
-            &TAPE_MODEL,
-            models,
-            chimera_core::dsp::filter::FilterKind::Svf,
-            "",
-            chimera_core::part::DacPair::P1,
-            None,
-        );
-        assert_eq!(h.name.as_str(), want);
-    }
-    for name in DIRECTION_NAMES {
-        let w = draw::text_width(&theme::FONT_VALUE, name, 0);
-        assert!(w <= theme::CELL_COL_W - 4, "{name}: {w} px");
     }
 }

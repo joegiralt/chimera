@@ -108,3 +108,18 @@ fn write_source_verifies_before_sealing() {
         .result;
     assert_eq!(r, Ok(Wrote::Replaced), "unsealed, so replaced");
 }
+
+/// A source file is exactly `source_file_min_len` long as `write_source`
+/// writes it, whatever its last record holds.
+#[test]
+fn a_written_source_is_its_min_len() {
+    for frames in [64, 336, 337, 1_001, 20_000] {
+        let (h, data) = source(35, frames, "LEN");
+        let mut s = MemStore::new(1);
+        put_source(&mut s, &h, &data);
+        let vol = s.mount().unwrap();
+        let mut sizes = Vec::new();
+        s.list(vol, Dir::Tapes, &mut |_, n| sizes.push(n)).unwrap();
+        assert_eq!(sizes, [source_file_min_len(h.sref).unwrap()], "{frames}");
+    }
+}

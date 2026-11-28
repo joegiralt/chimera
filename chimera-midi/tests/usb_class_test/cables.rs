@@ -62,3 +62,18 @@ fn every_cable_has_its_jack_and_name() {
         assert_eq!(names, want, "{}", n);
     }
 }
+
+/// Every Part cable (ADR 0243) beside both streams fits the static: 417
+/// B, served whole.
+#[test]
+fn part_cables_fit_beside_both_streams() {
+    let l = StaticLayout {
+        cables: CABLES,
+        ..FULL
+    };
+    let want = bytes(&l);
+    assert_eq!(want.len(), 417);
+    assert!(want.len() <= usb_config::BUF);
+    let a = static_session(want.clone(), &[get_config(0x03FF)]);
+    assert_eq!(a[0].sent, want);
+}

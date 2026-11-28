@@ -49,52 +49,53 @@ fn a_configuration_read_cut_short_answers_nothing_else_with_its_bytes() {
     }
 }
 
-/// The shipping layout with playback: 332 B, past the 256-B buffer,
-/// served whole through usb-device's own poll and cut to each wLength
-/// (Linux asks 9 first, Windows 255).
+fn set_feature(recipient: u8, feature: u8, index: u8) -> [u8; 8] {
+    [recipient, 3, feature, 0, index, 0, 0, 0]
+}
+
+/// After the host configured the device, set remote wakeup and halted an
+/// endpoint, a read cut short still answers GET_CONFIGURATION, every
+/// GET_STATUS and GET_INTERFACE as usb-device would; a reset after it
+/// answers as a reset device.
 #[test]
-fn duplex_layout_reaches_the_host_past_the_control_buffer() {
-    let want = bytes(&DUPLEX);
-    assert_eq!(want.len(), 332);
-    assert!(want.len() > CONTROL_BUF);
-    assert_eq!(usize::from(le16(&want, 2)), want.len());
-    let lens = [9u16, 255, 331, 332, 512, 0x03FF];
-    let a = static_session(
-        want.clone(),
-        &lens.iter().map(|&n| get_config(n)).collect::<Vec<_>>(),
-    );
-    for (n, a) in lens.iter().zip(&a) {
-        assert!(!a.stalled, "wLength {n}");
-        assert_eq!(
-            a.sent,
-            want[..usize::from(*n).min(want.len())],
-            "wLength {n}"
-        );
+fn a_cut_read_keeps_the_device_state_usb_device_keeps() {
+    let cfg = bytes(&DUPLEX);
+    let set = [
+        Step::Setup([0x00, 9, 1, 0, 0, 0, 0, 0]),
+        Step::Setup(set_feature(0, 1, 0)),
+        Step::Setup(set_feature(2, 0, 0x83)),
+        Step::Setup(set_interface(5, 1)),
+    ];
+    let asks = [
+        GET_CONFIGURATION,
+        get_status(0, 0),
+        get_status(2, 0x83),
+        get_status(2, 0x02),
+        get_interface(5),
+        get_interface(3),
+    ];
+    for reset in [false, true] {
+        let mut clean: Vec<Step> = set.to_vec();
+        let mut cut: Vec<Step> = set.to_vec();
+        cut.push(Step::Cut(get_config(0x03FF), 3));
+        if reset {
+            clean.push(Step::Reset);
+            cut.push(Step::Reset);
+        }
+        for (i, &ask) in asks.iter().enumerate() {
+            let want = {
+                let mut s = clean.clone();
+                s.push(Step::Setup(ask));
+                static_steps(cfg.clone(), &s).pop().unwrap()
+            };
+            let mut s = cut.clone();
+            s.push(Step::Setup(ask));
+            let got = static_steps(cfg.clone(), &s).pop().unwrap();
+            assert_eq!(
+                (got.sent, got.stalled),
+                (want.sent, want.stalled),
+                "request {i}, reset {reset}"
+            );
+        }
     }
-}
-
-/// The full layout: 375 B, served whole.
-#[test]
-fn full_layout_reaches_the_host_past_the_control_buffer() {
-    let want = bytes(&FULL);
-    assert_eq!(want.len(), 375);
-    let a = static_session(want.clone(), &[get_config(9), get_config(0x03FF)]);
-    assert!(!a[0].stalled && !a[1].stalled);
-    assert_eq!(a[0].sent, want[..9]);
-    assert_eq!(a[1].sent, want);
-}
-
-/// Every Part cable (ADR 0243) beside both streams fits the static: 417
-/// B, served whole.
-#[test]
-fn part_cables_fit_beside_both_streams() {
-    let l = StaticLayout {
-        cables: CABLES,
-        ..FULL
-    };
-    let want = bytes(&l);
-    assert_eq!(want.len(), 417);
-    assert!(want.len() <= usb_config::BUF);
-    let a = static_session(want.clone(), &[get_config(0x03FF)]);
-    assert_eq!(a[0].sent, want);
 }

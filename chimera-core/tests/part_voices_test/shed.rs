@@ -47,3 +47,14 @@ fn a_guarded_parts_tail_sheds_first() {
     on(&mut a, 1, 70);
     assert_eq!(a.shed_one(|_| true), VoiceIdx::new(0));
 }
+
+/// A dying voice no longer counts: under the cap again, the note takes a
+/// free voice.
+#[test]
+fn a_shed_voice_leaves_the_cap() {
+    let mut a = limited(&[capped(0, 2)]);
+    on(&mut a, 0, 60);
+    on(&mut a, 0, 61);
+    a.kill(VoiceIdx::ALL[0]);
+    assert_eq!(voice(on(&mut a, 0, 62)), 2);
+}

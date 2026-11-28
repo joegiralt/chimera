@@ -91,3 +91,18 @@ fn a_reserve_takes_nothing_while_voices_are_free() {
     assert_eq!(got, (0..MAX_VOICES).collect::<Vec<_>>());
     assert_eq!(voice(on(&mut a, 0, 80)), 0, "Part 0 steals Part 1's oldest");
 }
+
+/// A reserve set while the Part sounds guards it from the next steal on.
+#[test]
+fn a_reserve_raised_mid_note_guards_from_then_on() {
+    let mut a = limited(&[]);
+    for i in 0..4 {
+        on(&mut a, 0, 60 + i);
+    }
+    for i in 0..MAX_VOICES as u8 - 4 {
+        on(&mut a, 1, 70 + i);
+    }
+    assert_eq!(voice(on(&mut a, 1, 80)), 0, "unguarded: Part 1's oldest");
+    a.set_shares(Shares::from_parts(&asks(&[reserved(0, 3)])));
+    assert_eq!(voice(on(&mut a, 1, 81)), 4, "guarded: Part 2's own");
+}

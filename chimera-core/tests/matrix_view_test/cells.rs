@@ -123,3 +123,23 @@ fn an_empty_registry_shows_the_fixed_columns() {
     ui.render_dirty_with_scope(&mut dirty, &PerfStats::zero(), &scope_fixture());
     assert!(dirty.px == fb.px);
 }
+
+/// Private issue #11: `adjust_amount` must not write past `num_dests`, independent
+/// of how the cursor got there. `load_matrix`'s `clamp_cursor` is the fix a
+/// user actually hits (see `priming_after_a_stale_cursor_does_not_inherit_a_phantom_amount`
+/// in ui_routing_test.rs); this is the belt-and-suspenders check on
+/// `adjust_amount` itself, direct on `MatrixState` since no button sequence
+/// can leave the cursor stale here to exercise it through `UiState`.
+#[test]
+fn adjust_amount_is_a_no_op_past_num_dests() {
+    use chimera_core::ui::mod_grid::{FIXED_COLS, MatrixState};
+    let mut m = MatrixState::new();
+    m.rebuild_sources(&["ENV", "LFO"]);
+    m.num_dests = 0;
+    m.sel_col = FIXED_COLS + 1; // stale: no destination at this column
+    m.adjust_amount(50);
+    assert_eq!(
+        m.amounts[0][1], 0,
+        "no destination at this column -- must not write"
+    );
+}
