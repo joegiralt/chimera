@@ -62,7 +62,7 @@ pub enum Dir {
 /// `/CHIMERA.BIN`, bank 1's image for the self-update and the stock
 /// bootloader's FLASH (ADR 0344): the one root file Chimera writes.
 pub const BANK1_IMAGE: FileName = match FileName::new(Dir::Root, b"CHIMERA", b"BIN") {
-    Some(f) => f,
+    Some(name) => name,
     None => panic!("an 8.3 name"),
 };
 

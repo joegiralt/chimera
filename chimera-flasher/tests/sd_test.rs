@@ -47,7 +47,7 @@ struct FakeSd {
 
 impl FakeSd {
     fn new(kind: Kind) -> FakeSd {
-        let disk = (0..64 * 512).map(|i| (i * 7 + i / 512) as u8).collect();
+        let disk = (0..64 * 512).map(|at| (at * 7 + at / 512) as u8).collect();
         FakeSd {
             kind,
             disk,

@@ -55,9 +55,10 @@ fn number(word: &[u8], radix: u32, digits: usize) -> Option<u32> {
     if word.is_empty() || word.len() > digits {
         return None;
     }
-    word.iter().try_fold(0u32, |n, &c| {
-        n.checked_mul(radix)?
-            .checked_add(char::from(c).to_digit(radix)?)
+    word.iter().try_fold(0u32, |value, &digit| {
+        value
+            .checked_mul(radix)?
+            .checked_add(char::from(digit).to_digit(radix)?)
     })
 }
 
@@ -78,10 +79,10 @@ impl Bank1Verb {
     pub fn parse(mut words: Words<'_>) -> Option<Self> {
         let first = words.next()?;
         let ask = match first {
-            w if w.eq_ignore_ascii_case(b"install") => Bank1Ask::Install,
-            w if w.eq_ignore_ascii_case(b"dry") => Bank1Ask::Dry,
+            verb if verb.eq_ignore_ascii_case(b"install") => Bank1Ask::Install,
+            verb if verb.eq_ignore_ascii_case(b"dry") => Bank1Ask::Dry,
             #[cfg(feature = "bank2-gate")]
-            w => return gate_verb(w, words),
+            verb => return gate_verb(verb, words),
             #[cfg(not(feature = "bank2-gate"))]
             _ => return None,
         };
@@ -187,15 +188,15 @@ pub enum NotRun {
 }
 
 impl From<Bank1Refusal> for NotRun {
-    fn from(r: Bank1Refusal) -> Self {
-        NotRun::Refused(r)
+    fn from(refusal: Bank1Refusal) -> Self {
+        NotRun::Refused(refusal)
     }
 }
 
-fn card(e: StoreError) -> NotRun {
-    match e {
+fn card(error: StoreError) -> NotRun {
+    match error {
         StoreError::NotFound => NotRun::Refused(Bank1Refusal::Nothing),
-        e => NotRun::Refused(Bank1Refusal::Card(e)),
+        error => NotRun::Refused(Bank1Refusal::Card(error)),
     }
 }
 
@@ -278,9 +279,9 @@ pub fn check<S: Store + ?Sized>(
     flash_crc: impl FnOnce(ImageLen) -> u32,
 ) -> Result<Checked, NotRun> {
     let vol = store.mount().map_err(card)?;
-    let file = store.runs(vol, BANK1_IMAGE).map_err(|e| match e {
-        RunsError::Store(e) => card(e),
-        RunsError::Fragmented(f) => Bank1Refusal::Fragmented(f.runs).into(),
+    let file = store.runs(vol, BANK1_IMAGE).map_err(|error| match error {
+        RunsError::Store(error) => card(error),
+        RunsError::Fragmented(fragmented) => Bank1Refusal::Fragmented(fragmented.runs).into(),
     })?;
     let have = file.len.get();
     if have != arg.size || have > IMAGE_MAX {
@@ -295,8 +296,8 @@ pub fn check<S: Store + ?Sized>(
         want: arg.size,
     })?;
     let staged = staged_head(store, vol);
-    let mut installed_count = SealCount::new(installed.map(|s| s.bytes()));
-    let mut staged_count = SealCount::new(staged.as_ref().map(|h| h.seal));
+    let mut installed_count = SealCount::new(installed.map(|seal| seal.bytes()));
+    let mut staged_count = SealCount::new(staged.as_ref().map(|head| head.seal));
     let mut crc = Crc32::new();
     let mut head = [0xFF; 8];
     let mut chunk = [0u8; CHUNK];
@@ -379,37 +380,41 @@ fn staged_pairing<S: Store + ?Sized>(
     }
     let seal = Seal::new(head.seal).ok_or(Bank1Refusal::Unpaired)?;
     match judge(&mut CardImage::new(store, vol), &seal) {
-        Verdict::Good(h) => Ok(Pairing::Staged(h.version)),
-        v => Err(Bank1Refusal::Staged(Bank2Status::from_verdict(&v)).into()),
+        Verdict::Good(header) => Ok(Pairing::Staged(header.version)),
+        verdict => Err(Bank1Refusal::Staged(Bank2Status::from_verdict(&verdict)).into()),
     }
 }
 
 /// A refusal's whole line.
-pub fn write_refusal(r: &Bank1Refusal, w: &mut dyn Write) -> fmt::Result {
-    w.write_str("ERR bank1: ")?;
-    match r {
-        Bank1Refusal::Usage => w.write_str(USAGE),
-        Bank1Refusal::Busy => w.write_str("busy"),
-        Bank1Refusal::Unsaved => w.write_str("unsaved changes, save first"),
-        Bank1Refusal::Nothing => w.write_str("nothing staged"),
-        Bank1Refusal::Card(e) => w.write_str(e.message()),
-        Bank1Refusal::Size { have, want } => write!(w, "size {have} not {want}"),
-        Bank1Refusal::Crc { have, want } => write!(w, "crc {have:08x} not {want:08x}"),
-        Bank1Refusal::Vectors => w.write_str("not a firmware"),
-        Bank1Refusal::Unpaired => w.write_str("no bank 2 for it, put its .bk2"),
-        Bank1Refusal::Staged(s) => w.write_str("staged: ").and_then(|()| s.state(&mut &mut *w)),
-        Bank1Refusal::Fragmented(n) => write!(w, "file fragmented ({n} runs), put it again"),
+pub fn write_refusal(refusal: &Bank1Refusal, out: &mut dyn Write) -> fmt::Result {
+    out.write_str("ERR bank1: ")?;
+    match refusal {
+        Bank1Refusal::Usage => out.write_str(USAGE),
+        Bank1Refusal::Busy => out.write_str("busy"),
+        Bank1Refusal::Unsaved => out.write_str("unsaved changes, save first"),
+        Bank1Refusal::Nothing => out.write_str("nothing staged"),
+        Bank1Refusal::Card(error) => out.write_str(error.message()),
+        Bank1Refusal::Size { have, want } => write!(out, "size {have} not {want}"),
+        Bank1Refusal::Crc { have, want } => write!(out, "crc {have:08x} not {want:08x}"),
+        Bank1Refusal::Vectors => out.write_str("not a firmware"),
+        Bank1Refusal::Unpaired => out.write_str("no bank 2 for it, put its .bk2"),
+        Bank1Refusal::Staged(status) => out
+            .write_str("staged: ")
+            .and_then(|()| status.state(&mut &mut *out)),
+        Bank1Refusal::Fragmented(runs) => {
+            write!(out, "file fragmented ({runs} runs), put it again")
+        }
     }?;
-    w.write_char('\n')
+    out.write_char('\n')
 }
 
 /// The line before the restart.
-pub fn write_ready(arg: &Bank1Arg, w: &mut dyn Write) -> fmt::Result {
+pub fn write_ready(arg: &Bank1Arg, out: &mut dyn Write) -> fmt::Result {
     let did = match arg.ask {
         Bank1Ask::Install => "verified",
         Bank1Ask::Dry => "dry",
     };
-    writeln!(w, "OK bank1 {did} {} {:08x}, restarting", arg.size, arg.crc)
+    writeln!(out, "OK bank1 {did} {} {:08x}, restarting", arg.size, arg.crc)
 }
 
 /// RTC_BKP15R and 16R as the flasher left them, and the chip's unique ID.
@@ -425,19 +430,19 @@ pub struct SelfUpdateState {
 /// `status`'s lines: the capability, the unit's ID, and the last flasher
 /// run while the backup registers keep it. `Writing` read by a running
 /// firmware means the run was cut and the unit recovered since.
-pub fn write_status(s: &SelfUpdateState, w: &mut dyn Write) -> fmt::Result {
-    w.write_str("selfupdate 1\n")?;
-    let [first, second, third] = s.uid;
-    writeln!(w, "unit {first:08x}{second:08x}{third:08x}")?;
-    match Bank1Mark::from_word(s.mark) {
+pub fn write_status(state: &SelfUpdateState, out: &mut dyn Write) -> fmt::Result {
+    out.write_str("selfupdate 1\n")?;
+    let [first, second, third] = state.uid;
+    writeln!(out, "unit {first:08x}{second:08x}{third:08x}")?;
+    match Bank1Mark::from_word(state.mark) {
         None => Ok(()),
-        Some(Bank1Mark::Done) => writeln!(w, "bank1 last ok {:08x}", s.crc),
-        Some(Bank1Mark::Dry) => writeln!(w, "bank1 last dry ok {:08x}", s.crc),
-        Some(Bank1Mark::Aborted(why)) => writeln!(w, "bank1 last aborted {}", why.word()),
-        Some(Bank1Mark::Writing) => w.write_str("bank1 last interrupted\n"),
+        Some(Bank1Mark::Done) => writeln!(out, "bank1 last ok {:08x}", state.crc),
+        Some(Bank1Mark::Dry) => writeln!(out, "bank1 last dry ok {:08x}", state.crc),
+        Some(Bank1Mark::Aborted(why)) => writeln!(out, "bank1 last aborted {}", why.word()),
+        Some(Bank1Mark::Writing) => out.write_str("bank1 last interrupted\n"),
     }?;
-    if cfg!(feature = "bank2-gate") && (s.step != 0 || s.mark != 0) {
-        writeln!(w, "bank1 step {:x} mark {:08x}", s.step, s.mark)?;
+    if cfg!(feature = "bank2-gate") && (state.step != 0 || state.mark != 0) {
+        writeln!(out, "bank1 step {:x} mark {:08x}", state.step, state.mark)?;
     }
     Ok(())
 }

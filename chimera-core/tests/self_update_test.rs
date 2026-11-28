@@ -22,7 +22,7 @@ const STAGED_SEAL: [u8; 8] = *b"SEALSTAG";
 fn line(text: &str) -> EdLine {
     let mut console = Console::new();
     let sent = format!("bank1 {text}\n");
-    let got = sent.bytes().find_map(|b| console.push(b));
+    let got = sent.bytes().find_map(|byte| console.push(byte));
     match got {
         Some(Ok(Request::Bank1(line))) => line,
         other => panic!("not bank1: {other:?}"),
@@ -34,14 +34,14 @@ fn verb(text: &str) -> Option<Bank1Verb> {
 }
 
 fn crc(bytes: &[u8]) -> u32 {
-    let mut c = Crc32::new();
-    c.update(bytes);
-    c.finish()
+    let mut running = Crc32::new();
+    running.update(bytes);
+    running.finish()
 }
 
 /// A firmware image carrying `seal` once, `len` bytes.
 fn firmware(seal: [u8; 8], len: usize) -> Vec<u8> {
-    let mut bytes: Vec<u8> = (0..len).map(|i| (i * 13 + i / 251) as u8).collect();
+    let mut bytes: Vec<u8> = (0..len).map(|at| (at * 13 + at / 251) as u8).collect();
     bytes[..4].copy_from_slice(&0x2000_FF00u32.to_le_bytes());
     bytes[4..8].copy_from_slice(&0x0802_0299u32.to_le_bytes());
     bytes[len / 2..len / 2 + 8].copy_from_slice(&seal);
@@ -50,14 +50,14 @@ fn firmware(seal: [u8; 8], len: usize) -> Vec<u8> {
 
 fn bk2(seal: [u8; 8], version: &str) -> Vec<u8> {
     let body = vec![0xFFu8; IMAGE_BODY as usize];
-    let h = Header {
+    let header = Header {
         body_len: IMAGE_BODY,
         body_crc: crc(&body),
         door_off: 0x100,
         seal,
         version: Version::new(version),
     };
-    [&h.to_bytes(true)[..], &body].concat()
+    [&header.to_bytes(true)[..], &body].concat()
 }
 
 fn card(files: &[(chimera_hal::store::FileName, Vec<u8>)]) -> MemStore {
@@ -117,7 +117,7 @@ fn a_whole_paired_image_checks_into_its_runs() {
     let checked = bank1_check(&mut store, &arg(&bin), installed(), never).unwrap();
     assert_eq!(checked.pairing, Pairing::Installed);
     assert_eq!(checked.len.get(), 912_288);
-    let blocks: u32 = checked.runs().iter().map(|r| r.blocks).sum();
+    let blocks: u32 = checked.runs().iter().map(|run| run.blocks).sum();
     assert_eq!(blocks, 912_288u32.div_ceil(512));
 }
 
@@ -142,9 +142,9 @@ fn a_newer_bk2_format_pairs_on_its_magic_commit_and_seal() {
 #[test]
 fn every_refusal_comes_in_order_with_nothing_written() {
     let bin = firmware(INSTALLED, 4_000);
-    let refused = |store: &mut MemStore, a: Bank1Arg| {
-        match bank1_check(store, &a, installed(), never) {
-            Err(NotRun::Refused(r)) => r,
+    let refused = |store: &mut MemStore, asked: Bank1Arg| {
+        match bank1_check(store, &asked, installed(), never) {
+            Err(NotRun::Refused(refusal)) => refusal,
             other => panic!("not refused: {other:?}"),
         }
     };
@@ -207,15 +207,15 @@ fn the_same_image_is_already_installed_unless_asked_again() {
     assert!(bank1_check(&mut store, &dry, installed(), |_| same_crc).is_ok());
 }
 
-fn written(f: impl FnOnce(&mut chimera_core::console::Bank1Answer)) -> String {
+fn written(write: impl FnOnce(&mut chimera_core::console::Bank1Answer)) -> String {
     let mut out = bank1_answer();
-    f(&mut out);
+    write(&mut out);
     String::from_utf8(out.text[..usize::from(out.len)].to_vec()).unwrap()
 }
 
 #[test]
 fn answers_read_as_the_editor_expects() {
-    let said = |r: Bank1Refusal| written(|out| bank1_refusal(&r, out).unwrap());
+    let said = |refusal: Bank1Refusal| written(|out| bank1_refusal(&refusal, out).unwrap());
     assert_eq!(said(Bank1Refusal::Unsaved), "ERR bank1: unsaved changes, save first\n");
     assert_eq!(said(Bank1Refusal::Nothing), "ERR bank1: nothing staged\n");
     assert_eq!(
@@ -226,19 +226,19 @@ fn answers_read_as_the_editor_expects() {
         "ERR bank1: crc 0000abcd not 12345678\n"
     );
     assert_eq!(said(Bank1Refusal::Unpaired), "ERR bank1: no bank 2 for it, put its .bk2\n");
-    let a = Bank1Arg {
+    let install = Bank1Arg {
         ask: Bank1Ask::Install,
         size: 912_288,
         crc: 0x1A2B_3C4D,
         same: false,
     };
     assert_eq!(
-        written(|out| bank1_ready(&a, out).unwrap()),
+        written(|out| bank1_ready(&install, out).unwrap()),
         "OK bank1 verified 912288 1a2b3c4d, restarting\n"
     );
     let dry = Bank1Arg {
         ask: Bank1Ask::Dry,
-        ..a
+        ..install
     };
     assert_eq!(
         written(|out| bank1_ready(&dry, out).unwrap()),

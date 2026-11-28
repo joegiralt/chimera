@@ -170,25 +170,27 @@ fn runs_past_the_last_lba_are_corrupt() {
 fn the_bank1_image_is_the_one_root_file_written() {
     use chimera_hal::store::BANK1_IMAGE;
     for disk in [Rc::new(with_clusters(CLUSTERS, 7)), Rc::new(fat32(9))] {
-        let mut s = probed(&disk);
-        let vol = s.mount().unwrap();
+        let mut store = probed(&disk);
+        let vol = store.mount().unwrap();
         let cluster = layout_of(&disk).cluster_bytes() as usize;
         let body = pattern(5, 2 * cluster + 333);
-        s.write(vol, BANK1_IMAGE, &mut |w| w.put(&body)).unwrap();
+        store
+            .write(vol, BANK1_IMAGE, &mut |sink| sink.put(&body))
+            .unwrap();
         let mut runs = Vec::new();
-        let (len, _) = s
-            .runs(vol, BANK1_IMAGE, &mut |at, n| runs.push((at, n)))
+        let (len, _) = store
+            .runs(vol, BANK1_IMAGE, &mut |at, blocks| runs.push((at, blocks)))
             .unwrap();
         assert_eq!(raw_runs(&disk, &runs, len), body);
         let other = FileName::new(Dir::Root, b"OTHER", b"BIN").unwrap();
         assert_eq!(
-            s.write(vol, other, &mut |w| w.put(b"x")),
+            store.write(vol, other, &mut |sink| sink.put(b"x")),
             Err(StoreError::ReadOnly)
         );
-        assert_eq!(s.delete(vol, other), Err(StoreError::ReadOnly));
-        s.delete(vol, BANK1_IMAGE).unwrap();
+        assert_eq!(store.delete(vol, other), Err(StoreError::ReadOnly));
+        store.delete(vol, BANK1_IMAGE).unwrap();
         assert_eq!(
-            s.runs(vol, BANK1_IMAGE, &mut |_, _| {}).map(|_| ()),
+            store.runs(vol, BANK1_IMAGE, &mut |_, _| {}).map(|_| ()),
             Err(StoreError::NotFound)
         );
     }

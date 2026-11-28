@@ -49,8 +49,8 @@ pub const fn erase_cr(cr: u32, s: Bank2Sector) -> u32 {
 
 /// `erase_cr` for bank 1's FLASH_CR1 (ADR 0344): S1-S7 only, never the
 /// bootloader's S0.
-pub const fn erase_cr1(cr: u32, s: Bank1Sector) -> u32 {
-    sector_erase_cr(cr, s.index())
+pub const fn erase_cr1(cr: u32, sector: Bank1Sector) -> u32 {
+    sector_erase_cr(cr, sector.index())
 }
 
 const fn sector_erase_cr(cr: u32, snb: u8) -> u32 {

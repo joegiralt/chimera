@@ -25,14 +25,14 @@ pub struct Bank1Answer {
 }
 
 impl core::fmt::Write for Bank1Answer {
-    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+    fn write_str(&mut self, text: &str) -> core::fmt::Result {
         let at = usize::from(self.len);
         let room = self
             .text
-            .get_mut(at..at + s.len())
+            .get_mut(at..at + text.len())
             .ok_or(core::fmt::Error)?;
-        room.copy_from_slice(s.as_bytes());
-        self.len += s.len() as u8;
+        room.copy_from_slice(text.as_bytes());
+        self.len += text.len() as u8;
         Ok(())
     }
 }

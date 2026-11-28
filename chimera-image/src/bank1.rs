@@ -73,7 +73,7 @@ impl Bank1Word {
     /// The word `offset` bytes into the image.
     pub const fn at(offset: u32) -> Option<Self> {
         match BANK1_BASE.checked_add(offset) {
-            Some(a) => Self::new(a),
+            Some(address) => Self::new(address),
             None => None,
         }
     }
@@ -93,7 +93,7 @@ impl Bank1Word {
 
 /// The vector table's word, programmed last.
 pub const VECTOR_WORD: Bank1Word = match Bank1Word::new(BANK1_BASE) {
-    Some(w) => w,
+    Some(word) => word,
     None => panic!("a bank-1 word"),
 };
 
@@ -132,9 +132,9 @@ impl ImageLen {
     }
 
     /// The image bytes inside `s`, as offsets from `BANK1_BASE`.
-    pub fn within(self, s: Bank1Sector) -> core::ops::Range<u32> {
-        let start = s.offset().min(self.0);
-        start..(s.offset() + SECTOR_LEN).min(self.0)
+    pub fn within(self, sector: Bank1Sector) -> core::ops::Range<u32> {
+        let start = sector.offset().min(self.0);
+        start..(sector.offset() + SECTOR_LEN).min(self.0)
     }
 }
 
@@ -223,17 +223,17 @@ impl Bank1Mark {
     }
 
     /// `None` for anything another writer or a cold boot left.
-    pub fn from_word(w: u32) -> Option<Self> {
-        if w & 0xFFFF_0000 != MARK_TAG {
+    pub fn from_word(word: u32) -> Option<Self> {
+        if word & 0xFFFF_0000 != MARK_TAG {
             return None;
         }
-        match (w >> 8) & 0xFF {
-            1 if w & 0xFF == 0 => Some(Bank1Mark::Writing),
-            2 if w & 0xFF == 0 => Some(Bank1Mark::Done),
-            3 if w & 0xFF == 0 => Some(Bank1Mark::Dry),
+        match (word >> 8) & 0xFF {
+            1 if word & 0xFF == 0 => Some(Bank1Mark::Writing),
+            2 if word & 0xFF == 0 => Some(Bank1Mark::Done),
+            3 if word & 0xFF == 0 => Some(Bank1Mark::Dry),
             4 => AbortWhy::ALL
                 .into_iter()
-                .find(|why| *why as u32 == w & 0xFF)
+                .find(|why| *why as u32 == word & 0xFF)
                 .map(Bank1Mark::Aborted),
             _ => None,
         }

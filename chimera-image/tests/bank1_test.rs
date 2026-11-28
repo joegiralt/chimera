@@ -17,7 +17,7 @@ use chimera_image::regs::erase_cr1;
 fn sector_zero_has_no_name() {
     assert_eq!(Bank1Sector::ALL[0].addr(), 0x0802_0000);
     assert_eq!(Bank1Sector::S7.addr(), 0x080E_0000);
-    assert!(Bank1Sector::ALL.iter().all(|s| s.index() >= 1));
+    assert!(Bank1Sector::ALL.iter().all(|sector| sector.index() >= 1));
     assert_eq!(erase_cr1(0, Bank1Sector::S1) >> 8 & 7, 1);
     assert_eq!(erase_cr1(0, Bank1Sector::S7) >> 8 & 7, 7);
 }
@@ -34,7 +34,7 @@ fn words_stay_inside_the_firmware_area() {
 
 #[test]
 fn an_image_spans_its_sectors_from_s1() {
-    let spans = |n| ImageLen::new(n).map(|len| len.sectors().count());
+    let spans = |bytes| ImageLen::new(bytes).map(|len| len.sectors().count());
     assert_eq!(spans(31), None);
     assert_eq!(spans(32), Some(1));
     assert_eq!(spans(131_072), Some(1));
@@ -50,10 +50,10 @@ fn an_image_spans_its_sectors_from_s1() {
 #[test]
 fn vectors_are_checked_as_the_bootloader_would_want() {
     let head = |sp: u32, reset: u32| {
-        let mut b = [0u8; 8];
-        b[..4].copy_from_slice(&sp.to_le_bytes());
-        b[4..].copy_from_slice(&reset.to_le_bytes());
-        b
+        let mut head = [0u8; 8];
+        head[..4].copy_from_slice(&sp.to_le_bytes());
+        head[4..].copy_from_slice(&reset.to_le_bytes());
+        head
     };
     assert!(vectors_valid(&head(0x2000_FF00, 0x0802_0299)));
     assert!(vectors_valid(&head(0x2408_0000, 0x080F_FFFF)));
@@ -73,8 +73,8 @@ fn marks_round_trip_and_strangers_read_none() {
         Bank1Mark::Aborted(AbortWhy::Plan),
         Bank1Mark::Aborted(AbortWhy::Fault),
     ];
-    for m in all {
-        assert_eq!(Bank1Mark::from_word(m.word()), Some(m));
+    for mark in all {
+        assert_eq!(Bank1Mark::from_word(mark.word()), Some(mark));
     }
     assert_eq!(Bank1Mark::from_word(0), None);
     assert_eq!(Bank1Mark::from_word(0xB1A1_0499), None);
@@ -104,11 +104,11 @@ fn plan(runs: &[Run]) -> Option<Plan> {
 #[test]
 fn a_plan_covers_exactly_the_files_blocks() {
     let two = [Run { lba: 100, blocks: 2 }, Run { lba: 900, blocks: 1 }];
-    let p = plan(&two).unwrap();
-    assert_eq!(p.lba(0), Some(100));
-    assert_eq!(p.lba(1), Some(101));
-    assert_eq!(p.lba(2), Some(900));
-    assert_eq!(p.lba(3), None);
+    let covered = plan(&two).unwrap();
+    assert_eq!(covered.lba(0), Some(100));
+    assert_eq!(covered.lba(1), Some(101));
+    assert_eq!(covered.lba(2), Some(900));
+    assert_eq!(covered.lba(3), None);
     assert!(plan(&[Run { lba: 1, blocks: 2 }]).is_none());
     assert!(plan(&[Run { lba: 1, blocks: 4 }]).is_none());
     assert!(plan(&[]).is_none());
@@ -118,15 +118,15 @@ fn a_plan_covers_exactly_the_files_blocks() {
 
 #[test]
 fn a_plan_round_trips_and_any_flipped_byte_refuses() {
-    let mut p = plan(&[Run { lba: 7, blocks: 3 }]).unwrap();
-    p.card_fail = CardFail::Once;
-    p.pull = PullAt::Mid;
-    let bytes = p.encode();
-    assert_eq!(Plan::decode(&bytes), Ok(p));
-    for i in 0..PLAN_LEN {
+    let mut original = plan(&[Run { lba: 7, blocks: 3 }]).unwrap();
+    original.card_fail = CardFail::Once;
+    original.pull = PullAt::Mid;
+    let bytes = original.encode();
+    assert_eq!(Plan::decode(&bytes), Ok(original));
+    for index in 0..PLAN_LEN {
         let mut bad = bytes;
-        bad[i] ^= 0x01;
-        assert!(Plan::decode(&bad).is_err(), "byte {i}");
+        bad[index] ^= 0x01;
+        assert!(Plan::decode(&bad).is_err(), "byte {index}");
     }
     let mut wrong = bytes;
     wrong[0] = b'X';
@@ -140,10 +140,10 @@ fn a_sealed_blob_checks_and_a_copy_error_does_not() {
     assert!(!blob_ok(&blob));
     assert_eq!(seal_blob(&mut blob), Some(()));
     assert!(blob_ok(&blob));
-    for i in [0, BLOB_HEADER_AT, BLOB_HEADER_AT + 12, BLOB_HEADER_AT + 16, 999] {
+    for index in [0, BLOB_HEADER_AT, BLOB_HEADER_AT + 12, BLOB_HEADER_AT + 16, 999] {
         let mut bad = blob.clone();
-        bad[i] ^= 0x80;
-        assert!(!blob_ok(&bad), "byte {i}");
+        bad[index] ^= 0x80;
+        assert!(!blob_ok(&bad), "byte {index}");
     }
     assert!(!blob_ok(&blob[..999]));
     assert_eq!(seal_blob(&mut [0u8; 100]), None);

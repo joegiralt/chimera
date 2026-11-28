@@ -227,18 +227,18 @@ impl Spi2 {
     fn configure(&mut self, mbr: Mbr) {
         let base = spi::SPI2;
         if regs::read(base + spi::CR1) & spi::CSTART != 0 {
-            regs::modify(base + spi::CR1, |v| v | spi::CSUSP);
+            regs::modify(base + spi::CR1, |value| value | spi::CSUSP);
             wait_set(base + spi::SR, spi::SUSP);
         }
         regs::write(base + spi::IFCR, spi::IFCR_ALL);
         regs::write(base + spi::CR1, spi::SSI);
-        regs::modify(base + spi::CFG1, |v| {
-            (v & !(spi::RXDMAEN | spi::TXDMAEN | spi::MBR_MASK)) | (u32::from(mbr.bits()) << 28)
+        regs::modify(base + spi::CFG1, |value| {
+            (value & !(spi::RXDMAEN | spi::TXDMAEN | spi::MBR_MASK)) | (u32::from(mbr.bits()) << 28)
         });
-        regs::modify(base + spi::CFG2, |v| v | spi::AFCNTR | spi::MASTER);
-        regs::modify(base + spi::CR2, |v| v & !0xFFFF);
+        regs::modify(base + spi::CFG2, |value| value | spi::AFCNTR | spi::MASTER);
+        regs::modify(base + spi::CR2, |value| value & !0xFFFF);
         regs::write(base + spi::CR1, spi::SSI | spi::SPE);
-        regs::modify(base + spi::CR1, |v| v | spi::CSTART);
+        regs::modify(base + spi::CR1, |value| value | spi::CSTART);
     }
 }
 
@@ -316,7 +316,7 @@ impl Flash for BankOne {
     }
 
     fn finish(&mut self) {
-        regs::modify(flash::CR1, |v| v & !(CR_PG | CR_SER | CR_START));
+        regs::modify(flash::CR1, |value| value & !(CR_PG | CR_SER | CR_START));
         regs::write(flash::CCR1, CCR_CLEAR);
     }
 
@@ -350,7 +350,7 @@ impl Panel {
             }
             regs::write_byte(base + spi::TXDR, byte);
             if regs::read(base + spi::CR1) & spi::CSTART == 0 {
-                regs::modify(base + spi::CR1, |v| v | spi::CSTART);
+                regs::modify(base + spi::CR1, |value| value | spi::CSTART);
             }
         }
         wait_set(base + spi::SR, spi::TXC);

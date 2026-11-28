@@ -111,9 +111,9 @@ mod gate {
     }
 }
 
-fn refused(r: Bank1Refusal) -> Bank1Answer {
+fn refused(refusal: Bank1Refusal) -> Bank1Answer {
     let mut out = bank1_answer();
-    let _ = bank1_refusal(&r, &mut out);
+    let _ = bank1_refusal(&refusal, &mut out);
     out
 }
 
@@ -136,7 +136,7 @@ fn flash_crc(len: ImageLen) -> u32 {
 /// The bar's track, fill and failure colours as the panel takes them:
 /// through the palette's `map_into`, which every flush already runs.
 fn bar_colours(display: &crate::Display) -> [u16; 3] {
-    let canonical = [theme::ACCENT_SOFT, theme::ACCENT, theme::ALERT].map(|c| c.into_storage());
+    let canonical = [theme::ACCENT_SOFT, theme::ACCENT, theme::ALERT].map(|colour| colour.into_storage());
     let mut bytes = [0u8; 6];
     display.frame().palette.map_into(&canonical, &mut bytes);
     [0, 1, 2].map(|index| u16::from_be_bytes([bytes[2 * index], bytes[2 * index + 1]]))
@@ -168,7 +168,7 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
     let checked = match bank1_check(store, &arg, crate::bank2_seal(), flash_crc) {
         Ok(checked) => checked,
         Err(NotRun::Already) => return said("OK already installed\n"),
-        Err(NotRun::Refused(r)) => return refused(r),
+        Err(NotRun::Refused(refusal)) => return refused(refusal),
     };
     let mode = match arg.ask {
         Bank1Ask::Install => Mode::Install,
@@ -196,7 +196,7 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
         plan
     };
     let version = match checked.pairing {
-        Pairing::Staged(v) => Some(v),
+        Pairing::Staged(version) => Some(version),
         Pairing::Installed => match ui.bank2() {
             Some(chimera_core::bank2::Bank2Status::Open { version, .. }) => Some(version),
             _ => None,
@@ -230,7 +230,7 @@ fn handoff(display: &mut crate::Display, answer: &Bank1Answer) -> ! {
     for (words, y) in ["DON'T", "POWER OFF"].into_iter().zip(installing::WARN_Y) {
         draw::text_center(display, &theme::FONT_FOCUS, words, centre, y, theme::WARN, 0);
     }
-    let version = answer.title.as_ref().map_or("", |v| v.as_str());
+    let version = answer.title.as_ref().map_or("", |title| title.as_str());
     let title = installing::line(version);
     draw::text_center(
         display,
@@ -306,31 +306,31 @@ unsafe fn quiesce() {
     // SAI1-4, blocks A and B: SAIEN off.
     for sai in [0x4001_5800, 0x4001_5C00, 0x4001_6000, 0x5800_5400u32] {
         for block in [0x04, 0x24] {
-            poke(sai + block, &|v| v & !(1 << 16));
+            poke(sai + block, &|value| value & !(1 << 16));
         }
     }
     // DMA1 and DMA2: eight streams each, SxCR.EN off.
     for dma in [0x4002_0000u32, 0x4002_0400] {
         for stream in 0..8 {
-            poke(dma + 0x10 + 0x18 * stream, &|v| v & !1);
+            poke(dma + 0x10 + 0x18 * stream, &|value| value & !1);
         }
     }
     // BDMA: eight channels, CCRx.EN off. MDMA: sixteen, CxCR.EN off.
     for channel in 0..8 {
-        poke(0x5802_5408 + 0x14 * channel, &|v| v & !1);
+        poke(0x5802_5408 + 0x14 * channel, &|value| value & !1);
     }
     for channel in 0..16 {
-        poke(0x5200_004C + 0x40 * channel, &|v| v & !1);
+        poke(0x5200_004C + 0x40 * channel, &|value| value & !1);
     }
     // SPI2: no more DMA requests (the flasher re-sets it up polled).
-    poke(0x4000_3808, &|v| v & !((1 << 14) | (1 << 15)));
+    poke(0x4000_3808, &|value| value & !((1 << 14) | (1 << 15)));
     // RCC_AHB1RSTR: OTG1 HS (bit 25) and OTG2 FS (bit 27) through reset.
-    poke(0x5802_4480, &|v| v | (1 << 25) | (1 << 27));
-    poke(0x5802_4480, &|v| v & !((1 << 25) | (1 << 27)));
+    poke(0x5802_4480, &|value| value | (1 << 25) | (1 << 27));
+    poke(0x5802_4480, &|value| value & !((1 << 25) | (1 << 27)));
 }
 
 /// `status`'s lines.
-fn status(w: &mut dyn Write) -> fmt::Result {
+fn status(out: &mut dyn Write) -> fmt::Result {
     // SAFETY: the backup registers and the unique ID, read only.
     let state = unsafe {
         SelfUpdateState {
@@ -344,7 +344,7 @@ fn status(w: &mut dyn Write) -> fmt::Result {
             ],
         }
     };
-    self_update_status(&state, w)
+    self_update_status(&state, out)
 }
 
 /// RTC_BKP17R's breadcrumb: where the handoff got to, for the gate.

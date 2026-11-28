@@ -116,16 +116,16 @@ pub fn barrier() {
 }
 
 pub fn cycle_counter_on() {
-    modify(DEMCR, |v| v | DEMCR_TRCENA);
+    modify(DEMCR, |value| value | DEMCR_TRCENA);
     write(DWT_LAR, 0xC5AC_CE55);
-    modify(DWT_CTRL, |v| v | 1);
+    modify(DWT_CTRL, |value| value | 1);
 }
 
 /// A flash word read with a double ECC error's bus fault ignored
 /// (FAULTMASK and CCR.BFHFNMIGN, as the slot guard reads bank 2, ADR
 /// 0272): the caller reads FLASH_SR1.DBECCERR after.
 pub fn masked_read(addr: u32) -> [u8; 32] {
-    modify(scb::CCR, |v| v | scb::BFHFNMIGN);
+    modify(scb::CCR, |value| value | scb::BFHFNMIGN);
     let mut data = [0u8; 32];
     // SAFETY: FAULTMASK set and cleared around eight word loads from a
     // bank-1 flash word; nothing else runs.
@@ -136,7 +136,7 @@ pub fn masked_read(addr: u32) -> [u8; 32] {
         }
         asm!("dsb", "cpsie f", options(nostack, preserves_flags));
     }
-    modify(scb::CCR, |v| v & !scb::BFHFNMIGN);
+    modify(scb::CCR, |value| value & !scb::BFHFNMIGN);
     data
 }
 
@@ -150,7 +150,7 @@ pub fn caches_and_mpu_off() {
     const MPU_CTRL: Reg = 0xE000_ED94;
     // SAFETY: barriers only, around the cache and MPU writes.
     unsafe { asm!("dsb", "isb", options(nostack, preserves_flags)) };
-    modify(scb::CCR, |v| v & !(CCR_DC | CCR_IC));
+    modify(scb::CCR, |value| value & !(CCR_DC | CCR_IC));
     write(ICIALLU, 0);
     write(MPU_CTRL, 0);
     // SAFETY: as above.

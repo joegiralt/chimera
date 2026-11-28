@@ -67,15 +67,15 @@ impl Rig {
     }
 
     fn marks(&self) -> Vec<Bank1Mark> {
-        self.marks.all.iter().map(|(m, _)| *m).collect()
+        self.marks.all.iter().map(|(mark, _)| *mark).collect()
     }
 }
 
 #[test]
 fn a_clean_run_writes_the_image_with_the_vector_word_last() {
     let mut rig = Rig::new(LEN, 1);
-    let p = rig.plan(Mode::Install);
-    assert_eq!(rig.go(&p), Outcome::Done);
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Done);
     assert!(rig.holds(&rig.new.clone()));
     assert_eq!(rig.flash.ops.last(), Some(&Op::Program(0)));
     assert_eq!(rig.flash.ops.iter().filter(|op| **op == Op::Program(0)).count(), 1);
@@ -92,9 +92,9 @@ fn the_watchdog_is_kicked_within_50_ms_on_every_path() {
         let mut rig = Rig::new(LEN, pieces);
         rig.flash.erase_us = 4_000_000;
         rig.flash.program_us = 260;
-        let mut p = rig.plan(Mode::Install);
-        p.card_fail = card_fail;
-        assert_eq!(rig.go(&p), Outcome::Done);
+        let mut plan = rig.plan(Mode::Install);
+        plan.card_fail = card_fail;
+        assert_eq!(rig.go(&plan), Outcome::Done);
         assert!(
             rig.clock.worst_gap <= 50_000,
             "{pieces} runs: {} us between kicks",
@@ -106,8 +106,8 @@ fn the_watchdog_is_kicked_within_50_ms_on_every_path() {
 #[test]
 fn a_dry_run_reads_everything_and_writes_nothing() {
     let mut rig = Rig::new(LEN, 5);
-    let p = rig.plan(Mode::Dry);
-    assert_eq!(rig.go(&p), Outcome::Dry);
+    let plan = rig.plan(Mode::Dry);
+    assert_eq!(rig.go(&plan), Outcome::Dry);
     assert!(rig.flash.ops.is_empty());
     assert!(!rig.flash.unlocked);
     assert!(rig.holds(&rig.old.clone()));
@@ -134,9 +134,9 @@ fn every_dry_failure_aborts_before_any_erase() {
     ];
     for (spoil, why) in cases {
         let mut rig = Rig::new(LEN, 3);
-        let mut p = rig.plan(Mode::Install);
-        spoil(&mut rig, &mut p);
-        assert_eq!(rig.go(&p), Outcome::Aborted(why));
+        let mut plan = rig.plan(Mode::Install);
+        spoil(&mut rig, &mut plan);
+        assert_eq!(rig.go(&plan), Outcome::Aborted(why));
         assert!(rig.flash.ops.is_empty(), "{why:?}");
         assert!(rig.holds(&rig.old.clone()));
         assert_eq!(rig.marks(), [Bank1Mark::Aborted(why)]);
@@ -146,9 +146,9 @@ fn every_dry_failure_aborts_before_any_erase() {
 #[test]
 fn a_card_error_once_mid_write_is_retried() {
     let mut rig = Rig::new(LEN, 4);
-    let mut p = rig.plan(Mode::Install);
-    p.card_fail = CardFail::Once;
-    assert_eq!(rig.go(&p), Outcome::Done);
+    let mut plan = rig.plan(Mode::Install);
+    plan.card_fail = CardFail::Once;
+    assert_eq!(rig.go(&plan), Outcome::Done);
     assert!(rig.holds(&rig.new.clone()));
     let s3 = Op::Erase(Bank1Sector::S3);
     assert_eq!(rig.flash.ops.iter().filter(|op| **op == s3).count(), 2);
@@ -157,10 +157,10 @@ fn a_card_error_once_mid_write_is_retried() {
 #[test]
 fn a_card_error_always_fails_with_the_vectors_erased() {
     let mut rig = Rig::new(LEN, 4);
-    let mut p = rig.plan(Mode::Install);
-    p.card_fail = CardFail::Always;
-    assert_eq!(rig.go(&p), Outcome::Failed);
-    assert!(rig.flash.mem[..32].iter().all(|&b| b == 0xFF));
+    let mut plan = rig.plan(Mode::Install);
+    plan.card_fail = CardFail::Always;
+    assert_eq!(rig.go(&plan), Outcome::Failed);
+    assert!(rig.flash.mem[..32].iter().all(|&byte| byte == 0xFF));
     assert!(rig.bar.failed);
     assert_eq!(rig.marks(), [Bank1Mark::Writing]);
     assert!(FAIL_BLOCK * 512 >= Bank1Sector::S3.offset());
@@ -172,8 +172,8 @@ fn flash_errors_and_ecc_are_retried_per_sector() {
     rig.flash.erase_fails.push((Bank1Sector::S2, 2));
     rig.flash.program_fails.push((0x4_0000 + 64, 1));
     rig.flash.ecc.push((0x6_0000 + 96, 1));
-    let p = rig.plan(Mode::Install);
-    assert_eq!(rig.go(&p), Outcome::Done);
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Done);
     assert!(rig.holds(&rig.new.clone()));
 }
 
@@ -181,22 +181,22 @@ fn flash_errors_and_ecc_are_retried_per_sector() {
 fn a_sector_that_never_takes_fails_after_three_tries() {
     let mut rig = Rig::new(LEN, 1);
     rig.flash.program_fails.push((0x8_0000, 3));
-    let p = rig.plan(Mode::Install);
-    assert_eq!(rig.go(&p), Outcome::Failed);
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Failed);
     let s5 = Op::Erase(Bank1Sector::S5);
     assert_eq!(rig.flash.ops.iter().filter(|op| **op == s5).count(), 3);
-    assert!(rig.flash.mem[..32].iter().all(|&b| b == 0xFF));
+    assert!(rig.flash.mem[..32].iter().all(|&byte| byte == 0xFF));
 }
 
 #[test]
 fn odd_lengths_pad_with_ff_and_span_their_sectors() {
     for len in [32, 33, 513, 131_072, 131_073, 917_503] {
         let mut rig = Rig::new(len, 2.min(len.div_ceil(512) as u32));
-        let p = rig.plan(Mode::Install);
-        assert_eq!(rig.go(&p), Outcome::Done, "{len}");
+        let plan = rig.plan(Mode::Install);
+        assert_eq!(rig.go(&plan), Outcome::Done, "{len}");
         assert!(rig.holds(&rig.new.clone()), "{len}");
         let pad_end = len.next_multiple_of(32);
-        assert!(rig.flash.mem[len..pad_end].iter().all(|&b| b == 0xFF), "{len}");
+        assert!(rig.flash.mem[len..pad_end].iter().all(|&byte| byte == 0xFF), "{len}");
         let erases = rig.flash.ops.iter().filter(|op| matches!(op, Op::Erase(_))).count();
         assert_eq!(erases, len.div_ceil(131_072), "{len}");
     }
@@ -235,8 +235,8 @@ fn a_power_cut_at_any_op_never_leaves_a_bootable_partial_image() {
     let len = 2 * 131_072 + 1_000;
     let mut clean = Rig::new(len, 3);
     clean.flash.erase_us = 200;
-    let p = clean.plan(Mode::Install);
-    assert_eq!(clean.go(&p), Outcome::Done);
+    let plan = clean.plan(Mode::Install);
+    assert_eq!(clean.go(&plan), Outcome::Done);
     let ops = clean.flash.ops.clone();
     let total = ops.len();
     let cuts = (0..total).filter(|&cut| {
@@ -246,8 +246,8 @@ fn a_power_cut_at_any_op_never_leaves_a_bootable_partial_image() {
         let mut rig = Rig::new(len, 3);
         rig.flash.erase_us = 200;
         rig.flash.cut = Some(cut);
-        let p = rig.plan(Mode::Install);
-        let _ = rig.go(&p);
+        let plan = rig.plan(Mode::Install);
+        let _ = rig.go(&plan);
         let left = rig.flash.snapshot.clone().expect("cut reached");
         let verdict = boots(&left, &rig.old, &rig.new);
         assert_eq!(verdict, Boots::Never, "cut at op {cut} of {total}");
@@ -259,12 +259,12 @@ fn the_gates_pull_holds_three_seconds_where_asked() {
     use chimera_image::flasher::PullAt;
     for at in [PullAt::Erased, PullAt::Mid, PullAt::Vectors] {
         let mut plain = Rig::new(LEN, 1);
-        let p = plain.plan(Mode::Install);
-        assert_eq!(plain.go(&p), Outcome::Done);
+        let plan = plain.plan(Mode::Install);
+        assert_eq!(plain.go(&plan), Outcome::Done);
         let mut held = Rig::new(LEN, 1);
-        let mut p = held.plan(Mode::Install);
-        p.pull = at;
-        assert_eq!(held.go(&p), Outcome::Done);
+        let mut plan = held.plan(Mode::Install);
+        plan.pull = at;
+        assert_eq!(held.go(&plan), Outcome::Done);
         let extra = held.time.now() - plain.time.now();
         assert!((3_000_000..3_100_000).contains(&extra), "{at:?}: {extra} us");
         assert!(held.clock.worst_gap <= 50_000);

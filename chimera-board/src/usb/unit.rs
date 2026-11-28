@@ -157,8 +157,8 @@ impl Unit for ChipUnit<'_> {
     }
 
     #[cfg(feature = "bank2")]
-    fn self_update(&self, w: &mut dyn core::fmt::Write) -> core::fmt::Result {
-        crate::bank2::board_door(|d| (d.self_update.status)(w)).unwrap_or(Ok(()))
+    fn self_update(&self, out: &mut dyn core::fmt::Write) -> core::fmt::Result {
+        crate::bank2::board_door(|door| (door.self_update.status)(out)).unwrap_or(Ok(()))
     }
 
     #[cfg(all(feature = "card-put", not(feature = "bench")))]

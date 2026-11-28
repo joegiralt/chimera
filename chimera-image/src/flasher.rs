@@ -29,16 +29,16 @@ const BLOB_CRC_AT: usize = BLOB_HEADER_AT + 16;
 /// A blob's header as the link leaves it: magic and format; the length
 /// and CRC are the build's to fill (`seal_blob`).
 pub const BLOB_HEADER: [u8; BLOB_HEADER_LEN] = {
-    let mut h = [0u8; BLOB_HEADER_LEN];
-    let mut i = 0;
-    while i < 8 {
-        h[i] = BLOB_MAGIC[i];
-        i += 1;
+    let mut header = [0u8; BLOB_HEADER_LEN];
+    let mut index = 0;
+    while index < 8 {
+        header[index] = BLOB_MAGIC[index];
+        index += 1;
     }
-    let f = BLOB_FORMAT.to_le_bytes();
-    h[8] = f[0];
-    h[9] = f[1];
-    h
+    let format = BLOB_FORMAT.to_le_bytes();
+    header[8] = format[0];
+    header[9] = format[1];
+    header
 };
 
 /// The blob's CRC-32, its CRC field read as zero.
@@ -53,14 +53,14 @@ fn blob_crc(blob: &[u8]) -> u32 {
 /// Inline: the machine outliner would share its repeated call from a bank-1
 /// outline, which may not reach into bank 2 (ADR 0251).
 #[inline(always)]
-fn u32_at(b: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
+fn u32_at(bytes: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
 }
 
 /// Fills a linked blob's length and CRC. `None` if it has no header or is
 /// over `BLOB_MAX`.
 pub fn seal_blob(blob: &mut [u8]) -> Option<()> {
-    let len = u32::try_from(blob.len()).ok().filter(|&n| n <= BLOB_MAX)?;
+    let len = u32::try_from(blob.len()).ok().filter(|&length| length <= BLOB_MAX)?;
     if blob.get(BLOB_HEADER_AT..BLOB_HEADER_AT + 10)? != &BLOB_HEADER[..10] {
         return None;
     }
@@ -205,31 +205,31 @@ impl Plan {
         let total = self
             .runs()
             .iter()
-            .try_fold(0u32, |sum, r| (r.blocks > 0).then(|| sum.checked_add(r.blocks))?);
+            .try_fold(0u32, |sum, run| (run.blocks > 0).then(|| sum.checked_add(run.blocks))?);
         self.run_count > 0 && total == Some(self.len.blocks())
     }
 
     /// File block `block`'s device block.
     pub fn lba(&self, block: u32) -> Option<u32> {
         let mut left = block;
-        for r in self.runs() {
-            if left < r.blocks {
-                return r.lba.checked_add(left);
+        for run in self.runs() {
+            if left < run.blocks {
+                return run.lba.checked_add(left);
             }
-            left -= r.blocks;
+            left -= run.blocks;
         }
         None
     }
 
     pub fn encode(&self) -> [u8; PLAN_LEN] {
-        let mut b = [0u8; PLAN_LEN];
-        b[..8].copy_from_slice(&PLAN_MAGIC);
-        b[0x08..0x0A].copy_from_slice(&PLAN_FORMAT.to_le_bytes());
-        b[0x0A] = match self.mode {
+        let mut bytes = [0u8; PLAN_LEN];
+        bytes[..8].copy_from_slice(&PLAN_MAGIC);
+        bytes[0x08..0x0A].copy_from_slice(&PLAN_FORMAT.to_le_bytes());
+        bytes[0x0A] = match self.mode {
             Mode::Install => 0,
             Mode::Dry => 1,
         };
-        b[0x0B] = match self.card_fail {
+        bytes[0x0B] = match self.card_fail {
             CardFail::None => 0,
             CardFail::Once => 1,
             CardFail::Always => 2,
@@ -241,8 +241,8 @@ impl Plan {
             self.spi_kernel_hz,
             u32::from(self.run_count),
         ];
-        for (i, w) in words.into_iter().enumerate() {
-            b[0x0C + 4 * i..0x10 + 4 * i].copy_from_slice(&w.to_le_bytes());
+        for (index, word) in words.into_iter().enumerate() {
+            bytes[0x0C + 4 * index..0x10 + 4 * index].copy_from_slice(&word.to_le_bytes());
         }
         let bar = [
             self.bar.x,
@@ -253,68 +253,68 @@ impl Plan {
             self.bar.fill,
             self.bar.alert,
         ];
-        for (i, h) in bar.into_iter().enumerate() {
-            b[0x20 + 2 * i..0x22 + 2 * i].copy_from_slice(&h.to_le_bytes());
+        for (index, value) in bar.into_iter().enumerate() {
+            bytes[0x20 + 2 * index..0x22 + 2 * index].copy_from_slice(&value.to_le_bytes());
         }
-        b[0x2E] = match self.pull {
+        bytes[0x2E] = match self.pull {
             PullAt::None => 0,
             PullAt::Erased => 1,
             PullAt::Mid => 2,
             PullAt::Vectors => 3,
         };
-        for (i, r) in self.runs.iter().enumerate() {
-            let at = RUNS_AT + 8 * i;
-            b[at..at + 4].copy_from_slice(&r.lba.to_le_bytes());
-            b[at + 4..at + 8].copy_from_slice(&r.blocks.to_le_bytes());
+        for (index, run) in self.runs.iter().enumerate() {
+            let at = RUNS_AT + 8 * index;
+            bytes[at..at + 4].copy_from_slice(&run.lba.to_le_bytes());
+            bytes[at + 4..at + 8].copy_from_slice(&run.blocks.to_le_bytes());
         }
         let mut crc = Crc32::new();
-        crc.update(&b[..PLAN_CRC_AT]);
-        b[PLAN_CRC_AT..].copy_from_slice(&crc.finish().to_le_bytes());
-        b
+        crc.update(&bytes[..PLAN_CRC_AT]);
+        bytes[PLAN_CRC_AT..].copy_from_slice(&crc.finish().to_le_bytes());
+        bytes
     }
 
-    pub fn decode(b: &[u8; PLAN_LEN]) -> Result<Plan, PlanFail> {
-        if b[..8] != PLAN_MAGIC {
+    pub fn decode(bytes: &[u8; PLAN_LEN]) -> Result<Plan, PlanFail> {
+        if bytes[..8] != PLAN_MAGIC {
             return Err(PlanFail::Magic);
         }
-        if b[0x08..0x0A] != PLAN_FORMAT.to_le_bytes() {
+        if bytes[0x08..0x0A] != PLAN_FORMAT.to_le_bytes() {
             return Err(PlanFail::Format);
         }
         let mut crc = Crc32::new();
-        crc.update(&b[..PLAN_CRC_AT]);
-        if u32_at(b, PLAN_CRC_AT) != crc.finish() {
+        crc.update(&bytes[..PLAN_CRC_AT]);
+        if u32_at(bytes, PLAN_CRC_AT) != crc.finish() {
             return Err(PlanFail::Crc);
         }
-        let mode = match b[0x0A] {
+        let mode = match bytes[0x0A] {
             0 => Mode::Install,
             1 => Mode::Dry,
             _ => return Err(PlanFail::Field),
         };
-        let card_fail = match b[0x0B] {
+        let card_fail = match bytes[0x0B] {
             0 => CardFail::None,
             1 => CardFail::Once,
             2 => CardFail::Always,
             _ => return Err(PlanFail::Field),
         };
-        let pull = match b[0x2E] {
+        let pull = match bytes[0x2E] {
             0 => PullAt::None,
             1 => PullAt::Erased,
             2 => PullAt::Mid,
             3 => PullAt::Vectors,
             _ => return Err(PlanFail::Field),
         };
-        let len = ImageLen::new(u32_at(b, 0x0C)).ok_or(PlanFail::Len)?;
-        let run_count = u32_at(b, 0x1C);
+        let len = ImageLen::new(u32_at(bytes, 0x0C)).ok_or(PlanFail::Len)?;
+        let run_count = u32_at(bytes, 0x1C);
         if run_count as usize > MAX_RUNS {
             return Err(PlanFail::Runs);
         }
-        let half = |i: usize| u16::from_le_bytes([b[0x20 + 2 * i], b[0x21 + 2 * i]]);
+        let half = |index: usize| u16::from_le_bytes([bytes[0x20 + 2 * index], bytes[0x21 + 2 * index]]);
         let mut runs = [Run::default(); MAX_RUNS];
-        for (i, r) in runs.iter_mut().enumerate() {
-            let at = RUNS_AT + 8 * i;
-            *r = Run {
-                lba: u32_at(b, at),
-                blocks: u32_at(b, at + 4),
+        for (index, run) in runs.iter_mut().enumerate() {
+            let at = RUNS_AT + 8 * index;
+            *run = Run {
+                lba: u32_at(bytes, at),
+                blocks: u32_at(bytes, at + 4),
             };
         }
         let plan = Plan {
@@ -322,9 +322,9 @@ impl Plan {
             card_fail,
             pull,
             len,
-            crc: u32_at(b, 0x10),
-            cpu_hz: u32_at(b, 0x14),
-            spi_kernel_hz: u32_at(b, 0x18),
+            crc: u32_at(bytes, 0x10),
+            cpu_hz: u32_at(bytes, 0x14),
+            spi_kernel_hz: u32_at(bytes, 0x18),
             bar: BarSpec {
                 x: half(0),
                 y: half(1),

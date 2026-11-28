@@ -24,7 +24,7 @@ fn main() {
         println!("cargo:rerun-if-changed={}", root.join(dir).display());
     }
     println!("cargo:rerun-if-changed=build.rs");
-    let wanted = env::var("TARGET").is_ok_and(|t| t == TARGET)
+    let wanted = env::var("TARGET").is_ok_and(|target| target == TARGET)
         && env::var_os("CARGO_FEATURE_BANK2").is_some();
     if !wanted {
         fs::write(&out, []).expect("an empty flasher");

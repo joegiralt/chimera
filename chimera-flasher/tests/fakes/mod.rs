@@ -75,7 +75,7 @@ const BLOCK_US: u64 = 230;
 
 impl FakeCard {
     pub fn holding(time: &Time, file: &[u8], runs: &[Run]) -> Self {
-        let end = runs.iter().map(|r| r.lba + r.blocks).max().unwrap_or(0);
+        let end = runs.iter().map(|run| run.lba + run.blocks).max().unwrap_or(0);
         let mut disk = vec![0x5A; end as usize * 512];
         let mut block = 0usize;
         for run in runs {
@@ -246,7 +246,7 @@ impl Flash for FakeFlash {
         }
         let at = offset as usize;
         assert!(
-            self.mem[at..at + 32].iter().all(|&b| b == 0xFF),
+            self.mem[at..at + 32].iter().all(|&byte| byte == 0xFF),
             "program over a word not erased at {offset:#x}"
         );
         self.running = Running::Program {
@@ -268,7 +268,7 @@ impl Flash for FakeFlash {
             }
             Running::Erase { sector, .. } => {
                 self.running = Running::Idle;
-                let failed = match self.erase_fails.iter_mut().find(|(s, left)| *s == sector && *left > 0) {
+                let failed = match self.erase_fails.iter_mut().find(|(failing, left)| *failing == sector && *left > 0) {
                     Some(hit) => {
                         hit.1 -= 1;
                         true

@@ -442,8 +442,8 @@ impl Usb {
                 // bank 2's, through the board's door; closed, no answer.
                 #[cfg(feature = "bank2")]
                 let bank1 = match req {
-                    Ok(Request::Bank1(line)) => crate::bank2::board_door(|d| {
-                        (d.self_update.answer)(store, ui, &line, cpu_hz)
+                    Ok(Request::Bank1(line)) => crate::bank2::board_door(|door| {
+                        (door.self_update.answer)(store, ui, &line, cpu_hz)
                     }),
                     _ => None,
                 };
@@ -490,7 +490,7 @@ impl Usb {
             // `bank1`'s plan, once its OK is out (ADR 0344): the flasher
             // runs after the drain, and never comes back.
             #[cfg(feature = "bank2")]
-            let handoff = bank1.filter(|a| sent.is_ok() && a.plan.is_some());
+            let handoff = bank1.filter(|said| sent.is_ok() && said.plan.is_some());
             #[cfg(not(feature = "bank2"))]
             let handoff: Option<chimera_core::console::Bank1Answer> = None;
             let restart = restart_after(dfu, sweep_ask, bank2.as_ref(), sent.is_ok()).map(|kind| {
@@ -511,7 +511,7 @@ impl Usb {
             }
             #[cfg(feature = "bank2")]
             if let Some(ready) = handoff {
-                crate::bank2::board_door(|d| (d.self_update.handoff)(display, &ready));
+                crate::bank2::board_door(|door| (door.self_update.handoff)(display, &ready));
             }
             return restart;
         }
