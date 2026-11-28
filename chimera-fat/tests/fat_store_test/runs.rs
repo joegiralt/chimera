@@ -1,0 +1,163 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use super::*;
+
+/// The bytes `runs` names, read raw from the device, cut to `len`.
+fn raw_runs(disk: &RamDisk, runs: &[(u32, u32)], len: u32) -> Vec<u8> {
+    let mut out: Vec<u8> = runs
+        .iter()
+        .flat_map(|&(at, n)| (at..at + n).flat_map(|b| disk.block(b)))
+        .collect();
+    out.truncate(len as usize);
+    out
+}
+
+#[test]
+fn runs_name_the_files_blocks_on_the_device() {
+    let (disk, vol) = card();
+    let mut s = probed(&disk);
+    let cluster = layout_of(&disk).cluster_bytes() as usize;
+    let body = pattern(3, 3 * cluster + 100);
+    s.write(vol, name(b"DATA"), &mut |w| w.put(&body)).unwrap();
+    let mut runs = Vec::new();
+    let (len, _) = s
+        .runs(vol, name(b"DATA"), &mut |at, n| runs.push((at, n)))
+        .unwrap();
+    assert_eq!(len as usize, body.len());
+    assert_eq!(runs.len(), 1, "a fresh file on an empty card is one run");
+    assert_eq!(runs[0].1, (body.len() as u32).div_ceil(512));
+    assert_eq!(raw_runs(&disk, &runs, len), body);
+}
+
+#[test]
+fn runs_split_where_the_chain_jumps() {
+    let (disk, vol) = card();
+    let cluster = layout_of(&disk).cluster_bytes() as usize;
+    let body = pattern(4, 3 * cluster);
+    let mut s = probed(&disk);
+    s.write(vol, name(b"DATA"), &mut |w| w.put(&body)).unwrap();
+    let first = start(&disk, b"DATA    BIN");
+    s.delete(vol, name(b"DATA")).unwrap();
+    // A fresh store starts its search at cluster 2: it takes `first` again,
+    // then has to jump the bad cluster after it.
+    put(&disk, first + 1, layout_of(&disk).end_mark() - 8);
+    let mut s = probed(&disk);
+    s.write(vol, name(b"DATA"), &mut |w| w.put(&body)).unwrap();
+    let mut runs = Vec::new();
+    let (len, _) = s
+        .runs(vol, name(b"DATA"), &mut |at, n| runs.push((at, n)))
+        .unwrap();
+    let per = (cluster / 512) as u32;
+    assert_eq!(runs.len(), 2);
+    assert_eq!((runs[0].1, runs[1].1), (per, 2 * per));
+    assert_eq!(raw_runs(&disk, &runs, len), body);
+}
+
+#[test]
+fn runs_follow_a_fragmented_chain() {
+    let (disk, vol) = card();
+    let mut s = probed(&disk);
+    let cluster = layout_of(&disk).cluster_bytes() as usize;
+    let a = pattern(1, 2 * cluster);
+    let b = pattern(2, cluster);
+    let c = pattern(3, 5 * cluster + 77);
+    s.write(vol, name(b"A"), &mut |w| w.put(&a)).unwrap();
+    s.write(vol, name(b"B"), &mut |w| w.put(&b)).unwrap();
+    s.delete(vol, name(b"A")).unwrap();
+    // A fresh store searches from cluster 2: it fills A's hole, then jumps B.
+    let mut s = probed(&disk);
+    s.write(vol, name(b"C"), &mut |w| w.put(&c)).unwrap();
+    let r = Store::runs(&mut s, vol, name(b"C")).unwrap();
+    assert_eq!(r.len.get() as usize, c.len());
+    assert!(r.ext.runs() > 1, "C jumps over B");
+    let max = BlockCount::new(u32::MAX).unwrap();
+    let raw: Vec<u8> = r
+        .ext
+        .transfers(FileBlock::new(0), u32::MAX, max)
+        .flat_map(|(at, n)| (at.get()..at.get() + n.get()).flat_map(|b| disk.block(b)))
+        .take(c.len())
+        .collect();
+    assert_eq!(raw, c);
+}
+
+#[test]
+fn runs_of_a_missing_file_is_not_found() {
+    let (disk, vol) = card();
+    let mut s = probed(&disk);
+    let mut f = |_, _| panic!("no runs");
+    assert_eq!(
+        s.runs(vol, name(b"NONE"), &mut f),
+        Err(StoreError::NotFound)
+    );
+}
+
+/// The card `base` with its partition moved to `at` by the MBR: block `at`
+/// onward is the partition's, read through to `base`'s.
+struct High {
+    base: Rc<RamDisk>,
+    at: u32,
+}
+
+impl BlockDevice for High {
+    type Error = image::DiskError;
+
+    fn read(
+        &self,
+        blocks: &mut [embedded_sdmmc::Block],
+        start: embedded_sdmmc::BlockIdx,
+    ) -> Result<(), image::DiskError> {
+        for (i, b) in blocks.iter_mut().enumerate() {
+            let idx = start.0 + i as u32;
+            b.contents = match idx {
+                0 => {
+                    let mut mbr = self.base.block(0);
+                    mbr[454..458].copy_from_slice(&self.at.to_le_bytes());
+                    mbr
+                }
+                n if n >= self.at => self.base.block(PART_LBA + (n - self.at)),
+                _ => return Err(image::DiskError),
+            };
+        }
+        Ok(())
+    }
+
+    fn write(
+        &self,
+        _: &[embedded_sdmmc::Block],
+        _: embedded_sdmmc::BlockIdx,
+    ) -> Result<(), image::DiskError> {
+        Err(image::DiskError)
+    }
+
+    fn num_blocks(&self) -> Result<embedded_sdmmc::BlockCount, image::DiskError> {
+        Ok(embedded_sdmmc::BlockCount(u32::MAX))
+    }
+}
+
+impl chimera_fat::Medium for High {}
+
+/// M7: a partition whose offset puts a file's blocks past u32::MAX refuses
+/// the file as corrupt; its runs never name an LBA that wrapped.
+#[test]
+fn runs_past_the_last_lba_are_corrupt() {
+    let (disk, vol) = card();
+    let mut s = probed(&disk);
+    let cluster = layout_of(&disk).cluster_bytes() as usize;
+    s.write(vol, name(b"DATA"), &mut |w| w.put(&pattern(5, 2 * cluster)))
+        .unwrap();
+    let mut runs = Vec::new();
+    s.runs(vol, name(b"DATA"), &mut |at, n| runs.push((at, n)))
+        .unwrap();
+    let first = runs[0].0 - PART_LBA;
+    // The FAT and the root below the file's blocks still read; its blocks
+    // land past u32::MAX.
+    let at = u32::MAX - first + 1;
+    let mut s = FatStore::new(High { base: disk, at });
+    let vol = s.mount().unwrap();
+    let mut got = Vec::new();
+    assert_eq!(
+        s.runs(vol, name(b"DATA"), &mut |at, n| got.push((at, n))),
+        Err(StoreError::Corrupt)
+    );
+}
