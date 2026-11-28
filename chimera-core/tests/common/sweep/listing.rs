@@ -3,8 +3,6 @@
 
 use super::*;
 
-// ── The registry ───────────────────────────────────────────────────────
-
 /// One user-facing parameter: a block instance and its spec.
 #[derive(Clone, Copy, Debug)]
 pub struct Param {

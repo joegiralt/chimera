@@ -3,10 +3,6 @@
 
 use super::*;
 
-// ---------------------------------------------------------------------------
-// Shed
-// ---------------------------------------------------------------------------
-
 /// Part 1's older held notes, Part 0's newer ones on RESERVE 4: a shed
 /// takes Part 1's newest held note before any guarded one (today's order
 /// would take Part 0's newest first), and a guarded voice only once none

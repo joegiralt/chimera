@@ -3,10 +3,6 @@
 
 use super::*;
 
-// ---------------------------------------------------------------------------
-// RESERVE
-// ---------------------------------------------------------------------------
-
 /// Part 0 holds 4 voices on RESERVE 4; Part 1 fills the pool. Part 1's
 /// next note takes its own oldest, not Part 0's older voice.
 #[test]

@@ -3,10 +3,6 @@
 
 use super::*;
 
-// ---------------------------------------------------------------------------
-// The types
-// ---------------------------------------------------------------------------
-
 #[test]
 fn counts_and_caps_are_bounded() {
     assert_eq!(VoiceCount::new(MAX_VOICES as u8), Some(VoiceCount::POOL));

@@ -3,8 +3,6 @@
 
 use super::*;
 
-// ── Levels ─────────────────────────────────────────────────────────────
-
 /// One held sound's level on each pair, after the output stage.
 #[derive(Clone, Copy, Debug)]
 pub struct Level {

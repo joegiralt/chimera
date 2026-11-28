@@ -1,11 +1,9 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use super::*;
+//! DRUM's hits (ADR 0280) inside the cap.
 
-// ---------------------------------------------------------------------------
-// DRUM's hits (ADR 0280) inside the cap
-// ---------------------------------------------------------------------------
+use super::*;
 
 /// Part 0 capped at 3: another Part's voice is older, voices are free.
 fn drum_at_cap() -> (Allocator, VoiceSet) {

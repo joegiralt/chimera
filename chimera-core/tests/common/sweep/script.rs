@@ -3,8 +3,6 @@
 
 use super::*;
 
-// ── The script ─────────────────────────────────────────────────────────
-
 /// One case's timeline, in blocks. A single note (C4) is held and
 /// released, then a chord (C3 E3 G3 C4) is held and released and its tail
 /// rendered until every voice is free or `bound` passes. A jump case moves

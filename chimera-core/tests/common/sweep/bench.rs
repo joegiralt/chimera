@@ -3,8 +3,6 @@
 
 use super::*;
 
-// ── The rig ────────────────────────────────────────────────────────────
-
 pub struct Bench {
     pub patch: Patch,
     pub perf: Box<Performance>,

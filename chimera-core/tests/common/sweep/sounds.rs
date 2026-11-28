@@ -3,8 +3,6 @@
 
 use super::*;
 
-// ── Sounds ─────────────────────────────────────────────────────────────
-
 /// The Sounds each parameter is swept on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Patch {
