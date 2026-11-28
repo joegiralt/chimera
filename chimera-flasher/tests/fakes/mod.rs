@@ -205,6 +205,8 @@ pub struct FakeFlash {
     pub mem: Vec<u8>,
     pub ops: Vec<Op>,
     pub unlocked: bool,
+    /// KEYR1's sequence doesn't clear LOCK.
+    pub unlock_fails: bool,
     running: Running,
     pub erase_us: u64,
     pub program_us: u64,
@@ -241,6 +243,7 @@ impl FakeFlash {
             mem,
             ops: Vec::new(),
             unlocked: false,
+            unlock_fails: false,
             running: Running::Idle,
             erase_us: 1_000_000,
             program_us: 40,
@@ -311,8 +314,8 @@ impl FakeFlash {
 
 impl Flash for FakeFlash {
     fn unlock(&mut self) -> bool {
-        self.unlocked = true;
-        true
+        self.unlocked = !self.unlock_fails;
+        self.unlocked
     }
 
     fn start_erase(&mut self, sector: Bank1Sector) {

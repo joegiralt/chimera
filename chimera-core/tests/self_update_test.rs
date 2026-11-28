@@ -12,9 +12,12 @@ use chimera_core::console::{
     bank1_run, self_update_status,
 };
 use chimera_core::console::{Console, Request, STAGED};
-use chimera_hal::store::{BANK1_IMAGE, Dir, Store, StoreError, Unsupported};
+use chimera_hal::store::{
+    BANK1_IMAGE, ByteSink, Dir, FileName, FileRuns, ReadSink, Runs, RunsError, Store, StoreError,
+    Unsupported, VolumeId,
+};
 use chimera_hal::testkit::MemStore;
-use chimera_hal::units::Hz;
+use chimera_hal::units::{BlockCount, Hz, Lba};
 use chimera_image::bank1::{AbortWhy, Bank1Mark, ImageCrc, ImageLen};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::Mode;
@@ -357,4 +360,158 @@ fn the_install_screen_names_the_images_own_version_or_none() {
     assert!(text(&installed).starts_with("OK bank1 verified 4000 "));
     assert!(installed.plan.is_some());
     assert_eq!(installed.title, None);
+}
+
+/// A card under `bank1`'s checks: its file in `runs` pieces, and reads of
+/// `/CHIMERA.BIN` past `fails_from` failing; every write and delete
+/// counted, so a refusal is seen to write nothing.
+struct Card {
+    files: MemStore,
+    runs: Option<u32>,
+    fails_from: Option<u32>,
+    writes: u32,
+}
+
+impl Card {
+    fn holding(files: MemStore) -> Self {
+        Card {
+            files,
+            runs: None,
+            fails_from: None,
+            writes: 0,
+        }
+    }
+}
+
+impl Store for Card {
+    fn mount(&mut self) -> Result<VolumeId, StoreError> {
+        self.files.mount()
+    }
+
+    fn clear_read_fault(&mut self) {
+        self.files.clear_read_fault();
+    }
+
+    fn list(
+        &mut self,
+        vol: VolumeId,
+        dir: Dir,
+        each: &mut dyn FnMut(FileName, u32),
+    ) -> Result<(), StoreError> {
+        self.files.list(vol, dir, each)
+    }
+
+    fn read(
+        &mut self,
+        vol: VolumeId,
+        file: FileName,
+        sink: &mut dyn ReadSink,
+    ) -> Result<(), StoreError> {
+        self.read_at(vol, file, 0, sink)
+    }
+
+    fn read_at(
+        &mut self,
+        vol: VolumeId,
+        file: FileName,
+        offset: u32,
+        sink: &mut dyn ReadSink,
+    ) -> Result<(), StoreError> {
+        if file == BANK1_IMAGE && self.fails_from.is_some_and(|from| offset >= from) {
+            return Err(StoreError::Io);
+        }
+        self.files.read_at(vol, file, offset, sink)
+    }
+
+    fn runs(&mut self, vol: VolumeId, file: FileName) -> Result<FileRuns, RunsError> {
+        let found = self.files.runs(vol, file)?;
+        let Some(pieces) = self.runs.filter(|_| file == BANK1_IMAGE) else {
+            return Ok(found);
+        };
+        let mut runs = Runs::new();
+        for piece in 0..pieces {
+            runs.push(Lba::new(1_000 + 10 * piece), BlockCount::ONE);
+        }
+        let ext = runs.finish().map_err(RunsError::Fragmented)?;
+        Ok(FileRuns { ext, ..found })
+    }
+
+    fn write(
+        &mut self,
+        vol: VolumeId,
+        file: FileName,
+        body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
+    ) -> Result<u32, StoreError> {
+        self.writes += 1;
+        self.files.write(vol, file, body)
+    }
+
+    fn delete(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
+        self.writes += 1;
+        self.files.delete(vol, file)
+    }
+
+    fn make_dir(&mut self, vol: VolumeId, dir: Dir) -> Result<(), StoreError> {
+        self.writes += 1;
+        self.files.make_dir(vol, dir)
+    }
+}
+
+/// `bank1 install` on `card` from `unit`: its answer, refused with no plan
+/// and nothing written.
+fn refused_on(card: &mut Card, bin: &[u8], unit: &Bank1Unit) -> String {
+    let answer = bank1_run(card, &arg(bin), unit, never);
+    assert!(answer.plan.is_none(), "{}", text(&answer));
+    assert_eq!(card.writes, 0);
+    text(&answer)
+}
+
+#[test]
+fn a_busy_or_unsaved_unit_refuses_before_the_card_is_read() {
+    let bin = firmware(INSTALLED, 4_000);
+    let mut card = Card::holding(card(&[(BANK1_IMAGE, bin.clone())]));
+    let mounts = card.files.mounts();
+    let busy = Bank1Unit {
+        busy: true,
+        unsaved: true,
+        ..idle()
+    };
+    assert_eq!(refused_on(&mut card, &bin, &busy), "ERR bank1: busy\n");
+    let unsaved = Bank1Unit {
+        unsaved: true,
+        ..idle()
+    };
+    assert_eq!(
+        refused_on(&mut card, &bin, &unsaved),
+        "ERR bank1: unsaved changes, save first\n"
+    );
+    assert_eq!(card.files.mounts(), mounts, "the card untouched");
+}
+
+#[test]
+fn a_file_in_more_than_32_runs_is_refused() {
+    let bin = firmware(INSTALLED, 40_000);
+    let mut card = Card::holding(card(&[(BANK1_IMAGE, bin.clone())]));
+    card.runs = Some(33);
+    assert_eq!(
+        refused_on(&mut card, &bin, &idle()),
+        "ERR bank1: file fragmented (33 runs), put it again\n"
+    );
+    // 32 runs that don't hold the file's 79 blocks: no plan either.
+    card.runs = Some(32);
+    assert_eq!(
+        refused_on(&mut card, &bin, &idle()),
+        "ERR bank1: FILE IS DAMAGED\n"
+    );
+}
+
+#[test]
+fn a_card_error_during_the_check_is_refused() {
+    let bin = firmware(INSTALLED, 40_000);
+    let mut card = Card::holding(card(&[(BANK1_IMAGE, bin.clone())]));
+    card.fails_from = Some(8_192);
+    assert_eq!(
+        refused_on(&mut card, &bin, &idle()),
+        "ERR bank1: CARD ERROR\n"
+    );
 }

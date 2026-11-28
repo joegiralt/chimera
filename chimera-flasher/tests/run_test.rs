@@ -383,7 +383,8 @@ fn a_power_cut_at_any_op_never_leaves_a_bootable_partial_image() {
     // Two sectors and a bit: S1 with the vector word, a second erase
     // before S1 is written, a short last sector. Every erase, the first
     // and last 40 ops and every 11th between are cut (each cut copies
-    // 900 KB of fake flash).
+    // 900 KB of fake flash). A torn erase here takes the vectors with it;
+    // one that spares them is `a_torn_s1_erase_that_spares_the_vectors…`.
     let len = 2 * 131_072 + 1_000;
     let mut clean = Rig::new(len, 3);
     clean.flash.erase_us = 200;
@@ -403,6 +404,60 @@ fn a_power_cut_at_any_op_never_leaves_a_bootable_partial_image() {
         let left = rig.flash.snapshot.clone().expect("cut reached");
         let verdict = boots(&left, &rig.old, &rig.new);
         assert_eq!(verdict, Boots::Never, "cut at op {cut} of {total}");
+    }
+}
+
+#[test]
+fn a_bank_that_wont_unlock_aborts_with_nothing_started() {
+    let mut rig = Rig::new(LEN, 2);
+    rig.flash.unlock_fails = true;
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Aborted(AbortWhy::Flash));
+    assert!(rig.flash.ops.is_empty());
+    assert!(rig.holds(&rig.old.clone()));
+    assert_eq!(rig.marks(), [Bank1Mark::Aborted(AbortWhy::Flash)]);
+}
+
+/// The power-cut sweep's run: two sectors and a bit, in three runs.
+fn sweep_rig(cut: Option<usize>, torn_keeps_head: bool) -> Rig {
+    let len = 2 * 131_072 + 1_000;
+    let mut rig = Rig::new(len, 3);
+    rig.flash.erase_us = 200;
+    rig.flash.cut = cut;
+    rig.flash.torn_keeps_head = torn_keeps_head;
+    let plan = rig.plan(Mode::Install);
+    let _ = rig.go(&plan);
+    rig
+}
+
+#[test]
+fn a_cut_after_the_vector_word_boots_the_new_image() {
+    // Power lost after the last op, before `Done` is marked: flash already
+    // holds the whole new image, vector word last.
+    let rig = sweep_rig(None, false);
+    assert_eq!(rig.marks().last(), Some(&Bank1Mark::Done(crc(&rig.new))));
+    assert_eq!(boots(&rig.flash.mem, &rig.old, &rig.new), Boots::New);
+}
+
+#[test]
+fn a_torn_s1_erase_that_spares_the_vectors_is_the_one_partial_image() {
+    // Hardware, not the order: an erase cut short can leave S1's first word
+    // whole over a body partly erased (spec § 11). Only a cut in S1's
+    // erase can; every other cut leaves the vectors erased.
+    let ops = sweep_rig(None, true).flash.ops;
+    for (cut, op) in ops.iter().enumerate() {
+        let rig = sweep_rig(Some(cut), true);
+        let left = rig.flash.snapshot.clone().expect("cut reached");
+        let verdict = boots(&left, &rig.old, &rig.new);
+        let want = if *op == Op::Erase(Bank1Sector::S1) {
+            Boots::Partial
+        } else {
+            Boots::Never
+        };
+        assert_eq!(verdict, want, "cut at op {cut}: {op:?}");
+        if cut > 60 {
+            break;
+        }
     }
 }
 
