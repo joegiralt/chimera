@@ -493,13 +493,14 @@ impl Usb {
             let handoff = bank1.filter(|said| sent.is_ok() && said.plan.is_some());
             #[cfg(not(feature = "bank2"))]
             let handoff: Option<chimera_core::console::Bank1Answer> = None;
-            let restart = restart_after(dfu, sweep_ask, bank2.as_ref(), sent.is_ok()).map(|kind| {
-                match kind {
-                    RestartKind::Dfu => Restart::Dfu(DfuAsked(())),
-                    RestartKind::Sweep => Restart::Sweep(SweepAsked(())),
-                    RestartKind::Bank2 => Restart::Bank2(Bank2Opened(())),
-                }
-            });
+            let restart =
+                restart_after(dfu, sweep_ask, bank2.as_ref(), sent.is_ok()).map(
+                    |kind| match kind {
+                        RestartKind::Dfu => Restart::Dfu(DfuAsked(())),
+                        RestartKind::Sweep => Restart::Sweep(SweepAsked(())),
+                        RestartKind::Bank2 => Restart::Bank2(Bank2Opened(())),
+                    },
+                );
             if restart.is_none() && handoff.is_none() {
                 return None;
             }

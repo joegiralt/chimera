@@ -14,9 +14,8 @@ use crate::sweep::{self, Fail};
 use crate::volume::{Layout, first_partition, layout};
 use chimera_hal::card_bus::CardFault;
 use chimera_hal::store::{
-    BANK1_IMAGE,
-    ByteSink, Dir, Doubt, FileName, FileRuns, Files, Mark, ReadSink, Runs, RunsError, Seal, Store,
-    StoreError, Sweep, SweepSeen, SweepStats, Swept, VolumeId,
+    BANK1_IMAGE, ByteSink, Dir, Doubt, FileName, FileRuns, Files, Mark, ReadSink, Runs, RunsError,
+    Seal, Store, StoreError, Sweep, SweepSeen, SweepStats, Swept, VolumeId,
 };
 use chimera_hal::units::{BlockCount, Bytes, Lba};
 use embedded_hal::delay::DelayNs;

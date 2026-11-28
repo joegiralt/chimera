@@ -75,7 +75,11 @@ const BLOCK_US: u64 = 230;
 
 impl FakeCard {
     pub fn holding(time: &Time, file: &[u8], runs: &[Run]) -> Self {
-        let end = runs.iter().map(|run| run.lba + run.blocks).max().unwrap_or(0);
+        let end = runs
+            .iter()
+            .map(|run| run.lba + run.blocks)
+            .max()
+            .unwrap_or(0);
         let mut disk = vec![0x5A; end as usize * 512];
         let mut block = 0usize;
         for run in runs {
@@ -118,12 +122,18 @@ impl Card for FakeCard {
         for block in lba..lba + count {
             self.time.pass(BLOCK_US);
             clock.kick();
-            if let Some(bad) = self.bad.iter_mut().find(|(at, left)| *at == block && *left > 0) {
+            if let Some(bad) = self
+                .bad
+                .iter_mut()
+                .find(|(at, left)| *at == block && *left > 0)
+            {
                 bad.1 = bad.1.saturating_sub(1);
                 return Err(CardError::Crc);
             }
             let at = block as usize * 512;
-            let data: &[u8; 512] = self.disk[at..at + 512].try_into().map_err(|_| CardError::Range)?;
+            let data: &[u8; 512] = self.disk[at..at + 512]
+                .try_into()
+                .map_err(|_| CardError::Range)?;
             if !sink(data) {
                 break;
             }
@@ -141,8 +151,15 @@ pub enum Op {
 #[derive(Clone, Copy, Debug)]
 enum Running {
     Idle,
-    Erase { sector: Bank1Sector, until: u64 },
-    Program { offset: u32, data: [u8; 32], until: u64 },
+    Erase {
+        sector: Bank1Sector,
+        until: u64,
+    },
+    Program {
+        offset: u32,
+        data: [u8; 32],
+        until: u64,
+    },
 }
 
 /// Bank 1's firmware area. `cut` freezes it at an op index: that op is
@@ -268,7 +285,11 @@ impl Flash for FakeFlash {
             }
             Running::Erase { sector, .. } => {
                 self.running = Running::Idle;
-                let failed = match self.erase_fails.iter_mut().find(|(failing, left)| *failing == sector && *left > 0) {
+                let failed = match self
+                    .erase_fails
+                    .iter_mut()
+                    .find(|(failing, left)| *failing == sector && *left > 0)
+                {
                     Some(hit) => {
                         hit.1 -= 1;
                         true
@@ -376,6 +397,14 @@ pub fn runs_for(len: usize, pieces: u32) -> Vec<Run> {
 
 pub fn plan(mode: Mode, file: &[u8], runs: &[Run]) -> Plan {
     let len = chimera_image::bank1::ImageLen::new(file.len() as u32).expect("an image length");
-    Plan::new(mode, len, crc(file), CPU_HZ, 100_000_000, BarSpec::default(), runs)
-        .expect("a plan")
+    Plan::new(
+        mode,
+        len,
+        crc(file),
+        CPU_HZ,
+        100_000_000,
+        BarSpec::default(),
+        runs,
+    )
+    .expect("a plan")
 }

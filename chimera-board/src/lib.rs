@@ -50,10 +50,10 @@ pub mod priority;
 #[cfg(not(feature = "sd-probe"))]
 pub mod probe;
 pub mod sd;
-#[cfg(all(feature = "bank2", feature = "usb-console"))]
-mod selfupdate;
 #[cfg(feature = "sd-probe")]
 mod sd_probe;
+#[cfg(all(feature = "bank2", feature = "usb-console"))]
+mod selfupdate;
 #[cfg(not(feature = "sd-probe"))]
 pub mod shared;
 #[cfg(feature = "usb-console")]

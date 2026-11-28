@@ -20,7 +20,12 @@ fn main() {
     let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("flasher.bin");
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let root = manifest.parent().expect("the workspace");
-    for dir in ["chimera-flasher", "chimera-image/src", "chimera-fat/src", "chimera-hal/src"] {
+    for dir in [
+        "chimera-flasher",
+        "chimera-image/src",
+        "chimera-fat/src",
+        "chimera-hal/src",
+    ] {
         println!("cargo:rerun-if-changed={}", root.join(dir).display());
     }
     println!("cargo:rerun-if-changed=build.rs");
@@ -34,7 +39,14 @@ fn main() {
     let cargo = env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let status = Command::new(cargo)
         .current_dir(root)
-        .args(["build", "--release", "-p", "chimera-flasher", "--features", "image"])
+        .args([
+            "build",
+            "--release",
+            "-p",
+            "chimera-flasher",
+            "--features",
+            "image",
+        ])
         .args(["--target", TARGET])
         .arg("--target-dir")
         .arg(&target_dir)
@@ -45,7 +57,10 @@ fn main() {
         .status()
         .expect("cargo for the flasher");
     assert!(status.success(), "the flasher's build failed");
-    let elf = target_dir.join(TARGET).join("release").join("chimera-flasher");
+    let elf = target_dir
+        .join(TARGET)
+        .join("release")
+        .join("chimera-flasher");
     let mut blob = load_image(&elf);
     seal_blob(&mut blob).expect("the flasher's header, and at most BLOB_MAX");
     fs::write(&out, &blob).expect("flasher.bin");
@@ -79,7 +94,9 @@ fn load_image(elf: &Path) -> Vec<u8> {
         if kind != 1 || filesz == 0 || headers {
             continue;
         }
-        let at = paddr.checked_sub(ITCM_BLOB as usize).expect("loaded at or above ITCM_BLOB");
+        let at = paddr
+            .checked_sub(ITCM_BLOB as usize)
+            .expect("loaded at or above ITCM_BLOB");
         if image.len() < at + filesz {
             image.resize(at + filesz, 0);
         }

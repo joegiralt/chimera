@@ -60,7 +60,9 @@ fn u32_at(bytes: &[u8], at: usize) -> u32 {
 /// Fills a linked blob's length and CRC. `None` if it has no header or is
 /// over `BLOB_MAX`.
 pub fn seal_blob(blob: &mut [u8]) -> Option<()> {
-    let len = u32::try_from(blob.len()).ok().filter(|&length| length <= BLOB_MAX)?;
+    let len = u32::try_from(blob.len())
+        .ok()
+        .filter(|&length| length <= BLOB_MAX)?;
     if blob.get(BLOB_HEADER_AT..BLOB_HEADER_AT + 10)? != &BLOB_HEADER[..10] {
         return None;
     }
@@ -180,8 +182,7 @@ impl Plan {
         file_runs: &[Run],
     ) -> Option<Plan> {
         let mut runs = [Run::default(); MAX_RUNS];
-        runs.get_mut(..file_runs.len())?
-            .copy_from_slice(file_runs);
+        runs.get_mut(..file_runs.len())?.copy_from_slice(file_runs);
         let plan = Plan {
             mode,
             card_fail: CardFail::None,
@@ -202,10 +203,9 @@ impl Plan {
     }
 
     fn runs_cover(&self) -> bool {
-        let total = self
-            .runs()
-            .iter()
-            .try_fold(0u32, |sum, run| (run.blocks > 0).then(|| sum.checked_add(run.blocks))?);
+        let total = self.runs().iter().try_fold(0u32, |sum, run| {
+            (run.blocks > 0).then(|| sum.checked_add(run.blocks))?
+        });
         self.run_count > 0 && total == Some(self.len.blocks())
     }
 
@@ -308,7 +308,8 @@ impl Plan {
         if run_count as usize > MAX_RUNS {
             return Err(PlanFail::Runs);
         }
-        let half = |index: usize| u16::from_le_bytes([bytes[0x20 + 2 * index], bytes[0x21 + 2 * index]]);
+        let half =
+            |index: usize| u16::from_le_bytes([bytes[0x20 + 2 * index], bytes[0x21 + 2 * index]]);
         let mut runs = [Run::default(); MAX_RUNS];
         for (index, run) in runs.iter_mut().enumerate() {
             let at = RUNS_AT + 8 * index;

@@ -143,8 +143,14 @@ pub enum Bank1Refusal {
     /// No `/CHIMERA.BIN`.
     Nothing,
     Card(StoreError),
-    Size { have: u32, want: u32 },
-    Crc { have: u32, want: u32 },
+    Size {
+        have: u32,
+        want: u32,
+    },
+    Crc {
+        have: u32,
+        want: u32,
+    },
     /// Its first 8 bytes are no vector table.
     Vectors,
     /// Neither the installed bank 2's seal nor a staged `.bk2`'s, once.
@@ -414,7 +420,11 @@ pub fn write_ready(arg: &Bank1Arg, out: &mut dyn Write) -> fmt::Result {
         Bank1Ask::Install => "verified",
         Bank1Ask::Dry => "dry",
     };
-    writeln!(out, "OK bank1 {did} {} {:08x}, restarting", arg.size, arg.crc)
+    writeln!(
+        out,
+        "OK bank1 {did} {} {:08x}, restarting",
+        arg.size, arg.crc
+    )
 }
 
 /// RTC_BKP15R and 16R as the flasher left them, and the chip's unique ID.

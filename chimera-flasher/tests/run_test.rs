@@ -52,14 +52,17 @@ impl Rig {
 
     fn go(&mut self, plan: &Plan) -> Outcome {
         let mut buffer = [0u8; 4096];
-        run(plan, Io {
-            card: &mut self.card,
-            flash: &mut self.flash,
-            bar: &mut self.bar,
-            marks: &mut self.marks,
-            clock: &mut self.clock,
-            buffer: &mut buffer,
-        })
+        run(
+            plan,
+            Io {
+                card: &mut self.card,
+                flash: &mut self.flash,
+                bar: &mut self.bar,
+                marks: &mut self.marks,
+                clock: &mut self.clock,
+                buffer: &mut buffer,
+            },
+        )
     }
 
     fn holds(&self, image: &[u8]) -> bool {
@@ -78,7 +81,14 @@ fn a_clean_run_writes_the_image_with_the_vector_word_last() {
     assert_eq!(rig.go(&plan), Outcome::Done);
     assert!(rig.holds(&rig.new.clone()));
     assert_eq!(rig.flash.ops.last(), Some(&Op::Program(0)));
-    assert_eq!(rig.flash.ops.iter().filter(|op| **op == Op::Program(0)).count(), 1);
+    assert_eq!(
+        rig.flash
+            .ops
+            .iter()
+            .filter(|op| **op == Op::Program(0))
+            .count(),
+        1
+    );
     assert_eq!(rig.flash.ops[0], Op::Erase(Bank1Sector::S1));
     assert_eq!(rig.marks(), [Bank1Mark::Writing, Bank1Mark::Done]);
     assert_eq!(rig.marks.all[1].1, crc(&rig.new));
@@ -119,7 +129,10 @@ fn every_dry_failure_aborts_before_any_erase() {
     type Spoil = fn(&mut Rig, &mut Plan);
     let cases: [(Spoil, AbortWhy); 4] = [
         (|rig, _| rig.card.init_fails = true, AbortWhy::CardInit),
-        (|rig, _| rig.card.bad.push((2048 + 700, 1)), AbortWhy::CardRead),
+        (
+            |rig, _| rig.card.bad.push((2048 + 700, 1)),
+            AbortWhy::CardRead,
+        ),
         (|_, plan| plan.crc ^= 1, AbortWhy::Crc),
         (
             |rig, plan| {
@@ -196,8 +209,16 @@ fn odd_lengths_pad_with_ff_and_span_their_sectors() {
         assert_eq!(rig.go(&plan), Outcome::Done, "{len}");
         assert!(rig.holds(&rig.new.clone()), "{len}");
         let pad_end = len.next_multiple_of(32);
-        assert!(rig.flash.mem[len..pad_end].iter().all(|&byte| byte == 0xFF), "{len}");
-        let erases = rig.flash.ops.iter().filter(|op| matches!(op, Op::Erase(_))).count();
+        assert!(
+            rig.flash.mem[len..pad_end].iter().all(|&byte| byte == 0xFF),
+            "{len}"
+        );
+        let erases = rig
+            .flash
+            .ops
+            .iter()
+            .filter(|op| matches!(op, Op::Erase(_)))
+            .count();
         assert_eq!(erases, len.div_ceil(131_072), "{len}");
     }
 }
@@ -218,10 +239,18 @@ enum Boots {
 fn boots(mem: &[u8], old: &[u8], new: &[u8]) -> Boots {
     let head = &mem[..32];
     if head == &old[..32] {
-        return if mem[..old.len()] == *old { Boots::Old } else { Boots::Partial };
+        return if mem[..old.len()] == *old {
+            Boots::Old
+        } else {
+            Boots::Partial
+        };
     }
     if head == &new[..32] {
-        return if mem[..new.len()] == *new { Boots::New } else { Boots::Partial };
+        return if mem[..new.len()] == *new {
+            Boots::New
+        } else {
+            Boots::Partial
+        };
     }
     Boots::Never
 }
@@ -266,7 +295,10 @@ fn the_gates_pull_holds_three_seconds_where_asked() {
         plan.pull = at;
         assert_eq!(held.go(&plan), Outcome::Done);
         let extra = held.time.now() - plain.time.now();
-        assert!((3_000_000..3_100_000).contains(&extra), "{at:?}: {extra} us");
+        assert!(
+            (3_000_000..3_100_000).contains(&extra),
+            "{at:?}: {extra} us"
+        );
         assert!(held.clock.worst_gap <= 50_000);
     }
 }

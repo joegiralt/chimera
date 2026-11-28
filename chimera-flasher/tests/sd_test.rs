@@ -118,7 +118,11 @@ impl FakeSd {
             (16, _) => vec![0x00],
             (18, _) => {
                 self.reads.push(arg);
-                let block = if self.kind == Kind::High { arg } else { arg / 512 };
+                let block = if self.kind == Kind::High {
+                    arg
+                } else {
+                    arg / 512
+                };
                 self.streaming = Some(block);
                 vec![0x00]
             }
@@ -189,7 +193,11 @@ fn ready(kind: Kind) -> SdCard<FakeSd> {
 
 #[test]
 fn each_kind_of_card_inits_and_reads_its_blocks() {
-    for (kind, arg) in [(Kind::High, 5), (Kind::Standard, 5 * 512), (Kind::Old, 5 * 512)] {
+    for (kind, arg) in [
+        (Kind::High, 5),
+        (Kind::Standard, 5 * 512),
+        (Kind::Old, 5 * 512),
+    ] {
         let mut card = ready(kind);
         assert!(card.bus().fast);
         assert!(card.bus().slow_commands >= 4);
@@ -209,7 +217,10 @@ fn a_card_left_mid_read_starts_again_from_cmd0() {
     let mut clock = FakeClock::new(&time);
     card.bus().out.clear();
     card.init(&mut clock).expect("init again");
-    assert_eq!(read(&mut card, 1, 1).expect("read"), card.bus().disk[512..1024]);
+    assert_eq!(
+        read(&mut card, 1, 1).expect("read"),
+        card.bus().disk[512..1024]
+    );
 }
 
 #[test]

@@ -27,7 +27,10 @@ fn words_stay_inside_the_firmware_area() {
     assert_eq!(Bank1Word::new(0x0801_FFE0), None);
     assert_eq!(Bank1Word::new(0x0810_0000), None);
     assert_eq!(Bank1Word::new(0x0802_0010), None);
-    assert_eq!(Bank1Word::new(0x080F_FFE0).map(Bank1Word::offset), Some(BANK1_MAX - 32));
+    assert_eq!(
+        Bank1Word::new(0x080F_FFE0).map(Bank1Word::offset),
+        Some(BANK1_MAX - 32)
+    );
     assert!(VECTOR_WORD.is_vectors());
     assert_eq!(Bank1Word::at(32).map(Bank1Word::get), Some(BANK1_BASE + 32));
 }
@@ -103,7 +106,16 @@ fn plan(runs: &[Run]) -> Option<Plan> {
 
 #[test]
 fn a_plan_covers_exactly_the_files_blocks() {
-    let two = [Run { lba: 100, blocks: 2 }, Run { lba: 900, blocks: 1 }];
+    let two = [
+        Run {
+            lba: 100,
+            blocks: 2,
+        },
+        Run {
+            lba: 900,
+            blocks: 1,
+        },
+    ];
     let covered = plan(&two).unwrap();
     assert_eq!(covered.lba(0), Some(100));
     assert_eq!(covered.lba(1), Some(101));
@@ -140,7 +152,13 @@ fn a_sealed_blob_checks_and_a_copy_error_does_not() {
     assert!(!blob_ok(&blob));
     assert_eq!(seal_blob(&mut blob), Some(()));
     assert!(blob_ok(&blob));
-    for index in [0, BLOB_HEADER_AT, BLOB_HEADER_AT + 12, BLOB_HEADER_AT + 16, 999] {
+    for index in [
+        0,
+        BLOB_HEADER_AT,
+        BLOB_HEADER_AT + 12,
+        BLOB_HEADER_AT + 16,
+        999,
+    ] {
         let mut bad = blob.clone();
         bad[index] ^= 0x80;
         assert!(!blob_ok(&bad), "byte {index}");

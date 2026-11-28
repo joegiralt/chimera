@@ -103,14 +103,17 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
     let place = &raw mut BUFFER;
     // SAFETY: the one reference to `BUFFER`, made once here.
     let buffer = unsafe { &mut *place };
-    let outcome = run(&plan, Io {
-        card: &mut card,
-        flash: &mut bank,
-        bar: &mut bar,
-        marks: &mut marks,
-        clock: &mut clock,
-        buffer,
-    });
+    let outcome = run(
+        &plan,
+        Io {
+            card: &mut card,
+            flash: &mut bank,
+            bar: &mut bar,
+            marks: &mut marks,
+            clock: &mut clock,
+            buffer,
+        },
+    );
     match outcome {
         Outcome::Failed => halt(),
         Outcome::Done | Outcome::Dry | Outcome::Aborted(_) => reset(),
@@ -283,7 +286,10 @@ impl SpiBus for Spi2 {
     }
 
     fn select(&mut self, on: bool) {
-        regs::write(gpio::GPIOE + gpio::BSRR, if on { 1 << (12 + 16) } else { 1 << 12 });
+        regs::write(
+            gpio::GPIOE + gpio::BSRR,
+            if on { 1 << (12 + 16) } else { 1 << 12 },
+        );
     }
 
     fn fast(&mut self, on: bool) {

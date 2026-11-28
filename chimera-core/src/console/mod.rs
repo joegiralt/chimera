@@ -334,9 +334,9 @@ mod bank1;
 pub use bank1::*;
 mod selfupdate;
 pub use selfupdate::{
-    Bank1Arg, Bank1Ask, Bank1Refusal, Bank1Verb, Checked, NotRun, Pairing, SelfUpdateState, check as bank1_check,
-    answer as bank1_answer, write_ready as bank1_ready, write_refusal as bank1_refusal,
-    write_status as self_update_status,
+    Bank1Arg, Bank1Ask, Bank1Refusal, Bank1Verb, Checked, NotRun, Pairing, SelfUpdateState,
+    answer as bank1_answer, check as bank1_check, write_ready as bank1_ready,
+    write_refusal as bank1_refusal, write_status as self_update_status,
 };
 mod bank2;
 pub use bank2::*;

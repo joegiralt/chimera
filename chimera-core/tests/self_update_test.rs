@@ -98,7 +98,10 @@ fn the_verbs_parse_and_anything_else_is_usage() {
             same: false,
         }))
     };
-    assert_eq!(verb("install 912288 1a2b3c4d"), run(Bank1Ask::Install, 912_288, 0x1A2B_3C4D));
+    assert_eq!(
+        verb("install 912288 1a2b3c4d"),
+        run(Bank1Ask::Install, 912_288, 0x1A2B_3C4D)
+    );
     assert_eq!(verb("DRY 32 0"), run(Bank1Ask::Dry, 32, 0));
     assert_eq!(verb("install 912288"), None);
     assert_eq!(verb("install 912288 1a2b3c4d extra"), None);
@@ -124,7 +127,10 @@ fn a_whole_paired_image_checks_into_its_runs() {
 #[test]
 fn a_staged_bk2_pairs_by_its_seal() {
     let bin = firmware(STAGED_SEAL, 4_000);
-    let mut store = card(&[(BANK1_IMAGE, bin.clone()), (STAGED, bk2(STAGED_SEAL, "0.4.2"))]);
+    let mut store = card(&[
+        (BANK1_IMAGE, bin.clone()),
+        (STAGED, bk2(STAGED_SEAL, "0.4.2")),
+    ]);
     let checked = bank1_check(&mut store, &arg(&bin), installed(), never).unwrap();
     assert_eq!(checked.pairing, Pairing::Staged(Version::new("0.4.2")));
 }
@@ -142,11 +148,14 @@ fn a_newer_bk2_format_pairs_on_its_magic_commit_and_seal() {
 #[test]
 fn every_refusal_comes_in_order_with_nothing_written() {
     let bin = firmware(INSTALLED, 4_000);
-    let refused = |store: &mut MemStore, asked: Bank1Arg| {
-        match bank1_check(store, &asked, installed(), never) {
-            Err(NotRun::Refused(refusal)) => refusal,
-            other => panic!("not refused: {other:?}"),
-        }
+    let refused = |store: &mut MemStore, asked: Bank1Arg| match bank1_check(
+        store,
+        &asked,
+        installed(),
+        never,
+    ) {
+        Err(NotRun::Refused(refusal)) => refusal,
+        other => panic!("not refused: {other:?}"),
     };
     let mut empty = card(&[]);
     assert_eq!(refused(&mut empty, arg(&bin)), Bank1Refusal::Nothing);
@@ -163,7 +172,10 @@ fn every_refusal_comes_in_order_with_nothing_written() {
     );
     let mut wrong = arg(&bin);
     wrong.crc ^= 1;
-    assert!(matches!(refused(&mut store, wrong), Bank1Refusal::Crc { .. }));
+    assert!(matches!(
+        refused(&mut store, wrong),
+        Bank1Refusal::Crc { .. }
+    ));
 
     let mut erased = bin.clone();
     erased[..8].fill(0xFF);
@@ -183,11 +195,17 @@ fn every_refusal_comes_in_order_with_nothing_written() {
     let mut torn = bk2(STAGED_SEAL, "0.4.2");
     torn[400] ^= 1;
     let mut store = card(&[(BANK1_IMAGE, staged_bin.clone()), (STAGED, torn)]);
-    assert!(matches!(refused(&mut store, arg(&staged_bin)), Bank1Refusal::Staged(_)));
+    assert!(matches!(
+        refused(&mut store, arg(&staged_bin)),
+        Bank1Refusal::Staged(_)
+    ));
 
     let too_big = firmware(INSTALLED, 917_504);
     let mut store = card(&[(BANK1_IMAGE, too_big.clone())]);
-    assert!(matches!(refused(&mut store, arg(&too_big)), Bank1Refusal::Size { .. }));
+    assert!(matches!(
+        refused(&mut store, arg(&too_big)),
+        Bank1Refusal::Size { .. }
+    ));
 }
 
 #[test]
@@ -216,7 +234,10 @@ fn written(write: impl FnOnce(&mut chimera_core::console::Bank1Answer)) -> Strin
 #[test]
 fn answers_read_as_the_editor_expects() {
     let said = |refusal: Bank1Refusal| written(|out| bank1_refusal(&refusal, out).unwrap());
-    assert_eq!(said(Bank1Refusal::Unsaved), "ERR bank1: unsaved changes, save first\n");
+    assert_eq!(
+        said(Bank1Refusal::Unsaved),
+        "ERR bank1: unsaved changes, save first\n"
+    );
     assert_eq!(said(Bank1Refusal::Nothing), "ERR bank1: nothing staged\n");
     assert_eq!(
         said(Bank1Refusal::Crc {
@@ -225,7 +246,10 @@ fn answers_read_as_the_editor_expects() {
         }),
         "ERR bank1: crc 0000abcd not 12345678\n"
     );
-    assert_eq!(said(Bank1Refusal::Unpaired), "ERR bank1: no bank 2 for it, put its .bk2\n");
+    assert_eq!(
+        said(Bank1Refusal::Unpaired),
+        "ERR bank1: no bank 2 for it, put its .bk2\n"
+    );
     let install = Bank1Arg {
         ask: Bank1Ask::Install,
         size: 912_288,

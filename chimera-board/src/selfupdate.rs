@@ -136,7 +136,8 @@ fn flash_crc(len: ImageLen) -> u32 {
 /// The bar's track, fill and failure colours as the panel takes them:
 /// through the palette's `map_into`, which every flush already runs.
 fn bar_colours(display: &crate::Display) -> [u16; 3] {
-    let canonical = [theme::ACCENT_SOFT, theme::ACCENT, theme::ALERT].map(|colour| colour.into_storage());
+    let canonical =
+        [theme::ACCENT_SOFT, theme::ACCENT, theme::ALERT].map(|colour| colour.into_storage());
     let mut bytes = [0u8; 6];
     display.frame().palette.map_into(&canonical, &mut bytes);
     [0, 1, 2].map(|index| u16::from_be_bytes([bytes[2 * index], bytes[2 * index + 1]]))
@@ -185,8 +186,15 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
         fill: 0,
         alert: 0,
     };
-    let Some(plan) = Plan::new(mode, checked.len, checked.crc, cpu_hz, SPI_KERNEL_HZ, bar, checked.runs())
-    else {
+    let Some(plan) = Plan::new(
+        mode,
+        checked.len,
+        checked.crc,
+        cpu_hz,
+        SPI_KERNEL_HZ,
+        bar,
+        checked.runs(),
+    ) else {
         return refused(Bank1Refusal::Card(chimera_hal::store::StoreError::Corrupt));
     };
     #[cfg(feature = "bank2-gate")]
@@ -228,7 +236,15 @@ fn handoff(display: &mut crate::Display, answer: &Bank1Answer) -> ! {
     let centre = theme::SCREEN_W / 2;
     let _ = display.clear(theme::BG);
     for (words, y) in ["DON'T", "POWER OFF"].into_iter().zip(installing::WARN_Y) {
-        draw::text_center(display, &theme::FONT_FOCUS, words, centre, y, theme::WARN, 0);
+        draw::text_center(
+            display,
+            &theme::FONT_FOCUS,
+            words,
+            centre,
+            y,
+            theme::WARN,
+            0,
+        );
     }
     let version = answer.title.as_ref().map_or("", |title| title.as_str());
     let title = installing::line(version);
@@ -269,7 +285,8 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
             backup_write(MARK_CRC, 0);
             backup_write(
                 MARK,
-                chimera_image::bank1::Bank1Mark::Aborted(chimera_image::bank1::AbortWhy::Blob).word(),
+                chimera_image::bank1::Bank1Mark::Aborted(chimera_image::bank1::AbortWhy::Blob)
+                    .word(),
             );
             soft_reset();
         }
