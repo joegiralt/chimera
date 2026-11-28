@@ -383,7 +383,10 @@ Where the implementation differs from §§ 5–6, and why:
 | Self-update down to the 0.4.0 release | 91 s end to end; `build 0.4.0 de07edf9`, `bank2 open … seal=11fb160bf6afa16a` |
 | G1 with a TAPE stream playing (TAPE GATE, BED7 25 s streamed, WALK; card IRQ busy) ×3 | each `bank1 dry` mid-stream: back in 6.3 s, `bank1 last dry ok 20b61e7d`; the flasher's own card init recovers the bus a stream left mid-CMD18 |
 | G5, door closed | not reached: the gate's `bank2 erase` empties S0 while the door is open, and the UI loop's next call into bank 2 hangs (the interrupts still feed the watchdog). The verb is a power-pull aid; it needs the power cycle after it. Bank 1 is untouched and the boot reinstalls the staged `.bk2`. The refusal itself is host-tested (`console_answer_test::bank1_with_the_door_closed_refuses_and_status_says_nothing_of_it`). |
-| G5, fragmented `/CHIMERA.BIN` | pending the power cycle |
+| G5, fragmented `/CHIMERA.BIN` | not reachable on this card: 40 one-cluster holes made with tuning files, the `.bin` put over them, and `bank1 dry` ran (`dry ok`). On the unit's 14.8 GB FAT32 card the 902,688 B image spans about 28 clusters, under the 32-run limit, and `put` frees the old file's run first. The refusal is host-tested (`self_update_test`, `Fragmented`); the filler files were removed. |
+| Restore | self-update down to 0.4.0 de07edf9 (93 s), `MIDI.PRGIN` OFF |
+
+After the hang the owner power-cycled the unit, and the card did not answer (`NO CARD`) until it was reseated: the bootloader's SD-card access showed a garbled CSD. After the reseat, the boot reinstalled the staged `.bk2` and the card read normally.
 | Power pulls G6, G7 | the owner's; steps in `~/dev/chimera-selfupdate-ledger/g6-g7-owner-steps.md` |
 
 Two bugs found on the unit, both fixed:
