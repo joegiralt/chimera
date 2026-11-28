@@ -19,6 +19,14 @@ pub const CMD8: CmdIndex = CmdIndex(8);
 pub const CMD12: CmdIndex = CmdIndex(12);
 pub const CMD17: CmdIndex = CmdIndex(17);
 pub const CMD18: CmdIndex = CmdIndex(18);
+/// SET_BLOCKLEN, for an SDSC card's 512.
+pub const CMD16: CmdIndex = CmdIndex(16);
+/// APP_CMD: the next command is an ACMD.
+pub const CMD55: CmdIndex = CmdIndex(55);
+/// ACMD41, SD_SEND_OP_COND (after CMD55).
+pub const ACMD41: CmdIndex = CmdIndex(41);
+/// READ_OCR: CCS says block or byte addressing.
+pub const CMD58: CmdIndex = CmdIndex(58);
 
 /// Start of a single or multi-block read's data.
 pub const DATA_TOKEN: u8 = 0xFE;

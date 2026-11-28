@@ -1,0 +1,241 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Bank 1's firmware area as the self-update writes it (ADR 0344):
+//! sectors 1–7 only, so the bootloader's sector 0 can't be named; the
+//! image's length; the vector-table check; and the outcome the flasher
+//! leaves in RTC_BKP15R for the next boot.
+
+/// The firmware's vector table: where bootloader 1.09 jumps.
+pub const BANK1_BASE: u32 = 0x0802_0000;
+/// Bank 1 ends here; bank 2 starts.
+pub const BANK1_END: u32 = 0x0810_0000;
+/// The firmware area, 917,504 B: also the stock bootloader's SD-flash limit.
+pub const BANK1_MAX: u32 = BANK1_END - BANK1_BASE;
+pub const SECTOR_LEN: u32 = 128 * 1024;
+/// One flash word: what a program writes at once.
+pub const WORD_LEN: u32 = 32;
+
+const _: () = assert!(BANK1_MAX == 7 * SECTOR_LEN);
+
+/// A bank-1 sector the self-update may erase. There is no S0: the
+/// bootloader's sector can't be named.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Bank1Sector {
+    S1 = 1,
+    S2,
+    S3,
+    S4,
+    S5,
+    S6,
+    S7,
+}
+
+impl Bank1Sector {
+    pub const ALL: [Bank1Sector; 7] = [
+        Bank1Sector::S1,
+        Bank1Sector::S2,
+        Bank1Sector::S3,
+        Bank1Sector::S4,
+        Bank1Sector::S5,
+        Bank1Sector::S6,
+        Bank1Sector::S7,
+    ];
+
+    /// FLASH_CR1.SNB's value.
+    pub const fn index(self) -> u8 {
+        self as u8
+    }
+
+    pub const fn addr(self) -> u32 {
+        BANK1_BASE + (self.index() as u32 - 1) * SECTOR_LEN
+    }
+
+    /// Bytes from `BANK1_BASE` to the sector's start.
+    pub const fn offset(self) -> u32 {
+        self.addr() - BANK1_BASE
+    }
+}
+
+/// A flash word in bank 1's firmware area, 32-byte aligned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bank1Word(u32);
+
+impl Bank1Word {
+    pub const fn new(addr: u32) -> Option<Self> {
+        if addr >= BANK1_BASE && addr < BANK1_END && addr.is_multiple_of(WORD_LEN) {
+            Some(Bank1Word(addr))
+        } else {
+            None
+        }
+    }
+
+    /// The word `offset` bytes into the image.
+    pub const fn at(offset: u32) -> Option<Self> {
+        match BANK1_BASE.checked_add(offset) {
+            Some(a) => Self::new(a),
+            None => None,
+        }
+    }
+
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+
+    pub const fn offset(self) -> u32 {
+        self.0 - BANK1_BASE
+    }
+
+    pub const fn is_vectors(self) -> bool {
+        self.0 == BANK1_BASE
+    }
+}
+
+/// The vector table's word, programmed last.
+pub const VECTOR_WORD: Bank1Word = match Bank1Word::new(BANK1_BASE) {
+    Some(w) => w,
+    None => panic!("a bank-1 word"),
+};
+
+/// The longest image: the stock bootloader's SD flash erases
+/// `len / 128K + 1` sectors from S1, so at `BANK1_MAX` it reaches sector 8,
+/// which wraps to its own S0 (`just check-bin-size`). Its FLASH is the
+/// recovery path, so the image stays under that.
+pub const IMAGE_MAX: u32 = BANK1_MAX - 1;
+
+/// An image's length: at least the vector word, under `BANK1_MAX`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImageLen(u32);
+
+impl ImageLen {
+    pub const fn new(len: u32) -> Option<Self> {
+        if len >= WORD_LEN && len <= IMAGE_MAX {
+            Some(ImageLen(len))
+        } else {
+            None
+        }
+    }
+
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+
+    /// The card blocks (512 B) the file spans.
+    pub const fn blocks(self) -> u32 {
+        self.0.div_ceil(512)
+    }
+
+    /// The sectors the image spans, S1 first.
+    pub fn sectors(self) -> impl Iterator<Item = Bank1Sector> {
+        let last = (self.0 - 1) / SECTOR_LEN;
+        Bank1Sector::ALL.into_iter().take(last as usize + 1)
+    }
+
+    /// The image bytes inside `s`, as offsets from `BANK1_BASE`.
+    pub fn within(self, s: Bank1Sector) -> core::ops::Range<u32> {
+        let start = s.offset().min(self.0);
+        start..(s.offset() + SECTOR_LEN).min(self.0)
+    }
+}
+
+/// RAM regions an initial SP may sit in (RM0433 memory map), [base, end).
+const DTCM: (u32, u32) = (0x2000_0000, 0x2002_0000);
+const AXI_SRAM: (u32, u32) = (0x2400_0000, 0x2408_0000);
+
+const fn sp_in(sp: u32, (base, end): (u32, u32)) -> bool {
+    sp.is_multiple_of(8) && sp > base && sp <= end
+}
+
+/// A vector table worth jumping to, from its first 8 bytes: an SP in DTCM
+/// or AXI, 8-byte aligned, and a Thumb reset handler inside bank 1's
+/// firmware area. Erased flash fails. `chimera-bootloader` states the same
+/// rule.
+pub const fn vectors_valid(head: &[u8; 8]) -> bool {
+    let sp = u32::from_le_bytes([head[0], head[1], head[2], head[3]]);
+    let reset = u32::from_le_bytes([head[4], head[5], head[6], head[7]]);
+    let pc = reset & !1;
+    (sp_in(sp, DTCM) || sp_in(sp, AXI_SRAM)) && reset & 1 == 1 && pc >= BANK1_BASE && pc < BANK1_END
+}
+
+/// Why a flasher run stopped before it erased anything.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AbortWhy {
+    Plan = 1,
+    Blob,
+    CardInit,
+    CardRead,
+    Crc,
+    Vectors,
+    Flash,
+    Fault,
+}
+
+impl AbortWhy {
+    const ALL: [AbortWhy; 8] = [
+        AbortWhy::Plan,
+        AbortWhy::Blob,
+        AbortWhy::CardInit,
+        AbortWhy::CardRead,
+        AbortWhy::Crc,
+        AbortWhy::Vectors,
+        AbortWhy::Flash,
+        AbortWhy::Fault,
+    ];
+
+    /// `status`'s word.
+    pub const fn word(self) -> &'static str {
+        match self {
+            AbortWhy::Plan => "plan",
+            AbortWhy::Blob => "blob",
+            AbortWhy::CardInit => "card-init",
+            AbortWhy::CardRead => "card-read",
+            AbortWhy::Crc => "crc",
+            AbortWhy::Vectors => "vectors",
+            AbortWhy::Flash => "flash",
+            AbortWhy::Fault => "fault",
+        }
+    }
+}
+
+/// What the flasher left in RTC_BKP15R (its CRC, where it has one, in
+/// BKP16R).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bank1Mark {
+    /// Set before the first erase: read at a boot, the write was cut.
+    Writing,
+    Done,
+    /// `bank1 dry`'s run: everything up to the first erase.
+    Dry,
+    Aborted(AbortWhy),
+}
+
+const MARK_TAG: u32 = 0xB1A1_0000;
+
+impl Bank1Mark {
+    pub const fn word(self) -> u32 {
+        MARK_TAG
+            | match self {
+                Bank1Mark::Writing => 0x100,
+                Bank1Mark::Done => 0x200,
+                Bank1Mark::Dry => 0x300,
+                Bank1Mark::Aborted(why) => 0x400 | why as u32,
+            }
+    }
+
+    /// `None` for anything another writer or a cold boot left.
+    pub fn from_word(w: u32) -> Option<Self> {
+        if w & 0xFFFF_0000 != MARK_TAG {
+            return None;
+        }
+        match (w >> 8) & 0xFF {
+            1 if w & 0xFF == 0 => Some(Bank1Mark::Writing),
+            2 if w & 0xFF == 0 => Some(Bank1Mark::Done),
+            3 if w & 0xFF == 0 => Some(Bank1Mark::Dry),
+            4 => AbortWhy::ALL
+                .into_iter()
+                .find(|why| *why as u32 == w & 0xFF)
+                .map(Bank1Mark::Aborted),
+            _ => None,
+        }
+    }
+}

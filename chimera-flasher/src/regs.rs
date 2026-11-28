@@ -1,0 +1,138 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The registers the flasher touches, by RM0433's addresses, and the one
+//! place they are read and written.
+
+use core::arch::asm;
+use core::ptr::{read_volatile, write_volatile};
+
+/// A peripheral register's address.
+pub type Reg = u32;
+
+pub const DWT_CYCCNT: Reg = 0xE000_1004;
+const DWT_CTRL: Reg = 0xE000_1000;
+const DWT_LAR: Reg = 0xE000_1FB0;
+const DEMCR: Reg = 0xE000_EDFC;
+const DEMCR_TRCENA: u32 = 1 << 24;
+
+pub mod scb {
+    pub const AIRCR: super::Reg = 0xE000_ED0C;
+    pub const SYSRESETREQ: u32 = 0x05FA_0004;
+    pub const CCR: super::Reg = 0xE000_ED14;
+    pub const BFHFNMIGN: u32 = 1 << 8;
+}
+
+/// IWDG1's key register: the refresh key.
+pub mod iwdg {
+    pub const KR: super::Reg = 0x5800_4800;
+    pub const REFRESH: u32 = 0xAAAA;
+}
+
+/// The RTC's backup registers: BKP15R the mark, BKP16R its CRC.
+pub mod rtc {
+    pub const BKP15R: super::Reg = 0x5800_4000 + 0x100 + 4 * 15;
+    pub const BKP16R: super::Reg = 0x5800_4000 + 0x100 + 4 * 16;
+}
+
+/// FLASH bank 1's registers (bank 2's are these + 0x100).
+pub mod flash {
+    const BASE: super::Reg = 0x5200_2000;
+    pub const KEYR1: super::Reg = BASE + 0x04;
+    pub const CR1: super::Reg = BASE + 0x0C;
+    pub const SR1: super::Reg = BASE + 0x10;
+    pub const CCR1: super::Reg = BASE + 0x14;
+}
+
+pub mod gpio {
+    pub const GPIOD: super::Reg = 0x5802_0C00;
+    pub const GPIOE: super::Reg = 0x5802_1000;
+    pub const BSRR: super::Reg = 0x18;
+}
+
+pub mod spi {
+    pub const SPI1: super::Reg = 0x4001_3000;
+    pub const SPI2: super::Reg = 0x4000_3800;
+    pub const CR1: super::Reg = 0x00;
+    pub const CR2: super::Reg = 0x04;
+    pub const CFG1: super::Reg = 0x08;
+    pub const CFG2: super::Reg = 0x0C;
+    pub const SR: super::Reg = 0x14;
+    pub const IFCR: super::Reg = 0x18;
+    pub const TXDR: super::Reg = 0x20;
+    pub const RXDR: super::Reg = 0x30;
+
+    pub const SPE: u32 = 1 << 0;
+    pub const CSTART: u32 = 1 << 9;
+    pub const CSUSP: u32 = 1 << 10;
+    pub const SSI: u32 = 1 << 12;
+    pub const RXDMAEN: u32 = 1 << 14;
+    pub const TXDMAEN: u32 = 1 << 15;
+    pub const MBR_MASK: u32 = 7 << 28;
+    pub const MASTER: u32 = 1 << 22;
+    pub const AFCNTR: u32 = 1 << 31;
+    pub const RXP: u32 = 1 << 0;
+    pub const TXP: u32 = 1 << 1;
+    pub const SUSP: u32 = 1 << 11;
+    pub const TXC: u32 = 1 << 12;
+    /// EOTC, TXTFC, UDRC, OVRC, CRCEC, TIFREC, MODFC, TSERFC, SUSPC.
+    pub const IFCR_ALL: u32 = 0xFF8;
+}
+
+pub fn read(reg: Reg) -> u32 {
+    // SAFETY: every `Reg` here is a fixed, word-aligned register of this
+    // chip (or a bank-1 flash word), and the flasher owns the chip.
+    unsafe { read_volatile(reg as *const u32) }
+}
+
+pub fn write(reg: Reg, value: u32) {
+    // SAFETY: as `read`.
+    unsafe { write_volatile(reg as *mut u32, value) }
+}
+
+pub fn modify(reg: Reg, change: impl FnOnce(u32) -> u32) {
+    write(reg, change(read(reg)));
+}
+
+/// An SPI data register a byte at a time: one 8-bit frame.
+pub fn write_byte(reg: Reg, value: u8) {
+    // SAFETY: as `read`; TXDR takes byte writes.
+    unsafe { write_volatile(reg as *mut u8, value) }
+}
+
+pub fn read_byte(reg: Reg) -> u8 {
+    // SAFETY: as `read`; RXDR takes byte reads.
+    unsafe { read_volatile(reg as *const u8) }
+}
+
+/// DSB, so a flash word's eight writes are out before the poll.
+pub fn barrier() {
+    // SAFETY: a barrier only.
+    unsafe { asm!("dsb", options(nostack, preserves_flags)) };
+}
+
+pub fn cycle_counter_on() {
+    modify(DEMCR, |v| v | DEMCR_TRCENA);
+    write(DWT_LAR, 0xC5AC_CE55);
+    modify(DWT_CTRL, |v| v | 1);
+}
+
+/// A flash word read with a double ECC error's bus fault ignored
+/// (FAULTMASK and CCR.BFHFNMIGN, as the slot guard reads bank 2, ADR
+/// 0272): the caller reads FLASH_SR1.DBECCERR after.
+pub fn masked_read(addr: u32) -> [u8; 32] {
+    modify(scb::CCR, |v| v | scb::BFHFNMIGN);
+    let mut data = [0u8; 32];
+    // SAFETY: FAULTMASK set and cleared around eight word loads from a
+    // bank-1 flash word; nothing else runs.
+    unsafe {
+        asm!("cpsid f", "dsb", "isb", options(nostack, preserves_flags));
+        for (index, quad) in data.chunks_exact_mut(4).enumerate() {
+            let value = read_volatile((addr + 4 * index as u32) as *const u32);
+            quad.copy_from_slice(&value.to_le_bytes());
+        }
+        asm!("dsb", "cpsie f", options(nostack, preserves_flags));
+    }
+    modify(scb::CCR, |v| v & !scb::BFHFNMIGN);
+    data
+}

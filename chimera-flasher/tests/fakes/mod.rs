@@ -1,0 +1,381 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A fake clock, card and bank 1 for the flasher's tests. Time is shared
+//! microseconds (`cpu_hz` 1 MHz): every call costs some, an erase a
+//! second, so the watchdog gap is measured as the chip would see it.
+
+#![allow(dead_code)]
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use chimera_flasher::{Bar, Card, CardError, Clock, Flash, FlashPoll, Marks};
+use chimera_image::bank1::{BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, SECTOR_LEN};
+use chimera_image::crc::Crc32;
+use chimera_image::flasher::{BarSpec, Mode, Plan, Run};
+
+pub const CPU_HZ: u32 = 1_000_000;
+
+#[derive(Clone, Default)]
+pub struct Time(Rc<Cell<u64>>);
+
+impl Time {
+    pub fn now(&self) -> u64 {
+        self.0.get()
+    }
+
+    pub fn pass(&self, micros: u64) {
+        self.0.set(self.0.get() + micros);
+    }
+}
+
+pub struct FakeClock {
+    pub time: Time,
+    pub last_kick: u64,
+    pub worst_gap: u64,
+}
+
+impl FakeClock {
+    pub fn new(time: &Time) -> Self {
+        FakeClock {
+            time: time.clone(),
+            last_kick: 0,
+            worst_gap: 0,
+        }
+    }
+}
+
+impl Clock for FakeClock {
+    fn now(&mut self) -> u32 {
+        self.time.pass(2);
+        self.time.now() as u32
+    }
+
+    fn kick(&mut self) {
+        let now = self.time.now();
+        self.worst_gap = self.worst_gap.max(now - self.last_kick);
+        self.last_kick = now;
+    }
+}
+
+/// A file's bytes laid on a disk at its runs.
+pub struct FakeCard {
+    pub time: Time,
+    pub disk: Vec<u8>,
+    /// Device blocks that fail when read, and for how many more reads
+    /// (`u32::MAX` for always).
+    pub bad: Vec<(u32, u32)>,
+    pub init_fails: bool,
+    pub reads: u32,
+}
+
+/// Microseconds a block costs at 25 MHz, roughly.
+const BLOCK_US: u64 = 230;
+
+impl FakeCard {
+    pub fn holding(time: &Time, file: &[u8], runs: &[Run]) -> Self {
+        let end = runs.iter().map(|r| r.lba + r.blocks).max().unwrap_or(0);
+        let mut disk = vec![0x5A; end as usize * 512];
+        let mut block = 0usize;
+        for run in runs {
+            for index in 0..run.blocks as usize {
+                let from = (block * 512).min(file.len());
+                let to = ((block + 1) * 512).min(file.len());
+                let at = (run.lba as usize + index) * 512;
+                disk[at..at + (to - from)].copy_from_slice(&file[from..to]);
+                block += 1;
+            }
+        }
+        FakeCard {
+            time: time.clone(),
+            disk,
+            bad: Vec::new(),
+            init_fails: false,
+            reads: 0,
+        }
+    }
+}
+
+impl Card for FakeCard {
+    fn init(&mut self, _clock: &mut dyn Clock) -> Result<(), CardError> {
+        self.time.pass(20_000);
+        if self.init_fails {
+            Err(CardError::Init)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn read(
+        &mut self,
+        lba: u32,
+        count: u32,
+        clock: &mut dyn Clock,
+        sink: &mut dyn FnMut(&[u8; 512]) -> bool,
+    ) -> Result<(), CardError> {
+        self.reads += 1;
+        for block in lba..lba + count {
+            self.time.pass(BLOCK_US);
+            clock.kick();
+            if let Some(bad) = self.bad.iter_mut().find(|(at, left)| *at == block && *left > 0) {
+                bad.1 = bad.1.saturating_sub(1);
+                return Err(CardError::Crc);
+            }
+            let at = block as usize * 512;
+            let data: &[u8; 512] = self.disk[at..at + 512].try_into().map_err(|_| CardError::Range)?;
+            if !sink(data) {
+                break;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Op {
+    Erase(Bank1Sector),
+    Program(u32),
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Running {
+    Idle,
+    Erase { sector: Bank1Sector, until: u64 },
+    Program { offset: u32, data: [u8; 32], until: u64 },
+}
+
+/// Bank 1's firmware area. `cut` freezes it at an op index: that op is
+/// torn and nothing after it lands, as when the power goes.
+pub struct FakeFlash {
+    pub time: Time,
+    pub mem: Vec<u8>,
+    pub ops: Vec<Op>,
+    pub unlocked: bool,
+    running: Running,
+    pub erase_us: u64,
+    pub program_us: u64,
+    /// Erases of these sectors fail, the count each.
+    pub erase_fails: Vec<(Bank1Sector, u32)>,
+    /// Programs at these offsets fail, the count each.
+    pub program_fails: Vec<(u32, u32)>,
+    /// Reads of these words see an ECC error, the count each.
+    pub ecc: Vec<(u32, u32)>,
+    pub cut: Option<usize>,
+    pub snapshot: Option<Vec<u8>>,
+}
+
+impl FakeFlash {
+    pub fn holding(time: &Time, old: &[u8]) -> Self {
+        let mut mem = vec![0xFF; BANK1_MAX as usize];
+        mem[..old.len()].copy_from_slice(old);
+        FakeFlash {
+            time: time.clone(),
+            mem,
+            ops: Vec::new(),
+            unlocked: false,
+            running: Running::Idle,
+            erase_us: 1_000_000,
+            program_us: 40,
+            erase_fails: Vec::new(),
+            program_fails: Vec::new(),
+            ecc: Vec::new(),
+            cut: None,
+            snapshot: None,
+        }
+    }
+
+    fn frozen(&self) -> bool {
+        self.snapshot.is_some()
+    }
+
+    /// The op about to start is the cut one: tear it, then freeze.
+    fn cutting(&mut self, op: Op) -> bool {
+        if self.cut != Some(self.ops.len()) {
+            self.ops.push(op);
+            return false;
+        }
+        match op {
+            Op::Erase(sector) => {
+                let at = sector.offset() as usize;
+                // A torn erase: half the sector erased, the rest as it was.
+                self.mem[at..at + SECTOR_LEN as usize / 2].fill(0xFF);
+            }
+            Op::Program(offset) => {
+                let at = offset as usize;
+                self.mem[at..at + 32].fill(0x00);
+            }
+        }
+        self.snapshot = Some(self.mem.clone());
+        true
+    }
+
+    fn take(list: &mut [(u32, u32)], key: u32) -> bool {
+        match list.iter_mut().find(|(at, left)| *at == key && *left > 0) {
+            Some(hit) => {
+                hit.1 -= 1;
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+impl Flash for FakeFlash {
+    fn unlock(&mut self) -> bool {
+        self.unlocked = true;
+        true
+    }
+
+    fn start_erase(&mut self, sector: Bank1Sector) {
+        assert!(self.unlocked, "erase before unlock");
+        if self.frozen() || self.cutting(Op::Erase(sector)) {
+            return;
+        }
+        self.running = Running::Erase {
+            sector,
+            until: self.time.now() + self.erase_us,
+        };
+    }
+
+    fn start_program(&mut self, word: Bank1Word, data: &[u8; 32]) {
+        assert!(self.unlocked, "program before unlock");
+        let offset = word.offset();
+        if self.frozen() || self.cutting(Op::Program(offset)) {
+            return;
+        }
+        let at = offset as usize;
+        assert!(
+            self.mem[at..at + 32].iter().all(|&b| b == 0xFF),
+            "program over a word not erased at {offset:#x}"
+        );
+        self.running = Running::Program {
+            offset,
+            data: *data,
+            until: self.time.now() + self.program_us,
+        };
+    }
+
+    fn poll(&mut self) -> FlashPoll {
+        if self.frozen() {
+            return FlashPoll::Errors(1);
+        }
+        let now = self.time.now();
+        match self.running {
+            Running::Idle => FlashPoll::Done,
+            Running::Erase { until, .. } | Running::Program { until, .. } if now < until => {
+                FlashPoll::Busy
+            }
+            Running::Erase { sector, .. } => {
+                self.running = Running::Idle;
+                let failed = match self.erase_fails.iter_mut().find(|(s, left)| *s == sector && *left > 0) {
+                    Some(hit) => {
+                        hit.1 -= 1;
+                        true
+                    }
+                    None => false,
+                };
+                if failed {
+                    return FlashPoll::Errors(1 << 23);
+                }
+                let at = sector.offset() as usize;
+                self.mem[at..at + SECTOR_LEN as usize].fill(0xFF);
+                FlashPoll::Done
+            }
+            Running::Program { offset, data, .. } => {
+                self.running = Running::Idle;
+                if Self::take(&mut self.program_fails, offset) {
+                    return FlashPoll::Errors(1 << 22);
+                }
+                let at = offset as usize;
+                self.mem[at..at + 32].copy_from_slice(&data);
+                FlashPoll::Done
+            }
+        }
+    }
+
+    fn finish(&mut self) {
+        self.running = Running::Idle;
+    }
+
+    fn read(&mut self, word: Bank1Word) -> Option<[u8; 32]> {
+        if Self::take(&mut self.ecc, word.offset()) {
+            return None;
+        }
+        let at = word.offset() as usize;
+        self.mem[at..at + 32].try_into().ok()
+    }
+}
+
+#[derive(Default)]
+pub struct FakeBar {
+    pub last: u16,
+    pub went_back: bool,
+    pub failed: bool,
+}
+
+impl Bar for FakeBar {
+    fn progress(&mut self, per_mille: u16) {
+        self.went_back |= per_mille < self.last;
+        self.last = per_mille;
+    }
+
+    fn failed(&mut self) {
+        self.failed = true;
+    }
+}
+
+#[derive(Default)]
+pub struct FakeMarks {
+    pub all: Vec<(Bank1Mark, u32)>,
+}
+
+impl Marks for FakeMarks {
+    fn set(&mut self, mark: Bank1Mark, crc: u32) {
+        self.all.push((mark, crc));
+    }
+}
+
+/// `len` bytes with a working vector table, the rest from `seed`.
+pub fn image(len: usize, seed: u32) -> Vec<u8> {
+    let mut state = seed | 1;
+    let mut bytes: Vec<u8> = (0..len)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            state as u8
+        })
+        .collect();
+    bytes[..4].copy_from_slice(&0x2000_FF00u32.to_le_bytes());
+    bytes[4..8].copy_from_slice(&(0x0802_0299u32 + (seed & 0xFFF0)).to_le_bytes());
+    bytes
+}
+
+pub fn crc(bytes: &[u8]) -> u32 {
+    let mut crc = Crc32::new();
+    crc.update(bytes);
+    crc.finish()
+}
+
+/// Contiguous from block 2048, or split in `pieces` scattered runs.
+pub fn runs_for(len: usize, pieces: u32) -> Vec<Run> {
+    let blocks = len.div_ceil(512) as u32;
+    let each = blocks.div_ceil(pieces);
+    let mut runs = Vec::new();
+    let mut left = blocks;
+    let mut lba = 2048;
+    while left > 0 {
+        let count = each.min(left);
+        runs.push(Run { lba, blocks: count });
+        left -= count;
+        lba += count + 97;
+    }
+    runs
+}
+
+pub fn plan(mode: Mode, file: &[u8], runs: &[Run]) -> Plan {
+    let len = chimera_image::bank1::ImageLen::new(file.len() as u32).expect("an image length");
+    Plan::new(mode, len, crc(file), CPU_HZ, 100_000_000, BarSpec::default(), runs)
+        .expect("a plan")
+}

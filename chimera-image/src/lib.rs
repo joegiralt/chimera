@@ -5,7 +5,9 @@
 //! Pure and `no_std`; the board reads flash through `ImageRead`.
 #![no_std]
 
+pub mod bank1;
 pub mod crc;
+pub mod flasher;
 mod header;
 mod install;
 mod judge;

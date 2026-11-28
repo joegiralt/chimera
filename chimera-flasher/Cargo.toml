@@ -1,0 +1,24 @@
+[package]
+name = "chimera-flasher"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Bank 1's self-update flasher (ADR 0344): a pure core, host-tested over
+# fake flash and a fake card, and, with `image`, the register shell linked
+# alone into ITCM. The firmware carries that image in bank 2 and runs it
+# from ITCM once the instrument has stopped.
+[dependencies]
+chimera-image = { path = "../chimera-image" }
+chimera-fat = { path = "../chimera-fat" }
+chimera-hal = { path = "../chimera-hal" }
+
+[features]
+# The ITCM image: thumbv7em-none-eabihf only (`build.rs` of chimera-stm32).
+image = []
+
+[[bin]]
+name = "chimera-flasher"
+path = "src/main.rs"
+test = false
+required-features = ["image"]

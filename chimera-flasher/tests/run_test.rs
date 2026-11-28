@@ -1,0 +1,272 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The flasher's run against a fake bank 1 and card (ADR 0344, spec § 8.1).
+
+mod fakes;
+
+use chimera_flasher::{Io, Outcome, run};
+use chimera_image::bank1::{AbortWhy, Bank1Mark, Bank1Sector};
+use chimera_image::flasher::{CardFail, FAIL_BLOCK, Mode, Plan, Run};
+use fakes::{
+    FakeBar, FakeCard, FakeClock, FakeFlash, FakeMarks, Op, Time, crc, image, plan, runs_for,
+};
+
+/// The release-sized image, and the one on the unit before.
+const LEN: usize = 912_288;
+
+struct Rig {
+    time: Time,
+    old: Vec<u8>,
+    new: Vec<u8>,
+    runs: Vec<Run>,
+    card: FakeCard,
+    flash: FakeFlash,
+    bar: FakeBar,
+    marks: FakeMarks,
+    clock: FakeClock,
+}
+
+impl Rig {
+    fn new(len: usize, pieces: u32) -> Rig {
+        let time = Time::default();
+        let old = image(LEN - 4096, 7);
+        let new = image(len, 11);
+        let runs = runs_for(len, pieces);
+        Rig {
+            card: FakeCard::holding(&time, &new, &runs),
+            flash: FakeFlash::holding(&time, &old),
+            bar: FakeBar::default(),
+            marks: FakeMarks::default(),
+            clock: FakeClock::new(&time),
+            time,
+            old,
+            new,
+            runs,
+        }
+    }
+
+    fn plan(&self, mode: Mode) -> Plan {
+        plan(mode, &self.new, &self.runs)
+    }
+
+    fn go(&mut self, plan: &Plan) -> Outcome {
+        let mut buffer = [0u8; 4096];
+        run(plan, Io {
+            card: &mut self.card,
+            flash: &mut self.flash,
+            bar: &mut self.bar,
+            marks: &mut self.marks,
+            clock: &mut self.clock,
+            buffer: &mut buffer,
+        })
+    }
+
+    fn holds(&self, image: &[u8]) -> bool {
+        self.flash.mem[..image.len()] == *image
+    }
+
+    fn marks(&self) -> Vec<Bank1Mark> {
+        self.marks.all.iter().map(|(m, _)| *m).collect()
+    }
+}
+
+#[test]
+fn a_clean_run_writes_the_image_with_the_vector_word_last() {
+    let mut rig = Rig::new(LEN, 1);
+    let p = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&p), Outcome::Done);
+    assert!(rig.holds(&rig.new.clone()));
+    assert_eq!(rig.flash.ops.last(), Some(&Op::Program(0)));
+    assert_eq!(rig.flash.ops.iter().filter(|op| **op == Op::Program(0)).count(), 1);
+    assert_eq!(rig.flash.ops[0], Op::Erase(Bank1Sector::S1));
+    assert_eq!(rig.marks(), [Bank1Mark::Writing, Bank1Mark::Done]);
+    assert_eq!(rig.marks.all[1].1, crc(&rig.new));
+    assert_eq!(rig.bar.last, 1000);
+    assert!(!rig.bar.went_back);
+}
+
+#[test]
+fn the_watchdog_is_kicked_within_50_ms_on_every_path() {
+    for (pieces, card_fail) in [(1, CardFail::None), (32, CardFail::Once)] {
+        let mut rig = Rig::new(LEN, pieces);
+        rig.flash.erase_us = 4_000_000;
+        rig.flash.program_us = 260;
+        let mut p = rig.plan(Mode::Install);
+        p.card_fail = card_fail;
+        assert_eq!(rig.go(&p), Outcome::Done);
+        assert!(
+            rig.clock.worst_gap <= 50_000,
+            "{pieces} runs: {} us between kicks",
+            rig.clock.worst_gap
+        );
+    }
+}
+
+#[test]
+fn a_dry_run_reads_everything_and_writes_nothing() {
+    let mut rig = Rig::new(LEN, 5);
+    let p = rig.plan(Mode::Dry);
+    assert_eq!(rig.go(&p), Outcome::Dry);
+    assert!(rig.flash.ops.is_empty());
+    assert!(!rig.flash.unlocked);
+    assert!(rig.holds(&rig.old.clone()));
+    assert_eq!(rig.marks.all, [(Bank1Mark::Dry, crc(&rig.new))]);
+}
+
+#[test]
+fn every_dry_failure_aborts_before_any_erase() {
+    type Spoil = fn(&mut Rig, &mut Plan);
+    let cases: [(Spoil, AbortWhy); 4] = [
+        (|rig, _| rig.card.init_fails = true, AbortWhy::CardInit),
+        (|rig, _| rig.card.bad.push((2048 + 700, 1)), AbortWhy::CardRead),
+        (|_, plan| plan.crc ^= 1, AbortWhy::Crc),
+        (
+            |rig, plan| {
+                let at = rig.runs[0].lba as usize * 512;
+                rig.card.disk[at..at + 8].fill(0xFF);
+                let mut spoilt = rig.new.clone();
+                spoilt[..8].fill(0xFF);
+                plan.crc = crc(&spoilt);
+            },
+            AbortWhy::Vectors,
+        ),
+    ];
+    for (spoil, why) in cases {
+        let mut rig = Rig::new(LEN, 3);
+        let mut p = rig.plan(Mode::Install);
+        spoil(&mut rig, &mut p);
+        assert_eq!(rig.go(&p), Outcome::Aborted(why));
+        assert!(rig.flash.ops.is_empty(), "{why:?}");
+        assert!(rig.holds(&rig.old.clone()));
+        assert_eq!(rig.marks(), [Bank1Mark::Aborted(why)]);
+    }
+}
+
+#[test]
+fn a_card_error_once_mid_write_is_retried() {
+    let mut rig = Rig::new(LEN, 4);
+    let mut p = rig.plan(Mode::Install);
+    p.card_fail = CardFail::Once;
+    assert_eq!(rig.go(&p), Outcome::Done);
+    assert!(rig.holds(&rig.new.clone()));
+    let s3 = Op::Erase(Bank1Sector::S3);
+    assert_eq!(rig.flash.ops.iter().filter(|op| **op == s3).count(), 2);
+}
+
+#[test]
+fn a_card_error_always_fails_with_the_vectors_erased() {
+    let mut rig = Rig::new(LEN, 4);
+    let mut p = rig.plan(Mode::Install);
+    p.card_fail = CardFail::Always;
+    assert_eq!(rig.go(&p), Outcome::Failed);
+    assert!(rig.flash.mem[..32].iter().all(|&b| b == 0xFF));
+    assert!(rig.bar.failed);
+    assert_eq!(rig.marks(), [Bank1Mark::Writing]);
+    assert!(FAIL_BLOCK * 512 >= Bank1Sector::S3.offset());
+}
+
+#[test]
+fn flash_errors_and_ecc_are_retried_per_sector() {
+    let mut rig = Rig::new(LEN, 1);
+    rig.flash.erase_fails.push((Bank1Sector::S2, 2));
+    rig.flash.program_fails.push((0x4_0000 + 64, 1));
+    rig.flash.ecc.push((0x6_0000 + 96, 1));
+    let p = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&p), Outcome::Done);
+    assert!(rig.holds(&rig.new.clone()));
+}
+
+#[test]
+fn a_sector_that_never_takes_fails_after_three_tries() {
+    let mut rig = Rig::new(LEN, 1);
+    rig.flash.program_fails.push((0x8_0000, 3));
+    let p = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&p), Outcome::Failed);
+    let s5 = Op::Erase(Bank1Sector::S5);
+    assert_eq!(rig.flash.ops.iter().filter(|op| **op == s5).count(), 3);
+    assert!(rig.flash.mem[..32].iter().all(|&b| b == 0xFF));
+}
+
+#[test]
+fn odd_lengths_pad_with_ff_and_span_their_sectors() {
+    for len in [32, 33, 513, 131_072, 131_073, 917_503] {
+        let mut rig = Rig::new(len, 2.min(len.div_ceil(512) as u32));
+        let p = rig.plan(Mode::Install);
+        assert_eq!(rig.go(&p), Outcome::Done, "{len}");
+        assert!(rig.holds(&rig.new.clone()), "{len}");
+        let pad_end = len.next_multiple_of(32);
+        assert!(rig.flash.mem[len..pad_end].iter().all(|&b| b == 0xFF), "{len}");
+        let erases = rig.flash.ops.iter().filter(|op| matches!(op, Op::Erase(_))).count();
+        assert_eq!(erases, len.div_ceil(131_072), "{len}");
+    }
+}
+
+/// What a power cut leaves, as bootloader 1.09 meets it.
+#[derive(Debug, PartialEq, Eq)]
+enum Boots {
+    /// The old image, whole.
+    Old,
+    /// The new image, whole.
+    New,
+    /// SP and reset erased or torn: it faults, and the menu recovers it.
+    Never,
+    /// A valid vector table over a body that isn't its own: never allowed.
+    Partial,
+}
+
+fn boots(mem: &[u8], old: &[u8], new: &[u8]) -> Boots {
+    let head = &mem[..32];
+    if head == &old[..32] {
+        return if mem[..old.len()] == *old { Boots::Old } else { Boots::Partial };
+    }
+    if head == &new[..32] {
+        return if mem[..new.len()] == *new { Boots::New } else { Boots::Partial };
+    }
+    Boots::Never
+}
+
+#[test]
+fn a_power_cut_at_any_op_never_leaves_a_bootable_partial_image() {
+    // Two sectors and a bit: S1 with the vector word, a second erase
+    // before S1 is written, a short last sector. Every erase, the first
+    // and last 40 ops and every 11th between are cut (each cut copies
+    // 900 KB of fake flash).
+    let len = 2 * 131_072 + 1_000;
+    let mut clean = Rig::new(len, 3);
+    clean.flash.erase_us = 200;
+    let p = clean.plan(Mode::Install);
+    assert_eq!(clean.go(&p), Outcome::Done);
+    let ops = clean.flash.ops.clone();
+    let total = ops.len();
+    let cuts = (0..total).filter(|&cut| {
+        matches!(ops[cut], Op::Erase(_)) || cut < 40 || cut + 40 >= total || cut % 11 == 0
+    });
+    for cut in cuts {
+        let mut rig = Rig::new(len, 3);
+        rig.flash.erase_us = 200;
+        rig.flash.cut = Some(cut);
+        let p = rig.plan(Mode::Install);
+        let _ = rig.go(&p);
+        let left = rig.flash.snapshot.clone().expect("cut reached");
+        let verdict = boots(&left, &rig.old, &rig.new);
+        assert_eq!(verdict, Boots::Never, "cut at op {cut} of {total}");
+    }
+}
+
+#[test]
+fn the_gates_pull_holds_three_seconds_where_asked() {
+    use chimera_image::flasher::PullAt;
+    for at in [PullAt::Erased, PullAt::Mid, PullAt::Vectors] {
+        let mut plain = Rig::new(LEN, 1);
+        let p = plain.plan(Mode::Install);
+        assert_eq!(plain.go(&p), Outcome::Done);
+        let mut held = Rig::new(LEN, 1);
+        let mut p = held.plan(Mode::Install);
+        p.pull = at;
+        assert_eq!(held.go(&p), Outcome::Done);
+        let extra = held.time.now() - plain.time.now();
+        assert!((3_000_000..3_100_000).contains(&extra), "{at:?}: {extra} us");
+        assert!(held.clock.worst_gap <= 50_000);
+    }
+}

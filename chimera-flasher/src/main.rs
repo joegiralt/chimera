@@ -1,0 +1,397 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The flasher's register shell (ADR 0344): linked alone at ITCM 0x0400,
+//! entered from the firmware's handoff with interrupts off, DMA stopped,
+//! caches and the MPU off. It reads the plan at 0xE000 and runs
+//! `chimera_flasher::run` on SPI2 (the card), FLASH bank 1, the IWDG, SPI1
+//! (the bar) and RTC_BKP15R/16R. Raw registers, RM0433's addresses: no HAL,
+//! nothing outside ITCM.
+#![no_std]
+#![no_main]
+
+mod regs;
+
+use core::panic::PanicInfo;
+use core::ptr::{read_volatile, write_volatile};
+use core::sync::atomic::{AtomicBool, Ordering};
+
+use chimera_fat::h7_spi::Mbr;
+use chimera_flasher::sd::{SdCard, SpiBus};
+use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, run};
+use chimera_image::bank1::{AbortWhy, Bank1Mark, Bank1Sector, Bank1Word};
+use chimera_image::flasher::{BLOB_HEADER, BarSpec, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, Plan};
+use chimera_image::regs::{
+    CCR_CLEAR, CR_LOCK, CR_PG, CR_SER, CR_START, KEYS, SR_DBECCERR, SR_ERRORS, busy, erase_cr1,
+    program_cr,
+};
+
+use regs::{Reg, flash, gpio, iwdg, rtc, scb, spi};
+
+/// The firmware's last word: 16 core vectors (all but SP and reset go to
+/// `fault`), then the blob's header at 0x40.
+#[repr(C)]
+struct Vectors {
+    stack_top: u32,
+    reset: unsafe extern "C" fn() -> !,
+    exceptions: [unsafe extern "C" fn() -> !; 14],
+}
+
+#[unsafe(link_section = ".vectors")]
+#[used]
+static VECTORS: Vectors = Vectors {
+    stack_top: ITCM_STACK_TOP,
+    reset: flasher_reset,
+    exceptions: [fault; 14],
+};
+
+#[unsafe(link_section = ".blob_header")]
+#[used]
+static HEADER: [u8; 32] = BLOB_HEADER;
+
+/// Set once `Writing` is marked: a fault then can't go back.
+static WRITING: AtomicBool = AtomicBool::new(false);
+
+/// Card blocks between the card and flash: 8 blocks.
+static mut BUFFER: [u8; 4096] = [0; 4096];
+
+unsafe extern "C" {
+    static mut __sbss: u32;
+    static mut __ebss: u32;
+}
+
+/// # Safety
+/// Entered once, by the handoff's branch (or the reset vector), with the
+/// blob copied whole and nothing else running.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn flasher_reset() -> ! {
+    // SAFETY: the linker's .bss bounds, word aligned, inside ITCM and this
+    // blob's own; nothing has read .bss yet.
+    unsafe {
+        let mut word = &raw mut __sbss;
+        while word < &raw mut __ebss {
+            write_volatile(word, 0);
+            word = word.add(1);
+        }
+    }
+    regs::cycle_counter_on();
+    // SAFETY: the plan the handoff wrote at its fixed address, read as
+    // bytes; `decode` checks every one.
+    let bytes = unsafe { read_volatile(ITCM_PLAN as *const [u8; PLAN_LEN]) };
+    let Ok(plan) = Plan::decode(&bytes) else {
+        backup_mark(Bank1Mark::Aborted(AbortWhy::Plan), 0);
+        reset();
+    };
+    // SAFETY: the one write, before anything reads it.
+    unsafe { BAR = plan.bar };
+    let mut clock = Dwt;
+    let mut card = SdCard::new(Spi2::new(plan.spi_kernel_hz), plan.cpu_hz);
+    let mut bank = BankOne;
+    let mut bar = Panel::new(plan.bar);
+    let mut marks = Backup;
+    // SAFETY: the one reference to `BUFFER`, made once here.
+    let buffer = unsafe { &mut *(&raw mut BUFFER) };
+    let outcome = run(&plan, Io {
+        card: &mut card,
+        flash: &mut bank,
+        bar: &mut bar,
+        marks: &mut marks,
+        clock: &mut clock,
+        buffer,
+    });
+    match outcome {
+        Outcome::Failed => halt(),
+        Outcome::Done | Outcome::Dry | Outcome::Aborted(_) => reset(),
+    }
+}
+
+/// Every exception: before the first erase, a mark and a reset into the
+/// old firmware; after it, the red bar and a halt.
+unsafe extern "C" fn fault() -> ! {
+    if WRITING.load(Ordering::Relaxed) {
+        halt();
+    }
+    backup_mark(Bank1Mark::Aborted(AbortWhy::Fault), 0);
+    reset();
+}
+
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! {
+    // SAFETY: as an exception would: never returns.
+    unsafe { fault() }
+}
+
+/// The bar's band, kept for `halt` (zero until the plan is read: no bar).
+static mut BAR: BarSpec = BarSpec {
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    fill: 0,
+    alert: 0,
+};
+
+/// Bank 1 is partly written: the bar red, the watchdog fed until the
+/// power goes. The bootloader menu's FLASH recovers it.
+fn halt() -> ! {
+    // SAFETY: written once in `flasher_reset` before `run`; read here only,
+    // after it, on one thread.
+    let spec = unsafe { BAR };
+    Panel::new(spec).failed();
+    loop {
+        Dwt.kick();
+    }
+}
+
+fn reset() -> ! {
+    regs::write(scb::AIRCR, scb::SYSRESETREQ);
+    loop {
+        Dwt.kick();
+    }
+}
+
+fn backup_mark(mark: Bank1Mark, crc: u32) {
+    regs::write(rtc::BKP16R, crc);
+    regs::write(rtc::BKP15R, mark.word());
+}
+
+/// The DWT cycle counter, and IWDG1's KR.
+struct Dwt;
+
+impl Clock for Dwt {
+    fn now(&mut self) -> u32 {
+        regs::read(regs::DWT_CYCCNT)
+    }
+
+    fn kick(&mut self) {
+        regs::write(iwdg::KR, iwdg::REFRESH);
+    }
+}
+
+struct Backup;
+
+impl Marks for Backup {
+    fn set(&mut self, mark: Bank1Mark, crc: u32) {
+        if mark == Bank1Mark::Writing {
+            WRITING.store(true, Ordering::Relaxed);
+        }
+        backup_mark(mark, crc);
+    }
+}
+
+/// Polls of one SPI flag before a byte gives up (and reads 0xFF): a byte
+/// at the init clock is ~20 µs, ~10k cycles.
+const SPI_POLLS: u32 = 200_000;
+
+fn wait_set(reg: Reg, bit: u32) -> bool {
+    (0..SPI_POLLS).any(|_| regs::read(reg) & bit != 0)
+}
+
+/// SPI2 and the card's CS (PE12), polled, 8-bit frames, an endless
+/// transfer (TSIZE 0).
+struct Spi2 {
+    slow: Mbr,
+    fast: Mbr,
+}
+
+impl Spi2 {
+    fn new(kernel_hz: u32) -> Self {
+        Spi2 {
+            slow: mbr_at_most(kernel_hz, 400_000),
+            fast: mbr_at_most(kernel_hz, 25_000_000),
+        }
+    }
+
+    /// SPE off (suspending a started transfer first), DMA requests off,
+    /// MBR set, master with its pins held, then on and started.
+    fn configure(&mut self, mbr: Mbr) {
+        let base = spi::SPI2;
+        if regs::read(base + spi::CR1) & spi::CSTART != 0 {
+            regs::modify(base + spi::CR1, |v| v | spi::CSUSP);
+            wait_set(base + spi::SR, spi::SUSP);
+        }
+        regs::write(base + spi::IFCR, spi::IFCR_ALL);
+        regs::write(base + spi::CR1, spi::SSI);
+        regs::modify(base + spi::CFG1, |v| {
+            (v & !(spi::RXDMAEN | spi::TXDMAEN | spi::MBR_MASK)) | (u32::from(mbr.bits()) << 28)
+        });
+        regs::modify(base + spi::CFG2, |v| v | spi::AFCNTR | spi::MASTER);
+        regs::modify(base + spi::CR2, |v| v & !0xFFFF);
+        regs::write(base + spi::CR1, spi::SSI | spi::SPE);
+        regs::modify(base + spi::CR1, |v| v | spi::CSTART);
+    }
+}
+
+/// The fastest divider whose SCK is at most `hz`, else /256, the slowest.
+fn mbr_at_most(kernel_hz: u32, hz: u32) -> Mbr {
+    match Mbr::fastest(kernel_hz, hz).or(Mbr::fastest(kernel_hz, kernel_hz >> 8)) {
+        Some(mbr) => mbr,
+        // `kernel >> 8` is always reached by /256: before any erase, so
+        // the fault path's reset is safe.
+        None => panic!(),
+    }
+}
+
+impl SpiBus for Spi2 {
+    fn exchange(&mut self, out: u8) -> u8 {
+        let base = spi::SPI2;
+        if !wait_set(base + spi::SR, spi::TXP) {
+            return 0xFF;
+        }
+        regs::write_byte(base + spi::TXDR, out);
+        if !wait_set(base + spi::SR, spi::RXP) {
+            return 0xFF;
+        }
+        regs::read_byte(base + spi::RXDR)
+    }
+
+    fn select(&mut self, on: bool) {
+        regs::write(gpio::GPIOE + gpio::BSRR, if on { 1 << (12 + 16) } else { 1 << 12 });
+    }
+
+    fn fast(&mut self, on: bool) {
+        let mbr = if on { self.fast } else { self.slow };
+        self.configure(mbr);
+    }
+}
+
+/// FLASH bank 1: KEYR1, CR1, SR1 and CCR1, the same bits as bank 2's.
+struct BankOne;
+
+impl Flash for BankOne {
+    fn unlock(&mut self) -> bool {
+        if regs::read(flash::CR1) & CR_LOCK != 0 {
+            for key in KEYS {
+                regs::write(flash::KEYR1, key);
+            }
+        }
+        regs::read(flash::CR1) & CR_LOCK == 0
+    }
+
+    fn start_erase(&mut self, sector: Bank1Sector) {
+        regs::write(flash::CCR1, CCR_CLEAR);
+        let cr = erase_cr1(regs::read(flash::CR1), sector);
+        regs::write(flash::CR1, cr);
+        regs::write(flash::CR1, cr | CR_START);
+    }
+
+    fn start_program(&mut self, word: Bank1Word, data: &[u8; 32]) {
+        regs::write(flash::CCR1, CCR_CLEAR);
+        regs::write(flash::CR1, program_cr(regs::read(flash::CR1)));
+        for (index, quad) in data.chunks_exact(4).enumerate() {
+            let value = u32::from_le_bytes([quad[0], quad[1], quad[2], quad[3]]);
+            regs::write(word.get() + 4 * index as u32, value);
+        }
+        regs::barrier();
+    }
+
+    fn poll(&mut self) -> FlashPoll {
+        let status = regs::read(flash::SR1);
+        if status & SR_ERRORS != 0 {
+            FlashPoll::Errors(status & SR_ERRORS)
+        } else if busy(status) {
+            FlashPoll::Busy
+        } else {
+            FlashPoll::Done
+        }
+    }
+
+    fn finish(&mut self) {
+        regs::modify(flash::CR1, |v| v & !(CR_PG | CR_SER | CR_START));
+        regs::write(flash::CCR1, CCR_CLEAR);
+    }
+
+    fn read(&mut self, word: Bank1Word) -> Option<[u8; 32]> {
+        regs::write(flash::CCR1, CCR_CLEAR);
+        let data = regs::masked_read(word.get());
+        let bad = regs::read(flash::SR1) & SR_DBECCERR != 0;
+        regs::write(flash::CCR1, CCR_CLEAR);
+        (!bad).then_some(data)
+    }
+}
+
+/// The install screen's bar on SPI1, transmit-only as the firmware runs
+/// it: CS PD10, DC PD8.
+struct Panel {
+    spec: BarSpec,
+    drawn: u16,
+}
+
+impl Panel {
+    fn new(spec: BarSpec) -> Self {
+        Panel { spec, drawn: 0 }
+    }
+
+    fn put(bytes: &[u8]) {
+        let base = spi::SPI1;
+        for &byte in bytes {
+            if !wait_set(base + spi::SR, spi::TXP) {
+                return;
+            }
+            regs::write_byte(base + spi::TXDR, byte);
+            if regs::read(base + spi::CR1) & spi::CSTART == 0 {
+                regs::modify(base + spi::CR1, |v| v | spi::CSTART);
+            }
+        }
+        wait_set(base + spi::SR, spi::TXC);
+    }
+
+    fn send(command: bool, bytes: &[u8]) {
+        let pins = gpio::GPIOD + gpio::BSRR;
+        regs::write(pins, if command { 1 << (8 + 16) } else { 1 << 8 });
+        regs::write(pins, 1 << (10 + 16));
+        Self::put(bytes);
+        regs::write(pins, 1 << 10);
+    }
+
+    /// Columns `x0..x1` of the band in `colour`.
+    fn fill(&self, x0: u16, x1: u16, colour: u16) {
+        let spec = self.spec;
+        if x1 <= x0 || spec.height == 0 {
+            return;
+        }
+        let (y0, y1) = (spec.y, spec.y + spec.height - 1);
+        let [xh, xl] = x0.to_be_bytes();
+        let [eh, el] = (x1 - 1).to_be_bytes();
+        let [yh, yl] = y0.to_be_bytes();
+        let [zh, zl] = y1.to_be_bytes();
+        Self::send(true, &[0x2A]);
+        Self::send(false, &[xh, xl, eh, el]);
+        Self::send(true, &[0x2B]);
+        Self::send(false, &[yh, yl, zh, zl]);
+        Self::send(true, &[0x2C]);
+        let pixels = u32::from(x1 - x0) * u32::from(spec.height);
+        let pins = gpio::GPIOD + gpio::BSRR;
+        regs::write(pins, 1 << 8);
+        regs::write(pins, 1 << (10 + 16));
+        let pair = colour.to_be_bytes();
+        let mut row = [0u8; 64];
+        for chunk in row.chunks_exact_mut(2) {
+            chunk.copy_from_slice(&pair);
+        }
+        let mut left = pixels;
+        while left > 0 {
+            let count = left.min(32);
+            Self::put(&row[..2 * count as usize]);
+            left -= count;
+            Dwt.kick();
+        }
+        regs::write(pins, 1 << 10);
+    }
+}
+
+impl Bar for Panel {
+    fn progress(&mut self, per_mille: u16) {
+        let spec = self.spec;
+        let to = (u32::from(spec.width) * u32::from(per_mille.min(1000)) / 1000) as u16;
+        if to > self.drawn {
+            self.fill(spec.x + self.drawn, spec.x + to, spec.fill);
+            self.drawn = to;
+        }
+    }
+
+    fn failed(&mut self) {
+        let spec = self.spec;
+        self.fill(spec.x, spec.x + spec.width, spec.alert);
+    }
+}
