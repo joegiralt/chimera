@@ -13,27 +13,26 @@ Bootloader 1.09, which nothing may write, jumps to 0x08020000 with no check. Wit
 The card is SPI2, and TAPE streaming already reads it raw through `Store::runs` (≤ 32 runs) and the pure `sd_proto`. Spec: `docs/superpowers/specs/2026-11-25-self-update-design.md`.
 
 ## Decision
-- **Files.** The `.bin` is `put` to the card root as `/CHIMERA.BIN`: whole, ≤ 917,504 B, with a valid vector table. It is kept there as the recovery image that the bootloader's FLASH can pick. The `.bk2` stays at `/CHIMERA/SYSTEM/BANK2.BK2`.
+- **Files.** The `.bin` is `put` to the card root as `/CHIMERA.BIN`, whole and at most 917,503 B: at 917,504 B the stock bootloader's own SD FLASH would erase its sector (`just check-bin-size`), and that FLASH is the recovery. It is kept there as the recovery image that the bootloader's FLASH can pick; the FAT store writes and deletes this one root name and refuses every other (`BANK1_IMAGE`). `put` judges nothing; `bank1 install` does. The `.bk2` stays at `/CHIMERA/SYSTEM/BANK2.BK2`.
 - **Protocol.**
-  - `bank1 install <size> <crc>` runs in bank 2 behind `SelfUpdateDoor`. Bank 1 holds only the verb's stub and its closed-door answer.
+  - `bank1 install <size> <crc>` and `bank1 dry <size> <crc>` (everything up to the first erase, then a reset) run in bank 2 behind `BoardDoor::self_update`. Bank 1 holds only the verb's row (its words an `EdLine`, unread there), the answer's carrier and its closed-door answer.
   - With the door closed it refuses. Otherwise it refuses, with nothing written, on: busy, unsaved changes, no file, a card error, the size, the CRC, the vectors, no seal pairing, a staged `.bk2` that isn't `Good`, or more than 32 runs. An image already in flash answers `OK already installed`.
   - Otherwise it answers `OK bank1 verified <size> <crc>, restarting`, and `RestartKind::Bank1` hands off once the answer is sent.
-  - `status` adds `selfupdate 1` while the door is open, and `bank1 last <outcome>` after a flasher run.
-  - Gate verbs `dry`, `--same`, `pull` and `card-fail` exist only under `bank1-gate`.
+  - `status` adds, while the door is open, `selfupdate 1`, `unit <24 hex digits>` (the chip's 96-bit unique ID, words at 0x1FF1E800, +4, +8), and `bank1 last ok|dry ok <crc>`, `aborted <why>` or `interrupted` after a flasher run, while the backup registers keep it.
+  - Gate verbs `install --same`, `pull erased|mid|vectors` and `card-fail once|always` exist only under `bank2-gate`.
 - **Pairing.** The `.bin` must contain exactly once either the installed bank 2's seal or the staged `.bk2`'s seal, and in the second case that file must judge `Good` against it.
   - A `.bk2` of a newer format pairs when its magic (0x00), format (0x08), seal (0x18) and commit word (0xE0) sit where format 2 has them.
   - **These four offsets are frozen for every future header.**
 - **Order.** Bank 1 first, by the old bank 2's flasher. Bank 2 second, by the new bank 1's existing boot install from the staged file.
-- **The flasher** is the crate `chimera-flasher`: `no_std`, its own link at ITCM 0x0400–0xE000, at most 8 KB (`just check-flasher`), stored as rodata in an S4 group and checked by its header CRC once copied.
+- **The flasher** is the crate `chimera-flasher`: `no_std`, its own link at ITCM 0x0400–0xE000, at most 12 KB (its link script asserts it; 9,816 B as built), built by `chimera-board/build.rs` in its own target dir, stored as rodata in an S4 group and checked by its header CRC once copied.
   - Its core is pure and host-tested over `Card`, `Flash`, `Bar` and `Kick`.
-  - Its shell drives SPI2 polled, FLASH bank 1 (KEYR1/CR1/SR1/CCR1), the IWDG, SPI1 for a progress bar, RTC_BKP15R and the system reset.
+  - Its shell turns the caches and the MPU off, and drives SPI2 polled, FLASH bank 1 (KEYR1/CR1/SR1/CCR1), the IWDG, SPI1 for a progress bar (a dim track, then the fill, red on failure), RTC_BKP15R/16R and the system reset.
   - It depends on nothing but `chimera-image` and `chimera-fat`'s pure modules.
 - **Handoff** (bank 2 code, after the answer):
-  - draw `INSTALLING <version>` / DON'T POWER OFF with a bar outline;
+  - draw `INSTALLING <version>` / DON'T POWER OFF (`ui::installing`'s layout);
   - interrupts off;
   - SAI, every DMA stream (DMA1, DMA2, BDMA, MDMA) and SPI2's DMA stopped, USB OTG reset;
-  - D-cache cleaned and invalidated, caches off, MPU off;
-  - the blob copied to ITCM 0x0400, the plan written at 0xE000;
+  - the blob copied to ITCM 0x0400 and its CRC checked there, the plan written at 0xE000;
   - VTOR = 0x0400, MSP = 0x0001_0000, then branch.
 - **The flasher's sequence:**
   1. Check the plan.
@@ -48,7 +47,7 @@ The card is SPI2, and TAPE streaming already reads it raw through `Store::runs` 
 
   Every wait kicks the 100 ms IWDG under its own deadline. Sector 0 and bank 2 can't be named: `Bank1Sector` is S1..=S7 and `Bank1Word` lies in 0x08020000..0x08100000.
 - **Recovery** from a cut between the first erase and the last word, which leaves erased or torn vectors and a black screen: hold MENU at power-on, choose FLASH, then `CHIMERA.BIN`. The new bank 1 then installs the staged `.bk2`. The fallbacks are the bootloader's DFU and its SD-access mode. Nothing writes 0x08000000.
-- **Bank 1's growth is a 0198 point 2 exception** (the update path, which must work with the door closed or before it opens): the verb stub, `put`'s root target, `RestartKind::Bank1`, BKP15R's read at boot and the door field. Each set's line is raised by its measured growth, citing this ADR.
+- **Bank 1's growth is a 0198 point 2 exception** (the update path; owner, 2026-11-25): the verb's row and its closed-door answer, the answer's carrier and its `fmt::Write` (a `dyn` table in bank 1 must point at bank 1's code), `put`'s root target, the store's one root name, the handoff after the drain and the door field. Each set's line is raised by its measured growth, citing this ADR.
 
 ## Alternatives considered
 - **Run the flasher in place from bank 2** (read-while-write across banks): bank 2 code may still reach bank 1 (`memcpy`, `fmt`, the panic handler, outlined fragments), and proving it doesn't would need a new post-link check. A separate link proves isolation by failing to link.
@@ -64,7 +63,7 @@ The card is SPI2, and TAPE streaming already reads it raw through `Store::runs` 
 ## Consequences
 - An update from 0.4.1 on needs no DFU, no driver and no picker. 0.4.0 → 0.4.1 still goes by DFU, once, because 0.4.0 has no flasher.
 - **The vulnerable window** runs from sector 1's erase to the vector word: ~10 s typical, ~38 s worst, then the boot's `.bk2` install (0272's own window). A power cut inside it costs the bootloader-menu recovery, never the bootloader.
-- **Bank 2 grows by ≤ 8 KB** of blob plus ~4 KB of door code, against ~365 KB free on ORBIT. **Bank 1 grows by an estimated ≤ 600 B**, against 5,224 B free on ORBIT.
+- **Bank 2 grows by the blob (9,816 B) and the door's code**, against ~365 KB free on ORBIT. **Bank 1 grows by 1,128 B on ORBIT** (912,104 → 913,232, against the ~600 B estimated), of 5,400 B free before.
 - No running RAM is added. At update time the flasher uses ~14 KB of ITCM, whose resident state is dead by then.
 - With the door closed, a unit can't self-update. It still runs `bank2 install`, which is the step that recovers it.
 - **N's flasher constrains N+1:**

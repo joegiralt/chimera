@@ -127,9 +127,8 @@ pub fn masked_read(addr: u32) -> [u8; 32] {
     // bank-1 flash word; nothing else runs.
     unsafe {
         asm!("cpsid f", "dsb", "isb", options(nostack, preserves_flags));
-        for (index, quad) in data.chunks_exact_mut(4).enumerate() {
-            let value = read_volatile((addr + 4 * index as u32) as *const u32);
-            quad.copy_from_slice(&value.to_le_bytes());
+        for (index, quad) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            *quad = read_volatile((addr + 4 * index as u32) as *const u32).to_le_bytes();
         }
         asm!("dsb", "cpsie f", options(nostack, preserves_flags));
     }

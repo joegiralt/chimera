@@ -91,8 +91,9 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
     let mut bank = BankOne;
     let mut bar = Panel::new(plan.bar);
     let mut marks = Backup;
+    let place = &raw mut BUFFER;
     // SAFETY: the one reference to `BUFFER`, made once here.
-    let buffer = unsafe { &mut *(&raw mut BUFFER) };
+    let buffer = unsafe { &mut *place };
     let outcome = run(&plan, Io {
         card: &mut card,
         flash: &mut bank,
@@ -281,9 +282,8 @@ impl Flash for BankOne {
     fn start_program(&mut self, word: Bank1Word, data: &[u8; 32]) {
         regs::write(flash::CCR1, CCR_CLEAR);
         regs::write(flash::CR1, program_cr(regs::read(flash::CR1)));
-        for (index, quad) in data.chunks_exact(4).enumerate() {
-            let value = u32::from_le_bytes([quad[0], quad[1], quad[2], quad[3]]);
-            regs::write(word.get() + 4 * index as u32, value);
+        for (index, quad) in data.as_chunks::<4>().0.iter().enumerate() {
+            regs::write(word.get() + 4 * index as u32, u32::from_le_bytes(*quad));
         }
         regs::barrier();
     }
@@ -370,8 +370,8 @@ impl Panel {
         regs::write(pins, 1 << (10 + 16));
         let pair = colour.to_be_bytes();
         let mut row = [0u8; 64];
-        for chunk in row.chunks_exact_mut(2) {
-            chunk.copy_from_slice(&pair);
+        for chunk in row.as_chunks_mut::<2>().0 {
+            *chunk = pair;
         }
         let mut left = pixels;
         while left > 0 {

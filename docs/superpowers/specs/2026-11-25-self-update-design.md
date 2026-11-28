@@ -1,6 +1,6 @@
 # Bank 1 updates itself from the card: Design
 
-- **Status:** Proposed. Design only: no firmware change yet, for the owner's review
+- **Status:** Proposed; built (owner's answers 2026-11-25: the root `.bin`, the two screens, 0.4.0 by DFU once, the bank-1 exception). § 12 records where the build differs from the design
 - **Date:** 2026-11-25
 - **Target:** 0.4.1
 - **ADR:** [0344](../../adr/0344-bank-1-updates-itself-from-the-card-through-an-itcm-flasher.md) (Proposed). It supersedes in part [0137](../../adr/0137-bank-2-holds-sealed-code-behind-one-door.md) (bank 1's flash registers, the card root) and adds an exception line under [0198](../../adr/0198-bank-1-is-frozen-new-features-go-to-bank-2.md) point 2
@@ -351,3 +351,17 @@ G1 is the gate that matters most and costs nothing: it proves the handoff, the b
 6. **Forward compatibility.** N's flasher constrains N+1 (§ 5.10). The ADR states the frozen offsets so no one breaks them silently.
 7. **WebSerial reattachment without a picker** after the reset is assumed (§ 9), and checked in G8.
 8. **An old `CHIMERA.BIN` in the root** could be flashed by hand from the bootloader menu. The result is a stale pair (`bank2 stale`), recoverable from the editor, never a brick.
+
+## 12. As built (2026-11-25)
+
+Where the implementation differs from §§ 5–6, and why:
+
+- **The ceiling is 917,503 B, not 917,504.** The stock bootloader's SD FLASH erases `len / 128K + 1` sectors from S1, so a 917,504 B image reaches sector 8, which wraps to its own S0 (`just check-bin-size`). FLASH is the recovery, so `ImageLen` stops one byte short.
+- **The blob is 9,816 B; its ceiling is 12 KB.** Card init, the CMD18 reader, CRC tables (CRC-32 1 KB, CRC16 512 B) and `memcpy` make it larger than the 4–6 KB estimate. Cutting it further would cost speed (a table-less CRC) for no flash anyone needs: bank 2 has ~365 KB free.
+- **The flasher turns the caches and the MPU off,** not the handoff, so the handoff calls nothing of cortex-m's that would land in bank 1.
+- **The bar** is a dim track (`ACCENT_SOFT`), its fill (`ACCENT`) and red (`ALERT`) on failure, all painted by the flasher. The handoff draws only the install screen's words.
+- **`put` judges nothing about the `.bin`;** `bank1 install` does. The store writes exactly one root name, `BANK1_IMAGE`.
+- **`bank1 dry` ships** (the editor's optional pre-flight). The gate's verbs (`--same`, `pull`, `card-fail`) ride `bank2-gate`, not a feature of their own.
+- **`status` also prints `unit <uid>`** (the coordinator's request for the editor's reconnect): the 96-bit unique ID's three words at 0x1FF1E800, +4, +8, each `%08x`.
+- **Nothing in bank 2 is behind a `dyn` table of its own.** A trait object's table is anonymous rodata, which lands in bank 1 and may not point into bank 2 (ADR 0251). The checks therefore read the file through bank 1's `CardImage`, and the answer is a bank-1 type with its own `fmt::Write`. The flash CRC is a generic, not a `dyn FnMut`.
+- **Bank 1: +1,128 B on ORBIT** (912,104 → 913,232), measured against origin/0.4 at aee8797aa. The approved estimate was ~600 B; the rest is the `whole_session` and `answer` reshuffles LTO made around the new arms, which were cut where real.
