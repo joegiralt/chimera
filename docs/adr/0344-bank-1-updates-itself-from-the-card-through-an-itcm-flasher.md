@@ -31,7 +31,8 @@ The card is SPI2, and TAPE streaming already reads it raw through `Store::runs` 
 - **Handoff** (bank 2 code, after the answer):
   - draw `INSTALLING <version>` / DON'T POWER OFF (`ui::installing`'s layout);
   - interrupts off;
-  - SAI, every DMA stream (DMA1, DMA2, BDMA, MDMA) and SPI2's DMA stopped, USB OTG reset;
+  - the last outcome (BKP15R, 16R) cleared, so a run that writes none reads as none;
+  - SAI, every DMA stream (DMA1, DMA2, BDMA, MDMA; `EN` cleared, not polled: nothing of the flasher's is in memory they reach, and Chimera never enables MDMA) and SPI2's DMA stopped, USB OTG reset;
   - the blob copied to ITCM 0x0400 and its CRC checked there, the plan written at 0xE000;
   - VTOR = 0x0400, MSP = 0x0001_0000, then branch.
 - **The flasher's sequence:**
@@ -40,9 +41,9 @@ The card is SPI2, and TAPE streaming already reads it raw through `Store::runs` 
   3. **Dry run:** read every run raw and check the CRC-32 and the vectors. Any failure marks `Aborted(why)` and resets into the untouched old firmware.
   4. Mark `Writing`.
   5. **Erase sector 1 first**, then every other sector the image spans.
-  6. Program each sector from the card and verify it with masked ECC reads. The first flash word stays erased. A failed sector is retried up to 3 times; a sector that still fails is `Failed`: red bar, the IWDG kicked until power is cycled.
+  6. Program each sector from the card and verify it with masked ECC reads. The first flash word stays erased. A failed sector is retried up to 3 times, the card initialised again before each retry; a sector that still fails is `Failed`: red bar, the IWDG kicked until power is cycled.
   7. CRC the whole image in flash.
-  8. **Program the vector word last** and verify it.
+  8. **Program the vector word last** (only with the `Verified` step 7 returns) and verify it.
   9. Mark `Done`, then reset.
 
   Every wait kicks the 100 ms IWDG under its own deadline. Sector 0 and bank 2 can't be named: `Bank1Sector` is S1..=S7 and `Bank1Word` lies in 0x08020000..0x08100000.
