@@ -216,6 +216,20 @@ pub struct FakeFlash {
     pub ecc: Vec<(u32, u32)>,
     pub cut: Option<usize>,
     pub snapshot: Option<Vec<u8>>,
+    /// Erases of these sectors (by index) run 8 s, past the 6 s bound,
+    /// the count each.
+    pub slow_erases: Vec<(u32, u32)>,
+    /// This sector's erase never ends: BSY stays set.
+    pub stuck: Option<Bank1Sector>,
+    /// A cut erase leaves the sector's first word (the vectors in S1) as
+    /// it was, the rest erased: an erase pulse cut short, ECC intact.
+    pub torn_keeps_head: bool,
+    /// Words that read once, then read with an ECC error this many times.
+    pub late_ecc: Vec<(u32, u32)>,
+    /// Words that read once, then read with a bit flipped (no ECC error)
+    /// this many times: flash that changed after its sector was checked.
+    pub late_flip: Vec<(u32, u32)>,
+    late_seen: Vec<u32>,
 }
 
 impl FakeFlash {
@@ -235,7 +249,24 @@ impl FakeFlash {
             ecc: Vec::new(),
             cut: None,
             snapshot: None,
+            slow_erases: Vec::new(),
+            stuck: None,
+            torn_keeps_head: false,
+            late_ecc: Vec::new(),
+            late_flip: Vec::new(),
+            late_seen: Vec::new(),
         }
+    }
+
+    /// RM0433: FLASH_CR1 is not written while BSY or QW is set.
+    fn not_busy(&self, what: &str) {
+        let busy = match self.running {
+            Running::Idle => false,
+            Running::Erase { until, .. } | Running::Program { until, .. } => {
+                self.time.now() < until
+            }
+        };
+        assert!(!busy, "{what} while the controller is busy");
     }
 
     fn frozen(&self) -> bool {
@@ -251,8 +282,12 @@ impl FakeFlash {
         match op {
             Op::Erase(sector) => {
                 let at = sector.offset() as usize;
-                // A torn erase: half the sector erased, the rest as it was.
-                self.mem[at..at + SECTOR_LEN as usize / 2].fill(0xFF);
+                if self.torn_keeps_head {
+                    self.mem[at + 32..at + SECTOR_LEN as usize].fill(0xFF);
+                } else {
+                    // A torn erase: half the sector erased, the rest as it was.
+                    self.mem[at..at + SECTOR_LEN as usize / 2].fill(0xFF);
+                }
             }
             Op::Program(offset) => {
                 let at = offset as usize;
@@ -282,17 +317,25 @@ impl Flash for FakeFlash {
 
     fn start_erase(&mut self, sector: Bank1Sector) {
         assert!(self.unlocked, "erase before unlock");
+        self.not_busy("an erase started");
         if self.frozen() || self.cutting(Op::Erase(sector)) {
             return;
         }
+        let slow = Self::take(&mut self.slow_erases, sector.index().into());
+        let took = match self.stuck {
+            Some(stuck) if stuck == sector => u64::MAX / 2,
+            _ if slow => self.erase_us.max(8_000_000),
+            _ => self.erase_us,
+        };
         self.running = Running::Erase {
             sector,
-            until: self.time.now() + self.erase_us,
+            until: self.time.now() + took,
         };
     }
 
     fn start_program(&mut self, word: Bank1Word, data: &FlashWordBytes) {
         assert!(self.unlocked, "program before unlock");
+        self.not_busy("a program started");
         let offset = word.get() - BANK1_BASE;
         if self.frozen() || self.cutting(Op::Program(offset)) {
             return;
@@ -352,6 +395,7 @@ impl Flash for FakeFlash {
     }
 
     fn finish(&mut self) {
+        self.not_busy("CR1 cleared");
         self.running = Running::Idle;
     }
 
@@ -360,8 +404,22 @@ impl Flash for FakeFlash {
         if Self::take(&mut self.ecc, offset) {
             return None;
         }
+        let late = |list: &[(u32, u32)]| list.iter().any(|(at, _)| *at == offset);
+        let mut flip = false;
+        if late(&self.late_ecc) || late(&self.late_flip) {
+            if self.late_seen.contains(&offset) {
+                if Self::take(&mut self.late_ecc, offset) {
+                    return None;
+                }
+                flip = Self::take(&mut self.late_flip, offset);
+            } else {
+                self.late_seen.push(offset);
+            }
+        }
         let at = offset as usize;
-        self.mem[at..at + 32].try_into().ok()
+        let mut data: FlashWordBytes = self.mem[at..at + 32].try_into().ok()?;
+        data[0] ^= u8::from(flip);
+        Some(data)
     }
 }
 

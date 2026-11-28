@@ -16,8 +16,8 @@ use core::fmt::{self, Write};
 use core::ptr::{read_volatile, write_volatile};
 
 use chimera_core::console::{
-    Bank1Answer, Bank1Refusal, Bank1Verb, EdLine, NotRun, Pairing, SelfUpdateState, bank1_answer,
-    bank1_check, bank1_ready, bank1_refusal, self_update_status,
+    Bank1Answer, Bank1Refusal, Bank1Unit, Bank1Verb, EdLine, SelfUpdateState,
+    bank1_refused as refused, bank1_run, self_update_status,
 };
 use chimera_core::project::ProjectStatus;
 use chimera_core::reset::SOFT_INTENT;
@@ -26,7 +26,7 @@ use chimera_hal::units::Hz;
 use chimera_image::bank1::{BANK1_BASE, BackupReg, ImageCrc, ImageLen};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{
-    BarColours, ITCM_BLOB, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565, Plan, blob_ok,
+    BarColours, ITCM_BLOB, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565, blob_ok,
 };
 use embedded_graphics::pixelcolor::IntoStorage;
 use stm32h7xx_hal::pac;
@@ -76,6 +76,7 @@ impl SelfUpdateDoor {
 mod gate {
     use core::sync::atomic::{AtomicU8, Ordering};
 
+    use chimera_core::console::Bank1Answer;
     use chimera_image::bank1::{BackupReg, GateCardFail};
     use chimera_image::flasher::PullAt;
 
@@ -90,15 +91,23 @@ mod gate {
         CARD_FAIL.store(how as u8, Ordering::Relaxed);
     }
 
-    /// The armed hold, spent by this plan.
-    pub(super) fn take(plan: &mut chimera_image::flasher::Plan) {
-        plan.pull = match PULL.swap(0, Ordering::Relaxed) {
-            1 => PullAt::None,
-            2 => PullAt::Erased,
-            3 => PullAt::Mid,
-            4 => PullAt::Vectors,
-            _ => plan.pull,
-        };
+    /// The armed hold, spent by this install's plan; a refused install
+    /// drops both armings, so neither outlives the install it was for.
+    pub(super) fn spend(mut out: Bank1Answer) -> Bank1Answer {
+        let pull = PULL.swap(0, Ordering::Relaxed);
+        match out.plan.as_mut() {
+            Some(plan) => {
+                plan.pull = match pull {
+                    1 => PullAt::None,
+                    2 => PullAt::Erased,
+                    3 => PullAt::Mid,
+                    4 => PullAt::Vectors,
+                    _ => plan.pull,
+                }
+            }
+            None => CARD_FAIL.store(0, Ordering::Relaxed),
+        }
+        out
     }
 
     /// The armed card fault, spent: into BKP17R for the gate's flasher.
@@ -106,18 +115,6 @@ mod gate {
         let how = u32::from(CARD_FAIL.swap(0, Ordering::Relaxed));
         super::backup_write(BackupReg::GateCardFail.index(), how);
     }
-}
-
-fn refused(refusal: Bank1Refusal) -> Bank1Answer {
-    let mut out = bank1_answer();
-    let _ = bank1_refusal(&refusal, &mut out);
-    out
-}
-
-fn said(text: &str) -> Bank1Answer {
-    let mut out = bank1_answer();
-    let _ = out.write_str(text);
-    out
 }
 
 /// CRC-32 of bank 1's first `len` bytes, as flash holds them.
@@ -156,53 +153,25 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
         #[cfg(feature = "bank2-gate")]
         Some(Bank1Verb::Pull(at)) => {
             gate::arm_pull(at);
-            return said("OK bank1 pull armed\n");
+            return chimera_core::console::bank1_said("OK bank1 pull armed\n");
         }
         #[cfg(feature = "bank2-gate")]
         Some(Bank1Verb::CardFail(how)) => {
             gate::arm_card_fail(how);
-            return said("OK bank1 card-fail armed\n");
+            return chimera_core::console::bank1_said("OK bank1 card-fail armed\n");
         }
         None => return refused(Bank1Refusal::Usage),
     };
-    if ui.card_pending() {
-        return refused(Bank1Refusal::Busy);
-    }
-    if ui.project_status() == ProjectStatus::Modified {
-        return refused(Bank1Refusal::Unsaved);
-    }
-    let checked = match bank1_check(store, &arg, crate::bank2_seal(), flash_crc) {
-        Ok(checked) => checked,
-        Err(NotRun::Already) => return said("OK already installed\n"),
-        Err(NotRun::Refused(refusal)) => return refused(refusal),
+    let unit = Bank1Unit {
+        busy: ui.card_pending(),
+        unsaved: ui.project_status() == ProjectStatus::Modified,
+        installed: crate::bank2_seal(),
+        cpu: Hz::new(cpu_hz),
+        spi_kernel: SPI_KERNEL,
     };
-    let Some(plan) = Plan::new(
-        arg.ask,
-        checked.len,
-        checked.crc,
-        Hz::new(cpu_hz),
-        SPI_KERNEL,
-        checked.ext,
-    ) else {
-        return refused(Bank1Refusal::Card(chimera_hal::store::StoreError::Corrupt));
-    };
+    let out = bank1_run(store, &arg, &unit, flash_crc);
     #[cfg(feature = "bank2-gate")]
-    let plan = {
-        let mut plan = plan;
-        gate::take(&mut plan);
-        plan
-    };
-    let version = match checked.pairing {
-        Pairing::Staged(version) => Some(version),
-        Pairing::Installed => match ui.bank2() {
-            Some(chimera_core::bank2::Bank2Status::Open { version, .. }) => Some(version),
-            _ => None,
-        },
-    };
-    let mut out = bank1_answer();
-    let _ = bank1_ready(&arg, &mut out);
-    out.plan = Some(plan);
-    out.title = version;
+    let out = gate::spend(out);
     out
 }
 

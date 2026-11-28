@@ -9,7 +9,8 @@
 use chimera_image::Version;
 use chimera_image::flasher::Plan;
 
-/// Longest answer line, its newline included.
+/// An answer's room, its newline included: the gate's usage refusal, the
+/// longest, is asserted to fit (`selfupdate`).
 pub const BANK1_ANSWER_MAX: usize = 96;
 
 /// `bank1`'s whole answer, `OK` or `ERR` and its newline, the plan the

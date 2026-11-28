@@ -7,12 +7,14 @@
 #![cfg(feature = "card-put")]
 
 use chimera_core::console::{
-    Bank1Arg, Bank1Refusal, Bank1Verb, EdLine, NotRun, Pairing, SelfUpdateState, bank1_answer,
-    bank1_check, bank1_ready, bank1_refusal, self_update_status,
+    BANK1_ANSWER_MAX, Bank1Answer, Bank1Arg, Bank1Refusal, Bank1Unit, Bank1Verb, EdLine, NotRun,
+    Pairing, SelfUpdateState, bank1_answer, bank1_check, bank1_ready, bank1_refusal, bank1_refused,
+    bank1_run, self_update_status,
 };
 use chimera_core::console::{Console, Request, STAGED};
-use chimera_hal::store::{BANK1_IMAGE, Dir, Store};
+use chimera_hal::store::{BANK1_IMAGE, Dir, Store, StoreError, Unsupported};
 use chimera_hal::testkit::MemStore;
+use chimera_hal::units::Hz;
 use chimera_image::bank1::{AbortWhy, Bank1Mark, ImageCrc, ImageLen};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::Mode;
@@ -89,6 +91,21 @@ fn installed() -> Option<Seal> {
 
 fn never(_: ImageLen) -> ImageCrc {
     ImageCrc::new(0)
+}
+
+/// A unit at rest: nothing pending, nothing unsaved.
+fn idle() -> Bank1Unit {
+    Bank1Unit {
+        busy: false,
+        unsaved: false,
+        installed: installed(),
+        cpu: Hz::new(480_000_000),
+        spi_kernel: Hz::new(100_000_000),
+    }
+}
+
+fn text(answer: &Bank1Answer) -> String {
+    String::from_utf8(answer.text[..usize::from(answer.len)].to_vec()).unwrap()
 }
 
 #[test]
@@ -300,4 +317,44 @@ fn status_names_the_capability_the_unit_and_the_last_run() {
         lines(Bank1Mark::Aborted(AbortWhy::CardRead).word())
             .ends_with("bank1 last aborted card-read\n")
     );
+}
+
+#[test]
+fn every_refusal_fits_the_answer_whole_with_its_newline() {
+    let longest = [
+        Bank1Refusal::Usage,
+        Bank1Refusal::Card(StoreError::Unsupported(Unsupported::NoPartitionTable)),
+        Bank1Refusal::Size {
+            have: u32::MAX,
+            want: u32::MAX,
+        },
+        Bank1Refusal::Fragmented(u32::MAX),
+    ];
+    for refusal in longest {
+        let said = text(&bank1_refused(refusal));
+        assert!(
+            said.starts_with("ERR bank1: ") && said.ends_with('\n'),
+            "{said:?}"
+        );
+        assert!(said.len() <= BANK1_ANSWER_MAX);
+    }
+}
+
+#[test]
+fn the_install_screen_names_the_images_own_version_or_none() {
+    let bin = firmware(STAGED_SEAL, 4_000);
+    let mut store = card(&[
+        (BANK1_IMAGE, bin.clone()),
+        (STAGED, bk2(STAGED_SEAL, "0.4.2")),
+    ]);
+    let staged = bank1_run(&mut store, &arg(&bin), &idle(), never);
+    assert!(staged.plan.is_some());
+    assert_eq!(staged.title, Some(Version::new("0.4.2")));
+    // Paired with bank 2 in flash: its version may be an older release's.
+    let bin = firmware(INSTALLED, 4_000);
+    let mut store = card(&[(BANK1_IMAGE, bin.clone())]);
+    let installed = bank1_run(&mut store, &arg(&bin), &idle(), never);
+    assert!(text(&installed).starts_with("OK bank1 verified 4000 "));
+    assert!(installed.plan.is_some());
+    assert_eq!(installed.title, None);
 }

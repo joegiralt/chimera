@@ -15,21 +15,25 @@
 use core::fmt::{self, Write};
 
 use chimera_hal::store::{BANK1_IMAGE, Extents, RunsError, Store, StoreError, VolumeId};
+use chimera_hal::units::Hz;
 use chimera_image::bank1::{Bank1Mark, ImageCrc, ImageLen, StagedHead, vectors_valid};
 use chimera_image::crc::Crc32;
-use chimera_image::flasher::Mode;
+use chimera_image::flasher::{Mode, Plan};
 use chimera_image::{FORMAT, ImageRead, Seal, Verdict, Version, judge};
 
 use super::put::number;
-use super::{CardImage, Words};
+use super::{Bank1Answer, CardImage, Words};
 use crate::bank2::Bank2Status;
 
 /// `bank1`'s words.
 const USAGE: &str = if cfg!(feature = "bank2-gate") {
-    "install|dry [--same] <size> <crc32 hex>, pull erased|mid|vectors, card-fail once|always"
+    "install|dry [--same] <size> <crc32>, pull erased|mid|vectors, card-fail once|always"
 } else {
     "install|dry <size> <crc32 hex>"
 };
+const REFUSED: &str = "ERR bank1: ";
+// The usage refusal, the longest answer, fits the answer's buffer.
+const _: () = assert!(REFUSED.len() + USAGE.len() + 1 <= super::BANK1_ANSWER_MAX);
 
 /// `bank1 install|dry <size> <crc>`, and the gate's `--same`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -319,7 +323,7 @@ fn staged_pairing<S: Store + ?Sized>(
 
 /// A refusal's whole line.
 pub fn write_refusal(refusal: &Bank1Refusal, out: &mut dyn Write) -> fmt::Result {
-    out.write_str("ERR bank1: ")?;
+    out.write_str(REFUSED)?;
     match refusal {
         Bank1Refusal::Usage => out.write_str(USAGE),
         Bank1Refusal::Busy => out.write_str("busy"),
@@ -378,11 +382,84 @@ pub fn write_status(state: &SelfUpdateState, out: &mut dyn Write) -> fmt::Result
 }
 
 /// An empty answer to write into.
-pub fn answer() -> super::Bank1Answer {
-    super::Bank1Answer {
+pub fn answer() -> Bank1Answer {
+    Bank1Answer {
         text: [0; super::BANK1_ANSWER_MAX],
         len: 0,
         plan: None,
         title: None,
     }
+}
+
+/// An answer of `text`, a whole line.
+pub fn said(text: &str) -> Bank1Answer {
+    let mut out = answer();
+    let _ = out.write_str(text);
+    out
+}
+
+/// A refusal's answer; one too long for the answer is a short one, never a
+/// line cut before its newline.
+pub fn refused(refusal: Bank1Refusal) -> Bank1Answer {
+    let mut out = answer();
+    if write_refusal(&refusal, &mut out).is_err() {
+        out = said("ERR bank1: refused\n");
+    }
+    out
+}
+
+/// What the unit is doing as `bank1` runs, and what it runs at.
+#[derive(Clone, Copy, Debug)]
+pub struct Bank1Unit {
+    /// Card work pending in the UI.
+    pub busy: bool,
+    /// Unsaved changes the restart would lose.
+    pub unsaved: bool,
+    /// The seal of bank 2 as flash holds it (this build's).
+    pub installed: Option<Seal>,
+    pub cpu: Hz,
+    pub spi_kernel: Hz,
+}
+
+/// `bank1 install|dry`'s whole answer: the guard, then every check, then
+/// the flasher's plan with the line before the restart. `flash_crc`: the
+/// CRC of bank 1's first `len` bytes.
+pub fn run_answer<S: Store + ?Sized>(
+    store: &mut S,
+    arg: &Bank1Arg,
+    unit: &Bank1Unit,
+    flash_crc: impl FnOnce(ImageLen) -> ImageCrc,
+) -> Bank1Answer {
+    if unit.busy {
+        return refused(Bank1Refusal::Busy);
+    }
+    if unit.unsaved {
+        return refused(Bank1Refusal::Unsaved);
+    }
+    let checked = match check(store, arg, unit.installed, flash_crc) {
+        Ok(checked) => checked,
+        Err(NotRun::Already) => return said("OK already installed\n"),
+        Err(NotRun::Refused(refusal)) => return refused(refusal),
+    };
+    let Some(plan) = Plan::new(
+        arg.ask,
+        checked.len,
+        checked.crc,
+        unit.cpu,
+        unit.spi_kernel,
+        checked.ext,
+    ) else {
+        return refused(Bank1Refusal::Card(StoreError::Corrupt));
+    };
+    let mut out = answer();
+    let _ = write_ready(arg, &mut out);
+    out.plan = Some(plan);
+    // The image's own version where it is known: the staged `.bk2` it
+    // pairs with is its release's. Paired with bank 2 in flash, the
+    // version there may be an older release's, so none is shown.
+    out.title = match checked.pairing {
+        Pairing::Staged(version) => Some(version),
+        Pairing::Installed => None,
+    };
+    out
 }

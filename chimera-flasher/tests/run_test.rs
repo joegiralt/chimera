@@ -266,6 +266,86 @@ fn odd_lengths_pad_with_ff_and_span_their_sectors() {
     }
 }
 
+fn count(ops: &[Op], op: Op) -> usize {
+    ops.iter().filter(|seen| **seen == op).count()
+}
+
+/// A sector word's offset: sector 3's third.
+const IN_S3: u32 = 0x4_0000 + 64;
+
+#[test]
+fn an_ecc_error_in_the_whole_images_crc_writes_s1_again() {
+    let mut rig = Rig::new(LEN, 1);
+    // Its sector's read-back passes; the whole image's CRC meets the error.
+    rig.flash.late_ecc.push((IN_S3, 1));
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Done);
+    assert!(rig.holds(&rig.new.clone()));
+    assert_eq!(count(&rig.flash.ops, Op::Erase(Bank1Sector::S1)), 2);
+    assert_eq!(rig.flash.ops.last(), Some(&Op::Program(0)));
+}
+
+#[test]
+fn a_whole_image_crc_that_never_holds_fails_with_the_vectors_erased() {
+    let mut rig = Rig::new(LEN, 1);
+    rig.flash.late_flip.push((IN_S3, u32::MAX));
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Failed);
+    assert!(rig.flash.mem[..32].iter().all(|&byte| byte == 0xFF));
+    assert_eq!(count(&rig.flash.ops, Op::Erase(Bank1Sector::S1)), 3);
+    assert_eq!(count(&rig.flash.ops, Op::Program(0)), 0, "no vector word");
+    assert!(rig.bar.failed);
+    assert_eq!(rig.marks(), [Bank1Mark::Writing]);
+}
+
+#[test]
+fn a_vector_word_that_fails_once_is_written_again_over_an_erased_s1() {
+    let mut rig = Rig::new(LEN, 1);
+    rig.flash.program_fails.push((0, 1));
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Done);
+    assert!(rig.holds(&rig.new.clone()));
+    assert_eq!(count(&rig.flash.ops, Op::Erase(Bank1Sector::S1)), 2);
+    assert_eq!(count(&rig.flash.ops, Op::Program(0)), 2);
+    assert_eq!(rig.flash.ops.last(), Some(&Op::Program(0)));
+}
+
+#[test]
+fn a_vector_word_that_never_takes_fails_with_the_vectors_erased() {
+    let mut rig = Rig::new(LEN, 1);
+    rig.flash.program_fails.push((0, u32::MAX));
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Failed);
+    assert!(rig.flash.mem[..32].iter().all(|&byte| byte == 0xFF));
+    assert_eq!(count(&rig.flash.ops, Op::Program(0)), 3);
+}
+
+#[test]
+fn an_erase_past_its_bound_is_waited_out_before_its_retry() {
+    let mut rig = Rig::new(LEN, 1);
+    // 8 s against the 6 s bound, once: the fake refuses any CR1 write while
+    // the controller is busy.
+    rig.flash.slow_erases.push((2, 1));
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Done);
+    assert!(rig.holds(&rig.new.clone()));
+    assert_eq!(count(&rig.flash.ops, Op::Erase(Bank1Sector::S2)), 2);
+    assert!(rig.time.worst_gap() <= 50_000);
+}
+
+#[test]
+fn a_controller_stuck_busy_fails_with_nothing_more_started() {
+    let mut rig = Rig::new(LEN, 1);
+    rig.flash.stuck = Some(Bank1Sector::S2);
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Failed);
+    assert_eq!(rig.flash.ops.last(), Some(&Op::Erase(Bank1Sector::S2)));
+    assert_eq!(count(&rig.flash.ops, Op::Erase(Bank1Sector::S2)), 1);
+    assert!(rig.flash.mem[..32].iter().all(|&byte| byte == 0xFF));
+    assert!(rig.bar.failed);
+    assert!(rig.time.worst_gap() <= 50_000);
+}
+
 /// What a power cut leaves, as bootloader 1.09 meets it.
 #[derive(Debug, PartialEq, Eq)]
 enum Boots {

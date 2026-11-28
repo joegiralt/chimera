@@ -140,9 +140,16 @@ const BLOCK: u32 = Block::LEN_U32;
 /// way to the vector word (`seal_vectors`).
 struct Verified(());
 
-/// A write-phase failure: the sector is tried again, or the run fails.
+/// A write-phase failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct SectorFail;
+enum WriteFail {
+    /// An op failed, ran out of time, or its bytes read back wrong: the
+    /// sector is tried again, up to `TRIES`.
+    Retry,
+    /// The controller stayed busy for twice an op's bound: nothing more is
+    /// started on it, and the run fails.
+    Stuck,
+}
 
 struct Runner<'p, 'a> {
     plan: &'p Plan,
@@ -180,7 +187,7 @@ pub fn run(plan: &Plan, io: Io<'_>) -> Outcome {
             runner.io.marks.set(Bank1Mark::Done(plan.crc));
             Outcome::Done
         }
-        Err(SectorFail) => {
+        Err(WriteFail::Retry | WriteFail::Stuck) => {
             runner.io.bar.failed();
             Outcome::Failed
         }
@@ -268,55 +275,94 @@ impl Runner<'_, '_> {
         VectorWord::new(head).ok_or(AbortWhy::Vectors)
     }
 
-    /// Polls the op just started to its end, within `wait`.
-    fn op(&mut self, wait: Millis) -> Result<(), SectorFail> {
+    /// Polls the op just started to its end, within `wait`. One that runs
+    /// out of time is waited for as long again before the controller is
+    /// written: a register write under BSY could start the retry over the
+    /// op still running, and its end read as the retry's.
+    fn op(&mut self, wait: Millis) -> Result<(), WriteFail> {
         let end = Deadline::after(self.io.clock, self.plan.cpu, wait);
         let got = loop {
             match self.io.flash.poll() {
-                FlashPoll::Busy if end.over(self.io.clock) => break Err(SectorFail),
+                FlashPoll::Busy if end.over(self.io.clock) => break Err(WriteFail::Retry),
                 FlashPoll::Busy => {}
                 FlashPoll::Done => break Ok(()),
-                FlashPoll::Failed => break Err(SectorFail),
+                FlashPoll::Failed => break Err(WriteFail::Retry),
             }
         };
+        if got.is_err() && self.io.flash.poll() == FlashPoll::Busy {
+            let settle = Deadline::after(self.io.clock, self.plan.cpu, wait);
+            while self.io.flash.poll() == FlashPoll::Busy {
+                if settle.over(self.io.clock) {
+                    return Err(WriteFail::Stuck);
+                }
+            }
+        }
         self.io.flash.finish();
         got
     }
 
-    fn erase(&mut self, sector: Bank1Sector) -> Result<(), SectorFail> {
+    fn erase(&mut self, sector: Bank1Sector) -> Result<(), WriteFail> {
         self.io.flash.start_erase(sector);
         self.op(ERASE_WAIT)
     }
 
-    fn erase_retried(&mut self, sector: Bank1Sector) -> Result<(), SectorFail> {
-        if (0..TRIES).any(|_| self.erase(sector).is_ok()) {
-            Ok(())
-        } else {
-            Err(SectorFail)
+    fn erase_retried(&mut self, sector: Bank1Sector) -> Result<(), WriteFail> {
+        let mut got = Err(WriteFail::Retry);
+        for _ in 0..TRIES {
+            got = self.erase(sector);
+            if got != Err(WriteFail::Retry) {
+                break;
+            }
         }
+        got
+    }
+
+    /// A sector that failed, erased again, the card started over from CMD0
+    /// first: a card that timed out may stay wedged until then. An init that
+    /// fails shows as the next read failing.
+    fn erase_again(&mut self, sector: Bank1Sector) -> Result<(), WriteFail> {
+        let _ = self.io.card.init();
+        self.erase_retried(sector)
+    }
+
+    /// `step` until it holds, `again` before each retry: `TRIES` in all; a
+    /// stuck controller ends it at once.
+    fn retried(
+        &mut self,
+        again: impl Fn(&mut Self) -> Result<(), WriteFail>,
+        step: impl Fn(&mut Self) -> Result<(), WriteFail>,
+    ) -> Result<(), WriteFail> {
+        let mut got = step(self);
+        for _ in 1..TRIES {
+            if got != Err(WriteFail::Retry) {
+                break;
+            }
+            got = again(self).and_then(|()| step(self));
+        }
+        got
     }
 
     /// Any word but the vector table's, which only `seal_vectors` writes.
-    fn program(&mut self, word: Bank1Word, data: &FlashWordBytes) -> Result<(), SectorFail> {
+    fn program(&mut self, word: Bank1Word, data: &FlashWordBytes) -> Result<(), WriteFail> {
         if word.is_vectors() {
-            return Err(SectorFail);
+            return Err(WriteFail::Retry);
         }
         self.io.flash.start_program(word, data);
         self.op(WORD_WAIT)
     }
 
     /// The vector word, last, once the image is `Verified`; read back.
-    fn seal_vectors(&mut self, _: Verified, head: &VectorWord) -> Result<(), SectorFail> {
+    fn seal_vectors(&mut self, _: Verified, head: &VectorWord) -> Result<(), WriteFail> {
         self.io.flash.start_program(VECTOR_WORD, head.bytes());
         self.op(WORD_WAIT)?;
         if self.io.flash.read(VECTOR_WORD) == Some(*head.bytes()) {
             Ok(())
         } else {
-            Err(SectorFail)
+            Err(WriteFail::Retry)
         }
     }
 
-    fn write(&mut self, head: &VectorWord) -> Result<(), SectorFail> {
+    fn write(&mut self, head: &VectorWord) -> Result<(), WriteFail> {
         let len = self.plan.len;
         let sectors = len.sectors().count() as u32;
         for (done, sector) in len.sectors().enumerate() {
@@ -327,43 +373,48 @@ impl Runner<'_, '_> {
             self.progress(DRY_END, ERASE_END, done as u32 + 1, sectors);
         }
         for (done, sector) in len.sectors().enumerate() {
-            let mut tries = 1;
-            while self.write_sector(sector).is_err() {
-                if tries == TRIES {
-                    return Err(SectorFail);
-                }
-                tries += 1;
-                // A card that timed out may stay wedged until it starts
-                // over from CMD0: it gets that before every retry. An init
-                // that fails shows as the retry's own read failing.
-                let _ = self.io.card.init();
-                self.erase_retried(sector)?;
-            }
+            self.retried(
+                |runner| runner.erase_again(sector),
+                |runner| runner.write_sector(sector),
+            )?;
             if sector == Bank1Sector::S4 {
                 self.pull(PullAt::Mid);
             }
             self.progress(ERASE_END, WRITE_END, done as u32 + 1, sectors);
         }
-        let verified = self.whole_crc(head)?;
-        self.pull(PullAt::Vectors);
-        self.seal_vectors(verified, head)?;
+        // The whole image's CRC, then the vector word. A mismatch, an ECC
+        // error or a vector word that won't take writes S1 again first: its
+        // erase leaves the vectors erased, as they were.
+        let s1 = Bank1Sector::S1;
+        self.retried(
+            |runner| {
+                runner
+                    .erase_again(s1)
+                    .and_then(|()| runner.write_sector(s1))
+            },
+            |runner| {
+                let verified = runner.whole_crc(head)?;
+                runner.pull(PullAt::Vectors);
+                runner.seal_vectors(verified, head)
+            },
+        )?;
         self.io.bar.progress(PerMille::ALL);
         Ok(())
     }
 
     /// One sector from the card, chunk by chunk, the vector word skipped
     /// (left erased); then read back against the card's bytes.
-    fn write_sector(&mut self, sector: Bank1Sector) -> Result<(), SectorFail> {
+    fn write_sector(&mut self, sector: Bank1Sector) -> Result<(), WriteFail> {
         let len = self.plan.len;
         let bytes = len.within(sector);
         let mut card_crc = Crc32::new();
         for (block, count) in self.chunks(bytes.start / BLOCK, bytes.end.div_ceil(BLOCK)) {
-            self.fill(block, count).map_err(|_| SectorFail)?;
+            self.fill(block, count).map_err(|_| WriteFail::Retry)?;
             let start = block.get() * BLOCK;
             let stop = (start + count.get() * BLOCK).min(len.get());
             for offset in (start..stop).step_by(FLASH_WORD as usize) {
                 let Some(word) = Bank1Word::at(offset) else {
-                    return Err(SectorFail);
+                    return Err(WriteFail::Retry);
                 };
                 let data = padded(self.io.buffer, block, offset, len);
                 if word.is_vectors() {
@@ -376,26 +427,26 @@ impl Runner<'_, '_> {
         }
         let mut flash_crc = Crc32::new();
         for offset in (bytes.start..bytes.end).step_by(FLASH_WORD as usize) {
-            let word = Bank1Word::at(offset).ok_or(SectorFail)?;
-            flash_crc.update(&self.io.flash.read(word).ok_or(SectorFail)?);
+            let word = Bank1Word::at(offset).ok_or(WriteFail::Retry)?;
+            flash_crc.update(&self.io.flash.read(word).ok_or(WriteFail::Retry)?);
             self.io.clock.kick();
         }
         if flash_crc.finish() == card_crc.finish() {
             Ok(())
         } else {
-            Err(SectorFail)
+            Err(WriteFail::Retry)
         }
     }
 
     /// The image's CRC from flash, its first word taken as `head`: the
     /// plan's, or the vector word is never written.
-    fn whole_crc(&mut self, head: &VectorWord) -> Result<Verified, SectorFail> {
+    fn whole_crc(&mut self, head: &VectorWord) -> Result<Verified, WriteFail> {
         let len = self.plan.len.get();
         let mut crc = Crc32::new();
         crc.update(head.bytes());
         for offset in (FLASH_WORD..len).step_by(FLASH_WORD as usize) {
-            let word = Bank1Word::at(offset).ok_or(SectorFail)?;
-            let data = self.io.flash.read(word).ok_or(SectorFail)?;
+            let word = Bank1Word::at(offset).ok_or(WriteFail::Retry)?;
+            let data = self.io.flash.read(word).ok_or(WriteFail::Retry)?;
             let keep = ((len - offset) as usize).min(32);
             crc.update(&data[..keep]);
             self.io.clock.kick();
@@ -403,7 +454,7 @@ impl Runner<'_, '_> {
         if ImageCrc::of(&crc) == self.plan.crc {
             Ok(Verified(()))
         } else {
-            Err(SectorFail)
+            Err(WriteFail::Retry)
         }
     }
 }
