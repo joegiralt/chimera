@@ -381,6 +381,9 @@ Where the implementation differs from §§ 5–6, and why:
 | `bank1 dry` ×3 | `bank1 last dry ok`, each 5.3 s from the command to the console back; bank 1 untouched |
 | `bank1 install --same` | answered in 2.2 s, console back 15 s later; `bank1 last ok` |
 | Self-update down to the 0.4.0 release | 91 s end to end; `build 0.4.0 de07edf9`, `bank2 open … seal=11fb160bf6afa16a` |
+| G1 with a TAPE stream playing (TAPE GATE, BED7 25 s streamed, WALK; card IRQ busy) ×3 | each `bank1 dry` mid-stream: back in 6.3 s, `bank1 last dry ok 20b61e7d`; the flasher's own card init recovers the bus a stream left mid-CMD18 |
+| G5, door closed | not reached: the gate's `bank2 erase` empties S0 while the door is open, and the UI loop's next call into bank 2 hangs (the interrupts still feed the watchdog). The verb is a power-pull aid; it needs the power cycle after it. Bank 1 is untouched and the boot reinstalls the staged `.bk2`. The refusal itself is host-tested (`console_answer_test::bank1_with_the_door_closed_refuses_and_status_says_nothing_of_it`). |
+| G5, fragmented `/CHIMERA.BIN` | pending the power cycle |
 | Power pulls G6, G7 | the owner's; steps in `~/dev/chimera-selfupdate-ledger/g6-g7-owner-steps.md` |
 
 Two bugs found on the unit, both fixed:
