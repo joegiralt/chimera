@@ -10,6 +10,7 @@
 
 pub mod clock;
 pub mod run;
+pub mod screen;
 pub mod sd;
 
 pub use clock::{Clock, Deadline};

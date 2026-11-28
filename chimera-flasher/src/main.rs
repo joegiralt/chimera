@@ -21,14 +21,15 @@ use embedded_hal::delay::DelayNs;
 use embedded_sdmmc::Block;
 
 use chimera_fat::h7_spi::Mbr;
+use chimera_flasher::screen::{Paint, Screen};
 use chimera_flasher::sd::{Sd, SpiBus};
-use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, PerMille, run};
+use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, run};
 use chimera_hal::units::{Cycles, Hz};
 use chimera_image::bank1::{
     AbortWhy, BANK1_BASE, BANK1_END, BackupReg, Bank1Mark, Bank1Sector, Bank1Word, FlashWordBytes,
 };
 use chimera_image::flasher::{
-    BAR, BLOB_HEADER, BarColours, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565, Plan,
+    BLOB_HEADER, Band, BarColours, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565, Plan,
 };
 use chimera_image::regs::{
     CCR_CLEAR, CR_LOCK, CR_PG, CR_SER, CR_START, KEYS, SR_DBECCERR, SR_ERRORS, busy, erase_cr1,
@@ -105,7 +106,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
     #[cfg(not(feature = "gate"))]
     let mut card = card;
     let mut bank = BankOne;
-    let mut bar = Panel::new(colours);
+    let mut bar = Screen::new(Panel, colours);
     let mut marks = Backup;
     let place = &raw mut BUFFER;
     // SAFETY: the one reference to `BUFFER`, made once here.
@@ -147,13 +148,14 @@ fn panic(_: &PanicInfo) -> ! {
 /// bar.
 static mut COLOURS: Option<BarColours> = None;
 
-/// Bank 1 is partly written: the bar red, the watchdog fed until the
-/// power goes. The bootloader menu's FLASH recovers it.
+/// Bank 1 is partly written: the bar red and DON'T POWER OFF blanked, the
+/// watchdog fed until the power goes. The bootloader menu's FLASH recovers
+/// it.
 fn halt() -> ! {
     // SAFETY: written once in `flasher_reset` before `run`; read here only,
     // after it, on one thread.
     if let Some(colours) = unsafe { COLOURS } {
-        Panel::new(colours).failed();
+        Screen::new(Panel, colours).failed();
     }
     loop {
         Dwt.kick();
@@ -372,22 +374,11 @@ impl Flash for BankOne {
     }
 }
 
-/// The install screen's bar on SPI1, transmit-only as the firmware runs
+/// The install screen's panel on SPI1, transmit-only as the firmware runs
 /// it: CS PD10, DC PD8.
-struct Panel {
-    colours: BarColours,
-    /// Columns filled; `None` until the track is painted.
-    drawn: Option<u16>,
-}
+struct Panel;
 
 impl Panel {
-    fn new(colours: BarColours) -> Self {
-        Panel {
-            colours,
-            drawn: None,
-        }
-    }
-
     fn put(bytes: &[u8]) {
         let base = spi::SPI1;
         for &byte in bytes {
@@ -409,24 +400,24 @@ impl Panel {
         Self::put(bytes);
         regs::write(pins, 1 << 10);
     }
+}
 
-    /// Columns `x0..x1` of the band in `colour`.
-    fn fill(&self, x0: u16, x1: u16, colour: PanelRgb565) {
-        let spec = BAR;
-        if x1 <= x0 || spec.height == 0 {
+impl Paint for Panel {
+    /// CASET, PASET, then RAMWR of `colour`, kicking every 32 pixels.
+    fn fill(&mut self, band: Band, colour: PanelRgb565) {
+        if band.width == 0 || band.height == 0 {
             return;
         }
-        let (y0, y1) = (spec.y, spec.y + spec.height - 1);
-        let [xh, xl] = x0.to_be_bytes();
-        let [eh, el] = (x1 - 1).to_be_bytes();
-        let [yh, yl] = y0.to_be_bytes();
-        let [zh, zl] = y1.to_be_bytes();
+        let [xh, xl] = band.x.to_be_bytes();
+        let [eh, el] = (band.x + band.width - 1).to_be_bytes();
+        let [yh, yl] = band.y.to_be_bytes();
+        let [zh, zl] = (band.y + band.height - 1).to_be_bytes();
         Self::send(true, &[0x2A]);
         Self::send(false, &[xh, xl, eh, el]);
         Self::send(true, &[0x2B]);
         Self::send(false, &[yh, yl, zh, zl]);
         Self::send(true, &[0x2C]);
-        let pixels = u32::from(x1 - x0) * u32::from(spec.height);
+        let pixels = u32::from(band.width) * u32::from(band.height);
         let pins = gpio::GPIOD + gpio::BSRR;
         regs::write(pins, 1 << 8);
         regs::write(pins, 1 << (10 + 16));
@@ -443,29 +434,6 @@ impl Panel {
             Dwt.kick();
         }
         regs::write(pins, 1 << 10);
-    }
-}
-
-impl Bar for Panel {
-    fn progress(&mut self, done: PerMille) {
-        let spec = BAR;
-        let drawn = match self.drawn {
-            Some(drawn) => drawn,
-            None => {
-                self.fill(spec.x, spec.x + spec.width, self.colours.track);
-                0
-            }
-        };
-        let to = (u32::from(spec.width) * u32::from(done.get()) / 1000) as u16;
-        if to > drawn {
-            self.fill(spec.x + drawn, spec.x + to, self.colours.fill);
-        }
-        self.drawn = Some(to.max(drawn));
-    }
-
-    fn failed(&mut self) {
-        let spec = BAR;
-        self.fill(spec.x, spec.x + spec.width, self.colours.alert);
     }
 }
 

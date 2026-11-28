@@ -129,6 +129,7 @@ fn a_plan_round_trips_and_any_flipped_byte_refuses() {
         track: PanelRgb565(0x0841),
         fill: PanelRgb565(0x07E0),
         alert: PanelRgb565(0xF800),
+        bg: PanelRgb565(0x0000),
     };
     let bytes = original.encode(colours);
     assert_eq!(Plan::decode(&bytes), Some((original, colours)));

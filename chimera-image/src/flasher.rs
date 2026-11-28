@@ -118,18 +118,29 @@ pub const BAR: Band = Band {
     height: 8,
 };
 
+/// The install screen's DON'T POWER OFF lines (`ui::installing`, its
+/// test holds them here): blanked when the write fails, for then powering
+/// off is the way out.
+pub const WARN: Band = Band {
+    x: 0,
+    y: 80,
+    width: 240,
+    height: 112,
+};
+
 /// An RGB565 colour as the panel takes it: the theme's palette applied,
 /// in the panel's byte order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct PanelRgb565(pub u16);
 
-/// The bar's colours: the empty track the flasher paints first, the fill,
-/// and the failure's.
+/// The flasher's colours: the bar's empty track it paints first, the
+/// fill, the failure's, and the background it blanks the warning with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct BarColours {
     pub track: PanelRgb565,
     pub fill: PanelRgb565,
     pub alert: PanelRgb565,
+    pub bg: PanelRgb565,
 }
 
 /// What the checks found for the flasher: the image, where it lies on the
@@ -208,7 +219,7 @@ impl Plan {
         for (index, word) in words.into_iter().enumerate() {
             bytes[0x0C + 4 * index..0x10 + 4 * index].copy_from_slice(&word.to_le_bytes());
         }
-        let colours = [colours.track, colours.fill, colours.alert];
+        let colours = [colours.track, colours.fill, colours.alert, colours.bg];
         for (index, PanelRgb565(value)) in colours.into_iter().enumerate() {
             bytes[0x20 + 2 * index..0x22 + 2 * index].copy_from_slice(&value.to_le_bytes());
         }
@@ -274,6 +285,7 @@ impl Plan {
             track: half(0),
             fill: half(1),
             alert: half(2),
+            bg: half(3),
         };
         Some((plan, colours))
     }

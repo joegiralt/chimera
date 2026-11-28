@@ -130,16 +130,22 @@ fn flash_crc(len: ImageLen) -> ImageCrc {
     ImageCrc::of(&crc)
 }
 
-/// The bar's track, fill and failure colours as the panel takes them:
-/// through the palette's `map_into`, which every flush already runs.
+/// The bar's track, fill and failure colours and the background, as the
+/// panel takes them: through the palette's `map_into`, which every flush
+/// already runs.
 fn bar_colours(display: &crate::Display) -> BarColours {
-    let canonical =
-        [theme::ACCENT_SOFT, theme::ACCENT, theme::ALERT].map(|colour| colour.into_storage());
-    let mut bytes = [0u8; 6];
+    let canonical = [theme::ACCENT_SOFT, theme::ACCENT, theme::ALERT, theme::BG]
+        .map(|colour| colour.into_storage());
+    let mut bytes = [0u8; 8];
     display.frame().palette.map_into(&canonical, &mut bytes);
-    let [track, fill, alert] = [0, 1, 2]
+    let [track, fill, alert, bg] = [0, 1, 2, 3]
         .map(|index| PanelRgb565(u16::from_be_bytes([bytes[2 * index], bytes[2 * index + 1]])));
-    BarColours { track, fill, alert }
+    BarColours {
+        track,
+        fill,
+        alert,
+        bg,
+    }
 }
 
 /// `bank1`'s whole answer, before it starts: the checks, and the plan the

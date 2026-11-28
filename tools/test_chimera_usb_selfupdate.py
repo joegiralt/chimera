@@ -116,6 +116,9 @@ class SelfUpdate(unittest.TestCase):
         self.assertIn("CHIMERA.BIN", said)
         self.assertNotIn("plug it back in", said)
         self.assertIn("DON'T POWER OFF", said)
+        # The red bar's steps come before the wait: that screen no longer
+        # says DON'T POWER OFF, and waiting never ends it.
+        self.assertLess(said.index("A red bar"), said.index("- DON'T POWER OFF"))
 
 
 if __name__ == "__main__":

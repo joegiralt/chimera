@@ -1243,6 +1243,8 @@ DFU_RECOVERY = (
     "  - Blank or dark: it is waiting in its USB loader. Unplug the USB cable, plug it back in,\n"
     "    and run the same update command again.\n"
 )
+# First: a stopped write shows a red bar with DON'T POWER OFF gone, and
+# a reader going top-down must meet it before the "wait" line.
 SELF_RECOVERY = (
     "  - A red bar, or blank and dark: the write stopped. Switch the unit off, hold MENU (the button\n"
     "    above the six left buttons) and switch it on: in the menu press button 1 (FLASH), pick\n"
@@ -1259,6 +1261,7 @@ def not_back(pkg: Package, e: NotBack, secs, itself: bool = False) -> str:
     text = (
         "update: flashed, but the unit hadn't answered %g s later: %s.\n"
         "What to do depends on the unit's screen:\n"
+        "%s"
         "  - DON'T POWER OFF: it is still installing. Leave it on and wait until the screen changes.\n"
         "  - Its usual screen: run\n"
         "        %s\n"
@@ -1268,7 +1271,16 @@ def not_back(pkg: Package, e: NotBack, secs, itself: bool = False) -> str:
         "    then run status again.\n"
         "%s"
         "With more than one unit on USB, name this one's port: CHIMERA_USB=<port> %s"
-        % (secs, e.reason(), STATUS_CMD, pkg.version, pkg.seal, SELF_RECOVERY if itself else DFU_RECOVERY, STATUS_CMD)
+        % (
+            secs,
+            e.reason(),
+            SELF_RECOVERY if itself else "",
+            STATUS_CMD,
+            pkg.version,
+            pkg.seal,
+            "" if itself else DFU_RECOVERY,
+            STATUS_CMD,
+        )
     )
     if e.cause is Cause.NO_ACCESS:
         text += "\nNo access to the port: " + ACCESS_HINT
