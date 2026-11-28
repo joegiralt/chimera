@@ -51,7 +51,7 @@ pub(crate) struct BoardDoor {
     /// Its counters as `stats` lines.
     #[cfg(not(feature = "sd-probe"))]
     pub(crate) panel_stats: chimera_core::console::PanelLines,
-    /// Bank 1's self-update (ADR 0344): `bank1`, its handoff, `status`.
+    /// The firmware area's self-update (ADR 0344): its verb, handoff and status lines.
     #[cfg(feature = "usb-console")]
     pub(crate) self_update: crate::selfupdate::SelfUpdateDoor,
 }
