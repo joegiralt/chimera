@@ -14,18 +14,25 @@
 // Without `midi-map` the door never reads a map: none of this runs.
 #![cfg_attr(not(feature = "midi-map"), allow(dead_code, unused_imports))]
 
-use core::fmt::Write;
-
 use chimera_hal::store::{Store, StoreError, VolumeId};
 
 use super::super::UiState;
 use crate::hw::MAX_PARTS;
 use crate::midi_map::ctl::{self, ControllerMap, FileBuf, MAX_MAPS};
-use crate::midi_map::{Binding, Feedback, MAP_LEN, MapFull, MidiMap};
+use crate::midi_map::{Binding, MAP_LEN, MapFull, MidiMap};
 use crate::name::SoundName;
 use crate::params::EngineType;
 use crate::project::{Line, PartId};
-use crate::storage::{FileError, Generation, LoadError, Ready, SaveError};
+use crate::storage::{Generation, LoadError, Ready, SaveError};
+
+#[cfg(feature = "midi-map")]
+mod jobs;
+mod layers;
+mod pool;
+
+#[cfg(feature = "midi-map")]
+use jobs::save_words;
+use layers::seats_of;
 
 /// Each Part's seats; none without `midi-map` (the bench builds, deaf).
 const LAYERS: usize = if cfg!(feature = "midi-map") {
@@ -155,96 +162,6 @@ pub(super) unsafe fn pool_at(p: *mut MapPool) {
     }
 }
 
-impl MapPool {
-    /// Part `p`'s map; an empty one on none.
-    #[inline(always)]
-    pub fn map(&self, p: PartId) -> &ControllerMap {
-        match self.at[p.index()] {
-            Some(i) => &self.maps[i.get()],
-            None => &self.none,
-        }
-    }
-
-    /// The file buffer a card read or write goes through.
-    pub(in crate::ui) fn buf(&mut self) -> &mut FileBuf {
-        &mut self.buf
-    }
-
-    /// The slot holding map `n`, read at `saves`.
-    fn holding(&self, n: SoundName, saves: u8) -> Option<SlotIx> {
-        (0..MAX_PARTS)
-            .find(|&i| self.held[i].is_some_and(|h| h.name == n && h.saves == saves))
-            .map(|i| SlotIx(i as u8))
-    }
-
-    /// Whether a Part other than `p` plays slot `i`.
-    fn shared(&self, i: usize, p: PartId) -> bool {
-        PartId::ALL
-            .iter()
-            .any(|&q| q != p && self.at[q.index()] == Some(SlotIx(i as u8)))
-    }
-
-    /// A slot Part `p` may read a map into: its own unless another Part
-    /// shares it, else one no Part plays, a clean one first. Six slots for
-    /// six Parts: there is always one. Plain loops: a closure's instance is
-    /// one the outliner can leave in bank 1 (ADR 0175).
-    fn free_for(&self, p: PartId) -> SlotIx {
-        let mut any = p.index();
-        let mut found = false;
-        let mut i = 0;
-        while i < MAX_PARTS {
-            if !self.shared(i, p) {
-                let dirty = matches!(self.held[i], Some(Held { dirty: true, .. }));
-                if !dirty {
-                    return SlotIx(i as u8);
-                }
-                if !found {
-                    (any, found) = (i, true);
-                }
-            }
-            i += 1;
-        }
-        // At most five other Parts: a slot none of them plays is there.
-        debug_assert!(found, "a slot for Part {}", p.index());
-        SlotIx(any as u8)
-    }
-
-    /// The slot whose card copy is behind, if any.
-    fn dirty(&self) -> Option<(usize, SoundName)> {
-        (0..MAX_PARTS).find_map(|i| match self.held[i] {
-            Some(h) if h.dirty => Some((i, h.name)),
-            _ => None,
-        })
-    }
-
-    /// The Parts on slot `k`, a bit a Part.
-    fn on(&self, k: SlotIx) -> u8 {
-        PartId::ALL
-            .iter()
-            .filter(|q| self.at[q.index()] == Some(k))
-            .fold(0, |b, q| b | 1 << q.index())
-    }
-
-    /// Part `p`'s map edited by `f` in place (`true`: it changed), marked
-    /// for the card: the Parts on it, a bit a Part. No map: none.
-    fn edit(
-        &mut self,
-        p: PartId,
-        f: impl FnOnce(&mut ControllerMap) -> Result<bool, MapFull>,
-    ) -> Result<u8, MapFull> {
-        let Some(i) = self.at[p.index()] else {
-            return Ok(0);
-        };
-        if !f(&mut self.maps[i.get()])? {
-            return Ok(0);
-        }
-        if let Some(h) = &mut self.held[i.get()] {
-            h.dirty = true;
-        }
-        Ok(self.on(i))
-    }
-}
-
 /// Each Part's seats and what its map was read for, the card's maps as
 /// last listed, and the job waiting.
 #[derive(Clone, Copy)]
@@ -336,77 +253,6 @@ pub(super) enum W {
 #[inline(never)]
 pub(super) fn word(w: W) -> &'static str {
     super::pick(&WORDS, w as u8)
-}
-
-impl Layers {
-    /// Part `i`'s seats.
-    pub fn layer(&self, i: usize) -> &MidiMap {
-        self.layers.get(i).unwrap_or(&NO_LAYER)
-    }
-
-    /// The maps listed, `None` before a listing. Inlined: MIDI MAP's
-    /// keys and the editor's call it, in two bank-2 groups.
-    #[inline(always)]
-    pub fn listed(&self) -> Option<&[Option<SoundName>]> {
-        self.listed
-            .then(|| &self.list[..self.list.iter().take_while(|n| n.is_some()).count()])
-    }
-
-    /// Seat `k` of Part `i` taken or heard now.
-    pub(super) fn touch(&mut self, i: usize, k: usize) {
-        self.tick = self.tick.wrapping_add(1);
-        if let Some(s) = self.stamp.get_mut(i).and_then(|s| s.get_mut(k)) {
-            *s = self.tick;
-        }
-    }
-
-    /// Row `b` seated on Part `i`: a free seat, else of the seats resting
-    /// (a bit a seat in `rests`) the one heard least recently. Its seat,
-    /// `None` with none. Plain loops: no closure instance (ADR 0175).
-    pub(super) fn seat(&mut self, i: usize, b: Binding, rests: u16) -> Option<usize> {
-        let tick = self.tick;
-        let s = *self.stamp.get(i)?;
-        let l = self.layers.get_mut(i)?;
-        let k = if l.len() < SEATS && l.learn(b.input, b.target).is_ok() {
-            l.len() - 1
-        } else {
-            let (mut best, mut age) = (None, 0u16);
-            let mut k = 0;
-            while k < l.len() {
-                let a = tick.wrapping_sub(s[k]);
-                if rests >> k & 1 != 0 && (best.is_none() || a > age) {
-                    (best, age) = (Some(k), a);
-                }
-                k += 1;
-            }
-            best?
-        };
-        self.layers.get_mut(i)?.set(k, b);
-        self.touch(i, k);
-        Some(k)
-    }
-}
-
-/// Part `p`'s seats as a map change leaves them: its ECHO rows first (an
-/// echo needs a seat), then its rows in order, live on `engine` and not on
-/// a control `own` holds, up to `SEATS`.
-fn seats_of(m: &ControllerMap, own: &MidiMap, engine: EngineType) -> MidiMap {
-    let mut l = MidiMap::EMPTY;
-    for echo in [true, false] {
-        for b in m.rows() {
-            if l.len() >= SEATS {
-                return l;
-            }
-            if (b.feedback == Feedback::Value) == echo
-                && b.target.live(engine)
-                && !shadowed(own, &b)
-                && l.learn(b.input, b.target).is_ok()
-            {
-                l.set(l.len() - 1, b);
-            }
-        }
-    }
-    l
 }
 
 /// What a Part's map read did with the card.
@@ -518,39 +364,6 @@ impl UiState {
             || PartId::ALL
                 .iter()
                 .any(|&p| c.read[p.index()] != Some(self.ctl_want(p, c.saves)))
-    }
-
-    /// Part `p` onto the map `want` names: its seats again if only the
-    /// engine moved, a slot another Part shares, else a read into a free
-    /// slot (with a card). A map gone from the card since it was found
-    /// puts the Part on NONE (#905).
-    fn ctl_attach(
-        &mut self,
-        p: PartId,
-        want: Read,
-        card: Option<(&mut dyn Store, &Ready)>,
-    ) -> Attach {
-        let i = p.index();
-        let was = self.cc.ui().ctl.read[i];
-        let same = was.is_some_and(|w| w.name == want.name && w.saves == want.saves);
-        let pool = self.cc.split().1;
-        let at = match want.name {
-            None => None,
-            Some(_) if same => pool.at[i],
-            Some(n) => match (pool.holding(n, want.saves), card) {
-                (Some(k), _) => {
-                    // Held: found, as a read would have (#905).
-                    self.cc.ui().ctl.found |= 1 << i;
-                    Some(k)
-                }
-                (None, None) => None,
-                (None, Some((s, r))) => return self.ctl_read(p, n, want, was, s, r),
-            },
-        };
-        self.cc.split().1.at[i] = at;
-        self.cc.ui().ctl.read[i] = Some(want);
-        self.reseat(p);
-        Attach::NoRead
     }
 
     /// Part `p`'s map `n` read from the card into a free slot.
@@ -689,123 +502,6 @@ impl UiState {
             c.listed = !matches!(got, Err(StoreError::Busy));
         }
     }
-
-    /// The editor's rename, asked of the map marked `was`, is still
-    /// asked of the map the Part is on, `now`: the Part on another, or on
-    /// none, it renames nothing and the box says MAP CHANGED.
-    #[inline(never)]
-    fn held(&mut self, now: Option<SoundName>, was: MapMark) -> bool {
-        match now {
-            Some(n) if MapMark::of(n) == was => true,
-            Some(_) | None => {
-                self.error(Line::new(word(W::Changed)));
-                false
-            }
-        }
-    }
-
-    fn ctl_job(&mut self, s: &mut dyn Store, r: &Ready, j: CtlJob) {
-        let p = match j {
-            CtlJob::Save(p, _)
-            | CtlJob::Drop(p, _)
-            | CtlJob::Rename(p, _)
-            | CtlJob::RenameOf(p, ..)
-            | CtlJob::Delete(p, _) => p,
-        };
-        let now = self.project.controller(p);
-        if let CtlJob::RenameOf(_, _, of) = j
-            && !self.held(now, of)
-        {
-            return;
-        }
-        let i = p.index();
-        let saves = self.cc.ui().ctl.saves;
-        let own = self.project.part(p).sound.map;
-        let pool = self.cc.split().1;
-        // The Parts a map moved under (a bit a Part), and what they move to.
-        let got = match j {
-            // Done at once by `ctl_ask_in`; never queued.
-            CtlJob::Drop(..) => return,
-            CtlJob::Delete(_, n) => job_delete(s, r, pool, n).map(|()| (Some(n), None)),
-            CtlJob::Rename(_, n) | CtlJob::RenameOf(_, n, _) => match now {
-                Some(was) if was != n => {
-                    job_rename(s, r, pool, i, was, n).map(|()| (Some(was), Some(n)))
-                }
-                _ => return,
-            },
-            CtlJob::Save(_, n) => job_save(s, r, pool, p, saves, now, n, &own).map(|parts| {
-                self.project.set_controller(p, Some(n));
-                self.cc.ui().ctl.read[i] = Some(self.ctl_want(p, saves));
-                if !own.is_empty() {
-                    self.set_map(p, MidiMap::EMPTY);
-                }
-                self.reseat_all(parts | 1 << i);
-                let mut l = Line::new(word(W::Saved));
-                let _ = l.write_str(n.as_str());
-                self.notice(l);
-                (None, None)
-            }),
-        };
-        match got {
-            Ok((Some(from), to)) => {
-                for q in PartId::ALL {
-                    if self.project.controller(q) == Some(from) {
-                        self.project.set_controller(q, to);
-                        // Its slot follows: no read again.
-                        self.cc.ui().ctl.read[q.index()] = Some(self.ctl_want(q, saves));
-                    }
-                }
-                self.cc.ui().ctl.listed = false;
-            }
-            Ok((None, _)) => self.cc.ui().ctl.listed = false,
-            Err(e) => {
-                // A failed save may have read over the Part's slot: its map
-                // is read again (the card's copy is whole).
-                if let CtlJob::Save(..) = j {
-                    self.cc.ui().ctl.read[i] = None;
-                }
-                match e {
-                    JobErr::Busy => self.cc.ui().ctl.job = Some(j),
-                    JobErr::Say(l) => self.error(l),
-                }
-            }
-        }
-    }
-
-    /// MIDI MAP's job for the next card work: a save, a rename or the
-    /// map's delete. One waits at a time: while another waits for the
-    /// card, this one is refused on screen, never dropped unsaid. A row's
-    /// drop is done here, in the map the Parts share. The door's
-    /// `ctl_ask`.
-    pub(in crate::ui) fn ctl_ask_in(&mut self, j: CtlJob) {
-        if let CtlJob::Drop(p, b) = j {
-            self.map_edit(p, |m| m.change(&b, None));
-            return;
-        }
-        let c = &mut self.cc.ui().ctl;
-        if c.job.is_some() {
-            return self.error(Line::new(StoreError::Busy.message()));
-        }
-        c.job = Some(j);
-    }
-
-    /// Part `p`'s pick `d` steps along NONE and the listed maps.
-    pub(super) fn ctl_pick(&mut self, p: PartId, d: i8) {
-        let Some(list) = self.cc.ui().ctl.listed() else {
-            return;
-        };
-        let now = self.project.controller(p);
-        let at = match now {
-            None => 0,
-            Some(n) => list.iter().position(|&x| x == Some(n)).map_or(0, |i| i + 1),
-        };
-        let to = (at as i32 + i32::from(d)).clamp(0, list.len() as i32) as usize;
-        let next = to.checked_sub(1).and_then(|i| list[i]);
-        // A name the card lacks sits at NONE's place: B down reaches NONE.
-        if next != now {
-            self.project.set_controller(p, next);
-        }
-    }
 }
 
 /// `a` and `b` hold the same rows, compared by their codes (`page::same`)
@@ -847,164 +543,6 @@ pub fn shadowed(own: &MidiMap, b: &Binding) -> bool {
         i += 1;
     }
     false
-}
-
-#[cfg(feature = "midi-map")]
-fn load_words(e: LoadError) -> &'static str {
-    match e {
-        LoadError::Store(e) => e.message(),
-        LoadError::File(e) => e.message(),
-        LoadError::Missing | LoadError::Busy => StoreError::NotFound.message(),
-    }
-}
-
-#[cfg(feature = "midi-map")]
-fn save_words(e: SaveError) -> &'static str {
-    match e {
-        // Another map holds the name's stem: it stays.
-        SaveError::File(FileError::BadName) => word(W::Taken),
-        SaveError::File(FileError::Bounds) => word(W::Full),
-        SaveError::Store(e) => e.message(),
-        SaveError::File(e) => e.message(),
-        SaveError::Damaged => StoreError::Corrupt.message(),
-    }
-}
-
-/// Why a map job stopped: the card busy (it runs again), or words to say.
-#[cfg(feature = "midi-map")]
-enum JobErr {
-    Busy,
-    Say(Line),
-}
-
-#[cfg(feature = "midi-map")]
-fn load_err(e: LoadError) -> JobErr {
-    match e {
-        LoadError::Store(StoreError::Busy) => JobErr::Busy,
-        e => JobErr::Say(Line::new(load_words(e))),
-    }
-}
-
-#[cfg(feature = "midi-map")]
-fn save_err(e: SaveError) -> JobErr {
-    match e {
-        SaveError::Store(StoreError::Busy) => JobErr::Busy,
-        e => JobErr::Say(Line::new(save_words(e))),
-    }
-}
-
-/// Map `n` deleted from the card; the slots holding it forgotten.
-#[cfg(feature = "midi-map")]
-fn job_delete(
-    s: &mut dyn Store,
-    r: &Ready,
-    pool: &mut MapPool,
-    n: SoundName,
-) -> Result<(), JobErr> {
-    ctl::delete(s, r, &n, &mut pool.buf).map_err(load_err)?;
-    for (h, at) in pool.held.iter_mut().zip(0u8..) {
-        if h.is_some_and(|h| h.name == n) {
-            *h = None;
-            for a in &mut pool.at {
-                if *a == Some(SlotIx(at)) {
-                    *a = None;
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Part `i`'s map `was` saved as `n`, then `was`'s pair deleted. A rename
-/// never writes over a map of its new name.
-#[cfg(feature = "midi-map")]
-fn job_rename(
-    s: &mut dyn Store,
-    r: &Ready,
-    pool: &mut MapPool,
-    i: usize,
-    was: SoundName,
-    n: SoundName,
-) -> Result<(), JobErr> {
-    let Some(k) = pool.at[i] else {
-        return Err(load_err(LoadError::Missing));
-    };
-    let MapPool {
-        maps, held, buf, ..
-    } = pool;
-    if ctl::taken(s, r, &n, buf).map_err(load_err)? {
-        return Err(JobErr::Say(Line::new(word(W::Taken))));
-    }
-    ctl::save(s, r, &n, buf, &maps[k.get()]).map_err(save_err)?;
-    // The old name's pair goes once the new one is whole. Not retried: the
-    // new file would read as taken; a failed delete leaves a copy.
-    let _ = ctl::delete(s, r, &was, buf);
-    let generation = ctl::generation(s, r, &n, buf).ok().flatten();
-    if let Some(h) = &mut held[k.get()] {
-        (h.name, h.dirty, h.generation) = (n, false, generation);
-    }
-    Ok(())
-}
-
-/// Part `p`'s own rows `own` saved into map `n`: `n` as a slot or the card
-/// holds it, else, a save under a new name, the Part's map (`now`) copied.
-/// The Parts on `n` after, a bit a Part.
-#[cfg(feature = "midi-map")]
-#[allow(clippy::too_many_arguments)]
-fn job_save(
-    s: &mut dyn Store,
-    r: &Ready,
-    pool: &mut MapPool,
-    p: PartId,
-    saves: u8,
-    now: Option<SoundName>,
-    n: SoundName,
-    own: &MidiMap,
-) -> Result<u8, JobErr> {
-    let i = p.index();
-    let k = match pool.holding(n, saves) {
-        Some(k) => k,
-        None => {
-            let k = pool.free_for(p);
-            // The Part's map, copied before its slot may be read over.
-            let from = pool.at[i]
-                .filter(|_| now.is_some())
-                .map(|f| pool.maps[f.get()]);
-            // Read over from here: whatever the slot held is gone, so a
-            // Part on it plays none until its map is read again.
-            pool.held[k.get()] = None;
-            let mine = pool.at[i] == Some(k);
-            if mine {
-                pool.at[i] = None;
-            }
-            let MapPool { maps, buf, .. } = &mut *pool;
-            match ctl::load(s, r, &n, buf, &mut maps[k.get()]) {
-                Ok(_) => {}
-                Err(LoadError::Missing) => match from {
-                    Some(f) => maps[k.get()] = f,
-                    // SAFETY: the slot is a map's place.
-                    None => unsafe { ctl::empty_at(&mut maps[k.get()]) },
-                },
-                Err(e) => return Err(load_err(e)),
-            }
-            k
-        }
-    };
-    let mut next = pool.maps[k.get()];
-    if next.absorb(own).is_err() {
-        return Err(JobErr::Say(Line::new(word(W::Full))));
-    }
-    ctl::save(s, r, &n, &mut pool.buf, &next).map_err(save_err)?;
-    pool.maps[k.get()] = next;
-    let generation = ctl::generation(s, r, &n, &mut pool.buf).ok().flatten();
-    pool.held[k.get()] = Some(Held {
-        name: n,
-        saves,
-        dirty: false,
-        generation,
-    });
-    pool.at[i] = Some(k);
-    Ok(pool.on(k))
 }
 
 #[cfg(all(test, feature = "midi-map"))]
