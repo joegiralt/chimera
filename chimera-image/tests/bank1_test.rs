@@ -9,8 +9,8 @@ use chimera_image::bank1::{
     vectors_valid,
 };
 use chimera_image::flasher::{
-    BLOB_HEADER, BLOB_HEADER_AT, BarSpec, CardFail, Mode, PLAN_LEN, Plan, PlanFail, PullAt, Run,
-    blob_ok, seal_blob,
+    BLOB_HEADER, BLOB_HEADER_AT, BarSpec, Mode, PLAN_LEN, Plan, PlanFail, PullAt, Run, blob_ok,
+    seal_blob,
 };
 use chimera_image::regs::erase_cr1;
 
@@ -132,7 +132,6 @@ fn a_plan_covers_exactly_the_files_blocks() {
 #[test]
 fn a_plan_round_trips_and_any_flipped_byte_refuses() {
     let mut original = plan(&[run(7, 3)]).unwrap();
-    original.card_fail = CardFail::Once;
     original.pull = PullAt::Mid;
     let bytes = original.encode();
     assert_eq!(Plan::decode(&bytes), Ok(original));

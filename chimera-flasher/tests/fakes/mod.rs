@@ -67,6 +67,9 @@ pub struct FakeCard {
     /// Device blocks that fail when read, and for how many more reads
     /// (`u32::MAX` for always).
     pub bad: Vec<(u32, u32)>,
+    /// Device blocks that read once, then fail for this many more reads.
+    pub late: Vec<(u32, u32)>,
+    late_seen: Vec<u32>,
     pub init_fails: bool,
     pub reads: u32,
     pub inits: u32,
@@ -101,6 +104,8 @@ impl FakeCard {
             time: time.clone(),
             disk,
             bad: Vec::new(),
+            late: Vec::new(),
+            late_seen: Vec::new(),
             init_fails: false,
             reads: 0,
             inits: 0,
@@ -147,6 +152,13 @@ impl Card for FakeCard {
             {
                 bad.1 = bad.1.saturating_sub(1);
                 return Err(CardError::Crc);
+            }
+            if let Some(late) = self.late.iter_mut().find(|(at, _)| *at == block) {
+                if self.late_seen.contains(&block) && late.1 > 0 {
+                    late.1 = late.1.saturating_sub(1);
+                    return Err(CardError::Crc);
+                }
+                self.late_seen.push(block);
             }
             let at = block as usize * 512;
             let data: &[u8; 512] = self.disk[at..at + 512]

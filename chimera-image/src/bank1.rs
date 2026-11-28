@@ -157,6 +157,51 @@ pub const fn vectors_valid(head: &[u8; 8]) -> bool {
     (sp_in(sp, DTCM) || sp_in(sp, AXI_SRAM)) && reset & 1 == 1 && pc >= BANK1_BASE && pc < BANK1_END
 }
 
+/// The RTC backup registers the handoff and the flasher share (RTC_BKPxR):
+/// both sides name them through this, never by number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BackupReg {
+    /// The flasher's `Bank1Mark`.
+    Mark = 15,
+    /// The mark's CRC.
+    MarkCrc = 16,
+    /// A gate build's armed card fault (`GateCardFail`), written by its
+    /// handoff and read once by its flasher; nothing else reads it.
+    GateCardFail = 17,
+}
+
+impl BackupReg {
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// `bank1 card-fail`'s arming (the owner's gate G6): once the dry run has
+/// read it, sector 3's first block fails one more read, or every read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GateCardFail {
+    None = 0,
+    Once = 1,
+    Always = 2,
+}
+
+impl GateCardFail {
+    /// The file block it fails: sector 3's first.
+    pub const BLOCK: u32 = 2 * SECTOR_LEN / 512;
+
+    pub const fn word(self) -> u32 {
+        self as u32
+    }
+
+    pub const fn read(word: u32) -> Self {
+        match word {
+            1 => GateCardFail::Once,
+            2 => GateCardFail::Always,
+            _ => GateCardFail::None,
+        }
+    }
+}
+
 /// Why a flasher run stopped before it erased anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AbortWhy {

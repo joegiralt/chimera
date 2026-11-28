@@ -20,7 +20,7 @@ use chimera_image::bank1::{
     AbortWhy, Bank1Mark, Bank1Sector, Bank1Word, ImageLen, VECTOR_WORD, WORD_LEN, vectors_valid,
 };
 use chimera_image::crc::Crc32;
-use chimera_image::flasher::{CardFail, FAIL_BLOCK, Mode, Plan, PullAt};
+use chimera_image::flasher::{Mode, Plan, PullAt};
 use chimera_image::regs::{ERASE_TIMEOUT_MS, WORD_TIMEOUT_MS};
 
 use crate::clock::{Clock, Deadline, hold};
@@ -35,8 +35,6 @@ pub enum CardError {
     Crc,
     Stop,
     Range,
-    /// The gate's injected fault.
-    Injected,
 }
 
 /// The card, as device blocks.
@@ -79,22 +77,9 @@ pub trait Bar {
     fn failed(&mut self);
 }
 
-/// RTC_BKP15R and 16R (the mark and its CRC), and BKP17R's breadcrumbs.
+/// RTC_BKP15R and 16R: the mark and its CRC.
 pub trait Marks {
     fn set(&mut self, mark: Bank1Mark);
-    /// Where the run is, for a gate reading a reset's cause.
-    fn step(&mut self, _step: Step) {}
-}
-
-/// The run's breadcrumbs, in order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Step {
-    CardInit = 1,
-    CardReady,
-    DryRead,
-    Erasing,
-    Writing,
-    Vectors,
 }
 
 /// What the run reached. Every one but `Failed` ends in a reset.
@@ -142,19 +127,12 @@ struct Runner<'p, 'a> {
     io: Io<'a>,
     /// Blocks a buffer holds.
     chunk: u32,
-    /// The gate's `Once` fault has fired.
-    injected: bool,
 }
 
 /// The run. The shell resets after anything but `Failed`.
 pub fn run(plan: &Plan, io: Io<'_>) -> Outcome {
     let chunk = (io.buffer.len() / BLOCK_BYTES) as u32;
-    let mut runner = Runner {
-        plan,
-        io,
-        chunk,
-        injected: false,
-    };
+    let mut runner = Runner { plan, io, chunk };
     let head = match runner.dry() {
         Ok(head) => head,
         Err(why) => {
@@ -204,17 +182,8 @@ impl Runner<'_, '_> {
     }
 
     /// File blocks `first..first + count` (at most a buffer's) into the
-    /// buffer, run by run; the gate's fault only while writing.
-    fn fill(&mut self, first: u32, count: u32, writing: bool) -> Result<(), CardError> {
-        let fault = match self.plan.card_fail {
-            CardFail::Always => writing,
-            CardFail::Once => writing && !self.injected,
-            CardFail::None => false,
-        };
-        if fault && (first..first + count).contains(&FAIL_BLOCK) {
-            self.injected = true;
-            return Err(CardError::Injected);
-        }
+    /// buffer, run by run.
+    fn fill(&mut self, first: u32, count: u32) -> Result<(), CardError> {
         let Io {
             card,
             clock,
@@ -254,20 +223,17 @@ impl Runner<'_, '_> {
     fn dry(&mut self) -> Result<[u8; 32], AbortWhy> {
         let len = self.plan.len;
         self.io.bar.progress(0);
-        self.io.marks.step(Step::CardInit);
         self.io
             .card
             .init(self.io.clock)
             .map_err(|_| AbortWhy::CardInit)?;
-        self.io.marks.step(Step::CardReady);
         let mut crc = Crc32::new();
         let mut head = [0xFF; 32];
         let total = len.blocks();
         let mut first = 0;
         while first < total {
             let count = self.chunk.min(total - first);
-            self.fill(first, count, false)
-                .map_err(|_| AbortWhy::CardRead)?;
+            self.fill(first, count).map_err(|_| AbortWhy::CardRead)?;
             let start = first * BLOCK;
             let keep = (len.get() - start).min(count * BLOCK) as usize;
             crc.update(&self.io.buffer[..keep]);
@@ -277,7 +243,6 @@ impl Runner<'_, '_> {
             first += count;
             self.progress(0, DRY_END, first, total);
         }
-        self.io.marks.step(Step::DryRead);
         if crc.finish() != self.plan.crc {
             return Err(AbortWhy::Crc);
         }
@@ -339,7 +304,6 @@ impl Runner<'_, '_> {
     fn write(&mut self, head: &[u8; 32]) -> Result<(), SectorFail> {
         let len = self.plan.len;
         let sectors = len.sectors().count() as u32;
-        self.io.marks.step(Step::Erasing);
         for (done, sector) in len.sectors().enumerate() {
             self.erase_retried(sector)?;
             if sector == Bank1Sector::S1 {
@@ -347,7 +311,6 @@ impl Runner<'_, '_> {
             }
             self.progress(DRY_END, ERASE_END, done as u32 + 1, sectors);
         }
-        self.io.marks.step(Step::Writing);
         for (done, sector) in len.sectors().enumerate() {
             let mut tries = 1;
             while self.write_sector(sector).is_err() {
@@ -367,7 +330,6 @@ impl Runner<'_, '_> {
             self.progress(ERASE_END, WRITE_END, done as u32 + 1, sectors);
         }
         let verified = self.whole_crc(head)?;
-        self.io.marks.step(Step::Vectors);
         self.pull(PullAt::Vectors);
         self.seal_vectors(verified, head)?;
         self.io.bar.progress(1000);
@@ -384,7 +346,7 @@ impl Runner<'_, '_> {
         let mut block = first;
         while block < end {
             let count = self.chunk.min(end - block);
-            self.fill(block, count, true).map_err(|_| SectorFail)?;
+            self.fill(block, count).map_err(|_| SectorFail)?;
             let start = block * BLOCK;
             let stop = (start + count * BLOCK).min(len.get());
             for offset in (start..stop).step_by(WORD_LEN as usize) {

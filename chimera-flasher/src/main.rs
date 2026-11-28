@@ -19,15 +19,17 @@ use core::sync::atomic::{AtomicBool, Ordering};
 
 use chimera_fat::h7_spi::Mbr;
 use chimera_flasher::sd::{SdCard, SpiBus};
-use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, Step, run};
-use chimera_image::bank1::{AbortWhy, BANK1_BASE, BANK1_END, Bank1Mark, Bank1Sector, Bank1Word};
+use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, run};
+use chimera_image::bank1::{
+    AbortWhy, BANK1_BASE, BANK1_END, BackupReg, Bank1Mark, Bank1Sector, Bank1Word,
+};
 use chimera_image::flasher::{BLOB_HEADER, BarSpec, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, Plan};
 use chimera_image::regs::{
     CCR_CLEAR, CR_LOCK, CR_PG, CR_SER, CR_START, KEYS, SR_DBECCERR, SR_ERRORS, busy, erase_cr1,
     program_cr,
 };
 
-use regs::{Reg, flash, gpio, iwdg, rtc, scb, spi};
+use regs::{Reg, backup, flash, gpio, iwdg, scb, spi};
 
 /// The firmware's last word: 16 core vectors (all but SP and reset go to
 /// `fault`), then the blob's header at 0x40.
@@ -49,13 +51,6 @@ static VECTORS: Vectors = Vectors {
 #[unsafe(link_section = ".blob_header")]
 #[used]
 static HEADER: [u8; 32] = BLOB_HEADER;
-
-/// RTC_BKP17R's breadcrumbs (`status`'s `bank1 step` in gate builds):
-/// the handoff writes 1-4, the flasher these, then the run's own steps.
-const STEP_ENTERED: u32 = 0x10;
-const STEP_PLANNED: u32 = 0x11;
-/// The mark written: the last breadcrumb before a reset.
-const STEP_MARKED: u32 = 0x2F;
 
 /// Set once `Writing` is marked: a fault then can't go back.
 static WRITING: AtomicBool = AtomicBool::new(false);
@@ -82,7 +77,6 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
             word = word.add(1);
         }
     }
-    backup_write(rtc::BKP17R, STEP_ENTERED);
     regs::caches_and_mpu_off();
     regs::cycle_counter_on();
     // SAFETY: the plan the handoff wrote at its fixed address, read as
@@ -92,11 +86,14 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
         backup_mark(Bank1Mark::Aborted(AbortWhy::Plan));
         reset();
     };
-    backup_write(rtc::BKP17R, STEP_PLANNED);
     // SAFETY: the one write, before anything reads it.
     unsafe { BAR = plan.bar };
     let mut clock = Dwt;
-    let mut card = SdCard::new(Spi2::new(plan.spi_kernel_hz), plan.cpu_hz);
+    let card = SdCard::new(Spi2::new(plan.spi_kernel_hz), plan.cpu_hz);
+    #[cfg(feature = "gate")]
+    let mut card = gate::Faulty::armed(card, &plan);
+    #[cfg(not(feature = "gate"))]
+    let mut card = card;
     let mut bank = BankOne;
     let mut bar = Panel::new(plan.bar);
     let mut marks = Backup;
@@ -167,9 +164,8 @@ fn reset() -> ! {
 }
 
 fn backup_mark(mark: Bank1Mark) {
-    backup_write(rtc::BKP16R, mark.crc());
-    backup_write(rtc::BKP15R, mark.word());
-    backup_write(rtc::BKP17R, STEP_MARKED);
+    backup_write(backup(BackupReg::MarkCrc), mark.crc());
+    backup_write(backup(BackupReg::Mark), mark.word());
 }
 
 /// Polls of a backup register's read-back: its write crosses into the RTC's
@@ -202,10 +198,6 @@ impl Clock for Dwt {
 struct Backup;
 
 impl Marks for Backup {
-    fn step(&mut self, step: Step) {
-        backup_write(rtc::BKP17R, 0x20 | step as u32);
-    }
-
     fn set(&mut self, mark: Bank1Mark) {
         if mark == Bank1Mark::Writing {
             WRITING.store(true, Ordering::Relaxed);
@@ -446,5 +438,66 @@ impl Bar for Panel {
     fn failed(&mut self) {
         let spec = self.spec;
         self.fill(spec.x, spec.x + spec.width, spec.alert);
+    }
+}
+
+/// The owner's gate G6 (`bank1 card-fail`, a gate build's flasher only):
+/// the arming the handoff left in RTC_BKP17R, read once and cleared. Once
+/// the dry run has read sector 3's first block, the next read of it fails,
+/// or every read does. The run and the plan know nothing of it.
+#[cfg(feature = "gate")]
+mod gate {
+    use chimera_fat::sd_proto::BLOCK_BYTES;
+    use chimera_flasher::{Card, CardError, Clock};
+    use chimera_image::bank1::GateCardFail;
+    use chimera_image::flasher::Plan;
+
+    use super::{BackupReg, backup, backup_write, regs};
+
+    pub(super) struct Faulty<C> {
+        card: C,
+        how: GateCardFail,
+        lba: Option<u32>,
+        hits: u32,
+    }
+
+    impl<C: Card> Faulty<C> {
+        pub(super) fn armed(card: C, plan: &Plan) -> Self {
+            let how = GateCardFail::read(regs::read(backup(BackupReg::GateCardFail)));
+            backup_write(backup(BackupReg::GateCardFail), GateCardFail::None.word());
+            Faulty {
+                card,
+                how,
+                lba: plan.lba(GateCardFail::BLOCK),
+                hits: 0,
+            }
+        }
+    }
+
+    impl<C: Card> Card for Faulty<C> {
+        fn init(&mut self, clock: &mut dyn Clock) -> Result<(), CardError> {
+            self.card.init(clock)
+        }
+
+        fn read(
+            &mut self,
+            lba: u32,
+            count: u32,
+            clock: &mut dyn Clock,
+            sink: &mut dyn FnMut(&[u8; BLOCK_BYTES]) -> bool,
+        ) -> Result<(), CardError> {
+            if self.lba.is_some_and(|at| (lba..lba + count).contains(&at)) {
+                self.hits += 1;
+                let fails = match self.how {
+                    GateCardFail::None => false,
+                    GateCardFail::Once => self.hits == 2,
+                    GateCardFail::Always => self.hits >= 2,
+                };
+                if fails {
+                    return Err(CardError::Range);
+                }
+            }
+            self.card.read(lba, count, clock, sink)
+        }
     }
 }

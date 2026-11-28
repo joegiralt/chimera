@@ -14,8 +14,10 @@ chimera-fat = { path = "../chimera-fat" }
 chimera-hal = { path = "../chimera-hal" }
 
 [features]
-# The ITCM image: thumbv7em-none-eabihf only (`build.rs` of chimera-stm32).
+# The ITCM image: thumbv7em-none-eabihf only (`chimera-board/build.rs`).
 image = []
+# A gate build's image: `bank1 card-fail` (the owner's G6). Never shipping.
+gate = ["image"]
 
 [[bin]]
 name = "chimera-flasher"

@@ -107,20 +107,6 @@ pub enum Mode {
     Dry,
 }
 
-/// The gate's injected card fault (`bank1-gate`); `None` in a shipping
-/// build's plans.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CardFail {
-    None,
-    /// One write-phase read of `FAIL_BLOCK` fails, once.
-    Once,
-    /// Every write-phase read of it fails.
-    Always,
-}
-
-/// The file block the gate's card fault hits: sector 3's first.
-pub const FAIL_BLOCK: u32 = 2 * 256;
-
 /// Where the gate's install holds 3 s for a hand on the power.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PullAt {
@@ -151,7 +137,6 @@ pub struct BarSpec {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Plan {
     pub mode: Mode,
-    pub card_fail: CardFail,
     pub pull: PullAt,
     pub len: ImageLen,
     pub crc: u32,
@@ -195,7 +180,6 @@ impl Plan {
         runs.get_mut(..file_runs.len())?.copy_from_slice(file_runs);
         let plan = Plan {
             mode,
-            card_fail: CardFail::None,
             pull: PullAt::None,
             len,
             crc,
@@ -239,11 +223,6 @@ impl Plan {
         bytes[0x0A] = match self.mode {
             Mode::Install => 0,
             Mode::Dry => 1,
-        };
-        bytes[0x0B] = match self.card_fail {
-            CardFail::None => 0,
-            CardFail::Once => 1,
-            CardFail::Always => 2,
         };
         let words = [
             self.len.get(),
@@ -301,12 +280,6 @@ impl Plan {
             1 => Mode::Dry,
             _ => return Err(PlanFail::Field),
         };
-        let card_fail = match bytes[0x0B] {
-            0 => CardFail::None,
-            1 => CardFail::Once,
-            2 => CardFail::Always,
-            _ => return Err(PlanFail::Field),
-        };
         let pull = match bytes[0x2E] {
             0 => PullAt::None,
             1 => PullAt::Erased,
@@ -331,7 +304,6 @@ impl Plan {
         }
         let plan = Plan {
             mode,
-            card_fail,
             pull,
             len,
             crc: u32_at(bytes, 0x10),

@@ -7,7 +7,7 @@ mod fakes;
 
 use chimera_flasher::{Io, Outcome, run};
 use chimera_image::bank1::{AbortWhy, Bank1Mark, Bank1Sector};
-use chimera_image::flasher::{CardFail, FAIL_BLOCK, Mode, Plan, Run};
+use chimera_image::flasher::{Mode, Plan, Run};
 use fakes::{
     FakeBar, FakeCard, FakeClock, FakeFlash, FakeMarks, Op, Time, crc, image, plan, runs_for,
 };
@@ -65,6 +65,28 @@ impl Rig {
         )
     }
 
+    /// Sector 3's first block reads bad `reads` more times after the dry
+    /// run's (`u32::MAX`: always): the write phase's card fault.
+    fn fail_sector_3(&mut self, reads: u32) {
+        if reads == 0 {
+            return;
+        }
+        let lba = self.lba_of(Bank1Sector::S3.offset() / 512);
+        self.card.late.push((lba, reads));
+    }
+
+    /// File block `block`'s device block.
+    fn lba_of(&self, block: u32) -> u32 {
+        let mut left = block;
+        for run in &self.runs {
+            if left < run.blocks.get() {
+                return run.lba.get() + left;
+            }
+            left -= run.blocks.get();
+        }
+        panic!("block {block} past the file")
+    }
+
     fn holds(&self, image: &[u8]) -> bool {
         self.flash.mem[..image.len()] == *image
     }
@@ -100,12 +122,12 @@ fn a_clean_run_writes_the_image_with_the_vector_word_last() {
 
 #[test]
 fn the_watchdog_is_kicked_within_50_ms_on_every_path() {
-    for (pieces, card_fail) in [(1, CardFail::None), (32, CardFail::Once)] {
+    for (pieces, card_fails) in [(1, 0), (32, 1)] {
         let mut rig = Rig::new(LEN, pieces);
         rig.flash.erase_us = 4_000_000;
         rig.flash.program_us = 260;
-        let mut plan = rig.plan(Mode::Install);
-        plan.card_fail = card_fail;
+        rig.fail_sector_3(card_fails);
+        let plan = rig.plan(Mode::Install);
         assert_eq!(rig.go(&plan), Outcome::Done);
         assert!(
             rig.clock.worst_gap <= 50_000,
@@ -161,8 +183,8 @@ fn every_dry_failure_aborts_before_any_erase() {
 #[test]
 fn a_card_error_once_mid_write_is_retried() {
     let mut rig = Rig::new(LEN, 4);
-    let mut plan = rig.plan(Mode::Install);
-    plan.card_fail = CardFail::Once;
+    rig.fail_sector_3(1);
+    let plan = rig.plan(Mode::Install);
     assert_eq!(rig.go(&plan), Outcome::Done);
     assert!(rig.holds(&rig.new.clone()));
     let s3 = Op::Erase(Bank1Sector::S3);
@@ -172,13 +194,12 @@ fn a_card_error_once_mid_write_is_retried() {
 #[test]
 fn a_card_error_always_fails_with_the_vectors_erased() {
     let mut rig = Rig::new(LEN, 4);
-    let mut plan = rig.plan(Mode::Install);
-    plan.card_fail = CardFail::Always;
+    rig.fail_sector_3(u32::MAX);
+    let plan = rig.plan(Mode::Install);
     assert_eq!(rig.go(&plan), Outcome::Failed);
     assert!(rig.flash.mem[..32].iter().all(|&byte| byte == 0xFF));
     assert!(rig.bar.failed);
     assert_eq!(rig.marks(), [Bank1Mark::Writing]);
-    assert!(FAIL_BLOCK * 512 >= Bank1Sector::S3.offset());
 }
 
 #[test]

@@ -7,6 +7,8 @@
 use core::arch::asm;
 use core::ptr::{read_volatile, write_volatile};
 
+use chimera_image::bank1::BackupReg;
+
 /// A peripheral register's address.
 pub type Reg = u32;
 
@@ -29,14 +31,11 @@ pub mod iwdg {
     pub const REFRESH: u32 = 0xAAAA;
 }
 
-/// The RTC's backup registers (RM0433 RTC_BKPxR, BKP0R at RTC + 0x50 on
-/// the H7, as the PAC lays them out): BKP15R the mark, BKP16R its CRC.
-pub mod rtc {
-    const BKP0R: super::Reg = 0x5800_4000 + 0x50;
-    pub const BKP15R: super::Reg = BKP0R + 4 * 15;
-    pub const BKP16R: super::Reg = BKP0R + 4 * 16;
-    /// The breadcrumbs, for the gate's `bank1 step`.
-    pub const BKP17R: super::Reg = BKP0R + 4 * 17;
+/// An RTC backup register (RM0433 RTC_BKPxR, BKP0R at RTC + 0x50 on the
+/// H7, as the PAC lays them out).
+pub const fn backup(reg: BackupReg) -> Reg {
+    const BKP0R: Reg = 0x5800_4000 + 0x50;
+    BKP0R + 4 * reg.index() as u32
 }
 
 /// FLASH bank 1's registers (bank 2's are these + 0x100).

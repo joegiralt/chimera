@@ -36,6 +36,12 @@ fn main() {
         return;
     }
     let target_dir = root.join("target").join("flasher");
+    // A gate build's flasher carries the gate's card fault (G6).
+    let features = if env::var_os("CARGO_FEATURE_BANK2_GATE").is_some() {
+        "image,gate"
+    } else {
+        "image"
+    };
     let cargo = env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let status = Command::new(cargo)
         .current_dir(root)
@@ -45,7 +51,7 @@ fn main() {
             "-p",
             "chimera-flasher",
             "--features",
-            "image",
+            features,
         ])
         .args(["--target", TARGET])
         .arg("--target-dir")

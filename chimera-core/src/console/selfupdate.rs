@@ -69,10 +69,10 @@ pub enum Bank1Verb {
     /// `pull erased|mid|vectors`: the next install holds 3 s there.
     #[cfg(feature = "bank2-gate")]
     Pull(chimera_image::flasher::PullAt),
-    /// `card-fail once|always`: the next install's card read of sector 3
-    /// fails.
+    /// `card-fail once|always`: the next install's write-phase read of
+    /// sector 3's first block fails (the gate's flasher, G6).
     #[cfg(feature = "bank2-gate")]
-    CardFail(chimera_image::flasher::CardFail),
+    CardFail(chimera_image::bank1::GateCardFail),
 }
 
 impl Bank1Verb {
@@ -92,7 +92,8 @@ impl Bank1Verb {
 
 #[cfg(feature = "bank2-gate")]
 fn gate_verb(verb: &[u8], mut words: Words<'_>) -> Option<Bank1Verb> {
-    use chimera_image::flasher::{CardFail, PullAt};
+    use chimera_image::bank1::GateCardFail as CardFail;
+    use chimera_image::flasher::PullAt;
     let what = words.next()?;
     let is = |word: &[u8]| what.eq_ignore_ascii_case(word);
     let got = if verb.eq_ignore_ascii_case(b"pull") {
@@ -430,8 +431,6 @@ pub fn write_ready(arg: &Bank1Arg, out: &mut dyn Write) -> fmt::Result {
 pub struct SelfUpdateState {
     pub mark: u32,
     pub crc: u32,
-    /// RTC_BKP17R: the handoff's and the flasher's last breadcrumb.
-    pub step: u32,
     pub uid: [u32; 3],
 }
 
@@ -448,11 +447,7 @@ pub fn write_status(state: &SelfUpdateState, out: &mut dyn Write) -> fmt::Result
         Some(Bank1Mark::Dry(crc)) => writeln!(out, "bank1 last dry ok {crc:08x}"),
         Some(Bank1Mark::Aborted(why)) => writeln!(out, "bank1 last aborted {}", why.word()),
         Some(Bank1Mark::Writing) => out.write_str("bank1 last interrupted\n"),
-    }?;
-    if cfg!(feature = "bank2-gate") && (state.step != 0 || state.mark != 0) {
-        writeln!(out, "bank1 step {:x} mark {:08x}", state.step, state.mark)?;
     }
-    Ok(())
 }
 
 /// An empty answer to write into.

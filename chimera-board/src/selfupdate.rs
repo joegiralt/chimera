@@ -23,7 +23,7 @@ use chimera_core::project::ProjectStatus;
 use chimera_core::reset::SOFT_INTENT;
 use chimera_core::ui::{UiState, draw, installing, theme};
 use chimera_hal::ChimeraDisplay;
-use chimera_image::bank1::{BANK1_BASE, ImageLen};
+use chimera_image::bank1::{BANK1_BASE, BackupReg, ImageLen};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{
     BarSpec, ITCM_BLOB, ITCM_PLAN, ITCM_STACK_TOP, Mode, PLAN_LEN, Plan, blob_ok,
@@ -46,13 +46,8 @@ const BAR: (u16, u16, u16, u16) = (20, 272, 200, 8);
 /// The chip's 96-bit unique ID (RM0433 § 61.1).
 const UID: u32 = 0x1FF1_E800;
 
-/// The backup registers this module uses (the flasher's `regs::rtc` names
-/// the same): the soft-reset intent the next boot reads (`dfu`), the
-/// flasher's mark and its CRC, and the breadcrumbs.
+/// The soft-reset intent the next boot reads (`dfu`'s BKP13R).
 const INTENT: usize = 13;
-const MARK: usize = 15;
-const MARK_CRC: usize = 16;
-const STEP: usize = 17;
 
 /// RTC_BKPxR `index`, through the PAC (BKP0R is at RTC + 0x50 on the H7).
 fn backup(index: usize) -> *mut u32 {
@@ -60,6 +55,9 @@ fn backup(index: usize) -> *mut u32 {
     let rtc = unsafe { &*stm32h7xx_hal::pac::RTC::ptr() };
     rtc.bkpr[index].as_ptr()
 }
+
+const MARK: usize = BackupReg::Mark.index();
+const MARK_CRC: usize = BackupReg::MarkCrc.index();
 
 /// The board's door table's part (`BoardDoor::self_update`).
 #[repr(C)]
@@ -81,7 +79,8 @@ impl SelfUpdateDoor {
 mod gate {
     use core::sync::atomic::{AtomicU8, Ordering};
 
-    use chimera_image::flasher::{CardFail, PullAt};
+    use chimera_image::bank1::{BackupReg, GateCardFail};
+    use chimera_image::flasher::PullAt;
 
     static PULL: AtomicU8 = AtomicU8::new(0);
     static CARD_FAIL: AtomicU8 = AtomicU8::new(0);
@@ -90,11 +89,11 @@ mod gate {
         PULL.store(at as u8 + 1, Ordering::Relaxed);
     }
 
-    pub(super) fn arm_card_fail(how: CardFail) {
-        CARD_FAIL.store(how as u8 + 1, Ordering::Relaxed);
+    pub(super) fn arm_card_fail(how: GateCardFail) {
+        CARD_FAIL.store(how as u8, Ordering::Relaxed);
     }
 
-    /// The armed holds, spent by this plan.
+    /// The armed hold, spent by this plan.
     pub(super) fn take(plan: &mut chimera_image::flasher::Plan) {
         plan.pull = match PULL.swap(0, Ordering::Relaxed) {
             1 => PullAt::None,
@@ -103,11 +102,12 @@ mod gate {
             4 => PullAt::Vectors,
             _ => plan.pull,
         };
-        plan.card_fail = match CARD_FAIL.swap(0, Ordering::Relaxed) {
-            2 => CardFail::Once,
-            3 => CardFail::Always,
-            _ => plan.card_fail,
-        };
+    }
+
+    /// The armed card fault, spent: into BKP17R for the gate's flasher.
+    pub(super) fn hand_card_fail() {
+        let how = u32::from(CARD_FAIL.swap(0, Ordering::Relaxed));
+        super::backup_write(BackupReg::GateCardFail.index(), how);
     }
 }
 
@@ -210,7 +210,6 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
             _ => None,
         },
     };
-    step(0x09);
     let mut out = bank1_answer();
     let _ = bank1_ready(&arg, &mut out);
     out.plan = Some(plan.encode());
@@ -222,16 +221,12 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
 /// for the flasher), then the instrument stopped and the flasher run.
 /// Never returns.
 fn handoff(display: &mut crate::Display, answer: &Bank1Answer) -> ! {
-    step(0x0A);
     let Some(bytes) = answer.plan else {
-        step(0x0D);
         soft_reset();
     };
     let Ok(mut plan) = Plan::decode(&bytes) else {
-        step(0x0E);
         soft_reset();
     };
-    step(0x0B);
     [plan.bar.track, plan.bar.fill, plan.bar.alert] = bar_colours(display);
     let centre = theme::SCREEN_W / 2;
     let _ = display.clear(theme::BG);
@@ -258,7 +253,6 @@ fn handoff(display: &mut crate::Display, answer: &Bank1Answer) -> ! {
         theme::LABEL_TRACKING,
     );
     display.flush();
-    step(0x0C);
     stop_and_jump(&plan.encode())
 }
 
@@ -275,9 +269,9 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
         // none, never as the run before it.
         backup_write(MARK, 0);
         backup_write(MARK_CRC, 0);
-        backup_write(STEP, 1);
+        #[cfg(feature = "bank2-gate")]
+        gate::hand_card_fail();
         quiesce();
-        backup_write(STEP, 2);
         let core = cortex_m::Peripherals::steal();
         // The caches and the MPU are the flasher's to turn off: ITCM is
         // neither cached nor behind the MPU's regions.
@@ -295,7 +289,6 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
             );
             soft_reset();
         }
-        backup_write(STEP, 3);
         let place = ITCM_PLAN as *mut u8;
         for (index, &byte) in plan.iter().enumerate() {
             write_volatile(place.add(index), byte);
@@ -303,7 +296,6 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
         backup_write(INTENT, SOFT_INTENT);
         cortex_m::asm::dsb();
         cortex_m::asm::isb();
-        backup_write(STEP, 4);
         core.SCB.vtor.write(ITCM_BLOB);
         let entry = read_volatile((ITCM_BLOB + 4) as *const u32);
         cortex_m::asm::bootstrap(ITCM_STACK_TOP as *const u32, entry as *const u32)
@@ -358,7 +350,6 @@ fn status(out: &mut dyn Write) -> fmt::Result {
         SelfUpdateState {
             mark: read_volatile(backup(MARK)),
             crc: read_volatile(backup(MARK_CRC)),
-            step: read_volatile(backup(STEP)),
             uid: [
                 read_volatile(UID as *const u32),
                 read_volatile((UID + 4) as *const u32),
@@ -367,11 +358,6 @@ fn status(out: &mut dyn Write) -> fmt::Result {
         }
     };
     self_update_status(&state, out)
-}
-
-/// RTC_BKP17R's breadcrumb: where the handoff got to, for the gate.
-fn step(at: u32) {
-    backup_write(STEP, at);
 }
 
 /// Read-backs of a backup register before giving up: its write crosses
