@@ -331,6 +331,10 @@ impl Runner<'_, '_> {
                     return Err(SectorFail);
                 }
                 tries += 1;
+                // A card that timed out may stay wedged until it starts
+                // over from CMD0: it gets that before every retry. An init
+                // that fails shows as the retry's own read failing.
+                let _ = self.io.card.init(self.io.clock);
                 self.erase_retried(sector)?;
             }
             if sector == Bank1Sector::S4 {

@@ -68,6 +68,11 @@ pub struct FakeCard {
     pub bad: Vec<(u32, u32)>,
     pub init_fails: bool,
     pub reads: u32,
+    pub inits: u32,
+    /// The read with this number (from 1) fails and wedges the card: every
+    /// read after it fails too, until an `init`.
+    pub wedge_at: Option<u32>,
+    wedged: bool,
 }
 
 /// Microseconds a block costs at 25 MHz, roughly.
@@ -97,6 +102,9 @@ impl FakeCard {
             bad: Vec::new(),
             init_fails: false,
             reads: 0,
+            inits: 0,
+            wedge_at: None,
+            wedged: false,
         }
     }
 }
@@ -104,6 +112,8 @@ impl FakeCard {
 impl Card for FakeCard {
     fn init(&mut self, _clock: &mut dyn Clock) -> Result<(), CardError> {
         self.time.pass(20_000);
+        self.inits += 1;
+        self.wedged = false;
         if self.init_fails {
             Err(CardError::Init)
         } else {
@@ -119,6 +129,13 @@ impl Card for FakeCard {
         sink: &mut dyn FnMut(&[u8; 512]) -> bool,
     ) -> Result<(), CardError> {
         self.reads += 1;
+        if self.wedge_at == Some(self.reads) {
+            self.wedged = true;
+        }
+        if self.wedged {
+            self.time.pass(100_000);
+            return Err(CardError::Timeout);
+        }
         for block in lba..lba + count {
             self.time.pass(BLOCK_US);
             clock.kick();

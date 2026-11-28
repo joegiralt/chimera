@@ -180,6 +180,20 @@ fn a_card_error_always_fails_with_the_vectors_erased() {
 }
 
 #[test]
+fn a_card_wedged_mid_write_is_initialised_again_before_the_retry() {
+    let mut dry = Rig::new(LEN, 2);
+    let plan = dry.plan(Mode::Dry);
+    assert_eq!(dry.go(&plan), Outcome::Dry);
+    let mut rig = Rig::new(LEN, 2);
+    // A few reads into the write phase.
+    rig.card.wedge_at = Some(dry.card.reads + 40);
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Done);
+    assert!(rig.holds(&rig.new.clone()));
+    assert_eq!(rig.card.inits, 2, "once for the dry run, once before the retry");
+}
+
+#[test]
 fn flash_errors_and_ecc_are_retried_per_sector() {
     let mut rig = Rig::new(LEN, 1);
     rig.flash.erase_fails.push((Bank1Sector::S2, 2));
