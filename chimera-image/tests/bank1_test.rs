@@ -146,6 +146,6 @@ fn a_sealed_blob_checks_and_a_copy_error_does_not() {
         assert!(!blob_ok(&bad), "byte {i}");
     }
     assert!(!blob_ok(&blob[..999]));
-    assert_eq!(seal_blob(&mut vec![0u8; 100]), None);
-    assert_eq!(seal_blob(&mut vec![0u8; 13_000]), None);
+    assert_eq!(seal_blob(&mut [0u8; 100]), None);
+    assert_eq!(seal_blob(&mut [0u8; 13_000]), None);
 }
