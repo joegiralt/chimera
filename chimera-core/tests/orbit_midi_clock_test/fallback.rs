@@ -8,9 +8,9 @@ const SILENT: u64 = SR as u64 / 2;
 
 #[test]
 fn clock_falls_back_after_500_ms() {
-    let steps = [4, 3, 5, 7, 16];
+    let steps = ring_steps([4, 3, 5, 7, 16]);
     // Playing: the internal 90 BPM takes over from where MIDI left it.
-    let mut r = rig(steps, 50, 90);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(90));
     r.play(true);
     r.block();
     let mut fired = Fired::new();
@@ -48,7 +48,7 @@ fn clock_falls_back_after_500_ms() {
     each_once(&fired, steps);
 
     // Stopped by the DAW: the fallback starts nothing.
-    let mut r = rig(steps, 50, 90);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(90));
     let mut fired = Fired::new();
     let heard = play_ticks(&mut r, steps, 1, &mut fired);
     r.rt(0, RealTime::Stop);
@@ -64,8 +64,8 @@ fn clock_falls_back_after_500_ms() {
 
 #[test]
 fn one_clock_leads() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 120);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
     r.play(true);
     r.block();
     r.rt(0, RealTime::Start);
@@ -132,8 +132,8 @@ fn one_clock_leads() {
 /// plays ORBIT on it. Nothing outside is left to wait for.
 #[test]
 fn stop_then_silence_b6_plays() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 120);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
     r.play(true);
     r.block();
     let mut fired = Fired::new();
@@ -160,8 +160,8 @@ fn stop_then_silence_b6_plays() {
 /// silent, the second leads and moves, and B6 plays on it.
 #[test]
 fn new_leader_without_start_moves() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 120);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
     r.play(true);
     r.block();
     let mut fired = Fired::new();

@@ -125,7 +125,7 @@ pub fn play(bench: &mut Bench, p: Option<&Param>, mv: Move, t: Timing) -> Run {
     for b in 0..end {
         let note = bench.patch.note();
         if b == 0 {
-            bench.note(note, Some(100));
+            bench.note(note, Some(Velocity::DEFAULT));
         }
         if b == t.a_off() {
             bench.note(note, None);
@@ -133,12 +133,12 @@ pub fn play(bench: &mut Bench, p: Option<&Param>, mv: Move, t: Timing) -> Run {
         }
         if b == t.b_on() {
             for n in CHORD {
-                bench.note(n, Some(100));
+                bench.note(MidiNote::new(n).unwrap(), Some(Velocity::DEFAULT));
             }
         }
         if b == t.b_off() {
             for n in CHORD {
-                bench.note(n, None);
+                bench.note(MidiNote::new(n).unwrap(), None);
             }
             events.push((b, "chord-off"));
         }

@@ -149,15 +149,15 @@ fn audio_alt_settings_reach_the_class() {
     let a = session(
         Layout::Audio,
         &[
-            get_interface(3),
-            set_interface(3, 1),
-            get_interface(3),
-            set_interface(3, 2),
-            get_interface(3),
-            set_interface(3, 0),
-            get_interface(3),
-            set_interface(4, 0),
-            set_interface(2, 0),
+            get_interface(Iface::Capture),
+            set_interface(Iface::Capture, 1),
+            get_interface(Iface::Capture),
+            set_interface(Iface::Capture, 2),
+            get_interface(Iface::Capture),
+            set_interface(Iface::Capture, 0),
+            get_interface(Iface::Capture),
+            set_interface(Iface::MidiStreaming, 0),
+            set_interface(Iface::AudioControl, 0),
         ],
     );
     let read = |i: usize| (a[i].sent.clone(), a[i].stalled);
@@ -176,17 +176,20 @@ fn device_strings_and_bos_reach_the_host() {
     for layout in [Layout::Midi, Layout::Audio] {
         let whole = |kind, index| {
             let (d, stalled) = ask(layout, kind, index);
-            assert!(!stalled && !d.is_empty(), "descriptor {kind}:{index}");
+            assert!(!stalled && !d.is_empty(), "descriptor {kind:?}:{index}");
             d
         };
-        assert_eq!(whole(1, 0).len(), 18);
+        assert_eq!(whole(DescriptorKind::Device, 0).len(), 18);
         // Languages, manufacturer, product, serial, the jacks' names.
         for i in 0..4 + cable_count(layout == Layout::Audio) {
-            let d = whole(3, i);
+            let d = whole(DescriptorKind::String, i);
             assert_eq!(usize::from(d[0]), d.len(), "string {i}");
         }
-        assert_eq!(whole(3, 4), b"\x10\x03C\0h\0i\0m\0e\0r\0a\0");
-        let b = whole(0x0F, 0);
+        assert_eq!(
+            whole(DescriptorKind::String, 4),
+            b"\x10\x03C\0h\0i\0m\0e\0r\0a\0"
+        );
+        let b = whole(DescriptorKind::Bos, 0);
         assert_eq!(usize::from(u16::from_le_bytes([b[2], b[3]])), b.len());
     }
 }
@@ -200,7 +203,7 @@ fn device_class_follows_the_layout() {
         (Layout::Midi, 0xEF, Some(0x0021)),
         (Layout::Audio, 0xEF, Some(0x0030)),
     ] {
-        let (d, stalled) = ask(layout, 1, 0);
+        let (d, stalled) = ask(layout, DescriptorKind::Device, 0);
         assert!(!stalled);
         assert_eq!(d[4], class);
         if let Some(r) = release {

@@ -152,10 +152,10 @@ fn out_moves_the_part_to_its_pair() {
             let mut t = Tape::default();
             for blk in 0..400 {
                 if blk == 0 {
-                    b.note(60, Some(100));
+                    b.note(MidiNote::new(60).unwrap(), Some(Velocity::DEFAULT));
                 }
                 if blk == 200 {
-                    b.note(60, None);
+                    b.note(MidiNote::new(60).unwrap(), None);
                 }
                 b.render(&mut t);
             }
@@ -327,10 +327,10 @@ const MAX_STRING_GR_DB: f32 = 15.0;
 fn algo_init_releases_in_about_a_second() {
     let mut b = Bench::new(Patch::AlgoInit, PartParams::default(), FxParams::OFF);
     let mut t = Tape::default();
-    b.note(60, Some(100));
+    b.note(MidiNote::new(60).unwrap(), Some(Velocity::DEFAULT));
     for blk in 0..2 * BPS {
         if blk == BPS / 2 {
-            b.note(60, None);
+            b.note(MidiNote::new(60).unwrap(), None);
         }
         b.render(&mut t);
     }

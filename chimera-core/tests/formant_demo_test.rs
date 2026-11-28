@@ -17,6 +17,7 @@ use chimera_core::factory::{Demo, demo_sound, factory_sound};
 use chimera_core::modulation::MAX_MOD_SOURCES;
 use chimera_core::part::PartParams;
 use chimera_core::preset::Sound;
+use chimera_core::{MidiNote, Velocity};
 use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 use common::formant::{off_grid_db, render_algo};
 use common::sweep::{BPS, Bench, Patch, Tape, lufs_gated};
@@ -153,12 +154,12 @@ fn render_notes(
         }
         for &(n, _, off) in notes {
             if b == off {
-                bench.note(n, None);
+                bench.note(MidiNote::new(n).unwrap(), None);
             }
         }
         for &(n, on, _) in notes {
             if b == on {
-                bench.note(n, Some(100));
+                bench.note(MidiNote::new(n).unwrap(), Some(Velocity::DEFAULT));
             }
         }
         bench.render(&mut tape);

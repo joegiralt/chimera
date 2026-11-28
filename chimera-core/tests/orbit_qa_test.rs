@@ -30,6 +30,7 @@ use chimera_core::orbit::scene::{OrbitSong, Scene, SceneRing};
 use chimera_core::part::DacPair;
 use chimera_core::part::PartParams;
 use chimera_core::project::{NEW_PARTS, PartId};
+use chimera_core::{MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
 use chimera_theory::Note;
 use common::orbit::{Mark, OrbitRig, Report, judgeable, orbit_block, report, secs, write_wav};
@@ -74,13 +75,13 @@ fn longest_release(patch: Patch) -> usize {
     let mut b = Bench::new(patch, PartParams::default(), FxParams::OFF);
     let mut tape = Tape::default();
     for &n in &C4_CHORD {
-        b.note(n, Some(127));
+        b.note(MidiNote::new(n).unwrap(), Some(Velocity::MAX));
     }
     for _ in 0..secs(1.0) {
         b.render(&mut tape);
     }
     for &n in &C4_CHORD {
-        b.note(n, None);
+        b.note(MidiNote::new(n).unwrap(), None);
     }
     let off = tape.blocks();
     for _ in 0..secs(20.0) {
@@ -349,10 +350,10 @@ fn gate0(patch: Patch, note: u8, off: Option<usize>, hard: bool) -> Tape {
     let mut t = Tape::default();
     for i in 0..ON + 80 {
         if i == ON {
-            b.note(note, Some(100));
+            b.note(MidiNote::new(note).unwrap(), Some(Velocity::DEFAULT));
         }
         if Some(i) == off {
-            b.note(note, None);
+            b.note(MidiNote::new(note).unwrap(), None);
         }
         b.render(&mut t);
     }

@@ -20,8 +20,8 @@ fn a_self_oscillating_filter_dies_with_its_note() {
         let mut t = Tape::default();
         for blk in 0..30_000 {
             match blk {
-                0 => b.note(60, Some(100)),
-                150 => b.note(60, None),
+                0 => b.note(MidiNote::new(60).unwrap(), Some(Velocity::DEFAULT)),
+                150 => b.note(MidiNote::new(60).unwrap(), None),
                 _ => {}
             }
             b.render(&mut t);

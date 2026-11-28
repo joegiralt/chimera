@@ -42,7 +42,7 @@ fn every_cable_has_its_jack_and_name() {
         let answers = session(
             layout,
             &ins.iter()
-                .map(|&(_, i)| get_descriptor(3, i))
+                .map(|&(_, i)| get_descriptor(DescriptorKind::String, i))
                 .collect::<Vec<_>>(),
         );
         let names: Vec<String> = answers

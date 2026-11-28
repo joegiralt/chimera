@@ -13,7 +13,7 @@ use chimera_core::midi_in::{CtrlEvent, DinPipe, Sinks};
 use chimera_core::note_queue::{ChannelMode, ChannelModeEvent};
 use chimera_core::note_queue::{InEvent, NoteEvent, NoteKind, NoteSources, RealTime, SourceId};
 use chimera_core::orbit::clock::{
-    ClockSource, MAX_BPM_EXT, Phase, Position, SyncMode, step_at, step_start,
+    Bpm, ClockSource, MAX_BPM_EXT, Phase, Position, SyncMode, step_at, step_start,
 };
 use chimera_core::orbit::engine::{EVENTS_PER_RING, OrbitKind};
 use chimera_core::orbit::euclid::{Fill, Steps};
@@ -36,32 +36,36 @@ mod transport;
 const B: u64 = BLOCK_SIZE as u64;
 const BAR: u64 = 1 << 32;
 
-fn fill(n: u8) -> Fill {
-    Fill::new(Steps::new(n).unwrap(), n, 0).unwrap()
+fn fill(n: Steps) -> Fill {
+    Fill::new(n, n.get(), 0).unwrap()
+}
+
+/// Each ring's steps per bar.
+fn ring_steps(n: [u8; RINGS]) -> [Steps; RINGS] {
+    n.map(|k| Steps::new(k).unwrap())
 }
 
 /// NEW with ring `i` playing every one of `steps[i]` steps, gate `gate` %,
 /// at an internal `bpm`; ORBIT not started.
-fn rig(steps: [u8; RINGS], gate: u8, bpm: u16) -> OrbitRig {
+fn rig(steps: [Steps; RINGS], gate: Pct, bpm: Bpm) -> OrbitRig {
     let mut r = OrbitRig::new();
     let song = r.song();
     *song.live_mut_for_test() = Scene::neutral();
-    song.bpm = chimera_core::orbit::clock::Bpm::new(bpm).unwrap();
+    song.bpm = bpm;
     for (i, &n) in steps.iter().enumerate() {
         let s = &mut song.live_mut_for_test().rings[i];
         s.ring = Ring::new(fill(n), Octave::new(4).unwrap());
-        s.ring.gate = Pct::clamped(gate);
+        s.ring.gate = gate;
     }
     r
 }
 
 /// The step of an `n`-step ring that starts in `[from, to)`: the first at or
 /// after `from`.
-fn step_in(from: Position, n: u8) -> (u32, u8) {
-    let st = Steps::new(n).unwrap();
-    let k = step_at(from.phase, st);
-    let k = k + (step_start(k, st) < from.phase) as u8;
-    if k == n {
+fn step_in(from: Position, n: Steps) -> (u32, u8) {
+    let k = step_at(from.phase, n);
+    let k = k + (step_start(k, n) < from.phase) as u8;
+    if k == n.get() {
         (from.bar + 1, 0)
     } else {
         (from.bar, k)
@@ -132,7 +136,7 @@ type Fired = Vec<(usize, u32, u8, usize)>;
 
 /// One block on the rig, its Ons as steps of `steps`, after checking the
 /// block's events: at most `EVENTS_PER_RING` per ring, offs first.
-fn step(r: &mut OrbitRig, steps: [u8; RINGS], fired: &mut Fired) {
+fn step(r: &mut OrbitRig, steps: [Steps; RINGS], fired: &mut Fired) {
     let from = r.view().pos;
     let b = r.blocks();
     r.block();
@@ -158,7 +162,7 @@ fn step(r: &mut OrbitRig, steps: [u8; RINGS], fired: &mut Fired) {
 
 /// Every ring's steps fired once each, in order from (0, 0); returns how
 /// many each fired.
-fn each_once(fired: &Fired, steps: [u8; RINGS]) -> [usize; RINGS] {
+fn each_once(fired: &Fired, steps: [Steps; RINGS]) -> [usize; RINGS] {
     core::array::from_fn(|i| {
         let mine: Vec<(u32, u8)> = fired
             .iter()
@@ -166,7 +170,7 @@ fn each_once(fired: &Fired, steps: [u8; RINGS]) -> [usize; RINGS] {
             .map(|f| (f.1, f.2))
             .collect();
         for (j, &(bar, k)) in mine.iter().enumerate() {
-            let n = steps[i] as usize;
+            let n = steps[i].get() as usize;
             let want = ((j / n) as u32, (j % n) as u8);
             assert_eq!((bar, k), want, "ring {} ({n} steps): the {j}th On", i + 1);
         }
@@ -175,7 +179,7 @@ fn each_once(fired: &Fired, steps: [u8; RINGS]) -> [usize; RINGS] {
 }
 
 /// Ticks at 120 BPM from Start for `bars`; returns the last tick's block.
-fn play_ticks(r: &mut OrbitRig, steps: [u8; RINGS], bars: u64, fired: &mut Fired) -> u64 {
+fn play_ticks(r: &mut OrbitRig, steps: [Steps; RINGS], bars: u64, fired: &mut Fired) -> u64 {
     r.rt(0, RealTime::Start);
     r.block();
     let start = r.blocks() as u64 * B + 20;

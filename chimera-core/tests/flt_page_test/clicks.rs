@@ -41,7 +41,7 @@ fn qm_from_a_stepped_lfo_square_does_not_click() {
     for _ in 0..START {
         b.render(&mut tape);
     }
-    b.note(45, Some(100));
+    b.note(MidiNote::new(45).unwrap(), Some(Velocity::DEFAULT));
     // The square flips every 125 ms: 93.75 blocks.
     let events: Vec<usize> = (1..12)
         .map(|k| START + (k as f32 * 93.75) as usize)
@@ -61,7 +61,7 @@ fn repatching_mid_note_does_not_click() {
         set_jack_amount(s, JackSlot::Fm3, 50);
         set_jack_amount(s, JackSlot::Qm, 60);
     });
-    b.note(45, Some(100));
+    b.note(MidiNote::new(45).unwrap(), Some(Velocity::DEFAULT));
     let mut tape = common::sweep::Tape::default();
     let (fm3, qm) = (Jack::FM3_CHOICES, Jack::QM_CHOICES);
     let mut events = Vec::new();

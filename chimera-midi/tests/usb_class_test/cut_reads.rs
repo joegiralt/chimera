@@ -12,24 +12,24 @@ use super::*;
 fn a_configuration_read_cut_short_answers_nothing_else_with_its_bytes() {
     let cfg = bytes(&DUPLEX);
     let asks = [
-        get_descriptor(1, 0),
-        get_descriptor(3, 0),
-        get_descriptor(3, 1),
-        get_descriptor(3, 2),
-        get_descriptor(3, 3),
-        get_descriptor(3, 4),
-        get_descriptor(0x0F, 0),
+        get_descriptor(DescriptorKind::Device, 0),
+        get_descriptor(DescriptorKind::String, 0),
+        get_descriptor(DescriptorKind::String, 1),
+        get_descriptor(DescriptorKind::String, 2),
+        get_descriptor(DescriptorKind::String, 3),
+        get_descriptor(DescriptorKind::String, 4),
+        get_descriptor(DescriptorKind::Bos, 0),
         get_status(0, 0),
         get_status(1, 3),
         get_status(2, 0x83),
         GET_CONFIGURATION,
-        get_interface(5),
-        get_interface(0),
+        get_interface(Iface::Playback),
+        get_interface(Iface::Console),
         get_config(9),
         // The device, configuration and BOS at another index (private #943).
-        get_descriptor(1, 1),
-        get_descriptor(2, 1),
-        get_descriptor(0x0F, 1),
+        get_descriptor(DescriptorKind::Device, 1),
+        get_descriptor(DescriptorKind::Configuration, 1),
+        get_descriptor(DescriptorKind::Bos, 1),
     ];
     let clean = static_session(cfg.clone(), &asks);
     assert_eq!(clean[0].sent.len(), 18);
@@ -64,15 +64,15 @@ fn a_cut_read_keeps_the_device_state_usb_device_keeps() {
         Step::Setup([0x00, 9, 1, 0, 0, 0, 0, 0]),
         Step::Setup(set_feature(0, 1, 0)),
         Step::Setup(set_feature(2, 0, 0x83)),
-        Step::Setup(set_interface(5, 1)),
+        Step::Setup(set_interface(Iface::Playback, 1)),
     ];
     let asks = [
         GET_CONFIGURATION,
         get_status(0, 0),
         get_status(2, 0x83),
         get_status(2, 0x02),
-        get_interface(5),
-        get_interface(3),
+        get_interface(Iface::Playback),
+        get_interface(Iface::Capture),
     ];
     for reset in [false, true] {
         let mut clean: Vec<Step> = set.to_vec();

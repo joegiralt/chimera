@@ -42,8 +42,8 @@ impl Patch {
     }
 
     /// The sweep's note: C3 for the formant fixture (Ruling 11).
-    pub fn note(self) -> u8 {
-        if self == Patch::Formant { 48 } else { 60 }
+    pub fn note(self) -> MidiNote {
+        MidiNote::clamped(if self == Patch::Formant { 48 } else { 60 })
     }
 
     pub fn engine(self) -> EngineType {

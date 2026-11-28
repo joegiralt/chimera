@@ -25,6 +25,7 @@ use chimera_midi::usb_config::{
 };
 use usb_device::bus::PollResult;
 use usb_device::class_prelude::*;
+use usb_device::descriptor::descriptor_type;
 use usb_device::endpoint::{IsochronousSynchronizationType, IsochronousUsageType};
 use usb_device::{Result, UsbDirection};
 use usbd_serial::SerialPort;
@@ -266,21 +267,43 @@ fn session(layout: Layout, setups: &[[u8; 8]]) -> Vec<Answer> {
         .collect()
 }
 
-fn get_descriptor(kind: u8, index: u8) -> [u8; 8] {
-    [0x80, 6, index, kind, 0x09, 0x04, 0xFF, 0x03]
+/// A descriptor type the tests ask for, as usb-device numbers it.
+#[derive(Clone, Copy, Debug)]
+#[repr(u8)]
+enum DescriptorKind {
+    Device = descriptor_type::DEVICE,
+    Configuration = descriptor_type::CONFIGURATION,
+    String = descriptor_type::STRING,
+    Bos = descriptor_type::BOS,
 }
 
-fn set_interface(iface: u8, alt: u8) -> [u8; 8] {
-    [0x01, 11, alt, 0, iface, 0, 0, 0]
+/// An interface, numbered as `usb_config::Layout` lays them out: the
+/// console's first, then the Audio function's.
+#[derive(Clone, Copy)]
+#[repr(u8)]
+enum Iface {
+    Console = 0,
+    AudioControl = 2,
+    Capture = 3,
+    MidiStreaming = 4,
+    Playback = 5,
 }
 
-fn get_interface(iface: u8) -> [u8; 8] {
-    [0x81, 10, 0, 0, iface, 0, 1, 0]
+fn get_descriptor(kind: DescriptorKind, index: u8) -> [u8; 8] {
+    [0x80, 6, index, kind as u8, 0x09, 0x04, 0xFF, 0x03]
+}
+
+fn set_interface(iface: Iface, alt: u8) -> [u8; 8] {
+    [0x01, 11, alt, 0, iface as u8, 0, 0, 0]
+}
+
+fn get_interface(iface: Iface) -> [u8; 8] {
+    [0x81, 10, 0, 0, iface as u8, 0, 1, 0]
 }
 
 /// What a GET_DESCRIPTOR of `kind` and `index` brings back, and whether
 /// the device stalled it.
-fn ask(layout: Layout, kind: u8, index: u8) -> (Vec<u8>, bool) {
+fn ask(layout: Layout, kind: DescriptorKind, index: u8) -> (Vec<u8>, bool) {
     let a = session(layout, &[get_descriptor(kind, index)]).remove(0);
     (a.sent, a.stalled)
 }
@@ -288,7 +311,7 @@ fn ask(layout: Layout, kind: u8, index: u8) -> (Vec<u8>, bool) {
 /// The configuration whole, its wTotalLength the bytes sent, inside the
 /// control buffer, and its descriptors chained to the end.
 fn configuration(layout: Layout, interfaces: u8) -> Vec<u8> {
-    let (c, stalled) = ask(layout, 2, 0);
+    let (c, stalled) = ask(layout, DescriptorKind::Configuration, 0);
     assert!(!stalled, "GET_DESCRIPTOR(configuration) stalled");
     assert!(c.len() >= 9, "no configuration: {} B", c.len());
     assert_eq!(usize::from(u16::from_le_bytes([c[2], c[3]])), c.len());
@@ -494,5 +517,14 @@ const GET_CONFIGURATION: [u8; 8] = [0x80, 8, 0, 0, 0, 0, 1, 0];
 
 fn get_config(len: u16) -> [u8; 8] {
     let [lo, hi] = len.to_le_bytes();
-    [0x80, 6, 0, 2, 0, 0, lo, hi]
+    [
+        0x80,
+        6,
+        0,
+        DescriptorKind::Configuration as u8,
+        0,
+        0,
+        lo,
+        hi,
+    ]
 }

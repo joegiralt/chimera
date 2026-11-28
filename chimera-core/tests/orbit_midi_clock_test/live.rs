@@ -7,8 +7,8 @@ use super::*;
 /// Clock, Start, Continue and Stop move nothing.
 #[test]
 fn int_ignores_clock_and_transport() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 90);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(90));
     r.sync = SyncMode::Int;
     // Stopped: a DAW's Start and clock start nothing.
     r.rt(0, RealTime::Start);
@@ -67,8 +67,8 @@ fn live_held(r: &OrbitRig) -> Vec<u8> {
 /// in sounds, holds and releases as with nothing coming in.
 #[test]
 fn int_plays_live_notes_under_a_flood() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 90);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(90));
     r.sync = SyncMode::Int;
     let flood = [
         RealTime::Start,
