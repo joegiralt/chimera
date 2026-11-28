@@ -182,6 +182,7 @@ fn the_table_is_the_one_list() {
     let names: Vec<_> = Command::ALL.iter().map(|c| c.name()).collect();
     let mut want = vec![
         "help", "status", "stats", "bench", "card", "shot", "dfu", "sweep", "flash", "bank2",
+        "bank1",
         "key", "turn", "ed",
     ];
     if cfg!(feature = "card-put") {
