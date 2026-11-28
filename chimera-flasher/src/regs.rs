@@ -29,10 +29,14 @@ pub mod iwdg {
     pub const REFRESH: u32 = 0xAAAA;
 }
 
-/// The RTC's backup registers: BKP15R the mark, BKP16R its CRC.
+/// The RTC's backup registers (RM0433 RTC_BKPxR, BKP0R at RTC + 0x50 on
+/// the H7, as the PAC lays them out): BKP15R the mark, BKP16R its CRC.
 pub mod rtc {
-    pub const BKP15R: super::Reg = 0x5800_4000 + 0x100 + 4 * 15;
-    pub const BKP16R: super::Reg = 0x5800_4000 + 0x100 + 4 * 16;
+    const BKP0R: super::Reg = 0x5800_4000 + 0x50;
+    pub const BKP15R: super::Reg = BKP0R + 4 * 15;
+    pub const BKP16R: super::Reg = BKP0R + 4 * 16;
+    /// The breadcrumbs, for the gate's `bank1 step`.
+    pub const BKP17R: super::Reg = BKP0R + 4 * 17;
 }
 
 /// FLASH bank 1's registers (bank 2's are these + 0x100).

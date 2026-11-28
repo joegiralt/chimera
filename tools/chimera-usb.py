@@ -110,6 +110,7 @@ SILENCE_S = 2.0
 CARD_POLL_S = 10.0  # card-wait's `card dma report`, a bench's minutes apart enough
 CARD_WAIT_S = 60.0  # `card` measures before it answers: ~5 s, ~15 s writing its test file
 LS_WAIT_S = 15.0  # a cold card acquire, then one listing under the card's 10 s cap
+BANK1_WAIT_S = 60.0  # `bank1` reads the whole .bin through FAT before it answers
 SWEEP_WAIT_S = 15.0  # a cold acquire, then the mark's one write; the unit restarts after OK
 PUT_WAIT_S = 125.0  # the unit's put deadline (120 s for a 1 MB .bk2) plus 5 s
 BANK2_WAIT_S = 120.0  # the unit holds its UI loop for the whole write
@@ -119,6 +120,8 @@ BANK2_SEAL = slice(0x18, 0x20)  # the .bk2 header's seal
 BK2_HEADER = 256
 BK2_MAX = 1 << 20  # bank 2's slots: 1 MB
 UPDATE_BOOT_WAIT_S = 120.0  # the first boot installs the .bk2 behind DON'T POWER OFF, then the console comes up
+BANK1_REMOTE = "/CHIMERA.BIN"  # bank 1's image for the unit's own flasher and the bootloader's FLASH
+SELF_UPDATE_WAIT_S = 240.0  # the flasher writes bank 1 (~10-40 s), then the first boot installs the .bk2
 RESTART_WAIT_S = 60.0  # `bank2 install` opened the door: the unit restarts so USB lays out MIDI and audio (private #1064)
 # Firmware from before bank 2 refuses the path (its `put` usage, exactly): the
 # .bk2 then goes after the flash.
@@ -430,7 +433,14 @@ def retry_busy(ask, sleep=time.sleep) -> tuple:
 
 def first_wait(line: str) -> float:
     """How long a request's first byte may take."""
-    waits = {"card": CARD_WAIT_S, "ls": LS_WAIT_S, "rm": LS_WAIT_S, "get": LS_WAIT_S, "sweep": SWEEP_WAIT_S}
+    waits = {
+        "card": CARD_WAIT_S,
+        "ls": LS_WAIT_S,
+        "rm": LS_WAIT_S,
+        "get": LS_WAIT_S,
+        "sweep": SWEEP_WAIT_S,
+        "bank1": BANK1_WAIT_S,
+    }
     return waits.get((line.split() or [""])[0], SILENCE_S)
 
 
@@ -1253,10 +1263,10 @@ def not_back(pkg: Package, e: NotBack, secs) -> str:
     return text
 
 
-def stage(t: Target, env, pkg: Package):
+def stage(t: Target, env, pkg: Package, seen: Optional[list] = None):
     """The .bk2 onto the card under the running firmware: True staged,
     False for firmware from before bank 2 (it refuses the path), else the
-    exit code."""
+    exit code. `seen` gets the status it read first."""
     rc = wait_console(env, float(env.get("CHIMERA_DFU_WAIT", "10")))
     if rc:
         return rc
@@ -1269,6 +1279,8 @@ def stage(t: Target, env, pkg: Package):
             status, body = request(conn, "status")
         except NoAnswer:
             status, body = Status.ERR, b""
+        if seen is not None and status is Status.OK:
+            seen.append(body)
         if status is Status.OK and b"state MODIFIED" in body.splitlines():
             return fail("update: the project has unsaved changes: save it (or load another), then run update again; nothing flashed")
         status, body = retry_busy(lambda: put(conn, pkg.bk2, BANK2_REMOTE, show_progress))
@@ -1328,13 +1340,58 @@ def updated(t: Target, pkg: Package, got: Optional[Back] = None) -> int:
     return fail("update: flashed, but status says %r, not %r (a staged .bk2 stays on the card for the next boot)" % (got, want))
 
 
+def self_update(t: Target, env, pkg: Package, seen: bytes) -> Optional[int]:
+    """The unit writes bank 1 itself: only where `status` says
+    `selfupdate 1` (in `seen`, the status `stage` read) and
+    CHIMERA_NO_SELFUPDATE isn't set. The .bin onto the
+    card as /CHIMERA.BIN, `bank1 install`, then the unit back and checked.
+    None when this route doesn't apply or refused before anything was
+    written (the caller goes on by DFU); else the exit code."""
+    if env.get("CHIMERA_NO_SELFUPDATE") or b"selfupdate 1" not in seen.splitlines():
+        return None
+    conn = open_conn(t)
+    try:
+        status, body = retry_busy(lambda: put(conn, pkg.bin, BANK1_REMOTE, show_progress))
+        print(file=sys.stderr)
+        if status is not Status.OK:
+            print("update: %s: by DFU instead" % body.decode(errors="replace"), file=sys.stderr)
+            return None
+        crc = zlib.crc32(pkg.bin) & 0xFFFFFFFF
+        serial = unit_serial(t, env)
+        status, body = request(conn, "bank1 install %d %08x" % (len(pkg.bin), crc))
+    except (NoAnswer, Vanished, PutRefused) as e:
+        print("update: no self-update (%s): by DFU instead" % (e or type(e).__name__), file=sys.stderr)
+        return None
+    finally:
+        conn.close()
+    said = body.decode(errors="replace").strip()
+    if status is not Status.OK:
+        print("update: %s: by DFU instead" % said, file=sys.stderr)
+        return None
+    if said == "already installed":
+        return updated(t, pkg)
+    print(said, file=sys.stderr)
+    print("installing: the unit writes its firmware, then restarts (don't power it off)", file=sys.stderr)
+    try:
+        back = back_after_flash(t, env, SELF_UPDATE_WAIT_S, serial)
+    except NotBack as e:
+        return fail(not_back(pkg, e, SELF_UPDATE_WAIT_S))
+    return updated(back.target, pkg, back)
+
+
 def update(t: Target, env, pkg: Package, shown: str = "<file.bin>") -> int:
-    """One update: the .bk2 staged under the running firmware, the .bin by
-    DFU, the first boot's install waited for, then `status` checked. Older
+    """One update: the .bk2 staged under the running firmware, then the
+    .bin written by the unit itself where it can (`self_update`), else by
+    DFU; the first boot's install waited for, then `status` checked. Older
     firmware takes the .bk2 after the flash instead."""
-    staged = stage(t, env, pkg)
+    seen: list = []
+    staged = stage(t, env, pkg, seen)
     if staged is not True and staged is not False:
         return staged
+    if staged and seen:
+        rc = self_update(t, env, pkg, seen[0])
+        if rc is not None:
+            return rc
     with tempfile.TemporaryDirectory() as d:
         b, k = pathlib.Path(d, pkg.name + ".bin"), pathlib.Path(d, pkg.name + ".bk2")
         b.write_bytes(pkg.bin)

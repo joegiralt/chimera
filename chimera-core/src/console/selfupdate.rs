@@ -250,8 +250,10 @@ fn staged_head<S: Store + ?Sized>(store: &mut S, vol: VolumeId) -> Option<Staged
     CardImage::new(store, vol).read(0, &mut header).ok()?;
     let commit = COMMIT_OFF as usize;
     let committed = header[commit..commit + 32]
-        .chunks_exact(4)
-        .all(|word| word == COMMIT.to_le_bytes());
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|word| *word == COMMIT.to_le_bytes());
     if header[..8] != MAGIC || !committed {
         return None;
     }
@@ -333,7 +335,7 @@ pub fn check<S: Store + ?Sized>(
             _ => return Err(Bank1Refusal::Unpaired.into()),
         }
     };
-    if !arg.same && flash_crc(len) == crc {
+    if arg.ask == Bank1Ask::Install && !arg.same && flash_crc(len) == crc {
         return Err(NotRun::Already);
     }
     let mut runs = [Run::default(); MAX_RUNS];
@@ -415,6 +417,8 @@ pub fn write_ready(arg: &Bank1Arg, w: &mut dyn Write) -> fmt::Result {
 pub struct SelfUpdateState {
     pub mark: u32,
     pub crc: u32,
+    /// RTC_BKP17R: the handoff's and the flasher's last breadcrumb.
+    pub step: u32,
     pub uid: [u32; 3],
 }
 
@@ -431,7 +435,11 @@ pub fn write_status(s: &SelfUpdateState, w: &mut dyn Write) -> fmt::Result {
         Some(Bank1Mark::Dry) => writeln!(w, "bank1 last dry ok {:08x}", s.crc),
         Some(Bank1Mark::Aborted(why)) => writeln!(w, "bank1 last aborted {}", why.word()),
         Some(Bank1Mark::Writing) => w.write_str("bank1 last interrupted\n"),
+    }?;
+    if cfg!(feature = "bank2-gate") && (s.step != 0 || s.mark != 0) {
+        writeln!(w, "bank1 step {:x} mark {:08x}", s.step, s.mark)?;
     }
+    Ok(())
 }
 
 /// An empty answer to write into.

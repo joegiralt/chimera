@@ -46,12 +46,20 @@ const BAR: (u16, u16, u16, u16) = (20, 272, 200, 8);
 /// The chip's 96-bit unique ID (RM0433 § 61.1).
 const UID: u32 = 0x1FF1_E800;
 
-/// RTC_BKP13R: the soft-reset intent the next boot reads (`dfu`).
-const BKP13R: u32 = 0x5800_4000 + 0x100 + 4 * 13;
+/// The backup registers this module uses (the flasher's `regs::rtc` names
+/// the same): the soft-reset intent the next boot reads (`dfu`), the
+/// flasher's mark and its CRC, and the breadcrumbs.
+const INTENT: usize = 13;
+const MARK: usize = 15;
+const MARK_CRC: usize = 16;
+const STEP: usize = 17;
 
-/// RTC_BKP15R and 16R: the flasher's mark and its CRC.
-const BKP15R: u32 = 0x5800_4000 + 0x100 + 4 * 15;
-const BKP16R: u32 = 0x5800_4000 + 0x100 + 4 * 16;
+/// RTC_BKPxR `index`, through the PAC (BKP0R is at RTC + 0x50 on the H7).
+fn backup(index: usize) -> *mut u32 {
+    // SAFETY: the RTC's fixed register block; only its address is taken.
+    let rtc = unsafe { &*stm32h7xx_hal::pac::RTC::ptr() };
+    rtc.bkpr[index].as_ptr()
+}
 
 /// The board's door table's part (`BoardDoor::self_update`).
 #[repr(C)]
@@ -194,6 +202,7 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
             _ => None,
         },
     };
+    step(0x09);
     let mut out = bank1_answer();
     let _ = bank1_ready(&arg, &mut out);
     out.plan = Some(plan.encode());
@@ -205,12 +214,16 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
 /// for the flasher), then the instrument stopped and the flasher run.
 /// Never returns.
 fn handoff(display: &mut crate::Display, answer: &Bank1Answer) -> ! {
+    step(0x0A);
     let Some(bytes) = answer.plan else {
+        step(0x0D);
         soft_reset();
     };
     let Ok(mut plan) = Plan::decode(&bytes) else {
+        step(0x0E);
         soft_reset();
     };
+    step(0x0B);
     [plan.bar.track, plan.bar.fill, plan.bar.alert] = bar_colours(display);
     let centre = theme::SCREEN_W / 2;
     let _ = display.clear(theme::BG);
@@ -229,6 +242,7 @@ fn handoff(display: &mut crate::Display, answer: &Bank1Answer) -> ! {
         theme::LABEL_TRACKING,
     );
     display.flush();
+    step(0x0C);
     stop_and_jump(&plan.encode())
 }
 
@@ -240,7 +254,9 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
     // and every register written is a fixed one of RM0433's map, written
     // to stop what it drives. Nothing returns to the firmware.
     unsafe {
+        write_volatile(backup(STEP), 1);
         quiesce();
+        write_volatile(backup(STEP), 2);
         let core = cortex_m::Peripherals::steal();
         // The caches and the MPU are the flasher's to turn off: ITCM is
         // neither cached nor behind the MPU's regions.
@@ -250,20 +266,22 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
         }
         let copied = core::slice::from_raw_parts(ITCM_BLOB as *const u8, FLASHER.len());
         if !blob_ok(copied) {
-            write_volatile(BKP16R as *mut u32, 0);
+            write_volatile(backup(MARK_CRC), 0);
             write_volatile(
-                BKP15R as *mut u32,
+                backup(MARK),
                 chimera_image::bank1::Bank1Mark::Aborted(chimera_image::bank1::AbortWhy::Blob).word(),
             );
             soft_reset();
         }
+        write_volatile(backup(STEP), 3);
         let place = ITCM_PLAN as *mut u8;
         for (index, &byte) in plan.iter().enumerate() {
             write_volatile(place.add(index), byte);
         }
-        write_volatile(BKP13R as *mut u32, SOFT_INTENT);
+        write_volatile(backup(INTENT), SOFT_INTENT);
         cortex_m::asm::dsb();
         cortex_m::asm::isb();
+        write_volatile(backup(STEP), 4);
         core.SCB.vtor.write(ITCM_BLOB);
         let entry = read_volatile((ITCM_BLOB + 4) as *const u32);
         cortex_m::asm::bootstrap(ITCM_STACK_TOP as *const u32, entry as *const u32)
@@ -316,8 +334,9 @@ fn status(w: &mut dyn Write) -> fmt::Result {
     // SAFETY: the backup registers and the unique ID, read only.
     let state = unsafe {
         SelfUpdateState {
-            mark: read_volatile(BKP15R as *const u32),
-            crc: read_volatile(BKP16R as *const u32),
+            mark: read_volatile(backup(MARK)),
+            crc: read_volatile(backup(MARK_CRC)),
+            step: read_volatile(backup(STEP)),
             uid: [
                 read_volatile(UID as *const u32),
                 read_volatile((UID + 4) as *const u32),
@@ -328,9 +347,15 @@ fn status(w: &mut dyn Write) -> fmt::Result {
     self_update_status(&state, w)
 }
 
+/// RTC_BKP17R's breadcrumb: where the handoff got to, for the gate.
+fn step(at: u32) {
+    // SAFETY: BKP17R, the self-update's own backup register.
+    unsafe { write_volatile(backup(STEP), at) };
+}
+
 /// A reset with the soft intent set: the old firmware, untouched.
 fn soft_reset() -> ! {
     // SAFETY: BKP13R, the intent word every firmware reset sets (`dfu`).
-    unsafe { write_volatile(BKP13R as *mut u32, SOFT_INTENT) };
+    unsafe { write_volatile(backup(INTENT), SOFT_INTENT) };
     cortex_m::peripheral::SCB::sys_reset()
 }

@@ -79,9 +79,22 @@ pub trait Bar {
     fn failed(&mut self);
 }
 
-/// RTC_BKP15R and 16R.
+/// RTC_BKP15R and 16R, and BKP17R's breadcrumbs.
 pub trait Marks {
     fn set(&mut self, mark: Bank1Mark, crc: u32);
+    /// Where the run is (`Step`), for a gate reading a reset's cause.
+    fn step(&mut self, _step: u8) {}
+}
+
+/// The run's breadcrumbs, in order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    CardInit = 1,
+    CardReady,
+    DryRead,
+    Erasing,
+    Writing,
+    Vectors,
 }
 
 /// What the run reached. Every one but `Failed` ends in a reset.
@@ -232,10 +245,12 @@ impl Runner<'_, '_> {
     fn dry(&mut self) -> Result<[u8; 32], AbortWhy> {
         let len = self.plan.len;
         self.io.bar.progress(0);
+        self.io.marks.step(Step::CardInit as u8);
         self.io
             .card
             .init(self.io.clock)
             .map_err(|_| AbortWhy::CardInit)?;
+        self.io.marks.step(Step::CardReady as u8);
         let mut crc = Crc32::new();
         let mut head = [0xFF; 32];
         let total = len.blocks();
@@ -253,6 +268,7 @@ impl Runner<'_, '_> {
             first += count;
             self.progress(0, DRY_END, first, total);
         }
+        self.io.marks.step(Step::DryRead as u8);
         if crc.finish() != self.plan.crc {
             return Err(AbortWhy::Crc);
         }
@@ -299,6 +315,7 @@ impl Runner<'_, '_> {
     fn write(&mut self, head: &[u8; 32]) -> Result<(), SectorFail> {
         let len = self.plan.len;
         let sectors = len.sectors().count() as u32;
+        self.io.marks.step(Step::Erasing as u8);
         for (done, sector) in len.sectors().enumerate() {
             self.erase_retried(sector)?;
             if sector == Bank1Sector::S1 {
@@ -306,6 +323,7 @@ impl Runner<'_, '_> {
             }
             self.progress(DRY_END, ERASE_END, done as u32 + 1, sectors);
         }
+        self.io.marks.step(Step::Writing as u8);
         for (done, sector) in len.sectors().enumerate() {
             let mut tries = 1;
             while self.write_sector(sector).is_err() {
@@ -321,6 +339,7 @@ impl Runner<'_, '_> {
             self.progress(ERASE_END, WRITE_END, done as u32 + 1, sectors);
         }
         self.whole_crc(head)?;
+        self.io.marks.step(Step::Vectors as u8);
         self.pull(PullAt::Vectors);
         self.program(VECTOR_WORD, head)?;
         if self.io.flash.read(VECTOR_WORD) != Some(*head) {

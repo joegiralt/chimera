@@ -50,6 +50,11 @@ static VECTORS: Vectors = Vectors {
 #[used]
 static HEADER: [u8; 32] = BLOB_HEADER;
 
+/// RTC_BKP17R's breadcrumbs (`status`'s `bank1 step` in gate builds):
+/// the handoff writes 1-4, the flasher these, then the run's own steps.
+const STEP_ENTERED: u32 = 0x10;
+const STEP_PLANNED: u32 = 0x11;
+
 /// Set once `Writing` is marked: a fault then can't go back.
 static WRITING: AtomicBool = AtomicBool::new(false);
 
@@ -75,6 +80,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
             word = word.add(1);
         }
     }
+    regs::write(rtc::BKP17R, STEP_ENTERED);
     regs::caches_and_mpu_off();
     regs::cycle_counter_on();
     // SAFETY: the plan the handoff wrote at its fixed address, read as
@@ -84,6 +90,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
         backup_mark(Bank1Mark::Aborted(AbortWhy::Plan), 0);
         reset();
     };
+    regs::write(rtc::BKP17R, STEP_PLANNED);
     // SAFETY: the one write, before anything reads it.
     unsafe { BAR = plan.bar };
     let mut clock = Dwt;
@@ -175,6 +182,10 @@ impl Clock for Dwt {
 struct Backup;
 
 impl Marks for Backup {
+    fn step(&mut self, step: u8) {
+        regs::write(rtc::BKP17R, 0x20 | u32::from(step));
+    }
+
     fn set(&mut self, mark: Bank1Mark, crc: u32) {
         if mark == Bank1Mark::Writing {
             WRITING.store(true, Ordering::Relaxed);
@@ -187,8 +198,13 @@ impl Marks for Backup {
 /// at the init clock is ~20 µs, ~10k cycles.
 const SPI_POLLS: u32 = 200_000;
 
+/// Kicks the IWDG on every poll: a bus that never answers ends in a
+/// timeout (and an `Aborted` mark), never in a watchdog reset.
 fn wait_set(reg: Reg, bit: u32) -> bool {
-    (0..SPI_POLLS).any(|_| regs::read(reg) & bit != 0)
+    (0..SPI_POLLS).any(|_| {
+        Dwt.kick();
+        regs::read(reg) & bit != 0
+    })
 }
 
 /// SPI2 and the card's CS (PE12), polled, 8-bit frames, an endless

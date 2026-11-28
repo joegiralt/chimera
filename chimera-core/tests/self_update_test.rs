@@ -202,6 +202,9 @@ fn the_same_image_is_already_installed_unless_asked_again() {
     let mut again = arg(&bin);
     again.same = true;
     assert!(bank1_check(&mut store, &again, installed(), |_| same_crc).is_ok());
+    let mut dry = arg(&bin);
+    dry.ask = Bank1Ask::Dry;
+    assert!(bank1_check(&mut store, &dry, installed(), |_| same_crc).is_ok());
 }
 
 fn written(f: impl FnOnce(&mut chimera_core::console::Bank1Answer)) -> String {
@@ -250,6 +253,7 @@ fn status_names_the_capability_the_unit_and_the_last_run() {
         let state = SelfUpdateState {
             mark,
             crc: 0x1A2B_3C4D,
+            step: 0,
             uid: [0x0034_002B, 0x3138_510A, 0x3736_3337],
         };
         self_update_status(&state, &mut text).unwrap();
