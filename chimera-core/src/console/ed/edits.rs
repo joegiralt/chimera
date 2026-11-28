@@ -17,16 +17,18 @@ use super::route::{RouteCell, RouteDest, RouteTo};
 use super::schema::Hashes;
 use super::value::{engine_of, find};
 use super::{EdAddr, EdValue, OptIndex};
-use crate::addr::BlockRead;
-use crate::dsp::algo::algorithms::AlgoId;
-use crate::dsp::algo::kinds::OpKind;
 use crate::project::Line;
 use crate::project::PartId;
 use crate::ui::UiState;
 use crate::ui::ed_cue::{LoadMark, Pass, RouteAt};
 use crate::ui::page::ValFmt;
-use crate::ui::{ed_cue, held, kit_groups, view};
+use crate::ui::{ed_cue, view};
 use chimera_engine::params::EngineType;
+
+mod refusals;
+mod turn;
+
+use turn::{dimmed, turn};
 
 /// Sets waiting for the next UI pass. A lap of a browser's sliders is a
 /// handful; more than this is the host outrunning the pass.
@@ -192,78 +194,6 @@ const _: () = assert!(REFUSED <= COUNT as usize);
 const _: () = assert!(core::mem::size_of::<Refusals>() == 217);
 
 impl Refusals {
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_ed.edits.refusals_new")
-    )]
-    pub(super) const fn new() -> Refusals {
-        Refusals {
-            items: [MaybeUninit::uninit(); REFUSED],
-            len: 0,
-        }
-    }
-
-    /// The items listed.
-    #[inline(always)]
-    fn count(&self) -> usize {
-        usize::from(self.len & COUNT)
-    }
-
-    /// The refusals no line says.
-    #[inline(always)]
-    fn more(&self) -> u8 {
-        self.len >> 3
-    }
-
-    /// One more unsaid, `MORE_MAX` at most.
-    #[inline(always)]
-    fn add_more(&mut self) {
-        if self.more() < MORE_MAX {
-            self.len += 1 << 3;
-        }
-    }
-
-    /// `addr` on `part` refused for `why` (`route`: a full matrix's): an
-    /// address already listed takes the words; a full matrix after the
-    /// Part's first is counted; else listed, the oldest dropped (and
-    /// counted) when full. Built for speed: from minsize code the machine
-    /// outliner shares the address compare with bank 1's `Option<ParamAddr>`
-    /// compares, an outline in bank 1 (ADR 0175).
-    #[optimize(speed)]
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_ed.edits.refusals_push")
-    )]
-    fn push(&mut self, part: PartId, addr: EdAddr, why: Line, route: bool) {
-        let mut i = 0;
-        while i < self.count() {
-            // SAFETY: `push` writes every item below the count before
-            // raising it.
-            let r = unsafe { self.items[i].assume_init_mut() };
-            if r.part == part && r.addr == addr {
-                r.why = why;
-                return;
-            }
-            if route && r.part == part && r.why.as_str() == MATRIX_FULL.get() {
-                self.add_more();
-                return;
-            }
-            i += 1;
-        }
-        let mut at = self.count();
-        if at == REFUSED {
-            self.add_more();
-            let mut i = 1;
-            while i < REFUSED {
-                self.items[i - 1] = self.items[i];
-                i += 1;
-            }
-            at = REFUSED - 1;
-        }
-        self.items[at] = MaybeUninit::new(Refused { part, addr, why });
-        self.len = self.len & !COUNT | (at + 1) as u8;
-    }
-
     /// `refused <ADDR> "<why>"`, one line each of `part`'s: an address
     /// names no Part, so another's would read as this one's. Then, if any
     /// went unlisted, `refused more <n>`: the answer says the Part followed,
@@ -291,15 +221,6 @@ impl Refusals {
             w.write_char('\n')?;
         }
         Ok(())
-    }
-
-    /// Said, or no longer the followed Part's: none left.
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_ed.edits.refusals_clear")
-    )]
-    pub(super) fn clear(&mut self) {
-        self.len = 0;
     }
 }
 
@@ -539,98 +460,6 @@ impl EdState {
         // (ADR 0082). Nothing touched, nothing sent.
         ui.flush_orbit();
     }
-}
-
-/// `p` as a knob turn. A pad's is the selected pad's turn with its pad
-/// selected for it, and the box's selection put back: the box never sees
-/// it move, and the edit takes the knob's whole path (ADR 0280's CHOKE
-/// check with it). The refusal said on the box, if it was refused.
-#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.turn"))]
-fn turn(ui: &mut UiState, at: PartId, p: Pending) -> Option<Line> {
-    let (a, pad) = (p.addr.param(), p.addr.pad());
-    if let Taken::Orbit = p.taken {
-        // Dimmed now (BPM under a MIDI clock): inert, as on the box.
-        if !dimmed(ui, p.addr) {
-            ed_cue::orbit_set(ui, a, p.to.stored());
-        }
-        return None;
-    }
-    if let Some(why) = refusal(ui, at, p) {
-        // To the value it has: no change, the hold kept, nothing said.
-        if unchanged(ui, at, p) {
-            return None;
-        }
-        ed_cue::refused(ui, at, a, pad, why);
-        return Some(why);
-    }
-    let to = p.to.stored();
-    match pad {
-        None => {
-            ui.edit_to(at, a, to);
-        }
-        Some(n) => {
-            let was = ui.project().selected_pad(at);
-            ui.project_mut().select_pad(at, n);
-            ui.edit_to(at, a, to);
-            ui.project_mut().select_pad(at, was);
-        }
-    }
-    ed_cue::landed(ui, at, a, pad);
-    None
-}
-
-/// `a`'s cell is drawn dimmed and inert where a page shows it: BPM while a
-/// MIDI clock leads (`view::is_dimmed`).
-#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.dimmed"))]
-fn dimmed(ui: &UiState, a: EdAddr) -> bool {
-    let own = ui.cell_own();
-    match find(ui, &own, a) {
-        Some((def, i, ctx)) => view::is_dimmed(
-            &view::view(def, i, &ctx),
-            &ui.project().part(ui.active_part).sound,
-            &ctx,
-        ),
-        None => false,
-    }
-}
-
-/// `p` sets its Sound cell on Part `at` to the value stored there already.
-#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.unchanged"))]
-fn unchanged(ui: &UiState, at: PartId, p: Pending) -> bool {
-    let a = p.addr.param();
-    let params = &ui.project().part(at).sound.params;
-    params
-        .block(a.block)
-        .is_some_and(|b| b.get(a.param) == p.to.stored())
-}
-
-/// Why the box refuses `p` before its write, as its toast reads: TAPE's
-/// MODEL or DIRECTION onto what a streamed source can't play (the turn's
-/// and a CC's check), or an operator kind or algorithm past the formant
-/// budget (a CC's words), or a pad's CHOKE onto a 9th voice group
-/// (kit_groups' words, ADR 0280); `None`: the write goes ahead.
-#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.refusal"))]
-fn refusal(ui: &UiState, at: PartId, p: Pending) -> Option<Line> {
-    // Each cell refused here is a choice: a number never reaches one.
-    let To::Opt(i) = p.to else {
-        return None;
-    };
-    let a = p.addr.param();
-    let sound = &ui.project().part(at).sound;
-    if a == held::CHOKE
-        && let Some(n) = p.addr.pad()
-    {
-        return kit_groups::refuses(ui.project().kit(at), n, p.to.stored());
-    }
-    let src = ui.streams(at);
-    if let Some(t) = held::TapeTurn::of(a, p.to.stored()) {
-        return held::Pick::Tape(t).why(sound, src).map(held::reason);
-    }
-    let pick = match held::applies(a, false)? {
-        held::Cell::Wave(op) => held::Pick::Wave(op, OpKind::clamped(i.get())),
-        held::Cell::Alg(side) => held::Pick::Alg(side, AlgoId::clamped(i.get())),
-    };
-    pick.why(sound, src).map(|_| ed_cue::formant_full())
 }
 
 /// Why `ed set` can't take a value: each its own `ERR`.
@@ -1012,98 +841,4 @@ lit!(
 );
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    extern crate std;
-    use crate::addr::{BlockRef, Op, ParamAddr};
-    use crate::dsp::algo::params::AlgoOpParams;
-    use std::string::String;
-
-    fn wave(o: usize) -> EdAddr {
-        EdAddr::sound(ParamAddr::new(
-            BlockRef::AlgoOp(Op::ALL[o]),
-            AlgoOpParams::WAVE,
-        ))
-        .unwrap()
-    }
-
-    fn said(r: &Refusals, p: PartId) -> String {
-        let mut s = String::new();
-        r.write(p, &mut s).unwrap();
-        s
-    }
-
-    const P1: PartId = PartId::ALL[0];
-    const P2: PartId = PartId::ALL[1];
-
-    /// One line an address: a second refusal there takes its words, no slot.
-    #[test]
-    fn an_address_refused_twice_is_one_line() {
-        let mut r = Refusals::new();
-        r.push(P1, wave(0), Line::new("A"), false);
-        r.push(P1, wave(1), Line::new("B"), false);
-        r.push(P1, wave(0), Line::new("C"), false);
-        assert_eq!(
-            said(&r, P1),
-            "refused OP_A.WAVE \"C\"\nrefused OP_B.WAVE \"B\"\n"
-        );
-    }
-
-    /// A full matrix is one line a Part, its first destination; the drops
-    /// after it are `refused more <n>`, a repeat of the listed one not. Another
-    /// Part's full matrix is its own line.
-    #[test]
-    fn a_full_matrix_is_its_first_drop_and_a_count() {
-        let mut r = Refusals::new();
-        for o in 0..6 {
-            r.push(P1, wave(o), Line::new("MATRIX FULL"), true);
-        }
-        r.push(P1, wave(0), Line::new("MATRIX FULL"), true);
-        r.push(P2, wave(3), Line::new("MATRIX FULL"), true);
-        r.push(P1, wave(4), Line::new("SET"), false);
-        assert_eq!(
-            said(&r, P1),
-            "refused OP_A.WAVE \"MATRIX FULL\"\nrefused OP_E.WAVE \"SET\"\nrefused more 5\n"
-        );
-        assert!(said(&r, P2).starts_with("refused OP_D.WAVE \"MATRIX FULL\"\n"));
-    }
-
-    /// Past four, the oldest goes and is counted; a full matrix's bit goes
-    /// with its item. A clear takes the count too.
-    #[test]
-    fn a_dropped_refusal_is_counted() {
-        let mut r = Refusals::new();
-        r.push(P1, wave(5), Line::new("MATRIX FULL"), true);
-        for o in 0..4 {
-            r.push(P1, wave(o), Line::new("X"), false);
-        }
-        // The full matrix's item is gone: a new drop is listed again.
-        r.push(P1, wave(4), Line::new("MATRIX FULL"), true);
-        let s = said(&r, P1);
-        assert!(s.starts_with("refused OP_B.WAVE"), "{s}");
-        assert!(
-            s.ends_with("refused OP_E.WAVE \"MATRIX FULL\"\nrefused more 2\n"),
-            "{s}"
-        );
-        r.clear();
-        assert_eq!(said(&r, P1), "");
-        r.push(P1, wave(0), Line::new("X"), false);
-        assert_eq!(said(&r, P1), "refused OP_A.WAVE \"X\"\n");
-    }
-
-    /// The count stops at `MORE_MAX`, and the items keep theirs.
-    #[test]
-    fn the_unsaid_count_stops_at_its_most() {
-        let mut r = Refusals::new();
-        for _ in 0..40 {
-            for o in 0..6 {
-                r.push(P1, wave(o), Line::new("MATRIX FULL"), true);
-            }
-        }
-        assert_eq!(
-            said(&r, P1),
-            std::format!("refused OP_A.WAVE \"MATRIX FULL\"\nrefused more {MORE_MAX}\n")
-        );
-        assert_eq!(r.count(), 1);
-    }
-}
+mod tests;
