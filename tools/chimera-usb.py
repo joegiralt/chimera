@@ -1239,10 +1239,23 @@ def back_after_flash(t: Target, env, secs, serial: Optional[str] = None, clock=N
 STATUS_CMD = "python3 tools/chimera-usb.py status"
 
 
-def not_back(pkg: Package, e: NotBack, secs) -> str:
+DFU_RECOVERY = (
+    "  - Blank or dark: it is waiting in its USB loader. Unplug the USB cable, plug it back in,\n"
+    "    and run the same update command again.\n"
+)
+SELF_RECOVERY = (
+    "  - A red bar, or blank and dark: the write stopped. Switch the unit off, hold MENU (the button\n"
+    "    above the six left buttons) and switch it on: in the menu press button 1 (FLASH), pick\n"
+    "    CHIMERA.BIN with -/+ and confirm. It restarts into the new firmware.\n"
+)
+
+
+def not_back(pkg: Package, e: NotBack, secs, itself: bool = False) -> str:
     """What a tester does when the unit doesn't answer after the flash, by
     what its screen shows: never a power-off while it installs, never a
-    command that deletes anything."""
+    command that deletes anything. `itself`: the unit wrote its own
+    firmware, so a dark screen or a red bar is a stopped write, which the
+    bootloader's menu recovers from the card."""
     text = (
         "update: flashed, but the unit hadn't answered %g s later: %s.\n"
         "What to do depends on the unit's screen:\n"
@@ -1253,10 +1266,9 @@ def not_back(pkg: Package, e: NotBack, secs) -> str:
         "    If it shows anything else, run the same update command again.\n"
         "    If it doesn't answer, switch the unit off and on, only if the screen is NOT showing DON'T POWER OFF,\n"
         "    then run status again.\n"
-        "  - Blank or dark: it is waiting in its USB loader. Unplug the USB cable, plug it back in,\n"
-        "    and run the same update command again.\n"
+        "%s"
         "With more than one unit on USB, name this one's port: CHIMERA_USB=<port> %s"
-        % (secs, e.reason(), STATUS_CMD, pkg.version, pkg.seal, STATUS_CMD)
+        % (secs, e.reason(), STATUS_CMD, pkg.version, pkg.seal, SELF_RECOVERY if itself else DFU_RECOVERY, STATUS_CMD)
     )
     if e.cause is Cause.NO_ACCESS:
         text += "\nNo access to the port: " + ACCESS_HINT
@@ -1343,39 +1355,50 @@ def updated(t: Target, pkg: Package, got: Optional[Back] = None) -> int:
 def self_update(t: Target, env, pkg: Package, seen: bytes) -> Optional[int]:
     """The unit writes bank 1 itself: only where `status` says
     `selfupdate 1` (in `seen`, the status `stage` read) and
-    CHIMERA_NO_SELFUPDATE isn't set. The .bin onto the
-    card as /CHIMERA.BIN, `bank1 install`, then the unit back and checked.
-    None when this route doesn't apply or refused before anything was
-    written (the caller goes on by DFU); else the exit code."""
+    CHIMERA_NO_SELFUPDATE isn't set. The .bin onto the card as
+    /CHIMERA.BIN, `bank1 install`, then the unit back and checked.
+
+    None (the caller goes on by DFU) only while nothing can be writing
+    flash: a failed put, or an ERR to the install. Once the install line
+    has gone out, a lost or cut answer means the unit may be writing its
+    firmware: the wait for it follows, never DFU, whose re-plug would cut
+    the write."""
     if env.get("CHIMERA_NO_SELFUPDATE") or b"selfupdate 1" not in seen.splitlines():
         return None
+    crc = zlib.crc32(pkg.bin) & 0xFFFFFFFF
     conn = open_conn(t)
     try:
-        status, body = retry_busy(lambda: put(conn, pkg.bin, BANK1_REMOTE, show_progress))
+        try:
+            status, body = retry_busy(lambda: put(conn, pkg.bin, BANK1_REMOTE, show_progress))
+        except (NoAnswer, Vanished, PutRefused) as e:
+            print("\nupdate: no self-update (%s): by DFU instead" % (e or type(e).__name__), file=sys.stderr)
+            return None
         print(file=sys.stderr)
         if status is not Status.OK:
             print("update: %s: by DFU instead" % body.decode(errors="replace"), file=sys.stderr)
             return None
-        crc = zlib.crc32(pkg.bin) & 0xFFFFFFFF
         serial = unit_serial(t, env)
-        status, body = request(conn, "bank1 install %d %08x" % (len(pkg.bin), crc))
-    except (NoAnswer, Vanished, PutRefused) as e:
-        print("update: no self-update (%s): by DFU instead" % (e or type(e).__name__), file=sys.stderr)
-        return None
+        try:
+            send(conn, "bank1 install %d %08x" % (len(pkg.bin), crc))
+            status, body = answer(conn, BANK1_WAIT_S)
+        except (NoAnswer, Vanished):
+            # Sent (or maybe sent): as `dfu`'s lost OK, the unit decides.
+            status, body = Status.OK, b""
     finally:
         conn.close()
     said = body.decode(errors="replace").strip()
     if status is not Status.OK:
         print("update: %s: by DFU instead" % said, file=sys.stderr)
         return None
-    if said == "already installed":
+    if said == "OK already installed":
         return updated(t, pkg)
-    print(said, file=sys.stderr)
-    print("installing: the unit writes its firmware, then restarts (don't power it off)", file=sys.stderr)
+    if said:
+        print(said, file=sys.stderr)
+    print("installing: the unit may be updating itself, don't power it off; waiting for it", file=sys.stderr)
     try:
         back = back_after_flash(t, env, SELF_UPDATE_WAIT_S, serial)
     except NotBack as e:
-        return fail(not_back(pkg, e, SELF_UPDATE_WAIT_S))
+        return fail(not_back(pkg, e, SELF_UPDATE_WAIT_S, itself=True))
     return updated(back.target, pkg, back)
 
 

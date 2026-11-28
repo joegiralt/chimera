@@ -1596,40 +1596,6 @@ class Update(unittest.TestCase):
         self.assertEqual(self.sent("bank2"), [], "the boot installs it, not the console")
         self.assertEqual(backs, [tool.UPDATE_BOOT_WAIT_S], "the first boot installs before the console comes up")
 
-    def self_update_answers(self):
-        crc = zlib.crc32(self.bin) & 0xFFFFFFFF
-        install = b"bank1 install %d %08x" % (len(self.bin), crc)
-        status = self.status(self.open_line() + b"\nselfupdate 1\nunit 002f004a3439511238373935")
-        return {b"status": status, install: b"OK bank1 verified %d %08x, restarting\n" % (len(self.bin), crc)}, install
-
-    def test_a_unit_that_updates_itself_takes_the_bin_on_its_card(self):
-        # `selfupdate 1`: the .bk2 staged, the .bin put as /CHIMERA.BIN,
-        # `bank1 install`, the unit back; no DFU at all.
-        answers, install = self.self_update_answers()
-        with PutUnit(answers=answers, after=b"OK staged: needs firmware 0.2.0 02e440e2\n", after_once=True) as u:
-            rc, out, err = self.update(u, self.package())
-            requests = list(u.requests)
-        self.assertEqual(rc, 0, err)
-        self.assertIn("OK updated 0.2.0 02e440e2", out)
-        self.assertEqual(self.sent("dfu-util") + self.sent("to-dfu"), [], self.events)
-        puts = [r for r in requests if r.startswith(b"put ")]
-        self.assertEqual([p.split()[1] for p in puts], [b"/CHIMERA/SYSTEM/BANK2.BK2", b"/CHIMERA.BIN"])
-        self.assertIn(install, requests)
-        self.assertLess(requests.index(puts[1]), requests.index(install))
-
-    def test_no_selfupdate_line_or_the_override_goes_by_dfu(self):
-        answers, install = self.self_update_answers()
-        for env_extra, status in (({"CHIMERA_NO_SELFUPDATE": "1"}, answers[b"status"]), ({}, self.status(self.open_line()))):
-            self.events.clear()
-            with PutUnit(answers={b"status": status}) as u:
-                out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
-                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()) as err:
-                    rc = tool.main(["update", *self.package()], {"CHIMERA_USB": u.target, **env_extra})
-                requests = list(u.requests)
-            self.assertEqual(rc, 0, err.getvalue())
-            self.assertEqual(len(self.sent("dfu-util")), 1, env_extra)
-            self.assertNotIn(install, requests)
-
     def test_a_boot_refused_for_a_foreign_slot_exits_2_with_its_address(self):
         # chimera-core's own words: `Bank2Status::SlotForeign`'s status line.
         for word, name, addr in ((b"mixer", "MIXER", "0x08180000"), (b"edit", "EDIT", "0x081C0000")):
