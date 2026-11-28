@@ -63,7 +63,8 @@ The card is SPI2, and TAPE streaming already reads it raw through `Store::runs` 
 ## Consequences
 - An update from 0.4.1 on needs no DFU, no driver and no picker. 0.4.0 → 0.4.1 still goes by DFU, once, because 0.4.0 has no flasher.
 - **The vulnerable window** runs from sector 1's erase to the vector word: ~10 s typical, ~38 s worst, then the boot's `.bk2` install (0272's own window). A power cut inside it costs the bootloader-menu recovery, never the bootloader.
-- **Bank 2 grows by the blob (9,816 B) and the door's code**, against ~365 KB free on ORBIT. **Bank 1 grows by 1,128 B on ORBIT** (912,104 → 913,232, against the ~600 B estimated), of 5,400 B free before.
+- **Bank 2 grows by the blob (9,816 B) and the door's code**, against ~365 KB free on ORBIT. **Bank 1 grows by 1,128 B on ORBIT** (912,104 → 913,232, against the ~600 B estimated), of 5,400 B free before. The owner accepted this growth on 2026-11-26; `tools/bank1-budget.txt` carries the measured lines, citing this ADR.
+- **Backup-register writes are read back before any reset.** On the unit, a reset right after a write to RTC_BKPxR lost the write, so every mark and breadcrumb now waits until its read-back holds.
 - No running RAM is added. At update time the flasher uses ~14 KB of ITCM, whose resident state is dead by then.
 - With the door closed, a unit can't self-update. It still runs `bank2 install`, which is the step that recovers it.
 - **N's flasher constrains N+1:**

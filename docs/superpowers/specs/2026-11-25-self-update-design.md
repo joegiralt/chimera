@@ -366,3 +366,18 @@ Where the implementation differs from §§ 5–6, and why:
 - **Nothing in bank 2 is behind a `dyn` table of its own.** A trait object's table is anonymous rodata, which lands in bank 1 and may not point into bank 2 (ADR 0251). The checks therefore read the file through bank 1's `CardImage`, and the answer is a bank-1 type with its own `fmt::Write`. The flash CRC is a generic, not a `dyn FnMut`.
 - **The backup registers are RTC + 0x50 + 4n on the H7** (BKP0R at 0x5800_4050, as the PAC lays them out), not + 0x100. The first unit run wrote the marks to reserved space, so nothing reached `status`. The board now names them through the PAC; the flasher, which has no PAC, carries the base with that note. Gate builds print `bank1 step <hex> mark <hex>` from BKP17R, the handoff's and the flasher's breadcrumbs.
 - **Bank 1: +1,128 B on ORBIT** (912,104 → 913,232), measured against origin/0.4 at aee8797aa. The approved estimate was ~600 B; the rest is the `whole_session` and `answer` reshuffles LTO made around the new arms, which were cut where real.
+
+### Unit gates (2026-11-26, under `~/dev/.unit-lock`)
+
+| Gate | Result |
+|---|---|
+| Gate build by DFU | `selfupdate 1`, `unit 002f004a3439511238373935` |
+| Self-install, gate A → B with a changed `.bk2` (`chimera-usb.py update` chose the route itself) | B's seal open; 106 s end to end with both puts, the flasher and the boot's `.bk2` install; `bank1 last ok 6bedfdc5` |
+| `bank1 dry` ×3 | `bank1 last dry ok`, each 5.3 s from the command to the console back; bank 1 untouched |
+| `bank1 install --same` | answered in 2.2 s, console back 15 s later; `bank1 last ok` |
+| Self-update down to the 0.4.0 release | 91 s end to end; `build 0.4.0 de07edf9`, `bank2 open … seal=11fb160bf6afa16a` |
+| Power pulls G6, G7 | the owner's; steps in `~/dev/chimera-selfupdate-ledger/g6-g7-owner-steps.md` |
+
+Two bugs found on the unit, both fixed:
+- **The backup registers' base** was RTC + 0x100 (another family's layout), so no mark reached `status`. It is now RTC + 0x50, named through the PAC in the board.
+- **A reset right after a backup write lost the write.** Every mark and step is now read back until it holds.
