@@ -14,6 +14,7 @@ use crate::sweep::{self, Fail};
 use crate::volume::{Layout, first_partition, layout};
 use chimera_hal::card_bus::CardFault;
 use chimera_hal::store::{
+    BANK1_IMAGE,
     ByteSink, Dir, Doubt, FileName, FileRuns, Files, Mark, ReadSink, Runs, RunsError, Seal, Store,
     StoreError, Sweep, SweepSeen, SweepStats, Swept, VolumeId,
 };
@@ -688,7 +689,7 @@ impl<D: Medium> Store for FatStore<D> {
         file: FileName,
         body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
     ) -> Result<u32, StoreError> {
-        if file == mark::name() || file.dir() == Dir::Root {
+        if file == mark::name() || (file.dir() == Dir::Root && file != BANK1_IMAGE) {
             return Err(StoreError::ReadOnly);
         }
         if (self.streamed)(file) {
@@ -698,7 +699,7 @@ impl<D: Medium> Store for FatStore<D> {
     }
 
     fn delete(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
-        if file == mark::name() || file.dir() == Dir::Root {
+        if file == mark::name() || (file.dir() == Dir::Root && file != BANK1_IMAGE) {
             return Err(StoreError::ReadOnly);
         }
         if (self.streamed)(file) {

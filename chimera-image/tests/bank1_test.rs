@@ -93,6 +93,7 @@ fn plan(runs: &[Run]) -> Option<Plan> {
             y: 260,
             width: 200,
             height: 8,
+            track: 0x0841,
             fill: 0x07E0,
             alert: 0xF800,
         },

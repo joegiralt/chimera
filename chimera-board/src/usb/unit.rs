@@ -152,6 +152,15 @@ impl Unit for ChipUnit<'_> {
         self.bank2
     }
 
+    fn bank1(&self) -> Option<&chimera_core::console::Bank1Answer> {
+        self.bank1.as_ref()
+    }
+
+    #[cfg(feature = "bank2")]
+    fn self_update(&self, w: &mut dyn core::fmt::Write) -> core::fmt::Result {
+        crate::bank2::board_door(|d| (d.self_update.status)(w)).unwrap_or(Ok(()))
+    }
+
     #[cfg(all(feature = "card-put", not(feature = "bench")))]
     type Files = SdStore;
     #[cfg(not(all(feature = "card-put", not(feature = "bench"))))]

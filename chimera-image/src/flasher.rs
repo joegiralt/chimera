@@ -50,6 +50,9 @@ fn blob_crc(blob: &[u8]) -> u32 {
     crc.finish()
 }
 
+/// Inline: the machine outliner would share its repeated call from a bank-1
+/// outline, which may not reach into bank 2 (ADR 0251).
+#[inline(always)]
 fn u32_at(b: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
 }
@@ -118,14 +121,16 @@ pub enum PullAt {
     Vectors,
 }
 
-/// The progress bar's band on the panel, and its two colours as the
-/// panel takes them (the theme's palette already applied).
+/// The progress bar's band on the panel, and its colours as the panel
+/// takes them (the theme's palette already applied): the empty track the
+/// flasher paints first, the fill, and the failure's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct BarSpec {
     pub x: u16,
     pub y: u16,
     pub width: u16,
     pub height: u16,
+    pub track: u16,
     pub fill: u16,
     pub alert: u16,
 }
@@ -244,13 +249,14 @@ impl Plan {
             self.bar.y,
             self.bar.width,
             self.bar.height,
+            self.bar.track,
             self.bar.fill,
             self.bar.alert,
         ];
         for (i, h) in bar.into_iter().enumerate() {
             b[0x20 + 2 * i..0x22 + 2 * i].copy_from_slice(&h.to_le_bytes());
         }
-        b[0x2C] = match self.pull {
+        b[0x2E] = match self.pull {
             PullAt::None => 0,
             PullAt::Erased => 1,
             PullAt::Mid => 2,
@@ -290,7 +296,7 @@ impl Plan {
             2 => CardFail::Always,
             _ => return Err(PlanFail::Field),
         };
-        let pull = match b[0x2C] {
+        let pull = match b[0x2E] {
             0 => PullAt::None,
             1 => PullAt::Erased,
             2 => PullAt::Mid,
@@ -324,8 +330,9 @@ impl Plan {
                 y: half(1),
                 width: half(2),
                 height: half(3),
-                fill: half(4),
-                alert: half(5),
+                track: half(4),
+                fill: half(5),
+                alert: half(6),
             },
             runs,
             run_count: run_count as u8,

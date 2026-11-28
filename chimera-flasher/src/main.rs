@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The flasher's register shell (ADR 0344): linked alone at ITCM 0x0400,
-//! entered from the firmware's handoff with interrupts off, DMA stopped,
-//! caches and the MPU off. It reads the plan at 0xE000 and runs
+//! entered from the firmware's handoff with interrupts off and DMA
+//! stopped; it turns the caches and the MPU off itself. It reads the plan
+//! at 0xE000 and runs
 //! `chimera_flasher::run` on SPI2 (the card), FLASH bank 1, the IWDG, SPI1
 //! (the bar) and RTC_BKP15R/16R. Raw registers, RM0433's addresses: no HAL,
 //! nothing outside ITCM.
@@ -74,6 +75,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
             word = word.add(1);
         }
     }
+    regs::caches_and_mpu_off();
     regs::cycle_counter_on();
     // SAFETY: the plan the handoff wrote at its fixed address, read as
     // bytes; `decode` checks every one.
@@ -127,6 +129,7 @@ static mut BAR: BarSpec = BarSpec {
     y: 0,
     width: 0,
     height: 0,
+    track: 0,
     fill: 0,
     alert: 0,
 };
@@ -314,12 +317,13 @@ impl Flash for BankOne {
 /// it: CS PD10, DC PD8.
 struct Panel {
     spec: BarSpec,
-    drawn: u16,
+    /// Columns filled; `None` until the track is painted.
+    drawn: Option<u16>,
 }
 
 impl Panel {
     fn new(spec: BarSpec) -> Self {
-        Panel { spec, drawn: 0 }
+        Panel { spec, drawn: None }
     }
 
     fn put(bytes: &[u8]) {
@@ -383,11 +387,18 @@ impl Panel {
 impl Bar for Panel {
     fn progress(&mut self, per_mille: u16) {
         let spec = self.spec;
+        let drawn = match self.drawn {
+            Some(drawn) => drawn,
+            None => {
+                self.fill(spec.x, spec.x + spec.width, spec.track);
+                0
+            }
+        };
         let to = (u32::from(spec.width) * u32::from(per_mille.min(1000)) / 1000) as u16;
-        if to > self.drawn {
-            self.fill(spec.x + self.drawn, spec.x + to, spec.fill);
-            self.drawn = to;
+        if to > drawn {
+            self.fill(spec.x + drawn, spec.x + to, spec.fill);
         }
+        self.drawn = Some(to.max(drawn));
     }
 
     fn failed(&mut self) {

@@ -136,3 +136,20 @@ pub fn masked_read(addr: u32) -> [u8; 32] {
     modify(scb::CCR, |v| v & !scb::BFHFNMIGN);
     data
 }
+
+/// The D- and I-caches and the MPU off (CCR.DC and IC, MPU_CTRL), as the
+/// handoff left them on: the read-back must see flash itself, not lines of
+/// the old image. Dirty lines are dropped; nothing in them is wanted.
+pub fn caches_and_mpu_off() {
+    const CCR_DC: u32 = 1 << 16;
+    const CCR_IC: u32 = 1 << 17;
+    const ICIALLU: Reg = 0xE000_EF50;
+    const MPU_CTRL: Reg = 0xE000_ED94;
+    // SAFETY: barriers only, around the cache and MPU writes.
+    unsafe { asm!("dsb", "isb", options(nostack, preserves_flags)) };
+    modify(scb::CCR, |v| v & !(CCR_DC | CCR_IC));
+    write(ICIALLU, 0);
+    write(MPU_CTRL, 0);
+    // SAFETY: as above.
+    unsafe { asm!("dsb", "isb", options(nostack, preserves_flags)) };
+}

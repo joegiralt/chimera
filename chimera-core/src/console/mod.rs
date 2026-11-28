@@ -165,6 +165,7 @@ macro_rules! table {
             Sweep  (NoArg)   => "sweep",  "the lost-cluster sweep at the next boot: restarts into it",
             Flash  (NoArg)   => "flash",  "flash controller and bank 2, read only",
             Bank2  (Bank2Arg) => "bank2", "bank 2: its state; bank2 install: the staged file into it",
+            Bank1  (EdLine)  => "bank1",  "bank1 install <size> <crc32>: /CHIMERA.BIN into bank 1",
             Key    (KeyArg)  => "key",    "B1-B6 MENU MINUS PLUS MIX EDIT SEQ PUSH1-6, A+B [hold_ms]",
             Turn   (TurnArg) => "turn",   "<encoder 1-6> <delta -64..64>: detents at a hand's pace",
             Ed     (EdLine)  => "ed",     "editor protocol",
@@ -329,6 +330,14 @@ mod fault;
 pub use fault::*;
 mod flash;
 pub use flash::*;
+mod bank1;
+pub use bank1::*;
+mod selfupdate;
+pub use selfupdate::{
+    Bank1Arg, Bank1Ask, Bank1Refusal, Bank1Verb, Checked, NotRun, Pairing, SelfUpdateState, check as bank1_check,
+    answer as bank1_answer, write_ready as bank1_ready, write_refusal as bank1_refusal,
+    write_status as self_update_status,
+};
 mod bank2;
 pub use bank2::*;
 mod hands;

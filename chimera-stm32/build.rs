@@ -484,8 +484,16 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // A Part's first note's room (ADR 0343, `AdmitDoor::make_room`):
     // `instrument::room`; an S4 group (S0-S3 is full on ORBIT).
     let room = "    *(.text.*10instrument4room* .rodata.*10instrument4room*);\n";
+    // Bank 1's self-update (ADR 0344): `console::selfupdate`'s checks and
+    // answers, the board's `selfupdate` (its handoff, its status lines and
+    // the flasher's ITCM image as data); reached through `BoardDoor`. An S4
+    // group.
+    let self_update = "    *(.text.*12chimera_core7console10selfupdate* .rodata.*12chimera_core7console10selfupdate*
+      .text.*13chimera_board10selfupdate* .rodata.*13chimera_board10selfupdate*
+      .text.*13chimera_image7flasher* .rodata.*13chimera_image7flasher*
+      .text.*13chimera_image5bank1* .rodata.*13chimera_image5bank1*);\n";
     let s4 = format!(
-        "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}"
+        "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{self_update}"
     );
     fs::write(
         out_dir.join("bank2.x"),

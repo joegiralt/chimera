@@ -51,6 +51,9 @@ pub(crate) struct BoardDoor {
     /// Its counters as `stats` lines.
     #[cfg(not(feature = "sd-probe"))]
     pub(crate) panel_stats: chimera_core::console::PanelLines,
+    /// Bank 1's self-update (ADR 0344): `bank1`, its handoff, `status`.
+    #[cfg(feature = "usb-console")]
+    pub(crate) self_update: crate::selfupdate::SelfUpdateDoor,
 }
 
 // The board's slot is 0x80 bytes, up to the UI's table.
@@ -74,6 +77,8 @@ static BOARD_DOOR: BoardDoor = BoardDoor {
     panel: crate::Display::tend,
     #[cfg(not(feature = "sd-probe"))]
     panel_stats: crate::display::stats_lines,
+    #[cfg(feature = "usb-console")]
+    self_update: crate::selfupdate::SelfUpdateDoor::DOOR,
 };
 
 /// `BOARD_DOOR`'s slot.

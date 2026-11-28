@@ -12,8 +12,8 @@ use super::fmt::FmtBuf;
 use super::{draw, theme};
 
 /// Baselines: the warning's two lines, then `line`.
-const WARN_Y: [i32; 2] = [130, 180];
-const LINE_Y: i32 = 220;
+pub const WARN_Y: [i32; 2] = [130, 180];
+pub const LINE_Y: i32 = 220;
 /// The phase line's baseline, and the band it redraws.
 const PHASE_Y: i32 = 250;
 const PHASE_BAND: [u16; 2] = [236, 256];
@@ -79,7 +79,9 @@ pub fn refused<D: ChimeraDisplay>(d: &mut D, s: Slot) {
 }
 
 /// `INSTALLING <version>` within `MAX_W`: the build hash dropped first,
-/// then chars off the end.
+/// then chars off the end. Inline: bank 2's self-update handoff takes its
+/// own copy, and bank 1's boot install keeps its (ADR 0344).
+#[inline(always)]
 pub fn line(version: &str) -> FmtBuf {
     let of = |v: &str| {
         let mut l = FmtBuf::new();

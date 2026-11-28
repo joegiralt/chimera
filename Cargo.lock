@@ -346,6 +346,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chimera-flasher"
+version = "0.4.0"
+dependencies = [
+ "chimera-fat",
+ "chimera-hal",
+ "chimera-image",
+]
+
+[[package]]
 name = "chimera-hal"
 version = "0.4.0"
 dependencies = [

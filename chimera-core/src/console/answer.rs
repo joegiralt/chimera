@@ -188,6 +188,15 @@ pub trait Unit {
     fn bank2_install(&mut self) -> Option<super::Bank2Answer> {
         None
     }
+    /// `bank1`'s answer, made by the board's door before the answer starts.
+    /// `None`: bank 2 closed, or not in this build.
+    fn bank1(&self) -> Option<&super::Bank1Answer> {
+        None
+    }
+    /// The self-update's `status` lines (bank 2's): none here.
+    fn self_update(&self, _: &mut dyn Write) -> fmt::Result {
+        Ok(())
+    }
     /// The UI, and `ed`'s state: `set`'s queue (the shell drains it each UI
     /// pass) and `since`'s copy.
     /// `None`: not in this build.
@@ -264,6 +273,7 @@ pub fn answer(
             .and_then(|()| unit.boot().map_or(Ok(()), |b| writeln!(t, "{b}")))
             .and_then(|()| unit.sweep().map_or(Ok(()), |r| write_sweep(&r, &mut t)))
             .and_then(|()| unit.midi().map_or(Ok(()), |m| writeln!(t, "{m}")))
+            .and_then(|()| unit.self_update(&mut t))
             .and_then(|()| {
                 unit.usb_regs()
                     .map_or(Ok(()), |r| writeln!(t, "usb_regs {r}"))
@@ -335,6 +345,13 @@ pub fn answer(
             None => Err(Why::Absent(r.command())),
             Some(a) => return super::write_bank2(&a, t.0),
         },
+        // Bank 2's (`BoardDoor::self_update`): its whole answer.
+        Ok(Request::Bank1(_)) => {
+            return match unit.bank1() {
+                Some(a) => t.0.put(a.text.get(..usize::from(a.len)).unwrap_or(&[])),
+                None => t.0.put(b"ERR bank1: needs bank 2 open, update by DFU\n"),
+            };
+        }
         // Bank 2's (`EdDoor`): its parse and answer, `OK` or `ERR`.
         Ok(Request::Ed(line)) => {
             let (ui, q) = unit.ed();
