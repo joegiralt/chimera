@@ -577,7 +577,7 @@ fn a_hints_change_redraws_every_page() {
             &screen::scope_fixture(),
         );
     };
-    for &(name, _) in screen::CASES {
+    for &(name, _) in screen::cases() {
         let mut ui = Box::new(ui_for(name));
         let mut fb = screen::Fb::new();
         frame(&mut ui, &mut fb);

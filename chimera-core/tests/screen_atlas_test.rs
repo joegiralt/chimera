@@ -714,7 +714,7 @@ fn empty_midi_map_renders() {
 
 #[test]
 fn every_screen_renders() {
-    let covered: Vec<Key> = CASES.iter().map(|c| key(&ui_for(c.0))).collect();
+    let covered: Vec<Key> = cases().map(|c| key(&ui_for(c.0))).collect();
     let mut names: HashSet<String> = case_names().map(String::from).collect();
     let mut shown = 0;
     for shot in atlas() {
@@ -732,7 +732,7 @@ fn every_screen_renders() {
     assert!(shown > 0);
 
     for (name, go) in settings_shots() {
-        if CASES.iter().any(|c| c.0 == name) {
+        if cases().any(|c| c.0 == name) {
             continue;
         }
         assert!(names.insert(name.clone()), "{name} twice");
@@ -808,8 +808,7 @@ fn atlas_settings_never_shows_the_map() {
         .into_iter()
         .filter(|s| matches!(s.ctx, Ctx::Settings(_)))
         .map(|s| (s.name.clone(), s.ui()));
-    let goldens = CASES
-        .iter()
+    let goldens = cases()
         .filter(|c| c.0.starts_with("settings_"))
         .map(|c| (c.0.to_string(), ui_for(c.0)));
     let rest = settings_shots()
