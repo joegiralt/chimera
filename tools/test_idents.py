@@ -152,7 +152,7 @@ class Findings(unittest.TestCase):
             clippy_line("chimera-core/src/a.rs", 4, 5, "    let y = 4;"),
             clippy_line("chimera-core/src/a.rs", 5, closure.index("|v") + 2, closure),
             clippy_line("chimera-core/src/a.rs", 6, 9, "    let z = 3;", code="clippy::other"),
-            clippy_line("~/.cargo/registry/x.rs", 1, 9, "    let q = 1;"),
+            clippy_line("/usr/local/cargo/registry/x.rs", 1, 9, "    let q = 1;"),
             '{"reason":"build-finished","success":true}',
             "not json",
         ]
