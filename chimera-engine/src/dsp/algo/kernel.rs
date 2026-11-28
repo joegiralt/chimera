@@ -3,94 +3,35 @@
 
 //! The per-sample loop: six phase-modulation operators on an `EvalPlan`.
 
-use crate::dsp::algo::env::{EnvRun, OpEnv};
-use crate::dsp::algo::formant::{GrainPm, PeakRamp, Skirt, delay_phase, grain_delay, peak_track};
+use crate::dsp::algo::env::OpEnv;
+use crate::dsp::algo::formant::{GrainPm, Skirt};
 use crate::dsp::algo::kinds::OpKind;
-use crate::dsp::algo::math::clampf;
-use crate::dsp::algo::noise::{NOISE_CLAMP, noise_seed};
+use crate::dsp::algo::noise::noise_seed;
 use crate::dsp::algo::plan::{EvalPlan, MAX_EDGES, OPS, blend};
-use crate::dsp::algo::waves::{Table, WAVE_LEN, WaveId};
+use crate::dsp::algo::waves::Table;
 use crate::hw::BLOCK_SIZE;
 use crate::taps::{TapOp, TapRows};
 use core::mem::MaybeUninit;
+
+mod blocks;
+mod formant;
+mod noise;
+mod run;
+
+pub use blocks::{FormantBlock, KindBlock, NoiseBlock, OpBlock};
+use blocks::{is_table, silent, tables};
+#[cfg(any(test, feature = "test-support"))]
+use formant::formant_tick_ref;
+use formant::{FormantRamps, run_formant, run_moving};
+use noise::run_noise;
+pub use run::sine;
+use run::{from_fn, pick2, read, run_one, run_pair};
 
 /// Phase swing, in cycles, of a full-scale modulator at weight 1.
 pub const PM_CYCLES: f32 = 4.0;
 const PHASE_UNITS: f32 = 16_777_216.0;
 const PM_SCALE: f32 = PM_CYCLES * PHASE_UNITS;
 pub const SAMPLE_SCALE: f32 = 1.0 / 32_767.0;
-
-#[derive(Clone, Copy, Debug)]
-pub struct OpBlock {
-    /// 2^32 is one cycle: the pitch, or a noise band's centre.
-    pub inc: u32,
-    /// `SAMPLE_SCALE` included on a table.
-    pub gain_from: f32,
-    pub gain_to: f32,
-    /// `FEEDBACK_CYCLES` of the operator's setting; noise ignores it, and
-    /// a formant ramps its own (`FormantBlock::feedback`).
-    pub feedback: f32,
-    pub kind: KindBlock,
-}
-
-/// What the operator plays this block, by kind.
-#[derive(Clone, Copy, Debug)]
-pub enum KindBlock {
-    Table {
-        lo: &'static Table,
-        hi: &'static Table,
-        /// The weight of `hi`, ramped across the block like the gain.
-        xfade_from: f32,
-        xfade_to: f32,
-    },
-    Noise(NoiseBlock),
-    Formant(FormantBlock),
-}
-
-/// A formant operator's grain law this block (spec § 3). A grain that
-/// starts in the block latches it; the clock is the operator's `inc`.
-#[derive(Clone, Copy, Debug)]
-pub struct FormantBlock {
-    /// `1 / inc`.
-    pub inv_inc: f32,
-    /// FC per sample; FC < 24 kHz, so < 2^31.
-    pub inc_c: u32,
-    /// The window's length's reciprocal, 1/periods.
-    pub inv_d: f32,
-    /// Half the slack `2 − D` and the PM slope (`GrainPm`).
-    pub h: f32,
-    pub inv_h: f32,
-    /// `delay_scale(h, FC/f0)`: the PM-moved carrier offset's scale.
-    pub m: u32,
-    /// The carrier's start at its grain's rest delay, so its zero sits at
-    /// the window's centre: `cycles_to_phase(−FC/f0)` mid-slack (`h + D/2`
-    /// is one period), and `cycles_to_phase(−D·FC/(2·f0))` for the reset
-    /// grain (delay 0).
-    pub c0: [u32; 2],
-    /// `g_c / g_m`, ramped into the carrier weight.
-    pub c_ratio: (f32, f32),
-    /// The share of the links' PM taken, ramped: into both the grain delay
-    /// and the carrier, so the delay law holds at the reduced depth.
-    pub pm: (f32, f32),
-    /// FDBK's cycles `(from, to)`, ramped into the carrier only.
-    pub feedback: (f32, f32),
-    /// The modulator gain `g_m` across the block, under the peak bound as
-    /// the drive moves (`peak_ramp`).
-    pub gm: PeakRamp,
-    /// The latched SKIRT.
-    pub skirt: Skirt,
-}
-
-/// A noise band's settings, each `(from, to)`, ramped across the block
-/// (spec § 4): the poles' coefficient `c`, their input gain `k`, and the
-/// noise and tone weights `alpha` and `beta`.
-#[derive(Clone, Copy, Debug)]
-pub struct NoiseBlock {
-    pub c: (f32, f32),
-    pub k: (f32, f32),
-    pub alpha: (f32, f32),
-    pub beta: (f32, f32),
-}
 
 /// Each operator's own state beyond its phase.
 #[derive(Clone, Copy, Debug)]
@@ -946,32 +887,6 @@ fn tap_sample(y: f32) -> f32 {
     if y <= 1.0 { y } else { 1.0 }
 }
 
-fn silent(o: &OpBlock) -> bool {
-    o.gain_from == 0.0 && o.gain_to == 0.0
-}
-
-fn is_table(o: &OpBlock) -> bool {
-    matches!(o.kind, KindBlock::Table { .. })
-}
-
-/// A table operator's tables and crossfade; W1 for noise and formants,
-/// which read their own lanes.
-#[inline(always)]
-fn tables(o: &OpBlock) -> (&'static Table, &'static Table, f32, f32) {
-    match o.kind {
-        KindBlock::Table {
-            lo,
-            hi,
-            xfade_from,
-            xfade_to,
-        } => (lo, hi, xfade_from, xfade_to),
-        KindBlock::Noise(_) | KindBlock::Formant(_) => {
-            let w = WaveId::W1.table(0);
-            (w, w, 0.0, 0.0)
-        }
-    }
-}
-
 /// A noise operator's generator, poles and ramps (spec § 4). The input
 /// gain ramps as `g = c·k`, the first pole's real gain: ramping `k` alone
 /// would scale wide noise by a narrow band's `k` mid-ramp, a burst the
@@ -992,47 +907,6 @@ struct Noise {
     sine: &'static Table,
 }
 
-impl Noise {
-    fn new(rng: u32, (y1, y2): (f32, f32), b: &NoiseBlock) -> Self {
-        let d = |(from, to): (f32, f32)| (to - from) * STEP;
-        Noise {
-            rng,
-            y1,
-            y2,
-            c: b.c.0,
-            dc: d(b.c),
-            g: b.c.0 * b.k.0,
-            dg: d((b.c.0 * b.k.0, b.c.1 * b.k.1)),
-            alpha: b.alpha.0,
-            dalpha: d(b.alpha),
-            beta: b.beta.0,
-            dbeta: d(b.beta),
-            sine: WaveId::W1.table(0),
-        }
-    }
-
-    /// One sample of band noise and tone, ring-modulated by the centre's
-    /// sine at phase `p`: scaled before the poles, clamped after them.
-    #[inline(always)]
-    fn tone(&mut self, p: u32) -> f32 {
-        let mut r = self.rng;
-        r ^= r << 13;
-        r ^= r >> 17;
-        r ^= r << 5;
-        self.rng = r;
-        let x = self.g * (r as i32 as f32 * (1.0 / 2_147_483_648.0));
-        self.y1 += x - self.c * self.y1;
-        self.y2 += self.c * (self.y1 - self.y2);
-        let y = (self.alpha * clampf(self.y2, -NOISE_CLAMP, NOISE_CLAMP) + self.beta)
-            * sine_at(self.sine, p);
-        self.g += self.dg;
-        self.c += self.dc;
-        self.alpha += self.dalpha;
-        self.beta += self.dbeta;
-        y
-    }
-}
-
 #[derive(Clone, Copy)]
 struct NoiseState {
     phase: u32,
@@ -1044,38 +918,6 @@ struct NoiseState {
     prev: f32,
     hist: f32,
     n: Noise,
-}
-
-/// A noise operator's block, as `run_one` renders a table's: `pm`, its
-/// links' sum, into the centre's phase (`N` 1; 0 with no links, `pm`
-/// unread); no feedback.
-#[cfg_attr(feature = "span-count", inline(never))]
-fn run_noise<const N: usize>(
-    st: &mut NoiseState,
-    pm: &[f32; BLOCK_SIZE],
-    env: &mut OpEnv,
-    dst: &mut [f32; BLOCK_SIZE],
-    acc: &mut [f32; BLOCK_SIZE],
-) {
-    let (mut x, mut run) = (*st, env.run());
-    for s in 0..BLOCK_SIZE {
-        x.phase = x.phase.wrapping_add(x.inc);
-        // No links: `pm` is 0.0, so its phase is 0.
-        let p = if N == 0 {
-            x.phase
-        } else {
-            x.phase.wrapping_add((pm[s] as i32 as u32) << 8)
-        };
-        let y = x.n.tone(p) * run.step(env) * x.gain;
-        x.gain += x.dgain;
-        x.hist = x.prev;
-        x.prev = y;
-        dst[s] = y;
-        acc[s] += x.carrier * y;
-        x.carrier += x.dcarrier;
-    }
-    *st = x;
-    env.store(run);
 }
 
 /// A formant operator's lanes running one block: its latched state, the
@@ -1091,238 +933,6 @@ struct Grains<'a> {
     cuts: u32,
 }
 
-impl<'a> Grains<'a> {
-    fn new(st: FormantState, b: &'a FormantBlock) -> Self {
-        Grains {
-            st,
-            b,
-            pm_k: b.pm.0,
-            dpm_k: (b.pm.1 - b.pm.0) * STEP,
-            sine: WaveId::W1.table(0),
-            #[cfg(any(test, feature = "test-support"))]
-            cuts: 0,
-        }
-    }
-
-    /// The links' PM `pm` at this sample's share; the share steps on.
-    #[inline(always)]
-    fn links(&mut self, pm: f32) -> f32 {
-        let p = pm * self.pm_k;
-        self.pm_k += self.dpm_k;
-        p
-    }
-
-    /// Each lane's periods behind the newest's start: 0 or 1.
-    #[inline(always)]
-    fn older(&self) -> [f32; 2] {
-        if self.st.newest == 0 {
-            [0.0, 1.0]
-        } else {
-            [1.0, 0.0]
-        }
-    }
-
-    /// `tick` at the latched SKIRT, chosen per sample (`render_samples`,
-    /// the delayed plans' path): out of line, so one copy of the four
-    /// serves every lane.
-    #[inline(never)]
-    fn tick_at(&mut self, ph: u32, wrapped: bool, pm: f32, pm_phase: u32) -> f32 {
-        match self.b.skirt {
-            Skirt::S0 => self.tick::<0>(ph, wrapped, pm, pm_phase),
-            Skirt::S1 => self.tick::<1>(ph, wrapped, pm, pm_phase),
-            Skirt::S2 => self.tick::<2>(ph, wrapped, pm, pm_phase),
-            Skirt::S3 => self.tick::<3>(ph, wrapped, pm, pm_phase),
-        }
-    }
-
-    /// One sample of both lanes, the raw grain signal (spec § 3): `ph` is
-    /// the unmodulated clock after this sample's step, `wrapped` whether
-    /// the step carried, `pm` the links' PM (`PHASE_UNITS` a cycle), which
-    /// delays each grain within its slack, and `pm_phase` the links' PM
-    /// and the feedback, into the carrier.
-    #[inline(always)]
-    fn tick<const S: u8>(&mut self, ph: u32, wrapped: bool, pm: f32, pm_phase: u32) -> f32 {
-        let pm_cycles = pm * (1.0 / PHASE_UNITS);
-        if wrapped || self.st.fire_now {
-            self.fire(ph, pm_cycles);
-        }
-        let (t, older) = (clock(ph), self.older());
-        let (inc_c, sine) = (self.b.inc_c, self.sine);
-        let mut y = 0.0f32;
-        for (g, older) in self.st.lanes.iter_mut().zip(older) {
-            g.moving::<S>(older, t, pm_cycles, pm_phase, inc_c, sine, &mut y);
-        }
-        y
-    }
-
-    /// A grain starts on the lane that fired less recently, latching the
-    /// block's law. `_pm_cycles` is this sample's PM, for the cut count.
-    /// Out of line: once a period, and one copy serves every SKIRT (in
-    /// line under `span-count`, so `loop_count` counts the spans with it).
-    #[cfg_attr(not(feature = "span-count"), inline(never))]
-    #[cfg_attr(feature = "span-count", inline(always))]
-    fn fire(&mut self, ph: u32, _pm_cycles: f32) {
-        let st = &mut self.st;
-        let k = 1 - (st.newest as usize & 1);
-        #[cfg(any(test, feature = "test-support"))]
-        {
-            // Two periods since this lane's start.
-            let g = &st.lanes[k];
-            let o = grain_delay(g.pm.rest, g.pm.h, g.pm.moved(_pm_cycles));
-            let x = (clock(ph) - (o - 2.0)) * g.inv_d;
-            if g.live && crate::dsp::algo::formant::window(x, self.b.skirt) > 1e-6 {
-                self.cuts += 1;
-            }
-        }
-        let b = &self.b;
-        // Samples since the wrap, or since the reset's phase 0 (`idle`
-        // drops a fire it doesn't run): at most 1, so the carrier's
-        // zero sits at the window's centre on the reset grain too (e = 0
-        // would lag it a sample and lift a narrow grain's peak past 1).
-        let e = ph as f32 * b.inv_inc;
-        let reset = st.fire_now;
-        st.lanes[k] = Grain {
-            // e ≤ 1 and inc_c < 2^31: e·inc_c < 2^32, in u32's range.
-            c: b.c0[reset as usize].wrapping_add((e * b.inc_c as f32) as u32),
-            inv_d: b.inv_d,
-            pm: GrainPm {
-                rest: if reset { 0.0 } else { b.h },
-                h: b.h,
-                inv_h: b.inv_h,
-                beta: if reset { -1.0 } else { 0.0 },
-            },
-            m: b.m,
-            live: true,
-        };
-        st.newest = k as u8;
-        st.fire_now = false;
-    }
-}
-
-impl Grain {
-    /// One sample of this lane into `y`, its start `older` periods before
-    /// the newest's, `t` periods since the newest's. Delayed within its
-    /// slack, never advanced: no grain is cut at any PM depth.
-    #[allow(clippy::too_many_arguments)]
-    #[inline(always)]
-    fn moving<const S: u8>(
-        &mut self,
-        older: f32,
-        t: f32,
-        pm_cycles: f32,
-        pm_phase: u32,
-        inc_c: u32,
-        sine: &Table,
-        y: &mut f32,
-    ) {
-        if self.live {
-            let f = self.pm.moved(pm_cycles);
-            let x = (t - (grain_delay(self.pm.rest, self.pm.h, f) - older)) * self.inv_d;
-            if x >= 1.0 {
-                self.live = false;
-            } else if x > 0.0 {
-                let c = self
-                    .c
-                    .wrapping_add(pm_phase)
-                    .wrapping_sub(delay_phase(f, self.m));
-                *y += bell::<S>(x) * sine_at(sine, c);
-            }
-            self.c = self.c.wrapping_add(inc_c);
-        }
-    }
-}
-
-/// Periods since the newest lane's start at clock `ph`.
-#[inline(always)]
-fn clock(ph: u32) -> f32 {
-    ph as f32 * (1.0 / 4_294_967_296.0)
-}
-
-/// `window(x, S)` on (0, 1): `4x(1 − x)` squared `S + 1` times,
-/// straight-line per SKIRT.
-#[inline(always)]
-fn bell<const S: u8>(x: f32) -> f32 {
-    squares::<S>(4.0 * x * (1.0 - x))
-}
-
-/// `bell` held to 0 off (0, 1), where `4x(1 − x)` is not positive (and
-/// for NaN): `window` with no branch.
-#[inline(always)]
-fn bell0<const S: u8>(x: f32) -> f32 {
-    let u = 4.0 * x * (1.0 - x);
-    squares::<S>(if u > 0.0 { u } else { 0.0 })
-}
-
-#[inline(always)]
-fn squares<const S: u8>(mut u: f32) -> f32 {
-    u *= u;
-    if S >= 1 {
-        u *= u;
-    }
-    if S >= 2 {
-        u *= u;
-    }
-    if S >= 3 {
-        u *= u;
-    }
-    u
-}
-
-/// A formant operator's ramps beyond a table's: FDBK into the carrier,
-/// the carrier ratio, and the modulator gain tracking its peak bound.
-#[derive(Clone, Copy)]
-struct FormantRamps {
-    fb: f32,
-    dfb: f32,
-    c_ratio: f32,
-    dc_ratio: f32,
-    gm: f32,
-    bound: f32,
-    dbound: f32,
-    floor: f32,
-}
-
-impl FormantRamps {
-    fn new(b: &FormantBlock) -> Self {
-        let fb = |c: f32| c * 0.5 * PHASE_UNITS;
-        FormantRamps {
-            fb: fb(b.feedback.0),
-            dfb: (fb(b.feedback.1) - fb(b.feedback.0)) * STEP,
-            c_ratio: b.c_ratio.0,
-            dc_ratio: (b.c_ratio.1 - b.c_ratio.0) * STEP,
-            gm: b.gm.g,
-            bound: b.gm.u,
-            dbound: b.gm.du,
-            floor: b.gm.floor,
-        }
-    }
-
-    /// This sample's feedback weight; the ramp steps on.
-    #[inline(always)]
-    fn feedback(&mut self) -> f32 {
-        let f = self.fb;
-        self.fb += self.dfb;
-        f
-    }
-
-    /// This sample's modulator gain; it tracks the next sample's bound.
-    #[inline(always)]
-    fn gm(&mut self) -> f32 {
-        let g = self.gm;
-        self.bound += self.dbound;
-        self.gm = peak_track(g, self.bound, self.floor);
-        g
-    }
-
-    /// The carrier's weight this sample; the ratio steps on.
-    #[inline(always)]
-    fn weight(&mut self, carrier: f32) -> f32 {
-        let w = carrier * self.c_ratio;
-        self.c_ratio += self.dc_ratio;
-        w
-    }
-}
-
 /// What a formant operator's samples carry from one to the next: its
 /// gain, carrier weight, last two outputs and ramps, all scalars.
 #[derive(Clone, Copy)]
@@ -1336,29 +946,6 @@ struct Carry {
     r: FormantRamps,
 }
 
-impl Carry {
-    /// The carrier's PM this sample: the links' `pm` and the feedback.
-    #[inline(always)]
-    fn pm_phase(&mut self, pm: f32) -> u32 {
-        let pm_c = pm + self.r.feedback() * (self.prev + self.hist);
-        (pm_c as i32 as u32) << 8
-    }
-
-    /// One sample's output from the raw grain sum `raw`, as every path
-    /// ends it: envelope, gain and modulator gain, into `dst` and the
-    /// carrier sum.
-    #[inline(always)]
-    fn out(&mut self, raw: f32, run: &mut EnvRun, env: &mut OpEnv, dst: &mut f32, acc: &mut f32) {
-        let y = raw * run.step(env) * self.gain * self.r.gm();
-        self.gain += self.dgain;
-        self.hist = self.prev;
-        self.prev = y;
-        *dst = y;
-        *acc += self.r.weight(self.carrier) * y;
-        self.carrier += self.dcarrier;
-    }
-}
-
 /// A formant operator's block state: its clock, carry and lanes, worked
 /// in place (by `&mut`, never copied whole: it is 160 bytes).
 struct FormantLane<'a> {
@@ -1366,145 +953,6 @@ struct FormantLane<'a> {
     inc: u32,
     c: Carry,
     g: Grains<'a>,
-}
-
-/// The per-sample formant path (Tasks 10–11): the reference the spans
-/// match bit for bit.
-#[cfg(any(test, feature = "test-support"))]
-fn formant_tick_ref<const S: u8>(
-    st: &mut FormantLane,
-    pm: &[f32; BLOCK_SIZE],
-    env: &mut OpEnv,
-    dst: &mut [f32; BLOCK_SIZE],
-    acc: &mut [f32; BLOCK_SIZE],
-) {
-    let (x, mut run) = (st, env.run());
-    for s in 0..BLOCK_SIZE {
-        let (ph, wrapped) = x.phase.overflowing_add(x.inc);
-        x.phase = ph;
-        let pm = x.g.links(pm[s]);
-        let pm_phase = x.c.pm_phase(pm);
-        let raw = x.g.tick::<S>(ph, wrapped, pm, pm_phase);
-        x.c.out(raw, &mut run, env, &mut dst[s], &mut acc[s]);
-    }
-    env.store(run);
-}
-
-/// A formant operator's block with links, sample by sample (spec § 3): its
-/// lanes' delays move with the PM, so `Grains::tick_at` runs each sample,
-/// the SKIRT chosen there (one copy, shared with `render_samples`). Bit
-/// for bit `formant_tick_ref`.
-#[cfg_attr(feature = "span-count", inline(never))]
-fn run_moving(
-    st: &mut FormantLane,
-    pm: &[f32; BLOCK_SIZE],
-    env: &mut OpEnv,
-    dst: &mut [f32; BLOCK_SIZE],
-    acc: &mut [f32; BLOCK_SIZE],
-) {
-    let (x, mut run) = (st, env.run());
-    for ((&pm, d), a) in pm.iter().zip(dst).zip(acc) {
-        let (ph, wrapped) = x.phase.overflowing_add(x.inc);
-        x.phase = ph;
-        let p = x.g.links(pm);
-        let pm_phase = x.c.pm_phase(p);
-        let raw = x.g.tick_at(ph, wrapped, p, pm_phase);
-        x.c.out(raw, &mut run, env, d, a);
-    }
-    env.store(run);
-}
-
-/// A formant operator's block with no links, in spans between grain
-/// starts (spec § 3, Task 11b), bit for bit `formant_tick_ref`: each span
-/// starts at a wrap (its fire) or the block's start, and no wrap falls
-/// inside one, so the lanes are fixed through it.
-#[cfg_attr(feature = "span-count", inline(never))]
-fn run_formant<const S: u8>(
-    st: &mut FormantLane,
-    env: &mut OpEnv,
-    dst: &mut [f32; BLOCK_SIZE],
-    acc: &mut [f32; BLOCK_SIZE],
-) {
-    let (x, mut run) = (st, env.run());
-    let mut s = 0;
-    while s < BLOCK_SIZE {
-        let (ph, wrapped) = x.phase.overflowing_add(x.inc);
-        // Samples after `s` before the next wrap: none with no clock.
-        let room = (u32::MAX - ph).checked_div(x.inc).unwrap_or(u32::MAX);
-        let end = BLOCK_SIZE.min(s + 1 + room.min(BLOCK_SIZE as u32) as usize);
-        if wrapped || x.g.st.fire_now {
-            x.g.fire(ph, 0.0);
-        }
-        still_span::<S>(x, &mut run, env, dst, acc, s, end, ph);
-        // The clock at the span's last sample.
-        x.phase = ph.wrapping_add(((end - 1 - s) as u32).wrapping_mul(x.inc));
-        s = end;
-    }
-    env.store(run);
-}
-
-/// Samples `s..end` of a span with no links, `ph` the clock at `s`. With
-/// no PM each lane's delay is fixed for its grain, so its window position
-/// `x` only rises through the span, and `bell0` opens and closes it with
-/// no test. A closed lane runs at `x` 0: silent.
-#[allow(clippy::too_many_arguments)]
-#[inline(always)]
-fn still_span<const S: u8>(
-    x: &mut FormantLane,
-    run: &mut EnvRun,
-    env: &mut OpEnv,
-    dst: &mut [f32; BLOCK_SIZE],
-    acc: &mut [f32; BLOCK_SIZE],
-    s: usize,
-    end: usize,
-    ph: u32,
-) {
-    let (inc, inc_c, sine) = (x.inc, x.g.b.inc_c, x.g.sine);
-    // Per lane: its delay less its lag `q`, its `1/D` and its carrier,
-    // as `moving` reads them at no PM, bit for bit: `pm` is +0, so `g` is
-    // `delay_shape(β) − β`, +0 at β 0 and −1 (exact), the delay `rest +
-    // h·0` is `rest` and `delay_phase(+0, m)` is 0.
-    let older = x.g.older();
-    let at = |k: usize| {
-        let g = &x.g.st.lanes[k];
-        if g.live {
-            (g.pm.rest - older[k], g.inv_d, g.c)
-        } else {
-            (0.0, 0.0, 0)
-        }
-    };
-    let ((q0, i0, mut c0), (q1, i1, mut c1)) = (at(0), at(1));
-    let mut c = x.c;
-    // `s..end` lies in the block: `get` keeps a panic out of the loop.
-    let (Some(dst), Some(acc)) = (dst.get_mut(s..end), acc.get_mut(s..end)) else {
-        return;
-    };
-    let mut p = ph;
-    for (d, a) in dst.iter_mut().zip(acc) {
-        let pm_phase = c.pm_phase(0.0);
-        let t = clock(p);
-        let mut y = 0.0f32;
-        y += bell0::<S>((t - q0) * i0) * sine_at(sine, c0.wrapping_add(pm_phase));
-        y += bell0::<S>((t - q1) * i1) * sine_at(sine, c1.wrapping_add(pm_phase));
-        (c0, c1) = (c0.wrapping_add(inc_c), c1.wrapping_add(inc_c));
-        c.out(y, run, env, d, a);
-        p = p.wrapping_add(inc);
-    }
-    x.c = c;
-    // Each live lane stepped every sample; closed if its last `x` reached
-    // 1 (`x` rises, so it closed there or before, and is not read again).
-    let last = clock(ph.wrapping_add(((end - 1 - s) as u32).wrapping_mul(inc)));
-    let n = ((end - s) as u32).wrapping_mul(inc_c);
-    for (g, (q, i)) in x.g.st.lanes.iter_mut().zip([(q0, i0), (q1, i1)]) {
-        if g.live {
-            g.c = g.c.wrapping_add(n);
-            // Not `<`: a NaN read keeps the lane live, as the per-sample path does.
-            #[allow(clippy::neg_cmp_op_on_partial_ord)]
-            {
-                g.live = !((last - q) * i >= 1.0);
-            }
-        }
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -1531,132 +979,4 @@ struct Link<'a> {
     w: f32,
     dw: f32,
     src: &'a [f32; BLOCK_SIZE],
-}
-
-fn from_fn<'a, F: FnMut(usize) -> Link<'a>, const N: usize>(f: F) -> [Link<'a>; N] {
-    core::array::from_fn(f)
-}
-
-fn pick2(env: &mut [OpEnv; OPS], a: usize, b: usize) -> (&mut OpEnv, &mut OpEnv) {
-    let (lo, hi) = env.split_at_mut(a.max(b));
-    let (x, y) = (&mut lo[a.min(b)], &mut hi[0]);
-    if a < b { (x, y) } else { (y, x) }
-}
-
-/// One sample of one operator, exactly as `render_samples` does it. With
-/// `PM` false (no link, FEEDBACK 0) the PM is left out: `0 · x` is ±0 or
-/// NaN, and either casts to phase 0. The increment then steps by `dinc`
-/// (#164), 0 but under a fast pitch route.
-#[inline(always)]
-fn tick<const N: usize, const PM: bool>(
-    st: &mut OpState,
-    links: &mut [Link; N],
-    env: &mut EnvRun,
-    env_mem: &mut OpEnv,
-    s: usize,
-) -> f32 {
-    st.phase = st.phase.wrapping_add(st.inc);
-    st.inc = st.inc.wrapping_add_signed(st.dinc);
-    let p = if PM {
-        let mut pm = st.feedback * (st.prev + st.hist);
-        for l in links.iter_mut() {
-            pm += l.w * l.src[s];
-            l.w += l.dw;
-        }
-        st.phase.wrapping_add((pm as i32 as u32) << 8)
-    } else {
-        st.phase
-    };
-    let y = read(st.lo, st.hi, st.xfade, p) * env.step(env_mem) * st.gain;
-    st.gain += st.dgain;
-    st.xfade += st.dxfade;
-    st.hist = st.prev;
-    st.prev = y;
-    y
-}
-
-#[cfg_attr(not(feature = "span-count"), inline(always))]
-#[cfg_attr(feature = "span-count", inline(never))]
-fn run_one<const N: usize, const PM: bool>(
-    st: &mut OpState,
-    mut links: [Link; N],
-    env: &mut OpEnv,
-    dst: &mut Row,
-    acc: &mut [f32; BLOCK_SIZE],
-) {
-    let (mut x, mut run) = (*st, env.run());
-    for s in 0..BLOCK_SIZE {
-        let y = tick::<N, PM>(&mut x, &mut links, &mut run, env, s);
-        dst[s] = MaybeUninit::new(y);
-        acc[s] += x.carrier * y;
-        x.carrier += x.dcarrier;
-    }
-    *st = x;
-    env.store(run);
-}
-
-type PairLane<'a, 'b, const N: usize> =
-    (&'b mut OpState, [Link<'a>; N], &'b mut OpEnv, &'b mut Row);
-
-/// Two operators that don't read each other, interleaved so their chains
-/// overlap; `a` still sums into `acc` first.
-#[inline(always)]
-fn run_pair<const N: usize, const M: usize>(
-    a: PairLane<N>,
-    b: PairLane<M>,
-    acc: &mut [f32; BLOCK_SIZE],
-) {
-    let (sa, mut la, ea, da) = a;
-    let (sb, mut lb, eb, db) = b;
-    let (mut x, mut rx) = (*sa, ea.run());
-    let (mut y, mut ry) = (*sb, eb.run());
-    for s in 0..BLOCK_SIZE {
-        let ya = tick::<N, true>(&mut x, &mut la, &mut rx, ea, s);
-        let yb = tick::<M, true>(&mut y, &mut lb, &mut ry, eb, s);
-        da[s] = MaybeUninit::new(ya);
-        db[s] = MaybeUninit::new(yb);
-        acc[s] += x.carrier * ya;
-        acc[s] += y.carrier * yb;
-        x.carrier += x.dcarrier;
-        y.carrier += y.dcarrier;
-    }
-    *sa = x;
-    *sb = y;
-    ea.store(rx);
-    eb.store(ry);
-}
-
-const _: () = assert!(cfg!(target_endian = "little") && WAVE_LEN == 256);
-
-/// Samples `i` and `i + 1` in one 32-bit load.
-#[inline(always)]
-fn pair(t: &Table, i: usize) -> (f32, f32) {
-    let i = i & (WAVE_LEN - 1);
-    // SAFETY: `i + 1 <= WAVE_LEN`, so the four bytes read lie inside the
-    // `WAVE_LEN + 1` samples of `t`; the read is unaligned, which every
-    // target (Cortex-M7 included) allows.
-    let w = unsafe { t.as_ptr().add(i).cast::<u32>().read_unaligned() };
-    (w as u16 as i16 as f32, (w as i32 >> 16) as f32)
-}
-
-/// W1 at mip 0, interpolated, at unit scale: a noise band's centre.
-pub fn sine(p: u32) -> f32 {
-    sine_at(WaveId::W1.table(0), p)
-}
-
-#[inline(always)]
-fn sine_at(t: &Table, p: u32) -> f32 {
-    let f = (p & 0x00ff_ffff) as f32 * (1.0 / PHASE_UNITS);
-    let (a, b) = pair(t, (p >> 24) as usize);
-    (a + (b - a) * f) * SAMPLE_SCALE
-}
-
-#[inline(always)]
-fn read(lo: &Table, hi: &Table, xfade: f32, p: u32) -> f32 {
-    let i = (p >> 24) as usize;
-    let f = (p & 0x00ff_ffff) as f32 * (1.0 / PHASE_UNITS);
-    let (l0, l1) = pair(lo, i);
-    let (h0, h1) = pair(hi, i);
-    let a = l0 + (l1 - l0) * f;
-    a + (h0 + (h1 - h0) * f - a) * xfade
 }

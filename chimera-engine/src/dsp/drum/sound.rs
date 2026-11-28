@@ -7,15 +7,26 @@
 
 use chimera_midi::value::U7;
 
-use super::types::{Hz, KernelBill, Kit, PadId};
-use crate::block::{DiskCode, ParamId, ParamSpec, find_spec};
+use super::types::{Hz, KernelBill};
+use crate::block::DiskCode;
 use crate::dsp::Unit;
 use crate::dsp::filter::{FilterKind, FilterMode, K2040Voice};
-use crate::dsp::lfo::{LFO_SPECS, LfoParams, LfoShape};
+use crate::dsp::lfo::{LfoParams, LfoShape};
 use crate::dsp::lpg;
-use crate::dsp::modulator::{EnvSpeed, EnvType, HoldPos};
+use crate::dsp::modulator::EnvSpeed;
 use crate::hw::Cost;
-use crate::params::{EnvParams, FILTER_SPECS, FilterParams, ParamSnapshot};
+use crate::params::{EnvParams, ParamSnapshot};
+
+mod amp;
+mod bill;
+mod env;
+mod lfo;
+mod pad_filter;
+mod places;
+mod routes;
+
+pub use bill::kit_bill;
+use places::FOLLOWED;
 
 /// `v` as a U7, past 127 held to it.
 const fn u7(v: u8) -> U7 {
@@ -34,55 +45,11 @@ fn unit7(v: U7) -> Unit {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EnvPos(U7);
 
-impl EnvPos {
-    pub const ZERO: EnvPos = EnvPos(U7::ZERO);
-
-    pub const fn new(v: U7) -> EnvPos {
-        EnvPos(v)
-    }
-
-    pub const fn get(self) -> U7 {
-        self.0
-    }
-
-    pub fn unit(self) -> Unit {
-        unit7(self.0)
-    }
-}
-
 /// A decay: a time, or at 127 none (the level holds).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EnvDecay {
     Time(EnvPos),
     Infinite,
-}
-
-impl From<U7> for EnvDecay {
-    fn from(v: U7) -> EnvDecay {
-        if v == U7::MAX {
-            EnvDecay::Infinite
-        } else {
-            EnvDecay::Time(EnvPos(v))
-        }
-    }
-}
-
-impl EnvDecay {
-    /// `Time` at 127 is `Infinite`: one value, one code.
-    const fn norm(self) -> EnvDecay {
-        match self {
-            EnvDecay::Time(EnvPos(v)) if v.get() == 127 => EnvDecay::Infinite,
-            d => d,
-        }
-    }
-
-    /// The cell's position: `Infinite` 127.
-    pub const fn code(self) -> U7 {
-        match self {
-            EnvDecay::Time(p) => p.0,
-            EnvDecay::Infinite => U7::MAX,
-        }
-    }
 }
 
 /// A pad's AHD envelope: its AMP's and its mod envelope.
@@ -92,94 +59,6 @@ pub struct PadEnv {
     hold: EnvPos,
     decay: EnvDecay,
     speed: EnvSpeed,
-}
-
-impl PadEnv {
-    /// At 1 from the hit on, for good: a slice-1 pad's AMP.
-    pub const OPEN: PadEnv = PadEnv::new(
-        EnvPos::ZERO,
-        EnvPos::ZERO,
-        EnvDecay::Infinite,
-        EnvSpeed::Med,
-    );
-
-    pub const fn new(attack: EnvPos, hold: EnvPos, decay: EnvDecay, speed: EnvSpeed) -> PadEnv {
-        PadEnv {
-            attack,
-            hold,
-            decay: decay.norm(),
-            speed,
-        }
-    }
-
-    pub const fn attack(&self) -> EnvPos {
-        self.attack
-    }
-
-    pub const fn hold(&self) -> EnvPos {
-        self.hold
-    }
-
-    pub const fn decay(&self) -> EnvDecay {
-        self.decay
-    }
-
-    pub const fn speed(&self) -> EnvSpeed {
-        self.speed
-    }
-
-    pub fn set_attack(&mut self, p: EnvPos) {
-        self.attack = p;
-    }
-
-    pub fn set_hold(&mut self, p: EnvPos) {
-        self.hold = p;
-    }
-
-    pub fn set_decay(&mut self, d: EnvDecay) {
-        self.decay = d.norm();
-    }
-
-    pub fn set_speed(&mut self, s: EnvSpeed) {
-        self.speed = s;
-    }
-
-    /// No attack, no hold, no decay: a constant 1.
-    pub fn is_open(&self) -> bool {
-        *self == PadEnv::OPEN
-    }
-
-    /// As Envelope A runs it: AHD one-shot, sustain 0 and release the
-    /// decay. An infinite decay is a sustain at 1 (the level holds).
-    pub fn env_params(&self) -> EnvParams {
-        self.params_at(self.places())
-    }
-
-    /// A, H and D as 0..1 places (k / 127); an infinite decay 1.
-    fn places(&self) -> [f32; 3] {
-        let d = self.decay.code();
-        [self.attack.0, self.hold.0, d].map(|v| unit7(v).get())
-    }
-
-    /// `env_params` with A, H and D at the places `p`; an infinite decay
-    /// holds whatever its place.
-    fn params_at(&self, [attack, hold, d]: [f32; 3]) -> EnvParams {
-        let (decay, sustain) = match self.decay {
-            EnvDecay::Time(_) => (d, 0.0),
-            EnvDecay::Infinite => (1.0, 1.0),
-        };
-        EnvParams {
-            attack,
-            hold,
-            decay,
-            sustain,
-            release: decay,
-            env_type: EnvType::A,
-            speed: self.speed,
-            hold_pos: HoldPos::Ahdsr,
-            ..EnvParams::default()
-        }
-    }
 }
 
 /// A pad's FILTER: the FLT front's cells. MODE is always one of KIND's.
@@ -193,98 +72,6 @@ pub struct PadFilter {
     morph: Unit,
 }
 
-impl PadFilter {
-    /// The `FilterParams` ids a pad holds: KIND, MODE, VOICE, CUTOFF,
-    /// RESONANCE, MORPH.
-    pub const IDS: [ParamId; 6] = [
-        FilterParams::KIND,
-        FilterParams::MODE,
-        FilterParams::VOICE,
-        FilterParams::CUTOFF,
-        FilterParams::RESONANCE,
-        FilterParams::MORPH,
-    ];
-
-    /// The pad's cells of `f`.
-    pub fn of(f: &FilterParams) -> PadFilter {
-        PadFilter {
-            kind: f.kind(),
-            mode: f.mode(),
-            voice: f.voice,
-            cutoff: Hz::new(f.cutoff),
-            resonance: Unit::new(f.resonance),
-            morph: Unit::new(f.morph),
-        }
-    }
-
-    /// Lays the pad's cells over `f`; the rest of `f` stays.
-    pub fn apply(&self, f: &mut FilterParams) {
-        f.set_kind_raw(self.kind);
-        f.set_mode(self.mode);
-        f.voice = self.voice;
-        f.cutoff = self.cutoff.get();
-        f.resonance = self.resonance.get();
-        f.morph = self.morph.get();
-    }
-
-    pub const fn kind(&self) -> FilterKind {
-        self.kind
-    }
-
-    pub const fn mode(&self) -> FilterMode {
-        self.mode
-    }
-
-    pub const fn voice(&self) -> K2040Voice {
-        self.voice
-    }
-
-    pub const fn cutoff(&self) -> Hz {
-        self.cutoff
-    }
-
-    pub const fn resonance(&self) -> Unit {
-        self.resonance
-    }
-
-    pub const fn morph(&self) -> Unit {
-        self.morph
-    }
-
-    /// KIND, MODE kept if the kind has it (`FilterParams::set_kind`'s rule).
-    pub fn set_kind(&mut self, k: FilterKind) {
-        self.kind = k;
-        if !k.modes().contains(&self.mode) {
-            self.mode = k.default_mode();
-        }
-    }
-
-    /// Sets `m` if the kind has it; returns whether it did.
-    pub fn set_mode(&mut self, m: FilterMode) -> bool {
-        let ok = self.kind.modes().contains(&m);
-        if ok {
-            self.mode = m;
-        }
-        ok
-    }
-
-    pub fn set_voice(&mut self, v: K2040Voice) {
-        self.voice = v;
-    }
-
-    pub fn set_cutoff(&mut self, c: Hz) {
-        self.cutoff = c;
-    }
-
-    pub fn set_resonance(&mut self, r: Unit) {
-        self.resonance = r;
-    }
-
-    pub fn set_morph(&mut self, m: Unit) {
-        self.morph = m;
-    }
-}
-
 /// The pad AMP's MODE: ONE-SHOT ignores note-off; GATED releases its
 /// decay at note-off (ADR 0269). Codes fixed by hand.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -292,33 +79,6 @@ pub enum AmpMode {
     #[default]
     OneShot,
     Gated,
-}
-
-impl AmpMode {
-    pub const ALL: [AmpMode; 2] = [AmpMode::OneShot, AmpMode::Gated];
-
-    pub const fn code(self) -> u8 {
-        match self {
-            AmpMode::OneShot => 1,
-            AmpMode::Gated => 2,
-        }
-    }
-
-    /// The code's frozen ident (disk_codes_v1's `C` rows).
-    pub const fn disk_ident(self) -> &'static str {
-        match self {
-            AmpMode::OneShot => "ONE_SHOT",
-            AmpMode::Gated => "GATED",
-        }
-    }
-
-    pub const fn from_code(c: u8) -> Option<AmpMode> {
-        match c {
-            1 => Some(AmpMode::OneShot),
-            2 => Some(AmpMode::Gated),
-            _ => None,
-        }
-    }
 }
 
 /// A pad's AMP: its envelope and the Part AMP's VEL, LPG, DECAY, STRIKE.
@@ -330,57 +90,6 @@ pub struct PadAmp {
     mode: AmpMode,
 }
 
-impl PadAmp {
-    pub const fn new(env: PadEnv, vel: Unit, gate: lpg::Knobs, mode: AmpMode) -> PadAmp {
-        PadAmp {
-            env,
-            vel,
-            gate,
-            mode,
-        }
-    }
-
-    pub const fn env(&self) -> &PadEnv {
-        &self.env
-    }
-
-    pub fn env_mut(&mut self) -> &mut PadEnv {
-        &mut self.env
-    }
-
-    pub const fn vel(&self) -> Unit {
-        self.vel
-    }
-
-    /// The kernel's level at velocity `v` (ADR 0269): 1 − VEL·(1 − v),
-    /// as v + (1 − VEL)·(1 − v), exact at both ends: VEL 1 is v (slice
-    /// 1's), VEL 0 is 1 at any velocity.
-    pub fn level(&self, v: crate::Velocity) -> Unit {
-        let v = v.unit();
-        Unit::new(v + (1.0 - self.vel.get()) * (1.0 - v))
-    }
-
-    pub const fn gate(&self) -> lpg::Knobs {
-        self.gate
-    }
-
-    pub const fn mode(&self) -> AmpMode {
-        self.mode
-    }
-
-    pub fn set_vel(&mut self, v: Unit) {
-        self.vel = v;
-    }
-
-    pub fn set_gate(&mut self, g: lpg::Knobs) {
-        self.gate = g;
-    }
-
-    pub fn set_mode(&mut self, m: AmpMode) {
-        self.mode = m;
-    }
-}
-
 /// The pad LFO's MODE: free-running or restarted at each hit
 /// (`LfoParams::sync` 0 and 1). Codes fixed by hand.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -388,33 +97,6 @@ pub enum LfoMode {
     #[default]
     Free,
     Trig,
-}
-
-impl LfoMode {
-    pub const ALL: [LfoMode; 2] = [LfoMode::Free, LfoMode::Trig];
-
-    pub const fn code(self) -> u8 {
-        match self {
-            LfoMode::Free => 1,
-            LfoMode::Trig => 2,
-        }
-    }
-
-    /// The code's frozen ident (disk_codes_v1's `C` rows).
-    pub const fn disk_ident(self) -> &'static str {
-        match self {
-            LfoMode::Free => "FREE",
-            LfoMode::Trig => "TRIG",
-        }
-    }
-
-    pub const fn from_code(c: u8) -> Option<LfoMode> {
-        match c {
-            1 => Some(LfoMode::Free),
-            2 => Some(LfoMode::Trig),
-            _ => None,
-        }
-    }
 }
 
 /// A pad's LFO.
@@ -425,82 +107,6 @@ pub struct PadLfo {
     depth: U7,
     phase: U7,
     mode: LfoMode,
-}
-
-impl PadLfo {
-    /// SINE, free, full depth, SPEED 6 (~0.95 Hz on RATE's line).
-    pub const DEFAULT: PadLfo =
-        PadLfo::new(LfoShape::Sine, u7(6), U7::MAX, U7::ZERO, LfoMode::Free);
-
-    pub const fn new(wave: LfoShape, speed: U7, depth: U7, phase: U7, mode: LfoMode) -> PadLfo {
-        PadLfo {
-            wave,
-            speed,
-            depth,
-            phase,
-            mode,
-        }
-    }
-
-    pub const fn wave(&self) -> LfoShape {
-        self.wave
-    }
-
-    pub const fn speed(&self) -> U7 {
-        self.speed
-    }
-
-    pub const fn depth(&self) -> U7 {
-        self.depth
-    }
-
-    pub const fn phase(&self) -> U7 {
-        self.phase
-    }
-
-    pub const fn mode(&self) -> LfoMode {
-        self.mode
-    }
-
-    pub fn set_wave(&mut self, w: LfoShape) {
-        self.wave = w;
-    }
-
-    pub fn set_speed(&mut self, s: U7) {
-        self.speed = s;
-    }
-
-    pub fn set_depth(&mut self, d: U7) {
-        self.depth = d;
-    }
-
-    pub fn set_phase(&mut self, p: U7) {
-        self.phase = p;
-    }
-
-    pub fn set_mode(&mut self, m: LfoMode) {
-        self.mode = m;
-    }
-
-    /// As `Lfo` runs it: SPEED on LFO RATE's range.
-    pub fn lfo_params(&self) -> LfoParams {
-        self.params_at([self.speed, self.depth, self.phase].map(|v| unit7(v).get()))
-    }
-
-    /// `lfo_params` with SPEED, DEPTH and PHASE at the 0..1 places `p`.
-    fn params_at(&self, [speed, depth, phase]: [f32; 3]) -> LfoParams {
-        LfoParams {
-            rate: LFO_SPECS[LfoParams::RATE.0 as usize].denormalize(speed),
-            shape: self.wave.disk_code(),
-            sync: match self.mode {
-                LfoMode::Free => 0,
-                LfoMode::Trig => 1,
-            },
-            phase_offset: phase,
-            depth,
-            ..LfoParams::default()
-        }
-    }
 }
 
 /// What a route reads: the pad's mod envelope, LFO and velocity, or the
@@ -515,65 +121,6 @@ pub enum RouteSource {
     Lfo3,
 }
 
-impl RouteSource {
-    pub const ALL: [RouteSource; 6] = [
-        RouteSource::ModEnv,
-        RouteSource::Lfo,
-        RouteSource::Vel,
-        RouteSource::Lfo1,
-        RouteSource::Lfo2,
-        RouteSource::Lfo3,
-    ];
-
-    pub const fn code(self) -> u8 {
-        match self {
-            RouteSource::ModEnv => 1,
-            RouteSource::Lfo => 2,
-            RouteSource::Vel => 3,
-            RouteSource::Lfo1 => 4,
-            RouteSource::Lfo2 => 5,
-            RouteSource::Lfo3 => 6,
-        }
-    }
-
-    /// −1..1, the LFOs; else 0..1.
-    pub const fn is_bipolar(self) -> bool {
-        matches!(
-            self,
-            RouteSource::Lfo | RouteSource::Lfo1 | RouteSource::Lfo2 | RouteSource::Lfo3
-        )
-    }
-
-    /// Its place in `ALL` and in `RouteValues`.
-    pub const fn index(self) -> usize {
-        self.code() as usize - 1
-    }
-
-    /// The code's frozen ident (disk_codes_v1's `C` rows).
-    pub const fn disk_ident(self) -> &'static str {
-        match self {
-            RouteSource::ModEnv => "MOD_ENV",
-            RouteSource::Lfo => "LFO",
-            RouteSource::Vel => "VEL",
-            RouteSource::Lfo1 => "LFO1",
-            RouteSource::Lfo2 => "LFO2",
-            RouteSource::Lfo3 => "LFO3",
-        }
-    }
-
-    pub const fn from_code(c: u8) -> Option<RouteSource> {
-        match c {
-            1 => Some(RouteSource::ModEnv),
-            2 => Some(RouteSource::Lfo),
-            3 => Some(RouteSource::Vel),
-            4 => Some(RouteSource::Lfo1),
-            5 => Some(RouteSource::Lfo2),
-            6 => Some(RouteSource::Lfo3),
-            _ => None,
-        }
-    }
-}
-
 /// What a route moves. Codes fixed by hand, 0 never used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RouteDest {
@@ -584,73 +131,9 @@ pub enum RouteDest {
     LfoDepth,
 }
 
-impl RouteDest {
-    pub const ALL: [RouteDest; 5] = [
-        RouteDest::Cutoff,
-        RouteDest::Reso,
-        RouteDest::Volume,
-        RouteDest::LfoSpeed,
-        RouteDest::LfoDepth,
-    ];
-
-    pub const fn code(self) -> u8 {
-        match self {
-            RouteDest::Cutoff => 1,
-            RouteDest::Reso => 2,
-            RouteDest::Volume => 3,
-            RouteDest::LfoSpeed => 4,
-            RouteDest::LfoDepth => 5,
-        }
-    }
-
-    /// The code's frozen ident (disk_codes_v1's `C` rows).
-    pub const fn disk_ident(self) -> &'static str {
-        match self {
-            RouteDest::Cutoff => "CUTOFF",
-            RouteDest::Reso => "RESO",
-            RouteDest::Volume => "VOLUME",
-            RouteDest::LfoSpeed => "LFO_SPEED",
-            RouteDest::LfoDepth => "LFO_DEPTH",
-        }
-    }
-
-    pub const fn from_code(c: u8) -> Option<RouteDest> {
-        match c {
-            1 => Some(RouteDest::Cutoff),
-            2 => Some(RouteDest::Reso),
-            3 => Some(RouteDest::Volume),
-            4 => Some(RouteDest::LfoSpeed),
-            5 => Some(RouteDest::LfoDepth),
-            _ => None,
-        }
-    }
-
-    /// It moves the filter.
-    pub const fn is_filter(self) -> bool {
-        matches!(self, RouteDest::Cutoff | RouteDest::Reso)
-    }
-}
-
 /// A route's amount, −127..=127.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Amount(i8);
-
-impl Amount {
-    pub const ZERO: Amount = Amount(0);
-
-    pub const fn new(a: i8) -> Option<Amount> {
-        if a >= -127 { Some(Amount(a)) } else { None }
-    }
-
-    /// `a` held to −127..=127.
-    pub const fn clamped(a: i8) -> Amount {
-        Amount(if a < -127 { -127 } else { a })
-    }
-
-    pub const fn get(self) -> i8 {
-        self.0
-    }
-}
 
 /// One of a pad's four routes, 0..=3.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -658,27 +141,6 @@ pub struct RouteId(u8);
 
 /// Routes a pad.
 const ROUTES: usize = 4;
-
-impl RouteId {
-    pub const ALL: [RouteId; ROUTES] = [RouteId(0), RouteId(1), RouteId(2), RouteId(3)];
-
-    pub const fn new(i: u8) -> Option<RouteId> {
-        if (i as usize) < ROUTES {
-            Some(RouteId(i))
-        } else {
-            None
-        }
-    }
-
-    pub const fn index(self) -> usize {
-        self.0 as usize
-    }
-
-    /// 1..=4, as shown.
-    pub const fn number(self) -> u8 {
-        self.0 + 1
-    }
-}
 
 /// A route: `source` moves `dest` by `amount`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -688,152 +150,14 @@ pub struct PadRoute {
     amount: Amount,
 }
 
-impl PadRoute {
-    /// MOD ENV → CUTOFF at 0: moves nothing.
-    pub const OFF: PadRoute = PadRoute::new(RouteSource::ModEnv, RouteDest::Cutoff, Amount::ZERO);
-
-    pub const fn new(source: RouteSource, dest: RouteDest, amount: Amount) -> PadRoute {
-        PadRoute {
-            source,
-            dest,
-            amount,
-        }
-    }
-
-    pub const fn source(&self) -> RouteSource {
-        self.source
-    }
-
-    pub const fn dest(&self) -> RouteDest {
-        self.dest
-    }
-
-    pub const fn amount(&self) -> Amount {
-        self.amount
-    }
-
-    pub fn set_source(&mut self, s: RouteSource) {
-        self.source = s;
-    }
-
-    pub fn set_dest(&mut self, d: RouteDest) {
-        self.dest = d;
-    }
-
-    pub fn set_amount(&mut self, a: Amount) {
-        self.amount = a;
-    }
-}
-
 /// A pad's four routes, reached by `RouteId` only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PadRoutes([PadRoute; ROUTES]);
-
-impl PadRoutes {
-    pub const OFF: PadRoutes = PadRoutes([PadRoute::OFF; ROUTES]);
-
-    pub const fn new(r: [PadRoute; ROUTES]) -> PadRoutes {
-        PadRoutes(r)
-    }
-
-    pub const fn get(&self, i: RouteId) -> PadRoute {
-        self.0[i.index()]
-    }
-
-    pub fn set(&mut self, i: RouteId, r: PadRoute) {
-        self.0[i.index()] = r;
-    }
-
-    /// Inlined into each caller, bank 2's `ed` among them (ADR 0285).
-    #[inline(always)]
-    pub const fn route(&self, i: RouteId) -> &PadRoute {
-        &self.0[i.index()]
-    }
-
-    pub fn route_mut(&mut self, i: RouteId) -> &mut PadRoute {
-        &mut self.0[i.index()]
-    }
-
-    /// A route with an amount moves CUTOFF or RESO.
-    pub fn moves_filter(&self) -> bool {
-        self.0
-            .iter()
-            .any(|r| r.amount != Amount::ZERO && r.dest.is_filter())
-    }
-
-    /// A route with an amount moves `d`.
-    pub fn moves(&self, d: RouteDest) -> bool {
-        self.0
-            .iter()
-            .any(|r| r.amount != Amount::ZERO && r.dest == d)
-    }
-
-    /// No route has an amount: the pad moves nothing.
-    pub fn is_off(&self) -> bool {
-        self.0.iter().all(|r| r.amount == Amount::ZERO)
-    }
-
-    /// Each destination's sum, a × its source's value (a = amount / 127);
-    /// VOLUME the product of each route's gain from unity (ADR 0269): the
-    /// source as 0..1 (a bipolar LFO's (v + 1) / 2), a > 0 opening with it,
-    /// 1 − a·(1 − v), a < 0 ducking, 1 − |a|·v; never over 1.
-    pub fn offsets(&self, v: &RouteValues) -> RouteOffsets {
-        self.offsets_at(&self.amounts(), v)
-    }
-
-    /// Each route's a = amount / 127.
-    pub fn amounts(&self) -> [f32; ROUTES] {
-        self.0.map(|r| f32::from(r.amount.0) / 127.0)
-    }
-
-    /// A route with an amount in `a` moves a destination `dest` admits.
-    pub fn moves_at(&self, a: &[f32; ROUTES], dest: impl Fn(RouteDest) -> bool) -> bool {
-        self.0.iter().zip(a).any(|(r, a)| *a != 0.0 && dest(r.dest))
-    }
-
-    /// `offsets` with each route's a from `a`: a glided AMOUNT.
-    pub fn offsets_at(&self, a: &[f32; ROUTES], v: &RouteValues) -> RouteOffsets {
-        let mut o = [0.0f32; 5];
-        let mut gain = 1.0f32;
-        for (r, &a) in self.0.iter().zip(a).filter(|(_, a)| **a != 0.0) {
-            let x = v.0[r.source.index()];
-            if r.dest == RouteDest::Volume {
-                let u = Unit::new(if r.source.is_bipolar() {
-                    (x + 1.0) / 2.0
-                } else {
-                    x
-                })
-                .get();
-                gain *= if a > 0.0 {
-                    1.0 - a * (1.0 - u)
-                } else {
-                    1.0 + a * u
-                };
-            } else {
-                o[r.dest.code() as usize - 1] += a * x;
-            }
-        }
-        let [cutoff, reso, _, lfo_speed, lfo_depth] = o;
-        RouteOffsets {
-            cutoff,
-            reso,
-            volume: Unit::new(gain),
-            lfo_speed,
-            lfo_depth,
-        }
-    }
-}
 
 /// What the routes read this block, by `RouteSource::index`: the mod
 /// envelope 0..1, the LFOs −1..1, VEL 0..1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RouteValues([f32; 6]);
-
-impl RouteValues {
-    pub const fn new(v: [f32; 6]) -> RouteValues {
-        RouteValues(v)
-    }
-}
 
 /// The routes' sums by destination, in each one's offset units
 /// (`apply_offset`'s), and VOLUME's gain.
@@ -844,38 +168,6 @@ pub struct RouteOffsets {
     volume: Unit,
     lfo_speed: f32,
     lfo_depth: f32,
-}
-
-impl RouteOffsets {
-    /// No route: nothing moved, VOLUME at unity.
-    pub const NONE: RouteOffsets = RouteOffsets {
-        cutoff: 0.0,
-        reso: 0.0,
-        volume: Unit::ONE,
-        lfo_speed: 0.0,
-        lfo_depth: 0.0,
-    };
-
-    pub const fn cutoff(&self) -> f32 {
-        self.cutoff
-    }
-
-    pub const fn reso(&self) -> f32 {
-        self.reso
-    }
-
-    /// VOLUME's gain, 0..=1.
-    pub const fn volume(&self) -> Unit {
-        self.volume
-    }
-
-    pub const fn lfo_speed(&self) -> f32 {
-        self.lfo_speed
-    }
-
-    pub const fn lfo_depth(&self) -> f32 {
-        self.lfo_depth
-    }
 }
 
 /// A pad's AMP envelope running, OPEN, with no route.
@@ -890,50 +182,6 @@ pub const PAD_ROUTED_COST: Cost = Cost(55);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FilterShape(u8);
 
-impl FilterShape {
-    const ALL: [FilterShape; 6] = [
-        FilterShape(0),
-        FilterShape(1),
-        FilterShape(2),
-        FilterShape(3),
-        FilterShape(4),
-        FilterShape(5),
-    ];
-
-    pub const fn of(kind: FilterKind, voice: K2040Voice) -> FilterShape {
-        FilterShape(match (kind, voice) {
-            (FilterKind::Svf, _) => 0,
-            (FilterKind::Dirty, _) => 1,
-            (FilterKind::Ladder, _) => 2,
-            (FilterKind::Sem, _) => 3,
-            (FilterKind::K2040, K2040Voice::Rev2) => 4,
-            (FilterKind::K2040, K2040Voice::Exp) => 5,
-        })
-    }
-
-    pub const fn kind(self) -> FilterKind {
-        match self.0 {
-            0 => FilterKind::Svf,
-            1 => FilterKind::Dirty,
-            2 => FilterKind::Ladder,
-            3 => FilterKind::Sem,
-            _ => FilterKind::K2040,
-        }
-    }
-
-    pub const fn voice(self) -> K2040Voice {
-        if self.0 == 5 {
-            K2040Voice::Exp
-        } else {
-            K2040Voice::Rev2
-        }
-    }
-
-    const fn bit(self) -> u8 {
-        1 << self.0
-    }
-}
-
 /// What a pad's AMP envelope and routes add a hit (`PadSound::mods`):
 /// three bills, so `KitBill`'s field holds any of them. Ordered as their
 /// costs are, so the costlier is the `max`.
@@ -947,18 +195,6 @@ pub enum PadMods {
 }
 
 const _: () = assert!(Cost::ZERO.0 < PAD_AMP_COST.0 && PAD_AMP_COST.0 < PAD_ROUTED_COST.0);
-
-impl PadMods {
-    const ALL: [PadMods; 3] = [PadMods::None, PadMods::Amp, PadMods::Routed];
-
-    pub const fn cost(self) -> Cost {
-        match self {
-            PadMods::None => Cost::ZERO,
-            PadMods::Amp => PAD_AMP_COST,
-            PadMods::Routed => PAD_ROUTED_COST,
-        }
-    }
-}
 
 /// `KitBill::to_bits`' fields: mods 2 bits, the kernel's bill 5 from bit
 /// 4 (`KernelBill::index` + 1, 0 for none), the shapes 6 from bit 16 and
@@ -986,97 +222,6 @@ pub struct KitBill {
     gated: bool,
 }
 
-impl KitBill {
-    /// No pad: the Sound's filter alone, the costliest machine.
-    pub const NONE: KitBill = KitBill {
-        shapes: 0,
-        moving: 0,
-        mods: PadMods::None,
-        kernel: None,
-        gated: false,
-    };
-
-    /// The filter shapes the pads play, each with whether a pad route
-    /// moves it.
-    pub fn shapes(self) -> impl Iterator<Item = (FilterShape, bool)> {
-        FilterShape::ALL
-            .into_iter()
-            .filter(move |f| self.shapes & f.bit() != 0)
-            .map(move |f| (f, self.moving & f.bit() != 0))
-    }
-
-    /// The costliest pad's AMP and routes.
-    pub const fn mods(self) -> Cost {
-        self.mods.cost()
-    }
-
-    /// A pad's gate runs (`lpg::Knobs` above 0).
-    pub const fn gated(self) -> bool {
-        self.gated
-    }
-
-    /// The Part's kernel bill: the costliest its pads' machines can run
-    /// up, at any knobs, pitch and rate (a hit bills its own,
-    /// `PartBill::hit`); the costliest of all with no kit read.
-    pub const fn kernel(self) -> Cost {
-        match self.kernel {
-            Some(m) => m.cost(),
-            None => KernelBill::MAX_COST,
-        }
-    }
-
-    pub const fn to_bits(self) -> u32 {
-        let kernel = match self.kernel {
-            Some(k) => k.index() as u32 + 1,
-            None => 0,
-        };
-        self.mods as u32
-            | kernel << 4
-            | (self.shapes as u32) << 16
-            | (self.moving as u32) << 24
-            | (self.gated as u32) << 31
-    }
-
-    pub const fn from_bits(b: u32) -> KitBill {
-        let k = (b >> 4 & KERNEL_BITS) as usize;
-        let mods = (b & MODS_BITS) as usize;
-        KitBill {
-            mods: if mods < PadMods::ALL.len() {
-                PadMods::ALL[mods]
-            } else {
-                PadMods::Routed
-            },
-            kernel: if k >= 1 && k <= KernelBill::ALL.len() {
-                Some(KernelBill::ALL[k - 1])
-            } else {
-                None
-            },
-            shapes: (b >> 16) as u8 & 0x3f,
-            moving: (b >> 24) as u8 & 0x3f,
-            gated: b >> 31 != 0,
-        }
-    }
-}
-
-/// `kit`'s bill: every pad's filter shape, whether a pad's gate runs, the
-/// costliest pad's mods and the costliest bill its machines can run up.
-pub fn kit_bill(kit: &Kit) -> KitBill {
-    PadId::ALL.iter().fold(KitBill::NONE, |b, &p| {
-        // A NONE pad never runs: it bills nothing (ADR 0318).
-        let Some(machine) = kit.pad(p).machine().machine() else {
-            return b;
-        };
-        let mc = KernelBill::worst(machine);
-        KitBill {
-            kernel: match b.kernel {
-                Some(was) if was.cost() >= mc.cost() => Some(was),
-                _ => Some(mc),
-            },
-            ..b.with(Runs::of(kit.pad(p).sound()))
-        }
-    })
-}
-
 /// What a pad plays, or a ringing hit runs, as a kit's bill folds it:
 /// its filter's shape, whether a route moves it, its mods and whether its
 /// gate runs.
@@ -1086,33 +231,6 @@ pub struct Runs {
     pub moving: bool,
     pub mods: PadMods,
     pub gated: bool,
-}
-
-impl Runs {
-    /// A pad's, from its sound.
-    pub fn of(s: &PadSound) -> Runs {
-        Runs {
-            shape: FilterShape::of(s.filter.kind, s.filter.voice),
-            moving: s.routes.moves_filter(),
-            mods: s.mods(),
-            gated: s.amp.gate != lpg::Knobs::default(),
-        }
-    }
-}
-
-impl KitBill {
-    /// `self` with what `r` runs: a pad's, or a ringing hit's
-    /// (`DrumEngine::runs`, #977).
-    pub fn with(self, r: Runs) -> KitBill {
-        let f = r.shape.bit();
-        KitBill {
-            shapes: self.shapes | f,
-            moving: self.moving | if r.moving { f } else { 0 },
-            mods: self.mods.max(r.mods),
-            gated: self.gated || r.gated,
-            ..self
-        }
-    }
 }
 
 /// A Part's voice bill split at its DRUM kernel (`Voice::drum_cost`): a
@@ -1134,56 +252,8 @@ pub enum HitKernel {
     Ended,
 }
 
-impl PartBill {
-    pub const ZERO: PartBill = PartBill::flat(Cost::ZERO);
-
-    /// `rest` beside a kernel billed `kernel`.
-    pub const fn new(rest: Cost, kernel: Cost) -> PartBill {
-        PartBill { rest, kernel }
-    }
-
-    /// A bill with no kernel: not DRUM.
-    pub const fn flat(c: Cost) -> PartBill {
-        PartBill::new(c, Cost::ZERO)
-    }
-
-    /// `extra` on every voice of the Part (a knob's glide).
-    pub fn with(self, extra: Cost) -> PartBill {
-        PartBill::new(self.rest + extra, self.kernel)
-    }
-
-    /// The Part's voice: the rest at its kit's costliest machine.
-    pub fn whole(self) -> Cost {
-        self.rest + self.kernel
-    }
-
-    /// A hit's voice: the rest and its own kernel.
-    pub fn hit(self, k: HitKernel) -> Cost {
-        self.rest
-            + match k {
-                HitKernel::Sounding(m) => m.cost(),
-                HitKernel::Ended => Cost::ZERO,
-            }
-    }
-}
-
 /// The values a ringing hit follows (`Places`).
 const PLACES: usize = 20;
-
-/// CUTOFF's, RES's and MORPH's specs (`PadFilter::IDS`): what a hit's
-/// filter glides on.
-static FOLLOWED: [&ParamSpec; 3] = [
-    filter_spec(PadFilter::IDS[3]),
-    filter_spec(PadFilter::IDS[4]),
-    filter_spec(PadFilter::IDS[5]),
-];
-
-const fn filter_spec(id: ParamId) -> &'static ParamSpec {
-    match find_spec(&FILTER_SPECS, id) {
-        Some(s) => s,
-        None => panic!("a filter id"),
-    }
-}
 
 /// A pad sound's continuous values as 0..1 places (ADR 0269), what a
 /// ringing hit glides at the KNOB coefficient: CUTOFF, RES and MORPH on
@@ -1193,48 +263,6 @@ const fn filter_spec(id: ParamId) -> &'static ParamSpec {
 /// alike on either scale.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Places([f32; PLACES]);
-
-impl Places {
-    const AMP: usize = 3;
-    const AMP_ENV: usize = 7;
-    const ENV: usize = 10;
-    const LFO: usize = 13;
-    const ROUTES: usize = 16;
-
-    fn three(&self, at: usize) -> [f32; 3] {
-        [self.0[at], self.0[at + 1], self.0[at + 2]]
-    }
-
-    /// One block toward `to` at the KNOB coefficient `k`, as a Part's
-    /// knob glides; whether every place landed.
-    pub fn ease(&mut self, to: &Places, k: f32) -> bool {
-        let mut landed = true;
-        for (v, t) in self.0.iter_mut().zip(to.0) {
-            landed &= crate::dsp::knobs::glide_knob(v, t, k);
-        }
-        landed
-    }
-
-    /// The AMP envelope's A, H and D.
-    pub fn amp_env(&self) -> [f32; 3] {
-        self.three(Self::AMP_ENV)
-    }
-
-    /// The mod envelope's A, H and D.
-    pub fn env(&self) -> [f32; 3] {
-        self.three(Self::ENV)
-    }
-
-    /// LFO SPEED, DEPTH and PHASE.
-    pub fn lfo(&self) -> [f32; 3] {
-        self.three(Self::LFO)
-    }
-
-    /// Each route's a.
-    pub fn amounts(&self) -> [f32; ROUTES] {
-        core::array::from_fn(|i| self.0[Self::ROUTES + i])
-    }
-}
 
 /// A pad's sound's bytes (`PadSound::to_bytes`).
 pub const PAD_SOUND_BYTES: usize = 57;

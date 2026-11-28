@@ -8,31 +8,34 @@ use crate::taps::TapRows;
 use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
-use crate::addr::{BlockRef, ParamAddr};
-use crate::dsp::algo::algorithms::{ALGORITHMS, AlgoId, plan};
+use crate::MidiNote;
+use crate::dsp::algo::algorithms::{AlgoId, plan};
 use crate::dsp::algo::env::{EnvCoefs, EnvRates, OpEnv};
-use crate::dsp::algo::formant::{
-    Drive, FormantLaw, GrainPm, NYQUIST_HZ, PeakRamp, Skirt, cycles_to_phase, delay_scale,
-    formant_law, formant_law_pm, peak_bound, peak_ramp,
-};
+use crate::dsp::algo::formant::{Drive, FormantLaw, GrainPm, NYQUIST_HZ, Skirt, cycles_to_phase};
 use crate::dsp::algo::kernel::{
-    FormantBlock, Kernel, KernelBlock, KindBlock, NoiseBlock, OpBlock, PM_CYCLES, SAMPLE_SCALE,
+    FormantBlock, Kernel, KernelBlock, KindBlock, NoiseBlock, OpBlock, SAMPLE_SCALE,
 };
 use crate::dsp::algo::kinds::{Kinds, OpKind};
-use crate::dsp::algo::math::{exp2, log2};
+use crate::dsp::algo::math::exp2;
 use crate::dsp::algo::morph::{Morph, carrier_norm, incoming};
-use crate::dsp::algo::noise::{NOISE_GAIN, noise_coef, noise_edge, res_mix};
-use crate::dsp::algo::params::{AlgoOpParams, AlgoParams, bw_hz};
-use crate::dsp::algo::plan::{EvalPlan, MAX_EDGES, OPS, blend};
+use crate::dsp::algo::noise::NOISE_GAIN;
+use crate::dsp::algo::params::AlgoParams;
+use crate::dsp::algo::plan::{EvalPlan, OPS, blend};
 use crate::dsp::algo::tx::{
     DETUNE_CENTS, detune_at, feedback_cycles, level_gain, patch_gain, ratio_at,
 };
-use crate::dsp::algo::vowel::{Formant, VowelSlot, fc_hz, resolve_slots};
+use crate::dsp::algo::vowel::Formant;
 use crate::dsp::algo::waves::{WaveId, mip_position, mip_step};
 use crate::dsp::glide::Glide;
-use crate::hw::{BLOCK_SIZE, Cost, SAMPLE_RATE};
+use crate::hw::{BLOCK_SIZE, Cost};
 use crate::voice_alloc::VoiceIdx;
-use crate::{MidiNote, Velocity};
+
+mod cost;
+mod law;
+mod live;
+mod note;
+
+pub use cost::SpanReach;
 
 /// What an OP page's band draws of a voice (plan Ruling 8): each formant
 /// and noise operator's FC and BW_eff, Hz, as its last block took them.
@@ -48,51 +51,6 @@ pub struct FormantView {
 /// Each Part's view: the audio publishes them all, the UI reads the
 /// edited Part's.
 pub type FormantViews = [FormantView; crate::hw::MAX_PARTS];
-
-impl FormantView {
-    pub const NONE: FormantView = FormantView {
-        fc: [0.0; OPS],
-        bw_eff: [0.0; OPS],
-        sounding: false,
-    };
-
-    /// A voice's view, sounding.
-    pub fn live(v: [(f32, f32); OPS]) -> FormantView {
-        FormantView {
-            fc: v.map(|o| o.0),
-            bw_eff: v.map(|o| o.1),
-            sounding: true,
-        }
-    }
-
-    /// `p` with no voice (spec § 6): each operator's FC and BW_eff at C4,
-    /// VOWEL and its slot as stored; at C4 KEY moves nothing.
-    pub fn resting(p: &AlgoParams) -> FormantView {
-        const C4_HZ: f32 = 261.625_58;
-        let vslot = core::array::from_fn(|i| {
-            VowelSlot::from_code(p.ops[i].vslot).unwrap_or(VowelSlot::Off)
-        });
-        let slots = resolve_slots(&p.kinds(), vslot);
-        let vowel = f32::from(p.vowel);
-        let mut v = FormantView::NONE;
-        for (i, o) in p.ops.iter().enumerate() {
-            let fc = fc_hz(f32::from(o.frmt), vowel, slots[i], 0.0, 0.0);
-            let bw = bw_hz(f32::from(o.bw));
-            (v.fc[i], v.bw_eff[i]) = match p.kinds().get(i) {
-                OpKind::Formant => {
-                    let f0 = C4_HZ
-                        * ratio_at(o.coarse, f32::from(o.fine))
-                        * detune_at(f32::from(o.detune));
-                    let law = formant_law(f0, fc, bw, Skirt::from_code(o.skirt));
-                    (law.fc, law.bw_eff)
-                }
-                OpKind::Noise => (fc, bw),
-                OpKind::Table(_) => (0.0, 0.0),
-            };
-        }
-        v
-    }
-}
 
 /// LEVEL steps (3 dB) one VELOCITY step takes off at velocity 0.
 const VELOCITY_STEPS: f32 = 4.0;
@@ -123,77 +81,6 @@ pub struct AlgoLive {
     pub morph_routed: bool,
 }
 
-impl AlgoLive {
-    pub fn from_params(p: &AlgoParams) -> Self {
-        let op = |f: fn(&AlgoOpParams) -> f32| core::array::from_fn(|i| f(&p.ops[i]));
-        let level = op(|o| f32::from(o.level));
-        Self {
-            morph: f32::from(p.morph),
-            level,
-            patch: level,
-            fine: op(|o| f32::from(o.fine)),
-            detune: op(|o| f32::from(o.detune)),
-            feedback: op(|o| o.feedback.steps()),
-            velocity: op(|o| f32::from(o.velocity)),
-            frmt: op(|o| f32::from(o.frmt)),
-            bw: op(|o| f32::from(o.bw)),
-            vowel: f32::from(p.vowel),
-            routed: [false; OPS],
-            morph_routed: false,
-        }
-    }
-
-    /// The slot that plays `addr`, if it is one of these.
-    fn slot(&mut self, addr: ParamAddr) -> Option<&mut f32> {
-        Some(match (addr.block, addr.param) {
-            (BlockRef::Algo, AlgoParams::MORPH) => &mut self.morph,
-            (BlockRef::Algo, AlgoParams::VOWEL) => &mut self.vowel,
-            (BlockRef::AlgoOp(op), id) => {
-                let i = op.index();
-                match id {
-                    AlgoOpParams::LEVEL => &mut self.level[i],
-                    AlgoOpParams::FINE => &mut self.fine[i],
-                    AlgoOpParams::DETUNE => &mut self.detune[i],
-                    AlgoOpParams::FEEDBACK => &mut self.feedback[i],
-                    AlgoOpParams::VELOCITY => &mut self.velocity[i],
-                    AlgoOpParams::FRMT => &mut self.frmt[i],
-                    AlgoOpParams::BW => &mut self.bw[i],
-                    _ => return None,
-                }
-            }
-            _ => return None,
-        })
-    }
-
-    /// Plays `v` for `addr`, a knob on its way (`false` for any other
-    /// address, which the voice writes to its blocks).
-    pub fn set(&mut self, addr: ParamAddr, v: f32) -> bool {
-        if let (BlockRef::AlgoOp(op), AlgoOpParams::LEVEL) = (addr.block, addr.param) {
-            self.patch[op.index()] = v;
-        }
-        self.slot(addr).map(|s| *s = v).is_some()
-    }
-
-    /// What it plays for `addr`, if it is one of these.
-    pub fn get(&self, addr: ParamAddr) -> Option<f32> {
-        let mut c = *self;
-        c.slot(addr).map(|s| *s)
-    }
-
-    /// Takes a mod offset aimed at one of these: MORPH, VOWEL, a LEVEL,
-    /// FRMT or BW, the modulatable ones (`false` for any other destination,
-    /// which the voice applies to its blocks as before).
-    pub fn offset(&mut self, addr: ParamAddr, off: f32) -> bool {
-        let Some(slot) = self.slot(addr) else {
-            return false;
-        };
-        if let Some(s) = addr.spec() {
-            *slot = clampf(*slot + off * (s.max - s.min), s.min, s.max);
-        }
-        true
-    }
-}
-
 /// What an operator holds from its note-on (spec § 7): SKIRT only when it
 /// was idle, so a retrigger never changes an open grain's exponent
 /// (Ruling 7).
@@ -206,15 +93,6 @@ pub struct OpLatch {
     pub mix: (f32, f32),
 }
 
-impl OpLatch {
-    const INIT: OpLatch = OpLatch {
-        skirt: Skirt::S1,
-        slot: None,
-        key: 0.0,
-        mix: (1.0, 0.0),
-    };
-}
-
 /// A formant operator's drive at the end of the last block, where the
 /// next block's peak bound starts: FDBK's cycles, the links' depth, the
 /// lanes, the bound (`peak_bound`) and the modulator gain under it.
@@ -225,46 +103,6 @@ struct Peak {
     lanes: f32,
     bound: f32,
     gm: f32,
-}
-
-impl Peak {
-    const INIT: Peak = Peak {
-        feedback: 0.0,
-        depth: 0.0,
-        lanes: 1.0,
-        bound: 1.0,
-        gm: 1.0,
-    };
-
-    /// Settled at `law` under `drive`: its `g_m`.
-    fn at(law: &FormantLaw, drive: &Drive) -> Peak {
-        let bound = peak_bound(law.p_hat, law.lanes, drive.feedback + law.pm * drive.depth);
-        Peak {
-            feedback: drive.feedback,
-            depth: drive.depth,
-            lanes: law.lanes,
-            bound,
-            gm: 1.0 / bound.min(1.0),
-        }
-    }
-
-    /// The block's modulator-gain ramp from here to `law` under `drive`,
-    /// and where it ends. Across the block the feedback ramps, the PM share
-    /// ramps from `k` and the sources' LEVELs from the last depth, so the
-    /// carrier's displacement stays under the line to the bound at the
-    /// larger share, depth and lane count: settled, exactly `g_m`.
-    fn next(&self, k: f32, law: &FormantLaw, drive: &Drive) -> (PeakRamp, Peak) {
-        let phi = drive.feedback + k.max(law.pm) * self.depth.max(drive.depth);
-        let bound = peak_bound(law.p_hat, self.lanes.max(law.lanes), phi);
-        let end = Peak {
-            feedback: drive.feedback,
-            depth: drive.depth,
-            lanes: law.lanes,
-            bound,
-            gm: 1.0 / bound.min(1.0),
-        };
-        (peak_ramp(self.gm, self.bound, bound), end)
-    }
 }
 
 /// A formant operator's law, its drive and what its block takes from them
@@ -282,32 +120,6 @@ struct LawBlock {
     c0: [u32; 2],
     /// `g_c / g_m`.
     ratio: f32,
-}
-
-impl LawBlock {
-    /// At `c` cycles a sample (the operator's pitch) and rate `sr`.
-    #[cfg_attr(feature = "probe", inline(never))]
-    fn new(law: FormantLaw, drive: Drive, c: f32, sr: f32) -> LawBlock {
-        // c ≤ ½: under 2^31.
-        let inc = (c * 4_294_967_296.0) as u32;
-        let shift = law.fc / (c * sr);
-        let pm = GrainPm::new(law.slack, false);
-        LawBlock {
-            law,
-            drive,
-            inc,
-            inv_inc: 1.0 / inc.max(1) as f32,
-            inc_c: cycles_to_phase(law.fc / sr),
-            inv_d: 1.0 / law.d,
-            pm,
-            m: delay_scale(pm.h, shift),
-            c0: [
-                cycles_to_phase(-shift),
-                cycles_to_phase(-law.d * shift * 0.5),
-            ],
-            ratio: law.g_c / law.g_m,
-        }
-    }
 }
 
 /// Every input of the formant laws a block can move, as bits: each
@@ -328,15 +140,6 @@ struct NoiseLaw {
     band: (f32, f32),
     coef: (f32, f32),
     edge: f32,
-}
-
-impl NoiseLaw {
-    const STALE: NoiseLaw = NoiseLaw {
-        key: [u32::MAX; 4],
-        band: (0.0, 0.0),
-        coef: WHITE,
-        edge: 0.0,
-    };
 }
 
 /// `noise_coef` at an unbounded WIDTH: white noise at unit RMS.
@@ -494,107 +297,6 @@ impl AlgoEngine {
     const SPAN_INSTR: u32 = 276;
     const FIRE_INSTR: u32 = 47;
 
-    /// Spans (fires) at grain clock `hz` in the worst block.
-    pub fn spans(hz: f32) -> u32 {
-        let per = (hz.max(0.0) * BLOCK_SIZE as f32 / SAMPLE_RATE as f32).min(BLOCK_SIZE as f32);
-        let whole = per as u32;
-        whole + u32::from(per > whole as f32) + 1
-    }
-
-    /// What a voice whose pitch can reach `top_hz` (note, TRNSP, bend,
-    /// routes and a glide's start, before the operators' ratios) costs over
-    /// the static terms: `SpanReach::of(..).extra(top_hz)`.
-    pub fn high_note_extra(
-        p: &AlgoParams,
-        priced: &[bool; OPS],
-        fine_top: &[bool; OPS],
-        top_hz: f32,
-    ) -> Cost {
-        SpanReach::of(p, priced, fine_top).extra(top_hz)
-    }
-
-    /// A priced FRMT operator: its lanes (SKIRT 0's spans or moving loop
-    /// cost less), with links or without, and its laws moving.
-    pub const fn frmt_cost(skirt: u8, linked: bool) -> u32 {
-        match (skirt == 0, linked) {
-            (true, false) => Self::COST_FRMT_ONE.0 + Self::COST_FRMT_MOVE.0,
-            (false, false) => Self::COST_FRMT.0 + Self::COST_FRMT_MOVE.0,
-            (true, true) => Self::COST_FRMT_ONE_LINKED.0 + Self::COST_FRMT_MOVE_LINKED.0,
-            (false, true) => Self::COST_FRMT_LINKED.0 + Self::COST_FRMT_MOVE_LINKED.0,
-        }
-    }
-
-    /// A priced FRMT at SKIRT 1-3, its costlier lanes, bills at least the
-    /// gate's frozen charge over the table operator it replaces (ADR 0262,
-    /// 0343), linked or not.
-    const FRMT_COVERS_THE_GATE: () = {
-        use super::kinds::OpKind;
-        let op = Self::COST_OP.0;
-        assert!(Self::frmt_cost(1, false) >= op + OpKind::Formant.charge(false));
-        assert!(Self::frmt_cost(1, true) >= op + OpKind::Formant.charge(true));
-    };
-
-    /// A priced NOIS operator, with a link in or without.
-    pub const fn nois_cost(linked: bool) -> u32 {
-        if linked {
-            Self::COST_NOIS_LINKED.0
-        } else {
-            Self::COST_NOIS.0
-        }
-    }
-
-    /// A voice's cycles/sample from its patch's shape (spec addendum). An
-    /// operator is priced when its LEVEL is above 0 or has a mod route
-    /// (`level_routed`): the kernel skips only operators silent all block.
-    /// Links are those into priced operators in the union of ALG A and B,
-    /// at any MORPH, as the plan runs them all. One block can cost more than
-    /// this: a LEVEL ramping down to 0 still runs, and an ALG edit renders
-    /// the old plan through its duck block. The 30% reserve absorbs it.
-    pub const fn cost(p: &AlgoParams, level_routed: &[bool; OPS]) -> Cost {
-        let (a, b) = p.algs();
-        let (a, b) = (&ALGORITHMS[a.get() as usize], &ALGORITHMS[b.get() as usize]);
-        // A formant or noise band with a link in runs its linked path
-        // (`Linked`, as the budget bills it).
-        let linked = p.linked();
-        let (mut active, mut feedback, mut ops, mut i) = (0u8, 0, 0, 0);
-        while i < OPS {
-            if p.ops[i].level > 0 || level_routed[i] {
-                active |= 1 << i;
-                let kind = p.kinds().get(i);
-                ops += match kind {
-                    OpKind::Table(_) => Self::COST_OP.0,
-                    OpKind::Formant => Self::frmt_cost(p.ops[i].skirt, linked.has(i)),
-                    OpKind::Noise => Self::nois_cost(linked.has(i)),
-                };
-                if !p.ops[i].feedback.is_off() && !matches!(kind, OpKind::Noise) {
-                    feedback += 1;
-                }
-            }
-            i += 1;
-        }
-        let (mut links, mut i) = (0, 0);
-        while i < OPS {
-            links += ((a.mods[i] | b.mods[i]) & active).count_ones();
-            i += 1;
-        }
-        if links > MAX_EDGES as u32 {
-            links = MAX_EDGES as u32;
-        }
-        Cost(Self::COST_BASE.0 + ops + links * Self::COST_LINK.0 + feedback * Self::COST_FEEDBACK.0)
-    }
-
-    /// What a fast pitch route (`engines::pitch_ramps`) adds to a voice's
-    /// bill (#164): `COST_RAMP` for every table operator, an upper bound
-    /// (the block takes a start increment for each one sounding). The
-    /// Instrument bills it once a publish (`part_sound::ramps_in`).
-    #[inline(always)]
-    pub fn ramp_cost(p: &AlgoParams) -> Cost {
-        let tables = (0..OPS)
-            .filter(|&i| matches!(p.kinds().get(i), OpKind::Table(_)))
-            .count();
-        Cost(tables as u32 * Self::COST_RAMP.0)
-    }
-
     /// Whether this voice's table operators ramp (`ramps`): its Part's
     /// `engines::pitch_ramps`, set by the Instrument before each block.
     pub fn set_pitch_ramps(&mut self, on: bool) {
@@ -655,124 +357,6 @@ impl AlgoEngine {
             addr_of_mut!((*p).laws).write([None; OPS]);
             addr_of_mut!((*p).noise).write([NoiseLaw::STALE; OPS]);
             slot.assume_init_mut()
-        }
-    }
-
-    /// A silent voice starts clean from the patch; a sounding one keeps its
-    /// plan, gains and mips, and `render` moves them without a step. An
-    /// idle operator is silent, so it takes its wave, gain and mip at once.
-    pub fn note_on(
-        &mut self,
-        note: MidiNote,
-        velocity: Velocity,
-        p: &AlgoParams,
-        sample_rate: u32,
-    ) {
-        let live = AlgoLive::from_params(p);
-        let sr = sample_rate as f32;
-        // A new note is at its pitch; the one sounding, struck again, glides on.
-        if !(self.active && note == self.note) {
-            self.slide.toward(1.0);
-            self.slide.snap();
-        }
-        self.note = note;
-        self.velocity = velocity.unit();
-        self.ramp_from = None;
-        let m = Morph::from_param(live.morph);
-        let level = level_gains(&live);
-        if !self.active {
-            self.adopt_alg(p);
-            self.swap = Swap::Idle;
-            self.env = [OpEnv::IDLE; OPS];
-            self.morph = m.get();
-            self.norm = carrier_norm(&self.plan, m, &patch_gains(&live));
-        }
-        let cycles = self.cycles(p, sr);
-        let vslot = core::array::from_fn(|i| {
-            VowelSlot::from_code(p.ops[i].vslot).unwrap_or(VowelSlot::Off)
-        });
-        let slots = resolve_slots(&p.kinds(), vslot);
-        // Slots, KEY, SKIRT, kinds and plan may all have moved: every law
-        // is taken afresh.
-        (self.law_key, self.noise) = (None, [NoiseLaw::STALE; OPS]);
-        let mut idle = [false; OPS];
-        for i in 0..OPS {
-            self.rates[i] = p.ops[i].rates();
-            let o = &p.ops[i];
-            let l = &mut self.latch[i];
-            (l.slot, l.key, l.mix) = (slots[i], f32::from(o.key), res_mix(o.res));
-            if self.env[i].is_idle() {
-                idle[i] = true;
-                l.skirt = Skirt::from_code(o.skirt);
-                self.kernel.reset(i, p.kinds().get(i));
-                self.kinds[i] = p.kinds().get(i);
-                if let OpKind::Table(_) = self.kinds[i] {
-                    self.mip[i] = self.mip_target(p, &live, cycles, sr, m, &level, i)
-                }
-            }
-            self.env[i].note_on(EnvCoefs::new(self.rates[i], note, sr));
-        }
-        // Every kind set first: a formant's PM depth reads its sources'.
-        self.formant_blocks(p, &live, cycles, sr);
-        let idle = (0..OPS).fold(0u8, |m, i| m | u8::from(idle[i]) << i);
-        self.seed_ramps(&live, sr, idle);
-        for i in (0..OPS).filter(|&i| idle & (1 << i) != 0) {
-            self.gain[i] = self.target_gain(&live, i, sr);
-        }
-        self.active = true;
-        self.held = true;
-    }
-
-    /// `note_on` on a sounding voice (#254): its operators glide from the
-    /// pitch they sound to the new note's, a one-pole of `tau` seconds in
-    /// log pitch, the classic portamento; the envelopes strike as a CUT.
-    /// On an idle voice, or the note it sounds, a plain `note_on`.
-    pub fn glide_on(
-        &mut self,
-        note: MidiNote,
-        velocity: Velocity,
-        p: &AlgoParams,
-        sample_rate: u32,
-        tau: f32,
-    ) {
-        let sr = sample_rate as f32;
-        let from = (self.active && note != self.note).then(|| self.cycles(p, sr));
-        self.note_on(note, velocity, p, sample_rate);
-        if let Some(from) = from {
-            self.slide = Glide::new(from / self.cycles(p, sr), tau);
-            self.slide.toward(1.0);
-        }
-    }
-
-    /// A sounding note moved to `note` with no strike (a re-snap, spec
-    /// § 5.2): its operators glide there from the pitch they sound, as a
-    /// glide steal's do, and the envelopes run on. Idle, or on `note`,
-    /// nothing moves.
-    pub fn glide_to(&mut self, note: MidiNote, tau: f32) {
-        if !self.active || note == self.note {
-            return;
-        }
-        let from = exp2((self.note.get() as f32 - note.get() as f32) / 12.0) * self.slide.value();
-        self.note = note;
-        self.slide = Glide::new(from, tau);
-        self.slide.toward(1.0);
-    }
-
-    /// The glide steal's ratio now, 1 at rest.
-    pub fn slide(&self) -> f32 {
-        self.slide.value()
-    }
-
-    /// The voice's pitch offset in semitones, for the next `note_on` or
-    /// `render`: every operator's frequency, stepped per block as the note is.
-    pub fn set_pitch(&mut self, semitones: f32) {
-        self.pitch = semitones;
-    }
-
-    pub fn note_off(&mut self) {
-        self.held = false;
-        for e in &mut self.env {
-            e.note_off();
         }
     }
 
@@ -1098,190 +682,6 @@ impl AlgoEngine {
         }
     }
 
-    /// Noise operator `i`'s band law: taken afresh when FRMT, BW or VOWEL
-    /// as played, or its slot, moved.
-    fn noise_law(&mut self, live: &AlgoLive, i: usize, sr: f32) -> NoiseLaw {
-        let slot = self.latch[i].slot.map_or(0, |s| s as u32 + 1);
-        let key = [
-            live.frmt[i].to_bits(),
-            live.bw[i].to_bits(),
-            live.vowel.to_bits(),
-            slot,
-        ];
-        if self.noise[i].key != key {
-            self.noise[i] = self.take_noise_law(live, i, sr, key);
-        }
-        self.noise[i]
-    }
-
-    /// Noise operator `i`'s band law taken afresh: the moving path.
-    #[cfg_attr(feature = "probe", inline(never))]
-    fn take_noise_law(&self, live: &AlgoLive, i: usize, sr: f32, key: [u32; 4]) -> NoiseLaw {
-        let band = self.noise_band(live, i);
-        NoiseLaw {
-            key,
-            band,
-            coef: noise_coef(band.1, sr),
-            edge: noise_edge(band.0, band.1),
-        }
-    }
-
-    /// Every formant operator's law block this block, in `laws`: taken
-    /// afresh only when an input moved since the last (Task 11b); held,
-    /// the last. None for any other kind.
-    fn formant_blocks(&mut self, p: &AlgoParams, live: &AlgoLive, cycles: f32, sr: f32) {
-        if !self.kinds.contains(&OpKind::Formant) {
-            (self.laws, self.law_key) = ([None; OPS], None);
-            return;
-        }
-        let key = self.law_key(p, live, sr);
-        // Word by word, no call: the held path's test.
-        let held = self
-            .law_key
-            .as_ref()
-            .is_some_and(|k| k.iter().zip(&key).fold(0, |d, (a, b)| d | (a ^ b)) == 0);
-        if !held {
-            self.take_laws(p, live, cycles, sr);
-            self.law_key = Some(key);
-        }
-    }
-
-    /// The formant laws taken afresh: the moving path.
-    #[cfg_attr(feature = "probe", inline(never))]
-    fn take_laws(&mut self, p: &AlgoParams, live: &AlgoLive, cycles: f32, sr: f32) {
-        // Each law in place, in the plan's order, so a source faded at its
-        // edge carries its fade into its destinations' PM depth; a source
-        // the order hasn't reached counts at full. (A returned array of
-        // laws cost a 624 B copy a block.)
-        let mut fade = [1.0f32; OPS];
-        self.laws.fill(None);
-        for k in 0..OPS {
-            let i = self.plan.order[k] as usize % OPS;
-            if self.kinds[i] == OpKind::Formant {
-                let (law, drive) = self.formant(p, live, cycles, sr, i, &fade);
-                fade[i] = law.edge;
-                self.laws[i] = Some(LawBlock::new(law, drive, op_cycles(cycles, p, live, i), sr));
-            }
-        }
-    }
-
-    /// `LawKey` now.
-    fn law_key(&self, p: &AlgoParams, live: &AlgoLive, sr: f32) -> LawKey {
-        let mut k = [0u32; LAW_KEY];
-        let ops = [
-            &live.frmt,
-            &live.bw,
-            &live.level,
-            &live.fine,
-            &live.detune,
-            &live.feedback,
-        ];
-        for (row, a) in k.as_chunks_mut::<OPS>().0.iter_mut().zip(ops) {
-            for (w, v) in row.iter_mut().zip(a) {
-                *w = v.to_bits();
-            }
-        }
-        let c = |i: usize| p.ops[i].coarse;
-        k[6 * OPS..].copy_from_slice(&[
-            live.vowel.to_bits(),
-            live.morph.to_bits(),
-            self.pitch.to_bits(),
-            self.slide.value().to_bits(),
-            sr.to_bits(),
-            u32::from_le_bytes([self.note.get(), p.transpose as u8, c(0), c(1)]),
-            u32::from_le_bytes([c(2), c(3), c(4), c(5)]),
-            0,
-        ]);
-        k
-    }
-
-    /// A formant operator's law and drive this block (spec § 3): its pitch is the
-    /// grain clock's, FC from FRMT, VOWEL and KEY on its latched slot, KEY
-    /// and SKIRT. A kind swapped in under a held note keeps the slot and
-    /// SKIRT latched at the note-on until the next one.
-    fn formant(
-        &self,
-        p: &AlgoParams,
-        live: &AlgoLive,
-        cycles: f32,
-        sr: f32,
-        i: usize,
-        fade: &[f32; OPS],
-    ) -> (FormantLaw, Drive) {
-        let l = &self.latch[i];
-        let fc = self.formant_fc(p, live, i);
-        let f0 = op_cycles(cycles, p, live, i) * sr;
-        let drive = self.drive(p, live, cycles, sr, i, fade);
-        (
-            formant_law_pm(f0, fc, bw_hz(live.bw[i]), l.skirt, drive),
-            drive,
-        )
-    }
-
-    /// A formant operator's FC before its law: FRMT, VOWEL and KEY on its
-    /// latched slot.
-    fn formant_fc(&self, p: &AlgoParams, live: &AlgoLive, i: usize) -> f32 {
-        let l = &self.latch[i];
-        fc_hz(live.frmt[i], live.vowel, l.slot, l.key, self.key_pitch(p))
-    }
-
-    /// What drives operator `i`'s carrier at full envelope: its FDBK, and
-    /// its links' PM as depth (Σ `PM_CYCLES`·weight·LEVEL·fade, cycles) and
-    /// as a plain carrier's deviation (the same, times 2π·f_m: a table's
-    /// pitch, a formant's FC). `fade` is a formant source's edge. Noise
-    /// counts in the depth, not the deviation: its sidebands are noise, and
-    /// folding them is no alias.
-    fn drive(
-        &self,
-        p: &AlgoParams,
-        live: &AlgoLive,
-        cycles: f32,
-        sr: f32,
-        i: usize,
-        fade: &[f32; OPS],
-    ) -> Drive {
-        let m = Morph::from_param(live.morph).get();
-        let plan = &self.plan;
-        let (mut dev, mut depth) = (0.0f32, 0.0f32);
-        for e in plan.edges.iter().take(plan.edge_count()) {
-            if e.dst as usize != i {
-                continue;
-            }
-            let src = e.src as usize % OPS;
-            let d = blend(e.a, e.b, m) * level_gain(live.level[src]) * fade[src];
-            depth += d;
-            dev += d * match self.kinds[src] {
-                OpKind::Table(_) => op_cycles(cycles, p, live, src) * sr,
-                OpKind::Formant => self.formant_fc(p, live, src),
-                OpKind::Noise => 0.0,
-            };
-        }
-        Drive {
-            dev: dev * core::f32::consts::TAU * PM_CYCLES,
-            depth: depth * PM_CYCLES,
-            feedback: feedback_cycles(live.feedback[i]),
-        }
-    }
-
-    /// The pitch KEY follows, semitones: the note, TRNSP, the voice's
-    /// offset and a glide's slide (spec § 3).
-    fn key_pitch(&self, p: &AlgoParams) -> f32 {
-        let st = self.note.get() as f32 + p.transpose as f32 + self.pitch;
-        let slide = self.slide.value();
-        if slide == 1.0 {
-            st
-        } else {
-            st + 12.0 * log2(slide)
-        }
-    }
-
-    /// A noise operator's centre and WIDTH, Hz: CENTRE on its latched
-    /// vowel slot, with no KEY (spec § 4); FRMT, BW and VOWEL as played.
-    fn noise_band(&self, live: &AlgoLive, i: usize) -> (f32, f32) {
-        let fc = fc_hz(live.frmt[i], live.vowel, self.latch[i].slot, 0.0, 0.0);
-        (fc, bw_hz(live.bw[i]))
-    }
-
     fn adopt_alg(&mut self, p: &AlgoParams) {
         let key = p.algs();
         if key != self.plan_key {
@@ -1364,59 +764,6 @@ impl AlgoEngine {
             Swap::Ducking { alg: true, .. } => 0.0,
             _ => 1.0,
         }
-    }
-}
-
-/// A Sound's priced FRMT operators' ratios to the voice's pitch, and what
-/// a span past `SPANS_COVERED` costs each: taken once per Part a block, so
-/// a voice's own reach is a span count an operator.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SpanReach {
-    /// 0: not a priced FRMT.
-    ratio: [f32; OPS],
-    instr: [u32; OPS],
-}
-
-impl SpanReach {
-    /// Each priced FRMT's ratio at FINE's top where a route moves it
-    /// (`fine_top`), and DETUNE at its top always: a few cents, never
-    /// worth a lookup.
-    pub fn of(p: &AlgoParams, priced: &[bool; OPS], fine_top: &[bool; OPS]) -> Self {
-        let l = p.linked();
-        let mut r = SpanReach {
-            ratio: [0.0; OPS],
-            instr: [0; OPS],
-        };
-        for i in 0..OPS {
-            let o = &p.ops[i];
-            if p.kinds().get(i) != OpKind::Formant || !(priced[i] || o.level > 0) {
-                continue;
-            }
-            let fine = if fine_top[i] { 15.0 } else { f32::from(o.fine) };
-            r.ratio[i] = ratio_at(o.coarse, fine) * DETUNE_TOP;
-            r.instr[i] = if l.has(i) {
-                AlgoEngine::FIRE_INSTR
-            } else {
-                AlgoEngine::SPAN_INSTR
-            };
-        }
-        r
-    }
-
-    /// Each priced FRMT's spans past `SPANS_COVERED` at its grain clock
-    /// for a voice reaching `top_hz`, ADR 0056's cycles a sample, rounded
-    /// up.
-    pub fn extra(&self, top_hz: f32) -> Cost {
-        let instr: u32 = (0..OPS)
-            .filter(|&i| self.instr[i] > 0)
-            .map(|i| {
-                let over = AlgoEngine::spans(top_hz * self.ratio[i])
-                    .saturating_sub(AlgoEngine::SPANS_COVERED);
-                over * self.instr[i]
-            })
-            .sum();
-        // instr · 1.46 · 1.1 / 64, rounded up.
-        Cost((instr * 1606).div_ceil(64_000))
     }
 }
 

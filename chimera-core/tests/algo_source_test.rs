@@ -94,16 +94,24 @@ fn the_algo_module_uses_no_f64_and_no_libm() {
         "/../chimera-engine/src/dsp/algo"
     );
     let mut files = 0;
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        let src = std::fs::read_to_string(&path).unwrap();
-        scan_for_bad_words(&src, &path);
-        scan_for_unsuffixed_literals(&src, &path);
-        for helper in external_helpers(&src) {
-            let helper_src = std::fs::read_to_string(&helper).unwrap();
-            scan_for_bad_words(&helper_src, &helper);
+    // The split modules' children (`kernel/`, `engine/`) too.
+    let mut dirs = vec![PathBuf::from(dir)];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+                continue;
+            }
+            let src = std::fs::read_to_string(&path).unwrap();
+            scan_for_bad_words(&src, &path);
+            scan_for_unsuffixed_literals(&src, &path);
+            for helper in external_helpers(&src) {
+                let helper_src = std::fs::read_to_string(&helper).unwrap();
+                scan_for_bad_words(&helper_src, &helper);
+            }
+            files += 1;
         }
-        files += 1;
     }
     assert!(files >= 4, "{files} files scanned");
 }
