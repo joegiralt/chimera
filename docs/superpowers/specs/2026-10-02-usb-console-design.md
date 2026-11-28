@@ -80,6 +80,7 @@ dfu     restart into the ROM loader for just flash
 sweep   the lost-cluster sweep at the next boot: restarts into it
 flash   flash controller and bank 2, read only
 bank2   bank 2: its state; bank2 install: the staged file into it
+bank1   bank1 install <size> <crc32>: /CHIMERA.BIN into bank 1
 key     B1-B6 MENU MINUS PLUS MIX EDIT SEQ PUSH1-6, A+B [hold_ms]
 turn    <encoder 1-6> <delta -64..64>: detents at a hand's pace
 ed      editor protocol
