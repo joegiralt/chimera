@@ -3,6 +3,13 @@
 
 use super::*;
 
+/// `back_to_flt`, then down to FLT › JACK (MOD, FX, JACK).
+fn to_jacks(ui: &mut UiState) {
+    back_to_flt(ui, true);
+    feed(ui, Input::press(ButtonId::Edit));
+    feed(ui, Input::press(ButtonId::Edit));
+}
+
 fn fixed(s: &Sound, src: ModSource, c: FixedCol) -> Option<i8> {
     (s.mod_state.fixed_present(c) & 1 << src.index() != 0)
         .then(|| s.mod_state.fixed_amount(src.index(), c))

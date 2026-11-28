@@ -99,10 +99,3 @@ fn back_to_flt(ui: &mut UiState, sub: bool) {
         feed(ui, Input::press(ButtonId::Edit));
     }
 }
-
-/// `back_to_flt`, then down to FLT › JACK (MOD, FX, JACK).
-fn to_jacks(ui: &mut UiState) {
-    back_to_flt(ui, true);
-    feed(ui, Input::press(ButtonId::Edit));
-    feed(ui, Input::press(ButtonId::Edit));
-}

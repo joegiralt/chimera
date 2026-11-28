@@ -34,8 +34,6 @@ mod parser;
 mod transport;
 
 const B: u64 = BLOCK_SIZE as u64;
-/// 500 ms of silence, in samples.
-const SILENT: u64 = SR as u64 / 2;
 const BAR: u64 = 1 << 32;
 
 fn fill(n: u8) -> Fill {

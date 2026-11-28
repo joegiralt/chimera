@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// 500 ms of silence, in samples.
+const SILENT: u64 = SR as u64 / 2;
+
 #[test]
 fn clock_falls_back_after_500_ms() {
     let steps = [4, 3, 5, 7, 16];
