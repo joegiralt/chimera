@@ -8,7 +8,7 @@ use crate::header::{BANK2_BASE, BANK2_LEN, COMMIT_OFF, FLASH_WORD, HEADER_LEN, H
 use crate::judge::{Bank2Memory, Door, ImageRead, Verdict, judge, judge_uncommitted};
 use crate::slot::{Evidence, Slot, SlotPlan, SlotSet, own_words};
 
-const SECTOR_LEN: u32 = 128 * 1024;
+use crate::bank1::SECTOR_LEN;
 const _: () = assert!(8 * SECTOR_LEN == BANK2_LEN);
 
 /// A bank-2 sector Chimera may erase. S4..S7 hold the slots (ADR 0272).

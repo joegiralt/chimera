@@ -7,7 +7,7 @@
 //! words of every answer are bank 2's.
 
 use chimera_image::Version;
-use chimera_image::flasher::PLAN_LEN;
+use chimera_image::flasher::Plan;
 
 /// Longest answer line, its newline included.
 pub const BANK1_ANSWER_MAX: usize = 96;
@@ -20,7 +20,7 @@ pub const BANK1_ANSWER_MAX: usize = 96;
 pub struct Bank1Answer {
     pub text: [u8; BANK1_ANSWER_MAX],
     pub len: u8,
-    pub plan: Option<[u8; PLAN_LEN]>,
+    pub plan: Option<Plan>,
     pub title: Option<Version>,
 }
 

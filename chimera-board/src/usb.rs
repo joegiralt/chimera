@@ -440,14 +440,14 @@ impl Usb {
                 };
                 // `bank1`'s checks (ADR 0344), a FAT pass over the image:
                 // bank 2's, through the board's door; closed, no answer.
-                #[cfg(feature = "bank2")]
+                #[cfg(all(feature = "bank2", feature = "card-put"))]
                 let bank1 = match req {
                     Ok(Request::Bank1(line)) => crate::bank2::board_door(|door| {
                         (door.self_update.answer)(store, ui, &line, cpu_hz)
                     }),
                     _ => None,
                 };
-                #[cfg(not(feature = "bank2"))]
+                #[cfg(not(all(feature = "bank2", feature = "card-put")))]
                 let bank1: Option<chimera_core::console::Bank1Answer> = None;
                 (card, sweep_ask, bank2, bank1)
             });
@@ -489,9 +489,9 @@ impl Usb {
             }
             // `bank1`'s plan, once its OK is out (ADR 0344): the flasher
             // runs after the drain, and never comes back.
-            #[cfg(feature = "bank2")]
+            #[cfg(all(feature = "bank2", feature = "card-put"))]
             let handoff = bank1.filter(|said| sent.is_ok() && said.plan.is_some());
-            #[cfg(not(feature = "bank2"))]
+            #[cfg(not(all(feature = "bank2", feature = "card-put")))]
             let handoff: Option<chimera_core::console::Bank1Answer> = None;
             let restart =
                 restart_after(dfu, sweep_ask, bank2.as_ref(), sent.is_ok()).map(
@@ -510,7 +510,7 @@ impl Usb {
             while crate::controls::now_ms().since(start) < DRAIN_MS {
                 link.with(UsbCore::poll_all);
             }
-            #[cfg(feature = "bank2")]
+            #[cfg(all(feature = "bank2", feature = "card-put"))]
             if let Some(ready) = handoff {
                 crate::bank2::board_door(|door| (door.self_update.handoff)(display, &ready));
             }

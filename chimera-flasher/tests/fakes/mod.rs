@@ -11,10 +11,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use chimera_flasher::{Bar, Card, CardError, Clock, Flash, FlashPoll, Marks};
+use chimera_hal::store::{Extents, Runs};
 use chimera_hal::units::{BlockCount, Lba};
-use chimera_image::bank1::{BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, SECTOR_LEN};
+use chimera_image::bank1::{BANK1_BASE, BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, SECTOR_LEN};
 use chimera_image::crc::Crc32;
-use chimera_image::flasher::{BarSpec, Mode, Plan, Run};
+use chimera_image::flasher::{Mode, Plan};
 use embedded_sdmmc::Block;
 
 pub const CPU_HZ: u32 = 1_000_000;
@@ -94,19 +95,20 @@ pub struct FakeCard {
 const BLOCK_US: u64 = 230;
 
 impl FakeCard {
-    pub fn holding(time: &Time, file: &[u8], runs: &[Run]) -> Self {
+    pub fn holding(time: &Time, file: &[u8], runs: &Extents) -> Self {
         let end = runs
+            .kept()
             .iter()
-            .map(|run| run.lba.get() + run.blocks.get())
+            .map(|(lba, blocks)| lba.get() + blocks.get())
             .max()
             .unwrap_or(0);
         let mut disk = vec![0x5A; end as usize * 512];
         let mut block = 0usize;
-        for run in runs {
-            for index in 0..run.blocks.get() as usize {
+        for (lba, blocks) in runs.kept() {
+            for index in 0..blocks.get() as usize {
                 let from = (block * 512).min(file.len());
                 let to = ((block + 1) * 512).min(file.len());
-                let at = (run.lba.get() as usize + index) * 512;
+                let at = (lba.get() as usize + index) * 512;
                 disk[at..at + (to - from)].copy_from_slice(&file[from..to]);
                 block += 1;
             }
@@ -288,7 +290,7 @@ impl Flash for FakeFlash {
 
     fn start_program(&mut self, word: Bank1Word, data: &[u8; 32]) {
         assert!(self.unlocked, "program before unlock");
-        let offset = word.offset();
+        let offset = word.get() - BANK1_BASE;
         if self.frozen() || self.cutting(Op::Program(offset)) {
             return;
         }
@@ -351,10 +353,11 @@ impl Flash for FakeFlash {
     }
 
     fn read(&mut self, word: Bank1Word) -> Option<[u8; 32]> {
-        if Self::take(&mut self.ecc, word.offset()) {
+        let offset = word.get() - BANK1_BASE;
+        if Self::take(&mut self.ecc, offset) {
             return None;
         }
-        let at = word.offset() as usize;
+        let at = offset as usize;
         self.mem[at..at + 32].try_into().ok()
     }
 }
@@ -411,34 +414,25 @@ pub fn crc(bytes: &[u8]) -> u32 {
 }
 
 /// Contiguous from block 2048, or split in `pieces` scattered runs.
-pub fn runs_for(len: usize, pieces: u32) -> Vec<Run> {
+pub fn runs_for(len: usize, pieces: u32) -> Extents {
     let blocks = len.div_ceil(512) as u32;
     let each = blocks.div_ceil(pieces);
-    let mut runs = Vec::new();
+    let mut runs = Runs::new();
     let mut left = blocks;
     let mut lba = 2048;
     while left > 0 {
         let count = each.min(left);
-        runs.push(Run {
-            lba: Lba::new(lba),
-            blocks: BlockCount::new(count).expect("a run of blocks"),
-        });
+        runs.push(
+            Lba::new(lba),
+            BlockCount::new(count).expect("a run of blocks"),
+        );
         left -= count;
         lba += count + 97;
     }
-    runs
+    runs.finish().expect("at most 32 runs")
 }
 
-pub fn plan(mode: Mode, file: &[u8], runs: &[Run]) -> Plan {
+pub fn plan(mode: Mode, file: &[u8], runs: &Extents) -> Plan {
     let len = chimera_image::bank1::ImageLen::new(file.len() as u32).expect("an image length");
-    Plan::new(
-        mode,
-        len,
-        crc(file),
-        CPU_HZ,
-        100_000_000,
-        BarSpec::default(),
-        runs,
-    )
-    .expect("a plan")
+    Plan::new(mode, len, crc(file), CPU_HZ, 100_000_000, *runs).expect("a plan")
 }

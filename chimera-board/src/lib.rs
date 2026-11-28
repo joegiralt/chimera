@@ -52,7 +52,7 @@ pub mod probe;
 pub mod sd;
 #[cfg(feature = "sd-probe")]
 mod sd_probe;
-#[cfg(all(feature = "bank2", feature = "usb-console"))]
+#[cfg(all(feature = "bank2", feature = "card-put"))]
 mod selfupdate;
 #[cfg(not(feature = "sd-probe"))]
 pub mod shared;

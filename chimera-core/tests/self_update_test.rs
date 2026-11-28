@@ -2,17 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! `bank1`'s parse, checks and `status` lines (ADR 0344): every refusal in
-//! its order, the seal pairing, and what a refusal writes.
+//! its order, the seal pairing, and what a refusal writes. `put` stages the
+//! image, so the self-update links only with `card-put`.
+#![cfg(feature = "card-put")]
 
 use chimera_core::console::{
-    Bank1Arg, Bank1Ask, Bank1Refusal, Bank1Verb, EdLine, NotRun, Pairing, SelfUpdateState,
-    bank1_answer, bank1_check, bank1_ready, bank1_refusal, self_update_status,
+    Bank1Arg, Bank1Refusal, Bank1Verb, EdLine, NotRun, Pairing, SelfUpdateState, bank1_answer,
+    bank1_check, bank1_ready, bank1_refusal, self_update_status,
 };
 use chimera_core::console::{Console, Request, STAGED};
 use chimera_hal::store::{BANK1_IMAGE, Dir, Store};
 use chimera_hal::testkit::MemStore;
 use chimera_image::bank1::{AbortWhy, Bank1Mark, ImageLen};
 use chimera_image::crc::Crc32;
+use chimera_image::flasher::Mode;
 use chimera_image::{Header, IMAGE_BODY, Seal, Version};
 
 const INSTALLED: [u8; 8] = *b"SEALINST";
@@ -73,7 +76,7 @@ fn card(files: &[(chimera_hal::store::FileName, Vec<u8>)]) -> MemStore {
 
 fn arg(bytes: &[u8]) -> Bank1Arg {
     Bank1Arg {
-        ask: Bank1Ask::Install,
+        ask: Mode::Install,
         size: bytes.len() as u32,
         crc: crc(bytes),
         same: false,
@@ -100,9 +103,9 @@ fn the_verbs_parse_and_anything_else_is_usage() {
     };
     assert_eq!(
         verb("install 912288 1a2b3c4d"),
-        run(Bank1Ask::Install, 912_288, 0x1A2B_3C4D)
+        run(Mode::Install, 912_288, 0x1A2B_3C4D)
     );
-    assert_eq!(verb("DRY 32 0"), run(Bank1Ask::Dry, 32, 0));
+    assert_eq!(verb("DRY 32 0"), run(Mode::Dry, 32, 0));
     assert_eq!(verb("install 912288"), None);
     assert_eq!(verb("install 912288 1a2b3c4d extra"), None);
     assert_eq!(verb("install x 1a2b3c4d"), None);
@@ -120,8 +123,13 @@ fn a_whole_paired_image_checks_into_its_runs() {
     let checked = bank1_check(&mut store, &arg(&bin), installed(), never).unwrap();
     assert_eq!(checked.pairing, Pairing::Installed);
     assert_eq!(checked.len.get(), 912_288);
-    let blocks: u32 = checked.runs().iter().map(|run| run.blocks.get()).sum();
-    assert_eq!(blocks, 912_288u32.div_ceil(512));
+    let blocks: u32 = checked
+        .ext
+        .kept()
+        .iter()
+        .map(|(_, blocks)| blocks.get())
+        .sum();
+    assert!(blocks >= 912_288u32.div_ceil(512));
 }
 
 #[test]
@@ -221,7 +229,7 @@ fn the_same_image_is_already_installed_unless_asked_again() {
     again.same = true;
     assert!(bank1_check(&mut store, &again, installed(), |_| same_crc).is_ok());
     let mut dry = arg(&bin);
-    dry.ask = Bank1Ask::Dry;
+    dry.ask = Mode::Dry;
     assert!(bank1_check(&mut store, &dry, installed(), |_| same_crc).is_ok());
 }
 
@@ -251,7 +259,7 @@ fn answers_read_as_the_editor_expects() {
         "ERR bank1: no bank 2 for it, put its .bk2\n"
     );
     let install = Bank1Arg {
-        ask: Bank1Ask::Install,
+        ask: Mode::Install,
         size: 912_288,
         crc: 0x1A2B_3C4D,
         same: false,
@@ -261,7 +269,7 @@ fn answers_read_as_the_editor_expects() {
         "OK bank1 verified 912288 1a2b3c4d, restarting\n"
     );
     let dry = Bank1Arg {
-        ask: Bank1Ask::Dry,
+        ask: Mode::Dry,
         ..install
     };
     assert_eq!(

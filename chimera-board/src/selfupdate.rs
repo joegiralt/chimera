@@ -16,20 +16,18 @@ use core::fmt::{self, Write};
 use core::ptr::{read_volatile, write_volatile};
 
 use chimera_core::console::{
-    Bank1Answer, Bank1Ask, Bank1Refusal, Bank1Verb, EdLine, NotRun, Pairing, SelfUpdateState,
-    bank1_answer, bank1_check, bank1_ready, bank1_refusal, self_update_status,
+    Bank1Answer, Bank1Refusal, Bank1Verb, EdLine, NotRun, Pairing, SelfUpdateState, bank1_answer,
+    bank1_check, bank1_ready, bank1_refusal, self_update_status,
 };
 use chimera_core::project::ProjectStatus;
 use chimera_core::reset::SOFT_INTENT;
-use chimera_core::ui::{UiState, draw, installing, theme};
-use chimera_hal::ChimeraDisplay;
+use chimera_core::ui::{UiState, installing, theme};
 use chimera_image::bank1::{BANK1_BASE, BackupReg, ImageLen};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{
-    BarSpec, ITCM_BLOB, ITCM_PLAN, ITCM_STACK_TOP, Mode, PLAN_LEN, Plan, blob_ok,
+    BarColours, ITCM_BLOB, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, Plan, blob_ok,
 };
 use embedded_graphics::pixelcolor::IntoStorage;
-use embedded_graphics_core::draw_target::DrawTarget;
 
 use crate::sd::SdStore;
 
@@ -39,9 +37,6 @@ static FLASHER: [u8; include_bytes!(concat!(env!("OUT_DIR"), "/flasher.bin")).le
 
 /// SPI2's kernel clock: PLL2P (`clocks.rs` asserts it).
 const SPI_KERNEL_HZ: u32 = 100_000_000;
-
-/// The bar's band, under the install screen's phase line.
-const BAR: (u16, u16, u16, u16) = (20, 272, 200, 8);
 
 /// The chip's 96-bit unique ID (RM0433 § 61.1).
 const UID: u32 = 0x1FF1_E800;
@@ -135,12 +130,14 @@ fn flash_crc(len: ImageLen) -> u32 {
 
 /// The bar's track, fill and failure colours as the panel takes them:
 /// through the palette's `map_into`, which every flush already runs.
-fn bar_colours(display: &crate::Display) -> [u16; 3] {
+fn bar_colours(display: &crate::Display) -> BarColours {
     let canonical =
         [theme::ACCENT_SOFT, theme::ACCENT, theme::ALERT].map(|colour| colour.into_storage());
     let mut bytes = [0u8; 6];
     display.frame().palette.map_into(&canonical, &mut bytes);
-    [0, 1, 2].map(|index| u16::from_be_bytes([bytes[2 * index], bytes[2 * index + 1]]))
+    let [track, fill, alert] =
+        [0, 1, 2].map(|index| u16::from_be_bytes([bytes[2 * index], bytes[2 * index + 1]]));
+    BarColours { track, fill, alert }
 }
 
 /// `bank1`'s whole answer, before it starts: the checks, and the plan the
@@ -171,29 +168,13 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
         Err(NotRun::Already) => return said("OK already installed\n"),
         Err(NotRun::Refused(refusal)) => return refused(refusal),
     };
-    let mode = match arg.ask {
-        Bank1Ask::Install => Mode::Install,
-        Bank1Ask::Dry => Mode::Dry,
-    };
-    let (x, y, width, height) = BAR;
-    // The colours are the handoff's to fill: it holds the display.
-    let bar = BarSpec {
-        x,
-        y,
-        width,
-        height,
-        track: 0,
-        fill: 0,
-        alert: 0,
-    };
     let Some(plan) = Plan::new(
-        mode,
+        arg.ask,
         checked.len,
         checked.crc,
         cpu_hz,
         SPI_KERNEL_HZ,
-        bar,
-        checked.runs(),
+        checked.ext,
     ) else {
         return refused(Bank1Refusal::Card(chimera_hal::store::StoreError::Corrupt));
     };
@@ -212,48 +193,22 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
     };
     let mut out = bank1_answer();
     let _ = bank1_ready(&arg, &mut out);
-    out.plan = Some(plan.encode());
+    out.plan = Some(plan);
     out.title = version;
     out
 }
 
-/// The install screen (bank 1's `installing` layout, its bar's band left
+/// The install screen (bank 1's `installing`, the bar's band left clear
 /// for the flasher), then the instrument stopped and the flasher run.
 /// Never returns.
 fn handoff(display: &mut crate::Display, answer: &Bank1Answer) -> ! {
-    let Some(bytes) = answer.plan else {
+    let Some(plan) = answer.plan else {
         soft_reset();
     };
-    let Ok(mut plan) = Plan::decode(&bytes) else {
-        soft_reset();
-    };
-    [plan.bar.track, plan.bar.fill, plan.bar.alert] = bar_colours(display);
-    let centre = theme::SCREEN_W / 2;
-    let _ = display.clear(theme::BG);
-    for (words, y) in ["DON'T", "POWER OFF"].into_iter().zip(installing::WARN_Y) {
-        draw::text_center(
-            display,
-            &theme::FONT_FOCUS,
-            words,
-            centre,
-            y,
-            theme::WARN,
-            0,
-        );
-    }
+    let colours = bar_colours(display);
     let version = answer.title.as_ref().map_or("", |title| title.as_str());
-    let title = installing::line(version);
-    draw::text_center(
-        display,
-        &theme::FONT_VALUE,
-        title.as_str(),
-        centre,
-        installing::LINE_Y,
-        theme::INK,
-        theme::LABEL_TRACKING,
-    );
-    display.flush();
-    stop_and_jump(&plan.encode())
+    installing::draw(display, version);
+    stop_and_jump(&plan.encode(colours))
 }
 
 /// The bus masters and interrupts stopped, the flasher and its plan in

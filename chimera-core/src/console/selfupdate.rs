@@ -14,13 +14,13 @@
 
 use core::fmt::{self, Write};
 
-use chimera_hal::store::{BANK1_IMAGE, RunsError, Store, StoreError, VolumeId};
-use chimera_hal::units::{BlockCount, FileBlock};
-use chimera_image::bank1::{Bank1Mark, IMAGE_MAX, ImageLen, vectors_valid};
+use chimera_hal::store::{BANK1_IMAGE, Extents, RunsError, Store, StoreError, VolumeId};
+use chimera_image::bank1::{Bank1Mark, ImageLen, StagedHead, vectors_valid};
 use chimera_image::crc::Crc32;
-use chimera_image::flasher::{MAX_RUNS, Run};
-use chimera_image::{COMMIT, COMMIT_OFF, FORMAT, ImageRead, MAGIC, Seal, Verdict, Version, judge};
+use chimera_image::flasher::Mode;
+use chimera_image::{FORMAT, ImageRead, Seal, Verdict, Version, judge};
 
+use super::put::number;
 use super::{CardImage, Words};
 use crate::bank2::Bank2Status;
 
@@ -31,35 +31,16 @@ const USAGE: &str = if cfg!(feature = "bank2-gate") {
     "install|dry <size> <crc32 hex>"
 };
 
-/// What `bank1` asks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Bank1Ask {
-    Install,
-    /// Up to the flasher's first erase, then a reset: bank 1 untouched.
-    Dry,
-}
-
 /// `bank1 install|dry <size> <crc>`, and the gate's `--same`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bank1Arg {
-    pub ask: Bank1Ask,
+    /// The flasher's mode: `dry` stops before its first erase.
+    pub ask: Mode,
     pub size: u32,
     pub crc: u32,
     /// Install even when bank 1 already holds this image (the gate's
     /// reinstall of the running build).
     pub same: bool,
-}
-
-/// 1–`digits` digits of `radix`.
-fn number(word: &[u8], radix: u32, digits: usize) -> Option<u32> {
-    if word.is_empty() || word.len() > digits {
-        return None;
-    }
-    word.iter().try_fold(0u32, |value, &digit| {
-        value
-            .checked_mul(radix)?
-            .checked_add(char::from(digit).to_digit(radix)?)
-    })
 }
 
 /// `bank1`'s words: a run, or one of the gate's arming verbs.
@@ -79,8 +60,8 @@ impl Bank1Verb {
     pub fn parse(mut words: Words<'_>) -> Option<Self> {
         let first = words.next()?;
         let ask = match first {
-            verb if verb.eq_ignore_ascii_case(b"install") => Bank1Ask::Install,
-            verb if verb.eq_ignore_ascii_case(b"dry") => Bank1Ask::Dry,
+            verb if verb.eq_ignore_ascii_case(b"install") => Mode::Install,
+            verb if verb.eq_ignore_ascii_case(b"dry") => Mode::Dry,
             #[cfg(feature = "bank2-gate")]
             verb => return gate_verb(verb, words),
             #[cfg(not(feature = "bank2-gate"))]
@@ -116,7 +97,7 @@ fn gate_verb(verb: &[u8], mut words: Words<'_>) -> Option<Bank1Verb> {
 }
 
 impl Bank1Arg {
-    fn rest(ask: Bank1Ask, mut words: Words<'_>) -> Option<Self> {
+    fn rest(ask: Mode, mut words: Words<'_>) -> Option<Self> {
         let mut next = words.next()?;
         let same = cfg!(feature = "bank2-gate") && next.eq_ignore_ascii_case(b"--same");
         if same {
@@ -175,15 +156,9 @@ pub enum Pairing {
 pub struct Checked {
     pub len: ImageLen,
     pub crc: u32,
-    pub runs: [Run; MAX_RUNS],
-    pub run_count: usize,
+    /// The file's runs on the card, as the store found them.
+    pub ext: Extents,
     pub pairing: Pairing,
-}
-
-impl Checked {
-    pub fn runs(&self) -> &[Run] {
-        &self.runs[..self.run_count]
-    }
 }
 
 /// The checks' end short of a plan.
@@ -245,35 +220,10 @@ impl SealCount {
     }
 }
 
-/// The staged `.bk2`'s header, raw: its seal and version when it is
-/// committed and ours, whatever its format; and that format.
-struct StagedHead {
-    seal: [u8; 8],
-    format: u16,
-    version: Version,
-}
-
 fn staged_head<S: Store + ?Sized>(store: &mut S, vol: VolumeId) -> Option<StagedHead> {
     let mut header = [0u8; 256];
     CardImage::new(store, vol).read(0, &mut header).ok()?;
-    let commit = COMMIT_OFF as usize;
-    let committed = header[commit..commit + 32]
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .all(|word| *word == COMMIT.to_le_bytes());
-    if header[..8] != MAGIC || !committed {
-        return None;
-    }
-    let mut seal = [0u8; 8];
-    seal.copy_from_slice(&header[0x18..0x20]);
-    let mut version = [0u8; 32];
-    version.copy_from_slice(&header[0x20..0x40]);
-    Some(StagedHead {
-        seal,
-        format: u16::from_le_bytes([header[8], header[9]]),
-        version: Version::from_bytes(version),
-    })
+    StagedHead::read(&header)
 }
 
 /// Every check, in the order the answers promise. `installed`: the seal of
@@ -291,17 +241,12 @@ pub fn check<S: Store + ?Sized>(
         RunsError::Fragmented(fragmented) => Bank1Refusal::Fragmented(fragmented.runs).into(),
     })?;
     let have = file.len.get();
-    if have != arg.size || have > IMAGE_MAX {
-        return Err(Bank1Refusal::Size {
+    let len = ImageLen::new(have)
+        .filter(|_| have == arg.size)
+        .ok_or(Bank1Refusal::Size {
             have,
             want: arg.size,
-        }
-        .into());
-    }
-    let len = ImageLen::new(have).ok_or(Bank1Refusal::Size {
-        have,
-        want: arg.size,
-    })?;
+        })?;
     let staged = staged_head(store, vol);
     let mut installed_count = SealCount::new(installed.map(|seal| seal.bytes()));
     let mut staged_count = SealCount::new(staged.as_ref().map(|head| head.seal));
@@ -343,31 +288,13 @@ pub fn check<S: Store + ?Sized>(
             _ => return Err(Bank1Refusal::Unpaired.into()),
         }
     };
-    if arg.ask == Bank1Ask::Install && !arg.same && flash_crc(len) == crc {
+    if arg.ask == Mode::Install && !arg.same && flash_crc(len) == crc {
         return Err(NotRun::Already);
-    }
-    let mut runs = [Run::EMPTY; MAX_RUNS];
-    let mut run_count = 0;
-    let mut block = 0;
-    while block < len.blocks() {
-        let (lba, left) = file
-            .ext
-            .locate(FileBlock::new(block))
-            .ok_or(Bank1Refusal::Card(StoreError::Corrupt))?;
-        let slot = runs
-            .get_mut(run_count)
-            .ok_or(Bank1Refusal::Fragmented(run_count as u32 + 1))?;
-        let blocks = BlockCount::new(left.get().min(len.blocks() - block))
-            .ok_or(Bank1Refusal::Card(StoreError::Corrupt))?;
-        *slot = Run { lba, blocks };
-        run_count += 1;
-        block += blocks.get();
     }
     Ok(Checked {
         len,
         crc,
-        runs,
-        run_count,
+        ext: file.ext,
         pairing,
     })
 }
@@ -416,8 +343,8 @@ pub fn write_refusal(refusal: &Bank1Refusal, out: &mut dyn Write) -> fmt::Result
 /// The line before the restart.
 pub fn write_ready(arg: &Bank1Arg, out: &mut dyn Write) -> fmt::Result {
     let did = match arg.ask {
-        Bank1Ask::Install => "verified",
-        Bank1Ask::Dry => "dry",
+        Mode::Install => "verified",
+        Mode::Dry => "dry",
     };
     writeln!(
         out,

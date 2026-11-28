@@ -58,7 +58,6 @@ mod fail;
 mod incoming;
 mod session;
 
-#[cfg(feature = "source-writer")]
 pub(super) use args::number;
 pub use args::{LsArg, PutArg, PutTo};
 pub(super) use args::{map_pair, numbered, tuning};

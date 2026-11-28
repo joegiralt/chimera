@@ -42,13 +42,15 @@ pub const UNSEALED_HEADER: [u8; 256] = {
     b
 };
 
-const FORMAT_OFF: usize = 0x08;
+// The magic (0), the format, the seal and the commit word never move: an
+// older firmware's self-update pairs a newer `.bk2` on them (ADR 0344).
+pub(crate) const FORMAT_OFF: usize = 0x08;
 const FLAGS_OFF: usize = 0x0A;
 const LEN_OFF: usize = 0x0C;
 const CRC_OFF: usize = 0x10;
 const DOOR_OFF: usize = 0x14;
-const SEAL_OFF: usize = 0x18;
-const VERSION_OFF: usize = 0x20;
+pub(crate) const SEAL_OFF: usize = 0x18;
+pub(crate) const VERSION_OFF: usize = 0x20;
 const SPARE_OFF: usize = 0x40;
 
 /// The first 8 bytes of the body's SHA-256. Never the build's placeholder

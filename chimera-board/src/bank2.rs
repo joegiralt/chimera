@@ -51,8 +51,9 @@ pub(crate) struct BoardDoor {
     /// Its counters as `stats` lines.
     #[cfg(not(feature = "sd-probe"))]
     pub(crate) panel_stats: chimera_core::console::PanelLines,
-    /// The firmware area's self-update (ADR 0344): its verb, handoff and status lines.
-    #[cfg(feature = "usb-console")]
+    /// The firmware area's self-update (ADR 0344): its verb, handoff and
+    /// status lines; only where `put` can stage `/CHIMERA.BIN`.
+    #[cfg(feature = "card-put")]
     pub(crate) self_update: crate::selfupdate::SelfUpdateDoor,
 }
 
@@ -77,7 +78,7 @@ static BOARD_DOOR: BoardDoor = BoardDoor {
     panel: crate::Display::tend,
     #[cfg(not(feature = "sd-probe"))]
     panel_stats: crate::display::stats_lines,
-    #[cfg(feature = "usb-console")]
+    #[cfg(feature = "card-put")]
     self_update: crate::selfupdate::SelfUpdateDoor::DOOR,
 };
 

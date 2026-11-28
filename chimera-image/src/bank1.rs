@@ -6,6 +6,9 @@
 //! image's length; the vector-table check; and the outcome the flasher
 //! leaves in RTC_BKP15R for the next boot.
 
+use crate::Version;
+use crate::header::{COMMIT, COMMIT_OFF, FLASH_WORD, FORMAT_OFF, MAGIC, SEAL_OFF, VERSION_OFF};
+
 /// The firmware's vector table: where bootloader 1.09 jumps.
 pub const BANK1_BASE: u32 = 0x0802_0000;
 /// Bank 1 ends here; bank 2 starts.
@@ -13,8 +16,6 @@ pub const BANK1_END: u32 = 0x0810_0000;
 /// The firmware area, 917,504 B: also the stock bootloader's SD-flash limit.
 pub const BANK1_MAX: u32 = BANK1_END - BANK1_BASE;
 pub const SECTOR_LEN: u32 = 128 * 1024;
-/// One flash word: what a program writes at once.
-pub const WORD_LEN: u32 = 32;
 
 const _: () = assert!(BANK1_MAX == 7 * SECTOR_LEN);
 
@@ -47,13 +48,9 @@ impl Bank1Sector {
         self as u8
     }
 
-    pub const fn addr(self) -> u32 {
-        BANK1_BASE + (self.index() as u32 - 1) * SECTOR_LEN
-    }
-
     /// Bytes from `BANK1_BASE` to the sector's start.
     pub const fn offset(self) -> u32 {
-        self.addr() - BANK1_BASE
+        (self.index() as u32 - 1) * SECTOR_LEN
     }
 }
 
@@ -63,7 +60,7 @@ pub struct Bank1Word(u32);
 
 impl Bank1Word {
     pub const fn new(addr: u32) -> Option<Self> {
-        if addr >= BANK1_BASE && addr < BANK1_END && addr.is_multiple_of(WORD_LEN) {
+        if addr >= BANK1_BASE && addr < BANK1_END && addr.is_multiple_of(FLASH_WORD) {
             Some(Bank1Word(addr))
         } else {
             None
@@ -80,10 +77,6 @@ impl Bank1Word {
 
     pub const fn get(self) -> u32 {
         self.0
-    }
-
-    pub const fn offset(self) -> u32 {
-        self.0 - BANK1_BASE
     }
 
     pub const fn is_vectors(self) -> bool {
@@ -109,7 +102,7 @@ pub struct ImageLen(u32);
 
 impl ImageLen {
     pub const fn new(len: u32) -> Option<Self> {
-        if len >= WORD_LEN && len <= IMAGE_MAX {
+        if len >= FLASH_WORD && len <= IMAGE_MAX {
             Some(ImageLen(len))
         } else {
             None
@@ -131,7 +124,7 @@ impl ImageLen {
         Bank1Sector::ALL.into_iter().take(last as usize + 1)
     }
 
-    /// The image bytes inside `s`, as offsets from `BANK1_BASE`.
+    /// The image bytes inside `sector`, as offsets from `BANK1_BASE`.
     pub fn within(self, sector: Bank1Sector) -> core::ops::Range<u32> {
         let start = sector.offset().min(self.0);
         start..(sector.offset() + SECTOR_LEN).min(self.0)
@@ -293,5 +286,38 @@ impl Bank1Mark {
                 .map(Bank1Mark::Aborted),
             _ => None,
         }
+    }
+}
+
+/// A staged `.bk2`'s header, raw: its seal, format and version when it is
+/// committed and ours, whatever its format. The self-update pairs a newer
+/// format on these alone (ADR 0344); the new firmware's boot judges the
+/// rest.
+pub struct StagedHead {
+    pub seal: [u8; 8],
+    pub format: u16,
+    pub version: Version,
+}
+
+impl StagedHead {
+    pub fn read(header: &[u8; 256]) -> Option<Self> {
+        let commit = COMMIT_OFF as usize;
+        let committed = header[commit..commit + 32]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|word| *word == COMMIT.to_le_bytes());
+        if header[..8] != MAGIC || !committed {
+            return None;
+        }
+        let mut seal = [0u8; 8];
+        seal.copy_from_slice(&header[SEAL_OFF..SEAL_OFF + 8]);
+        let mut version = [0u8; 32];
+        version.copy_from_slice(&header[VERSION_OFF..VERSION_OFF + 32]);
+        Some(StagedHead {
+            seal,
+            format: u16::from_le_bytes([header[FORMAT_OFF], header[FORMAT_OFF + 1]]),
+            version: Version::from_bytes(version),
+        })
     }
 }

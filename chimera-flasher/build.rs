@@ -17,4 +17,6 @@ fn main() {
     fs::copy("flasher.x", out_dir.join("flasher.x")).expect("flasher.x");
     println!("cargo:rustc-link-search={}", out_dir.display());
     println!("cargo:rustc-link-arg-bins=-Tflasher.x");
+    // The image itself, from 0x400: what the firmware copies to ITCM.
+    println!("cargo:rustc-link-arg-bins=--oformat=binary");
 }

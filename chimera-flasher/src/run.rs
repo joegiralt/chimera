@@ -15,8 +15,10 @@
 //! A partial image is never bootable: until the vector word, bootloader
 //! 1.09 finds 0xFF where it loads SP and the reset vector.
 
+use chimera_hal::units::{BlockCount, FileBlock};
+use chimera_image::FLASH_WORD;
 use chimera_image::bank1::{
-    AbortWhy, Bank1Mark, Bank1Sector, Bank1Word, ImageLen, VECTOR_WORD, WORD_LEN, vectors_valid,
+    AbortWhy, Bank1Mark, Bank1Sector, Bank1Word, ImageLen, VECTOR_WORD, vectors_valid,
 };
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{Mode, Plan, PullAt};
@@ -173,22 +175,18 @@ impl Runner<'_, '_> {
     }
 
     /// File blocks `first..first + count` (at most a buffer's) into the
-    /// buffer, run by run.
+    /// buffer, a read per run they cross.
     fn fill(&mut self, first: u32, count: u32) -> Result<(), CardError> {
-        let mut landed = 0usize;
-        let mut run_start = 0u32;
-        for run in self.plan.runs() {
-            let run_end = run_start + run.blocks.get();
-            let from = (first + landed as u32).max(run_start);
-            let to = (first + count).min(run_end);
-            if from < to {
-                let into = &mut self.io.buffer[landed..landed + (to - from) as usize];
-                self.io
-                    .card
-                    .read(run.lba.get() + (from - run_start), into)?;
-                landed += into.len();
-            }
-            run_start = run_end;
+        let mut landed = 0;
+        let whole = BlockCount::new(count).ok_or(CardError)?;
+        for (lba, blocks) in self
+            .plan
+            .ext()
+            .transfers(FileBlock::new(first), count, whole)
+        {
+            let into = &mut self.io.buffer[landed..landed + blocks.get() as usize];
+            self.io.card.read(lba.get(), into)?;
+            landed += into.len();
         }
         if landed as u32 == count {
             Ok(())
@@ -327,7 +325,7 @@ impl Runner<'_, '_> {
             self.fill(block, count).map_err(|_| SectorFail)?;
             let start = block * BLOCK;
             let stop = (start + count * BLOCK).min(len.get());
-            for offset in (start..stop).step_by(WORD_LEN as usize) {
+            for offset in (start..stop).step_by(FLASH_WORD as usize) {
                 let Some(word) = Bank1Word::at(offset) else {
                     return Err(SectorFail);
                 };
@@ -342,7 +340,7 @@ impl Runner<'_, '_> {
             block += count;
         }
         let mut flash_crc = Crc32::new();
-        for offset in (bytes.start..bytes.end).step_by(WORD_LEN as usize) {
+        for offset in (bytes.start..bytes.end).step_by(FLASH_WORD as usize) {
             let word = Bank1Word::at(offset).ok_or(SectorFail)?;
             flash_crc.update(&self.io.flash.read(word).ok_or(SectorFail)?);
             self.io.clock.kick();
@@ -360,7 +358,7 @@ impl Runner<'_, '_> {
         let len = self.plan.len.get();
         let mut crc = Crc32::new();
         crc.update(head);
-        for offset in (WORD_LEN..len).step_by(WORD_LEN as usize) {
+        for offset in (FLASH_WORD..len).step_by(FLASH_WORD as usize) {
             let word = Bank1Word::at(offset).ok_or(SectorFail)?;
             let data = self.io.flash.read(word).ok_or(SectorFail)?;
             let keep = ((len - offset) as usize).min(32);

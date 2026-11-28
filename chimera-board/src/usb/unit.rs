@@ -156,7 +156,7 @@ impl Unit for ChipUnit<'_> {
         self.bank1.as_ref()
     }
 
-    #[cfg(feature = "bank2")]
+    #[cfg(all(feature = "bank2", feature = "card-put"))]
     fn self_update(&self, out: &mut dyn core::fmt::Write) -> core::fmt::Result {
         crate::bank2::board_door(|door| (door.self_update.status)(out)).unwrap_or(Ok(()))
     }

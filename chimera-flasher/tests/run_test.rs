@@ -6,8 +6,10 @@
 mod fakes;
 
 use chimera_flasher::{Io, Outcome, run};
+use chimera_hal::store::Extents;
+use chimera_hal::units::FileBlock;
 use chimera_image::bank1::{AbortWhy, Bank1Mark, Bank1Sector};
-use chimera_image::flasher::{Mode, Plan, Run};
+use chimera_image::flasher::{Mode, Plan};
 use embedded_sdmmc::Block;
 use fakes::{
     FakeBar, FakeCard, FakeClock, FakeFlash, FakeMarks, Op, Time, crc, image, plan, runs_for,
@@ -20,7 +22,7 @@ struct Rig {
     time: Time,
     old: Vec<u8>,
     new: Vec<u8>,
-    runs: Vec<Run>,
+    runs: Extents,
     card: FakeCard,
     flash: FakeFlash,
     bar: FakeBar,
@@ -78,14 +80,11 @@ impl Rig {
 
     /// File block `block`'s device block.
     fn lba_of(&self, block: u32) -> u32 {
-        let mut left = block;
-        for run in &self.runs {
-            if left < run.blocks.get() {
-                return run.lba.get() + left;
-            }
-            left -= run.blocks.get();
-        }
-        panic!("block {block} past the file")
+        let (lba, _) = self
+            .runs
+            .locate(FileBlock::new(block))
+            .expect("in the file");
+        lba.get()
     }
 
     fn holds(&self, image: &[u8]) -> bool {
@@ -161,7 +160,7 @@ fn every_dry_failure_aborts_before_any_erase() {
         (|_, plan| plan.crc ^= 1, AbortWhy::Crc),
         (
             |rig, plan| {
-                let at = rig.runs[0].lba.get() as usize * 512;
+                let at = rig.runs.first().get() as usize * 512;
                 rig.card.disk[at..at + 8].fill(0xFF);
                 let mut spoilt = rig.new.clone();
                 spoilt[..8].fill(0xFF);

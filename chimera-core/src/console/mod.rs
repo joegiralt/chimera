@@ -332,9 +332,11 @@ mod flash;
 pub use flash::*;
 mod bank1;
 pub use bank1::*;
+#[cfg(feature = "card-put")]
 mod selfupdate;
+#[cfg(feature = "card-put")]
 pub use selfupdate::{
-    Bank1Arg, Bank1Ask, Bank1Refusal, Bank1Verb, Checked, NotRun, Pairing, SelfUpdateState,
+    Bank1Arg, Bank1Refusal, Bank1Verb, Checked, NotRun, Pairing, SelfUpdateState,
     answer as bank1_answer, check as bank1_check, write_ready as bank1_ready,
     write_refusal as bank1_refusal, write_status as self_update_status,
 };

@@ -26,7 +26,9 @@ use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, run};
 use chimera_image::bank1::{
     AbortWhy, BANK1_BASE, BANK1_END, BackupReg, Bank1Mark, Bank1Sector, Bank1Word,
 };
-use chimera_image::flasher::{BLOB_HEADER, BarSpec, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, Plan};
+use chimera_image::flasher::{
+    BAR, BLOB_HEADER, BarColours, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, Plan,
+};
 use chimera_image::regs::{
     CCR_CLEAR, CR_LOCK, CR_PG, CR_SER, CR_START, KEYS, SR_DBECCERR, SR_ERRORS, busy, erase_cr1,
     program_cr,
@@ -89,12 +91,12 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
     // SAFETY: the plan the handoff wrote at its fixed address, read as
     // bytes; `decode` checks every one.
     let bytes = unsafe { read_volatile(ITCM_PLAN as *const [u8; PLAN_LEN]) };
-    let Ok(plan) = Plan::decode(&bytes) else {
+    let Some((plan, colours)) = Plan::decode(&bytes) else {
         backup_mark(Bank1Mark::Aborted(AbortWhy::Plan));
         reset();
     };
     // SAFETY: the one write, before anything reads it.
-    unsafe { BAR = plan.bar };
+    unsafe { COLOURS = Some(colours) };
     let mut clock = Dwt;
     let card = Sd::new(
         Spi2::new(plan.spi_kernel_hz),
@@ -105,7 +107,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
     #[cfg(not(feature = "gate"))]
     let mut card = card;
     let mut bank = BankOne;
-    let mut bar = Panel::new(plan.bar);
+    let mut bar = Panel::new(colours);
     let mut marks = Backup;
     let place = &raw mut BUFFER;
     // SAFETY: the one reference to `BUFFER`, made once here.
@@ -143,24 +145,18 @@ fn panic(_: &PanicInfo) -> ! {
     unsafe { fault() }
 }
 
-/// The bar's band, kept for `halt` (zero until the plan is read: no bar).
-static mut BAR: BarSpec = BarSpec {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-    track: 0,
-    fill: 0,
-    alert: 0,
-};
+/// The bar's colours, kept for `halt`; `None` until the plan is read: no
+/// bar.
+static mut COLOURS: Option<BarColours> = None;
 
 /// Bank 1 is partly written: the bar red, the watchdog fed until the
 /// power goes. The bootloader menu's FLASH recovers it.
 fn halt() -> ! {
     // SAFETY: written once in `flasher_reset` before `run`; read here only,
     // after it, on one thread.
-    let spec = unsafe { BAR };
-    Panel::new(spec).failed();
+    if let Some(colours) = unsafe { COLOURS } {
+        Panel::new(colours).failed();
+    }
     loop {
         Dwt.kick();
     }
@@ -373,14 +369,17 @@ impl Flash for BankOne {
 /// The install screen's bar on SPI1, transmit-only as the firmware runs
 /// it: CS PD10, DC PD8.
 struct Panel {
-    spec: BarSpec,
+    colours: BarColours,
     /// Columns filled; `None` until the track is painted.
     drawn: Option<u16>,
 }
 
 impl Panel {
-    fn new(spec: BarSpec) -> Self {
-        Panel { spec, drawn: None }
+    fn new(colours: BarColours) -> Self {
+        Panel {
+            colours,
+            drawn: None,
+        }
     }
 
     fn put(bytes: &[u8]) {
@@ -407,7 +406,7 @@ impl Panel {
 
     /// Columns `x0..x1` of the band in `colour`.
     fn fill(&self, x0: u16, x1: u16, colour: u16) {
-        let spec = self.spec;
+        let spec = BAR;
         if x1 <= x0 || spec.height == 0 {
             return;
         }
@@ -443,24 +442,24 @@ impl Panel {
 
 impl Bar for Panel {
     fn progress(&mut self, per_mille: u16) {
-        let spec = self.spec;
+        let spec = BAR;
         let drawn = match self.drawn {
             Some(drawn) => drawn,
             None => {
-                self.fill(spec.x, spec.x + spec.width, spec.track);
+                self.fill(spec.x, spec.x + spec.width, self.colours.track);
                 0
             }
         };
         let to = (u32::from(spec.width) * u32::from(per_mille.min(1000)) / 1000) as u16;
         if to > drawn {
-            self.fill(spec.x + drawn, spec.x + to, spec.fill);
+            self.fill(spec.x + drawn, spec.x + to, self.colours.fill);
         }
         self.drawn = Some(to.max(drawn));
     }
 
     fn failed(&mut self) {
-        let spec = self.spec;
-        self.fill(spec.x, spec.x + spec.width, spec.alert);
+        let spec = BAR;
+        self.fill(spec.x, spec.x + spec.width, self.colours.alert);
     }
 }
 
@@ -471,6 +470,7 @@ impl Bar for Panel {
 #[cfg(feature = "gate")]
 mod gate {
     use chimera_flasher::{Card, CardError};
+    use chimera_hal::units::FileBlock;
     use chimera_image::bank1::GateCardFail;
     use chimera_image::flasher::Plan;
     use embedded_sdmmc::Block;
@@ -491,7 +491,10 @@ mod gate {
             Faulty {
                 card,
                 how,
-                lba: plan.lba(GateCardFail::BLOCK),
+                lba: plan
+                    .ext()
+                    .locate(FileBlock::new(GateCardFail::BLOCK))
+                    .map(|(lba, _)| lba.get()),
                 hits: 0,
             }
         }

@@ -414,7 +414,7 @@ check-door-placed elf:
         grep -E " [tT] .*$pat" <<< "$syms" | awk -v pat="$pat" '{ n++; a = strtonum("0x" $1); o = (a - 0x08100000) % 0x40000; if (a < 0x08100000 || a >= 0x08200000) { print "not in bank 2: " $0 > "/dev/stderr"; bad = 1 } else if (a - 0x08100000 >= 0x80000 && (o < 0x400 || o >= 0x3FFE0)) { print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print pat ": nothing linked" > "/dev/stderr"; exit bad || !n }'
     done
     # So is the self-update (ADR 0344), wherever the board's door links it
-    # (not in the bench builds, which have no console): its checks, handoff
+    # (not in the bench builds, which have no `card-put`): its checks, handoff
     # and status lines.
     if grep -qE ' [tT] .*chimera_board::selfupdate::' <<< "$syms"; then
         grep -E ' [tT] .*(console::selfupdate::|chimera_board::selfupdate::)' <<< "$syms" | awk '{ a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "self-update outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'

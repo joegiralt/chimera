@@ -436,6 +436,15 @@ pub struct Extents {
     kept: usize,
 }
 
+/// The same runs, whatever the unused slots hold.
+impl PartialEq for Extents {
+    fn eq(&self, other: &Self) -> bool {
+        self.kept() == other.kept()
+    }
+}
+
+impl Eq for Extents {}
+
 impl Extents {
     pub fn runs(&self) -> u32 {
         self.kept as u32
@@ -447,7 +456,8 @@ impl Extents {
         self.runs[0].0
     }
 
-    fn kept(&self) -> &[(Lba, BlockCount)] {
+    /// The runs, in file order: (first device block, blocks).
+    pub fn kept(&self) -> &[(Lba, BlockCount)] {
         self.runs.get(..self.kept).unwrap_or_default()
     }
 

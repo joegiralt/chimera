@@ -3,16 +3,16 @@
 
 //! The self-update flasher's ITCM image (ADR 0344), for a firmware build
 //! with bank 2: `chimera-flasher` built on its own (its own link, its own
-//! target dir, so it can reach nothing of this one), its loadable bytes cut
-//! from the ELF, its header sealed, and the result left in OUT_DIR for
+//! target dir, so it can reach nothing of this one) and linked as the raw
+//! image, its header sealed, and the result left in OUT_DIR for
 //! `selfupdate`'s `include_bytes!`. Host builds get an empty file.
 
 use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
-use chimera_image::flasher::{ITCM_BLOB, seal_blob};
+use chimera_image::flasher::seal_blob;
 
 const TARGET: &str = "thumbv7em-none-eabihf";
 
@@ -63,50 +63,12 @@ fn main() {
         .status()
         .expect("cargo for the flasher");
     assert!(status.success(), "the flasher's build failed");
-    let elf = target_dir
+    // Linked `--oformat=binary` (its build.rs): the ITCM image from 0x400.
+    let image = target_dir
         .join(TARGET)
         .join("release")
         .join("chimera-flasher");
-    let mut blob = load_image(&elf);
+    let mut blob = fs::read(&image).expect("the flasher's image");
     seal_blob(&mut blob).expect("the flasher's header, and at most BLOB_MAX");
     fs::write(&out, &blob).expect("flasher.bin");
-}
-
-fn word(bytes: &[u8], at: usize) -> usize {
-    u32::from_le_bytes(bytes[at..at + 4].try_into().expect("4 bytes")) as usize
-}
-
-fn half(bytes: &[u8], at: usize) -> usize {
-    u16::from_le_bytes(bytes[at..at + 2].try_into().expect("2 bytes")) as usize
-}
-
-/// The ELF32's loaded bytes (PT_LOAD with file bytes) laid out from
-/// `ITCM_BLOB`, gaps zero: what the firmware copies to ITCM.
-fn load_image(elf: &Path) -> Vec<u8> {
-    let bytes = fs::read(elf).expect("the flasher's ELF");
-    assert_eq!(&bytes[..5], b"\x7fELF\x01", "an ELF32");
-    let (phoff, phentsize, phnum) = (word(&bytes, 0x1C), half(&bytes, 0x2A), half(&bytes, 0x2C));
-    let mut image = Vec::new();
-    for index in 0..phnum {
-        let header = phoff + index * phentsize;
-        let (kind, offset, paddr, filesz) = (
-            word(&bytes, header),
-            word(&bytes, header + 4),
-            word(&bytes, header + 12),
-            word(&bytes, header + 16),
-        );
-        // lld's first PT_LOAD holds the ELF's own headers, at 0: not code.
-        let headers = offset == 0 && paddr < ITCM_BLOB as usize;
-        if kind != 1 || filesz == 0 || headers {
-            continue;
-        }
-        let at = paddr
-            .checked_sub(ITCM_BLOB as usize)
-            .expect("loaded at or above ITCM_BLOB");
-        if image.len() < at + filesz {
-            image.resize(at + filesz, 0);
-        }
-        image[at..at + filesz].copy_from_slice(&bytes[offset..offset + filesz]);
-    }
-    image
 }

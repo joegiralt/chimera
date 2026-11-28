@@ -3,21 +3,21 @@
 
 //! Bank 1's self-update types and the flasher's plan (ADR 0344).
 
+use chimera_hal::store::{Extents, Runs};
 use chimera_hal::units::{BlockCount, Lba};
 use chimera_image::bank1::{
     AbortWhy, BANK1_BASE, BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, ImageLen, VECTOR_WORD,
     vectors_valid,
 };
 use chimera_image::flasher::{
-    BLOB_HEADER, BLOB_HEADER_AT, BarSpec, Mode, PLAN_LEN, Plan, PlanFail, PullAt, Run, blob_ok,
-    seal_blob,
+    BLOB_HEADER, BLOB_HEADER_AT, BarColours, Mode, PLAN_LEN, Plan, PullAt, blob_ok, seal_blob,
 };
 use chimera_image::regs::erase_cr1;
 
 #[test]
 fn sector_zero_has_no_name() {
-    assert_eq!(Bank1Sector::ALL[0].addr(), 0x0802_0000);
-    assert_eq!(Bank1Sector::S7.addr(), 0x080E_0000);
+    assert_eq!(Bank1Sector::ALL[0].offset(), 0);
+    assert_eq!(BANK1_BASE + Bank1Sector::S7.offset(), 0x080E_0000);
     assert!(Bank1Sector::ALL.iter().all(|sector| sector.index() >= 1));
     assert_eq!(erase_cr1(0, Bank1Sector::S1) >> 8 & 7, 1);
     assert_eq!(erase_cr1(0, Bank1Sector::S7) >> 8 & 7, 7);
@@ -29,8 +29,8 @@ fn words_stay_inside_the_firmware_area() {
     assert_eq!(Bank1Word::new(0x0810_0000), None);
     assert_eq!(Bank1Word::new(0x0802_0010), None);
     assert_eq!(
-        Bank1Word::new(0x080F_FFE0).map(Bank1Word::offset),
-        Some(BANK1_MAX - 32)
+        Bank1Word::new(0x080F_FFE0).map(Bank1Word::get),
+        Some(BANK1_BASE + BANK1_MAX - 32)
     );
     assert!(VECTOR_WORD.is_vectors());
     assert_eq!(Bank1Word::at(32).map(Bank1Word::get), Some(BANK1_BASE + 32));
@@ -86,63 +86,52 @@ fn marks_round_trip_and_strangers_read_none() {
     assert_eq!(Bank1Mark::read(0xB1A1_0101, 0), None);
 }
 
-/// A run of `blocks` (at least one: `BlockCount` holds no empty run).
-fn run(lba: u32, blocks: u32) -> Run {
-    Run {
-        lba: Lba::new(lba),
-        blocks: BlockCount::new(blocks).expect("a run of blocks"),
+/// The runs, as the store hands them; `None` past `MAX_RUNS`.
+fn runs(list: &[(u32, u32)]) -> Option<Extents> {
+    let mut runs = Runs::new();
+    for &(lba, blocks) in list {
+        runs.push(Lba::new(lba), BlockCount::new(blocks)?);
     }
+    runs.finish().ok()
 }
 
-fn plan(runs: &[Run]) -> Option<Plan> {
+fn plan(list: &[(u32, u32)]) -> Option<Plan> {
     Plan::new(
         Mode::Install,
         ImageLen::new(1500)?,
         0x1234_5678,
         480_000_000,
         100_000_000,
-        BarSpec {
-            x: 20,
-            y: 260,
-            width: 200,
-            height: 8,
-            track: 0x0841,
-            fill: 0x07E0,
-            alert: 0xF800,
-        },
-        runs,
+        runs(list)?,
     )
 }
 
 #[test]
-fn a_plan_covers_exactly_the_files_blocks() {
-    let two = [run(100, 2), run(900, 1)];
-    let covered = plan(&two).unwrap();
-    assert_eq!(covered.lba(0), Some(100));
-    assert_eq!(covered.lba(1), Some(101));
-    assert_eq!(covered.lba(2), Some(900));
-    assert_eq!(covered.lba(3), None);
-    assert!(plan(&[run(1, 2)]).is_none());
-    assert!(plan(&[run(1, 4)]).is_none());
+fn a_plan_holds_all_of_the_files_blocks() {
+    // 1500 B: three blocks; a cluster's slack past them is fine.
+    assert!(plan(&[(100, 2), (900, 1)]).is_some());
+    assert!(plan(&[(100, 4)]).is_some());
+    assert!(plan(&[(1, 2)]).is_none());
     assert!(plan(&[]).is_none());
-    assert!(plan(&[run(1, 3), run(9, 1)]).is_none());
-    assert!(plan(&[run(1, 1); 33]).is_none());
+    assert!(plan(&[(1, 1); 33]).is_none());
 }
 
 #[test]
 fn a_plan_round_trips_and_any_flipped_byte_refuses() {
-    let mut original = plan(&[run(7, 3)]).unwrap();
+    let mut original = plan(&[(7, 3), (40, 1)]).unwrap();
     original.pull = PullAt::Mid;
-    let bytes = original.encode();
-    assert_eq!(Plan::decode(&bytes), Ok(original));
+    let colours = BarColours {
+        track: 0x0841,
+        fill: 0x07E0,
+        alert: 0xF800,
+    };
+    let bytes = original.encode(colours);
+    assert_eq!(Plan::decode(&bytes), Some((original, colours)));
     for index in 0..PLAN_LEN {
         let mut bad = bytes;
         bad[index] ^= 0x01;
-        assert!(Plan::decode(&bad).is_err(), "byte {index}");
+        assert!(Plan::decode(&bad).is_none(), "byte {index}");
     }
-    let mut wrong = bytes;
-    wrong[0] = b'X';
-    assert_eq!(Plan::decode(&wrong), Err(PlanFail::Magic));
 }
 
 #[test]
