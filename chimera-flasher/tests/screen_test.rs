@@ -59,8 +59,4 @@ fn a_failure_blanks_dont_power_off_and_turns_the_bar_red() {
         screen.paint().0[before..],
         [(WARN, COLOURS.bg), (BAR, COLOURS.alert)]
     );
-    assert!(
-        WARN.y + WARN.height <= BAR.y,
-        "the blank leaves the bar alone"
-    );
 }

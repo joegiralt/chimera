@@ -127,6 +127,8 @@ pub const WARN: Band = Band {
     width: 240,
     height: 112,
 };
+// The failure's blank leaves the bar alone.
+const _: () = assert!(WARN.y + WARN.height <= BAR.y);
 
 /// An RGB565 colour as the panel takes it: the theme's palette applied,
 /// in the panel's byte order.

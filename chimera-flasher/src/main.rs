@@ -4,10 +4,9 @@
 //! The flasher's register shell (ADR 0344): linked alone at ITCM 0x0400,
 //! entered from the firmware's handoff with interrupts off and DMA
 //! stopped; it turns the caches and the MPU off itself. It reads the plan
-//! at 0xE000 and runs
-//! `chimera_flasher::run` on SPI2 (the card), FLASH bank 1, the IWDG, SPI1
-//! (the bar) and RTC_BKP15R/16R. Raw registers, RM0433's addresses: no HAL,
-//! nothing outside ITCM.
+//! at 0xE000 and runs `chimera_flasher::run` on SPI2 (the card), FLASH
+//! bank 1, the IWDG, SPI1 (the screen) and RTC_BKP15R/16R (17R in a gate
+//! build). Raw registers, RM0433's addresses: no PAC, nothing outside ITCM.
 #![no_std]
 #![no_main]
 
@@ -38,7 +37,7 @@ use chimera_image::regs::{
 
 use regs::{Reg, backup, flash, gpio, iwdg, scb, spi};
 
-/// The firmware's last word: 16 core vectors (all but SP and reset go to
+/// The blob's first 64 bytes: 16 core vectors (all but SP and reset go to
 /// `fault`), then the blob's header at 0x40.
 #[repr(C)]
 struct Vectors {

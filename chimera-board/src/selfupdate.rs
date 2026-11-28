@@ -31,6 +31,7 @@ use chimera_image::flasher::{
 use embedded_graphics::pixelcolor::IntoStorage;
 use stm32h7xx_hal::pac;
 
+use crate::dfu::INTENT;
 use crate::sd::SdStore;
 
 /// The flasher's ITCM image, sealed (`build.rs`).
@@ -42,9 +43,6 @@ const SPI_KERNEL: Hz = Hz::new(100_000_000);
 
 /// The chip's 96-bit unique ID (RM0433 § 61.1).
 const UID: u32 = 0x1FF1_E800;
-
-/// The soft-reset intent the next boot reads (`dfu`'s BKP13R).
-const INTENT: usize = 13;
 
 /// RTC_BKPxR `index`, through the PAC (BKP0R is at RTC + 0x50 on the H7).
 fn backup(index: usize) -> *mut u32 {
