@@ -13,4 +13,4 @@ pub mod run;
 pub mod sd;
 
 pub use clock::{Clock, Deadline};
-pub use run::{Bar, Card, CardError, Flash, FlashPoll, Io, Marks, Outcome, run};
+pub use run::{Bar, Card, CardError, Flash, FlashPoll, Io, Marks, Outcome, PerMille, run};

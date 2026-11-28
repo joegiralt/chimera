@@ -22,12 +22,14 @@ use chimera_core::console::{
 use chimera_core::project::ProjectStatus;
 use chimera_core::reset::SOFT_INTENT;
 use chimera_core::ui::{UiState, installing, theme};
-use chimera_image::bank1::{BANK1_BASE, BackupReg, ImageLen};
+use chimera_hal::units::Hz;
+use chimera_image::bank1::{BANK1_BASE, BackupReg, ImageCrc, ImageLen};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{
-    BarColours, ITCM_BLOB, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, Plan, blob_ok,
+    BarColours, ITCM_BLOB, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565, Plan, blob_ok,
 };
 use embedded_graphics::pixelcolor::IntoStorage;
+use stm32h7xx_hal::pac;
 
 use crate::sd::SdStore;
 
@@ -36,7 +38,7 @@ static FLASHER: [u8; include_bytes!(concat!(env!("OUT_DIR"), "/flasher.bin")).le
     *include_bytes!(concat!(env!("OUT_DIR"), "/flasher.bin"));
 
 /// SPI2's kernel clock: PLL2P (`clocks.rs` asserts it).
-const SPI_KERNEL_HZ: u32 = 100_000_000;
+const SPI_KERNEL: Hz = Hz::new(100_000_000);
 
 /// The chip's 96-bit unique ID (RM0433 § 61.1).
 const UID: u32 = 0x1FF1_E800;
@@ -47,7 +49,7 @@ const INTENT: usize = 13;
 /// RTC_BKPxR `index`, through the PAC (BKP0R is at RTC + 0x50 on the H7).
 fn backup(index: usize) -> *mut u32 {
     // SAFETY: the RTC's fixed register block; only its address is taken.
-    let rtc = unsafe { &*stm32h7xx_hal::pac::RTC::ptr() };
+    let rtc = unsafe { &*pac::RTC::ptr() };
     rtc.bkpr[index].as_ptr()
 }
 
@@ -119,13 +121,13 @@ fn said(text: &str) -> Bank1Answer {
 }
 
 /// CRC-32 of bank 1's first `len` bytes, as flash holds them.
-fn flash_crc(len: ImageLen) -> u32 {
+fn flash_crc(len: ImageLen) -> ImageCrc {
     // SAFETY: bank 1's firmware area, readable flash this firmware runs
     // from, `len` at most its size.
     let bytes = unsafe { core::slice::from_raw_parts(BANK1_BASE as *const u8, len.get() as usize) };
     let mut crc = Crc32::new();
     crc.update(bytes);
-    crc.finish()
+    ImageCrc::of(&crc)
 }
 
 /// The bar's track, fill and failure colours as the panel takes them:
@@ -135,8 +137,8 @@ fn bar_colours(display: &crate::Display) -> BarColours {
         [theme::ACCENT_SOFT, theme::ACCENT, theme::ALERT].map(|colour| colour.into_storage());
     let mut bytes = [0u8; 6];
     display.frame().palette.map_into(&canonical, &mut bytes);
-    let [track, fill, alert] =
-        [0, 1, 2].map(|index| u16::from_be_bytes([bytes[2 * index], bytes[2 * index + 1]]));
+    let [track, fill, alert] = [0, 1, 2]
+        .map(|index| PanelRgb565(u16::from_be_bytes([bytes[2 * index], bytes[2 * index + 1]])));
     BarColours { track, fill, alert }
 }
 
@@ -172,8 +174,8 @@ fn answer(store: &mut SdStore, ui: &UiState, line: &EdLine, cpu_hz: u32) -> Bank
         arg.ask,
         checked.len,
         checked.crc,
-        cpu_hz,
-        SPI_KERNEL_HZ,
+        Hz::new(cpu_hz),
+        SPI_KERNEL,
         checked.ext,
     ) else {
         return refused(Bank1Refusal::Card(chimera_hal::store::StoreError::Corrupt));
@@ -263,39 +265,60 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
 /// # Safety
 /// Interrupts off; nothing returns to the firmware after.
 unsafe fn quiesce() {
-    let poke = |addr: u32, change: &dyn Fn(u32) -> u32| {
-        // SAFETY: the caller's: fixed registers of this chip.
-        unsafe { write_volatile(addr as *mut u32, change(read_volatile(addr as *const u32))) };
-    };
-    poke(0xE000_E010, &|_| 0); // SYST_CSR
-    for bank in 0..8 {
-        poke(0xE000_E180 + 4 * bank, &|_| u32::MAX); // NVIC_ICER
-        poke(0xE000_E280 + 4 * bank, &|_| u32::MAX); // NVIC_ICPR
+    /// A register's bits with `bits` cleared (an `EN`, `SAIEN`, DMA request).
+    macro_rules! clear {
+        ($reg:expr, $bits:expr) => {
+            // SAFETY: the caller's: every register here is stopped for
+            // good, and the cleared bits only stop what it drives.
+            $reg.modify(|value, bits| unsafe { bits.bits(value.bits() & !$bits) })
+        };
     }
-    // SAI1-4, blocks A and B: SAIEN off.
-    for sai in [0x4001_5800, 0x4001_5C00, 0x4001_6000, 0x5800_5400u32] {
-        for block in [0x04, 0x24] {
-            poke(sai + block, &|value| value & !(1 << 16));
+    // SAFETY: the caller's: the instrument is stopped, and these blocks
+    // are only written to stop it.
+    let (core, dp) = unsafe { (cortex_m::Peripherals::steal(), pac::Peripherals::steal()) };
+    // SAFETY: SysTick off and every NVIC line disabled and unpended, as the
+    // caller's: nothing is served again.
+    unsafe {
+        core.SYST.csr.write(0);
+        for bank in 0..8 {
+            core.NVIC.icer[bank].write(u32::MAX);
+            core.NVIC.icpr[bank].write(u32::MAX);
         }
     }
-    // DMA1 and DMA2: eight streams each, SxCR.EN off.
-    for dma in [0x4002_0000u32, 0x4002_0400] {
-        for stream in 0..8 {
-            poke(dma + 0x10 + 0x18 * stream, &|value| value & !1);
+    const EN: u32 = 1;
+    const SAIEN: u32 = 1 << 16;
+    for sai in [&dp.SAI1.ch, &dp.SAI2.ch, &dp.SAI3.ch, &dp.SAI4.ch] {
+        for block in sai {
+            clear!(block.cr1, SAIEN);
         }
     }
-    // BDMA: eight channels, CCRx.EN off. MDMA: sixteen, CxCR.EN off.
-    for channel in 0..8 {
-        poke(0x5802_5408 + 0x14 * channel, &|value| value & !1);
+    for dma in [&dp.DMA1.st, &dp.DMA2.st] {
+        for stream in dma {
+            clear!(stream.cr, EN);
+        }
     }
-    for channel in 0..16 {
-        poke(0x5200_004C + 0x40 * channel, &|value| value & !1);
+    for channel in &dp.BDMA.ch {
+        clear!(channel.cr, EN);
     }
-    // SPI2: no more DMA requests (the flasher re-sets it up polled).
-    poke(0x4000_3808, &|value| value & !((1 << 14) | (1 << 15)));
-    // RCC_AHB1RSTR: OTG1 HS (bit 25) and OTG2 FS (bit 27) through reset.
-    poke(0x5802_4480, &|value| value | (1 << 25) | (1 << 27));
-    poke(0x5802_4480, &|value| value & !((1 << 25) | (1 << 27)));
+    let mdma = &dp.MDMA;
+    for channel in [
+        &mdma.ch0, &mdma.ch1, &mdma.ch2, &mdma.ch3, &mdma.ch4, &mdma.ch5, &mdma.ch6, &mdma.ch7,
+        &mdma.ch8, &mdma.ch9, &mdma.ch10, &mdma.ch11, &mdma.ch12, &mdma.ch13, &mdma.ch14,
+        &mdma.ch15,
+    ] {
+        clear!(channel.cr, EN);
+    }
+    // SPI2: no more DMA requests (the flasher sets it up again, polled).
+    dp.SPI2
+        .cfg1
+        .modify(|_, bits| bits.rxdmaen().clear_bit().txdmaen().clear_bit());
+    // OTG1 HS and OTG2 FS through reset: the host sees the detach at once.
+    dp.RCC
+        .ahb1rstr
+        .modify(|_, bits| bits.usb1otgrst().set_bit().usb2otgrst().set_bit());
+    dp.RCC
+        .ahb1rstr
+        .modify(|_, bits| bits.usb1otgrst().clear_bit().usb2otgrst().clear_bit());
 }
 
 /// `status`'s lines.
@@ -322,20 +345,20 @@ const BACKUP_POLLS: u32 = 100_000;
 /// Backup register `index` written and read back until it holds, the
 /// watchdog fed while it waits.
 fn backup_write(index: usize, value: u32) {
-    // SAFETY: one of this module's backup registers (`backup`), and IWDG1's
-    // key register written its refresh key.
+    // SAFETY: IWDG1's key register, written only its refresh key.
+    let iwdg = unsafe { &*pac::IWDG::ptr() };
+    // SAFETY: one of this module's backup registers (`backup`).
     unsafe {
         write_volatile(backup(index), value);
         let _ = (0..BACKUP_POLLS).any(|_| {
-            write_volatile(IWDG_KR as *mut u32, IWDG_REFRESH);
+            iwdg.kr.write(|key| key.key().bits(IWDG_REFRESH));
             read_volatile(backup(index)) == value
         });
     }
 }
 
-/// IWDG1's key register and its refresh key (RM0433 § 47).
-const IWDG_KR: u32 = 0x5800_4800;
-const IWDG_REFRESH: u32 = 0xAAAA;
+/// IWDG1's refresh key (RM0433 § 47).
+const IWDG_REFRESH: u16 = 0xAAAA;
 
 /// A reset with the soft intent set: the old firmware, untouched.
 fn soft_reset() -> ! {

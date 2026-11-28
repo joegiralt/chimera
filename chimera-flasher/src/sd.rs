@@ -12,6 +12,8 @@ use embedded_hal::delay::DelayNs;
 use embedded_hal::spi::{ErrorType, Operation, SpiDevice};
 use embedded_sdmmc::{Block, BlockDevice, BlockIdx, SdCard};
 
+use chimera_hal::units::Lba;
+
 use crate::run::{Card, CardError};
 
 /// SPI2 and the card's chip select, one byte each way at a time.
@@ -87,7 +89,9 @@ impl<B: SpiBus, D: DelayNs> Card for Sd<B, D> {
         Ok(())
     }
 
-    fn read(&mut self, lba: u32, blocks: &mut [Block]) -> Result<(), CardError> {
-        self.0.read(blocks, BlockIdx(lba)).map_err(|_| CardError)
+    fn read(&mut self, lba: Lba, blocks: &mut [Block]) -> Result<(), CardError> {
+        self.0
+            .read(blocks, BlockIdx(lba.get()))
+            .map_err(|_| CardError)
     }
 }

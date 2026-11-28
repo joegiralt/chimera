@@ -15,7 +15,7 @@
 use core::fmt::{self, Write};
 
 use chimera_hal::store::{BANK1_IMAGE, Extents, RunsError, Store, StoreError, VolumeId};
-use chimera_image::bank1::{Bank1Mark, ImageLen, StagedHead, vectors_valid};
+use chimera_image::bank1::{Bank1Mark, ImageCrc, ImageLen, StagedHead, vectors_valid};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::Mode;
 use chimera_image::{FORMAT, ImageRead, Seal, Verdict, Version, judge};
@@ -37,7 +37,7 @@ pub struct Bank1Arg {
     /// The flasher's mode: `dry` stops before its first erase.
     pub ask: Mode,
     pub size: u32,
-    pub crc: u32,
+    pub crc: ImageCrc,
     /// Install even when bank 1 already holds this image (the gate's
     /// reinstall of the running build).
     pub same: bool,
@@ -104,7 +104,7 @@ impl Bank1Arg {
             next = words.next()?;
         }
         let size = number(next, 10, 10)?;
-        let crc = number(words.next()?, 16, 8)?;
+        let crc = ImageCrc::new(number(words.next()?, 16, 8)?);
         words.next().is_none().then_some(Bank1Arg {
             ask,
             size,
@@ -130,8 +130,8 @@ pub enum Bank1Refusal {
         want: u32,
     },
     Crc {
-        have: u32,
-        want: u32,
+        have: ImageCrc,
+        want: ImageCrc,
     },
     /// Its first 8 bytes are no vector table.
     Vectors,
@@ -155,7 +155,7 @@ pub enum Pairing {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Checked {
     pub len: ImageLen,
-    pub crc: u32,
+    pub crc: ImageCrc,
     /// The file's runs on the card, as the store found them.
     pub ext: Extents,
     pub pairing: Pairing,
@@ -233,7 +233,7 @@ pub fn check<S: Store + ?Sized>(
     store: &mut S,
     arg: &Bank1Arg,
     installed: Option<Seal>,
-    flash_crc: impl FnOnce(ImageLen) -> u32,
+    flash_crc: impl FnOnce(ImageLen) -> ImageCrc,
 ) -> Result<Checked, NotRun> {
     let vol = store.mount().map_err(card)?;
     let file = store.runs(vol, BANK1_IMAGE).map_err(|error| match error {
@@ -269,7 +269,7 @@ pub fn check<S: Store + ?Sized>(
         staged_count.feed(bytes);
         offset += take as u32;
     }
-    let crc = crc.finish();
+    let crc = ImageCrc::of(&crc);
     if crc != arg.crc {
         return Err(Bank1Refusal::Crc {
             have: crc,

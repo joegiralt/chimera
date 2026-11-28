@@ -22,12 +22,13 @@ use embedded_sdmmc::Block;
 
 use chimera_fat::h7_spi::Mbr;
 use chimera_flasher::sd::{Sd, SpiBus};
-use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, run};
+use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, PerMille, run};
+use chimera_hal::units::{Cycles, Hz};
 use chimera_image::bank1::{
-    AbortWhy, BANK1_BASE, BANK1_END, BackupReg, Bank1Mark, Bank1Sector, Bank1Word,
+    AbortWhy, BANK1_BASE, BANK1_END, BackupReg, Bank1Mark, Bank1Sector, Bank1Word, FlashWordBytes,
 };
 use chimera_image::flasher::{
-    BAR, BLOB_HEADER, BarColours, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, Plan,
+    BAR, BLOB_HEADER, BarColours, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565, Plan,
 };
 use chimera_image::regs::{
     CCR_CLEAR, CR_LOCK, CR_PG, CR_SER, CR_START, KEYS, SR_DBECCERR, SR_ERRORS, busy, erase_cr1,
@@ -98,10 +99,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
     // SAFETY: the one write, before anything reads it.
     unsafe { COLOURS = Some(colours) };
     let mut clock = Dwt;
-    let card = Sd::new(
-        Spi2::new(plan.spi_kernel_hz),
-        Delay(plan.cpu_hz / 1_000_000),
-    );
+    let card = Sd::new(Spi2::new(plan.spi_kernel), Delay::at(plan.cpu));
     #[cfg(feature = "gate")]
     let mut card = gate::Faulty::armed(card, &plan);
     #[cfg(not(feature = "gate"))]
@@ -170,7 +168,7 @@ fn reset() -> ! {
 }
 
 fn backup_mark(mark: Bank1Mark) {
-    backup_write(backup(BackupReg::MarkCrc), mark.crc());
+    backup_write(backup(BackupReg::MarkCrc), mark.crc_word());
     backup_write(backup(BackupReg::Mark), mark.word());
 }
 
@@ -192,8 +190,8 @@ fn backup_write(reg: Reg, value: u32) {
 struct Dwt;
 
 impl Clock for Dwt {
-    fn now(&mut self) -> u32 {
-        regs::read(regs::DWT_CYCCNT)
+    fn now(&mut self) -> Cycles {
+        Cycles::new(regs::read(regs::DWT_CYCCNT))
     }
 
     fn kick(&mut self) {
@@ -201,14 +199,21 @@ impl Clock for Dwt {
     }
 }
 
-/// `embedded_sdmmc`'s waits, on the cycle counter, kicking.
+/// `embedded_sdmmc`'s waits, on the cycle counter, kicking: its cycles a
+/// microsecond.
 struct Delay(u32);
+
+impl Delay {
+    fn at(cpu: Hz) -> Self {
+        Delay(cpu.get() / 1_000_000)
+    }
+}
 
 impl DelayNs for Delay {
     fn delay_ns(&mut self, ns: u32) {
         let start = Dwt.now();
-        let span = ns.div_ceil(1_000).saturating_mul(self.0);
-        while Dwt.now().wrapping_sub(start) < span {
+        let span = Cycles::new(ns.div_ceil(1_000).saturating_mul(self.0));
+        while Dwt.now().since(start) < span {
             Dwt.kick();
         }
     }
@@ -246,10 +251,10 @@ struct Spi2 {
 }
 
 impl Spi2 {
-    fn new(kernel_hz: u32) -> Self {
+    fn new(kernel: Hz) -> Self {
         Spi2 {
-            slow: mbr_at_most(kernel_hz, 400_000),
-            fast: mbr_at_most(kernel_hz, 25_000_000),
+            slow: mbr_at_most(kernel, Hz::new(400_000)),
+            fast: mbr_at_most(kernel, Hz::new(25_000_000)),
         }
     }
 
@@ -274,8 +279,9 @@ impl Spi2 {
 }
 
 /// The fastest divider whose SCK is at most `hz`, else /256, the slowest.
-fn mbr_at_most(kernel_hz: u32, hz: u32) -> Mbr {
-    match Mbr::fastest(kernel_hz, hz).or(Mbr::fastest(kernel_hz, kernel_hz >> 8)) {
+fn mbr_at_most(kernel: Hz, sck: Hz) -> Mbr {
+    let kernel = kernel.get();
+    match Mbr::fastest(kernel, sck.get()).or(Mbr::fastest(kernel, kernel >> 8)) {
         Some(mbr) => mbr,
         // `kernel >> 8` is always reached by /256: before any erase, so
         // the fault path's reset is safe.
@@ -329,7 +335,7 @@ impl Flash for BankOne {
         regs::write(flash::CR1, cr | CR_START);
     }
 
-    fn start_program(&mut self, word: Bank1Word, data: &[u8; 32]) {
+    fn start_program(&mut self, word: Bank1Word, data: &FlashWordBytes) {
         // `Bank1Word` is in S1..S7 by construction; asserted again where the
         // bytes go out (a panic before `Writing` resets, after it halts).
         assert!(word.get() >= BANK1_BASE && word.get() + 32 <= BANK1_END);
@@ -357,7 +363,7 @@ impl Flash for BankOne {
         regs::write(flash::CCR1, CCR_CLEAR);
     }
 
-    fn read(&mut self, word: Bank1Word) -> Option<[u8; 32]> {
+    fn read(&mut self, word: Bank1Word) -> Option<FlashWordBytes> {
         regs::write(flash::CCR1, CCR_CLEAR);
         let data = regs::masked_read(word.get());
         let bad = regs::read(flash::SR1) & SR_DBECCERR != 0;
@@ -405,7 +411,7 @@ impl Panel {
     }
 
     /// Columns `x0..x1` of the band in `colour`.
-    fn fill(&self, x0: u16, x1: u16, colour: u16) {
+    fn fill(&self, x0: u16, x1: u16, colour: PanelRgb565) {
         let spec = BAR;
         if x1 <= x0 || spec.height == 0 {
             return;
@@ -424,7 +430,7 @@ impl Panel {
         let pins = gpio::GPIOD + gpio::BSRR;
         regs::write(pins, 1 << 8);
         regs::write(pins, 1 << (10 + 16));
-        let pair = colour.to_be_bytes();
+        let pair = colour.0.to_be_bytes();
         let mut row = [0u8; 64];
         for chunk in row.as_chunks_mut::<2>().0 {
             *chunk = pair;
@@ -441,7 +447,7 @@ impl Panel {
 }
 
 impl Bar for Panel {
-    fn progress(&mut self, per_mille: u16) {
+    fn progress(&mut self, done: PerMille) {
         let spec = BAR;
         let drawn = match self.drawn {
             Some(drawn) => drawn,
@@ -450,7 +456,7 @@ impl Bar for Panel {
                 0
             }
         };
-        let to = (u32::from(spec.width) * u32::from(per_mille.min(1000)) / 1000) as u16;
+        let to = (u32::from(spec.width) * u32::from(done.get()) / 1000) as u16;
         if to > drawn {
             self.fill(spec.x + drawn, spec.x + to, self.colours.fill);
         }
@@ -470,7 +476,7 @@ impl Bar for Panel {
 #[cfg(feature = "gate")]
 mod gate {
     use chimera_flasher::{Card, CardError};
-    use chimera_hal::units::FileBlock;
+    use chimera_hal::units::{FileBlock, Lba};
     use chimera_image::bank1::GateCardFail;
     use chimera_image::flasher::Plan;
     use embedded_sdmmc::Block;
@@ -480,7 +486,7 @@ mod gate {
     pub(super) struct Faulty<C> {
         card: C,
         how: GateCardFail,
-        lba: Option<u32>,
+        lba: Option<Lba>,
         hits: u32,
     }
 
@@ -494,7 +500,7 @@ mod gate {
                 lba: plan
                     .ext()
                     .locate(FileBlock::new(GateCardFail::BLOCK))
-                    .map(|(lba, _)| lba.get()),
+                    .map(|(lba, _)| lba),
                 hits: 0,
             }
         }
@@ -505,9 +511,13 @@ mod gate {
             self.card.init()
         }
 
-        fn read(&mut self, lba: u32, blocks: &mut [Block]) -> Result<(), CardError> {
+        fn read(&mut self, lba: Lba, blocks: &mut [Block]) -> Result<(), CardError> {
+            let first = lba.get();
             let count = blocks.len() as u32;
-            if self.lba.is_some_and(|at| (lba..lba + count).contains(&at)) {
+            if self
+                .lba
+                .is_some_and(|at| (first..first + count).contains(&at.get()))
+            {
                 self.hits += 1;
                 let fails = match self.how {
                     GateCardFail::None => false,

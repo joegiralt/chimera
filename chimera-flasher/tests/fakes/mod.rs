@@ -10,15 +10,17 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use chimera_flasher::{Bar, Card, CardError, Clock, Flash, FlashPoll, Marks};
+use chimera_flasher::{Bar, Card, CardError, Clock, Flash, FlashPoll, Marks, PerMille};
 use chimera_hal::store::{Extents, Runs};
-use chimera_hal::units::{BlockCount, Lba};
-use chimera_image::bank1::{BANK1_BASE, BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, SECTOR_LEN};
+use chimera_hal::units::{BlockCount, Cycles, Hz, Lba};
+use chimera_image::bank1::{
+    BANK1_BASE, BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, FlashWordBytes, ImageCrc, SECTOR_LEN,
+};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{Mode, Plan};
 use embedded_sdmmc::Block;
 
-pub const CPU_HZ: u32 = 1_000_000;
+pub const CPU: Hz = Hz::new(1_000_000);
 
 /// Shared fake time, and the watchdog's kicks in it: the clock kicks, and
 /// so does the card, as the real driver's byte waits do.
@@ -62,9 +64,9 @@ impl FakeClock {
 }
 
 impl Clock for FakeClock {
-    fn now(&mut self) -> u32 {
+    fn now(&mut self) -> Cycles {
         self.time.pass(2);
-        self.time.now() as u32
+        Cycles::new(self.time.now() as u32)
     }
 
     fn kick(&mut self) {
@@ -140,7 +142,8 @@ impl Card for FakeCard {
         }
     }
 
-    fn read(&mut self, lba: u32, blocks: &mut [Block]) -> Result<(), CardError> {
+    fn read(&mut self, lba: Lba, blocks: &mut [Block]) -> Result<(), CardError> {
+        let lba = lba.get();
         self.reads += 1;
         if self.wedge_at == Some(self.reads) {
             self.wedged = true;
@@ -288,7 +291,7 @@ impl Flash for FakeFlash {
         };
     }
 
-    fn start_program(&mut self, word: Bank1Word, data: &[u8; 32]) {
+    fn start_program(&mut self, word: Bank1Word, data: &FlashWordBytes) {
         assert!(self.unlocked, "program before unlock");
         let offset = word.get() - BANK1_BASE;
         if self.frozen() || self.cutting(Op::Program(offset)) {
@@ -352,7 +355,7 @@ impl Flash for FakeFlash {
         self.running = Running::Idle;
     }
 
-    fn read(&mut self, word: Bank1Word) -> Option<[u8; 32]> {
+    fn read(&mut self, word: Bank1Word) -> Option<FlashWordBytes> {
         let offset = word.get() - BANK1_BASE;
         if Self::take(&mut self.ecc, offset) {
             return None;
@@ -370,9 +373,9 @@ pub struct FakeBar {
 }
 
 impl Bar for FakeBar {
-    fn progress(&mut self, per_mille: u16) {
-        self.went_back |= per_mille < self.last;
-        self.last = per_mille;
+    fn progress(&mut self, done: PerMille) {
+        self.went_back |= done.get() < self.last;
+        self.last = done.get();
     }
 
     fn failed(&mut self) {
@@ -407,10 +410,10 @@ pub fn image(len: usize, seed: u32) -> Vec<u8> {
     bytes
 }
 
-pub fn crc(bytes: &[u8]) -> u32 {
+pub fn crc(bytes: &[u8]) -> ImageCrc {
     let mut crc = Crc32::new();
     crc.update(bytes);
-    crc.finish()
+    ImageCrc::of(&crc)
 }
 
 /// Contiguous from block 2048, or split in `pieces` scattered runs.
@@ -434,5 +437,5 @@ pub fn runs_for(len: usize, pieces: u32) -> Extents {
 
 pub fn plan(mode: Mode, file: &[u8], runs: &Extents) -> Plan {
     let len = chimera_image::bank1::ImageLen::new(file.len() as u32).expect("an image length");
-    Plan::new(mode, len, crc(file), CPU_HZ, 100_000_000, *runs).expect("a plan")
+    Plan::new(mode, len, crc(file), CPU, Hz::new(100_000_000), *runs).expect("a plan")
 }

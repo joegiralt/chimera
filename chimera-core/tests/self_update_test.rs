@@ -13,7 +13,7 @@ use chimera_core::console::{
 use chimera_core::console::{Console, Request, STAGED};
 use chimera_hal::store::{BANK1_IMAGE, Dir, Store};
 use chimera_hal::testkit::MemStore;
-use chimera_image::bank1::{AbortWhy, Bank1Mark, ImageLen};
+use chimera_image::bank1::{AbortWhy, Bank1Mark, ImageCrc, ImageLen};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::Mode;
 use chimera_image::{Header, IMAGE_BODY, Seal, Version};
@@ -78,7 +78,7 @@ fn arg(bytes: &[u8]) -> Bank1Arg {
     Bank1Arg {
         ask: Mode::Install,
         size: bytes.len() as u32,
-        crc: crc(bytes),
+        crc: ImageCrc::new(crc(bytes)),
         same: false,
     }
 }
@@ -87,8 +87,8 @@ fn installed() -> Option<Seal> {
     Seal::new(INSTALLED)
 }
 
-fn never(_: ImageLen) -> u32 {
-    0
+fn never(_: ImageLen) -> ImageCrc {
+    ImageCrc::new(0)
 }
 
 #[test]
@@ -97,7 +97,7 @@ fn the_verbs_parse_and_anything_else_is_usage() {
         Some(Bank1Verb::Run(Bank1Arg {
             ask,
             size,
-            crc,
+            crc: ImageCrc::new(crc),
             same: false,
         }))
     };
@@ -179,7 +179,7 @@ fn every_refusal_comes_in_order_with_nothing_written() {
         }
     );
     let mut wrong = arg(&bin);
-    wrong.crc ^= 1;
+    wrong.crc = ImageCrc::new(wrong.crc.get() ^ 1);
     assert!(matches!(
         refused(&mut store, wrong),
         Bank1Refusal::Crc { .. }
@@ -219,7 +219,7 @@ fn every_refusal_comes_in_order_with_nothing_written() {
 #[test]
 fn the_same_image_is_already_installed_unless_asked_again() {
     let bin = firmware(INSTALLED, 4_000);
-    let same_crc = crc(&bin);
+    let same_crc = ImageCrc::new(crc(&bin));
     let mut store = card(&[(BANK1_IMAGE, bin.clone())]);
     assert_eq!(
         bank1_check(&mut store, &arg(&bin), installed(), |_| same_crc),
@@ -249,8 +249,8 @@ fn answers_read_as_the_editor_expects() {
     assert_eq!(said(Bank1Refusal::Nothing), "ERR bank1: nothing staged\n");
     assert_eq!(
         said(Bank1Refusal::Crc {
-            have: 0xABCD,
-            want: 0x1234_5678
+            have: ImageCrc::new(0xABCD),
+            want: ImageCrc::new(0x1234_5678)
         }),
         "ERR bank1: crc 0000abcd not 12345678\n"
     );
@@ -261,7 +261,7 @@ fn answers_read_as_the_editor_expects() {
     let install = Bank1Arg {
         ask: Mode::Install,
         size: 912_288,
-        crc: 0x1A2B_3C4D,
+        crc: ImageCrc::new(0x1A2B_3C4D),
         same: false,
     };
     assert_eq!(
@@ -291,8 +291,10 @@ fn status_names_the_capability_the_unit_and_the_last_run() {
         text
     };
     assert_eq!(lines(0), "selfupdate 1\nunit 0034002b3138510a37363337\n");
-    assert!(lines(Bank1Mark::Done(0).word()).ends_with("bank1 last ok 1a2b3c4d\n"));
-    assert!(lines(Bank1Mark::Dry(0).word()).ends_with("bank1 last dry ok 1a2b3c4d\n"));
+    assert!(lines(Bank1Mark::Done(ImageCrc::new(0)).word()).ends_with("bank1 last ok 1a2b3c4d\n"));
+    assert!(
+        lines(Bank1Mark::Dry(ImageCrc::new(0)).word()).ends_with("bank1 last dry ok 1a2b3c4d\n")
+    );
     assert!(lines(Bank1Mark::Writing.word()).ends_with("bank1 last interrupted\n"));
     assert!(
         lines(Bank1Mark::Aborted(AbortWhy::CardRead).word())

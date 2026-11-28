@@ -8,9 +8,9 @@
 //! the CRC are the checks.
 
 use chimera_hal::store::{Extents, MAX_RUNS, Runs};
-use chimera_hal::units::{BlockCount, Lba};
+use chimera_hal::units::{BlockCount, Hz, Lba};
 
-use crate::bank1::ImageLen;
+use crate::bank1::{ImageCrc, ImageLen};
 use crate::crc::Crc32;
 
 /// The blob's link and load address: its vector table, 1 KB aligned for
@@ -118,14 +118,18 @@ pub const BAR: Band = Band {
     height: 8,
 };
 
-/// The bar's colours as the panel takes them (the theme's palette already
-/// applied): the empty track the flasher paints first, the fill, and the
-/// failure's.
+/// An RGB565 colour as the panel takes it: the theme's palette applied,
+/// in the panel's byte order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct PanelRgb565(pub u16);
+
+/// The bar's colours: the empty track the flasher paints first, the fill,
+/// and the failure's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct BarColours {
-    pub track: u16,
-    pub fill: u16,
-    pub alert: u16,
+    pub track: PanelRgb565,
+    pub fill: PanelRgb565,
+    pub alert: PanelRgb565,
 }
 
 /// What the checks found for the flasher: the image, where it lies on the
@@ -135,9 +139,11 @@ pub struct Plan {
     pub mode: Mode,
     pub pull: PullAt,
     pub len: ImageLen,
-    pub crc: u32,
-    pub cpu_hz: u32,
-    pub spi_kernel_hz: u32,
+    pub crc: ImageCrc,
+    /// The core clock the cycle counter runs at.
+    pub cpu: Hz,
+    /// SPI2's kernel clock, its dividers' input.
+    pub spi_kernel: Hz,
     ext: Extents,
 }
 
@@ -152,22 +158,22 @@ impl Plan {
     pub fn new(
         mode: Mode,
         len: ImageLen,
-        crc: u32,
-        cpu_hz: u32,
-        spi_kernel_hz: u32,
+        crc: ImageCrc,
+        cpu: Hz,
+        spi_kernel: Hz,
         ext: Extents,
     ) -> Option<Plan> {
         let blocks = ext
             .kept()
             .iter()
             .try_fold(0u32, |sum, (_, blocks)| sum.checked_add(blocks.get()))?;
-        (blocks >= len.blocks()).then_some(Plan {
+        (blocks >= len.blocks().get()).then_some(Plan {
             mode,
             pull: PullAt::None,
             len,
             crc,
-            cpu_hz,
-            spi_kernel_hz,
+            cpu,
+            spi_kernel,
             ext,
         })
     }
@@ -194,16 +200,16 @@ impl Plan {
         let runs = self.ext.kept();
         let words = [
             self.len.get(),
-            self.crc,
-            self.cpu_hz,
-            self.spi_kernel_hz,
+            self.crc.get(),
+            self.cpu.get(),
+            self.spi_kernel.get(),
             runs.len() as u32,
         ];
         for (index, word) in words.into_iter().enumerate() {
             bytes[0x0C + 4 * index..0x10 + 4 * index].copy_from_slice(&word.to_le_bytes());
         }
         let colours = [colours.track, colours.fill, colours.alert];
-        for (index, value) in colours.into_iter().enumerate() {
+        for (index, PanelRgb565(value)) in colours.into_iter().enumerate() {
             bytes[0x20 + 2 * index..0x22 + 2 * index].copy_from_slice(&value.to_le_bytes());
         }
         for (index, (lba, blocks)) in runs.iter().enumerate() {
@@ -246,17 +252,21 @@ impl Plan {
             let blocks = BlockCount::new(u32_at(bytes, at + 4))?;
             runs.push(Lba::new(u32_at(bytes, at)), blocks);
         }
-        let half =
-            |index: usize| u16::from_le_bytes([bytes[0x20 + 2 * index], bytes[0x21 + 2 * index]]);
+        let half = |index: usize| {
+            PanelRgb565(u16::from_le_bytes([
+                bytes[0x20 + 2 * index],
+                bytes[0x21 + 2 * index],
+            ]))
+        };
         let plan = Plan {
             mode,
             pull,
             ..Plan::new(
                 mode,
                 ImageLen::new(u32_at(bytes, 0x0C))?,
-                u32_at(bytes, 0x10),
-                u32_at(bytes, 0x14),
-                u32_at(bytes, 0x18),
+                ImageCrc::new(u32_at(bytes, 0x10)),
+                Hz::new(u32_at(bytes, 0x14)),
+                Hz::new(u32_at(bytes, 0x18)),
                 runs.finish().ok()?,
             )?
         };

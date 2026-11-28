@@ -4,13 +4,14 @@
 //! Bank 1's self-update types and the flasher's plan (ADR 0344).
 
 use chimera_hal::store::{Extents, Runs};
-use chimera_hal::units::{BlockCount, Lba};
+use chimera_hal::units::{BlockCount, Hz, Lba};
 use chimera_image::bank1::{
-    AbortWhy, BANK1_BASE, BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, ImageLen, VECTOR_WORD,
-    vectors_valid,
+    AbortWhy, BANK1_BASE, BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, ImageCrc, ImageLen,
+    VECTOR_WORD, vectors_valid,
 };
 use chimera_image::flasher::{
-    BLOB_HEADER, BLOB_HEADER_AT, BarColours, Mode, PLAN_LEN, Plan, PullAt, blob_ok, seal_blob,
+    BLOB_HEADER, BLOB_HEADER_AT, BarColours, Mode, PLAN_LEN, PanelRgb565, Plan, PullAt, blob_ok,
+    seal_blob,
 };
 use chimera_image::regs::erase_cr1;
 
@@ -48,7 +49,7 @@ fn an_image_spans_its_sectors_from_s1() {
     let len = ImageLen::new(131_073).unwrap();
     assert_eq!(len.within(Bank1Sector::S2), 131_072..131_073);
     assert_eq!(len.within(Bank1Sector::S3), 131_073..131_073);
-    assert_eq!(len.blocks(), 257);
+    assert_eq!(len.blocks().get(), 257);
 }
 
 #[test]
@@ -72,15 +73,19 @@ fn vectors_are_checked_as_the_bootloader_would_want() {
 fn marks_round_trip_and_strangers_read_none() {
     let all = [
         Bank1Mark::Writing,
-        Bank1Mark::Done(0x1A2B_3C4D),
-        Bank1Mark::Dry(7),
+        Bank1Mark::Done(ImageCrc::new(0x1A2B_3C4D)),
+        Bank1Mark::Dry(ImageCrc::new(7)),
         Bank1Mark::Aborted(AbortWhy::Plan),
         Bank1Mark::Aborted(AbortWhy::Fault),
     ];
     for mark in all {
-        assert_eq!(Bank1Mark::read(mark.word(), mark.crc()), Some(mark));
+        assert_eq!(Bank1Mark::read(mark.word(), mark.crc_word()), Some(mark));
     }
-    assert_eq!(Bank1Mark::Writing.crc(), 0, "a mark without a CRC has none");
+    assert_eq!(
+        Bank1Mark::Writing.crc_word(),
+        0,
+        "a mark without a CRC has none"
+    );
     assert_eq!(Bank1Mark::read(0, 0), None);
     assert_eq!(Bank1Mark::read(0xB1A1_0499, 0), None);
     assert_eq!(Bank1Mark::read(0xB1A1_0101, 0), None);
@@ -99,9 +104,9 @@ fn plan(list: &[(u32, u32)]) -> Option<Plan> {
     Plan::new(
         Mode::Install,
         ImageLen::new(1500)?,
-        0x1234_5678,
-        480_000_000,
-        100_000_000,
+        ImageCrc::new(0x1234_5678),
+        Hz::new(480_000_000),
+        Hz::new(100_000_000),
         runs(list)?,
     )
 }
@@ -121,9 +126,9 @@ fn a_plan_round_trips_and_any_flipped_byte_refuses() {
     let mut original = plan(&[(7, 3), (40, 1)]).unwrap();
     original.pull = PullAt::Mid;
     let colours = BarColours {
-        track: 0x0841,
-        fill: 0x07E0,
-        alert: 0xF800,
+        track: PanelRgb565(0x0841),
+        fill: PanelRgb565(0x07E0),
+        alert: PanelRgb565(0xF800),
     };
     let bytes = original.encode(colours);
     assert_eq!(Plan::decode(&bytes), Some((original, colours)));

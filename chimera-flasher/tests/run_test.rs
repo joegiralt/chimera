@@ -8,7 +8,7 @@ mod fakes;
 use chimera_flasher::{Io, Outcome, run};
 use chimera_hal::store::Extents;
 use chimera_hal::units::FileBlock;
-use chimera_image::bank1::{AbortWhy, Bank1Mark, Bank1Sector};
+use chimera_image::bank1::{AbortWhy, Bank1Mark, Bank1Sector, ImageCrc};
 use chimera_image::flasher::{Mode, Plan};
 use embedded_sdmmc::Block;
 use fakes::{
@@ -157,7 +157,10 @@ fn every_dry_failure_aborts_before_any_erase() {
             |rig, _| rig.card.bad.push((2048 + 700, 1)),
             AbortWhy::CardRead,
         ),
-        (|_, plan| plan.crc ^= 1, AbortWhy::Crc),
+        (
+            |_, plan| plan.crc = ImageCrc::new(plan.crc.get() ^ 1),
+            AbortWhy::Crc,
+        ),
         (
             |rig, plan| {
                 let at = rig.runs.first().get() as usize * 512;

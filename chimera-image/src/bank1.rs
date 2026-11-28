@@ -6,7 +6,10 @@
 //! image's length; the vector-table check; and the outcome the flasher
 //! leaves in RTC_BKP15R for the next boot.
 
+use chimera_hal::units::BlockCount;
+
 use crate::Version;
+use crate::crc::Crc32;
 use crate::header::{COMMIT, COMMIT_OFF, FLASH_WORD, FORMAT_OFF, MAGIC, SEAL_OFF, VERSION_OFF};
 
 /// The firmware's vector table: where bootloader 1.09 jumps.
@@ -53,6 +56,9 @@ impl Bank1Sector {
         (self.index() as u32 - 1) * SECTOR_LEN
     }
 }
+
+/// One flash word's bytes: what a program writes at once.
+pub type FlashWordBytes = [u8; FLASH_WORD as usize];
 
 /// A flash word in bank 1's firmware area, 32-byte aligned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,9 +119,12 @@ impl ImageLen {
         self.0
     }
 
-    /// The card blocks (512 B) the file spans.
-    pub const fn blocks(self) -> u32 {
-        self.0.div_ceil(512)
+    /// The card blocks (512 B) the file spans: at least one.
+    pub const fn blocks(self) -> BlockCount {
+        match BlockCount::new(self.0.div_ceil(512)) {
+            Some(blocks) => blocks,
+            None => BlockCount::ONE,
+        }
     }
 
     /// The sectors the image spans, S1 first.
@@ -128,6 +137,49 @@ impl ImageLen {
     pub fn within(self, sector: Bank1Sector) -> core::ops::Range<u32> {
         let start = sector.offset().min(self.0);
         start..(sector.offset() + SECTOR_LEN).min(self.0)
+    }
+}
+
+/// The CRC-32 (ISO-HDLC, `put`'s) of a whole bank-1 image: the value the
+/// host sends, the checks match, the plan carries and the outcome records.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImageCrc(u32);
+
+impl ImageCrc {
+    pub const fn new(crc: u32) -> Self {
+        ImageCrc(crc)
+    }
+
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+
+    /// The bytes `crc` has been fed, as an image's CRC.
+    pub fn of(crc: &Crc32) -> Self {
+        ImageCrc(crc.finish())
+    }
+}
+
+impl core::fmt::LowerHex for ImageCrc {
+    fn fmt(&self, out: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::LowerHex::fmt(&self.0, out)
+    }
+}
+
+/// The image's vector word, checked: an SP and a reset handler the
+/// bootloader can jump to (`vectors_valid`). Only a checked word is ever
+/// programmed at `VECTOR_WORD`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VectorWord(FlashWordBytes);
+
+impl VectorWord {
+    pub fn new(word: FlashWordBytes) -> Option<Self> {
+        let head: &[u8; 8] = word.first_chunk()?;
+        vectors_valid(head).then_some(VectorWord(word))
+    }
+
+    pub const fn bytes(&self) -> &FlashWordBytes {
+        &self.0
     }
 }
 
@@ -242,9 +294,9 @@ pub enum Bank1Mark {
     /// Set before the first erase: read at a boot, the write was cut.
     Writing,
     /// Bank 1 holds the image of this CRC.
-    Done(u32),
+    Done(ImageCrc),
     /// `bank1 dry`'s run read the image of this CRC, up to the first erase.
-    Dry(u32),
+    Dry(ImageCrc),
     Aborted(AbortWhy),
 }
 
@@ -263,16 +315,17 @@ impl Bank1Mark {
     }
 
     /// BKP16R's word: the CRC, or 0.
-    pub const fn crc(self) -> u32 {
+    pub const fn crc_word(self) -> u32 {
         match self {
-            Bank1Mark::Done(crc) | Bank1Mark::Dry(crc) => crc,
+            Bank1Mark::Done(crc) | Bank1Mark::Dry(crc) => crc.get(),
             Bank1Mark::Writing | Bank1Mark::Aborted(_) => 0,
         }
     }
 
     /// The mark the two words hold; `None` for anything another writer or
     /// a cold boot left.
-    pub fn read(word: u32, crc: u32) -> Option<Self> {
+    pub fn read(word: u32, crc_word: u32) -> Option<Self> {
+        let crc = ImageCrc::new(crc_word);
         if word & 0xFFFF_0000 != MARK_TAG {
             return None;
         }
