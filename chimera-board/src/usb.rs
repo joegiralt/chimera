@@ -10,11 +10,10 @@
 //! the UI's polls (spec §§ 5, 6).
 
 use chimera_core::board::BoardId;
-use chimera_core::boot::{BootSeen, UsbOff, UsbRegs, UsbRetry, UsbState, UsbStep, wait_until};
+use chimera_core::boot::{BootSeen, UsbRegs, UsbStep};
 use chimera_core::console::{
-    AnswerClock, Bank2Answer, BankRegs, CardAnswer, CardArg, Console, FlashPeek, FlashRegs, Frame,
-    Hand, Hands, LoopTimer, Out, PEEK_AT, Refusal, Request, RestartKind, Served, Stalled, Stats,
-    SweepAsk, Unit, WallClock, answer, restart_after, serial_hex,
+    AnswerClock, Bank2Answer, CardAnswer, CardArg, Console, Frame, Hand, Hands, LoopTimer, Request,
+    RestartKind, Served, SweepAsk, WallClock, answer, restart_after,
 };
 use chimera_core::perf::load::AudioStats;
 use chimera_core::triple::Reader;
@@ -24,9 +23,8 @@ use chimera_hal::store::SweepRun;
 use cortex_m::peripheral::DWT;
 use stm32h7xx_hal::gpio::{Alternate, PA11, PA12};
 use stm32h7xx_hal::pac;
-use stm32h7xx_hal::rcc::rec::{self, UsbClkSel, UsbClkSelGetter};
-use stm32h7xx_hal::rcc::{Ccdr, CoreClocks, ResetEnable};
-use stm32h7xx_hal::signature::Uid;
+use stm32h7xx_hal::rcc::Ccdr;
+use stm32h7xx_hal::rcc::rec::{self, UsbClkSel};
 use stm32h7xx_hal::usb_hs::UsbBus;
 use synopsys_usb_otg::UsbPeripheral;
 use usb_device::UsbError;
@@ -46,6 +44,15 @@ use core::{cell::UnsafeCell, mem::MaybeUninit};
 use cortex_m::peripheral::NVIC;
 #[cfg(feature = "midi-usb")]
 use stm32h7xx_hal::pac::interrupt;
+
+mod bringup;
+mod out;
+mod port;
+mod unit;
+
+pub use bringup::{Ready, init, preflight};
+use out::read;
+pub use port::{MidiSinks, PortState};
 
 /// The stock PreenFM3's ID: Ixox/preenfm3 firmware/Src/usbd_desc.c.
 pub const VID_PID: (u16, u16) = (0x0483, 0x5740);
@@ -231,129 +238,6 @@ pub struct Unconnected {
     sweep: Option<SweepRun>,
     board: BoardId,
     itcm: crate::shared::ItcmZeroed,
-}
-
-/// The port's preconditions held, each checked with a bounded wait: only
-/// `preflight` makes one, and `init` takes it with the parts.
-#[must_use]
-pub struct Ready(UsbParts);
-
-/// The port's bring-up, each wait bounded, interrupts on: HSI48RDY (the
-/// kernel clock), USB33DEN then USB33RDY (VDD33USB), the OTG clock, then
-/// AHBIDL and a core soft reset (CSRST) on the FS PHY. The last two are
-/// what `connect`'s enable (synopsys-usb-otg `UsbBus::enable`) spins on
-/// with interrupts masked and no timeout. `Err` names the first that
-/// never came true and hands the parts back for the next try.
-pub fn preflight(parts: UsbParts, cpu_hz: u32) -> Result<Ready, (UsbParts, UsbOff)> {
-    match check(&parts, cpu_hz) {
-        Ok(()) => Ok(Ready(parts)),
-        Err(why) => Err((parts, why)),
-    }
-}
-
-fn check(parts: &UsbParts, cpu_hz: u32) -> Result<(), UsbOff> {
-    let limit = READY_WAIT_MS * (cpu_hz / 1000);
-    let wait = |ready: &mut dyn FnMut() -> bool| wait_until(limit, DWT::cycle_count, ready);
-    // SAFETY: RCC and PWR are owned by the HAL after `freeze`; this reads
-    // HSI48RDY, sets PWR_CR3.USB33DEN (bit 24), the bit the HAL's own
-    // `USB2::enable` sets the same way, reads USB33RDY (bit 26, RM0433
-    // PWR_CR3; the PAC's `usb33rdy`), and sets AHB1ENR's USB2OTGEN, this
-    // port's own clock bit. Both registers are shared, and these
-    // read-modify-writes run outside a critical section: sound because no
-    // interrupt handler writes RCC or PWR.
-    let (rcc, pwr) = unsafe { (&*pac::RCC::ptr(), &*pac::PWR::ptr()) };
-    if !wait(&mut || rcc.cr.read().hsi48rdy().is_ready()) {
-        return Err(UsbOff::Hsi48);
-    }
-    // VDD33USB seen before the core reset, as the ROM loader leaves it.
-    pwr.cr3.modify(|_, w| w.usb33den().set_bit());
-    let usb33 = USB33_WAIT_MS * (cpu_hz / 1000);
-    if !wait_until(usb33, DWT::cycle_count, || {
-        pwr.cr3.read().usb33rdy().bit_is_set()
-    }) {
-        return Err(UsbOff::Usb33);
-    }
-    rcc.ahb1enr.modify(|_, w| w.usb2otgen().set_bit());
-    let global = &parts.global;
-    // The HAL's order: PHYSEL (the FS PHY's 48 MHz), ≥ 10 PHY clocks, then
-    // AHBIDL and CSRST. Back to back, CSRST sticks from cold (#331 test).
-    global.gusbcfg.modify(|_, w| w.physel().set_bit());
-    crate::clocks::delay_us(cpu_hz, 10);
-    if !wait(&mut || global.grstctl.read().ahbidl().bit_is_set()) {
-        return Err(UsbOff::AhbIdle);
-    }
-    global.grstctl.modify(|_, w| w.csrst().set_bit());
-    if !wait(&mut || global.grstctl.read().csrst().bit_is_clear()) {
-        return Err(UsbOff::CoreReset);
-    }
-    Ok(())
-}
-
-/// Sets the port up, once: the CRS trimming HSI48 from the host's SOF, the
-/// OTG core and the CDC-ACM class. Nothing connects yet (`connect`).
-pub fn init(ready: Ready, midi: MidiSinks, clocks: &CoreClocks, cpu_hz: u32) -> Unconnected {
-    let Ready(parts) = ready;
-    let UsbParts {
-        dm,
-        dp,
-        global,
-        device,
-        pwrclk,
-        rec,
-        crs,
-        crs_rec,
-        boot,
-        sweep,
-        board,
-        itcm,
-    } = parts;
-    crs_rec.enable();
-    // SAFETY: SYNCSRC is a 2-bit field and 0b11 is a defined value, USB2
-    // OTG FS SOF (RM0433 CRS_CFGR); CEN is still clear, so it may be written.
-    crs.cfgr.modify(|_, w| unsafe { w.syncsrc().bits(0b11) });
-    crs.cr
-        .modify(|_, w| w.autotrimen().set_bit().cen().set_bit());
-
-    // Without its 48 MHz the core never leaves CSRST and `connect` spins
-    // there, interrupts off.
-    assert_eq!(rec.get_kernel_clk_mux(), UsbClkSel::Hsi48);
-    // PA11/PA12 are AF10 already; holding them keeps them so.
-    let _pins = (dm, dp);
-    let usb = Otg2 {
-        _global: global,
-        _device: device,
-        _pwrclk: pwrclk,
-        hclk: clocks.hclk().raw(),
-    };
-    // EP OUT packets only (EP0's, the console's bulk OUT and MIDI's, 64
-    // bytes each); the TX FIFOs live in the core's own RAM.
-    let ep_memory = cortex_m::singleton!(: [u32; 256] = [0; 256]).expect("EP memory taken once");
-    let bus = UsbBus::new(usb, ep_memory);
-    // Here, so the device and the class can both borrow it for 'static.
-    let bus: &'static UsbBusAllocator<UsbBus<Otg2>> =
-        cortex_m::singleton!(: UsbBusAllocator<UsbBus<Otg2>> = bus).expect("USB bus taken once");
-
-    let serial = SerialPort::new(bus);
-    // The chip's 96-bit UID: a stable /dev/serial/by-id name per unit.
-    let uid = cortex_m::singleton!(: chimera_core::console::SerialNumber = serial_hex(Uid::read()))
-        .expect("serial number taken once");
-    // USB MIDI only if bank 2's door is open now: this boot's layout.
-    #[cfg(feature = "midi-usb")]
-    let midi = crate::usb_midi::Midi::alloc(bus, midi, uid.as_str());
-    #[cfg(not(feature = "midi-usb"))]
-    let () = midi;
-    Unconnected {
-        bus,
-        serial,
-        #[cfg(feature = "midi-usb")]
-        midi,
-        uid: uid.as_str(),
-        cpu_hz,
-        boot,
-        sweep,
-        board,
-        itcm,
-    }
 }
 
 impl Unconnected {
@@ -661,250 +545,12 @@ struct ChipUnit<'a> {
     ed: Option<&'a mut chimera_core::console::EdState>,
 }
 
-impl Unit for ChipUnit<'_> {
-    fn ui(&self) -> &UiState {
-        self.ui
-    }
-
-    /// `None` without `perf-probe`: no reader.
-    fn stats(&mut self) -> Option<Stats> {
-        let audio = crate::audio_stats(self.stats.as_deref_mut())?;
-        crate::probe::restart_peaks();
-        let (loop_avg_us, loop_peak_us) = self.timer.take();
-        let wall = self.wall.fold(
-            crate::shared::dwt(),
-            crate::controls::now_ms(),
-            Cycles::new(self.cycles_per_us * 1_000),
-        );
-        let streams = chimera_core::stream::STREAMS.then(|| crate::card_dma::tally(self.irq, wall));
-        Some(Stats {
-            audio,
-            loop_avg_us,
-            loop_peak_us,
-            streams,
-            #[cfg(feature = "midi-usb")]
-            usb: Some(self.usb_irq.tally(wall)),
-            #[cfg(not(feature = "midi-usb"))]
-            usb: None,
-            #[cfg(feature = "bank2")]
-            panel: crate::bank2::board_door(|d| d.panel_stats),
-            #[cfg(not(feature = "bank2"))]
-            panel: None,
-        })
-    }
-
-    fn bench(&self) -> Option<&str> {
-        self.bench
-    }
-
-    /// `None` outright in the builds without the card bench (`lib.rs`), so
-    /// their answer links none of `card`'s text.
-    fn card(&mut self) -> Option<CardAnswer> {
-        if !crate::CARD_BENCH {
-            return None;
-        }
-        self.card
-    }
-
-    fn frame(&self) -> Frame<'_> {
-        self.frame
-    }
-
-    fn dfu(&mut self) -> Option<()> {
-        self.dfu = true;
-        Some(())
-    }
-
-    #[cfg(feature = "fault-inject")]
-    fn fault_dump(&mut self) -> Option<[chimera_core::console::StreamSnap; 3]> {
-        Some(crate::fault::dump())
-    }
-
-    #[cfg(feature = "fault-inject")]
-    fn fault(&mut self, arg: chimera_core::console::FaultArg) -> Option<()> {
-        match arg {
-            chimera_core::console::FaultArg::Dma(n) => crate::fault::dma_transfer_error(n),
-            chimera_core::console::FaultArg::Ndtr => None,
-            chimera_core::console::FaultArg::Card => {
-                crate::card_dma::fail_next(2);
-                Some(())
-            }
-        }
-    }
-
-    fn boot(&self) -> Option<BootSeen> {
-        Some(self.boot)
-    }
-
-    fn sweep(&self) -> Option<SweepRun> {
-        self.sweep
-    }
-
-    fn board(&self) -> Option<BoardId> {
-        Some(self.board)
-    }
-
-    fn request_sweep(&mut self) -> Option<SweepAsk> {
-        self.sweep_ask
-    }
-
-    #[cfg(feature = "midi-din")]
-    fn midi(&self) -> Option<chimera_core::console::MidiStats> {
-        use crate::shared::{MIDI_CTRL_DROPS, MIDI_DROPS, MIDI_FAULTS};
-        use core::sync::atomic::Ordering;
-        Some(chimera_core::console::MidiStats {
-            faults: MIDI_FAULTS.load(Ordering::Relaxed),
-            drops: MIDI_DROPS.load(Ordering::Relaxed),
-            ctrl_drops: MIDI_CTRL_DROPS.load(Ordering::Relaxed),
-            #[cfg(feature = "midi-usb")]
-            usb_drops: self.usb_irq.seen.pipe_drops,
-            #[cfg(not(feature = "midi-usb"))]
-            usb_drops: 0,
-        })
-    }
-
-    fn usb_regs(&self) -> Option<UsbRegs> {
-        Some(regs())
-    }
-
-    fn flash_regs(&self) -> Option<FlashRegs> {
-        Some(flash_regs())
-    }
-
-    /// `None` while region 2 is `Closed`: the load would fault.
-    fn flash_peek(&self) -> Option<FlashPeek> {
-        crate::bank2::mpu().readable().then(flash_peek)
-    }
-
-    fn forget_library(&mut self) {
-        self.forget = true;
-    }
-
-    fn ed(&mut self) -> (&UiState, Option<&mut chimera_core::console::EdState>) {
-        (self.ui, self.ed.as_deref_mut())
-    }
-
-    fn hands(&mut self) -> Option<&mut Hands> {
-        Some(&mut *self.hands)
-    }
-
-    #[cfg(feature = "bank2")]
-    fn bank2_seal(&self) -> Option<chimera_core::bank2::Seal> {
-        crate::bank2_seal()
-    }
-
-    fn bank2_install(&mut self) -> Option<Bank2Answer> {
-        self.bank2
-    }
-
-    #[cfg(all(feature = "card-put", not(feature = "bench")))]
-    type Files = SdStore;
-    #[cfg(not(all(feature = "card-put", not(feature = "bench"))))]
-    type Files = chimera_core::console::NoCard;
-
-    #[cfg(all(feature = "card-put", not(feature = "bench")))]
-    fn files(&mut self) -> Option<&mut SdStore> {
-        Some(&mut *self.files)
-    }
-
-    /// `ls` and `put` are not in this build: no `card-put`, or a bench
-    /// build.
-    #[cfg(not(all(feature = "card-put", not(feature = "bench"))))]
-    fn files(&mut self) -> Option<&mut Self::Files> {
-        None
-    }
-}
-
-/// The port's bytes into `line`, up to `READ_BUDGET` (a flood without a
-/// newline can't hold the UI): `Some` once one ends a request.
-fn read(serial: &mut Serial, line: &mut Console) -> Option<Result<Request, Refusal>> {
-    let mut byte = [0u8; 1];
-    for _ in 0..READ_BUDGET {
-        if !matches!(serial.read(&mut byte), Ok(1)) {
-            return None;
-        }
-        if let Some(req) = line.push(byte[0]) {
-            return Some(req);
-        }
-    }
-    None
-}
-
 /// The port as `Out`, for one answer: it polls the device while the port
 /// is full, until its `AnswerClock` expires.
 struct UsbOut<'a> {
     link: &'a mut Link,
     clock: AnswerClock,
     rx: chimera_core::console::Rx,
-}
-
-impl UsbOut<'_> {
-    /// One poll, unless the answer is out of time.
-    fn pump(&mut self) -> Result<(), Stalled> {
-        if self.clock.expired(crate::controls::now_ms()) {
-            return Err(Stalled);
-        }
-        self.link.with(UsbCore::poll_all);
-        Ok(())
-    }
-
-    /// The port's buffer out to the host, after the whole answer.
-    fn flush(&mut self) -> Result<(), Stalled> {
-        loop {
-            match self.link.with(|c| c.serial.flush()) {
-                Ok(()) => return Ok(()),
-                Err(UsbError::WouldBlock) => self.pump()?,
-                Err(_) => return Err(Stalled),
-            }
-        }
-    }
-}
-
-impl Out for UsbOut<'_> {
-    fn put(&mut self, mut bytes: &[u8]) -> Result<(), Stalled> {
-        while !bytes.is_empty() {
-            match self.link.with(|c| c.serial.write(bytes)) {
-                Ok(n) if n > 0 => {
-                    bytes = bytes.get(n..).unwrap_or(&[]);
-                    self.clock.progress(crate::controls::now_ms());
-                }
-                Ok(_) | Err(UsbError::WouldBlock) => self.pump()?,
-                // Unconfigured or gone: nothing will take the rest.
-                Err(_) => return Err(Stalled),
-            }
-        }
-        Ok(())
-    }
-
-    fn fresh(&mut self) {
-        self.clock = AnswerClock::start(crate::controls::now_ms());
-    }
-
-    /// Polls until a byte comes or `wait_ms` pass: `put`'s data, read in
-    /// the UI loop while audio and MIDI run above it, a poll and a packet
-    /// a hold, so a parked RX head waits one hold a packet, not one a byte.
-    fn recv(&mut self, wait_ms: u32) -> Option<u8> {
-        let start = crate::controls::now_ms();
-        loop {
-            if let Some(b) = self.rx.pop() {
-                return Some(b);
-            }
-            let rx = &mut self.rx;
-            if self.link.with(|c| {
-                c.poll_all();
-                rx.fill(|buf| c.serial.read(buf).ok())
-            }) {
-                continue;
-            }
-            if crate::controls::now_ms().since(start) >= wait_ms {
-                return None;
-            }
-        }
-    }
-
-    fn now(&self) -> Ms {
-        crate::controls::now_ms()
-    }
 }
 
 /// The device and its classes.
@@ -1260,45 +906,6 @@ pub fn regs() -> UsbRegs {
     }
 }
 
-/// The flash controller's registers, read only: nothing here writes,
-/// unlocks or touches the option bytes.
-fn flash_regs() -> FlashRegs {
-    // SAFETY: plain reads of FLASH's fixed registers; none has a read side
-    // effect (the SR flags clear only through CCR writes).
-    let f = unsafe { &*pac::FLASH::ptr() };
-    let bank = |b: &pac::flash::BANK| BankRegs {
-        cr: b.cr.read().bits(),
-        sr: b.sr.read().bits(),
-        prar_cur: b.prar_cur.read().bits(),
-        scar_cur: b.scar_cur.read().bits(),
-        wpsn_cur: b.wpsn_curr.read().bits(),
-    };
-    FlashRegs {
-        acr: f.acr.read().bits(),
-        optcr: f.optcr().read().bits(),
-        optsr_cur: f.optsr_cur().read().bits(),
-        boot_cur: f.boot_curr().read().bits(),
-        banks: [bank(f.bank1()), bank(f.bank2())],
-    }
-}
-
-/// `PEEK_AT`'s first 32 bytes, then SR1 and SR2: an ECC error the reads
-/// raised shows there.
-fn flash_peek() -> FlashPeek {
-    let mut words = [0u32; 8];
-    for (k, w) in (0u32..).zip(words.iter_mut()) {
-        // SAFETY: an aligned word of bank-2 sector 0, which MPU region 2
-        // maps readable (the caller checked `bank2::mpu()`); a load never
-        // programs or erases it.
-        *w = unsafe { core::ptr::read_volatile((PEEK_AT + 4 * k) as *const u32) };
-    }
-    let r = flash_regs();
-    FlashPeek {
-        words,
-        sr_after: r.banks.map(|b| b.sr),
-    }
-}
-
 /// The furthest step the host has taken the device to, from its state
 /// and whether start-of-frame packets arrive (DSTS.FNSOF moving).
 fn bus_step(state: UsbDeviceState, sof_moved: bool, was: UsbStep) -> UsbStep {
@@ -1308,120 +915,5 @@ fn bus_step(state: UsbDeviceState, sof_moved: bool, was: UsbStep) -> UsbStep {
         UsbDeviceState::Suspend => UsbStep::Suspended,
         UsbDeviceState::Default if sof_moved => UsbStep::Sof,
         UsbDeviceState::Default => was,
-    }
-}
-
-/// What USB MIDI feeds and empties, kept for the try that connects; none
-/// without USB MIDI.
-#[cfg(feature = "midi-usb")]
-pub type MidiSinks = crate::usb_midi::Sinks;
-#[cfg(not(feature = "midi-usb"))]
-pub type MidiSinks = ();
-
-/// The port through the boot: waiting for a try that passes `preflight`,
-/// up, or given up after `USB_TRIES`. One lives on `synth`'s frame for
-/// the whole run, and there's no heap to box `Usb` into.
-#[allow(clippy::large_enum_variant)]
-pub enum PortState {
-    Waiting(UsbParts, UsbRetry, MidiSinks),
-    Up {
-        usb: Usb,
-        tries: u8,
-        step: UsbStep,
-        sof: u32,
-    },
-    Off,
-}
-
-impl PortState {
-    pub fn new(parts: UsbParts, midi: MidiSinks) -> PortState {
-        PortState::Waiting(parts, UsbRetry::new(), midi)
-    }
-
-    /// A try if one is due (`UsbRetry`): `Some` with how it ended. Each
-    /// try's waits are bounded, interrupts on, so the synth plays on.
-    /// `step` hears each `UsbStep` as the try reaches it.
-    pub fn try_up(
-        &mut self,
-        now: Ms,
-        clocks: &CoreClocks,
-        cpu_hz: u32,
-        step: &mut dyn FnMut(UsbStep, u8),
-    ) -> Option<UsbState> {
-        let PortState::Waiting(_, retry, _) = self else {
-            return None;
-        };
-        if !retry.due(now) {
-            return None;
-        }
-        let PortState::Waiting(parts, mut retry, midi) = core::mem::replace(self, PortState::Off)
-        else {
-            return None;
-        };
-        let tries = retry.tried(now);
-        step(UsbStep::Preflight, tries);
-        let state = match preflight(parts, cpu_hz) {
-            Ok(ready) => {
-                let unconnected = init(ready, midi, clocks, cpu_hz);
-                step(UsbStep::Init, tries);
-                step(UsbStep::Connect, tries);
-                let usb = unconnected.connect();
-                step(UsbStep::Up, tries);
-                *self = PortState::Up {
-                    usb,
-                    tries,
-                    step: UsbStep::Up,
-                    sof: frame_number(),
-                };
-                UsbState::On { tries }
-            }
-            Err((parts, why)) => {
-                let state = UsbState::Off { why, tries };
-                if !state.gave_up() {
-                    *self = PortState::Waiting(parts, retry, midi);
-                }
-                state
-            }
-        };
-        Some(state)
-    }
-
-    /// The host's progress since the last look, if it moved: the step and
-    /// the try that brought the port up.
-    pub fn host_step(&mut self) -> Option<(UsbStep, u8)> {
-        let PortState::Up {
-            usb,
-            tries,
-            step,
-            sof,
-        } = self
-        else {
-            return None;
-        };
-        let frame = frame_number();
-        let next = bus_step(usb.link.with(|c| c.dev.state()), frame != *sof, *step);
-        *sof = frame;
-        (next != *step).then(|| {
-            *step = next;
-            (next, *tries)
-        })
-    }
-
-    /// `f` as an errand (`Link::errand`) while the port is up; else just
-    /// `f`, with the proof. Long UI work needs the `&Errand` this hands
-    /// out, so it can't run outside one.
-    pub fn errand<R>(&mut self, f: impl FnOnce(&Errand) -> R) -> R {
-        match self.up() {
-            Some(u) => u.link.errand(f),
-            // SAFETY: no port up: `OTG_FS` masked, no guard runs.
-            None => unsafe { Errand::run(f) },
-        }
-    }
-
-    pub fn up(&mut self) -> Option<&mut Usb> {
-        match self {
-            PortState::Up { usb, .. } => Some(usb),
-            _ => None,
-        }
     }
 }

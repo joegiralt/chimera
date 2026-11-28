@@ -2,7 +2,8 @@
 # a ratchet that only goes down. `just idents` fails if a file gains one,
 # if a file not listed has any, or if a count fell and its line was not
 # lowered (`IDENTS_LOWER=1 just idents` lowers and drops).
-chimera-board/src/bank2.rs 47
+chimera-board/src/bank2.rs 29
+chimera-board/src/bank2/flash.rs 18
 chimera-board/src/cache.rs 2
 chimera-board/src/card_dma.rs 23
 chimera-board/src/card_dma/bench.rs 17
@@ -18,7 +19,10 @@ chimera-board/src/priority.rs 2
 chimera-board/src/probe.rs 5
 chimera-board/src/sd.rs 4
 chimera-board/src/shared.rs 7
-chimera-board/src/usb.rs 28
+chimera-board/src/usb.rs 18
+chimera-board/src/usb/out.rs 3
+chimera-board/src/usb/port.rs 2
+chimera-board/src/usb/unit.rs 5
 chimera-board/src/usb_audio.rs 28
 chimera-board/src/usb_midi.rs 41
 chimera-circuits/src/buchla292b/core.rs 44
@@ -1004,7 +1008,9 @@ chimera-engine/src/orbit/records.rs 41
 chimera-engine/src/orbit/ring.rs 14
 chimera-engine/src/orbit/rng.rs 6
 chimera-engine/src/orbit/runner.rs 30
-chimera-engine/src/orbit/scene.rs 102
+chimera-engine/src/orbit/scene.rs 65
+chimera-engine/src/orbit/scene/blocks.rs 34
+chimera-engine/src/orbit/scene/specs.rs 3
 chimera-engine/src/orbit/walk.rs 7
 chimera-engine/src/out_ring.rs 8
 chimera-engine/src/params.rs 7
@@ -1027,18 +1033,26 @@ chimera-engine/src/played.rs 4
 chimera-engine/src/preset.rs 8
 chimera-engine/src/probe.rs 7
 chimera-engine/src/project/arena.rs 18
-chimera-engine/src/project/codec.rs 132
+chimera-engine/src/project/codec.rs 17
+chimera-engine/src/project/codec/check.rs 63
+chimera-engine/src/project/codec/encode.rs 32
+chimera-engine/src/project/codec/kit.rs 20
 chimera-engine/src/project/guard.rs 30
 chimera-engine/src/project/ids.rs 7
 chimera-engine/src/project/kit_library.rs 14
 chimera-engine/src/project/kit_library/kern.rs 11
 chimera-engine/src/project/kits.rs 18
-chimera-engine/src/project/library.rs 85
+chimera-engine/src/project/library.rs 23
+chimera-engine/src/project/library/list.rs 28
+chimera-engine/src/project/library/read.rs 34
 chimera-engine/src/project/marks.rs 24
 chimera-engine/src/project/mod.rs 39
 chimera-engine/src/project/note.rs 17
 chimera-engine/src/project/parts.rs 10
-chimera-engine/src/project/pool.rs 104
+chimera-engine/src/project/pool.rs 48
+chimera-engine/src/project/pool/index.rs 12
+chimera-engine/src/project/pool/rehead.rs 10
+chimera-engine/src/project/pool/source_ops.rs 34
 chimera-engine/src/project/sources.rs 33
 chimera-engine/src/project/store.rs 81
 chimera-engine/src/project/streamed.rs 31
@@ -1063,7 +1077,11 @@ chimera-engine/src/storage/library.rs 36
 chimera-engine/src/storage/record.rs 11
 chimera-engine/src/storage/small.rs 9
 chimera-engine/src/storage/sound.rs 61
-chimera-engine/src/storage/source_file.rs 124
+chimera-engine/src/storage/source_file.rs 37
+chimera-engine/src/storage/source_file/check.rs 12
+chimera-engine/src/storage/source_file/layout.rs 32
+chimera-engine/src/storage/source_file/records.rs 16
+chimera-engine/src/storage/source_file/write.rs 27
 chimera-engine/src/storage/source_ref.rs 12
 chimera-engine/src/storage/sweep.rs 10
 chimera-engine/src/storage/system.rs 49

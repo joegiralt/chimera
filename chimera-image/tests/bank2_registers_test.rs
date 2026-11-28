@@ -5,7 +5,12 @@
 //! here, not in chimera-board (a thumb crate with no host tests), and reads
 //! the driver's source as text.
 
-const SRC: &str = include_str!("../../chimera-board/src/bank2.rs");
+// `bank2.rs` and its children (#1073): the flash driver and the gate.
+const SRC: &str = concat!(
+    include_str!("../../chimera-board/src/bank2.rs"),
+    include_str!("../../chimera-board/src/bank2/flash.rs"),
+    include_str!("../../chimera-board/src/bank2/gate.rs"),
+);
 
 /// The first address past bank 2's S7.
 const BANK2_END: u64 = 0x0820_0000;

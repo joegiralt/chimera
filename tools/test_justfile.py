@@ -54,7 +54,7 @@ class Bank2Gate(unittest.TestCase):
         self.assertIn("set -euo pipefail", body)
 
     def test_the_slot_marker_is_in_the_gate_build(self):
-        src = (ROOT / "chimera-board/src/bank2.rs").read_text()
+        src = (ROOT / "chimera-board/src/bank2/gate.rs").read_text()
         self.assertIn('*b"SLOT-GATE-BUILD"', src)
 
     def test_split_guards_all_but_the_gate(self):
