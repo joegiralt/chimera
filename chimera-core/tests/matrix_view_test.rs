@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Mod matrix page (UI refresh spec § Page types, #161): an amount grid
+//! Mod matrix page (UI refresh spec § Page types, private #161): an amount grid
 //! with every source on screen, then a one-line readout of the route.
 
 mod screen;
@@ -467,7 +467,7 @@ fn every_destination_header_fits_and_is_unique_in_its_block() {
     }
 }
 
-/// Issue #11: `adjust_amount` must not write past `num_dests`, independent
+/// Private issue #11: `adjust_amount` must not write past `num_dests`, independent
 /// of how the cursor got there. `load_matrix`'s `clamp_cursor` is the fix a
 /// user actually hits (see `priming_after_a_stale_cursor_does_not_inherit_a_phantom_amount`
 /// in ui_routing_test.rs); this is the belt-and-suspenders check on
@@ -487,7 +487,7 @@ fn adjust_amount_is_a_no_op_past_num_dests() {
     );
 }
 
-/// Issue #11 fix round 1: `clamp_cursor`'s `scroll_x` must follow the same
+/// Private issue #11 fix round 1: `clamp_cursor`'s `scroll_x` must follow the same
 /// rule as `scroll_h` (`num_dests.saturating_sub(visible_cols())`), not
 /// `num_dests - 1`, so destinations that fit on screen are not left
 /// scrolled out of view.
@@ -580,7 +580,7 @@ fn stats_line_renders_at_max_counts_without_overflow() {
 }
 
 /// The selected cell's amount prints the target from the first frame
-/// (#559) while its fill eases, and a dirty render matches a full render on
+/// (private #559) while its fill eases, and a dirty render matches a full render on
 /// every frame of the way.
 #[test]
 fn the_selected_amount_prints_its_target() {
@@ -791,7 +791,7 @@ fn every_route_readout_fits_its_line() {
     assert!(widest > 0);
 }
 
-/// Issue #15 fix round 1: the `>` scroll-more hint moved from the name row
+/// Private issue #15 fix round 1: the `>` scroll-more hint moved from the name row
 /// (`GRID_NAME_Y`) to the block-tag row (`GRID_TAG_Y`), since a destination
 /// name can be as wide as `INHARM` (Modal's inharmonicity, the widest label
 /// in the whole spec table) but every `block_tag()` is <= 3 characters for
@@ -858,7 +858,7 @@ fn scroll_hint_does_not_overlap_the_fifth_columns_tag() {
     );
 }
 
-/// Neighbouring column headers never touch (#22): every real spec label, as
+/// Neighbouring column headers never touch (private #22): every real spec label, as
 /// the header draws it (`fit_header`), keeps at least a 2px gap to any other
 /// in the next column. `CUTOFF` (41px) and `INHARM` (42px) are wider than the
 /// 40px column pitch, so without clipping they touched.

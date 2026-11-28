@@ -1,10 +1,10 @@
 # 0135. FREE LFOs run on a Part clock
 
 - **Status:** Proposed
-- **Deciders:** owner (#489, 2026-10-13), firmware
+- **Deciders:** owner (private #489, 2026-10-13), firmware
 
 ## Context
-Each voice owns its three LFOs. A CLASSIC LFO at SYNC FREE never reset its phase on a note-on, an idle voice stopped advancing it, and notes are allocated round-robin, so after normal playing every voice's slow LFO sat at an unrelated phase. A slow LFO on the cutoff across a chord smeared instead of moving together (#489): the planned Prophet-style swell, TAPE DRIFT (0.3 Hz on the cutoff) and FADED HYMN (0.17 Hz) wobbled voice against voice.
+Each voice owns its three LFOs. A CLASSIC LFO at SYNC FREE never reset its phase on a note-on, an idle voice stopped advancing it, and notes are allocated round-robin, so after normal playing every voice's slow LFO sat at an unrelated phase. A slow LFO on the cutoff across a chord smeared instead of moving together (private #489): the planned Prophet-style swell, TAPE DRIFT (0.3 Hz on the cutoff) and FADED HYMN (0.17 Hz) wobbled voice against voice.
 
 ## Decision
 - **Each Part keeps a phase clock a slot** (`lfo::LfoClock`, three phases, in the `Instrument`): every block, for every Part, playing or not, each phase advances by its LFO's RATE, `phase += RATE × 64 / 48 000`, wrapped. It is an accumulator, not `frac(t × RATE)`: a RATE change moves the speed, never the phase.
@@ -24,4 +24,4 @@ Each voice owns its three LFOs. A CLASSIC LFO at SYNC FREE never reset its phase
 - Cost: the reserve takes 10 cycles a sample from the voices' share in every room. `cost_test`'s four VA and TAPE rooms (rev V, rev Y, rev V with ORBIT, rev V with the master tape) keep their voices.
 
 ## Sources
-- #489; Sequential Prophet-5 Rev 4 user manual (one LFO for all voices).
+- private #489; Sequential Prophet-5 Rev 4 user manual (one LFO for all voices).

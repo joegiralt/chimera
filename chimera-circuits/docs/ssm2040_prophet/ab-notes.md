@@ -1,6 +1,6 @@
 > Kept from the circuit-2040 lab ledger (private notes, 2026-10-20). Paths and commands below are the lab's, on branch `circuit-2040`; the models now live in `chimera-circuits/src/ssm2040_prophet/` (see `README.md`). The WAVs it names stay in the ledger.
 
-# 2040 REV2 vs the Prophet-5 rev 2 circuit: A/B notes (#711, circuit 1)
+# 2040 REV2 vs the Prophet-5 rev 2 circuit: A/B notes (private #711, circuit 1)
 
 Desktop only. Research and sources: `../research.md`. Lab code: branch `circuit-2040`, `chimera-utils/src/circuit2040.rs`
 (`just`-free: `chimera-utils c2040-ab | c2040-drive | c2040-variants | c2040-cost`, env `NGSPICE`, `C2040_OUT`).

@@ -42,10 +42,10 @@
   - Every card-writing or project path is tested with:
     - the power-cut harness (`chimera-fat/tests/power_cut_test.rs`: `Cut::After(k)`, `fat_check` → no `cross_linked`, no `short`, the kept side intact);
     - the device-error probes in `chimera-fat/tests/common/probe.rs`: `Log::fail_write` (every write to one block errs; on `main`), and `Log::land_then_fail` (the write lands, then errs, as a card that timed out busy). Both are on `main`.
-  - Under either fault, `fat_check` must show no `cross_linked` and no `short`. Its `lost` list must be unchanged, except when the failed write is the file's `put_entry`. That write may have landed, so #359's rule leaves its chain for #360's sweep.
-  - **console-put is on `main`** (#361, 0f3ca453), and this branch is rebased onto it. It brought #359's chain free (`drop_chain`, closed), `writable()` and `StoreError::ReadOnly` (which also refuse `remove` of a read-only file), `ByteSink::put`, the probe's two faults, `fat_check`'s `lost` and its walk of the directories under `/CHIMERA`. Tasks 5–9 use them as they are and never re-fix #359. `Store::seal` is not there: Task 9 still adds it.
+  - Under either fault, `fat_check` must show no `cross_linked` and no `short`. Its `lost` list must be unchanged, except when the failed write is the file's `put_entry`. That write may have landed, so private #359's rule leaves its chain for private #360's sweep.
+  - **console-put is on `main`** (private #361, 0f3ca453), and this branch is rebased onto it. It brought private #359's chain free (`drop_chain`, closed), `writable()` and `StoreError::ReadOnly` (which also refuse `remove` of a read-only file), `ByteSink::put`, the probe's two faults, `fat_check`'s `lost` and its walk of the directories under `/CHIMERA`. Tasks 5–9 use them as they are and never re-fix private #359. `Store::seal` is not there: Task 9 still adds it.
 - **Verification:** `just test`, `just clippy`, `just check` (every firmware feature set). **(unit)** marks an on-unit check.
-- **The owner's card is sealed, and there is no other card.** An on-unit check is a read-only boot. No project save, quick-save or source write runs on the unit from this branch until #360 is on `main` too (#359 is).
+- **The owner's card is sealed, and there is no other card.** An on-unit check is a read-only boot. No project save, quick-save or source write runs on the unit from this branch until private #360 is on `main` too (private #359 is).
 
 ## Review Focus
 
@@ -268,7 +268,7 @@ The random generator draws each param uniformly from its spec range, quantised a
 - [ ] **Step 5: (unit) A read-only boot on the owner's card:**
   - Run `just flash`, then `python3 tools/chimera-usb.py status` and `shot`.
   - It boots, and the last project loads. The browser lists its Sounds, and the meter reads its percentage.
-  - **No save, no quick-save (MENU hold), no `card` command.** Project saves on the unit wait for #360 on `main` (#359 is).
+  - **No save, no quick-save (MENU hold), no `card` command.** Project saves on the unit wait for private #360 on `main` (private #359 is).
 
 - [ ] **Step 6: Commit** with `git commit -m "Pool on the arena: 128 slots, sparse Sounds, encoded marks"`.
 
@@ -323,7 +323,7 @@ The random generator draws each param uniformly from its spec range, quantised a
 
 - [ ] **Step 1: Write the failing tests.** `blob_matches_authored`: every entry decodes `bits_eq` to its authored Sound, and with `GOLDEN_RECORD=1` (the golden convention, `tests/common/golden.rs`) it writes `factory.bin` from the authored Sounds. `just test` is the drift check. `new_copies_without_decode`: NEW's slot bytes `==` the blob's bytes. `new_is_pristine`: `project_status == Pristine`.
 - [ ] **Step 2: Run** `cargo test -p chimera-core --test factory_test`. Expected: FAIL.
-- [ ] **Step 3: Implement it.** Run `GOLDEN_RECORD=1 cargo test -p chimera-core --features test-support --test factory_test` to write the blob: today's 8 plus 2 INITs, and #317 swaps in the curated 32. `Project::fill_new` copies its bytes into the arena. Record the flash delta from `rust-size` on `bench,orbit` in the commit message.
+- [ ] **Step 3: Implement it.** Run `GOLDEN_RECORD=1 cargo test -p chimera-core --features test-support --test factory_test` to write the blob: today's 8 plus 2 INITs, and private #317 swaps in the curated 32. `Project::fill_new` copies its bytes into the arena. Record the flash delta from `rust-size` on `bench,orbit` in the commit message.
 - [ ] **Step 4: Run** `just test` and `just check`. Expected: PASS.
 - [ ] **Step 5: Commit** with `git commit -m "NEW copies a sparse factory blob"`.
 
@@ -378,18 +378,18 @@ The random generator draws each param uniformly from its spec range, quantised a
 
 - [ ] **Step 5: Commit** with `git commit -m "Pool sources: gated compaction, retirement, purge unused"`.
 
-### Task 8b: The lost-cluster sweep (#360), and #362 at its source (unit)
+### Task 8b: The lost-cluster sweep (private #360), and private #362 at its source (unit)
 
-#360 (private issue #360): a power cut mid-save can leave a new file's clusters marked used with no directory entry. #362 (private issue #362) is the device-error variant: `alloc` marks the new cluster end-of-chain before it links the previous one, so when the link's sector fails to flush, `drop_chain` stops at the old tail and strands the new cluster. Detection exists only in the tests, and `fat_check` (`chimera-fat/tests/common/image.rs:598`) walks only `/CHIMERA`, so it is no oracle for a whole-volume sweep. This task adds a bounded sweep to `chimera-fat`, run once at boot, checked against `fsck.fat -n`.
+private #360 (private issue #360): a power cut mid-save can leave a new file's clusters marked used with no directory entry. private #362 (private issue #362) is the device-error variant: `alloc` marks the new cluster end-of-chain before it links the previous one, so when the link's sector fails to flush, `drop_chain` stops at the old tail and strands the new cluster. Detection exists only in the tests, and `fat_check` (`chimera-fat/tests/common/image.rs:598`) walks only `/CHIMERA`, so it is no oracle for a whole-volume sweep. This task adds a bounded sweep to `chimera-fat`, run once at boot, checked against `fsck.fat -n`.
 
 **Decisions:**
-- **#362 is fixed at its source, not by reordering.** Writing EOC before the link keeps a *reachable* chain safe: `grow` extends a live directory, and linking first would let a cut leave a live chain pointing at a free cluster, which the next `alloc` cross-links. So `alloc` keeps its order. `Table` instead keeps `fresh: Option<(u32, u32)>`, the `(prev, c)` of the last `alloc`, one type everywhere:
+- **private #362 is fixed at its source, not by reordering.** Writing EOC before the link keeps a *reachable* chain safe: `grow` extends a live directory, and linking first would let a cut leave a live chain pointing at a free cluster, which the next `alloc` cross-links. So `alloc` keeps its order. `Table` instead keeps `fresh: Option<(u32, u32)>`, the `(prev, c)` of the last `alloc`, one type everywhere:
   - It is set only when `prev` is `Some` and in another FAT sector than `c`, and clears only when a flush of `fat_block(prev)` carrying the link lands in FAT 1.
   - While `fresh` is pending, `alloc` flushes first, so at most one pair is ever pending.
   - `free_chain` returns its last freed cluster and whether it ended on an end mark.
   - `drop_chain(start)` frees `c` only if its walk freed `prev`, ended there on an end mark, and `c` still reads EOC. Otherwise `c` is left alone.
   - `heal` uses the same check, with the orphan `(u32, Option<(u32, u32)>)`: `start` and the pending pair. Stale orphans are kept per `VolumeId`, as now (the ADR notes it).
-- **The sweep runs at boot only.** A power cut is always followed by a boot, so the first mount after power-on covers #360. Device errors mid-session are #362's fix and the orphan. A card swapped in from a computer gets no sweep: its disk check is the computer's job.
+- **The sweep runs at boot only.** A power cut is always followed by a boot, so the first mount after power-on covers private #360. Device errors mid-session are private #362's fix and the orphan. A card swapped in from a computer gets no sweep: its disk check is the computer's job.
 - **Reachability needs a bitmap, one bit a cluster, which the store can't hold** (ADR 0048: 2 KB). At boot the arena's gap is unused, so the firmware lends it from the `ui` static's Project: `shared::take_ui()` → `ui.project_mut().pool.sweep_scratch()`, which calls `ArenaWriter::gap_mut`. It asserts that no source row is published. The sweep zeroes its own bitmap. The host lends a `Vec`. `NoRoom` is decided from `Layout` (clusters against bits) before any read.
 - **One operation, under the card deadlines** (`SD_IDLE_MS` 600, `SD_OP_CAP_MS` 10 s, `chimera-stm32/src/sd.rs:34`), in four phases:
   - **compare:** FAT 1 and FAT 2 read side by side. More than one differing sector is `FatsDiffer`; D's FAT 2 copy (512 B) is kept in RAM;
@@ -458,7 +458,7 @@ The random generator draws each param uniformly from its spec range, quantised a
   - `fn Store::sweep(&mut self, vol: VolumeId, mode: Sweep, marks: &mut [u8]) -> Result<Swept, (Doubt, SweepStats)>`: the stats come back even on a doubt
   - `pub const MAX_DEPTH: usize = 8`, `pub const MAX_DIRS: usize = 256`
   - `Pool::sweep_scratch(&mut self) -> &mut [u8]`
-  - `drop_chain(start)` frees the stranded cluster under the `fresh` rule (#362)
+  - `drop_chain(start)` frees the stranded cluster under the `fresh` rule (private #362)
 
 - [ ] **Step 1: Write the failing tests:**
 
@@ -483,10 +483,10 @@ The random generator draws each param uniformly from its spec range, quantised a
 #[test] #[ignore] fn sweep_matches_fsck() // like the other dosfstools cases; ≥ 200 seeds; random FAT16 and FAT32 images from mkfs.fat; trees from common/tree.rs (`..` = 0; the root-cluster `..` is sweep_test's) to depth 8 with 1–300 directories, F1's names, LFN runs, deleted entries with stale clusters, zero-length files with and without a cluster, chains longer than their size; N lost chains injected. Before: fsck.fat -n reports exactly the injected clusters (`Reclaimed N unused cluster(s)`). After Free: fsck exits 0 with its used count unchanged (it counts only reachable clusters); the FAT's non-free count (`Table::free_count`) drops by exactly the injected count; every file's bytes and chain unchanged. Seeds that add a cross-link, a loop, a broken directory link or a short file: Err, image byte-identical. Depth 9 or > 256 directories: TooDeep
 ```
 
-- [ ] **Step 2: Run** `cargo test -p chimera-fat --features chimera-hal/testkit --test sweep_test --test fat_core_test --test pool_card_test`. Expected: FAIL (no `sweep`; the #362 test strands cluster 256).
+- [ ] **Step 2: Run** `cargo test -p chimera-fat --features chimera-hal/testkit --test sweep_test --test fat_core_test --test pool_card_test`. Expected: FAIL (no `sweep`; the private #362 test strands cluster 256).
 
 - [ ] **Step 3: Implement it.**
-  - #362 first, on its own: `fresh`, `alloc`'s flush while one is pending, `free_chain`'s return, `drop_chain`, `heal`, the orphan. `sector_crossing_fat2_error_loses_nothing` and the three `fat_core_test` tests pass.
+  - private #362 first, on its own: `fresh`, `alloc`'s flush while one is pending, `free_chain`'s return, `drop_chain`, `heal`, the orphan. `sector_crossing_fat2_error_loses_nothing` and the three `fat_core_test` tests pass.
   - **Compare:** `NoRoom` first, from `Layout`. Then FAT 1 and FAT 2 side by side: more than one differing sector is `FatsDiffer`; keep D's FAT 2 copy in RAM.
   - **Mark:** zero the bitmap. From the root (FAT32: its chain from the BPB), an explicit stack of at most `MAX_DEPTH` `(dir start, block)` frames walks every directory through the raw classifier, marking each chain in full.
   - **Count:** one pass over FAT 1, plus D's FAT 2 copy from RAM, each sector read once, applying the definition of lost above.
@@ -505,7 +505,7 @@ The random generator draws each param uniformly from its spec range, quantised a
 
 ### Task 9: Source files on the card and `PoolSource` records
 
-**Precondition:** met (console-put on `main`). It uses #359's chain free and `writable()` as they are. Task 8b delivers #360's sweep on this branch, but the writer ships only once #360 is on `main`. Until then the writer (`write_source`, `Store::seal`'s caller) stays behind the `chimera-core` cargo feature `source-writer`, host-only. The firmware never enables it until #360 is on `main` (TAPE Task 18 Step 6). `chimera-core`'s own tests enable it through its dev-dependency features, and `chimera-desktop` enables it (TAPE Task 11). Nothing ships that writes `/CHIMERA/TAPES`.
+**Precondition:** met (console-put on `main`). It uses private #359's chain free and `writable()` as they are. Task 8b delivers private #360's sweep on this branch, but the writer ships only once private #360 is on `main`. Until then the writer (`write_source`, `Store::seal`'s caller) stays behind the `chimera-core` cargo feature `source-writer`, host-only. The firmware never enables it until private #360 is on `main` (TAPE Task 18 Step 6). `chimera-core`'s own tests enable it through its dev-dependency features, and `chimera-desktop` enables it (TAPE Task 11). Nothing ships that writes `/CHIMERA/TAPES`.
 
 **TAPE Task 2 first.** It owns `storage/twelve.rs` and `Shape` (`dsp/tape_engine/read.rs`), and has landed on `tape-spec`. Until it is on this branch, cherry-pick its two code commits, in order: `git cherry-pick 79c111f6 9aa9ba2c` (`TAPE read: descriptor, 12-bit decode, Hermite`; `TAPE read: halfword taps, no bounds checks; tighter descriptor and response tests`). A conflict in `tests/common/mod.rs` keeps both `mod` lines. The rest of 79c111f6..45a5f929 is docs and stays on `tape-spec`. Task 9 writes no `twelve.rs` of its own.
 
@@ -573,5 +573,5 @@ The random generator draws each param uniformly from its spec range, quantised a
 
 **Order and gates:**
 - **Tasks 1–4 are done.** console-put is merged and the branch rebased, so Tasks 5–9 can run. Task 3 must land before Task 5 links.
-- Task 8b delivers #360 (and #362) on this branch, before Task 9. Task 9 still ships its writer to the firmware only once #360 is on `main`: `source-writer` stays host-only until then.
-- **(unit)** marks Tasks 1, 5 and 8b. Task 5's check is a read-only boot, and 8b's is a read-only boot with the sweep's dry run; real freeing on the unit waits for the owner's go. Task 9's card behaviour is proven on the host through the harnesses. Its first on-unit run goes with TAPE's first voice (#279), after #360 is on `main` (#359 is).
+- Task 8b delivers private #360 (and private #362) on this branch, before Task 9. Task 9 still ships its writer to the firmware only once private #360 is on `main`: `source-writer` stays host-only until then.
+- **(unit)** marks Tasks 1, 5 and 8b. Task 5's check is a read-only boot, and 8b's is a read-only boot with the sweep's dry run; real freeing on the unit waits for the owner's go. Task 9's card behaviour is proven on the host through the harnesses. Its first on-unit run goes with TAPE's first voice (private #279), after private #360 is on `main` (private #359 is).

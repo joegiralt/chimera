@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The review of #1157's admission repros (ADR 0343): an admitted note
+//! The review of private #1157's admission repros (ADR 0343): an admitted note
 //! leaves the booking within the budget, and its next publish sheds nothing.
 
 mod common;

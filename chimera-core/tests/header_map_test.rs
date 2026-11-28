@@ -362,7 +362,7 @@ fn the_map_draws_only_in_its_band_on_every_chain() {
 }
 
 /// Spec addendum: ALGO is the Algo engine's home: a fresh Part lands on
-/// it. Another Part's button from a sound page keeps the page (#957, ADR
+/// it. Another Part's button from a sound page keeps the page (private #957, ADR
 /// 0301); its button again opens its mixer (ADR 0057).
 #[test]
 fn a_fresh_algo_part_lands_on_the_algo_page() {
@@ -461,7 +461,7 @@ fn the_stack_nodes_never_overlap() {
 
 /// ROW's node line: the pill (at least 34, its bold label + 10) and the
 /// tracked labels beside it never touch, on any chain, whichever is current.
-/// Extents are half-open, so `end == start` is touching (#646).
+/// Extents are half-open, so `end == start` is touching (private #646).
 #[test]
 fn the_row_nodes_never_overlap() {
     let t = theme::LABEL_TRACKING;

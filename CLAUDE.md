@@ -41,7 +41,7 @@ tools/               — Python checks and the USB tool (chimera-usb.py)
 
 ## Hardware
 
-- STM32H753 @ 480 MHz, 2 MB flash in two 1 MB banks; firmware at 0x08020000 (bank 1, 917,504 B); bank 2 per #460
+- STM32H753 @ 480 MHz, 2 MB flash in two 1 MB banks; firmware at 0x08020000 (bank 1, 917,504 B); bank 2 per private #460
 - ILI9341 240x320 TFT via SPI1
 - 3x CS4344 DAC via SAI (48 kHz, 32-bit)
 - HC165 shift registers for encoders/buttons (3 GPIO pins: DATA, LOAD, CLK)
@@ -60,5 +60,7 @@ tools/               — Python checks and the USB tool (chimera-usb.py)
 - No single-letter names: a name says what it holds. Allowed: `x`/`y` only for screen coordinates and DSP samples (anywhere else, name it); `_`, generic and lifetime parameters, closure parameters on one line (`.map(|v| v * 2)`). Loop indices get names (`idx`, `voice_idx`, `row`), never `i`/`j`. `just idents` ratchets the old ones down (ADR 0342).
 - Follow the Rust API Guidelines and standard naming (`UpperCamelCase` types, `snake_case` items, `SCREAMING_SNAKE_CASE` consts, `as_`/`to_`/`into_` conversions); type-driven stays the core rule.
 - No surprise mass refactors: a large refactor or sweeping style change needs an issue agreed with the maintainer first, then lands in small move-only steps. A refactor commit changes no behaviour, goldens stay bit-identical, and each symbol keeps its flash bank (`chimera-stm32/build.rs` places bank 2 by module path).
-- Bugs, known issues and follow-ups go in the private tracker (joegiralt/chimera-private), not in repo files (public bug reports come in at joegiralt/chimera-releases' issues); reference them by URL.
+- Bugs, known issues and follow-ups go in a GitHub issue, never in repo files, in the repo the fix lands in: firmware code (engine and every hardware port) in joegiralt/chimera, labelled `preenfm3` or `blackbox` (neither for the shared engine); the PreenFM3 editor, site, manual and downloads in joegiralt/chimera-releases. Users file in their hardware's releases repo; code issues are transferred to chimera.
+- Reference an issue as `chimera#N` or `chimera-releases#N` (or a full URL in docs a user reads), never a bare `#N`. `private #N` is the archived private tracker; `docs/private-issues.md` maps the ones imported to their public numbers (ADR 0346).
+- joegiralt/chimera is the source of truth; chimera-private takes no new work and is archived when 0.4.1 ships.
 - Decisions that constrain future work (architecture, algorithm choice and provenance, UX behavior, licensing) get an ADR in `docs/adr/` (template `0000-template.md`, add it to `docs/adr/README.md`). Check existing ADRs before re-deciding something; never edit an accepted ADR — supersede it with a new one.

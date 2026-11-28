@@ -70,7 +70,7 @@ impl UiState {
 
     /// A shared target (the master FX) heads where Part `p`'s message put
     /// it: every other Part's glide on it stops, so two never alternate
-    /// (#512). The last message wins.
+    /// (private #512). The last message wins.
     fn cc_claim(&mut self, p: PartId, a: ParamAddr) {
         for q in PartId::ALL {
             if q == p {
@@ -79,7 +79,7 @@ impl UiState {
             // Plain loops, no `Option` combinator: a core instance would be
             // bank 1's (ADR 0175).
             // Its own rows and its controller map's layer rows, as
-            // `cc_control` walks them (#944).
+            // `cc_control` walks them (private #944).
             let map = &self.project.part(q).sound.map;
             let layer = *self.cc.ui().ctl.layer(q.index());
             let m = self.cc.part(q.index());

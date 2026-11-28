@@ -4,7 +4,7 @@
 - **Deciders:** Claude (owner's standing 0.3 instruction: decide UX by precedent)
 
 ## Context
-ADR 0222 shipped one USB MIDI cable, "Chimera", carrying every channel. #840 asks for a cable per Part, so that a DAW sees one port per Part and each port plays its Part whatever channel the track sends on. The research report (`reports/MIDI controller and USB schemes.md`) proposed cables 0–5 for Parts 1–6 and cable 6 for global traffic.
+ADR 0222 shipped one USB MIDI cable, "Chimera", carrying every channel. private #840 asks for a cable per Part, so that a DAW sees one port per Part and each port plays its Part whatever channel the track sends on. The research report (`reports/MIDI controller and USB schemes.md`) proposed cables 0–5 for Parts 1–6 and cable 6 for global traffic.
 
 usb-device 0.3.2 writes the configuration descriptor into its control buffer. At most that buffer is 256 B (`control-buffer-256`), and a configuration past it stalls GET_DESCRIPTOR, so the host gives the port up (a 175-B configuration once passed the 128-B buffer and stranded the unit). The one-cable configuration is 175 B. A full cable each way costs 32 B with external jacks, or 15 B with embedded jacks only, so six Part cables would need 192 B or 90 B, against 81 B of room.
 
@@ -30,4 +30,4 @@ usb-device 0.3.2 writes the configuration descriptor into its control buffer. At
 - Enumeration on macOS and Windows, and the port names a DAW shows, need the unit (the PR's list).
 
 ## Sources
-#840; ADR 0222; `chimera-midi/src/usb_class.rs` and `chimera-midi/tests/usb_class_test.rs`; usb-device 0.3.2 `control_pipe.rs` (`CONTROL_BUF_LEN`); USB Device Class Definition for MIDI Devices 1.0, § 6 and appendix B; `reports/MIDI controller and USB schemes.md`.
+private #840; ADR 0222; `chimera-midi/src/usb_class.rs` and `chimera-midi/tests/usb_class_test.rs`; usb-device 0.3.2 `control_pipe.rs` (`CONTROL_BUF_LEN`); USB Device Class Definition for MIDI Devices 1.0, § 6 and appendix B; `reports/MIDI controller and USB schemes.md`.

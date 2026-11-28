@@ -175,7 +175,7 @@ fn kind_code(i: Input) -> u8 {
 }
 
 impl Sensed {
-    /// A SysEx entry sensing (#846): the pressure tag with a kind no input
+    /// A SysEx entry sensing (private #846): the pressure tag with a kind no input
     /// has, sure. `input` reads it as none.
     pub const SYSEX: Sensed = Sensed([1 | 3 << 1 | 15 << 3, 0, 0]);
 
@@ -501,7 +501,7 @@ impl UiState {
         self.learn_start(part, k, s, v)
     }
 
-    /// A SysEx body while learn is armed or senses a SysEx entry (#846):
+    /// A SysEx body while learn is armed or senses a SysEx entry (private #846):
     /// `true`, taken. Armed, the first is kept, and a second of the same
     /// control at another value maps the focused cell to its value byte
     /// (`sxmap::learn`), absolute and unechoed; learn then senses on, and a

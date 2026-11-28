@@ -96,7 +96,7 @@ fn fixtures() -> Vec<Case> {
     cases
 }
 
-/// The firmware SEM is the lab's firmware model (#720), which nulls the
+/// The firmware SEM is the lab's firmware model (private #720), which nulls the
 /// circuit to −32 dB on average: on each of the lab's six fixtures (bass,
 /// brass BP at +12 dB and RES 1, the MODE sweep, the pad, the cutoff
 /// sweep at RES 1 and +12 dB, the RES sweep) the residual sits under

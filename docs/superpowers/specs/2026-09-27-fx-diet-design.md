@@ -1,6 +1,6 @@
 # FX Diet — Design
 
-A small effects bus that sounds good, so the engine gets the CPU. One Alesis-style reverb replaces the three reverbs. The tape delay and Juno chorus stay, and each gets a hard budget. A small master section joins them: the delay can feed the reverb (REV SEND), tape saturates DAC pair 1, and a compressor linked across all three pairs is the last stage. Tracks #16.
+A small effects bus that sounds good, so the engine gets the CPU. One Alesis-style reverb replaces the three reverbs. The tape delay and Juno chorus stay, and each gets a hard budget. A small master section joins them: the delay can feed the reverb (REV SEND), tape saturates DAC pair 1, and a compressor linked across all three pairs is the last stage. Tracks private #16.
 
 ## Roadmap position
 

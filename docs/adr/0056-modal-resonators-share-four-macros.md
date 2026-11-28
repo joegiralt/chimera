@@ -16,7 +16,7 @@
   (the Bowed section: the one-loop bow, and its old-patch translation)
 
 ## Context
-The owner's bench report (#191) and the survey behind the Modal 2 step A
+The owner's bench report (private #191) and the survey behind the Modal 2 step A
 spec found the string loops unsafe. FDBK added `filtered · fdbk · 0.3`
 inside the loop, so any FDBK above about 0.012 made the loop gain exceed 1
 (the default, 0.2, did). The string then grew until a ±1.5 clamp, which
@@ -24,9 +24,9 @@ can latch DC. No string loop had a DC blocker, so Bowed's stick-slip and
 any asymmetric excitation could drift off zero.
 
 The strings were also tuned to whole samples (up to 54 cents off at G1 and
-84 at C7, #163), BODY was a half-delay comb in the loop that sounded low
-notes an octave up (#10), the ensemble was a fixed chorus (#50), a note-off
-did not release a string (#51), and the model's settings were read only at
+84 at C7, private #163), BODY was a half-delay comb in the loop that sounded low
+notes an octave up (private #10), the ensemble was a fixed chorus (private #50), a note-off
+did not release a string (private #51), and the model's settings were read only at
 note-on, so nothing could modulate a string's character.
 
 ## Decision
@@ -304,16 +304,16 @@ private issue #240), in Chimera's own code (`modal::bow`).
   lifted, the loop is linear and `LoopGain` keeps it stable.
 - **The output** is the wave the bow sends toward the bridge, through
   BRIGHT's low-pass, × `BOW_OUT` = 1.16: what the bridge hears, from the
-  first sample (#206). 1.16 puts the v1 patch's held C3 within 0.04 dB of
+  first sample (private #206). 1.16 puts the v1 patch's held C3 within 0.04 dB of
   the one-loop bow's RMS (0.381).
-- **The attack's DC (#248).** The bow's pull has a mean, which holds the
+- **The attack's DC (private #248).** The bow's pull has a mean, which holds the
   string aside: a static deflection that the lossy ends carry into the
   wave toward the bridge. It settles, and the Helmholtz motion grows, at
   the loop's rate, `BOW_LOSS·NUT_LOSS` a period (12 periods: 92 ms at C3,
   250 ms at G1), and the blockers take it. Once settled the bow does not
   drift: from 1 s, every 0.1 s of its output, over whole periods, holds a
   mean at least 69 dB under its RMS, G1 to C7, at SPEED's and BRIGHT's
-  corners (`a_settled_bow_does_not_drift`). The −30 dB drift #248
+  corners (`a_settled_bow_does_not_drift`). The −30 dB drift private #248
   reported is a window that cuts a period of the bow's pulse wave. What
   the sweep reads as DC with FOLD on a bowed chord (0.0065 on P1, 95 ms
   in) is the fold rectifying the growing attack, gone 0.3 s in, and it is
@@ -336,7 +336,7 @@ private issue #240), in Chimera's own code (`modal::bow`).
   tests' reference, bit for bit.
 
 ### Release
-- A note-off (#51) ramps the loop gain from the held one to
+- A note-off (private #51) ramps the loop gain from the held one to
   `RELEASE_T60` = 0.12 s over `RELEASE_SAMPLES` = 240 (5 ms), and never
   gives the gain back, whatever DAMP does. Nothing scales a buffer. The
   `Release` is the voice's: STRING and SYMP's main string
@@ -355,7 +355,7 @@ private issue #240), in Chimera's own code (`modal::bow`).
   STRING's C5 and 0.5 s on its G6.
 
 ### Ensemble
-- The ensemble (#50) is read heads on the string's own line, at
+- The ensemble (private #50) is read heads on the string's own line, at
   `2 + A + A·sₖ` behind the write: centred so that at DEPTH 0 they read in
   phase with the dry. A 0.1–6 Hz quadrature LFO swings them to a peak
   Doppler of 15 cents · DEPTH.
@@ -541,7 +541,7 @@ NOTE-ON is, by `Rig::time_note_on`.
 - POS starts at the end on a pluck or strike (β 0) and at 0.06 on a bow
   (Schelleng's floor); one start for all three would move INIT's level
   (above).
-- The bank's gain staging (#231), and an ensemble of 2 heads or 3.
+- The bank's gain staging (private #231), and an ensemble of 2 heads or 3.
 
 ## Alternatives considered
 - Keep FDBK and clamp its range below the unity point: its useful range
@@ -641,7 +641,7 @@ NOTE-ON is, by `Rig::time_note_on`.
   13 and 14
 - The owner's decision of 2026-09-30, after the bench: the exciters get
   their own node, first in the chain, and Bowed becomes playable (spec
-  § 1, § 2 BOWED and § 3, amended); and on #240, Bowed rebuilt as a
+  § 1, § 2 BOWED and § 3, amended); and on private #240, Bowed rebuilt as a
   two-delay bowed string before the ship flash, with the controller's
   rulings of the same day (BRIGHT on the output, the ends' loss, the bow
   table against the bow's velocity, Bowed's ±5 cents)

@@ -144,7 +144,7 @@ pub enum EdRefusal {
     Orbit(orbit::Family),
 }
 
-/// A decimal (`exact::read`'s, correctly rounded, #1038; not core's float
+/// A decimal (`exact::read`'s, correctly rounded, private #1038; not core's float
 /// parse: that is 17 KB), or a choice's name of at most `WORD_MAX`. `inf` and `nan` are refused,
 /// never names: `Num` is always finite.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.mod.value"))]

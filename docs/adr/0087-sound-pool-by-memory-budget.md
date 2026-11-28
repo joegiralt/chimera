@@ -8,7 +8,7 @@ ADR 0043's `Pool` is 32 `Option<Sound>` slots of 896 B each, 28 672 B in
 AXI, whatever the Sounds hold. The owner ruled that the pool is budgeted by
 memory, as on the Polyend Play:
 
-- one budget for Sounds and TAPE's sample data, with #279's separate
+- one budget for Sounds and TAPE's sample data, with private #279's separate
   sample pool merged into it;
 - one meter;
 - Sounds stored encoded;
@@ -106,7 +106,7 @@ engine.
 - **A project file load fades the voices before pass 2** and reads its
   sources inside the fade: [0099](0099-a-project-file-load-fades-before-pass-2.md).
 - **12-bit packing:** two samples in three bytes, two's complement. The
-  rate is set per source, 4–48 kHz, with 24 kHz the default (#279).
+  rate is set per source, 4–48 kHz, with 24 kHz the default (private #279).
   Conversion is host-only (ADR 0093): the unit stores and plays
   verified `.SRC` files.
 - **One meter, a percentage only, as on the Play:**
@@ -134,7 +134,7 @@ engine.
   on the meter. Factory sources are card-only.
 
 ## Alternatives considered
-- **Keep 32 slots plus #279's 128 KB sample pool.** Two meters, and more RAM
+- **Keep 32 slots plus private #279's 128 KB sample pool.** Two meters, and more RAM
   than AXI has.
 - **RAM-only sources, embedded in project files.** That is about 4 s per
   project, and every save rewrites the audio. The Octatrack and the
@@ -171,11 +171,11 @@ engine.
 - About 20 KB of flash across the build steps, measured at each, of
   120 304 B free on the largest image.
 - A project needs its card's `/CHIMERA/TAPES` to sound its TAPE Parts.
-  Orphaned card sources wait for SETTINGS › SYSTEM › STORAGE (#267).
+  Orphaned card sources wait for SETTINGS › SYSTEM › STORAGE (private #267).
 
 ## Sources
 - Spec: `docs/superpowers/specs/2026-10-04-sound-pool-budget-design.md`.
-- Issues: #337, #279 (TAPE), #317 (factory library), #267 (storage).
+- Issues: private #337, private #279 (TAPE), private #317 (factory library), private #267 (storage).
 - Code:
   - `chimera-core/src/project/` (`pool.rs`, `template.rs`, `codec.rs`,
     `marks.rs`);

@@ -234,7 +234,7 @@ mod mts {
     }
 }
 
-// --- The parameter dump (#984) ---
+// --- The parameter dump (private #984) ---
 
 use chimera_midi::sysex::{DumpWho, PartNo, dump_end, dump_request};
 use chimera_midi::value::Channel;

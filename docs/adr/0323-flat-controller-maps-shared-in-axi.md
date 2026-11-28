@@ -1,11 +1,11 @@
 # 0323. Keep controller maps flat, up to 90 rows, shared per map in AXI, with one factory map an engine
 
 - **Status:** Accepted (2026-11-23)
-- **Deciders:** owner (model 2026-11-12, reaffirmed 2026-11-22 in #1103; #1099 from dspmax; the four open questions of #1122 decided 2026-11-23), firmware
+- **Deciders:** owner (model 2026-11-12, reaffirmed 2026-11-22 in private #1103; private #1099 from dspmax; the four open questions of private #1122 decided 2026-11-23), firmware
 - **Supersedes:** 0266 (whole); 0226 in part (its sections, the layer merge, `MapSection` as the written record, the 16-row layer); 0264 (SUGGEST). Amends 0255 (a row edit is written from RAM, not read-modified-written) and 0288 (a map row is retargeted, and `+ NEW BINDING` adds to the picked map).
 
 ## Context
-The owner's model (#1103): a controller map is one flat list of learns, up to about 90 rows, with no shared or engine sections. Any map plays on any engine, and rows the engine lacks are dimmed. The factory ships one rich map an engine, named after it (ALGO, MODAL, VA, TAPE, DRUM), as starting points. A Part holds a map only once it picks one, NONE holds nothing, and the map stays with the Part across Sound changes. RAM is a fixed reservation sized for the worst case (6 Parts × ~90 rows × 8 B ≈ 4.3 KB) in AXI, since D2 is full; Parts on one map may share a copy. #1099 asks for a `+ NEW BINDING` row, retargeting without learn, and finer control of a row's range.
+The owner's model (private #1103): a controller map is one flat list of learns, up to about 90 rows, with no shared or engine sections. Any map plays on any engine, and rows the engine lacks are dimmed. The factory ships one rich map an engine, named after it (ALGO, MODAL, VA, TAPE, DRUM), as starting points. A Part holds a map only once it picks one, NONE holds nothing, and the map stays with the Part across Sound changes. RAM is a fixed reservation sized for the worst case (6 Parts × ~90 rows × 8 B ≈ 4.3 KB) in AXI, since D2 is full; Parts on one map may share a copy. private #1099 asks for a `+ NEW BINDING` row, retargeting without learn, and finer control of a row's range.
 
 ADR 0266 (Proposed) put 90 rows of 12 B a Part in ITCM with a streaming codec and a bank-1 module. The owner's 2026-11-22 brief moves the rows to AXI at 8 B a row and keeps the code behind the existing doors (bank 1 frozen, ADR 0198). ADR 0288 (Accepted) already gives the Sound's rows `+ NEW BINDING` and retarget by pointing.
 
@@ -22,8 +22,8 @@ ADR 0266 (Proposed) put 90 rows of 12 B a Part in ITCM with a streaming codec an
 - **Editor protocol.** `ed` stays protocol 4: map rows are `M1` to `M90` in `row`, `map set` and `map rm`.
 - **Placement.** The flat map, codec and file are `midi_map::ctl` (bank 2's existing glob); the pool and seats are `ui::midi` (bank 2's). Bank 1 gains the pool's static and pointer, and `RecordTag::MapRows`. No door entry is added.
 
-## Owner's decisions (2026-11-23, on #1122)
-- DRUM's pad and kit cells stay unmappable in 0.4; DRUM's factory map holds the shared cells and the master FX. A mapping that follows the selected pad, Elektron-style, is #1124 (0.5).
+## Owner's decisions (2026-11-23, on private #1122)
+- DRUM's pad and kit cells stay unmappable in 0.4; DRUM's factory map holds the shared cells and the master FX. A mapping that follows the selected pad, Elektron-style, is private #1124 (0.5).
 - The AXI reservation of about 6.9 KB (the six slots, the empty map and the file buffer) is accepted.
 - Echo goes out for seated rows only: 16 a Part, ECHO rows seated first.
 - MIDI MAP lists 16 maps: the five factory maps and 11 user maps before `CARD HOLDS MORE`.
@@ -47,8 +47,8 @@ ADR 0266 (Proposed) put 90 rows of 12 B a Part in ITCM with a streaming codec an
 - No call into bank 2 may be shared by the machine outliner (ADR 0175): `part_map` reads the pool inline (its empty map is a field, not a static), and the seat helpers are inlined loops, not closures.
 
 ## Follow-ups
-- Type work left for later (review of #1122): a `BindSlot` for the 32 binding slots, a row index of its own for each list (a Sound's, a map's, the page's), and typed masks for `handed`, `owed` and the seats' resting set.
+- Type work left for later (review of private #1122): a `BindSlot` for the 32 binding slots, a row index of its own for each list (a Sound's, a map's, the page's), and typed masks for `handed`, `owed` and the seats' resting set.
 
 ## Sources
-- #1103, #1099, chimera-releases#18; ADR 0045, 0198, 0217, 0226, 0251, 0255, 0263, 0264, 0266, 0288.
+- private #1103, private #1099, chimera-releases#18; ADR 0045, 0198, 0217, 0226, 0251, 0255, 0263, 0264, 0266, 0288.
 - Plan: `docs/superpowers/plans/2026-11-22-flat-midi-maps-04.md`.

@@ -507,7 +507,7 @@ fn manage_never_sits_empty() {
 /// CLEAR of your own Modified project, SAVE THEN LOAD, the edits named as
 /// the file being cleared: that file is not one the save may overwrite
 /// (it is NEW's next), so NAME EXISTS doesn't offer it and the save goes
-/// to a fresh file; the clear then happens (#291).
+/// to a fresh file; the clear then happens (private #291).
 #[test]
 fn clear_own_save_then_load_never_overwrites_the_cleared_file() {
     let mut s = MemStore::new(1);

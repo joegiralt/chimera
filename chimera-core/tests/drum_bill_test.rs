@@ -5,7 +5,7 @@
 //! filters and mods, not its Sound's filter.
 //!
 //! A hit bills its pad's machine; a Part's bill, its kit's costliest
-//! (#951).
+//! (private #951).
 //!
 //! The kits reach the audio through one global view (`KIT_VIEW`): every
 //! test holds its writer for its whole run, so they play one at a time.
@@ -451,7 +451,7 @@ fn a_pad_switched_before_the_next_snapshot_bills_its_machine() {
 
 /// Pad 5 on LADDER struck, then the kit republished with it on CLEAN: the
 /// hit keeps the KIND it was struck on (`PadSound::live_target`), so it
-/// keeps LADDER's bill for the rest of its ring, never CLEAN's (#977).
+/// keeps LADDER's bill for the rest of its ring, never CLEAN's (private #977).
 #[test]
 fn a_ringing_hit_bills_the_filter_it_runs() {
     let mut w = common::drum::locked(&WRITER);
@@ -469,7 +469,7 @@ fn a_ringing_hit_bills_the_filter_it_runs() {
 /// Pad 5 ringing when a publish moves its CUTOFF: the hit follows (ADR
 /// 0269), so its block decodes the pad and starts the glide, and the
 /// glide steps the filter and rebuilds the envelopes. Each is booked
-/// beside the hit, as a knob's glide (#962).
+/// beside the hit, as a knob's glide (private #962).
 #[test]
 fn a_followed_publish_books_its_hits_decode_and_glide() {
     use chimera_core::dsp::Hz;
@@ -498,7 +498,7 @@ fn gliding(kind: FilterKind) -> Cost {
 }
 
 /// The CYMBAL (pad 10) ringing through a CUTOFF edit: once its glide
-/// lands, its follow books nothing more (#962).
+/// lands, its follow books nothing more (private #962).
 #[test]
 fn a_landed_glide_books_nothing() {
     use chimera_core::dsp::Hz;
@@ -571,7 +571,7 @@ fn rebooked(n: u8, struck: &Kit, then: &Kit) -> [Cost; 3] {
 
 /// A hit struck with a route runs its mods for its whole ring, whatever
 /// its pad's amounts become: it keeps `PAD_ROUTED_COST`, gliding and
-/// landed (#977).
+/// landed (private #977).
 #[test]
 fn a_routed_hit_keeps_its_mods_bill_at_amount_zero() {
     let at = |a| pad_with(10, |s| route(s, 0, RouteSource::Lfo, RouteDest::Volume, a));
@@ -582,7 +582,7 @@ fn a_routed_hit_keeps_its_mods_bill_at_amount_zero() {
 
 /// A hit struck with its AMP envelope runs it to the end, its pad edited
 /// to OPEN or not (the AMP's shape is latched at the strike): it keeps
-/// `PAD_AMP_COST` (#977).
+/// `PAD_AMP_COST` (private #977).
 #[test]
 fn an_amp_hit_keeps_its_amp_bill_when_opened() {
     let shaped = pad_with(10, |s| *s.amp_mut().env_mut() = *PadSound::DEFAULT.env());
@@ -594,7 +594,7 @@ fn an_amp_hit_keeps_its_amp_bill_when_opened() {
 /// A LADDER hit with a CUTOFF route at 0 beside a VOLUME route (so its
 /// mods run), its pad republished on CLEAN with the CUTOFF route up: the
 /// hit's amounts glide up, so it runs LADDER's moving path, and books it
-/// (#977).
+/// (private #977).
 #[test]
 fn a_hit_whose_filter_route_rises_books_its_moving_path() {
     let at = |kind, a| {
@@ -611,7 +611,7 @@ fn a_hit_whose_filter_route_rises_books_its_moving_path() {
 /// Eight Part 1 hits on a budget that admits all, then two notes on the
 /// layered Parts (channel 16) steals their voices: each stolen voice
 /// still sounds Part 1's hit through its fade, so its follow reads Part
-/// 1's kit, unpublished since the strike: no follow billed (#962).
+/// 1's kit, unpublished since the strike: no follow billed (private #962).
 #[test]
 fn a_stolen_hit_follows_its_own_parts_kit() {
     let mut w = common::drum::locked(&WRITER);
@@ -654,7 +654,7 @@ fn a_stolen_hit_follows_its_own_parts_kit() {
 }
 
 /// A kit of DIRTY pads under a CLEAN Sound: the pads mask the Sound's
-/// filter, so a knob glide bills DIRTY's step (0), not CLEAN's (#962),
+/// filter, so a knob glide bills DIRTY's step (0), not CLEAN's (private #962),
 /// as `drum_cost` bills the pads' shapes alone.
 #[test]
 fn a_kits_glide_bills_its_pads_not_the_masked_sound() {
@@ -875,7 +875,7 @@ fn at(v: u8) -> KnobValue {
     KnobValue::new(U7::new(v).expect("0..=127"))
 }
 
-/// #991: a COWBELL at BUMP 127 is booked its sweep head's worst block
+/// private #991: a COWBELL at BUMP 127 is booked its sweep head's worst block
 /// (about 2,000 over idle on the unit, 2026-11-16) while its pulses render
 /// a sample at a time, then its plateau (600–700) once the sweep is
 /// spent; at BUMP 0 (INIT) its plateau from the strike.
@@ -896,7 +896,7 @@ fn a_bumped_cowbell_bills_its_head_then_its_plateau() {
     );
 }
 
-/// #991: a PLAIN IMPULSE at SWEEP 64 is booked its sweeping pulse
+/// private #991: a PLAIN IMPULSE at SWEEP 64 is booked its sweeping pulse
 /// (estimated 1,300) until the sweep is spent, then its plateau (600).
 #[test]
 fn a_swept_impulse_bills_its_sweep_then_its_plateau() {
@@ -913,7 +913,7 @@ fn a_swept_impulse_bills_its_sweep_then_its_plateau() {
     );
 }
 
-/// #991: an IMPULSE whose WIDTH floors at its pitch renders a sample at a
+/// private #991: an IMPULSE whose WIDTH floors at its pitch renders a sample at a
 /// time for as long as it sounds (`Pulse::sweep`), at full SWEEP dearer
 /// still, and a sweep floors it while its head is high enough: TONAL on
 /// it, 2 kHz (an octave up) at full WIDTH. Desktop timing
@@ -953,7 +953,7 @@ fn a_floored_impulse_bills_its_floor_and_its_sweep() {
 }
 
 /// ADR 0318: pad 5 on LADDER struck, then its pad turned NONE: the hit
-/// rings on and keeps LADDER's bill until it ends (`ringing_kits`, #977),
+/// rings on and keeps LADDER's bill until it ends (`ringing_kits`, private #977),
 /// though the kit's bill no longer folds the pad.
 #[test]
 fn a_ringing_hit_whose_pad_turns_none_keeps_its_bill() {
@@ -966,7 +966,7 @@ fn a_ringing_hit_whose_pad_turns_none_keeps_its_bill() {
     let mut none = ladder;
     none.pad_mut(pad(5)).set_machine(PadMachine::None);
     w.publish(PartId::ALL[0], &none);
-    // The publish's decode and glide blocks (#962), then the hit as struck.
+    // The publish's decode and glide blocks (private #962), then the hit as struck.
     r.render(2);
     let mut blocks = 0;
     while sounding(&r).contains(&pad(5)) {

@@ -6,8 +6,8 @@
 //! (a read takes the frame before: `stream::cursor`), and ends just past
 //! the chunk boundary after its reach, so the first chunk it asks for
 //! holds most of a chunk past it and a chord's second chunks aren't due
-//! behind its first (#583). The loop's starts XFADE early and holds XFADE
-//! and `HEAD_MS` (#584). `Heads` is bank 1's; with `bank2` the placement
+//! behind its first (private #583). The loop's starts XFADE early and holds XFADE
+//! and `HEAD_MS` (private #584). `Heads` is bank 1's; with `bank2` the placement
 //! (`place`) is bank 2's, reached through `LoadDoor`.
 
 use crate::dsp::tape_engine::params::TapeEngineParams;

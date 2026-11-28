@@ -147,7 +147,7 @@ fn midi_clock_hour_without_clock_holds_before_the_next_tick() {
 
 /// One Clock lost from a steady 120 BPM, drained a block at a time: the
 /// doubled interval is no tempo change, and the held beat stays within a
-/// tenth of a BPM through it (#1046's review), never 4 % slow for a beat.
+/// tenth of a BPM through it (private #1046's review), never 4 % slow for a beat.
 #[test]
 fn a_dropped_clock_never_moves_the_held_tempo() {
     use chimera_core::orbit::clock::MidiClock;

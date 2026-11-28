@@ -492,7 +492,7 @@ fn a_release_the_vca_holds_is_not_idle() {
     );
 }
 
-/// #180: turning a VCA route's amount ramps the gain across the block
+/// private #180: turning a VCA route's amount ramps the gain across the block
 /// from the last block's amount, ENV and LFO alike: the block's first
 /// samples still sit near the old gain, its last at the new one.
 #[test]
@@ -587,7 +587,7 @@ fn across(p: &ParamSnapshot, (from, to): (&ModState, &ModState), vel: u8, steal:
     [before, first, after]
 }
 
-/// #180: a VCA route deleted, moved to another source, or the last one
+/// private #180: a VCA route deleted, moved to another source, or the last one
 /// removed ramps out over a block from the last block's, never a step.
 #[test]
 fn a_vca_route_deleted_moved_or_last_removed_ramps_out() {

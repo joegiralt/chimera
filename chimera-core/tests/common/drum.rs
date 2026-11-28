@@ -14,17 +14,17 @@ use chimera_core::project::PartId;
 
 use super::InstRig;
 
-/// Rev V's budget: what fits the unit (#951).
+/// Rev V's budget: what fits the unit (private #951).
 pub const REV_V_BUDGET: SampleBudget = SampleBudget::for_cpu(CPU_HZ_REV_V);
 
 /// Twice rev V's: where a test pins how hits play (all twelve pads at
 /// once) or master-tape's bus leaves the kit short, not what fits rev V,
-/// which `drum_bill_test` pins (#951).
+/// which `drum_bill_test` pins (private #951).
 pub const PLAY_BUDGET: SampleBudget = SampleBudget::for_cpu(2 * CPU_HZ_REV_V);
 
 /// `writer` locked for one test, the view reset to boot: the tests in a
 /// binary share the process's one view, and each starts from the same one
-/// whatever ran before it (#1138).
+/// whatever ran before it (private #1138).
 pub fn locked(
     writer: &'static std::sync::Mutex<KitWriter>,
 ) -> std::sync::MutexGuard<'static, KitWriter> {

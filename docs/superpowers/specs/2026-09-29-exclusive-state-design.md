@@ -11,7 +11,7 @@
 Sub-project 1 of Modal 2.
 
 1. **Exclusive state (this spec).** A voice holds only the engine it plays, Modal holds only the model it plays, and Sympathetic's sympathetic strings live in a shared pool of four. The sound does not change.
-2. **Modal 2.** Elements-style exciters feed Rings-style resonators, and the #191 fixes land. It gets its own spec, and it spends the memory this one frees.
+2. **Modal 2.** Elements-style exciters feed Rings-style resonators, and the private #191 fixes land. It gets its own spec, and it spends the memory this one frees.
 
 ## Intent
 
@@ -137,7 +137,7 @@ The machinery already exists. `Voice::render` fades a voice whose Sound changed 
 
 - **Only that Part.** The check compares each voice with the Sound of the Part it sounds for. Other Parts' voices never see the change. The FX bus is not touched, so its tails ring on.
 - **Knob moves never rebuild.** `SlotKind::of` reads exactly two fields, the engine and MODE. Every other param reaches ringing notes every block, as today, and as Rings does: patch params reach every voice each block, and only pitch is latched per voice.
-- **What changes for the player.** Today a MODE edit leaves ringing notes on their old model until they end. After this, they fade in 2.7 ms, as an engine change does. `Voice::held_model_extra` (#183) stays: it bills the old model for the ≤ 2 blocks of the fade.
+- **What changes for the player.** Today a MODE edit leaves ringing notes on their old model until they end. After this, they fade in 2.7 ms, as an engine change does. `Voice::held_model_extra` (private #183) stays: it bills the old model for the ≤ 2 blocks of the fade.
 - **Held keys.** A held key restarts its note on the new kind after the fade, as an engine change does today (`AfterFade::Restart`), now for MODE too. A switch onto Sympathetic restarts the last four played through the `Instrument` instead (§ 4.5).
 - **A rebuild count.** `Voice` keeps `rebuilds: u16` (wrapping) with a read-only getter, for the tests and the bench.
 
@@ -409,14 +409,14 @@ This project touches `dsp/engines.rs`, `dsp/voice.rs`, `dsp/modal/{mod,string}.r
 - **`gain-staging`** is merged (0a7d468). It added the limiter; this project doesn't touch `fx_bus.rs` or `limiter.rs`.
 - **`algo-init-morph`** is merged. `algo_to_modal_switch`'s restored row carries both of its earlier comments.
 - **`projects`** adds `DiskCode` to `ResonatorMode` in `modal/params.rs`. This project doesn't touch `params.rs`, and `ResonatorMode` keeps its four variants and codes. A project load kills every voice (projects spec, step 4). Each fade end rests or rebuilds into the Part's new kind, down the paths in § 3 and § 4.5, and gives any lease back. No new code. Loading a Sound into a Part is a switch as in § 3.
-- **#207** (per-Part MODE and VOICES, plan 2) reads `SYM_SLOTS` as Sympathetic's ceiling. It is not built here.
-- **#205** (a Modal → Algo fade isn't billed as `held_model_extra` bills Modal ones) is unchanged.
+- **private #207** (per-Part MODE and VOICES, plan 2) reads `SYM_SLOTS` as Sympathetic's ceiling. It is not built here.
+- **private #205** (a Modal → Algo fade isn't billed as `held_model_extra` bills Modal ones) is unchanged.
 
 ## Out of scope
 
-- Modal 2: the exciters, the model pages, and the #191 behaviours (String feedback self-oscillation, Bowed reading no page params, no dimming, the inaudible ensemble).
+- Modal 2: the exciters, the model pages, and the private #191 behaviours (String feedback self-oscillation, Bowed reading no page params, no dimming, the inaudible ensemble).
 - The cost model, the voice count, the UI and the string length.
-- The per-Part VOICES control (#207).
+- The per-Part VOICES control (private #207).
 
 ## Plan order
 
@@ -440,12 +440,12 @@ Each task leaves the tree green. Tasks 1–4 are done. Tasks 5 and 6 are replace
 - Modal holds only its active model's state (bank, single string, or sympathetic strings). Bowed stays as it is here and becomes an exciter in Modal 2.
 - An engine or MODE change fades that Part's sounding voices over about 3 ms (the existing 128-sample fade). Each slot is rebuilt once silent, and the new kind plays from the next note; a held key restarts on it. An idle voice switches at once. Other Parts and the FX tails are untouched.
 - Knob moves never rebuild; they reshape ringing notes, as today and as in Rings.
-- Engine sound, the cost model, 8 voices, the UI and the #191 behaviours don't change here.
+- Engine sound, the cost model, 8 voices, the UI and the private #191 behaviours don't change here.
 - The freed memory is headroom for Modal 2's exciters and is not spent here.
 - A held key restarts its note on the new engine or model after the fade, as engine changes already do.
 - **(2026-09-29, superseding the 16-bit decisions.)** Sympathetic keeps full f32 precision through a shared pool of four sympathetic slots, after Rings (`kMaxPolyphony = 4`). Voices are sized for the largest other model. A voice borrows a slot while its note sounds and gives it back when it goes idle or rebuilds. At most four Sympathetic notes ring a set (see the owner's rule below). Other models keep eight voices.
 - **(2026-09-29.)** The 16-bit strings are undone, and strings are f32 again. ADR 0052 is superseded, because the pool makes 16-bit storage unnecessary and it lost precision (−83.7 dBFS at worst).
-- **(2026-09-29.)** The per-Part VOICES control is #207, not built here. This project provides the cap, `SYM_SLOTS = 4`.
+- **(2026-09-29.)** The per-Part VOICES control is private #207, not built here. This project provides the cap, `SYM_SLOTS = 4`.
 - **(2026-09-29, the owner's rule: no stealing, graceful degradation; supersedes the Rings rule, which cut ringing notes short.)** A Sympathetic note gets a slot only if one is free when it starts; otherwise it plays bare, its main string without the seven lines. Nothing is faded, stolen, refused or lost. A bare note never gains a slot mid-note; the next new note gets the next freed slot.
 - **(2026-09-29, the owner's rule.)** On a switch to Sympathetic every held note restarts: the last four played get the free slots and the rest play bare. Nothing restarts by stealing.
 - *(Superseded 2026-09-29: the Rings rule. A fifth note stole the oldest slot, its voice fading first, Mono Parts included; on a switch only the last four held notes restarted and the rest fell silent.)*

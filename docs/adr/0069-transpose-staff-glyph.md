@@ -1,11 +1,11 @@
 # 0069. TRANSPOSE takes STAFF: a note on a three-line staff (amends 0067)
 
 - **Status:** Proposed
-- **Deciders:** project owner (issue #309); firmware
+- **Deciders:** project owner (private issue #309); firmware
 
 ## Context
 TRANSPOSE (−24..+24 semitones) showed ARC, which reads as an amount, not
-a pitch. Issue #309 asks for a glyph that reads as a note moving by
+a pitch. Private issue #309 asks for a glyph that reads as a note moving by
 semitones.
 
 ## Decision

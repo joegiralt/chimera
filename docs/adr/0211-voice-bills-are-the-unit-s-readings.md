@@ -1,14 +1,14 @@
 # 0211. Bill every voice term as the unit reads it; TAPE loops by their pass, GRAIN's search once a block
 
 - **Status:** Proposed
-- **Deciders:** owner (FUZZ, ALGO, TAPE loops, #777), Claude (bench and bills)
+- **Deciders:** owner (FUZZ, ALGO, TAPE loops, private #777), Claude (bench and bills)
 
 ## Context
 The 0.2 stress test read every voice term on the owner's PreenFM3 (rev V, 480 MHz, 2026-10-22, DWT counter). Each bench row now prints its reading beside its own `Voice::cost`. Readings are cycles a sample a voice. Several bills were static counts that the unit reads higher:
 - FUZZ reads 244 over 1 OP against 175. That breaks ADR 0156's ceiling (271 − 95).
 - ALGO's base reads 55–65 over its bill.
 - TAPE's cold rows read up to twice their bills: LOOP 892, TRON 1,035.
-- Struck on eight windows in one block, STRETCH GRAIN with no PERIOD took 1,009,085 cycles of a 640,000-cycle block, an overrun. A window's own-period search costs about 52,000 cycles (#777).
+- Struck on eight windows in one block, STRETCH GRAIN with no PERIOD took 1,009,085 cycles of a 640,000-cycle block, an overrun. A window's own-period search costs about 52,000 cycles (private #777).
 
 The readings, the cost table and the voice table are in the stress-0.2 ledger.
 
@@ -20,7 +20,7 @@ The readings, the cost table and the voice table are in the stress-0.2 ledger.
    - Delay GRAIN 590 → 320 (it reads less).
    - TAPE: ONESHOT 230 → 345, WAVE 400 → 455, STRETCH CLASSIC 450 → 540, STRETCH GRAIN 570 → 945.
 2. **FUZZ bills as it reads, over ADR 0156's ceiling.** The ceiling test goes. A FUZZ Part, meant for mono and bass, gets five voices on VA INIT. This supersedes 0156's ceiling only.
-3. **ALGO's base stays 370 for 0.2.** The 55–65 gap is left to 0.3.0's efficiency pass (#793), which makes ALGO cheaper rather than billing it more.
+3. **ALGO's base stays 370 for 0.2.** The 55–65 gap is left to 0.3.0's efficiency pass (private #793), which makes ALGO cheaper rather than billing it more.
 4. **TAPE LOOP, TRON and PING-PONG bill their loop by its pass.** A pass's length is in output samples (`spw`: the loop's frames over `inc` at the fastest its note reaches, `ratio_max`). `heads::loop_extra` bills the band over the model's floor; `COST_LOOP` and `COST_TRON` are 520, `COST_PING` 490.
    - LOOP and TRON, in output samples a pass:
 
@@ -57,5 +57,5 @@ The readings, the cost table and the voice table are in the stress-0.2 ledger.
 
 ## Sources
 - stress-0.2 ledger: `bench-ar.txt`, `bench-trs.txt`, `cost-table.md`, `voice-table.md`.
-- Issues #642, #726, #735, #746, #771, #777, #793.
-- PR #792.
+- Private issues #642, private #726, private #735, private #746, private #771, private #777, private #793.
+- private PR #792.

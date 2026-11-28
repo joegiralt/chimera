@@ -52,7 +52,7 @@ pub const VA_OUT_GAIN: f32 = 3.631;
 /// 1.46 × 1.1, + 12 a `vdiv`/`vsqrt`; ADR 0118's scripts). Each oscillator
 /// bills its dearest wave pair, constants lerped and SHAPE and WAVE moving:
 /// its loop's round with no event, + 0.45 of its wrap's side (OSC 1: its
-/// one gate to the sub's flip and the wrap, taken twice a cycle, #485; it
+/// one gate to the sub's flip and the wrap, taken twice a cycle, private #485; it
 /// records its wraps in every MODE, one instance for flash), +
 /// each edge's crossing side at 0.45 + 0.225/64 a sample (backward
 /// 0.225/64), all stretched by the jitter's half cent; the SYNC slave + its
@@ -94,7 +94,7 @@ pub const COST_FM: Cost = Cost(590); // 0.4 unit: FM top 751 against 741 (ADR 03
 pub const COST_LOOPFM: Cost = Cost(480);
 /// AM: 158.2 + 134.4 + 41.0 + 3.3 (the sub) + 72.6 (with `am_reach` at the
 /// BLEND ramp's two ends a block, ADR 0176) + 29.9 + 95 = 534.3; the unit
-/// read 550. Its product's corrector (#660, ADR 0321) adds, by
+/// read 550. Its product's corrector (private #660, ADR 0321) adds, by
 /// `tools/loop_count.py` on `render_am_kinks` in the release ELF, in
 /// cycles (instructions × 1.606, MAX's convention): the operator's round,
 /// 55.25 instructions a sample against today's 25.5, +29.75 = +47.8; a
@@ -162,7 +162,7 @@ enum PlainMode {
     Xor,
     Bits,
     /// AM's uncorrected product: bank 1's with bank 2's door closed only
-    /// (#660).
+    /// (private #660).
     #[cfg_attr(not(feature = "bank2"), allow(dead_code))]
     Am,
     Max,
@@ -436,7 +436,7 @@ pub struct VaEngine {
     nz: Ramp,
     /// MAX's corrector.
     max: MaxKink,
-    /// AM's product corrector (#660).
+    /// AM's product corrector (private #660).
     amk: AmKinks,
     /// PHASE's offset (cycles) at the last sample, `D·b/pk`; NaN: none yet.
     pm_prev: f32,

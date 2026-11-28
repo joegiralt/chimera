@@ -1,7 +1,7 @@
 # 0226. Keep controller maps as card files that each Part names, under its Sound's rows
 
 - **Status:** Proposed (superseded in part by 0323: sections, layer merge, `MapSection` writes)
-- **Deciders:** owner (#807 and its comments of 2026-10-26: controller-agnostic, parameter-targeted, shared plus per-engine sections, picked at the top of MIDI MAP per Part, a project remembers each Part's pick), firmware
+- **Deciders:** owner (private #807 and its comments of 2026-10-26: controller-agnostic, parameter-targeted, shared plus per-engine sections, picked at the top of MIDI MAP per Part, a project remembers each Part's pick), firmware
 
 ## Context
 A Sound's MIDI map (ADR 0139, 0217) travels with the Sound, so every new project means learning the controller again. The owner asked for named controller maps (FADERFOX, CIRKLON, LCXL3…) set up once and kept across projects:
@@ -10,7 +10,7 @@ A Sound's MIDI map (ADR 0139, 0217) travels with the Sound, so every new project
 - Three layers per Part: a permanent built-in map (CC 1, 7, 10, 71, 74, 91, 93…), the controller map picked at the top of MIDI MAP, and the Part's own learned rows.
 - Maps live on the unit, not in a project: save, load, copy over USB. A project stores each Part's pick.
 
-#517 (KEEP MAP on load) and #808 (MIXER, SEQUENCER and AUTO channels with their own maps) build on this. Bank 1 is frozen (ADR 0198), and AXI has about 13 KB left above the 32 KB margin.
+private #517 (KEEP MAP on load) and private #808 (MIXER, SEQUENCER and AUTO channels with their own maps) build on this. Bank 1 is frozen (ADR 0198), and AXI has about 13 KB left above the 32 KB margin.
 
 ## Decision
 - **A map is a card file.** `/CHIMERA/MAPS/<stem>.A|B`, an A/B pair (ADR 0045), kind `Controller` (7).
@@ -58,19 +58,19 @@ A Sound's MIDI map (ADR 0139, 0217) travels with the Sound, so every new project
 - **Asking before a save overwrites a map of the same name.** Saving under the Part's own map's name is the normal update. NAMING starts from that name, so another name has to be typed on purpose.
 
 ## Consequences
-- **#517 (KEEP MAP):** a Sound load can keep the Part's own rows. The controller layer already survives any load: it belongs to the Part and the project.
-- **#808 (MIXER, SEQUENCER, AUTO):** a channel role names a map as a Part does, and reads it through the same loader. Its targets (FX, ORBIT) are shared-section targets. A future section code (5+) can hold role-only rows without breaking older readers, which skip unknown sections.
+- **private #517 (KEEP MAP):** a Sound load can keep the Part's own rows. The controller layer already survives any load: it belongs to the Part and the project.
+- **private #808 (MIXER, SEQUENCER, AUTO):** a channel role names a map as a Part does, and reads it through the same loader. Its targets (FX, ORBIT) are shared-section targets. A future section code (5+) can hold role-only rows without breaking older readers, which skip unknown sections.
 - **Measured** (`tools/bank1-budget.txt`, main 4b9ceefd against this branch):
   - **Bank 1, sets with MIDI MAP:** `default` +2424 B, `orbit` +2520 B, `bank2-gate` +2408 B, `usb-audio` +2440 B (over main's lines). By symbol against main 913fcbd6 (`default`): `encode_project` +332 (the `Controller` record) and `ProjectCheck::step` +150; `UiState::input` +572 (row 0's EDIT, NAMING's answer and `name_controller`, inlined); the small-file helpers about 620 (`list_stems` and its closure, `read_small`, `write_small`, their sinks and vtable shims); the card-work stub `ctl_card` 176 and its errand closure in `synth` +212; `map_deleted` +84 and the DELETE prompt +44; the rest under 40 B a symbol (outliner and inlining churn).
   - **Bank 1, bench sets** (no MIDI MAP): +16 to +40 B: `Dir::Maps` and the codec, with `put_song` kept out of line (inlined into `encode_project` it cost about 250 B in every set). They hold no controller names (`chimera-engine/controller-maps` is off), since their D2 had 56 B free, so a bench build's project save writes no pick.
   - **RAM (AXI):**
-    - with `midi-map`, the MIDI UI slot is 7896 → 14552 B (+6656 on main 913fcbd6): each Part's 16 more slots, the echo's 16 more (an echo slot 8 B, a sentinel in place of an `Option`), and the layers and listing (1400 B). In AXI that left `usb-audio` 2272 B under its 32 KiB margin, so with `midi-map` the whole slot lives in D2 (`.ram_d2`, cacheable, NOLOAD, its fields written in place by `MidiSlot::take`): AXI gains back the main slot's 7896 B too, and D2 keeps 16608 B free in `default`, `orbit`, `bank2-gate` and `usb-audio` on main 4b9ceefd, with #889's tuning tables in it (about 7.8 KB once #891's program change takes its 8.8 KB); free AXI 40696 B (`usb-audio`) to 45424 B (`default`). DTCM (the stack) and SRAM4 (700 B free) can't hold it;
+    - with `midi-map`, the MIDI UI slot is 7896 → 14552 B (+6656 on main 913fcbd6): each Part's 16 more slots, the echo's 16 more (an echo slot 8 B, a sentinel in place of an `Option`), and the layers and listing (1400 B). In AXI that left `usb-audio` 2272 B under its 32 KiB margin, so with `midi-map` the whole slot lives in D2 (`.ram_d2`, cacheable, NOLOAD, its fields written in place by `MidiSlot::take`): AXI gains back the main slot's 7896 B too, and D2 keeps 16608 B free in `default`, `orbit`, `bank2-gate` and `usb-audio` on main 4b9ceefd, with private #889's tuning tables in it (about 7.8 KB once private #891's program change takes its 8.8 KB); free AXI 40696 B (`usb-audio`) to 45424 B (`default`). DTCM (the stack) and SRAM4 (700 B free) can't hold it;
     - the bench builds' slot stays in AXI (their D2 is full, 56 B free in `bench-algo`) and grows by about 500 B, since they hold no layer slots (`bench-algo` free AXI 8316 B of its 8 KiB margin);
     - the `Project` grows by 104 B (each Part's name), in D2; none in the bench builds.
 - Two names sharing a stem (a 16-bit hash collision on the same four letters) can't both be on one card: saving the second is refused (`NAME TAKEN`), and the first stays.
 - Maps are copied over USB as files (`/CHIMERA/MAPS`). The console's `ls`/`put`/`get` don't reach the folder yet (follow-up), and no ready-made maps ship yet.
 
 ## Sources
-- #807 and its comments; #517; #808.
+- private #807 and its comments; private #517; private #808.
 - ADR 0045 (card format), 0139, 0198, 0216, 0217.
 - Elektron (Digitakt/Digitone) per-track CC maps; Squarp Hapax instrument definitions (an instrument definition in reverse, the owner's phrase).

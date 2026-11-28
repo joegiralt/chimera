@@ -97,7 +97,7 @@ The M7 static count of the steady inner loop (`lab/m7probe`, thumbv7em, cortex-m
 
 | Version | Instructions (common path) | Calibrated total | Over REV2's 173 |
 |---|---|---|---|
-| "e" (#711 lab) | 113 | ~285 | +110 |
+| "e" (private #711 lab) | 113 | ~285 | +110 |
 | EXP-C, first cut | 172 | ~434 | +261 |
 | EXP-C lean, quintic tanh | 133 | ~335 | +162 |
 | **EXP-C lean, degree-7 tanh (the lab model)** | 143 | **~361** | **+188** |

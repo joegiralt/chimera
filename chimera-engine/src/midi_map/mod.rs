@@ -15,7 +15,7 @@ pub mod ctl;
 static MAPS_PUT: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
 
 // A host's: each thread its own (a test is a thread, a card of its own:
-// #1053), as the desktop runs its console and UI on one.
+// private #1053), as the desktop runs its console and UI on one.
 #[cfg(not(target_os = "none"))]
 extern crate std;
 #[cfg(not(target_os = "none"))]
@@ -86,7 +86,7 @@ use crate::part::PartParams;
 
 /// A `ParamAddr` a CC may drive: a Sound's own, stored, non-patching
 /// params, the Part's LEVEL and PAN (CC 7 and 10) and TILT, the master FX's knobs
-/// and ORBIT's ring amounts (#512). A switch that reshapes a bus or a ring
+/// and ORBIT's ring amounts (private #512). A switch that reshapes a bus or a ring
 /// (a TYPE, STEPS, MUTE, a ring's choices) stays the hand's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Mappable(ParamAddr);
@@ -195,7 +195,7 @@ pub enum Input {
     Cc14(Cc14Msb, Takeover),
     Nrpn(U14, NrpnKind),
     Pressure(Takeover),
-    /// A SysEx parameter message an old box sends (#846, ADR 0241):
+    /// A SysEx parameter message an old box sends (private #846, ADR 0241):
     /// absolute, `Jump`, never echoed.
     SysEx(SxKey),
 }
@@ -374,7 +374,7 @@ pub const MAP_LEN: usize = 16;
 pub struct MapFull;
 
 /// A Part's map record a closed door left unread: a project save writes it
-/// back verbatim (#815). One per Part, on the `Project`: a Sound copy never
+/// back verbatim (private #815). One per Part, on the `Project`: a Sound copy never
 /// carries it.
 pub struct KeptMap {
     which: Option<MapRecord>,
@@ -383,7 +383,7 @@ pub struct KeptMap {
 }
 
 /// A full `Bindings` payload: a version byte and 8 B an entry, 12 with
-/// SysEx keys (`sysex-map`, #846).
+/// SysEx keys (`sysex-map`, private #846).
 pub const KEPT_LEN: usize = 1 + MAP_LEN * if cfg!(feature = "sysex-map") { 12 } else { 8 };
 const _: () = assert!(KEPT_LEN <= u8::MAX as usize, "`KeptMap::len` is a byte");
 
@@ -552,7 +552,7 @@ const fn ent(cc: u8, b: BlockRef, p: ParamId) -> Binding {
 
 /// Spec § 9: the six shared entries in learn order, then CCs 16-19 for
 /// ALGO, MODAL and VA (TAPE has none, ADR 0132). CC 1 is the wheel, a
-/// matrix source, so not here (#876).
+/// matrix source, so not here (private #876).
 static DEFAULTS: [Binding; 18] = {
     use BlockRef::{Algo, Filter, Modal, Out, Part, Va, VoiceFx};
     [

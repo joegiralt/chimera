@@ -21,7 +21,7 @@ The downloads (`dl/` in the lab's ledger) were untrusted, were read as images or
 | [EZ] | E. Zumchak, "A Short Discussion of the OTA" (schmitzbits.de, saved as `schmitz_ota3080.html`) | 3080 mirrors; the PNP mirrors need Darlingtons |
 | [AG] | A. Gratz, *OTA* (draft, "do not make publicly available copies") | Cited only, not quoted |
 
-Tools: ngspice-45, the nixpkgs build already in the Nix store (`/nix/store/7j2jk46kl3j2ivsyklcmaxca517icxa5-ngspice-45/bin/ngspice`), the same binary the #711 lab used. It is not on PATH; nothing was rebuilt. No GPL code was read or used.
+Tools: ngspice-45, the nixpkgs build already in the Nix store (`/nix/store/7j2jk46kl3j2ivsyklcmaxca517icxa5-ngspice-45/bin/ngspice`), the same binary the private #711 lab used. It is not on PATH; nothing was rebuilt. No GPL code was read or used.
 
 ## 1. The Kobol's VCF, from the schematic
 

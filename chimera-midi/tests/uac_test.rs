@@ -78,7 +78,7 @@ fn aim_sets_the_next_frames_parity_only() {
 
 /// An incomplete frame is any isochronous IN's: a packet already held for
 /// the next frame's parity (EONUM) is no re-aim, so `reaimed` counts only
-/// the packets that moved (#943).
+/// the packets that moved (private #943).
 #[test]
 fn reaim_moves_only_a_packet_on_the_wrong_parity() {
     let odd = EPENA | uac::EONUM | 576;
@@ -355,7 +355,7 @@ fn stream_holds_for_an_hour() {
 }
 
 /// GINTSTS.IISOIXFR is raised at EOPF of the frame an isochronous IN
-/// missed, not naming which (#973): handled before the next SOF, DSTS
+/// missed, not naming which (private #973): handled before the next SOF, DSTS
 /// still reads that frame; after it, SOF is pending beside it and DSTS
 /// reads the next. `missed` is the frame it ended either way.
 #[test]

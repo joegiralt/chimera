@@ -153,7 +153,7 @@ fn fb_bills_its_loop_and_the_moving_path() {
     }
 }
 
-/// ADR 0192: SEM bills what the unit reads (#726, ROUTING bench
+/// ADR 0192: SEM bills what the unit reads (private #726, ROUTING bench
 /// 2026-10-22): steady 9 over CLEAN LP4, 10; its moving path 47 over its
 /// steady, 50, and with CLEAN's stepped CUTOFF (2026-10-26, ADR 0249) 70.
 /// Its voices against CLEAN's and LADDER's, ALGO INIT and
@@ -220,7 +220,7 @@ fn grain_bills_its_cost_and_keeps_the_voices() {
             let with = ((budget - GRAIN_COST.0) / v).min(MAX_VOICES as u32);
             println!("{hz} {e:?}: TAPE {tape} voices, GRAIN {with}, budget {budget} voice {v}");
             assert!(with + 1 >= tape, "{e:?} at {hz}: {tape} to {with}");
-            // DRUM bills each hit its machine (#951): a kit's light hits
+            // DRUM bills each hit its machine (private #951): a kit's light hits
             // keep many voices, its costliest machine only 2–3 (the unit's
             // reading × 1.1). No DRUM floor is decided yet: ADR 0202 lists
             // ALGO, MODAL and VA only.

@@ -133,7 +133,7 @@ fn get_bw_and_vowel_read_right_in_every_ui_state() {
     }
 }
 
-/// #1039: a stored value that is no number reads `nan`, `inf` or `-inf`
+/// private #1039: a stored value that is no number reads `nan`, `inf` or `-inf`
 /// in `val`'s stored word, never a number in its place; `since` the same.
 #[test]
 fn get_says_a_stored_value_that_is_no_number() {

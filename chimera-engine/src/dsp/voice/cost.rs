@@ -87,7 +87,7 @@ impl Voice {
 
     /// `glide_extra` of a DRUM hit: the filter's glide at the costliest of
     /// its kit's pads' kinds, the Sound's own (masked once a kit is read)
-    /// only before the first publish, as `drum_cost` (#962).
+    /// only before the first publish, as `drum_cost` (private #962).
     pub fn drum_glide_extra(p: &ParamSnapshot, mods: &ModState, g: Gliding, kit: KitBill) -> Cost {
         let glide = kit
             .shapes()
@@ -210,7 +210,7 @@ impl Voice {
     }
 
     /// What this voice's sounding note costs over `p`'s stored model
-    /// (#183): Modal's MODE and MODES and TAPE's MODEL are fixed per note,
+    /// (private #183): Modal's MODE and MODES and TAPE's MODEL are fixed per note,
     /// so an edit under a sounding voice is billed at the costlier of the
     /// two; so is an ALGO operator's SKIRT (`held_skirt_extra`).
     pub fn held_model_extra(&self, p: &ParamSnapshot) -> Cost {

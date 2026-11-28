@@ -331,7 +331,7 @@ fn a_patch_edit_over_budget_fades_the_newest_held_note() {
     assert!(a.sounding_cost() + FxBus::COST <= BUDGET.as_cost());
 }
 
-/// #33 M1: a note-on in the same block as a patch edit is judged against
+/// private #33 M1: a note-on in the same block as a patch edit is judged against
 /// the new patch's costs, so it is not admitted and then shed at once. The
 /// edit sheds the newest held note, 67, as `render` would; the note-on then
 /// steals the oldest held note, 48 (voice_alloc rule 4), as it would a
@@ -364,7 +364,7 @@ fn a_note_on_with_a_patch_edit_is_judged_at_the_new_cost() {
     }
 }
 
-/// #33 M7: with the pool full only because voices are fading out, a note
+/// private #33 M7: with the pool full only because voices are fading out, a note
 /// that fits the budget takes a dying slot and plays once the fade ends; no
 /// held note is stolen and none is refused.
 #[test]
@@ -440,7 +440,7 @@ fn a_shed_waiting_note_counts_as_refused() {
     assert_eq!(peak(rig.inst.part_bus(1)), 0.0);
 }
 
-/// #33: a steal from another Part on the same engine fades the old sound
+/// private #33: a steal from another Part on the same engine fades the old sound
 /// out on its own Part's bus, then starts the new note clean.
 #[test]
 fn a_steal_from_another_part_fades_on_the_old_bus() {

@@ -4,7 +4,7 @@
 - **Deciders:** owner (2026-11-22: "freeze WAVE MORPH", then apply the fold); firmware (bug batch D3)
 
 ## Context
-`SINE_LUT` took its Taylor series to x¹¹ over ±π unfolded, so `fast_sin` erred up to 4.6e-4 near half a turn (#352; #441 a duplicate). Folding fixes it, but the factory TAPE source WAVE MORPH is a render of MORPH PAD through the engine, and MORPH PAD's LFO reads the table. The fold moved WAVE MORPH's CRC from the pinned FD87A9B7 to CC0E4EA4, and with it the source reference inside the factory Sound TINZ, which must never change. No other factory source moved.
+`SINE_LUT` took its Taylor series to x¹¹ over ±π unfolded, so `fast_sin` erred up to 4.6e-4 near half a turn (private #352; private #441 a duplicate). Folding fixes it, but the factory TAPE source WAVE MORPH is a render of MORPH PAD through the engine, and MORPH PAD's LFO reads the table. The fold moved WAVE MORPH's CRC from the pinned FD87A9B7 to CC0E4EA4, and with it the source reference inside the factory Sound TINZ, which must never change. No other factory source moved.
 
 ## Decision
 - **The fold.** `SINE_LUT` folds each entry onto ±π/2 (`sin(π − x) = sin x`) before the series. That is exact to f32 there (the x¹³ term is 3.5e-7), so `fast_sin_turns` errs only by its interpolation, under 6e-6. Table data only: no code or size change.
@@ -41,4 +41,4 @@ Re-recorded goldens (each moved by the table alone; the freeze holds every facto
 A future engine change that would move another rendered factory source can freeze it the same way.
 
 ## Sources
-private issue #352, #441; ADR 0278 (TINZ's sends); `tools/factory-tapes/recipes.toml`; branch bugs-d3-352.
+private issue #352, private #441; ADR 0278 (TINZ's sends); `tools/factory-tapes/recipes.toml`; branch bugs-d3-352.

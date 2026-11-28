@@ -328,7 +328,7 @@ fn a_one_part_publish_loads_and_turns() {
             .render(&mut r.fx, &mut r.dac, &r.shared, &mut r.scope);
         assert_eq!(r.inst.knob_reads(5), before, "a load: no move");
     }
-    // A load fades the held key (#14): let go and struck again, a voice
+    // A load fades the held key (private #14): let go and struck again, a voice
     // plays the Part once the fade is out.
     r.key(5, false);
     r.key(5, true);

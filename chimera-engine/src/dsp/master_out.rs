@@ -96,7 +96,7 @@ impl MasterOut {
         }
         let (sl, sr) = (step_of(l, BLOCK_SIZE), step_of(r, BLOCK_SIZE));
         // Steady, every sample's gain is `l.0 + 0`: of + sign, a +0 pair
-        // stays +0 and is skipped (#793). Ramping, a gain can be −0's
+        // stays +0 and is skipped (private #793). Ramping, a gain can be −0's
         // maker: a pair scaled is no longer known +0.
         let keep = sl == 0.0
             && sr == 0.0

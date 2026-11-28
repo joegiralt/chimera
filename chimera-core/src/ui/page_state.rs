@@ -110,7 +110,7 @@ impl UiState {
     pub(super) fn load_matrix(&mut self, part: PartId) {
         self.matrix_state.load_sound(&self.project.part(part).sound);
         // The cursor may be left over from a Part with more destinations
-        // than this one (issue #11).
+        // than this one (private issue #11).
         self.matrix_state.clamp_cursor();
     }
 

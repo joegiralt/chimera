@@ -340,7 +340,7 @@ pub(crate) fn band_note_in(
     sound: &Sound,
     src: SourceState,
 ) -> Option<&'static str> {
-    // SOURCE's own: WAVE on a source that isn't a wave table (#709).
+    // SOURCE's own: WAVE on a source that isn't a wave table (private #709).
     let Some(addr) = addr else {
         return matches!(src, SourceState::NotWaveTable).then_some(TURN_TO_A_WAVE);
     };
@@ -377,7 +377,7 @@ pub(crate) fn band_note_in(
     (asked > cap as f32).then_some(XFADE_CAPPED)
 }
 
-/// WAVE on a source that isn't a wave table: what to do (#709).
+/// WAVE on a source that isn't a wave table: what to do (private #709).
 pub const TURN_TO_A_WAVE: &str = "TURN SOURCE TO A WAVE TABLE";
 
 /// What `t` with `param` (MODEL or DIRECTION) at `code` can't play from a
@@ -454,7 +454,7 @@ mod tests {
     }
 
     /// A DIRECTION change's budget is the knob writes the edit makes, from
-    /// every DIRECTION to every other (review of #761, m2).
+    /// every DIRECTION to every other (review of private #761, m2).
     #[test]
     fn direction_writes_are_the_edits() {
         let env1 = BlockRef::Env(crate::dsp::modulator::EnvSlot::Env1);

@@ -218,7 +218,7 @@ impl TapeDeck {
     }
 
     /// LOOP plays its next pass reversed: END, as played, before the START
-    /// latched at note-on (#369).
+    /// latched at note-on (private #369).
     pub(super) fn reversed(&self, end: f32) -> bool {
         // Streamed, forward only (slice 1 § 2.3): END turned before START
         // mid-note never flips it.
@@ -384,7 +384,7 @@ impl TapeDeck {
     /// TRON's tape fades through FADE's one-pole, the pressure pad lifting.
     /// WALK (short of HOLD in ONE) does only with no VCA route (`vca`
     /// false): with one, its ENV is the note's one release and FADE steps
-    /// aside (#698). ONE at HOLD ignores note-off (`sustains`); the other
+    /// aside (private #698). ONE at HOLD ignores note-off (`sustains`); the other
     /// machines do nothing, their VCA lets go.
     pub fn release_by(&mut self, vca: bool) {
         if self.tron() || (self.model() == TapeModel::Walk && !self.hold && !vca) {

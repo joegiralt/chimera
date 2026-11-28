@@ -1,7 +1,7 @@
 # 0279. Turn lists gentler, step fine with SEQ + turn, and turn CLASSIC RATE by the semitone
 
 - **Status:** Accepted (2026-11-19)
-- **Deciders:** owner (approved the three changes in #1005), Claude (curves and keys)
+- **Deciders:** owner (approved the three changes in private #1005), Claude (curves and keys)
 
 ## Context
 A tester (joegiralt/chimera-releases#11, filed as private issue #1005)

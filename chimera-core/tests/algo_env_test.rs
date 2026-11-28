@@ -124,7 +124,7 @@ fn release_ends_idle_and_silent() {
     assert_eq!(e.step(), 0.0);
 }
 
-/// #695: a release or second decay that reaches its −80 dB floor fades to
+/// private #695: a release or second decay that reaches its −80 dB floor fades to
 /// silence over a block instead of snapping there, so a voice that ends
 /// under an open filter ends without a step.
 #[test]

@@ -167,8 +167,8 @@ impl FxBus {
     /// Run every effect over its send and sum the wet returns into `ret`.
     /// Each runs whatever its MIX, which eases its return: an effect at
     /// MIX 0 returns nothing, and one brought back up plays what its send
-    /// is doing now, never a frozen tail (#61). An effect known silent
-    /// isn't added (#793): `x + +0` is `x` but where `x` is −0, and the
+    /// is doing now, never a frozen tail (private #61). An effect known silent
+    /// isn't added (private #793): `x + +0` is `x` but where `x` is −0, and the
     /// return lands only on pair 1's sums, which start at +0 and so can't
     /// see a zero's sign. The same holds for the delay's REV SEND, which
     /// lands on the reverb's send, also a sum from +0.

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Voice pitch as a matrix destination (#162, ADR 0042): PITCH and FINE on
+//! Voice pitch as a matrix destination (private #162, ADR 0042): PITCH and FINE on
 //! every engine's PIT page.
 
 mod common;
@@ -174,7 +174,7 @@ fn a_route_to_pitch_retunes_every_modal_model() {
     }
 }
 
-/// #233: a note-on route into PITCH plucks the string at the routed
+/// private #233: a note-on route into PITCH plucks the string at the routed
 /// length, as the same stored offset does: about as much fundamental in
 /// the first periods (it read 2.2× when plucked at the unrouted length).
 #[test]

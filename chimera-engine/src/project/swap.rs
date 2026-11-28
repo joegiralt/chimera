@@ -225,7 +225,7 @@ impl LoadGate {
 
     /// Before the drain: kills and acks as `step` says. Returns whether
     /// to drain. A gate build's `bank2 erase` shuts TAPE's voices and
-    /// ORBIT (`orbit`) first, and says quiet once neither sounds (#784).
+    /// ORBIT (`orbit`) first, and says quiet once neither sounds (private #784).
     #[optimize(size)]
     pub fn before_block(
         &mut self,

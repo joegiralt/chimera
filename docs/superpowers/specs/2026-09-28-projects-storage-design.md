@@ -9,7 +9,7 @@ Spec 1 of 4 in the projects roadmap:
 
 Specs 2–4 are out of scope here. This spec only reserves room for them in the data model and the file format.
 
-Revised after the adversarial review (`projects-spec-review.md`). It targets main after PR #184 (8 voices, `ModState` presence, `BlockRef::Env/Lfo/Pitch`).
+Revised after the adversarial review (`projects-spec-review.md`). It targets main after private PR #184 (8 voices, `ModState` presence, `BlockRef::Env/Lfo/Pitch`).
 
 ## Intent
 
@@ -348,7 +348,7 @@ Every rung has a one-line footer, and the screen goldens include it:
 
 ### Card (plan 1, on the chip first)
 
-- **Bring-up.** SD in SPI mode on SPI2: SCK PA9, MISO PB14, MOSI PB15. CS is PE12, measured by plan 1's probe. Card-detect is not pinned: Chimera uses no card-detect line and finds an empty slot with a CMD0 presence check before each acquire (#186). Confirming that the slot has no such line is private issue #198.
+- **Bring-up.** SD in SPI mode on SPI2: SCK PA9, MISO PB14, MOSI PB15. CS is PE12, measured by plan 1's probe. Card-detect is not pinned: Chimera uses no card-detect line and finds an empty slot with a CMD0 presence check before each acquire (private #186). Confirming that the slot has no such line is private issue #198.
   - Init at ≤ 400 kHz, then switch to the fast clock.
   - Add the `embedded-sdmmc` dependency **as the SD block driver only** (`SdCard`). The FAT16/FAT32 file layer is our own (`chimera-fat`, ADR 0048): 8.3 names in the fixed folders, streamed read and write, delete, make_dir and list. Check that `stm32h7xx-hal` 0.16 provides embedded-hal 1.0 `SpiDevice` and `DelayNs`, or wrap them.
   - Transfers are **polled**, with no DMA. The stack is in DTCM, which DMA1 and DMA2 can't reach, and D2 is full. This supersedes the design doc's DMA2 note.

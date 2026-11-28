@@ -176,7 +176,7 @@ struct Plan {
     dropped_slots: u8,
     dropped_sources: u8,
     /// Arena bytes the plan leaves over: a slot's kept map record takes
-    /// only these, never a planned Sound's or source's (#862).
+    /// only these, never a planned Sound's or source's (private #862).
     left: u32,
 }
 
@@ -203,7 +203,7 @@ struct Costs {
     n_refs: u8,
     part_used: u32,
     /// What each ref's heads cost the arena, in granules, as a TAPE Part
-    /// would stream it (#600); `None` until one costs it, or if it can't.
+    /// would stream it (private #600); `None` until one costs it, or if it can't.
     heads: [Option<HeadsCost>; MAX_SOURCES],
 }
 

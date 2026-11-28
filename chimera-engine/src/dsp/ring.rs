@@ -448,7 +448,7 @@ impl Ring {
             self.zeros = 0;
         } else if crate::dsp::all_pos_zero(u) {
             if self.idle(blk) {
-                // The block `run` would play, every bit of it (#793).
+                // The block `run` would play, every bit of it (private #793).
                 l.fill(0.0);
                 r.fill(0.0);
                 self.head = wrap(self.head as usize + HALF) as u16;

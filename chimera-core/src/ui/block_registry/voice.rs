@@ -16,7 +16,7 @@ use crate::ui::page::PageLayout;
 // ---------------------------------------------------------------------------
 
 /// PIT: the voice's PITCH and FINE, a steal's STEAL and GLIDE TIME
-/// (#254), and PITCH's SNAP (TAPE Task 12b); F is free. The scope reads
+/// (private #254), and PITCH's SNAP (TAPE Task 12b); F is free. The scope reads
 /// the sounding pitch in its corner (ADR 0201).
 pub static PITCH: BlockDef = BlockDef {
     id: 66,

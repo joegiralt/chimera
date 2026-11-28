@@ -34,6 +34,6 @@ Bank 1's firmware area (0x08020000–0x080FFFFF, 917,504 B) is nearly full: the 
 - A double ECC error on a bank-2 read resets once and erases S0; an image staged on the card then reinstalls at that boot. RTC_BKP14R is bank 2's: nothing else writes it.
 
 ## Sources
-- `docs/superpowers/specs/2026-10-11-bank2-design.md`, `docs/superpowers/plans/2026-10-13-bank2.md`; issue #460.
+- `docs/superpowers/specs/2026-10-11-bank2-design.md`, `docs/superpowers/plans/2026-10-13-bank2.md`; private issue #460.
 - RM0433 (STM32H742/743/750/753) § 4 (embedded flash, read-while-write, ECC); ARMv7-M Architecture Reference Manual § B3.5 (MPU RASR: AP, TEX/C/B, XN, SIZE).
 - ixox/preenfm3 `bootloader/Src/main.c` (bootloader 1.09's slots).

@@ -18,7 +18,7 @@ pub(super) static FX: [FxRow; FX_ROWS] = [
     #[cfg(feature = "master-tape")]
     ("REEL", |s, _| worst_tape(s)),
     ("COMP", |s, _| worst_comp(s)),
-    // Delay TYPE GRAIN (ADR 0202, #746): all eight grains, PITCH +12;
+    // Delay TYPE GRAIN (ADR 0202, private #746): all eight grains, PITCH +12;
     // then TYPE flipped every 16 blocks, so its 20 ms crossfade always
     // runs. BUS GRAIN − BUS is what `GRAIN_COST` bills over the bus.
     ("DLY GRAIN", |s, _| worst_grain(s)),

@@ -104,7 +104,7 @@ pub fn with_view<P: Prompt, R>(
 }
 
 /// `f`, run once by `run` through a `dyn` callback, so the panel's body
-/// is built once rather than per prompt and caller (#336).
+/// is built once rather than per prompt and caller (private #336).
 pub(super) fn once<R>(
     f: impl FnOnce(&PromptView<'_>) -> R,
     run: impl FnOnce(&mut dyn FnMut(&PromptView<'_>)),

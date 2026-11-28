@@ -29,7 +29,7 @@ fn ring_out(engine: EngineType, res: f32) -> (Vec<f32>, Rig, ParamSnapshot) {
 }
 
 /// ALGO and MODAL INIT at RES 1: the amp gate (ADR 0110) has taken the ring
-/// down when the engine ends (#374), and what is left fades over one block,
+/// down when the engine ends (private #374), and what is left fades over one block,
 /// so the end steps no more than the ring itself does.
 #[test]
 fn a_voice_ending_mid_oscillation_fades_without_a_click() {

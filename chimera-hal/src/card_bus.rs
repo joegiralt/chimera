@@ -28,7 +28,7 @@ pub const QUIET_SPIN_MS: Millis = Millis::new(50);
 /// is stuck: the UI asks an abort.
 pub const WATCHDOG_MS: Millis = Millis::new(200);
 /// A UI that has waited this long for the bus asks a turn: the streams'
-/// next give leaves it free for the UI (#569, ADR 0307). Slower under a
+/// next give leaves it free for the UI (private #569, ADR 0307). Slower under a
 /// saturated load, never `Busy`; the ring's spare slot covers the turn.
 pub const UI_TURN_MS: Millis = Millis::new(100);
 
@@ -115,13 +115,13 @@ pub enum ProtoError {
 pub enum CardFault {
     Clear = 0,
     Read = 1,
-    /// A mount found another volume than the last (#1083): the card IRQ
+    /// A mount found another volume than the last (private #1083): the card IRQ
     /// reads nothing until the UI has dropped the old card's stream rows.
     Moved = 2,
 }
 
 /// A `Stream` hold as the watchdog judged it: its stamp. An abort carries
-/// it, so one judged on a transfer never stops the next (#766).
+/// it, so one judged on a transfer never stops the next (private #766).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hold(u32);
 

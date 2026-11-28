@@ -50,8 +50,8 @@ about 26 KB free on the ORBIT build, and TAPE's DSP is about 36 KB of it.
   matches the unit.
 - TAPE's tests keep running: they load TAPE through test-only hooks
   (`UiState::load_for_test`, `list_tape_for_test`) or a pool slot.
-- #476 undoes points 1 to 4 and turns `tape` on in the firmware (with a
+- private #476 undoes points 1 to 4 and turns `tape` on in the firmware (with a
   superseding ADR).
 
 ## Sources
-ADR 0093 (TAPE), ADR 0087 (pool), ADR 0051 (one engine a slot), #476.
+ADR 0093 (TAPE), ADR 0087 (pool), ADR 0051 (one engine a slot), private #476.

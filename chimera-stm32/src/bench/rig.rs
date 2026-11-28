@@ -33,7 +33,7 @@ impl Rig<'_> {
     /// Voice `v` plays `bench_notes::note(low, step, v)`; `each` runs before every
     /// block, its time counted (a few cycles a block), every effect at its
     /// worst and every send at ½, so the voices run under the bus's cache
-    /// traffic as STRESS's do (#883). Returns the cycles per sample, the
+    /// traffic as STRESS's do (private #883). Returns the cycles per sample, the
     /// costliest block's, the voices its per-voice figure spans and Part
     /// 1's bill a voice as set up (`Counts`).
     #[inline(never)]
@@ -211,7 +211,7 @@ impl Rig<'_> {
     }
 
     /// MIX DRY: `time_bus`'s MIX with every send at 0, warmed until every
-    /// effect is idle (the delay's line 376 blocks, QUAD's ring 726, #793):
+    /// effect is idle (the delay's line 376 blocks, QUAD's ring 726, private #793):
     /// the mix and the output stage alone.
     #[cfg(feature = "bench-routing")]
     #[inline(never)]

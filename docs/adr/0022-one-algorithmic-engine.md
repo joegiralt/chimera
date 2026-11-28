@@ -6,7 +6,7 @@
 ## Context
 The chip bench measured the ported 4-op FM engine at 6,590 cycles per voice
 per sample, over the whole 7,000-cycle budget, so every FM note was refused
-(#26). Its envelope ran in `f64`, which the Cortex-M7 does in software (24
+(private #26). Its envelope ran in `f64`, which the Cortex-M7 does in software (24
 soft-double calls per sample), and its waves called libm's `sinf`, which is
 soft-double inside. Pizza and the silent VA placeholder were two more engines
 to maintain for roles a phase-modulation engine covers with one or two
@@ -55,5 +55,5 @@ full wave set, gang edit and the TX character path are sub-projects 2–5.
 
 ## Sources
 `docs/superpowers/specs/2026-09-26-algo-engine-design.md`;
-`docs/superpowers/plans/2026-09-26-algo-engine-core.md`; #26; the chip
+`docs/superpowers/plans/2026-09-26-algo-engine-core.md`; private #26; the chip
 bench (`chimera-stm32/src/bench.rs`); TX81Z owner's manual.

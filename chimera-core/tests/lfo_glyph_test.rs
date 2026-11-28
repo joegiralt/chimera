@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The LFO page's scope and glyphs (#649, ADR 0177): the scope draws one
+//! The LFO page's scope and glyphs (private #649, ADR 0177): the scope draws one
 //! cycle of the LFO with the newest voice's playhead; each control has a
 //! glyph of what it does, keyed on quantised set values only, so nothing
 //! redraws at idle and a dirty redraw equals a full one. CLASSIC RATE

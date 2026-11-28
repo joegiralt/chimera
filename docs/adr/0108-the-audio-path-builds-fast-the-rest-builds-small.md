@@ -1,13 +1,13 @@
 # 0108. The audio path builds at opt-level 2, everything else at "z", split by crate
 
 - **Status:** Accepted (owner, 2026-10-08)
-- **Deciders:** owner (flash diet, #336); firmware
+- **Deciders:** owner (flash diet, private #336); firmware
 
 ## Context
 Flash is 896 KB. The target: at least 150 KB free on the shipping build with
 ORBIT, before reverb types and the VA engine. At main 95a17024 the release build with ORBIT left
 29,284 B free and the STRESS+ORBIT bench 28 B. Reverb types and the VA
-engine need room. #336's on-unit bench (orbit da9afe2a) priced the
+engine need room. private #336's on-unit bench (orbit da9afe2a) priced the
 global options: opt-level "s" everywhere saves 261 KB but costs the hot
 DSP 10–40 % (MODAL +33 %, A16+17 +10 %, MIX +40 %, BUS +36 %), which
 breaks the voice counts (ADR 0031). Fat LTO in one codegen unit (ADR
@@ -82,7 +82,7 @@ The rules:
 
 ## Alternatives considered
 - **opt-level "s" or "z" everywhere:** −261 KB, but 10–40 % on the hot
-  DSP (#336's bench).
+  DSP (private #336's bench).
 - **The binary at "s", the DSP's crate at 2:** the LTO pipeline at Os
   re-optimises the DSP anyway (12 % fewer instructions on the audio
   path, unmeasured on the unit).
@@ -92,7 +92,7 @@ The rules:
   Measured as the ceiling (`chimera-core` at "z" whole, hot path aside):
   about 40 KB more than this decision. Left for later.
 - **`#[optimize(size)]` per function, or `build-std` with
-  `panic_immediate_abort` (#336 #3):** nightly only.
+  `panic_immediate_abort` (private #336 #3):** nightly only.
 - **`#[inline]` on cold UI functions to move their codegen into
   `chimera-board`:** works, but places code by an inlining hint.
 
@@ -127,7 +127,7 @@ The rules:
   `chimera-board` beside the others.
 
 ## Sources
-- #336 (the audit and the on-unit bench), ADR 0089 (fat LTO), ADR 0031
+- private #336 (the audit and the on-unit bench), ADR 0089 (fat LTO), ADR 0031
   (voice counts from the bill), ADR 0025 (stack), ADR 0066.
 - The report: (private notes).
 - rustc: `-C opt-level` sets the crate's functions' `optsize`/`minsize`;

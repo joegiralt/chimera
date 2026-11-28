@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The one golden check every harness uses (#108). A case matches its row
+//! The one golden check every harness uses (private #108). A case matches its row
 //! in the harness's `GOLDENS` table bit-for-bit; a case with no row, or a
 //! row with no case, fails too. Re-record only for an intended change,
 //! with `GOLDEN_RECORD=1 cargo test -p chimera-core --test <harness> --
@@ -75,7 +75,7 @@ pub fn mismatches<V: Golden>(table: &[(&str, V)], got: &[(&str, V)]) -> Vec<Stri
     failures
 }
 
-/// Every known-broken golden names a case and its issue (`#123`).
+/// Every known-broken golden names a case and its issue (`private #123`).
 pub fn known_broken(list: &[(&str, &str)], cases: &[&str]) {
     const TRACKER: &str = "#";
     for (case, issue) in list {

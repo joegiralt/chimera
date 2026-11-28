@@ -1,4 +1,4 @@
-# Per-Part EQ (#342): design
+# Per-Part EQ (private #342): design
 
 Status: approved by the owner, 2026-11-18. Reference: the Intellijel Jellymix's channel EQ (tilt ±10 dB at 810 Hz, a switchable 150 Hz low cut).
 
@@ -9,10 +9,10 @@ Status: approved by the owner, 2026-11-18. Reference: the Intellijel Jellymix's 
 - **Placement in the signal:** the very end of the Part's channel, after the Sound's chain, before the Part's level, pan and sends, so the FX hear the EQ'd Part.
 - Both filters one-pole. TILT glides click-free, never zippered or steppy; LO CUT toggles click-free.
 - Old projects load flat with LO CUT off. With the EQ flat and off every audio golden is bit-identical: a true bypass, costing nothing.
-- **Memory and flash** (measured on 0.4 ORBIT): the EQ code in bank 2 S4–S7 behind a door (ADR 0272; ADR 0283's S4 table is the precedent), bank 1 only a measured door stub; filter state in ITCM (ADR 0266); the two settings packed into one typed byte of the Part's mix in AXI (TILT 7 bits, LO CUT 1 bit, as #966's `part::Voicing` packs its byte). If AXI can't take it, stop: ADR 0087's margin is not lowered.
+- **Memory and flash** (measured on 0.4 ORBIT): the EQ code in bank 2 S4–S7 behind a door (ADR 0272; ADR 0283's S4 table is the precedent), bank 1 only a measured door stub; filter state in ITCM (ADR 0266); the two settings packed into one typed byte of the Part's mix in AXI (TILT 7 bits, LO CUT 1 bit, as private #966's `part::Voicing` packs its byte). If AXI can't take it, stop: ADR 0087's margin is not lowered.
 - CPU: a bench row, measured; expected well under 1 %.
-- SMART EQ (#396) later adds automatic cuts inside this same EQ: one EQ per Part, never a second hidden one. Not built here, not designed out.
-- The DJ isolator (#570) is out of scope (a master filter, later).
+- SMART EQ (private #396) later adds automatic cuts inside this same EQ: one EQ per Part, never a second hidden one. Not built here, not designed out.
+- The DJ isolator (private #570) is out of scope (a master filter, later).
 - Saving: new Part block param ids through the generic codec, disk-code and NRPN fixtures updated. Whether TILT and LO CUT are CC/NRPN mappable (as LEVEL and PAN) is Claude's call, recorded in the ADR.
 
 ## Design
@@ -27,8 +27,8 @@ Status: approved by the owner, 2026-11-18. Reference: the Intellijel Jellymix's 
 - **Bypass:** a Part whose `PartEq` is flat and whose eases have landed there is not touched: no door call, its bus bit for bit. A Part leaving bypass starts from zeroed filter state (at flat with LO CUT's amount 0 the state is not heard, and the eases start at flat).
 - **Where:** `Instrument::render_streamed`, after the voices are summed into the buses and before `mix_sided` (level, pan, sends). Bank 1 holds only the stub that decides bypass and calls the door; the filters run in bank 2 (an S4 group behind the EQ's own table, as ADR 0283's). A closed door plays the Part flat.
 - **State:** `PartEqs` (each Part's eases, last coefficients and filter states, mid and side): a static in ITCM on the unit (D2, where the `Instrument` lives, is full); the Instrument's own on a host, so tests stay independent. All-zero bytes are its rest state; the boot zeroes it.
-- **UI:** a sub-page EQ under the MIXER's PRT page (as #966's VOICES): TILT (`ValFmt::Bi`, −64..+63) and LO CUT (OFF/ON).
-- **Saving:** Part block ids 15 (TILT) and 16 (LO CUT): 13 and 14 are #966's. TILT is a stepped value, LO CUT a choice; both through the generic codec. A file without them loads `PartEq::FLAT`.
+- **UI:** a sub-page EQ under the MIXER's PRT page (as private #966's VOICES): TILT (`ValFmt::Bi`, −64..+63) and LO CUT (OFF/ON).
+- **Saving:** Part block ids 15 (TILT) and 16 (LO CUT): 13 and 14 are private #966's. TILT is a stepped value, LO CUT a choice; both through the generic codec. A file without them loads `PartEq::FLAT`.
 - **MIDI:** TILT is mappable on the Part block like LEVEL and PAN (a performance knob); LO CUT is a switch and stays the hand's.
 - **SMART EQ later** adds its cuts as more stages of the same `part_eq` chain and the same state, behind the same bypass test.
 

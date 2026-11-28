@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- FM (#601) ----
+// ---- FM (private #601) ----
 
 fn fm(amount: f32) -> VaParams {
     VaParams {

@@ -51,7 +51,7 @@ pub enum Dir {
     /// `/CHIMERA/TUNINGS`: Scala tunings copied over, read only
     /// (ADR 0240).
     Tunings,
-    /// `/CHIMERA/MAPS`: controller maps (#807), one A/B pair each.
+    /// `/CHIMERA/MAPS`: controller maps (private #807), one A/B pair each.
     Maps,
     /// The card's root: listed and read, for a dropped bank-2 image (ADR
     /// 0137). Always there; never made or removed; `write` and `delete`
@@ -260,7 +260,7 @@ pub trait Store {
         self.mount()
     }
     /// The card IRQ may read again: its caller has dropped what belonged
-    /// to another card first (#610). Its store `Release`s the fault, the
+    /// to another card first (private #610). Its store `Release`s the fault, the
     /// IRQ `Acquire`s it before it reads a stream row. A store no stream
     /// reads clears nothing, but says so.
     fn clear_read_fault(&mut self);
@@ -357,7 +357,7 @@ pub trait Store {
     fn request_sweep(&mut self, _vol: VolumeId) -> Result<Mark, StoreError> {
         Ok(Mark::Unused)
     }
-    /// The lost-cluster sweep (#360), one operation at boot: clusters the
+    /// The lost-cluster sweep (private #360), one operation at boot: clusters the
     /// FAT holds that no directory on the volume reaches. `marks` lends
     /// the reachability bitmap, one bit a cluster; the sweep zeroes it.
     /// Any doubt is an `Err` before the first write, with the stats so far.

@@ -18,13 +18,13 @@ embedded-graphics-core = "0.4"
 u8g2-fonts = "=0.8.0"
 
 [features]
-# Firmware builds only: the build stamps the git hash and dirty flag (#406).
+# Firmware builds only: the build stamps the git hash and dirty flag (private #406).
 stamp = []
 # Firmware builds only: the wave tables rendered at boot (ADR 0122).
 boot-waves = ["chimera-engine/boot-waves"]
 default = ["orbit", "card-put", "tape", "midi-map", "push-encoders", "tuning", "usb-audio"]
-# The MIDI map: CC apply, learn and the MIDI MAP page (#247). Bench
-# firmware leaves it out: FLASH (#507).
+# The MIDI map: CC apply, learn and the MIDI MAP page (private #247). Bench
+# firmware leaves it out: FLASH (private #507).
 midi-map = ["chimera-engine/controller-maps", "chimera-engine/sysex-map"]
 # Each Part's tuning tables (ADR 0240): off in the bench builds, for AXI.
 tuning = ["chimera-engine/tuning"]

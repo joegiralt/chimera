@@ -311,7 +311,7 @@ pub fn own(i: &OwnIn<'_>, out: &mut [Own; MAX_VOICES]) -> bool {
 
 /// MIDI CONFIG › MPE's cell `which` written (`kern::write`): closed, the
 /// value stored as given, no shrink rule, so a SYSTEM loaded and saved
-/// with the door closed keeps its zones (as #815's maps).
+/// with the door closed keeps its zones (as private #815's maps).
 #[inline(always)]
 pub fn write(z: Zones, which: u8, v: u8) -> Zones {
     let mut out = z;

@@ -1,13 +1,13 @@
 # 0202. DELAY TYPE GRAIN from Beads
 
 - **Status:** Proposed
-- **Deciders:** owner (#612: a Beads-style grain delay beside today's TAPE delay, no new RAM, one instance on the bus; 2026-10-21: in now, bank 1 frozen), firmware (the port, the controls, the bill)
+- **Deciders:** owner (private #612: a Beads-style grain delay beside today's TAPE delay, no new RAM, one instance on the bus; 2026-10-21: in now, bank 1 frozen), firmware (the port, the controls, the bill)
 
 ## Context
-#612 asks for a second delay TYPE taken from Mutable Instruments Beads, living in the delay slot as the reverb's TYPEs do: TAPE, today's Space Echo-style delay, and GRAIN, whose repeats are grains read from the delay's line. TIME, FEEDBACK and MIX are shared, and GRAIN adds about four pots (SIZE, DENSITY, PITCH for shimmer, TEXTURE for spray).
+private #612 asks for a second delay TYPE taken from Mutable Instruments Beads, living in the delay slot as the reverb's TYPEs do: TAPE, today's Space Echo-style delay, and GRAIN, whose repeats are grains read from the delay's line. TIME, FEEDBACK and MIX are shared, and GRAIN adds about four pots (SIZE, DENSITY, PITCH for shimmer, TEXTURE for spray).
 
 Constraints:
-- **No new RAM for audio.** GRAIN reads the delay's existing line: `MAX_DELAY_SAMPLES` 24,064 `i16` samples, 500 ms at 48 kHz, in AXI (ADR 0014, 0090). So GRAIN is a grain delay of stutters, pitch-shifted repeats and shimmer, not Beads' seconds-long time-stretch clouds (those need a longer buffer and a memory-budget call, #337).
+- **No new RAM for audio.** GRAIN reads the delay's existing line: `MAX_DELAY_SAMPLES` 24,064 `i16` samples, 500 ms at 48 kHz, in AXI (ADR 0014, 0090). So GRAIN is a grain delay of stutters, pitch-shifted repeats and shimmer, not Beads' seconds-long time-stretch clouds (those need a longer buffer and a memory-budget call, private #337).
 - **One instance, on the send bus** (`FxBus`), never one per voice.
 - **Bank 1 is frozen** (ADR 0198): GRAIN's DSP and per-block maths live in bank 2 behind a door; bank 1 gains only a door stub and the closed door's data.
 - **Saved projects load as TAPE and sound bit for bit as before.**
@@ -56,7 +56,7 @@ Left out: the seconds-long buffer and its time-stretch clouds (no RAM); stereo p
 
 ### TYPE, the controls and the pages
 - **DELAY's cells:** TYPE · TIME · FDBK · TONE · REV · MIX. TYPE is a new delay param 7 (ident `TYPE`, TAPE 0, GRAIN 1, stored as its index, a real, as THEME's HINTS is: no enum codes). TIME, FDBK, TONE, REV and MIX are both TYPEs'.
-- **DLY › CHAR** is TAPE's (MECHANICS, SAT), unchanged. **DLY › GRAIN** (new, page 111) holds GRAIN's four: SIZE (8), DENSITY (9), PITCH (10, `Signed(24)`, stepped semitones), TEXTURE (11). Both pages are always there and each pot keeps its value under the other TYPE, as a reverb TYPE's knobs do. Showing one page by TYPE (a panel binding) was built and measured: it is UI code in bank 1, which 0198 refuses, so the pages are two plain tables. Each page's cells dim under the other TYPE, the band saying TAPE TYPE ONLY or GRAIN TYPE ONLY, through the UI door (`walk::delay_note_in`, as STRETCH's TYPE dims; closed, nothing dims), the TYPE read into `SlotCtx` from the project's delay (review of #761); dimmed, a cell ignores its encoder, as every dimmed cell does, and keeps its value for its TYPE.
+- **DLY › CHAR** is TAPE's (MECHANICS, SAT), unchanged. **DLY › GRAIN** (new, page 111) holds GRAIN's four: SIZE (8), DENSITY (9), PITCH (10, `Signed(24)`, stepped semitones), TEXTURE (11). Both pages are always there and each pot keeps its value under the other TYPE, as a reverb TYPE's knobs do. Showing one page by TYPE (a panel binding) was built and measured: it is UI code in bank 1, which 0198 refuses, so the pages are two plain tables. Each page's cells dim under the other TYPE, the band saying TAPE TYPE ONLY or GRAIN TYPE ONLY, through the UI door (`walk::delay_note_in`, as STRETCH's TYPE dims; closed, nothing dims), the TYPE read into `SlotCtx` from the project's delay (review of private #761); dimmed, a cell ignores its encoder, as every dimmed cell does, and keeps its value for its TYPE.
 - **Smoothing:** each GRAIN pot is `Smoothing::Own`. A grain reads SIZE, DENSITY, PITCH and TEXTURE when it starts, under its own bell, so a turn is heard grain by grain with nothing to zipper. TIME under GRAIN moves the next grain's start; the grains playing finish where they were, so a TIME jump never clicks (`time_changes_never_click_under_grain`).
 - **Modulation and MIDI:** as the delay's other params, none. The FX bus's params are a project's, not a Sound's, and nothing on the bus is modulatable or in a Part's MIDI map today (`BlockRef::in_sound`). GRAIN follows the delay.
 - **TYPE switching:** a TYPE change crossfades GRAIN's share of the return and of the feedback over 20 ms (`TIME_FADE`, linear across each block), both heads running, so nothing steps (`type_switches_never_click`). From silence the grains start fresh. TAPE's TIME head waits at TIME while GRAIN plays.
@@ -73,7 +73,7 @@ Left out: the seconds-long buffer and its time-stretch clouds (no RAM); stereo p
 - **TAPE is bit for bit:** `delay_tape_hash_test` hashes the delay's send and insert returns over 1,600 blocks of plucks and noise, with TIME, FDBK, MECHANICS, SAT, TONE and MIX all moving (TIME twice, its crossfade). The hashes were taken on origin/main `f745c0a1` before TYPE existed and match unchanged.
 
 ### Memory
-- No new line. `TapeDelay` grows 272 B (`grain::State`: six grains of 40 B, the clock, the TYPE share, the feedback's filter states), in the FX bus's AXI budget. `DelayParams` grows 20 B (`grain: [f32; 5]`, ids 7–11 in one array so `get` and `write` reach them in one arm each). TYPE stays an `f32` index in that array, read typed through `kind` (a `DelayType`): an accepted exception to the type rule (review of #761), as a `DelayType` field of its own measured +56 B in bank 1 (`mix_parts` and the block's `get`/`write`).
+- No new line. `TapeDelay` grows 272 B (`grain::State`: six grains of 40 B, the clock, the TYPE share, the feedback's filter states), in the FX bus's AXI budget. `DelayParams` grows 20 B (`grain: [f32; 5]`, ids 7–11 in one array so `get` and `write` reach them in one arm each). TYPE stays an `f32` index in that array, read typed through `kind` (a `DelayType`): an accepted exception to the type rule (review of private #761), as a `DelayType` field of its own measured +56 B in bank 1 (`mix_parts` and the block's `get`/`write`).
 
 ### Cost
 `tools/loop_count.py` on the ORBIT ELF (static counts, ADR 0056's 1.606 cycles an instruction and 12 a divide):
@@ -136,7 +136,7 @@ The churn is not new code, but it exceeds the guard's 64 B slack, so the owner a
 - `grain_render_is_pinned` pins one GRAIN render's bits.
 
 ## Alternatives considered
-- **A grain line of its own** (Beads' seconds): needs RAM the FX bus doesn't have (ADR 0014, #337).
+- **A grain line of its own** (Beads' seconds): needs RAM the FX bus doesn't have (ADR 0014, private #337).
 - **One CHAR page following TYPE** (a panel binding): built, and the UI code it adds is bank 1's (0198).
 - **TYPE as an enum with disk codes:** three `Block` methods of codec code in bank 1. A real index needs none, as HINTS.
 - **Closed GRAIN as dry:** a send would lose its echo, and the line and eases would have to restart on opening.
@@ -153,5 +153,5 @@ The churn is not new code, but it exceeds the guard's 64 B slack, so the owner a
 
 ## Sources
 - Beads, `pichenettes/eurorack` `beads/dsp/` (MIT, Copyright 2017 Emilie Gillet): `granular_player.h`, `delay_granular_player.h`, `delay_grain.h`, `grain.h`, `grain_envelope.h`, `voice_stealing_envelope.h`, `randomized_parameter.h`, `trigger_generator.cc`, `granular_processor.h`, `processor.cc`, `delay_line.h`, `limiter.h`. THIRD_PARTY.md.
-- #612; ADR 0014, 0053, 0061, 0090, 0097, 0137, 0141, 0198.
+- private #612; ADR 0014, 0053, 0061, 0090, 0097, 0137, 0141, 0198.
 - The listening page: (private notes) (TAPE against GRAIN through the full engine, raw levels).

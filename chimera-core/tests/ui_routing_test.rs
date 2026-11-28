@@ -47,7 +47,7 @@ impl Controls for MockControls {
 }
 
 /// Another Part's button, then MINUS back to its home: the button keeps
-/// the page (#957).
+/// the page (private #957).
 fn home(ui: &mut UiState, part: ButtonId) {
     press(ui, part);
     for _ in 0..8 {
@@ -318,7 +318,7 @@ fn switching_part_rebuilds_the_matrix_for_that_part() {
     assert_eq!(routes(&ui, 1), [(CUTOFF, 20), (p2, 0)]);
 }
 
-/// Issue #11, regression 1: `sel_col`/`scroll_x` used to survive a Part
+/// Private issue #11, regression 1: `sel_col`/`scroll_x` used to survive a Part
 /// switch uncapped. With real button/encoder input only, the observable
 /// bug was not the "phantom route" wording in the issue -- reaching a page
 /// where MIX+Plus can prime always requires leaving the matrix, and that
@@ -391,7 +391,7 @@ fn priming_after_a_stale_cursor_does_not_inherit_a_phantom_amount() {
     assert_eq!(ui.matrix_state.present[2], 0);
 }
 
-/// Issue #11, regression 2: un-priming rebuilt the destination list (shifted
+/// Private issue #11, regression 2: un-priming rebuilt the destination list (shifted
 /// left) but left the amount columns in place, so a surviving route could
 /// shift onto a neighbour's old amount. Amounts must follow their
 /// destination's `ParamAddr`, not its column position.

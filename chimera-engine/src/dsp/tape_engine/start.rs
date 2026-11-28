@@ -141,7 +141,7 @@ impl TapeDeck {
     }
 
     /// A note that waited `blocks` on a moving source plays from where
-    /// tape time has reached (#595), its cursor starting there, cold if no
+    /// tape time has reached (private #595), its cursor starting there, cold if no
     /// head holds it: ONE to its end, LOOP up to its first event (a gate
     /// moves for a few blocks).
     fn catch_up(&mut self, blocks: u32, sample_rate: u32) {
@@ -210,7 +210,7 @@ impl TapeDeck {
     }
 
     /// The latched source's stream: its file's frames from the card's
-    /// lookup by its own id, never the Part's (#594).
+    /// lookup by its own id, never the Part's (private #594).
     pub(super) fn stream_of(&self, port: &StreamPort<'_, '_>) -> Option<Streamed> {
         let id = self.src?;
         Some(Streamed {

@@ -1,10 +1,10 @@
 # 0260. Serve USB's configuration from a static past the control buffer; play the host into the main out with explicit feedback
 
 - **Status:** Proposed
-- **Deciders:** owner (#885 back in 0.3: "we need all the things"), firmware
+- **Deciders:** owner (private #885 back in 0.3: "we need all the things"), firmware
 
 ## Context
-#885 asks for host → device audio, a six-channel capture, OTG DMA, and a control buffer past usb-device 0.3.2's 256 B. Today's configuration is 249 B (ADR 0248, 0256); playback and six channels make it 375 B, and no usb-device feature goes past 256. A configuration past the buffer once stranded the unit (ADR 0222's incident). Bank 2 is full (ORBIT ~352 B free after #936) and D2 has ~8 B, so new code is bank 1's (ADR 0251) and RAM is AXI's (~4.8 KB above ADR 0087's 32-KiB margin on ORBIT). The design note is `docs/superpowers/specs/2026-11-10-usb-audio-followups-design.md`.
+private #885 asks for host → device audio, a six-channel capture, OTG DMA, and a control buffer past usb-device 0.3.2's 256 B. Today's configuration is 249 B (ADR 0248, 0256); playback and six channels make it 375 B, and no usb-device feature goes past 256. A configuration past the buffer once stranded the unit (ADR 0222's incident). Bank 2 is full (ORBIT ~352 B free after private #936) and D2 has ~8 B, so new code is bank 1's (ADR 0251) and RAM is AXI's (~4.8 KB above ADR 0087's 32-KiB margin on ORBIT). The design note is `docs/superpowers/specs/2026-11-10-usb-audio-followups-design.md`.
 
 ## Decision
 - **The class answers GET_DESCRIPTOR(configuration) itself** from a 512-B static built once at allocation (`chimera_midi::usb_config::write`), through `ControlIn::accept_with_static`, which usb-device 0.3.2 offers every class before its own handling and sends a packet at a time, cut to wLength. usb-device stays unforked at `control-buffer-256`. The static's bytes for today's shipping (249 B) and bench (217 B) layouts equal what usb-device serves, byte for byte (host test), so the shipping layout moves to the static path first, with no descriptor change, and is flashed alone before any new layout. The largest layout (both streams, six channels, every Part cable: 417 B) is held inside 512 B by a const assert.
@@ -30,11 +30,11 @@
 - Step 1 (this ADR's PR) adds only host-crate code (`usb_config`, `uac_out`) that no firmware links: bank 1, bank 2, RAM and stack unchanged.
 - Step 2 (the same PR): the shipping configuration (249 B, `bcdDevice` 0x0030) is served from the static in every `usb-audio` build, built in bank 1's `Midi::alloc` only if the allocation put the interfaces and endpoints where the layout says (else usb-device writes it, as before); feature `usb-config-writer` (`just firmware-orbit-writer`) builds the old path. Bank 1 +1,288 B `default`, +1,280 `orbit` and `bank2-gate` (measured against the fallback build of the same tree); AXI +512 B.
 - Estimated, to be measured: (a) + (d) about 2.4 KB of bank 1 and 4.6 KB of AXI; (b) 0.4 KB and 8 KB.
-- The Part cables (ADR 0243) fit beside audio once the static path ships (417 B); turning them on is its own decision (#840).
-- Needs the unit: the static path enumerating on Linux with `update` intact; playback for an hour (`short` 0, no out-of-range feedback in dmesg), start/stop and cable pull; macOS and Windows (#841); the feedback endpoint's re-aim cost.
+- The Part cables (ADR 0243) fit beside audio once the static path ships (417 B); turning them on is its own decision (private #840).
+- Needs the unit: the static path enumerating on Linux with `update` intact; playback for an hour (`short` 0, no out-of-range feedback in dmesg), start/stop and cable pull; macOS and Windows (private #841); the feedback endpoint's re-aim cost.
 
 ## Sources
-- #885; ADR 0087, 0222, 0243, 0248, 0251, 0256, 0257.
+- private #885; ADR 0087, 0222, 0243, 0248, 0251, 0256, 0257.
 - usb-device 0.3.2 (MIT/Apache-2.0) `device.rs` (`control_in`), `control_pipe.rs` (`accept_in_static`); usbd-serial 0.2.2 `cdc_acm.rs`.
 - Linux mainline (2026-11) `sound/usb/endpoint.c` (`snd_usb_handle_sync_urb`, `endpoint_set_syncinterval`, `snd_usb_endpoint_set_params`, `synced_next_packet_size`) and `pcm.c` (`snd_usb_audioformat_set_sync_ep`), read for behaviour only.
 - USB 2.0 § 5.6.4, § 5.12.4.2, Table 9-13; USB Audio 1.0 § 3.7.2.3, § 4.6; Frmts 1.0 § 2.2.

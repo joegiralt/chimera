@@ -8,7 +8,7 @@ use crate::addr::ParamAddr;
 
 /// The registry holds exactly as many destinations as the matrix and
 /// `ModState` can route: a primed address past that would report success
-/// but never appear (final review I2 of issue #21).
+/// but never appear (final review I2 of private issue #21).
 pub const MAX_REGISTRY_DESTS: usize = crate::modulation::MAX_MOD_DESTS;
 pub const LABEL_LEN: usize = 8;
 
@@ -131,7 +131,7 @@ mod tests {
 
     /// Filling the registry through `add` alone: once it holds
     /// `MAX_REGISTRY_DESTS` (the matrix capacity), the next distinct
-    /// modulatable address is refused with `Full` (issue #21).
+    /// modulatable address is refused with `Full` (private issue #21).
     #[test]
     fn add_refuses_once_at_matrix_capacity() {
         let mut reg = ModDestRegistry::new();

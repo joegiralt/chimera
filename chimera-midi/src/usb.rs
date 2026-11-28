@@ -22,7 +22,7 @@ impl Bytes {
         &self.b[..self.len as usize]
     }
 
-    /// A channel message moved to channel `ch` (a Part cable's, #840);
+    /// A channel message moved to channel `ch` (a Part cable's, private #840);
     /// `None` for anything else, which is no Part's.
     pub fn on_channel(mut self, ch: Channel) -> Option<Bytes> {
         let s = self.b[0];
@@ -349,7 +349,7 @@ impl InQueue {
         mut write: impl FnMut(&[u8]) -> usb_device::Result<usize>,
     ) -> u32 {
         // Taken first, even with nothing waiting: the UI resends what it
-        // lost only once its loss is taken (#842).
+        // lost only once its loss is taken (private #842).
         let mut drops = ring.take_dropped();
         if !up || drops > 0 {
             // Gone, or the UI lost an echo: what waits is stale, and the

@@ -440,7 +440,7 @@ pub static DELAY_SPECS: [ParamSpec; 14] = [
     .ident("SYNC")
     .glyph(crate::glyph::FocusGlyph::None),
     // Stepped: a place in the notes, stored `i / 10` from any input
-    // (`quantize`), the editor's and `ed set`'s too (#1055, ADR 0306); the
+    // (`quantize`), the editor's and `ed set`'s too (private #1055, ADR 0306); the
     // note's change still glides its own way.
     ParamSpec::stepped(
         13,
@@ -504,7 +504,7 @@ impl Block for DelayParams {
 /// their runs' setup, 1: 580. The feedback's trim, a `powf` a block and a
 /// multiply a sample, about 4 more (estimated): billed 590. TAPE's head,
 /// idle under GRAIN, isn't taken off. A TYPE crossfade runs both for 20
-/// ms, in the headroom (ADR 0061). The unit reads less (#746; bench FX,
+/// ms, in the headroom (ADR 0061). The unit reads less (private #746; bench FX,
 /// 2026-10-22, rev V at 480 MHz): BUS GRAIN 1,386 against BUS 1,110, 276,
 /// with every grain playing at PITCH +12; a TYPE crossfade always running
 /// 42 over GRAIN alone: billed 320.
@@ -721,7 +721,7 @@ pub const TIME_FADE: u16 = 960;
 const _: () = assert!((TIME_FADE as usize).is_multiple_of(BLOCK_SIZE));
 
 /// The line runs whatever MIX is, so a return brought back up plays what
-/// the send is doing now, never a frozen tail (#61). MIX, FDBK, SAT, TONE
+/// the send is doing now, never a frozen tail (private #61). MIX, FDBK, SAT, TONE
 /// and MECHANICS ease (FDBK, SAT and TONE change what is written, heard a
 /// TIME later; MECHANICS moves the read head); a TIME change crossfades
 /// two read heads; under SYNC a small tempo change glides the one
@@ -862,7 +862,7 @@ impl TapeDelay {
 
     /// Send/return use (the FX bus): writes only the wet signal × MIX, the
     /// return level, in place of the send; SYNC's note is read at `tempo`
-    /// (ADR 0302). Whether the return is known all +0 (#793).
+    /// (ADR 0302). Whether the return is known all +0 (private #793).
     pub fn play(
         &mut self,
         buf: &mut [f32; BLOCK_SIZE],

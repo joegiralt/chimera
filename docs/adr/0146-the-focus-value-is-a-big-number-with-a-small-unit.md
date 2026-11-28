@@ -4,7 +4,7 @@
 - **Deciders:** owner, firmware
 
 ## Context
-The focus band sets a value in the 42 px face beside a gauge. `2.14 kHz` in that face runs 130 px and the arc began at 157, so long values drew under it (#590). Hiding the arc on those values would have taken it from CUTOFF 77 % of the time, GLIDE 91 % and a formant's BW 74 %.
+The focus band sets a value in the 42 px face beside a gauge. `2.14 kHz` in that face runs 130 px and the arc began at 157, so long values drew under it (private #590). Hiding the arc on those values would have taken it from CUTOFF 77 % of the time, GLIDE 91 % and a formant's BW 74 %.
 
 ## Decision
 - `components::split_unit` splits a value into a number and a trailing unit (`Hz`, `kHz`, `ms`, `s`, `%`, `BT`). The number is set in the focus face, the unit in the value face (`FONT_VALUE`) on the number's baseline, `UNIT_GAP` = 4 px after it. A word (`SINE`, `PLAY`) has no unit and stays whole in the focus face.
@@ -24,5 +24,5 @@ The focus band sets a value in the 42 px face beside a gauge. `2.14 kHz` in that
 - A unit that makes a number wider than the room left of its gauge costs that param its gauge, and the test names it.
 
 ## Sources
-- Issue #590.
+- Private issue #590.
 - Elektron and Cascadia-style readouts: a large number, a small unit.

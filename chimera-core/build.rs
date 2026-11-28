@@ -1,11 +1,11 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Stamps the build with the git hash and a dirty flag (#406). Only the
+//! Stamps the build with the git hash and a dirty flag (private #406). Only the
 //! `stamp` feature (the firmware) reads git; every other build carries the
 //! fixed "dev" so tests and goldens do not churn per commit.
 //! `CHIMERA_STAMP_CLEAN` (set by `just check`) stamps a dirty tree clean:
-//! the flag folds into code, so bank-1 sizes would depend on it (#874).
+//! the flag folds into code, so bank-1 sizes would depend on it (private #874).
 use std::process::Command;
 
 fn git(args: &[&str]) -> Option<String> {

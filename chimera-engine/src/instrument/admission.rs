@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Streamed admission's work (slice 1 § 5.5, #595): a TAPE note's bill,
+//! Streamed admission's work (slice 1 § 5.5, private #595): a TAPE note's bill,
 //! the pick that steals what the card needs for it, and the block's
 //! re-bill. With `bank2` it is bank 2's (`bank2.x` globs this module):
 //! bank 1 reaches it only through `AdmitDoor`, from `Instrument`'s
@@ -274,7 +274,7 @@ impl Instrument {
             let up = Note::new(k).map_or(11, snap_reach_up);
             top = top.max(MidiNote::clamped(k.saturating_add(up)));
         }
-        // The reach in use (#698): each route by its source's live swing
+        // The reach in use (private #698): each route by its source's live swing
         // (an LFO by its DEPTH and DEPTH's routes, the wheel's where it sits,
         // so INIT's wheel vibrato at rest reaches nothing), wow only while
         // TAPE runs, and the bend the wheel holds now, up. A wheel or DEPTH
@@ -389,7 +389,7 @@ impl Instrument {
     /// Admits a streamed note billed `new` onto voice `on`'s ring (`None`:
     /// a voice the note takes whole), against every
     /// other voice streaming now (`admit_on`): a dying voice's bill counts
-    /// until it is freed and it is never a victim (#764); `Steal(w)`
+    /// until it is freed and it is never a victim (private #764); `Steal(w)`
     /// frees one live voice, released first, the oldest (umbrella open
     /// question 2), for the note to take behind its fade. Under a card
     /// fault nothing streams: refused, no voice stolen. Only a voice that
@@ -425,7 +425,7 @@ impl Instrument {
     }
 
     /// The voices a card steal for Part `part` may take: its stealable
-    /// ones, none dying (#764).
+    /// ones, none dying (private #764).
     fn card_victims(&self, part: PartId) -> VoiceSet {
         let dying = VoiceIdx::ALL
             .into_iter()
@@ -434,8 +434,8 @@ impl Instrument {
         self.alloc.card_stealable(part).without(dying)
     }
 
-    /// Admits voice `v`'s bill `new` mid-note (#595): it fits beside every
-    /// other voice's bill, a dying one's too (#764). Else released voices
+    /// Admits voice `v`'s bill `new` mid-note (private #595): it fits beside every
+    /// other voice's bill, a dying one's too (private #764). Else released voices
     /// go, the first `Age::rank` gives, each fading out as a shed one does,
     /// until the live voices leave room; the note holds at its cap until
     /// their fades end and a later block admits it. A held note is never
@@ -467,7 +467,7 @@ impl Instrument {
         }
     }
 
-    /// Voice `v`'s note, paid for, now reaches `new` (#595): re-admitted
+    /// Voice `v`'s note, paid for, now reaches `new` (private #595): re-admitted
     /// (`admit_mid`), its cap following; or it holds at its cap, counted
     /// once a rise.
     fn raise(&mut self, v: VoiceIdx, new: Paid, stats: Option<&StreamStats>) {
@@ -490,7 +490,7 @@ impl Instrument {
         }
     }
 
-    /// Once a block, before the voices render (#595): each sounding streamed
+    /// Once a block, before the voices render (private #595): each sounding streamed
     /// note's bill, as its Part's PITCH, TUNING, bend range, routes and SNAP
     /// now reach, re-admitted when it rose (`raise`). A note whose source
     /// moved at note-on is admitted once it reads, released voices going,
@@ -545,7 +545,7 @@ impl Instrument {
     }
 
     /// The voice a streamed note-on books (`Allocator::pick_where`), and
-    /// the card's room for it (`admit_on`, #764): on the picked voice's own
+    /// the card's room for it (`admit_on`, private #764): on the picked voice's own
     /// ring (a free or dying one, the note's own, or any at the Part's cap)
     /// if it fits; else, a note free to move (not a MONO retrigger or a
     /// re-strike, its Part under its cap), behind a fade already running
@@ -587,10 +587,10 @@ impl Instrument {
             // can't move: its old note would hold on beside it, two voices.
             let moves = !replaces && !capped;
             // Behind a fade already running (a cut's, a shed's), the note
-            // shares that ring's bill: no steal (#764, #706).
+            // shares that ring's bill: no steal (private #764, private #706).
             // The CPU judged the pick crediting its voice (a live victim's
             // cost whole): another voice the note books must free as much,
-            // or the booking overruns by the victim never stolen (#1158).
+            // or the booking overruns by the victim never stolen (private #1158).
             let judged = self.credit(vi);
             let behind = VoiceIdx::STREAMING
                 .into_iter()

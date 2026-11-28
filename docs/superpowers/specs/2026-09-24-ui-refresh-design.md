@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-24
 **Status:** Approved (design approved in conversation; user said "execute")
-**Builds on:** `instrument-core` (PR #17). Branch `ui-refresh`.
+**Builds on:** `instrument-core` (private PR #17). Branch `ui-refresh`.
 **ADR:** [0016 Visual direction: refined Elektron](../../adr/0016-visual-direction-refined-elektron.md).
 **Mockups (approved):** an unpublished page — "Direction A" and "The other page types".
 

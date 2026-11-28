@@ -132,7 +132,7 @@ fn old_route_queued() -> Vec<InEvent> {
         mode(2, ChannelMode::SoundOff),
         mode(2, ChannelMode::ResetControllers),
         mode(2, ChannelMode::NotesOff),
-        // PRESSURE's source (#514); the map hears it too.
+        // PRESSURE's source (private #514); the map hears it too.
         expr(0, Expr::Pressure(u7(50))),
         on(3, 70, 80),
         off(3, 70),
@@ -153,7 +153,7 @@ fn pipe_matches_old_route_for_notes_bend_sustain_clock() {
     assert_eq!(r.notes, want);
     // The old route's one CC (71 on channel 2) rides the ring; Reset All
     // Controllers its own event (ADR 0263); pressure is new there, and so
-    // is the program change (#515).
+    // is the program change (private #515).
     let ccs: Vec<_> = r
         .ctrl
         .iter()
@@ -253,7 +253,7 @@ fn reset_is_sound_off_and_reset_on_all_channels() {
 
 /// A Reset into a busy queue: each channel whose SoundOff it refused is
 /// owed a NotesOff, and each whose pedal was down a pedal-up, so no note
-/// sticks (#820).
+/// sticks (private #820).
 #[test]
 fn a_reset_refused_owes_notes_off() {
     let mut usb = Usb::new();
@@ -641,7 +641,7 @@ fn fe_rearms_after_timeout() {
 
 /// USB's detach: every channel let go, sensing armed or not, every time;
 /// the UI told only when it let go of something (a host's re-enumeration
-/// with nothing down says nothing, #818).
+/// with nothing down says nothing, private #818).
 #[test]
 fn lost_releases_every_channel() {
     let mut usb = Usb::new();
@@ -872,7 +872,7 @@ fn stats_count_faults_and_refusals() {
     assert_eq!(p.stats().ctrl_refused, 2, "the CCs");
 }
 
-/// #515: a program change reaches the control ring with the bank its CC 0
+/// private #515: a program change reaches the control ring with the bank its CC 0
 /// and CC 32 selected, running status and all.
 #[test]
 fn program_change_reaches_the_ring_with_its_bank() {
@@ -980,7 +980,7 @@ fn cc_newtype_and_reserved() {
     assert_eq!(reserved, want);
 }
 
-/// DIN's sensing lost lets go of its pedals too, after the NotesOff (#849).
+/// DIN's sensing lost lets go of its pedals too, after the NotesOff (private #849).
 #[test]
 fn din_sensing_lost_lifts_a_held_pedal() {
     let mut din = Din::new();
@@ -993,7 +993,7 @@ fn din_sensing_lost_lifts_a_held_pedal() {
 }
 
 /// A silence into a full queue: the NotesOff it can't place count as
-/// refused, so status shows them though no byte follows (#865).
+/// refused, so status shows them though no byte follows (private #865).
 #[test]
 fn idle_into_a_full_queue_counts_the_refusal() {
     let mut din = Din::new();
@@ -1008,7 +1008,7 @@ fn idle_into_a_full_queue_counts_the_refusal() {
     assert_eq!(usb.slot.stats().refused, 1);
 }
 
-/// #514: the wheel (CC 1) and channel pressure reach their matrix sources
+/// private #514: the wheel (CC 1) and channel pressure reach their matrix sources
 /// on the note queue and the map on the ring; poly pressure the queue only.
 #[test]
 fn wheel_and_pressure_reach_the_queue_and_the_map() {
@@ -1168,7 +1168,7 @@ fn an_owed_value_lands_before_a_later_reset() {
     );
 }
 
-/// USB cable n is Part n's, on the channel the UI last gave it (#840);
+/// USB cable n is Part n's, on the channel the UI last gave it (private #840);
 /// cable 0 and any past the Parts are no Part's.
 #[test]
 fn a_part_cable_plays_on_its_parts_channel() {
@@ -1185,7 +1185,7 @@ fn a_part_cable_plays_on_its_parts_channel() {
 }
 
 /// A Part cable's message between cable 0's SysEx packets goes past the
-/// shared parser: the SysEx arrives whole, the note plays (#840 review).
+/// shared parser: the SysEx arrives whole, the note plays (private #840 review).
 #[test]
 fn a_part_cable_message_never_cuts_cable_zeros_sysex() {
     let mut usb = Usb::new();
@@ -1230,7 +1230,7 @@ fn mts_retunes_the_mts_table() {
     assert_eq!(TUNINGS.offset(5, 61), 0.0);
 }
 
-/// #884: DIN's slot says when it owes (a refused wheel, a silence's
+/// private #884: DIN's slot says when it owes (a refused wheel, a silence's
 /// NotesOff), so its shell retries with no byte to come: an empty feed,
 /// as the ISR's retry calls it, lands it and clears the debt.
 #[test]

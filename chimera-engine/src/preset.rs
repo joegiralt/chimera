@@ -39,7 +39,7 @@ impl Sound {
     pub fn init(engine: EngineType) -> Self {
         let mut s = Self::factory_init(engine);
         s.map = default_for(engine);
-        // The wheel opens the vibrato (#876, ADR 0250): WHEEL → LFO 1 DEPTH
+        // The wheel opens the vibrato (private #876, ADR 0250): WHEEL → LFO 1 DEPTH
         // at +127.
         let depth = ParamAddr::new(BlockRef::Lfo(LfoSlot::Lfo1), LfoParams::DEPTH);
         s.route(depth, *b"LF1 DEPT", ModSource::Wheel, 127);

@@ -138,7 +138,7 @@ fn tap_gain(m: usize, k: f32) -> f32 {
 }
 
 /// LADDER's steady bill over `OLD_LP24` (95) as the unit reads it
-/// (2026-10-19, rev V, ROUTING bench, run 2, `/VOICE` slope): 176 (#642).
+/// (2026-10-19, rev V, ROUTING bench, run 2, `/VOICE` slope): 176 (private #642).
 /// History: the host count was 115, from the `filter-probes` ELF
 /// (`tools/loop_count.py`): one loop for every mode,
 /// its mix read at run time (`Ladder::steady`), 119 instructions a sample,
@@ -247,7 +247,7 @@ fn hold_slow(buf: &mut [f32; BLOCK_SIZE]) -> bool {
 pub struct Ladder {
     s: [f32; 4],
     last: Option<Ends>,
-    /// FB's signal (#393).
+    /// FB's signal (private #393).
     fbp: f32,
 }
 

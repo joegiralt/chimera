@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Every factory Sound's bill is an upper bound of what the unit read it
-//! costs (#448, #883, ADR 0249): `Voice::cost` at or over a model built
+//! costs (private #448, private #883, ADR 0249): `Voice::cost` at or over a model built
 //! only from the worst-block readings (the unit bench's notes,
 //! rev V at 480 MHz, 2026-11-25, 096d58f2 at 12 voices, ADR 0343), term by term, each the worst
 //! row that holds it. Run with `--nocapture` for the census: bill, model
@@ -36,7 +36,7 @@ use std::path::Path;
 // (`W`) or, where a voice climbs with its note (VA, ALGO's FRMT and table
 // rows), the costliest one voice added (the top's). Every row carries only
 // its own routes (`matrix`, ADR 0218). What a block costs with no voice is
-// not a voice's: it is the block's own (#883); a Part's first voice is
+// not a voice's: it is the block's own (private #883); a Part's first voice is
 // `PART_FIRST`'s.
 
 /// 1 DEST (1 OP, CLEAN LP24, LFO 1 → MORPH) less one destination: the bare

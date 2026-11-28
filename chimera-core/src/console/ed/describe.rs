@@ -150,7 +150,7 @@ pub(super) fn spec_under(a: ParamAddr, ctx: &SlotCtx) -> Option<&'static ParamSp
 
 /// What a param's control is: a named one picks by name; else `stepped`
 /// where the box's `quantize` rounds it to its step, which the editor
-/// snaps to (#1055), `cont` where nothing does.
+/// snaps to (private #1055), `cont` where nothing does.
 #[cfg_attr(
     target_os = "none",
     unsafe(link_section = ".bank2_ed.describe.kind_word")

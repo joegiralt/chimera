@@ -239,7 +239,7 @@ secs = "1.0"
 rate = "12k"
 
 # KIT 16 and its KIT Sound are out of the factory set until SLICE
-# returns (#779).
+# returns (private #779).
 # [[source]]
 # name = "KIT 16"
 # # 16 hits of 62.5 ms, a slice each under SLICE NOTE (C4 is the kick):
@@ -276,7 +276,7 @@ secs = "2.5"
 # Past the pad's attack: frame 0 sounds.
 from = "0.5"
 morph = "sweep"
-# Frozen (#352): MORPH PAD as origin/0.4 (6fb04d0e) rendered it, its 48 kHz
+# Frozen (private #352): MORPH PAD as origin/0.4 (6fb04d0e) rendered it, its 48 kHz
 # samples as raw f32 LE, read back instead of rendered again: the engine's
 # sine table changed under it, and TINZ plays this source bit for bit.
 frozen = "frozen/WAVE-MORPH.f32"
@@ -535,15 +535,15 @@ model = "SCRUB"
 # SCRUB's own defaults (ADR 0205), re-trimmed for the 70 ms loop.
 trim = "+5.5"
 
-# See KIT 16 above (#779).
+# See KIT 16 above (private #779).
 # [[sound]]
 # name = "KIT"
 # source = "KIT 16"
 # model = "WALK"
 # mode = "FORWARD"
 # # SLICE NOTE (`slice = "1"`) until SLICE went on hold (ADR 0199 on
-# # `tape-slice`, #748): no note reads it now, so the file carries none.
-# # Until it returns the strip plays whole at the key (#779), re-trimmed
+# # `tape-slice`, private #748): no note reads it now, so the file carries none.
+# # Until it returns the strip plays whole at the key (private #779), re-trimmed
 # # to the set's median as a whole strip (was -4.0 as one hit).
 # trim = "-1.2"
 

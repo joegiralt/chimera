@@ -4,7 +4,7 @@
 - **Deciders:** project owner (2026-09-27, the filter-routing spec; 2026-09-28, priming the hidden destinations)
 
 ## Context
-The FLT page showed ENV, KEY and FM knobs the DSP never read (#121, #112), the amp envelope ran as a mod source that nothing put on the VCA (ADR 0022), and routing lived in two places: a few fixed knobs and the matrix. The filter models (#123–#127) each want a different panel over the same connections.
+The FLT page showed ENV, KEY and FM knobs the DSP never read (private #121, private #112), the amp envelope ran as a mod source that nothing put on the VCA (ADR 0022), and routing lived in two places: a few fixed knobs and the matrix. The filter models (private #123–#127) each want a different panel over the same connections.
 
 ## Decision
 - Every voice runs six modulators, always: ENV 1–3 (Envelope A or B) and LFO 1–3 (CLASSIC or FUNC). A slot drives only what the matrix routes from it.
@@ -12,7 +12,7 @@ The FLT page showed ENV, KEY and FM knobs the DSP never read (#121, #112), the a
 - A route exists apart from its amount (a presence bit per cell): a route at 0 is not a deleted route. MIX+MINUS on a matrix cell deletes a route; the audio thread's sums ignore the bits.
 - CUTOFF's routes sum in octaves: `fc = clamp(base · 2^(10·Σ), 20 Hz, min(20 kHz, 0.49·fs))`; Σ = 0 leaves `base` bit for bit. This supersedes ADR 0010's linear law for CUTOFF only. The filter ramps `g` across a block.
 - The VCA is a hidden destination on the Out block: the sum of its routes, clamped 0..1 and applied per sample, times AMP's VEL term. It is a sum, not a product. The gain ramps per sample, a LEVEL change on a routed ENV slot included, so no block edge steps it for a change of the sources' outputs. An edit of a VCA route's amount does step it at the block edge: the ramps carry the new amount at both ends.
-- With no VCA route the engine decides, by an exhaustive match on `EngineType` with no wildcard: Algo and Modal pass through (today's expression, bit for bit). VA's arm (a gate) and its default route ENV 2 → VCA at 100 % are #148, so adding VA does not compile until they are decided.
+- With no VCA route the engine decides, by an exhaustive match on `EngineType` with no wildcard: Algo and Modal pass through (today's expression, bit for bit). VA's arm (a gate) and its default route ENV 2 → VCA at 100 % are private #148, so adding VA does not compile until they are decided.
 - With routes, a routed source holds the voice: an ENV slot per its TYPE and FORM, any other source while the key is held. At the end of the first block in which none holds it, the voice ends: at once, back to fresh, if its last gain is 0, else through ADR 0027's 128-sample fade. An inactive engine always ends it. This supersedes, in part, ADR 0022's note that no engine puts the amp envelope on the VCA.
 - ENV destinations reach their slot a block late. On a note's first block they are summed again with that note's VEL and NOTE (and the last block's ENV and LFO values), so VEL or NOTE → an envelope holds from sample 1.
 - Every new Sound carries ENV 1, LFO 1 and NOTE → CUTOFF at 0 (NOTE at the kind's key default).
@@ -38,8 +38,8 @@ The FLT page showed ENV, KEY and FM knobs the DSP never read (#121, #112), the a
 - An LFO- or VEL-gated note is cut about 2.7 ms after key-up (the fade): the no-drone guarantee's price. A lone negative VCA route holds a silent voice until its ENV idles.
 - The i8 amount on CUTOFF is 10/127 of an octave per step.
 - The re-sum costs 32 B per voice and one pass per note-on; an LFO → ENV destination still lags a block on a fresh note.
-- A route into VCA raises a Sound's cost and can shed held notes (ADR 0026, #31). The pool is eight voices (ADR 0040): on rev V the TX and single-oscillator factory Sounds get eight, the MORPH Sounds and A16 ∪ A17 (889) six; A16 ∪ A17 with FOLD and DRIVE, not a factory shape, gets five.
-- The pool pushed the per-voice code from 13.4 KB to 18.3 KB, past the 16 KB I-cache. Trimming its hot spots brought 1 OP from 552 to 481 cycles; running the voice from ITCM is #150 and needs its own ADR.
+- A route into VCA raises a Sound's cost and can shed held notes (ADR 0026, private #31). The pool is eight voices (ADR 0040): on rev V the TX and single-oscillator factory Sounds get eight, the MORPH Sounds and A16 ∪ A17 (889) six; A16 ∪ A17 with FOLD and DRIVE, not a factory shape, gets five.
+- The pool pushed the per-voice code from 13.4 KB to 18.3 KB, past the 16 KB I-cache. Trimming its hot spots brought 1 OP from 552 to 481 cycles; running the voice from ITCM is private #150 and needs its own ADR.
 
 ## Sources
-`docs/superpowers/specs/2026-09-27-filter-routing-design.md` § 2–5; plan `docs/superpowers/plans/2026-09-28-filter-routing.md` (`## Measured`); #120, #121, #140, #148, #150.
+`docs/superpowers/specs/2026-09-27-filter-routing-design.md` § 2–5; plan `docs/superpowers/plans/2026-09-28-filter-routing.md` (`## Measured`); private #120, private #121, private #140, private #148, private #150.

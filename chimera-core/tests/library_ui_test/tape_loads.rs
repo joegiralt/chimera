@@ -17,7 +17,7 @@ fn a_tape_load_streams_its_source_then_adopts() {
     assert_eq!(r.ui.project().part(P1).sound.source_ref(), Some(sref));
 }
 
-/// #600: a TAPE library Sound whose source is too big for the arena loads
+/// private #600: a TAPE library Sound whose source is too big for the arena loads
 /// with it absent, then the SOURCE cell streams it as the heads the
 /// Sound's own params place, as MIX + PLUS on SOURCE would.
 #[test]

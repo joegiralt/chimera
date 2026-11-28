@@ -1,18 +1,18 @@
 # 0109. The master gain goes up 11 dB and the limiter gets a soft knee
 
 - **Status:** Accepted (owner, 2026-10-08)
-- **Deciders:** owner (#411); firmware
+- **Deciders:** owner (private #411); firmware
 - **Supersedes:** [0058](0058-a-loudness-reference-modal-matches-algo-init.md)
   (its reference, already moved by [0063](0063-levels-at-the-factory-median.md))
   and, in part, [0063](0063-levels-at-the-factory-median.md) (the
   reference's absolute level, −22 LUFS) and
   [0050](0050-gain-staging-trim-and-final-limiter.md) (the 1/√8 trim, the
   hard-kneed limiter)
-- **Relates to:** ADR 0055 (the master tape stage), #411, #193
+- **Relates to:** ADR 0055 (the master tape stage), private #411, private #193
 
 ## Context
-#411: a single note sits at −20 to −28 dBFS, so normal play uses a sliver
-of the range. #193 asked for a limiter on the instrument path; ADR 0050
+private #411: a single note sits at −20 to −28 dBFS, so normal play uses a sliver
+of the range. private #193 asked for a limiter on the instrument path; ADR 0050
 added one, at −1 dBFS, behind a 1/√8 (−9 dB) trim that makes eight summed
 voices land where one did.
 
@@ -74,7 +74,7 @@ over ALGO INIT's, which is why equal-loudness INITs differ so in peak.
   out varies in time no more than the level in plus 0.15 dB (21 ms
   windows; `a_sustained_chord_does_not_pump`).
 - **Pinned by** `loudness_test` (a lone ALGO INIT note −12.5 to −8 dBFS;
-  #193's INIT through REV 0.5 and at MORPH B, and the six-Part dense scene,
+  private #193's INIT through REV 0.5 and at MORPH B, and the six-Part dense scene,
   all at or under the ceiling; silence stays exactly silent) and by
   `gain_staging_test` and `param_sweep_test`, re-based on the gain.
 
@@ -120,8 +120,8 @@ After, the same table:
   assumed an unbent output (`fx_send_puts_no_dry_signal_on_pair_1`,
   `out_moves_the_part_to_its_pair`, `everything_before_the_limiter_is_mains_mix`)
   play quieter sends.
-- #193 closes: INIT through REV 0.5 and at MORPH B peak under full scale.
+- private #193 closes: INIT through REV 0.5 and at MORPH B peak under full scale.
 
 ## Sources
-- #411, #193; ADR 0050, 0055, 0058, 0063.
+- private #411, private #193; ADR 0050, 0055, 0058, 0063.
 - `chimera-core/tests/loudness_test.rs`, `common/scene.rs`.

@@ -69,7 +69,7 @@ the DAC from three places:
   the fold make DC from any asymmetric wave, by design. BOWED's
   sub-10 Hz drift, which BRIGHT and SPEED raise, is left to the voice's
   blocker. Its source is the bow's stick–slip, and changing it is the
-  bow's own work (#248, after #240).
+  bow's own work (private #248, after private #240).
 
 ## Consequences
 - **Cost:** 6.5 instructions a sample (24 per 4 samples, unrolled), 10
@@ -88,7 +88,7 @@ the DAC from three places:
   matched its old value bit for bit (`golden_test`, `instrument_test`,
   `codec_compat_test`, `factory_level_test`).
 - **MORPH PAD** plays within +1.42 dB of 937b89f over its LFO sweep, up
-  from +1.35 dB (#192).
+  from +1.35 dB (private #192).
 - **A note's onset still passes a DC step as a pulse.** A W3 carrier's
   0.23 FS of DC is gated by its operator envelope before the blocker, so a
   note-on, or a fast release, passes a step that decays with τ ≈ 32 ms,

@@ -4,7 +4,7 @@
 - **Deciders:** Claude (the 0.4 bug sweep, batch D2: no known bug rolls to 0.5); the owner hears the before/after renders
 
 ## Context
-VA MODE AM multiplies two band-limited waves: `K·a·(c₀ + c₁·b)` (`Operator::at`, ADR 0176). Each oscillator corrects its own steps with a 2-point polyBLEP, but the product of two corrected waves is not a corrected product. Where one wave's step meets the other's ramp, the product's slope jumps, and nothing bends it. Where both step together (a fifth's every other cycle, unison's long stretches), the two residuals multiply into a deep dip. Saw × saw at the just fifth, BLEND 85, read −43.5 dB of alias against the −45 dB gate. The gate held it as an exception (#660).
+VA MODE AM multiplies two band-limited waves: `K·a·(c₀ + c₁·b)` (`Operator::at`, ADR 0176). Each oscillator corrects its own steps with a 2-point polyBLEP, but the product of two corrected waves is not a corrected product. Where one wave's step meets the other's ramp, the product's slope jumps, and nothing bends it. Where both step together (a fifth's every other cycle, unison's long stretches), the two residuals multiply into a deep dip. Saw × saw at the just fifth, BLEND 85, read −43.5 dB of alias against the −45 dB gate. The gate held it as an exception (private #660).
 
 ## Decision
 - **Steps listed, not corrected:** in AM, both oscillators render with their steps naive and listed (`(slot, t, Σ)`), up to `PM_JUMPS` (6) a block each; past that budget, an oscillator corrects a step itself as ever. OSC 2 uses PHASE's instance (`door::osc2_steps`). OSC 1 uses a new one with its sub's flips (`osc::am::osc1_steps`, its run instance `osc::am::run`): with `FLIP` it lists its steps without marking them in `mk`, which carries the sub's flips. `VarOsc::pm_val` holds each listed step's mark beside `pm_at`.
@@ -17,7 +17,7 @@ VA MODE AM multiplies two band-limited waves: `K·a·(c₀ + c₁·b)` (`Operato
 ## Alternatives considered
 - Correcting the product from the signal alone, as MAX's kink corrector does: a step's place and size can't be read back reliably from two BLEP'd waves.
 - Marking OSC 1's steps in `mk`: they would overwrite the sub's flips at a coincident sample.
-- A wider kernel (4-point polyBLAMP, #451): it changes every corrector and the latency the tests assume.
+- A wider kernel (4-point polyBLAMP, private #451): it changes every corrector and the latency the tests assume.
 
 ## Consequences
 AM is cleaner. At the fifth, saw × saw reads −58.8 dB at BLEND 85 (from −43.5), and AM now passes −45 dB everywhere MIX does. The gate's exception is gone. AM's goldens moved, and only AM's: `va_modes_test` (`am_below_the_knee_is_todays` is one sample late, Σy² within 0.5 %; `am_top_is_ring` agrees with RING's uncorrected product to 1 %), `vca_lpg_test`'s hash, VA's noise hash, AM's five `OTHER` prints, and the solo fuzz's digests where a scene plays AM. AM is a sound change for the owner's ear (private notes). Flash: bank 1 grows 216–256 B a set, for the door call and closed fallback, the corrector's state and resets, and `VarOsc::pm_val`. That is an ADR 0198 exception for a bug fix whose code is bank 2's. Bank 2 grows about 13.2 KB in the S4 groups (S4-S5 had about 149 KB free).

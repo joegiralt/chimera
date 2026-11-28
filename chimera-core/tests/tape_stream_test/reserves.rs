@@ -68,7 +68,7 @@ fn a_card_steal_keeps_off_a_reserved_parts_streams() {
 /// R2 (ruling, 2026-11-18): a MONO TAPE Part at its cap of 1
 /// re-strikes beside another Part's released stream, its new note billing
 /// more than the card has left: it does as on AUTO; the cap limits only
-/// its own voice count. Since #764 a stolen voice's bill stays until its
+/// its own voice count. Since private #764 a stolen voice's bill stays until its
 /// fade ends, and a retrigger can't move behind it: refused on both, the
 /// other stream kept.
 fn capped_mono_admits(capped: bool) -> (bool, bool) {

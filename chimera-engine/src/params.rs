@@ -36,7 +36,7 @@ pub struct FilterParams {
     /// STABILITY (ADR 0168): 1 identical voices, lower each voice's chip
     /// further apart. Read on the 2040 and LADDER; inert on the others.
     pub stability: f32,
-    /// FB (#393, ADR 0190): the filter's own output into its cutoff, −1..1;
+    /// FB (private #393, ADR 0190): the filter's own output into its cutoff, −1..1;
     /// 0 none. Every TYPE.
     pub fb: f32,
     /// SEM's MODE (ADR 0192): 0 LP, ½ the notch at FREQ, 1 HP, the MODE

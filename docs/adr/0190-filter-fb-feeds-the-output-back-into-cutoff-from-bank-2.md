@@ -1,11 +1,11 @@
 # 0190. Feed each filter's output back into its cutoff (FB), its loops in bank 2 (supersedes in part 0155)
 
 - **Status:** Proposed
-- **Deciders:** owner (2026-10-07 request, #393; 2026-10-20 "build it")
+- **Deciders:** owner (2026-10-07 request, private #393; 2026-10-20 "build it")
 
 ## Context
 
-The Kobol Expander's 'Surfer' patch (#37) feeds the audio out back through the voltage processor into VCF FREQUENCY. A desktop demo (private notes, branch `filter-fb-demo`) found three things. FB ±8 octaves per unit of output is the reach that moves a pluck. The 2040 can top full scale pre-VCA at full FB and RES. A one-pole on the FB signal should hold the max-FB fizz on CLEAN, DIRTY and the 2040. A second copy of every TYPE's per-sample loop costs about 6 KB, and bank 1 already sits under 40 KB free. FLT › MOD's six cells were all taken.
+The Kobol Expander's 'Surfer' patch (private #37) feeds the audio out back through the voltage processor into VCF FREQUENCY. A desktop demo (private notes, branch `filter-fb-demo`) found three things. FB ±8 octaves per unit of output is the reach that moves a pluck. The 2040 can top full scale pre-VCA at full FB and RES. A one-pole on the FB signal should hold the max-FB fizz on CLEAN, DIRTY and the 2040. A second copy of every TYPE's per-sample loop costs about 6 KB, and bank 1 already sits under 40 KB free. FLT › MOD's six cells were all taken.
 
 ## Decision
 
@@ -24,7 +24,7 @@ The Kobol Expander's 'Surfer' patch (#37) feeds the audio out back through the v
 - **A copy of each loop in bank 1:** about 6 KB of the last 35 KB.
 - **FB as a hidden gesture on FM3's cell:** MIX + turn is taken (landmarks), and the encoders have no push (no push encoders).
 - **Dropping a jack cell:** loses patching that only the matrix could then do.
-- **A zero-delay solve:** the explicit one-sample loop is what #393 asks for. At 48 kHz it is 7.5° of phase at 1 kHz on a cutoff-FM path.
+- **A zero-delay solve:** the explicit one-sample loop is what private #393 asks for. At 48 kHz it is 7.5° of phase at 1 kHz on a cutoff-FM path.
 
 ## Consequences
 
@@ -32,4 +32,4 @@ FB is on every TYPE and in the matrix. With FB on, a voice costs the moving path
 
 ## Sources
 
-#393. The demo ledger (private notes, `acid/`). The Kobol Expander patch sheet #37. ADR 0155, 0157, 0168. The A/B renders in (private notes).
+private #393. The demo ledger (private notes, `acid/`). The Kobol Expander patch sheet #37. ADR 0155, 0157, 0168. The A/B renders in (private notes).

@@ -114,7 +114,7 @@ pub(super) mod kern {
         };
         // A DRUM hit's velocity is its kernel's level by its pad's VEL,
         // already in the block: it strikes at full height, so the law
-        // applies once (#963).
+        // applies once (private #963).
         let hit = match &v.slot {
             EngineSlot::Drum(_) => Unit::new(1.0),
             _ => Unit::new(v.last_velocity.unit()),

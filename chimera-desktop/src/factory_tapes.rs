@@ -74,7 +74,7 @@ pub enum Origin {
     /// A render taken once and kept (`frozen`, a path under
     /// `tools/factory-tapes/`): its 48 kHz samples as raw f32 LE, read back
     /// bit for bit instead of rendered, so an engine change never moves its
-    /// pin or the Sounds on it (#352). `from` is the render it was;
+    /// pin or the Sounds on it (private #352). `from` is the render it was;
     /// `kept`, its packed 12-bit samples as they were built, held in place
     /// of the build's (ADR 0345: the resampler changed under it).
     Frozen {
@@ -698,7 +698,7 @@ pub fn build_all(r: &Recipes, dir: &Path) -> Result<Vec<Option<Built>>, String> 
 }
 
 /// A library Sound's stem: `S9` and six digits from 1, out of the way of
-/// the card library's own ids (#317).
+/// the card library's own ids (private #317).
 pub fn sound_stem(i: usize) -> String {
     format!("S9{:06}", i + 1)
 }

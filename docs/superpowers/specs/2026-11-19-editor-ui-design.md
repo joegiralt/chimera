@@ -1,4 +1,4 @@
-# Browser editor: the v6 panel in Elm (#1019, #1014's screens)
+# Browser editor: the v6 panel in Elm (private #1019, private #1014's screens)
 
 **Status:** working design, 2026-11-19. It builds the owner-approved v6 mockup (branch editor-mockups, `docs/editor/mockups/v6/`) as the real editor. The rulings it follows are in the browser-editor memory (2026-11-18/19), and none are re-decided here.
 
@@ -96,7 +96,7 @@ The module order follows v6:
 | ALGO | ALGORITHM, PITCH, OP 1–6, FILTER, FILTER MOD, VOICE FX, AMP · OUT, ENV 1–3, LFO 1–3, MOD |
 | VA | OSC 1, OSC 2, MODE, MIXER, FILTER, FILTER MOD, VOICE FX, AMP · OUT, ENV 1–3, LFO 1–3, PITCH, MOD |
 | MODAL | RESONATOR, EXCITER, MODAL-2, PITCH, FILTER, FILTER MOD, VOICE FX, AMP · OUT, ENV 1–3, LFO 1–3, MOD |
-| TAPE | SOURCE (read-only, #1015), DECK, MACHINE, PITCH, FILTER, FILTER MOD, VOICE FX, AMP · OUT, ENV 1–3, LFO 1–3, MOD |
+| TAPE | SOURCE (read-only, private #1015), DECK, MACHINE, PITCH, FILTER, FILTER MOD, VOICE FX, AMP · OUT, ENV 1–3, LFO 1–3, MOD |
 | DRUM | KIT view: KIT pads, then the whole kit's FX, OUT, FILTER MOD, ENV 1–3, LFO 1–3. PAD n view: PAD, MACHINE, FILTER, AMP, PITCH ENV, PITCH LFO, ROUTE 1–4 (a patch bay over the pad's four routes), then MOD |
 
 The shared modules (FILTER, FX, AMP, ENV, LFO, PITCH) live in one shared layout module and are used by every engine.

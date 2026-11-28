@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The notes a bench row plays (#1154): twelve distinct ones.
+//! The notes a bench row plays (private #1154): twelve distinct ones.
 
 use chimera_engine::MidiNote;
 use chimera_engine::hw::MAX_VOICES;

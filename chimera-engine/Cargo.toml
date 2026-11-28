@@ -17,7 +17,7 @@ libm = "0.2"
 chimera-waves = { path = "../chimera-waves" }
 
 [features]
-# SysEx bindings' keys (#846, ADR 0241): with the MIDI map only; off,
+# SysEx bindings' keys (private #846, ADR 0241): with the MIDI map only; off,
 # `Binding` stays 10 B (the bench builds' D2).
 sysex-map = []
 # Each Part's tuning tables (ADR 0240): off in the bench builds, for AXI.
@@ -55,7 +55,7 @@ test-support = []
 host-project = []
 # `write_source`: sources written, verified and sealed on the card. Host
 # only (the importer, the desktop, tests); no firmware build enables it
-# until the lost-cluster sweep frees on the unit (#360).
+# until the lost-cluster sweep frees on the unit (private #360).
 source-writer = []
 # Each Part's controller map pick in the project (ADR 0226): with
 # `chimera-core/midi-map`. The bench builds hold none (their D2 is full).
@@ -66,7 +66,7 @@ orbit = []
 # Bench-only phase stamps inside ORBIT's block and the note handling.
 probe = []
 # The bench-algo's WARM rows (`warm`): each voice's block rendered twice,
-# the second from a copy, both timed. Measurement only (#150).
+# the second from a copy, both timed. Measurement only (private #150).
 bench-warm = ["probe"]
 # The formant demo Sounds (`factory::demo_sound`): tests, and the
 # bench-algo's CHOIR row.

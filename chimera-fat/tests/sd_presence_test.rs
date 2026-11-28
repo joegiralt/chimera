@@ -213,7 +213,7 @@ fn boot_gives_up_after_the_window() {
 }
 
 /// A card that answers but never goes idle in the window is still a card
-/// (#186): the acquire tries it, and status says it was busy.
+/// (private #186): the acquire tries it, and status says it was busy.
 #[test]
 fn a_card_never_idle_is_busy_not_absent() {
     let (mut p, mut s) = (Presence::new(), Slot::new(low));
@@ -233,7 +233,7 @@ fn an_answer_after_the_window_is_late() {
     assert_eq!(p.boot(), Some(BootCard::Late(BOOT_WINDOW)));
 }
 
-/// #186 after boot: a re-read asks one burst and never waits, so the UI
+/// private #186 after boot: a re-read asks one burst and never waits, so the UI
 /// doesn't stall; any R1 is a card.
 #[test]
 fn after_boot_an_ask_is_one_try() {

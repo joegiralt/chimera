@@ -6,7 +6,7 @@
 //! VEL 1 renders slice 1's golden, from before the VEL ruling re-recorded
 //! it, bit for bit, but where a pad's STRIKE runs: slice 1 struck at
 //! the velocity on top of the kernel's level, the law twice, and a hit now
-//! strikes at full height (#963, ADR 0316; re-recorded). Its own binary:
+//! strikes at full height (private #963, ADR 0316; re-recorded). Its own binary:
 //! hit seeds are global, so the render must be the process's first.
 
 mod common;

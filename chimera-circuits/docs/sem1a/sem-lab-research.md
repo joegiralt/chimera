@@ -1,4 +1,4 @@
-# SEM filter: research notes (epic #720)
+# SEM filter: research notes (private epic #720)
 
 > Copied from the first SEM lab's ledger (private notes, branch `sem-lab`). Its code is now `chimera-circuits/src/sem1a/ota_svf.rs` (models) and `stimuli.rs` (stimuli). The `dl/` files it names stay in the ledger and are cited, not copied. The WAV sets are not kept.
 

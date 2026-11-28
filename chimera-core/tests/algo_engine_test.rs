@@ -602,7 +602,7 @@ fn live_values_take_offsets_by_the_adr_0010_formula_and_clamp() {
     assert!(!live.offset(cutoff, 0.5));
 }
 
-/// #189: silent carriers don't count toward the output scale, so a lone
+/// private #189: silent carriers don't count toward the output scale, so a lone
 /// operator 1 is equally loud under every algorithm.
 #[test]
 fn a_lone_carrier_is_equally_loud_under_every_algorithm() {
@@ -639,7 +639,7 @@ fn centroid(s: &[f32], f0: f64) -> f64 {
     num / den
 }
 
-/// #189: INIT is routed FM, so each algorithm is its own timbre.
+/// private #189: INIT is routed FM, so each algorithm is its own timbre.
 #[test]
 fn init_algorithms_differ() {
     let c: Vec<f64> = (0..ALGO_COUNT as u8)

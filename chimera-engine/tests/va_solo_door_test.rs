@@ -127,7 +127,7 @@ fn plays_solos() {
     ] {
         let (saw, pair) = match mode {
             Mix | Ring | Xor | Bits | Max => ([Some(Alone); 2], [Some(Pair); 2]),
-            // AM's oscillators list their steps for its product (#660):
+            // AM's oscillators list their steps for its product (private #660):
             // pairs on every anchor
             Am => ([Some(Pair); 2], [Some(Pair); 2]),
             Sync => ([Some(Alone), Some(Pair)], [Some(Pair); 2]),
@@ -222,7 +222,7 @@ fn other_prints_in(n: usize) -> Vec<u64> {
 }
 
 /// AM's five rows of `OTHER` with bank 2's door closed: bank 1's
-/// uncorrected product, as at origin/0.4 `807e740d` (#660).
+/// uncorrected product, as at origin/0.4 `807e740d` (private #660).
 #[cfg(all(feature = "bank2", feature = "test-support"))]
 const AM_CLOSED: [u64; 5] = [
     0x8152a1739d7c09a5,
@@ -234,7 +234,7 @@ const AM_CLOSED: [u64; 5] = [
 
 /// `other_prints` at origin/0.4 `807e740d` (VA's oscillators as at
 /// `262039d9`): five a MODE, the four anchors then `moving`. AM's five
-/// (15..20) re-taken for its corrected product (#660, ADR 0321).
+/// (15..20) re-taken for its corrected product (private #660, ADR 0321).
 const OTHER: [u64; 45] = [
     0x44b546c94c265857,
     0x4c7711c123beaf92,
@@ -336,7 +336,7 @@ fn the_door_plays_solos_open_pairs_closed_as_before() {
     assert_eq!(held_prints(), HELD, "closed, held");
     let closed: Vec<u64> = moving_scenes().iter().map(|s| print(s)).collect();
     assert_eq!(closed, MOVING, "closed, moving");
-    // closed, AM plays bank 1's uncorrected product (#660)
+    // closed, AM plays bank 1's uncorrected product (private #660)
     let mut plain = OTHER[..25].to_vec();
     plain[15..20].copy_from_slice(&AM_CLOSED);
     assert_eq!(other_prints(5), plain, "closed, the plain MODEs");
@@ -363,7 +363,7 @@ fn leaving_an_anchor_plays_as_before_with_no_door() {
 
 /// `va_scenes::prints` at origin/0.4 `807e740d`, door open: every scene as
 /// before the solo. SYNC THROUGH LOOPFM re-taken when SYNC's slave starts
-/// on the master's phase at the swap (#670, ADR 0310).
+/// on the master's phase at the swap (private #670, ADR 0310).
 const SCENES: [u64; 21] = [
     0xf8c013c5830747d2,
     0xb69e917b497e4636,

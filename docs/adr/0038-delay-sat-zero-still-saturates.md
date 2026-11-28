@@ -1,7 +1,7 @@
 # 0038. The delay's feedback loop saturates at every SAT, SAT 0 included
 
 - **Status:** Proposed
-- **Deciders:** firmware (audit #52)
+- **Deciders:** firmware (audit private #52)
 
 ## Context
 The tape delay applied `tanhf(g·x)/g` in its feedback loop only when SAT
@@ -28,5 +28,5 @@ sustains at a bounded level instead of running away. `tanhf` now runs per
 sample at SAT 0 too, as it already did at the default SAT 0.2.
 
 ## Sources
-FX diet spec § Delay; ADR 0031; audit issue #52; `delay_test.rs`
+FX diet spec § Delay; ADR 0031; audit private issue #52; `delay_test.rs`
 `full_feedback_with_no_saturation_stays_bounded`.

@@ -272,7 +272,7 @@ impl MatrixState {
     /// destinations, not yet clamped by `clamp_cursor`) — otherwise this
     /// would write into a column with no destination, which a later prime
     /// landing on that same column would then inherit as a phantom amount
-    /// (issue #11).
+    /// (private issue #11).
     pub fn adjust_amount(&mut self, delta: i8) {
         if self.sel_col >= self.num_cols() {
             return;
@@ -375,7 +375,7 @@ impl MatrixState {
     /// the rule `move_col` uses. Call after `rebuild_sources`/
     /// `rebuild_dests_from_registry` (e.g. on a Part switch), whose new
     /// counts may be smaller than the cursor/scroll position left over from
-    /// before (issue #11).
+    /// before (private issue #11).
     pub fn clamp_cursor(&mut self) {
         self.sel_row = self.sel_row.min(self.rows().saturating_sub(1));
         self.sel_col = self.sel_col.min(self.num_cols() - 1);

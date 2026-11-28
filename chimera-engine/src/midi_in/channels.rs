@@ -10,7 +10,7 @@ use chimera_midi::value::Channel;
 use crate::hw::MAX_PARTS;
 
 /// Each Part's MIDI channel as the UI last saw it: a USB Part cable plays
-/// on it (#840, ADR 0243). The UI stores, USB's poll reads; until the UI's
+/// on it (private #840, ADR 0243). The UI stores, USB's poll reads; until the UI's
 /// first pass, the defaults (Part n on channel n). Each held plus one, 0
 /// the default: all zero, so `.bss`, no image in bank 1.
 pub struct PartChannels([AtomicU8; MAX_PARTS]);

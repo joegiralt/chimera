@@ -23,7 +23,7 @@ impl VaEngine {
     }
 
     /// AM: bank 2's, its product's steps and slope kinks corrected
-    /// (`render_am_kinks`, #660); closed, the uncorrected product.
+    /// (`render_am_kinks`, private #660); closed, the uncorrected product.
     #[inline(never)]
     pub(super) fn render_am(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
         #[cfg(feature = "bank2")]
@@ -34,7 +34,7 @@ impl VaEngine {
         self.render_am_kinks(out, l, gain);
     }
 
-    /// AM with its product corrected (#660, ADR 0321): both oscillators
+    /// AM with its product corrected (private #660, ADR 0321): both oscillators
     /// leave their steps naive and list them (OSC 2 first, so OSC 1's own
     /// marks, its wraps and sub flips, are the block's), and the operator's
     /// corrector (`AmKinks`) steps and bends the product at each, one
@@ -145,7 +145,7 @@ impl VaEngine {
         self.run(out, l, PlainMode::Max, gain);
     }
 
-    /// FM (#601): OSC 2 plain, at unit peak times the index `ix` (from,
+    /// FM (private #601): OSC 2 plain, at unit peak times the index `ix` (from,
     /// to), drives OSC 1's read rate `inc·(1 + I·b)` through zero; the
     /// operator plays OSC 1 alone, with the sub and the chain gain.
     #[inline(never)]
@@ -205,7 +205,7 @@ impl VaEngine {
         }
     }
 
-    /// LOOPFM (#613) at BLEND `x` and each oscillator's WAVE `wave`: each
+    /// LOOPFM (private #613) at BLEND `x` and each oscillator's WAVE `wave`: each
     /// loops back on its own frequency (`lbfm::render_loop` on its
     /// `VarOsc` phase) with its own `b0`, ramped; the operator mixes OSC 2
     /// in to an equal share.
@@ -265,7 +265,7 @@ impl VaEngine {
         }
     }
 
-    /// PHASE (#602): OSC 2 plain, at unit peak times the depth `dp` (from,
+    /// PHASE (private #602): OSC 2 plain, at unit peak times the depth `dp` (from,
     /// to) cycles, offsets OSC 1's read phase; the read's rate is the
     /// offset's difference (`k = (0, 1)`), but for OSC 2's steps, each a
     /// jump OSC 1 takes at its mark (ADR 0160). The operator plays OSC 1

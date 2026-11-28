@@ -331,7 +331,7 @@ impl EngineSlot {
 
     /// `p` must play this slot's engine. At STEAL GLIDE a note on a
     /// sounding engine, another note of its Part stealing it, glides it
-    /// there (#254, ADR 0065). TAPE latches `source`, and with none plays
+    /// there (private #254, ADR 0065). TAPE latches `source`, and with none plays
     /// nothing; the other engines ignore it. VA seeds by `ctx.part`.
     pub fn note_on(
         &mut self,
@@ -562,7 +562,7 @@ impl EngineSlot {
     }
 
     /// ALGO's table operators ramp under its Part's fast pitch routes
-    /// (#164); the other engines take their pitch per block.
+    /// (private #164); the other engines take their pitch per block.
     pub fn set_pitch_ramps(&mut self, on: bool) {
         match self {
             Self::Algo(a) => a.set_pitch_ramps(on),
@@ -604,11 +604,11 @@ impl EngineSlot {
     pub fn cost(p: &ParamSnapshot, mods: &ModState) -> Cost {
         match p.engine() {
             // A fast pitch route's ramp is the Instrument's to bill, once a
-            // publish (#164, `part_sound::ramps_in`).
+            // publish (private #164, `part_sound::ramps_in`).
             EngineType::Algo => AlgoEngine::cost(&p.algo, &mods.algo_levels_routed()),
             EngineType::Modal => {
                 let mut c = ModalEngine::cost(&p.modal);
-                // A route, a steal's glide or the pitch wheel (#437) retunes
+                // A route, a steal's glide or the pitch wheel (private #437) retunes
                 // each block: any Modal voice may be bent, so all are billed.
                 c = c + pitch_cost(p);
                 if p.modal.mode == ResonatorMode::Sympathetic && chord_routed(mods) {
@@ -670,7 +670,7 @@ fn level_billed(p: &ParamSnapshot, mods: &ModState) -> bool {
 
 /// The ENVs and LFOs (`ModSource::is_fast`) routed into PITCH and FINE can
 /// move a note more than a semitone, at full swing: ALGO's table operators
-/// ramp their increments across the block (#164). Only the routes' reach
+/// ramp their increments across the block (private #164). Only the routes' reach
 /// is read, never their sources' depths, and WHEEL, PRESS and SLIDE never
 /// count: INIT's wheel vibrato (LFO 1 at 2, 38 cents) steps unheard, as
 /// ADR 0042 has it, and is not billed. A Sound's: the Instrument takes it

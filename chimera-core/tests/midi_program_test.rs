@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! #515, ADR 0224: a program change loads a Sound into every Part on its
+//! private #515, ADR 0224: a program change loads a Sound into every Part on its
 //! channel. Bank 0 is the project's pool, bank 1 the INITs by engine disk
 //! code; CC 0 / CC 32 select the bank and it stands till changed. An
 //! edited Part keeps its edits as its recall copy (Elektron style), a
@@ -277,7 +277,7 @@ fn the_pending_bit_clears_the_pass_after() {
     assert_eq!(PROGRAM_PENDING.load(Ordering::Relaxed) & 1 << 15, 0);
 }
 
-/// Review of #891: a second program change heard the pass after the
+/// Review of private #891: a second program change heard the pass after the
 /// first was applied keeps its notes held till it is applied too.
 #[test]
 fn a_second_quick_change_keeps_its_hold() {
@@ -298,7 +298,7 @@ fn a_second_quick_change_keeps_its_hold() {
     assert_eq!(PROGRAM_PENDING.load(Ordering::Relaxed) & 1 << 14, 0);
 }
 
-/// Review of #891: a change heard while a load runs keeps its channel
+/// Review of private #891: a change heard while a load runs keeps its channel
 /// held while it waits, and goes free the pass after it is applied.
 #[test]
 fn a_late_change_keeps_its_hold_while_it_waits() {
@@ -327,7 +327,7 @@ fn a_late_change_keeps_its_hold_while_it_waits() {
     assert_eq!(PROGRAM_PENDING.load(Ordering::Relaxed) & 1 << 13, 0);
 }
 
-/// Review of #891: an edited Part whose new slot won't decode is left as
+/// Review of private #891: an edited Part whose new slot won't decode is left as
 /// it was, edits and all, and its recall copy untouched.
 #[test]
 fn a_refused_load_leaves_the_part_as_it_was() {
@@ -346,7 +346,7 @@ fn a_refused_load_leaves_the_part_as_it_was() {
     assert_eq!(cutoff(&ui, P[2]), edited, "slot 1's change kept them");
 }
 
-/// #949: a DRUM Part's kit stays on the Part through a program change, so
+/// private #949: a DRUM Part's kit stays on the Part through a program change, so
 /// a kit edit is no reason to drop one.
 #[test]
 fn a_kit_edit_never_drops_a_program_change() {
@@ -364,7 +364,7 @@ fn a_kit_edit_never_drops_a_program_change() {
     assert_eq!(*ui.project().kit(P[0]), kit, "the kit stays on the Part");
 }
 
-/// #1068: a program change that swaps the shown Part's engine redraws the
+/// private #1068: a program change that swaps the shown Part's engine redraws the
 /// chain strip and the page tabs on the frame the body does, as the
 /// box's own engine change does.
 #[test]
@@ -400,7 +400,7 @@ fn a_program_change_to_another_engine_redraws_the_strip() {
     }
 }
 
-/// #1068: an engine change from the box (an INIT load from the browser)
+/// private #1068: an engine change from the box (an INIT load from the browser)
 /// redraws the strip as a program change does.
 #[test]
 fn a_browser_load_of_another_engine_redraws_the_strip() {

@@ -17,7 +17,7 @@ impl UiState {
     /// Part `p` onto the map `want` names: its seats again if only the
     /// engine moved, a slot another Part shares, else a read into a free
     /// slot (with a card). A map gone from the card since it was found
-    /// puts the Part on NONE (#905).
+    /// puts the Part on NONE (private #905).
     pub(super) fn ctl_attach(
         &mut self,
         p: PartId,
@@ -33,7 +33,7 @@ impl UiState {
             Some(_) if same => pool.at[i],
             Some(n) => match (pool.holding(n, want.saves), card) {
                 (Some(k), _) => {
-                    // Held: found, as a read would have (#905).
+                    // Held: found, as a read would have (private #905).
                     self.cc.ui().ctl.found |= 1 << i;
                     Some(k)
                 }

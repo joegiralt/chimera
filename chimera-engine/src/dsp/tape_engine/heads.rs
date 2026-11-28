@@ -78,7 +78,7 @@ pub struct Head {
 }
 
 /// Which way a machine plays its window: START is where the head starts,
-/// END where it heads (spec § 2 Machines, #369).
+/// END where it heads (spec § 2 Machines, private #369).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dir {
     Fwd,
@@ -230,7 +230,7 @@ pub struct Fade {
 pub const POWER: f32 = 0.5;
 /// A fade this long or longer may be equal-power (`power_of`): over a
 /// pad's or a bed's uncorrelated material a sum-to-1 fade dips 3 dB at its
-/// middle (#698). A shorter one, a short loop's, splices correlated
+/// middle (private #698). A shorter one, a short loop's, splices correlated
 /// material: sum to 1.
 pub const POWER_FADE_S: f32 = 0.020;
 /// Pairs `power_of` reads across a fade.

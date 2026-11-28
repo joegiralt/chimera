@@ -90,7 +90,7 @@ where
     if state.num_cols() > state.scroll_x + cols {
         // On the tag row, in the right margin: tags are <= 3 chars
         // (`block_tag`), so the last column's never reaches it, unlike a
-        // name (issue #15).
+        // name (private issue #15).
         draw::text(
             d,
             &theme::FONT_LABEL,

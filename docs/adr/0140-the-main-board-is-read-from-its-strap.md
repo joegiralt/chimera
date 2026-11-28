@@ -9,7 +9,7 @@ LOAD, PF2 DATA. That is the LQFP176 and LQFP144 main boards' wiring. The
 PreenFM3 main PCB labelled "1.6 - 100" (Nov 2021) carries an STM32H7 in
 LQFP100, which has no port F: its HC165 sits on PA0 DATA, PA1 LOAD,
 PA2 CLK. On that board every control of Chimera was dead, the failure
-stock's v0.109 release notes describe for older stock firmware (#408).
+stock's v0.109 release notes describe for older stock firmware (private #408).
 
 Each main board says which it is with a 4-bit strap on PD0..PD3, read as
 pull-up inputs, PD0 the top bit. Stock's values: 0b0001 LQFP176,
@@ -119,7 +119,7 @@ as stock does, it is a setting.
   are unchanged. Turning it ON on a board without them does nothing.
 
 ## Sources
-- Issue #408; research ledger (private notes).
+- Private issue #408; research ledger (private notes).
 - Stock PreenFM3 (GPLv3, facts only): `lib/Src/preenfm3lib.c`,
   `lib/Inc/preenfm3_pins.h`, release v0.109 notes.
 - Relates to ADR 0020 (silicon rev Y/V clock plan).

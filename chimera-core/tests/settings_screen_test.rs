@@ -85,7 +85,7 @@ fn part_crumb_names_the_active_part() {
     );
 }
 
-/// PART's sixth row (fifth without ORBIT's LIVE SNAP, #323): SAVE TO
+/// PART's sixth row (fifth without ORBIT's LIVE SNAP, private #323): SAVE TO
 /// LIBRARY, its NAMING crumbed SAVE TO LIB (RANDOMIZE, then MIDI MAP,
 /// follow it).
 #[test]

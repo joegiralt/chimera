@@ -315,7 +315,7 @@ impl Way {
     }
 
     /// `model`'s params before the script: END before START swaps the
-    /// window (REVERSE's renders, #369), WARBLE in place of the capstan,
+    /// window (REVERSE's renders, private #369), WARBLE in place of the capstan,
     /// SLICE NOTE.
     pub fn base(self, model: TapeModel, kind: StretchType) -> P {
         let p = P {

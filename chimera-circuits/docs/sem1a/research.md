@@ -1,4 +1,4 @@
-# SEM-1A VCF, circuit-level: research (epic #720, second pass)
+# SEM-1A VCF, circuit-level: research (private epic #720, second pass)
 
 > Copied from the circuit lab's ledger (private notes, branch `sem-circuit-lab`). Lab paths are mapped to `chimera-circuits/src/sem1a/`. The `dl/` files it names (papers, datasheets, schematic renders) stay in the ledger and are cited, not copied. The WAV sets are not kept: `chimera-utils circuit render` renders any model again.
 

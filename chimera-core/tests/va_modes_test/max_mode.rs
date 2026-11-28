@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- MAX (#605) ----
+// ---- MAX (private #605) ----
 
 fn max(amount: f32) -> VaParams {
     VaParams {

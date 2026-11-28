@@ -1,9 +1,9 @@
 # 0093. TAPE plays 12-bit card sources from the pool through seven RAM machines; STRETCH is the S950's stretch in real time (amends 0087)
 
 - **Status:** Accepted (owner, 2026-10-07)
-- **Deciders:** owner (#279 rulings, 2026-10-01 to 2026-10-04), firmware;
+- **Deciders:** owner (private #279 rulings, 2026-10-01 to 2026-10-04), firmware;
   revised after two adversarial reviews (2026-10-04); amended in place
-  while Proposed (owner, 2026-10-05, #369): the models become seven
+  while Proposed (owner, 2026-10-05, private #369): the models become seven
   machines, and END before START replaces REVERSE (§ Machines below)
 - **Amends:** [0087](0087-sound-pool-by-memory-budget.md) (Proposed, on
   `sound-pool-budget`):
@@ -28,7 +28,7 @@ material:
 The card is sealed in the case, so WAVs arrive over USB. The 160 KiB arena
 leaves 153 600 B for sources beside NEW. The budget is 7 000 cycles a
 sample on rev V and 5 833 on rev Y; ADR 0091 reserves 2 016 of either.
-Flash has about 97 KB left after #337.
+Flash has about 97 KB left after private #337.
 
 The master tape stage holds the name `Tape` in code (`BlockRef::Tape`,
 code 23, ident `"TAPE"`, ADR 0055).
@@ -285,7 +285,7 @@ code 23, ident `"TAPE"`, ADR 0055).
 
   The firmware links no importer, dither or resampler.
 - **The USB `put` extension is a dependency.** `put` as merged (ADR 0092,
-  #361) takes project files only. Sources come with ADR 0094, built as the
+  private #361) takes project files only. Sources come with ADR 0094, built as the
   TAPE plan's Task 18:
   - a `/CHIMERA/TAPES/XXXXXXXX.SRC` path class;
   - a streaming `SourceCheck` (the CRC must equal the stem);
@@ -301,13 +301,13 @@ code 23, ident `"TAPE"`, ADR 0055).
     licences.
   - A host render change never renames a source.
   - The rate is chosen per source.
-  - The audio follows #282's dataset rule. None is committed.
+  - The audio follows private #282's dataset rule. None is committed.
   - **Owner ruling (2026-10-05):** `tapes-v1` is openly licensed
     recordings plus Chimera's renders. The owner's own recordings come
     later as new sealed `.SRC` files and new factory Sounds in a later
     versioned release, with no format change.
 
-### Machines (amended 2026-10-05, owner; #369)
+### Machines (amended 2026-10-05, owner; private #369)
 The owner: "you don't want it to be so blank where you don't understand
 where things are… modes that have different parameters that nudge you into
 a certain direction."
@@ -415,7 +415,7 @@ a certain direction."
   but the Hermite read's images fold to −32 dB at level 16; the
   alternatives, a longer kernel or fewer harmonics a level, cost cycles
   or brightness.
-- **SPACE off the home page, with SIZE on it** (the first draft). #279
+- **SPACE off the home page, with SIZE on it** (the first draft). private #279
   rules four macros, and MODAL's RES pattern fits them.
 - **Stereo sources.** They double every cost on the meter.
 - **Import on the device.** The WAV parser, resampler, FFT and dither cost
@@ -449,7 +449,7 @@ a certain direction."
   `tape_engine::reads` all read; 512 B of AXI for the per-source memory.
 - An on-device RESAMPLE needs a source's CRC before it opens the file, so
   it renders twice, or the FAT layer gains a rename.
-- The #337 plan's on-device importer (Task 9's `quantise_tpdf`, and the
+- The private #337 plan's on-device importer (Task 9's `quantise_tpdf`, and the
   importer in its flash table) moves to the host.
 - Tests:
   - Hermite's measured response;
@@ -470,8 +470,8 @@ a certain direction."
 
 ## Sources
 - Spec: `docs/superpowers/specs/2026-10-04-tape-core-design.md`.
-- Issues: #279 (TAPE), #282 (dataset rule), #337 (pool; plan at
-  `sound-pool-budget` 4b7ac2c1), #317, #214, #215, #267.
+- Issues: private #279 (TAPE), private #282 (dataset rule), private #337 (pool; plan at
+  `sound-pool-budget` 4b7ac2c1), private #317, private #214, private #215, private #267.
 - ADRs: 0011, 0013, 0040, 0042, 0045, 0051, 0053, 0055, 0056, 0060, 0063,
   0065, 0066, 0070, 0086, 0087, 0088, 0090, 0091, 0092.
 - Code: `chimera-core/src/dsp/engines.rs`, `dsp/voice.rs`, `dsp/delay.rs`
@@ -488,7 +488,7 @@ a certain direction."
 - O. Niemitalo, "Polynomial Interpolators for High-Quality Resampling of
   Oversampled Audio", 2001.
 - W. Verhelst and M. Roelands, WSOLA, ICASSP 1993.
-- Issue #369 (END before START; the machines ruling).
+- Private issue #369 (END before START; the machines ruling).
 - Elektron Digitakt II (machines, as the owner cites them; § Playback
   modes) and Octatrack manual OS 1.25, § Machines.
 - Mellotron M400 (Streetly Electronics): about 8 s of tape a key, the

@@ -196,7 +196,7 @@ fn boot_without_a_card_says_no_card() {
 }
 
 /// A SYSTEM the card holds but this firmware can't read keeps the
-/// defaults, and the boot says why instead of only NEW PROJECT (#197).
+/// defaults, and the boot says why instead of only NEW PROJECT (private #197).
 #[test]
 fn boot_with_an_unreadable_system_says_why() {
     let mut s = MemStore::new(1);

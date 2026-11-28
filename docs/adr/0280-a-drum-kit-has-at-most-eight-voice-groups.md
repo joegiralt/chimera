@@ -1,12 +1,12 @@
 # 0280. Keep a DRUM kit to eight voice groups; a STACK pad steals only its own voices
 
 - **Status:** Accepted
-- **Deciders:** owner (2026-11-15, #993), firmware
+- **Deciders:** owner (2026-11-15, private #993), firmware
 
 ## Context
 A DRUM Part plays its kit from the 8-voice pool (ADR 0040), billed by machine (ADR 0274). With chokes off, a busy pattern on rev V refused hits: in the A/B of 2026-11-15, breakbeat line 5 refused 15 hits with the open HAT's, CYMBAL's and toms' chokes off. A spike (`drum-steal-spike`) let a hit steal as many released DRUM tails as it needed. It refused none, but it sounded worse everywhere except the breakbeat. A steal is a choke nobody chose. The same pattern on INIT's chokes (8 groups) and no new stealing refused 3. Those 3 came from the CPU budget (other Parts' chords, the metal machines), not the voice count.
 
-The owner decided (#993) that the kit fits the pool by its chokes, not by stealing across pads. A choke group sounds one pad at a time, and a pad with choke OFF sounds on its own, so a kit of 8 such groups fits 8 voices. INIT DRUM already has exactly 8: KICK, SNARE, A (3+4), TOM 5, B (6+7), C (8+9), D (10+11), SHAKER. Two things could still break this. A choke edit could grow a kit past 8 groups. A STACK pad (TAPE's `Retrig`, ADR 0265) keeps every hit it makes. When the pool was full, its next hit stole the oldest voice (ADR 0015 rule 3), and that voice could belong to another pad.
+The owner decided (private #993) that the kit fits the pool by its chokes, not by stealing across pads. A choke group sounds one pad at a time, and a pad with choke OFF sounds on its own, so a kit of 8 such groups fits 8 voices. INIT DRUM already has exactly 8: KICK, SNARE, A (3+4), TOM 5, B (6+7), C (8+9), D (10+11), SHAKER. Two things could still break this. A choke edit could grow a kit past 8 groups. A STACK pad (TAPE's `Retrig`, ADR 0265) keeps every hit it makes. When the pool was full, its next hit stole the oldest voice (ADR 0015 rule 3), and that voice could belong to another pad.
 
 ## Decision
 - **Voice groups, typed.** `dsp::drum::groups::VoiceGroups` counts a kit's groups: each choke group in use (A–D) counts once (a `ChokeSet`), and each pad with choke OFF counts once. The count is 1..=12 by construction. `VoiceGroups::MAX` is `MAX_VOICES` (8). `VoiceGroups::choke(kit, pad, group)` is the only check. It returns `Ok(count)` where the edit may land and `Err(count it would make)` where it may not. An edit may land when it keeps the kit within 8, or when it doesn't raise the count.
@@ -23,12 +23,12 @@ The owner decided (#993) that the kit fits the pool by its chokes, not by steali
   - A pad with no live voice of its own (every CUT pad, after its own cut) steals as rule 3 always has, one voice if that makes room.
   - Choking the pad's group ends the group's other pads, so a pad's own voices are its group's.
   - With two STACK pads, one filling the pool leaves the other stealing only its own voices, one at a time once it has any (its first hit, with none, steals as rule 3). A CUT pad still steals from either.
-- **No cross-pad steal.** The spike's multi-tail steal is not adopted. The CPU-budget refusals are tracked elsewhere: a DRUM Part RESERVE (#966) and cheaper machines (#991).
+- **No cross-pad steal.** The spike's multi-tail steal is not adopted. The CPU-budget refusals are tracked elsewhere: a DRUM Part RESERVE (private #966) and cheaper machines (private #991).
 - **Bank placement (ADR 0198, bank 1 frozen).** `ui::kit_groups` and `dsp::drum::groups` link into bank 2 behind one `UiDoor` entry, `groups`. It takes an `Ask`: a CHOKE turn (`&mut UiState`, as `pit` and `tuning` take it), a CHOKE edit, a held choke's reason, the reason's words, or the count. It answers with a `Said`: `Moved`, `Refused`, `Fits` or `Line`. The turn, the edit, the held check, the toast and both texts are bank 2's. Bank 1 keeps one stub at each call site: `turn_choice`, `edit_in`, `held_choice`, `view::groups_note`. It also keeps `Reason::Groups`, which carries the count. The door table stays within its 128 B (asserted). With the door closed, nothing is held, no count is shown and an edit lands, as with every door entry (ADR 0194 makes bank 2 required). The allocator's filter and `choke`'s own-voice set are in bank 1, because the audio path can't call through a door. The filter is `Steal::pool().contains(v)` on rule 3's existing scan in `pick_where`, with no second pick function. The budget lines give the measured cost.
 
 ## Alternatives considered
 - **Steal released DRUM tails across pads until the hit fits (the spike):** it refused nothing on the breakbeat but sounded worse everywhere else, because a steal is a choke the player never chose. The owner rejected it on 2026-11-15.
-- **Steal only the hit's own pad's or group's tails, several at a time (the spike's `group` mode):** the bounded kit keeps a group within its own voice, so a single own steal frees what a re-strike of the same machine needs. Several steals would only hide budget pressure that #966 and #991 address.
+- **Steal only the hit's own pad's or group's tails, several at a time (the spike's `group` mode):** the bounded kit keeps a group within its own voice, so a single own steal frees what a re-strike of the same machine needs. Several steals would only hide budget pressure that private #966 and private #991 address.
 - **Refuse an old kit past 8 groups at load, or rewrite its chokes:** no legacy compatibility is owed, but a project must load safely, and silently rechoking a kit changes what the player saved. It loads as it is, and the page shows the count.
 - **Count voice groups in the allocator (refuse a 9th group's hit):** this would refuse hits that fit today, and it duplicates what the choke edit already bounds.
 - **A GROUPS cell of its own on KEYS:** this needs a new read-only slot binding and view in bank 1. The focus band's hint line already carries cell notes (TONAL's, TAPE's).
@@ -47,7 +47,7 @@ The owner decided (#993) that the kit fits the pool by its chokes, not by steali
 - Extends [0151](0151-a-refused-kind-or-algorithm-is-shown-dimmed-with-its-reason.md)'s dimmed-with-reason refusal to DRUM's CHOKE.
 
 ## Sources
-- Issue private issue #993 (owner decision 2026-11-15); #966 (RESERVE), #975 (DRUM voice floor), #991 (bills).
+- Issue private issue #993 (owner decision 2026-11-15); private #966 (RESERVE), private #975 (DRUM voice floor), private #991 (bills).
 - A/B: an unpublished page; spike branch `drum-steal-spike` (cf6cbf70 and its uncommitted `group` mode), not merged.
 - ADR 0015, 0027, 0040, 0151, 0194, 0198, 0251, 0265, 0274.
 - `chimera-engine/src/dsp/drum/groups.rs`, `chimera-engine/src/voice_alloc.rs` (`pick_hit`), `chimera-engine/src/instrument.rs` (`drum_on`, `choke`), `chimera-core/src/ui/kit_groups.rs`, `chimera-core/src/ui/held.rs`.

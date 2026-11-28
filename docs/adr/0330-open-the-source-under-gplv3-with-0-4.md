@@ -5,11 +5,11 @@
 - **Supersedes in part:** ADR 0271 (its timing, § 1: "until 1.0, nothing changes")
 
 ## Context
-ADR 0271 opens the whole repository under GPLv3 at 1.0. #1104 argues for
+ADR 0271 opens the whole repository under GPLv3 at 1.0. private #1104 argues for
 opening sooner: decompiling a binary with AI tools now recovers technique
 anyway, and a public GPLv3 tree is a dated record of authorship that binds
 anyone who copies it to open their work too. On 2026-11-22 the owner decided
-to open the firmware with the 0.4 release. #1071 is the punch list from a
+to open the firmware with the 0.4 release. private #1071 is the punch list from a
 review of what the tree holds.
 
 ## Decision
@@ -60,7 +60,7 @@ review of what the tree holds.
 ## Alternatives considered
 - **Wait for 1.0 (ADR 0271).** Rejected by the owner: closed binaries no
   longer hide technique, and an earlier public record is worth more.
-- **Flip this repository public.** Rejected (#1071): 600+ branches, every PR
+- **Flip this repository public.** Rejected (private #1071): 600+ branches, every PR
   and issue, agent plans and ledgers, and personal emails in the history.
 - **MIT, as `Cargo.toml` declared.** Rejected by ADR 0271: forks could close
   the code; and the reverb values are GPL-3.0.

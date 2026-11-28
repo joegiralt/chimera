@@ -3,7 +3,7 @@
 
 //! A load the pool refuses (an empty slot) leaves the Part's `loads` where
 //! they were: the audio sees no new Sound, so its held voices play on
-//! (#14's fade keys on `loads`).
+//! (private #14's fade keys on `loads`).
 
 use chimera_core::project::{
     PartFrom, PartId, PartSource, Project, ReplaceError, ReplaceGuard, SlotId,

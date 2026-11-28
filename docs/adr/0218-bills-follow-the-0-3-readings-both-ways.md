@@ -4,7 +4,7 @@
 - **Deciders:** firmware (bench and bills); owner for the open items
 
 ## Context
-0.3.0's efficiency pass (#793) made voices cheaper, bit for bit, but no bill moved, so admission gave no voice back. The unit read every bench row again on 2026-10-26 (rev V, 480 MHz, main 4eae5d81, DSP-identical to 40f056e8): (private notes).
+0.3.0's efficiency pass (private #793) made voices cheaper, bit for bit, but no bill moved, so admission gave no voice back. The unit read every bench row again on 2026-10-26 (rev V, 480 MHz, main 4eae5d81, DSP-identical to 40f056e8): (private notes).
 
 - **ADR 0211's rule** set each term to its reading, rounded up to 10, pinned by a test. It only raised terms the unit read higher (delay GRAIN, the one lowered, aside).
 - **The rows carried the project's routes.** `Rig::time` built Part 1 from the loaded project, so every row that sets only a Sound billed that Part's routes too. At the 0.3 run they were ENV 1 into the VCA, ENV 1 into CUTOFF (the filter's moving path) and one more destination: +134 on CLEAN, +124 on VA's 2040, read 69 or more (1 OP 558 less 1 DEST 489). The rows built with `matrix` don't have them.
@@ -34,7 +34,7 @@
    - **Filters, FB, taps, the mod pool, FUZZ, FOLD, LPG**: within 10 of their bills, or not separable from the routes in this run.
    - **TAPE ONESHOT, WAVE, SCRUB, STRETCH, GRAIN, LOOP's floor**: either they read at their bills, or the run had no source for them (`FULL`).
    - **The reverb TYPEs' extras**: HALL and BLOOM read about 100 under, but their rows may take the idle skips (ADR 0214), so they aren't the worst case.
-5. **The bus is still billed whole.** Billing only the effects that are awake would mean an admission that knows which effects the new voice wakes, in bank 1's `reserved`. That is not a small change. It stays #793's.
+5. **The bus is still billed whole.** Billing only the effects that are awake would mean an admission that knows which effects the new voice wakes, in bank 1's `reserved`. That is not a small change. It stays private #793's.
 
 ## Alternatives considered
 - **Lower ALGO's base alone (to 350).** Light patches gain about 20, but A16+17 with the routes off would read 42 over its bill.
@@ -52,4 +52,4 @@
 
 ## Sources
 - (private notes) (`bench-algo.txt`, `bench-trs.txt`, `summary.md`), (private notes), (private notes).
-- ADR 0026, 0063, 0165, 0211, 0214; #793.
+- ADR 0026, 0063, 0165, 0211, 0214; private #793.

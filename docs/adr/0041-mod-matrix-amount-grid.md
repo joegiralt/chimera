@@ -1,7 +1,7 @@
 # 0041. The mod matrix is an amount grid of outlined cells (supersedes in part 0016)
 
 - **Status:** Accepted (2026-09-28)
-- **Deciders:** owner (mockup review, 2026-09-28), firmware (#161)
+- **Deciders:** owner (mockup review, 2026-09-28), firmware (private #161)
 
 ## Context
 ADR 0016 rules out outline boxes. The MTX page drew a dot per route under a
@@ -43,4 +43,4 @@ param whose label is wider than 33 px needs a `short`; a test enforces it.
 The readout carries the full name.
 
 ## Sources
-Issue #161; `chimera-core/src/ui/mod_grid.rs`; env-ui mockup screen e6.
+Private issue #161; `chimera-core/src/ui/mod_grid.rs`; env-ui mockup screen e6.

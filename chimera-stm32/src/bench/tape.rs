@@ -143,7 +143,7 @@ pub(super) static TAPE_ROWS: [TapeRow; 20] = [
         },
         |_, _| Hit::AgainOff,
     ),
-    // The 0.2 stress test's rows (#771, #777). TRANSWAVE steady, no level
+    // The 0.2 stress test's rows (private #771, private #777). TRANSWAVE steady, no level
     // change: `COST_WAVE`.
     (
         "WAVE",
@@ -345,7 +345,7 @@ pub(super) fn tape_block(
 /// stream rings' and the arena's, not the pool's twelve (ADR 0341).
 pub(super) const BENCH_SOURCES: usize = STREAM_VOICES;
 
-/// The STRIKE screen's rows (#777): label, set-up, voices, all on one
+/// The STRIKE screen's rows (private #777): label, set-up, voices, all on one
 /// source. Labels short, as their bytes land in bank 1: L LOOP, GP GRAIN
 /// with PERIOD, GN GRAIN with none, CN CLASSIC POLY with none; voices, and
 /// /1 on one source, /8 on eight.

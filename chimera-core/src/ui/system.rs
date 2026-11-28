@@ -53,7 +53,7 @@ impl UiState {
     }
 
     /// The last MIX+PLUS outcome, shown in the focus band until the next
-    /// encoder, button or page change (issue #21).
+    /// encoder, button or page change (private issue #21).
     pub fn prime_status(&self) -> Option<PrimeStatus> {
         self.prime_status
     }
@@ -207,7 +207,7 @@ impl UiState {
 
     /// Bank 2 closed at boot, after the project's note: the reverb, TAPE
     /// and the rest of bank 2 play nothing, so the boot says so in
-    /// ABOUT's words (`NEEDS UPDATE`, `SLOT IN USE`, #544), unless a
+    /// ABOUT's words (`NEEDS UPDATE`, `SLOT IN USE`, private #544), unless a
     /// boot toast is up already (a load's error, SWEEP STOPPED): it keeps
     /// its place, and ABOUT still says it.
     pub fn note_bank2(&mut self) {
@@ -230,7 +230,7 @@ impl UiState {
 
     /// SYSTEM's boot note, after `boot_project`: a SYSTEM file this
     /// firmware can't read kept the defaults, so NEW's toast gives way to
-    /// why (#197). No card, no file or a card fault: the project's note,
+    /// why (private #197). No card, no file or a card fault: the project's note,
     /// which mounted the card itself, stands.
     pub fn show_system_note(&mut self, note: Option<BootNote>) {
         match note {

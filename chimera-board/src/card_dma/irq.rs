@@ -108,7 +108,7 @@ impl IrqState {
 
     /// With the bus held: a retry first, then the earliest want it can
     /// read (`serve_step`), claimed; else the bench's read. Bank 2's by its
-    /// own section: no outlined helper of its may land in bank 1 (#884).
+    /// own section: no outlined helper of its may land in bank 1 (private #884).
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.text.card_work"))]
     fn work(&mut self) -> Work {
         match self.retry.take() {
@@ -337,7 +337,7 @@ impl IrqState {
             }
             // A record's tag or length is wrong: the same bytes would come
             // back, so unretried; the card's fault the first time, the
-            // file's after (#609).
+            // file's after (private #609).
             Some(Err(_)) => row.frame_error(&mut self.rot),
             // The staging or the slot too short: ours, not the file's, so
             // the fault, never a verdict on the chunk.
@@ -466,7 +466,7 @@ impl IrqState {
     fn next(&mut self, h: Held) {
         // The UI waited `UI_TURN_MS`: the bus is its now. The pended entry
         // finds the turn and stores its want, so the UI's give wakes the
-        // wants again (#569).
+        // wants again (private #569).
         if BUS.turn_asked() {
             give(h, &self.line);
             pend();

@@ -673,7 +673,7 @@ fn a_card_fault_ends_the_source_reads() {
     assert!(out.swap.is_some(), "{:?}", out.note);
     assert_eq!(s.tape_reads, 1, "one fault, no more reads");
     assert_eq!(q.pool().source_used(), Cost::default());
-    // Reported as the card's fault, not as missing (#372).
+    // Reported as the card's fault, not as missing (private #372).
     for r in refs {
         let id = q.pool().find_source(r).unwrap();
         assert_eq!(q.pool().absence(id), Some(Absence::ReadFailed));
@@ -682,7 +682,7 @@ fn a_card_fault_ends_the_source_reads() {
     }
 }
 
-/// An absent source says why (#279, #372): no file on the card is
+/// An absent source says why (private #279, private #372): no file on the card is
 /// SOURCE NOT ON CARD; a damaged one, SOURCE MISSING.
 #[test]
 fn absent_sources_say_why() {

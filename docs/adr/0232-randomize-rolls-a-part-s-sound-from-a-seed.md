@@ -1,10 +1,10 @@
 # 0232. RANDOMIZE rolls a Part's Sound from a seed, inside musical ranges
 
 - **Status:** Proposed
-- **Deciders:** firmware (owner's direction in #809: "musical by construction", stock parity, done better)
+- **Deciders:** firmware (owner's direction in private #809: "musical by construction", stock parity, done better)
 
 ## Context
-- Stock PreenFM3 has a patch randomizer that sounds musical. Its facts, read from Ixox/preenfm3 `SynthState.cpp` (GPL; facts only, no code copied), are in #809:
+- Stock PreenFM3 has a patch randomizer that sounds musical. Its facts, read from Ixox/preenfm3 `SynthState.cpp` (GPL; facts only, no code copied), are in private #809:
   - four amounts, each OFF/1/2/3: OPER, ENV TIME, IM (mod index), MODL (matrix);
   - ratios from small harmonic sets that widen per level, fine tune mostly 0;
   - carriers loud (0.6–1), envelopes by family (1 percussive, 2 slow pad, 3 anything);
@@ -50,7 +50,7 @@
 ## Alternatives considered
 - **A hold or MIX combo on the engine page.** That would be one more hidden gesture, with nowhere to show the amounts or the seed. Stock's randomizer is a page with its amounts; so is this one.
 - **A GO row instead of rolling on every turn.** That is an extra step for every re-roll. Turning SEED is the re-roll, and RELOAD is the undo.
-- **Uniform random over each param's spec.** It mostly gives silence, noise or clipping, which is what #809 rules out.
+- **Uniform random over each param's spec.** It mostly gives silence, noise or clipping, which is what private #809 rules out.
 - **A seed of 0–999.** `ValFmt::Int` is a byte. 256 seeds × 81 amount settings × each engine is plenty to browse.
 - **A base Sound kept at the first roll, so OFF restores it.** It costs a whole Sound of RAM. RELOAD FROM PROJ already restores the saved Sound.
 
@@ -60,5 +60,5 @@
 - A new engine needs its own rules in `kern::roll`. Until it has them, its OSC does nothing and the shared ENV/TONE/MOD rules apply.
 
 ## Sources
-- #809 (owner's direction and stock's facts); Ixox/preenfm3 `SynthState.cpp` (GPL-3.0, read for facts only).
+- private #809 (owner's direction and stock's facts); Ixox/preenfm3 `SynthState.cpp` (GPL-3.0, read for facts only).
 - ADR 0086 (gesture hints), 0115 (knob deltas), 0175 (the UI's door), 0198 (bank 1 frozen).

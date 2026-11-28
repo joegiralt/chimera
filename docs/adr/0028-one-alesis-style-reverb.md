@@ -9,7 +9,7 @@ little. Three reverbs (Plate, FDN, MidiVerb), chosen by TYPE, sat within
 234 cycles of each other; MidiVerb alone read 361 cycles on the per-effect
 bench, so most of the cost was never the reverb. The sound wanted is the
 early Warp records' reverb: grainy, dark, wide, metallic in a musical way,
-after the Alesis Quadraverb. GitHub issue #16 asked for a shared-arena,
+after the Alesis Quadraverb. GitHub private issue #16 asked for a shared-arena,
 low-rate, 16-bit Quadraverb-style reverb; this decision supersedes it with
 the ring built here.
 
@@ -65,7 +65,7 @@ the ring built here.
   the TIME target at GRIT 1): part of the grain, not a defect. Nothing
   may gate work on `Ring::is_silent`, which the rounded DAMP state can
   keep false indefinitely.
-- Issue #16 is superseded by this ring rather than built separately.
+- Private issue #16 is superseded by this ring rather than built separately.
 
 ## Sources
 - `docs/superpowers/specs/2026-09-27-fx-diet-design.md`, `docs/superpowers/plans/2026-09-27-fx-diet.md`.

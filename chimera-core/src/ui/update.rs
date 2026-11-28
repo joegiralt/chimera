@@ -107,7 +107,7 @@ impl UiState {
                 {
                     *value = spec.offset_normalized(*value, offset);
                 }
-                // An ENV A stage moves by the TIME or LEVEL it primes (#149).
+                // An ENV A stage moves by the TIME or LEVEL it primes (private #149).
                 let mut stage = None;
                 crate::bank2::ui_door(|u| {
                     u.notes(notes::Ask::Stage {
@@ -129,7 +129,7 @@ impl UiState {
             a.set_target(v);
             a.update();
         }
-        // A glyph's params off the page ease too (#284).
+        // A glyph's params off the page ease too (private #284).
         crate::bank2::ui_door(|u| {
             u.notes(notes::Ask::Ease {
                 lanes: &mut self.renderer.lanes,

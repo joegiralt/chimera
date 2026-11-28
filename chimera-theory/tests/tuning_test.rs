@@ -179,7 +179,7 @@ proptest! {
     }
 }
 
-/// KEYBOARD (stock's mapping, #907): a 7-step scale starts each octave on
+/// KEYBOARD (stock's mapping, private #907): a 7-step scale starts each octave on
 /// a C, its degrees on the first 7 keys, the other 5 silent.
 #[test]
 fn keyboard_starts_each_period_on_a_c_and_silences_the_spare_keys() {

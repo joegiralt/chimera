@@ -68,7 +68,7 @@ mod on {
         }
 
         /// The runner, for the load gate's step: a `bank2 erase` shuts it
-        /// (#784).
+        /// (private #784).
         #[inline]
         pub fn runner(&mut self) -> Option<&mut OrbitRunner> {
             Some(&mut self.runner)

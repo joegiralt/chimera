@@ -5,8 +5,8 @@
 
 ## Context
 On origin/0.4 (1ff9f2a2) the ORBIT build's AXI sat 44 B over ADR 0087's
-32 KiB margin (`__sheap` 0x24077FD4). The per-Part EQ (#342) needs 72 B,
-and SMART EQ (#396) and tester features more. ITCM (ADR 0266) held 17,432 B
+32 KiB margin (`__sheap` 0x24077FD4). The per-Part EQ (private #342) needs 72 B,
+and SMART EQ (private #396) and tester features more. ITCM (ADR 0266) held 17,432 B
 of its 63 KiB (`ED`, `KITS`, `KIT_VIEW`), with 47,080 B free and no margin.
 
 The AXI residents by size: the arena (160 KiB, stays), the framebuffer

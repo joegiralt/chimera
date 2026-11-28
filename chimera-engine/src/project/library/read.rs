@@ -73,7 +73,7 @@ pub enum Staged {
     Read(SourceNeed),
     Missing(SourceRef),
     /// Too big whole: absent until the SOURCE cell streams it as its heads
-    /// (#600).
+    /// (private #600).
     Streams(SourceRef),
 }
 
@@ -167,7 +167,7 @@ fn recheck<S: Store>(
         Err(LibNote::Gone)
     } else if now.seen != file.seen || now.engine != file.engine {
         // The engine too: the kit's question weighed the listed one
-        // (ADR 0305, #1060).
+        // (ADR 0305, private #1060).
         Err(LibNote::Changed)
     } else {
         Ok(note)
@@ -415,9 +415,9 @@ impl Project {
     /// free source slot. A source not on the card is stored absent: no
     /// cost, no slot.
     /// Closed, a Sound with a kept map record never dedupes: a slot
-    /// equal to it but for the map would lose it (#862).
+    /// equal to it but for the map would lose it (private #862).
     /// A library TAPE Sound whose source `need` is too big for the room
-    /// whole, though the load fits without it (#600): it lands with the
+    /// whole, though the load fits without it (private #600): it lands with the
     /// source absent (`Staged::Streams`) and the SOURCE cell streams it.
     /// Only bank 2's `notes::lib_stream` asks: inlined there.
     #[inline(always)]
@@ -520,7 +520,7 @@ impl Project {
                 on_card: false,
             },
             // On the card, absent until it streams: SOURCE MISSING, BUSY
-            // over it while it loads (#600).
+            // over it while it loads (private #600).
             Staged::Streams(r) => SourceNeed {
                 r,
                 held: 0,

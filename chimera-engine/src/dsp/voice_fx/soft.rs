@@ -91,7 +91,7 @@ mod tests {
     }
 
     /// DRV's cases through SOFT, FNV-1a over every block. Recorded against
-    /// `Drive` bit for bit before drive.rs went (#614); re-recorded in
+    /// `Drive` bit for bit before drive.rs went (private #614); re-recorded in
     /// Task 14 for `MAKE_UP` 0.483, the one intended change (no legacy
     /// compat): the wet is level-matched to the dry.
     const DRV_STEADY: u64 = 0x843a_9c6d_393e_b05a;

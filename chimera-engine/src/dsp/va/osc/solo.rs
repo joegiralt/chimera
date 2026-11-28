@@ -70,7 +70,7 @@ struct Magic(u32);
 const MAGIC: Magic = Magic(0xB2A5_0283);
 
 /// The solos' table, at its own slot after the door (`VA_SOLO_DOOR_ADDR`,
-/// `bank2.x`), and AM's corrected render beside it (#660: the main door's
+/// `bank2.x`), and AM's corrected render beside it (private #660: the main door's
 /// table has no room left). Its entries are private, called only through
 /// `through` and `through_am`.
 #[repr(C)]

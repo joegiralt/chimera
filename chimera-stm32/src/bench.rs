@@ -375,7 +375,7 @@ impl Counts {
     }
 
     /// `per_voice` of the costliest blocks, rounded up: a voice's worst
-    /// marginal cost (#883).
+    /// marginal cost (private #883).
     fn worst_voice(&self) -> u32 {
         let k = self.spans.clamp(2, MAX_VOICES);
         u32::from(self.worst[k].saturating_sub(self.worst[1])).div_ceil(k as u32 - 1)

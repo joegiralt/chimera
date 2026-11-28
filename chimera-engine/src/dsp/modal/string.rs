@@ -235,7 +235,7 @@ impl KsString {
     /// and an `excite` would leave, with no second clear. Only what the
     /// first pluck left past the new loop (its fill's tail, a `fit`'s copy
     /// of it, up to the old `dirty`) and the new ring's growth is zeroed,
-    /// so the writes stay within the note-on's (#233).
+    /// so the writes stay within the note-on's (private #233).
     #[inline(always)]
     pub(super) fn refill(&mut self, (period, other, w): (f32, f32, f32), amplitude: f32) {
         // the precondition: `excite` leaves the write at its loop's last
@@ -323,7 +323,7 @@ impl KsString {
     }
 
     /// Zeros up to `max` bytes of an idle line's top, the next note's
-    /// `clear` done ahead of it a block at a time (#306, ADR 0311): what
+    /// `clear` done ahead of it a block at a time (private #306, ADR 0311): what
     /// it wrote. The line comes to rest as `clear` leaves one (the
     /// shortest ring from the start), so it is silent above `dirty`
     /// whatever plays it next, and its note's `clear` writes the rest.
@@ -350,14 +350,14 @@ impl KsString {
 
     /// Bowed's ring: the sample `delay` pushes back, or the note's first
     /// until `written` reaches it, so a low note sounds from its first
-    /// samples (#206).
+    /// samples (private #206).
     fn ring_tap(&self, written: u32) -> f32 {
         self.behind(self.delay.min(written.max(1) as usize) - 1)
     }
 
     /// Bowed's bow point: `back` samples behind the write, in `ring_tap`'s
     /// measure, linearly interpolated, clamped to `[1, delay]` and held
-    /// within what `written` has reached (#206). At `delay`, `ring_tap`
+    /// within what `written` has reached (private #206). At `delay`, `ring_tap`
     /// bit for bit.
     fn ring_tap_at(&self, written: u32, back: f32) -> f32 {
         let reach = self.delay.min(written.max(1) as usize) as f32;
@@ -645,12 +645,12 @@ pub(super) struct StringVoice {
     /// Its length, samples: a glide's target line; 0, the line in use.
     adding_len: usize,
     /// The noise state the fresh pluck drew from: `repluck` draws the
-    /// same noise again, so the RNG moves once a note (#233).
+    /// same noise again, so the RNG moves once a note (private #233).
     seed: u32,
 }
 
 /// A pluck's level waiting for `shape`, in one float, so the voice keeps
-/// its size (#233): a fresh pluck's as `−level`, a re-strike's as
+/// its size (private #233): a fresh pluck's as `−level`, a re-strike's as
 /// `+level`, none as `+0`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Pending(f32);
@@ -761,7 +761,7 @@ impl StringVoice {
     }
 
     /// The fresh pluck again at `freq`, before `shape`: a note's first
-    /// block found its pitch routed off the note-on's (#233).
+    /// block found its pitch routed off the note-on's (private #233).
     #[inline(always)]
     pub(super) fn repluck(&mut self, freq: f32, sample_rate: u32) {
         if let Some(level) = self.adding.fresh_level() {

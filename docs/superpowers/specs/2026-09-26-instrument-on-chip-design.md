@@ -266,4 +266,4 @@ Desktop parity (midir, the desktop `TripleBuffer`) lands alongside steps 4 and 5
 - **Rev Y silicon** means 400 MHz and fewer heavy voices. The runtime budget handles it; the allocator refuses over-budget notes. Step 1 reveals which revision this board is.
 - **CPU:** 6 voices plus FX has never been measured. Step 6 shows it. If it doesn't fit, the measured `Cost`s make the allocator refuse the excess, and any change to `MAX_VOICES` is decided with those numbers.
 - **DWT without a debugger:** CYCCNT may need the LAR unlock on the Cortex-M7 (unverified). The probe detects a stuck counter and shows "--".
-- **AXI RAM:** a third `AudioShared` plus the scope leaves roughly 10.7 KB of headroom. The const assertion fails the build if that's exceeded, and #16 (the reverb arena) is the release valve.
+- **AXI RAM:** a third `AudioShared` plus the scope leaves roughly 10.7 KB of headroom. The const assertion fails the build if that's exceeded, and private #16 (the reverb arena) is the release valve.

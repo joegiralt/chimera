@@ -637,7 +637,7 @@ mod tests {
     }
 
     /// The stall test's clock: a millisecond a read, however loaded the
-    /// machine (#1120).
+    /// machine (private #1120).
     static TICKS: AtomicU32 = AtomicU32::new(0);
 
     fn tick_ms() -> Ms {

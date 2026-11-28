@@ -1,7 +1,7 @@
 # 0070. WAVE takes a scope traced from its own table (amends 0067)
 
 - **Status:** Proposed
-- **Deciders:** project owner (issue #310); firmware
+- **Deciders:** project owner (private issue #310); firmware
 
 ## Context
 ADR 0067 gave the operator WAVE choice NONE: the name alone. W1–W8, TRI,

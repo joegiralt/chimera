@@ -9,7 +9,7 @@
 //! inside the loop when it must (`heads`). MOTION walks the loop through the
 //! window (Morphagene manual, Organize).
 //!
-//! END before START (#369) plays LOOP mirrored, as the Digitakt II's
+//! END before START (private #369) plays LOOP mirrored, as the Digitakt II's
 //! REVERSE LOOP (manual § Playback modes): the head starts at START and
 //! runs back toward END; a flip lands at the next wrap. ONESHOT plays the
 //! window (or a slice) once; TRON (Mellotron M400) plays toward END while
@@ -139,7 +139,7 @@ pub const COST_WAVE: Cost = Cost(455);
 pub const COST_WAVE_LEVEL: Cost = Cost(370);
 /// STRETCH CLASSIC either way, a short source's lifted wraps, 442.5. The
 /// unit reads MONO 613, POLY 607 and with no PERIOD (`power_of` at every
-/// splice, #771) 612 (2026-10-22, TAPE COLD bench, rev V at 480 MHz, less the chain's 36, TAPE's 10 and AGE's 30): 540.
+/// splice, private #771) 612 (2026-10-22, TAPE COLD bench, rev V at 480 MHz, less the chain's 36, TAPE's 10 and AGE's 30): 540.
 pub const COST_STRETCH: Cost = Cost(540);
 /// STRETCH GRAIN (ADR 0204): four grains of the core's run loop, 84
 /// instructions a sample each (`tools/loop_count.py`, 135 cycles), and the
@@ -152,11 +152,11 @@ pub const COST_TAPE_RUNS: Cost = Cost(10);
 /// 25.5.
 pub const COST_AGE: Cost = Cost(30);
 /// A streamed source on ONE's, LOOP's and TRON's bill: span switching,
-/// slot checks, the ports and the block's re-bill (`refresh_bills`, #596).
+/// slot checks, the ports and the block's re-bill (`refresh_bills`, private #596).
 /// Measured on the unit (TAPE STREAM bench, 2026-10-18, ADR 0013): LOOP
 /// and HIT both +100 a voice over the same eight on RAM sources; the gain's
 /// `vdiv.f32` a sample (14 cycles, not pipelined, the ELF's `render_reads`)
-/// is gone since, and at rest so is its loop (#698): 100 − 14, rounded up.
+/// is gone since, and at rest so is its loop (private #698): 100 − 14, rounded up.
 /// The unit's bench re-measures it once the card's stress run frees it.
 pub const COST_STREAM: Cost = Cost(90);
 /// TRANSWAVE's pitch can cross a level (`COST_WAVE_LEVEL`) in a note past
@@ -242,7 +242,7 @@ pub const fn streamed_cost(m: Way) -> Cost {
 }
 
 /// The fastest read ratio a streamed note on `p` reaches (slice 1 § 5.5,
-/// #585): `cents` over its key (PITCH, TUNING, the routes' live reach and
+/// private #585): `cents` over its key (PITCH, TUNING, the routes' live reach and
 /// wow when TAPE runs) and the bend; SLICE NOTE plays at ROOT. MOTION and DRIFT move
 /// WALK's loop, never its speed, so they add nothing. A glide's reach is
 /// the caller's: it passes the note the glide can start from.
@@ -300,7 +300,7 @@ impl TapeDeck {
     /// A note's first `NOTE_ON_RAMP` samples ramp from `last` by a
     /// smoothstep, so a START inside a waveform never steps and the ramp has
     /// no corner where it lands: a fast attack is near full scale there (a
-    /// linear ramp bent TX BASS 7× its own, #385). Once a note, out of line;
+    /// linear ramp bent TX BASS 7× its own, private #385). Once a note, out of line;
     /// `TapeDeck`'s, so bank 2's.
     #[cold]
     #[inline(never)]
@@ -462,7 +462,7 @@ enum Note {
     Idle,
     /// A note-on whose source a closed gate moves: silent, it starts
     /// (`note_on`) on the first block its row reads (spec § 4), catching
-    /// up the blocks it waited on (#595).
+    /// up the blocks it waited on (private #595).
     Gated {
         waited: u32,
     },

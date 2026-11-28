@@ -229,7 +229,7 @@ pub fn chip_window(sel: usize, n: usize) -> core::ops::Range<usize> {
 const NOTE_PAD: i32 = 1;
 
 /// The font of chips `cw` wide, by their width alone, so no turn of NOTE
-/// changes it (#961): the largest every name from C0 up fits.
+/// changes it (private #961): the largest every name from C0 up fits.
 pub fn chip_font(cw: i32) -> Option<&'static FontRenderer> {
     [&theme::FONT_VALUE, &theme::FONT_LABEL_BOLD]
         .into_iter()

@@ -101,7 +101,7 @@ These five failure modes are the ones the spec implies but no spec test exercise
 
 ## Pre-flight: where the spec is silent, and what this plan decides
 
-1. **The atlas dependency, and the merge order.** The screen atlas (`chimera-core/tests/screen_atlas_test.rs`, `docs/screens/`) is on `origin/projects-core` at `7a26559`, PR #261, and not yet on `nav-core`. Task 1 merges it first: `origin/main` if #261 has merged, else `origin/projects-core`. Later tasks keep it green, and Task 14 extends it.
+1. **The atlas dependency, and the merge order.** The screen atlas (`chimera-core/tests/screen_atlas_test.rs`, `docs/screens/`) is on `origin/projects-core` at `7a26559`, private PR #261, and not yet on `nav-core`. Task 1 merges it first: `origin/main` if private #261 has merged, else `origin/projects-core`. Later tasks keep it green, and Task 14 extends it.
    - **The `glyphs` branch** lands on `main` after Task 1 and before Task 8. Task 8 starts with `git fetch origin && git merge origin/main`.
    - **Block ids:** 68 and 69 are reserved for the CHANNELS and OUTPUTS leaf defs (Task 5). `glyphs` takes 70 and up, raising `focus::MAX_PAGES` (72 today) if it needs to.
    - **Demo pages are keyed by def id:** `PageId::Demo(u16)` replaces `DemoWaves` … `DemoMatrix`, so Task 8's `from_nav` rewrite has no per-demo arm. If `glyphs` already made that change, Task 8 keeps it.
@@ -261,7 +261,7 @@ Never staged by this plan. Each block replaces the text named.
 ## Task order
 
 1. Merge the screen atlas; file the follow-up issues.
-2. `project_status` cached on a revision counter (#257).
+2. `project_status` cached on a revision counter (private #257).
 3. Latched press edges and timestamps in the HAL and both shells.
 4. `ui::hold`: tap and hold; the test harness taps and holds.
 5. The SETTINGS tree as one static table; ADR 0066.
@@ -269,10 +269,10 @@ Never staged by this plan. Each block replaces the text named.
 7. SETTINGS screens: breadcrumb, list, footer, leaf regions, marks and the `PartMix` mirrors.
 8. `UiState` on `Location`: the System chain and the browser mode go. (`glyphs` has landed on `main` by now; Task 8 merges it first.)
 9. Prompt and NAMING.
-10. Typed overwrite and delete confirmations, and NEW streamed (#257).
+10. Typed overwrite and delete confirmations, and NEW streamed (private #257).
 11. The PROJECT branch: LOAD, SAVE AS, quick save, CARD CHANGED, `card_work` in both shells.
 12. MANAGE PROJECTS.
-13. The PART branch and the Sound rung; the browser's bypasses go (#257, #258).
+13. The PART branch and the Sound rung; the browser's bypasses go (private #257, private #258).
 14. The atlas walks SETTINGS; goldens; `docs/screens`.
 15. Desktop QA, then the single ship flash (STOP for the owner).
 
@@ -292,10 +292,10 @@ Each task depends on the one before it, except: 2, 3 and 5 depend only on 1; 4 o
 - [ ] **Step 2: Run** `just check` → PASS, and `cargo test -p chimera-core --test screen_atlas_test` → PASS.
 - [ ] **Step 3: File the issues.** For each row of § Issue map without a link, first search with `gh issue list -R joegiralt/chimera --search "<keywords>" --state all`. Reuse a match by commenting on it; otherwise run `gh issue create -R joegiralt/chimera`.
   - Each body cites the spec (`docs/superpowers/specs/2026-10-01-settings-menu-design.md` § The tree or § Out of scope) and this plan.
-  - The ORBIT issue links #216.
-  - USB CONFIG links #203 and #204.
+  - The ORBIT issue links private #216.
+  - USB CONFIG links private #203 and private #204.
   - The kept rung-2 and rung-3 items cite `docs/superpowers/specs/2026-09-28-projects-storage-design.md` § Navigation, which the spec keeps, and say this plan doesn't build them.
-  - Comment on #259: "SETTINGS › AUDIO ROUTING › SENDS shows PRE/POST FADER as LATER until this is decided."
+  - Comment on private #259: "SETTINGS › AUDIO ROUTING › SENDS shows PRE/POST FADER as LATER until this is decided."
 - [ ] **Step 4: Record** each URL in § Issue map.
 - [ ] **Step 5: Commit**
 
@@ -309,7 +309,7 @@ git commit -m "Issues filed for the SETTINGS rows that come later"
 
 ---
 
-### Task 2: `project_status` cached on a revision counter (#257)
+### Task 2: `project_status` cached on a revision counter (private #257)
 
 **Files:**
 - Modify:
@@ -664,7 +664,7 @@ SYSTEM › OS UPGRADE [OS] Leaf(UPDATES) · STORAGE Later · FORMAT CARD [FORMAT
     - a System chain of pages;
     - MENU hold opening SETTINGS.
   - **Consequences:** amends 0044, supersedes 0057 (through 0044), and supersedes the storage spec's rungs 0 and 1. Records the owner's rulings of 2026-10-01: the shared FX pages come after P6 SENDS in the mixer walk (reversed 2026-10-02: after the Part's own SENDS); RENAME of a project that isn't loaded is dimmed `LOAD TO RENAME` (with its issue) until `Store` gains a streaming copy, which will need a new ADR superseding the relevant part of ADR 0045 (Accepted, so never amended).
-  - **Sources:** the spec, this plan, #257, #258.
+  - **Sources:** the spec, this plan, private #257, private #258.
   - Add its row to `docs/adr/README.md`.
 - [ ] **Step 5: Run** → PASS; `just check` → PASS.
 - [ ] **Step 6: Commit**
@@ -1000,7 +1000,7 @@ git commit -m "A prompt panel and the naming screen; B buttons cancel either and
 
 ---
 
-### Task 10: Typed overwrite and delete confirmations, and NEW streamed (#257)
+### Task 10: Typed overwrite and delete confirmations, and NEW streamed (private #257)
 
 **Files:**
 - Modify: `chimera-core/src/project/{guard,store,codec,note,mod}.rs`, `chimera-core/src/project/test_support.rs`, `chimera-core/src/ui/mod.rs`, `chimera-core/tests/{project_store_test,project_boot_test,project_model_test,replace_guard_test,project_marks_test,project_status_cache_test}.rs`, `chimera-desktop/src/store.rs`, `chimera-desktop/src/audio.rs` (its relaunch test calls `ui.save_project(.., file)` with a `ProjectFile`; it passes `SaveTo::Fresh(file)` now)
@@ -1203,7 +1203,7 @@ git commit -m "MANAGE PROJECTS loads from, saves to, renames, clears and deletes
 
 ---
 
-### Task 13: The PART branch and the Sound rung; the browser's bypasses go (#257, #258)
+### Task 13: The PART branch and the Sound rung; the browser's bypasses go (private #257, private #258)
 
 **Files:**
 - Modify: `chimera-core/src/ui/settings/{mod,view}.rs`, `chimera-core/src/ui/{mod,browser}.rs`, `chimera-core/tests/browser_test.rs`, `chimera-core/tests/screen_golden_test.rs` (re-pin `sound_browser`: its hint line becomes `EDIT LOAD · SEQ PART · MIX- CLEAR`)
@@ -1219,7 +1219,7 @@ git commit -m "MANAGE PROJECTS loads from, saves to, renames, clears and deletes
   - A save-over whose `PartSet` isn't empty opens `Ask::UpdateStale`. UPDATE applies each listed Part's `Revert` from a fresh `part_actions`; LEAVE does nothing.
 - **CLEAR** checks `PartSource { part, from: PartFrom::Init(engine) }` → `Ask::ReplacePart` (Pre-flight 15) → `replace_part`.
 - **RENAME** opens NAMING with the Sound's name, then sets `edit_part(p).sound.name`.
-- **On the Sound rung** (Pre-flight 22), EDIT goes through the same `Ask::ReplacePart`. The browser's own `.anyway(` (`ui/mod.rs`, today's Load answering REPLACE itself) goes; in `src`, only the prompt's REPLACE answer calls it (#258). The tests below pin the behaviour, not the source text.
+- **On the Sound rung** (Pre-flight 22), EDIT goes through the same `Ask::ReplacePart`. The browser's own `.anyway(` (`ui/mod.rs`, today's Load answering REPLACE itself) goes; in `src`, only the prompt's REPLACE answer calls it (private #258). The tests below pin the behaviour, not the source text.
 
 - [ ] **Step 1: Write the failing tests** in `settings_part_test.rs`:
   - `part_strip_marks`: Clean, Edited from a slot, Edited from INIT, and Stale give their strings.
@@ -1227,7 +1227,7 @@ git commit -m "MANAGE PROJECTS loads from, saves to, renames, clears and deletes
   - `stale_part_offers_no_over_slot`: OVER SLOT is dimmed, and SEQ on it does nothing.
   - `clear_edited_part_asks_and_each_answer`: REPLACE gives INIT; CANCEL leaves it unchanged; SAVE PART FIRST saves to a new slot, then clears.
   - `rename_marks_the_part_edited`.
-  - `sound_rung_load_asks_when_edited` (#258).
+  - `sound_rung_load_asks_when_edited` (private #258).
   - `sound_rung_seq_opens_part_settings`.
   - `sound_rung_mix_minus_clears_an_unused_slot_after_confirm`, and a used slot gives the toast `SLOT IN USE: P1`.
   - `sound_rung_load_never_replaces_without_an_answer` (replaces a source grep): edit P1, open its Sound rung, EDIT on another entry. The prompt is open and P1's sound is bit-identical (`sound_crc`) after 30 more frames with no answer, after MENU (CANCEL), and after B2 (which drops the prompt); only REPLACE changes it. This fails today, since the browser's EDIT replaces at once.
@@ -1242,7 +1242,7 @@ git add chimera-core/src chimera-core/tests
 git commit -m "SETTINGS › PART saves, reloads, clears and renames from the Part's actions; the browser asks before it replaces"
 ```
 
-The PR that carries this branch says "Closes #257" and "Closes #258".
+The PR that carries this branch says "Closes private #257" and "Closes private #258".
 
 ---
 

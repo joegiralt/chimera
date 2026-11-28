@@ -419,7 +419,7 @@ fn the_editor_session_keeps_the_glass_equal_to_the_framebuffer() {
 /// DISPOFF (28h), COLMOD (3Ah) or MADCTL-adjacent garbage. However long the
 /// UI runs after, and through a page change that redraws every row, the
 /// glass must come back to the framebuffer: the health check reads the
-/// mode back and re-inits (stock's TFT AUTO REINIT, #967).
+/// mode back and re-inits (stock's TFT AUTO REINIT, private #967).
 #[test]
 fn one_bad_command_byte_and_the_panel_comes_back() {
     let mut stuck = Vec::new();

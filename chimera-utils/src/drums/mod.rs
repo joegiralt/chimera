@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! DRUM (0.4, #214): host prototypes of the design note's machines and of
+//! DRUM (0.4, private #214): host prototypes of the design note's machines and of
 //! the sample layer's COMBINE, rendered to pick the ship
 //! list by ear (ruling 6, 2026-11-10). Built from chimera-engine's parts
 //! (`parts`); never in a firmware build. Kept as model work.

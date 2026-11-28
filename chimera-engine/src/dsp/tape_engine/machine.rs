@@ -103,7 +103,7 @@ const SPEED: Cell = cell(P::MOTION, "SPEED", "SPD", 0.5);
 const LENGTH: Cell = cell(P::SIZE, "LENGTH", "LEN", 1.0);
 /// LOOP's and PING's LENGTH 0.8: a loop shorter than the window (about
 /// 1 s of a 4 s source), so POSITION and DRIFT move it from the first turn
-/// (#698). INIT's.
+/// (private #698). INIT's.
 pub const LOOP_LENGTH_DEFAULT: f32 = 0.8;
 const XFADE: Cell = cell(P::XFADE, "XFADE", "XFD", 0.1);
 /// SCRUB's LENGTH 66/128: a 70 ms loop on any source (`SCRUB_LEN_MAX_S`),
@@ -218,7 +218,7 @@ pub fn defaults(m: TapeMachine, d: Direction) -> impl Iterator<Item = (ParamId, 
 }
 
 /// WALK's LENGTH and FADE defaults in `d`: once through, the whole window
-/// held to its end (ONE's, ADR 0180); around a loop, LOOP's (#698).
+/// held to its end (ONE's, ADR 0180); around a loop, LOOP's (private #698).
 const fn walk(d: Direction) -> &'static [(ParamId, f32); 2] {
     if d.once() {
         &ONCE_DEFAULTS
@@ -250,7 +250,7 @@ const LOOP_DEFAULTS: [(ParamId, f32); 2] = [
 /// through, or DIRECTION crossing to once through, and STRETCH open at
 /// the envelope's floor (FAST, 0.2 ms; the 1 ms note-on ramp keeps it
 /// click-free) and hold at full, so the sample is its own envelope, as an
-/// MPC pad's (#698; a stretched strike plays at ONE's level, ADR 0204).
+/// MPC pad's (private #698; a stretched strike plays at ONE's level, ADR 0204).
 /// WALK around a loop and the others leave ENV 1 be.
 pub fn env_defaults(m: TapeMachine, d: Direction) -> &'static [(ParamId, f32)] {
     match m {

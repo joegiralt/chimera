@@ -8,7 +8,7 @@
 //! forum's Akai-style two-grain stretch (2024).
 
 // TAPE's DSP as bank 1 builds it: under `bank2` the engine is the door's
-// proxy (tape_proxy_test), and none of this links (#811).
+// proxy (tape_proxy_test), and none of this links (private #811).
 #![cfg(not(feature = "bank2"))]
 
 mod common;
@@ -609,7 +609,7 @@ fn grain_wraps_are_click_free() {
             // voice's DC blocker takes it.
             let mean = out.iter().sum::<f32>() / out.len() as f32;
             assert!(mean.abs() < 0.1, "{kind:?}, MOTION {motion}: mean {mean}");
-            // POLY's hold passes the peak by an eighth at most (#384);
+            // POLY's hold passes the peak by an eighth at most (private #384);
             // MONO's jump is ~0.
             let peak = out.iter().fold(0f32, |m, y| m.max(y.abs()));
             assert!(peak <= 1.125, "{kind:?}, MOTION {motion}: peak {peak}");
@@ -1111,7 +1111,7 @@ fn stretch_costs_within_its_bill() {
     assert!(events <= slack * 1.10, "events cost {events:.3} × the run");
 }
 
-/// POLY's wraps pass the source's peak by an eighth at most (#384; a lift
+/// POLY's wraps pass the source's peak by an eighth at most (private #384; a lift
 /// reached 2.4×): the wrap's carry crossfades from the output it held, so
 /// the new grain's swing never adds to it. A C4 sine at −0.5 dBFS, wrapped
 /// often (short windows) and at length, over D-TIME, MOTION and an octave

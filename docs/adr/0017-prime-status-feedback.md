@@ -1,13 +1,13 @@
 # 0017. MIX+PLUS reports its outcome in place, until the next input
 
 - **Status:** Accepted (2026-09-25)
-- **Deciders:** project owner (issue sweep, #21)
+- **Deciders:** project owner (issue sweep, private #21)
 
 ## Context
 Priming a modulation destination (MIX+PLUS) used to discard the registry's
 result, so a refused prime (a parameter that isn't modulatable per ADR 0010,
 or a full matrix) looked the same as a successful one. On hardware this read
-as "MIX+PLUS doesn't work" (#21). The matrix page's hint also suggested
+as "MIX+PLUS doesn't work" (private #21). The matrix page's hint also suggested
 priming there, where MIX+PLUS does nothing.
 
 ## Decision
@@ -28,12 +28,12 @@ priming there, where MIX+PLUS does nothing.
 - **A dedicated status line:** there is no free row on the 240×320 layout
   without shrinking the viz band.
 - **Marking modulatable parameters up front** (a dot by the label): useful,
-  but a separate visual-language decision; left open on #21.
+  but a separate visual-language decision; left open on private #21.
 
 ## Consequences
 Every refusal is visible, and the message costs one region redraw. MIX+PLUS on
 an unbound slot is still silent: there is nothing to prime.
 
 ## Sources
-#21; `chimera-core/src/ui/mod.rs` (`PrimeStatus`), `chimera-core/src/mod_path.rs`;
+private #21; `chimera-core/src/ui/mod.rs` (`PrimeStatus`), `chimera-core/src/mod_path.rs`;
 ADR 0010 (modulation targets), ADR 0016 (visual direction).

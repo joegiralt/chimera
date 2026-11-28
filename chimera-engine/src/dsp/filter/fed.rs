@@ -27,7 +27,7 @@ pub type CleanFed = fn(&mut Clean, u8, &mut Buf, &Buf, &Buf, Pair, Fed, Pair);
 pub type DirtyFed = fn(&mut Dirty, u8, &mut Buf, &Buf, &Buf, Pair, Fed, Pair) -> f32;
 pub type LadderFed = fn(&mut Ladder, &mut Buf, &Buf, &Buf, super::ladder::FedMix, Fed, Pair);
 pub type K2040Fed = fn(&mut K2040, &mut Buf, &Buf, &Buf, Pair, Fed, Pair) -> Pair;
-/// CLEAN LP4's block through its open top (#695, `clean::OpenTop`), whole:
+/// CLEAN LP4's block through its open top (private #695, `clean::OpenTop`), whole:
 /// its `g` lifted, a moving block's per sample after its taps and FB, the
 /// dry mixed; the taps' shape is built behind the door. `r` is the block's
 /// raw ramps, as the closed door plays them.

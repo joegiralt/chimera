@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! STRETCH's one door onto the grain core (`dsp::grain::core`, #749): the
+//! STRETCH's one door onto the grain core (`dsp::grain::core`, private #749): the
 //! source as a `GrainSource`, and the cloud, the core's `Engine` with what
 //! STRETCH reads of it that the core keeps to itself. Nothing else in
 //! STRETCH names a core type, so a re-copied core changes this file alone.
@@ -393,7 +393,7 @@ mod tests {
     use crate::dsp::tape_engine::read::{DESC_LEN, Descriptor, Shape};
 
     /// A window under four `EDGE`s ramps over its last quarter, not its
-    /// whole length (review of #761, m6); a long one over `EDGE`, as it was.
+    /// whole length (review of private #761, m6); a long one over `EDGE`, as it was.
     #[test]
     fn a_short_window_ramps_its_last_quarter() {
         let d = Descriptor::whole(Shape::Plain, 1, 48_000).unwrap();

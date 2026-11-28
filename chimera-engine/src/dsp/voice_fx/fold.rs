@@ -136,7 +136,7 @@ mod tests {
     }
 
     /// The fold's cases through FOLD, FNV-1a over every block. Recorded
-    /// against `Wavefolder` bit for bit before wavefolder.rs went (#614);
+    /// against `Wavefolder` bit for bit before wavefolder.rs went (private #614);
     /// re-recorded in Task 14 for `MAKE_UP` 0.684, the one intended change
     /// (no legacy compat): the wet is level-matched to the dry.
     const FOLD_STEADY: u64 = 0x6f65_c4f4_5c4e_a72b;

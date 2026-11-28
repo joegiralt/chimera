@@ -114,7 +114,7 @@ fn unprimed_sums_the_stored_routes() {
 }
 
 /// A publish the audio reads but renders no block of (a desktop take
-/// shorter than a block, #529) loses no move: the next publish's delta
+/// shorter than a block, private #529) loses no move: the next publish's delta
 /// still holds it, since the moves are counted from the audio's last
 /// `seen`, not per publish.
 #[test]

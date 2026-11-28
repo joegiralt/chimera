@@ -6,7 +6,7 @@ use crate::block::{
 };
 
 /// What a note that steals a sounding voice of its own Part and model
-/// does to it (#254, ADR 0065).
+/// does to it (private #254, ADR 0065).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Steal {
     /// Cut: the note strikes at its own pitch, as a fresh note.
@@ -102,7 +102,7 @@ pub fn musical_step(st: f32, dir: i8) -> f32 {
 
 /// The voice's pitch (ADR 0042): its offset, one block for every engine,
 /// so a route to it survives an engine switch; and how a steal moves it
-/// (#254).
+/// (private #254).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PitchParams {
     /// Semitones, −24..=24; a modulated copy stays fractional.

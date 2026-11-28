@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Loudness through the real `Instrument` (ADR 0109, #411, #193): the
+//! Loudness through the real `Instrument` (ADR 0109, private #411, private #193): the
 //! level table, the targets, and the ceiling every scene stays under.
 
 mod common;
@@ -90,7 +90,7 @@ fn peak_of(perf: &Performance, notes: &[(usize, u8)], vel: u8, src: Option<&[u8]
     run(perf, notes, vel, HOLD, TOTAL, src).peak(0)
 }
 
-/// #411: a lone ALGO INIT note lands at −12..−8 dBFS peak; every INIT
+/// private #411: a lone ALGO INIT note lands at −12..−8 dBFS peak; every INIT
 /// note is at least that loud and under the ceiling.
 #[test]
 fn a_single_init_note_reaches_the_target() {
@@ -103,7 +103,7 @@ fn a_single_init_note_reaches_the_target() {
     }
 }
 
-/// #193: INIT through REV SEND 0.5 (mix 0.5, time 0.7) and at MORPH B
+/// private #193: INIT through REV SEND 0.5 (mix 0.5, time 0.7) and at MORPH B
 /// stay at or under full scale (they read 1.55 and 1.27 before the limiter
 /// was last in the chain; ADR 0109 keeps it so with the gain up).
 #[test]

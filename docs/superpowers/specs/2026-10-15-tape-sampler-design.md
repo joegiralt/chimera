@@ -1,7 +1,7 @@
 # TAPE as a sampler: PREP, then PLAY
 
 - **Status:** Draft for owner review (2026-10-15)
-- **Issue:** private issue #476 (the TAPE release headline); #215 (KIT Part, choke groups); #398 (clean-up)
+- **Issue:** private issue #476 (the TAPE release headline); private #215 (KIT Part, choke groups); private #398 (clean-up)
 - **Builds on:** the TAPE core (`2026-10-04-tape-core-design.md`, ADR 0093), the pool (ADR 0087), `put` for sources (ADR 0106), bank 2 (ADR 0137, 0141, 0142), the card format (ADR 0045, 0048, 0102)
 - **Research:** (private notes) (the plan; its § 4 holds the owner's answers), `feature-table.md` (streaming feasibility, the M1 card run), `tape-rework/adversarial-review-streaming.md` (the bench plan B1–B10)
 - **ADRs:** 0170 (the machine lineup), 0171 (PREP and the `.PRP`), 0172 (streaming by DMA behind heads). All Proposed.
@@ -14,7 +14,7 @@ This is the umbrella. It fixes what every slice shares: the machines, the prep t
 1. **Machines:** PLAY (one-shot, loop, ping-pong; takes RAW or ZONES; release FADE; streams automatically when the source is too big for RAM), KIT (64 slices from C1, black keys CUT in one choke group, white keys STACK), TRON (provisional: a thin layer over PLAY, its own page and defaults RUN 8 s, FADE, WOW; it must earn its keep by the release or fold into factory Sounds on PLAY), REEL, SCRUB, STRETCH, WAVE. GRAIN later.
 2. **PREP is its own mode** with its own UI and UI language, as SETTINGS has. Its chain: TRIM · CUT · LOOP · MAP · REEL · MAKE.
 3. **A `.PRP` beside the `.SRC`** holds the prep. Tools that change the sound render a new file and never overwrite.
-4. **KIT defaults** as above. Cut and choke are shared with #215's KIT Part, tentatively: designed shared, with a seam that is cheap to split.
+4. **KIT defaults** as above. Cut and choke are shared with private #215's KIT Part, tentatively: designed shared, with a seam that is cheap to split.
 5. **TRON:** zones now (two per octave, 8 s, 12-bit/24 kHz mono, 100 ms heads). Per-key tapes later.
 6. **REEL programs:** up to 8 steps (splice, direction, repeats, speed), each with a probability, as ORBIT's hits have.
 7. **RESAMPLE** is in the first TAPE release.
@@ -99,7 +99,7 @@ The owner's example, built on ONESHOT's one-head path.
 - **Whole source in RAM.** 64 streamed slices would need 64 heads (230 KB); not in this release.
 - CHOKE OFF on the machine page ignores the groups (every key STACKs or CUTs only itself); REVERSE ALL flips every slice.
 
-**The seam with #215 (decision 4).** Cut and choke live in one small module that both KITs call, and nothing else couples them.
+**The seam with private #215 (decision 4).** Cut and choke live in one small module that both KITs call, and nothing else couples them.
 
 ```rust
 // chimera-engine/src/choke.rs (bank 1: the allocator runs it)
@@ -113,7 +113,7 @@ pub fn victims(slots: &[VoiceSlot; MAX_VOICES], part: u8, note: MidiNote,
                policy: KeyPolicy, policy_of: impl Fn(MidiNote) -> KeyPolicy) -> VoiceMask;
 ```
 
-- The Instrument asks the Part for a `KeyPolicy` at note-on. A TAPE KIT Part answers from its prep's slice table (§ 3.3); #215's KIT Part will answer from its keymap; every other Part answers `Stack` with no group, and `victims` returns nothing.
+- The Instrument asks the Part for a `KeyPolicy` at note-on. A TAPE KIT Part answers from its prep's slice table (§ 3.3); private #215's KIT Part will answer from its keymap; every other Part answers `Stack` with no group, and `victims` returns nothing.
 - Cut voices leave through the allocator's existing fade (`Allocator::fade_from`, 2.7 ms). No new voice state.
 - **Splitting later costs a copy of `choke.rs`** (about 60 lines and its tests). The policy tables stay with their owners either way.
 
@@ -157,7 +157,7 @@ Unchanged from the core (ADR 0093, 0103). RAM only: their reads jump, and a jump
 
 ### 2.8 Everything every machine keeps
 
-The DRV, FLT, AMP and MOD pages; the TAPE and AGE macros (the "WEAR" layer: wow, flutter, hiss, band limit, drop-outs); ORBIT (rings target a TAPE Part, or a KIT key once #215's key targets exist); the per-Part MIDI map (ADR 0139).
+The DRV, FLT, AMP and MOD pages; the TAPE and AGE macros (the "WEAR" layer: wow, flutter, hiss, band limit, drop-outs); ORBIT (rings target a TAPE Part, or a KIT key once private #215's key targets exist); the per-Part MIDI map (ADR 0139).
 
 ## 3. Prepared samples and the `.PRP`
 
@@ -192,7 +192,7 @@ A record holds at most 640 B (ADR 0102), so KIT's slices take two `PrepSlices` r
 - **Editing a prep makes a new file.** MAKE writes the new `.PRP`, seals it, then deletes the one it replaces (if the user chose SAVE, not NEW). A cut between the two leaves both: harmless, and SAMPLES lists both.
 - **Several preps per source** are allowed: a KIT and a REEL of the same break. SAMPLES finds a source's preps by the ref in each head.
 - **The Sound copies the prep in** when SOURCE or PREP picks it: the same records, inside the Sound (Sound records may hold them; a `SourceRef` names the source). The audio never reads a `.PRP`. A project keeps working with the `.PRP` deleted.
-- **Clean-up (#398)** gains one rule: a `.PRP` whose source is gone is an orphan, and is deleted. A `.PRP` is otherwise a library item; the user deletes it in SAMPLES.
+- **Clean-up (private #398)** gains one rule: a `.PRP` whose source is gone is an orphan, and is deleted. A `.PRP` is otherwise a library item; the user deletes it in SAMPLES.
 
 **Why content-named, not named after its source:** a source may have several preps, and a file named after its source would have to be rewritten in place. That needs an A/B pair (ADR 0045) on a card the owner power-pulls. Write-once files need no A/B, reuse the sealing code `put` already has, and match the `.SRC` beside them (ADR 0171).
 
@@ -450,7 +450,7 @@ The library, in SETTINGS' own language: breadcrumb, list rows, footer (ADR 0066)
 - A row is a `.SRC` or a `.PRP` (indented under its source), with type, length and size.
 - **EDIT** opens PREP. **MIX + MINUS** deletes behind a prompt. A source a saved Sound uses can't be deleted; the prompt says which.
 - **CARD TEST** runs the slice-0 stream test on this card and stores the stream budget in `SystemSettings` (§ 5.5).
-- **CLEAN UP** is #398's, with the `.PRP` rule of § 3.2.
+- **CLEAN UP** is private #398's, with the `.PRP` rule of § 3.2.
 - Categories come from a catalog file (`/CHIMERA/TAPES/CATALOG.IDX`) that raises SOURCE's 64-file cap (`MAX_TAPES`). Its size limit comes from bench B10 (a 2,000-file listing).
 
 ## 5. Streaming
@@ -535,7 +535,7 @@ Chimera feeds itself (decision 7): render a Part's Sound offline to a new `.SRC`
 | SRAM4 (64 KiB, D3) | 65,536 (unused, not in `memory.x`) | 65,024: 8 rings | Slice 1 adds the region. CPU-only access, so DMA reach doesn't matter. |
 | D2 SRAM1–3 | 86,240 | +8,192 for the larger DMA region (staging 9,216 inside it); ~2 KB stream registry; 16 KB PREP scratch; ~20–25 KB RESAMPLE voice (measured in slice 6) | ~35 KB left at the end |
 | AXI | ~27 KB spendable | ~14 KB: per-voice stream state and counters (~1 KB); PREP's overview, window columns and marks (~2 KB); PREP's undo ring (~11 KB, 4 levels if tight) | The linker's 32 KiB margin stays |
-| Arena (153,600 B for sources) | per project | Heads, a streamed source at 24 kHz: PLAY ONE 3.6–7.6 KB (START's head, `HEAD_MS` to just past the next chunk boundary); PLAY LOOP 7.2–18.8 KB (that, and the loop's: XFADE ≤ 100 ms before the loop plus `HEAD_MS`, to the boundary, 3.6–11.2 KB); a TRON set 43 KB (12 heads) and a REEL up to 58 KB (16), each of their heads up to a chunk (4 KB) more to its boundary; KIT and REEL prep rows ≤ 1 KB each | On the meter. Heads end past a chunk boundary so a chord's second chunks aren't due behind its first (#583); the loop's holds XFADE and `HEAD_MS` (#584) |
+| Arena (153,600 B for sources) | per project | Heads, a streamed source at 24 kHz: PLAY ONE 3.6–7.6 KB (START's head, `HEAD_MS` to just past the next chunk boundary); PLAY LOOP 7.2–18.8 KB (that, and the loop's: XFADE ≤ 100 ms before the loop plus `HEAD_MS`, to the boundary, 3.6–11.2 KB); a TRON set 43 KB (12 heads) and a REEL up to 58 KB (16), each of their heads up to a chunk (4 KB) more to its boundary; KIT and REEL prep rows ≤ 1 KB each | On the meter. Heads end past a chunk boundary so a chord's second chunks aren't due behind its first (private #583); the loop's holds XFADE and `HEAD_MS` (private #584) |
 | DTCM, ITCM | — | nothing | |
 
 ### 7.2 Flash
@@ -575,11 +575,11 @@ Each slice is its own plan. Each ends on the unit (hardware-checks-only-at-ship:
 | 0 | **Bench** | The real DMA read path and protocol (slice 1's driver, not a throwaway), driven by the console's `card` in `bench-stress,bank2`: B2 (access time vs chunk), B3 (8-read burst), B4 (sustained EDF streams, 10 min), B5 (write stall), B6 (UI under streams), B7 (reverse) | Raw console text for every bench is in the ledger. It fixes CHUNK_RECORDS, HEAD_MS and the stream budget, or shows a number in § 5 is wrong. |
 | 1 | **Streaming core + PLAY** | The card layer in product code; `SharedCard`; SRAM4 rings; the slot protocol; EDF; admission; drop-outs; quiet for writes; fault handling; PLAY (the fold, MODE, FADE) streaming forward ONE and LOOP | 4 Parts each loop a 25–28 s bed (under `put`'s 1 MiB; longer files wait for slice 2) while Part 5 holds a 4-voice chord at ≥ 70 % load for 10 min: `stream_underruns` 0, `overruns` 0. A MENU-hold save in the middle fades the beds out and back. An injected read fault drops out, reads `CARD READ FAILED`, and recovers. |
 | 2 | **TRON on zones** | PLAY takes ZONES; TRON's page and RUN; resumable `put` (its ADR, as ADR 0093 requires) or disk-mode copy for files over 1 MiB; host zone-set builder; 2–4 CC0 factory TRON sets; MOTOR and REWIND prototypes | 8-note chords of 8 s TRON notes over every zone, 10 min, 0 underruns; owner A/B of MOTOR and REWIND |
-| 3 | **PREP + SAMPLES** | PREP mode (TRIM, LOOP, MAKE), its view rule, head and HERE tools, FOCUS (seam included), undo, LOOP's BEATS, its bank-2 door and ADR, the `.PRP` (RAW), renders, SETTINGS › SAMPLES, the catalog, CARD TEST, CLEAN UP (#398) | Trim a 2-minute bed to the sample (FOCUS, FINE) and loop it in BEATS on the unit, undo and redo across 8 steps, MAKE a `.PRP` and a rendered `.SRC`, pick both on a Part, power-pull during a render and boot clean |
+| 3 | **PREP + SAMPLES** | PREP mode (TRIM, LOOP, MAKE), its view rule, head and HERE tools, FOCUS (seam included), undo, LOOP's BEATS, its bank-2 door and ADR, the `.PRP` (RAW), renders, SETTINGS › SAMPLES, the catalog, CARD TEST, CLEAN UP (private #398) | Trim a 2-minute bed to the sample (FOCUS, FINE) and loop it in BEATS on the unit, undo and redo across 8 steps, MAKE a `.PRP` and a rendered `.SRC`, pick both on a Part, power-pull during a render and boot clean |
 | 4 | **CUT + MAP + KIT** | CUT (its KIT or REEL choice; grid in BEATS, transient, hand; ADD, MOVE/HERE, PLAY/ALL; keys select), MAP (KIT and ZONES), the KIT machine, prep rows, `choke.rs` | A 64-slice break plays from C1–D#6 with black keys choking each other and white keys stacking, retriggered by ORBIT at 16ths for 10 min |
 | 5 | **REEL** | Splices, programs with CHANCE, PREP's REEL page, backward and ping-pong streaming (PLAY's PING and reverse too) | The owner's `A → ×3 · A ← ×3 · LOOP` on a streamed 2-minute reel on 4 Parts, 0 underruns; a 50 % step skips about half the time |
 | 6 | **RESAMPLE** | The scratch voice, decimation, dither, the two-pass write, opening PREP | Resample ALGO, VA and MODAL Sounds to 24 kHz takes that null against a desktop render of the same Sound (bit-exact before dither, same seed) |
-| 7 | **Release gate** | TRON's verdict (MOTOR or fold), factory KITs and REELs, desktop QA of every machine, fixes #381, #423, #524 | Owner UAT; every bench row under its bill; the release notes |
+| 7 | **Release gate** | TRON's verdict (MOTOR or fold), factory KITs and REELs, desktop QA of every machine, fixes private #381, private #423, private #524 | Owner UAT; every bench row under its bill; the release notes |
 
 Slices 0–7 are the release (release-needs-features).
 

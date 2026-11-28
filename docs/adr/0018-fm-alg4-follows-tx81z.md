@@ -7,7 +7,7 @@
 The FM engine's routing was ported from p81z's `FMArrangement.cpp`. For TX81Z
 ALG 4 (index 3), p81z modulates operator 2 with operator 3's output
 (4 → 3, 3 → 2, (3 + 2) → 1). The engine's own design spec said something
-different again (4 → 3, (3 + 4→2) → 1). Both disagree with the TX81Z (#18).
+different again (4 → 3, (3 + 4→2) → 1). Both disagree with the TX81Z (private #18).
 
 ## Decision
 ALG 4 is 4 → 3, with operator 3 and operator 2 both modulating operator 1;
@@ -29,4 +29,4 @@ off, swapping operators 2 and 3 leaves the output unchanged.
 - TX81Z owner's manual, algorithm chart.
 - Carcosa v3.0 for the Ambika (the owner's other firmware), whose TX81Z FM path
   is checked sample for sample against a reference: ALG 4 = ((4→3) + 2) → 1.
-- `chimera-core/src/dsp/engine_fm.rs`, `chimera-core/src/ui/viz.rs`; #18.
+- `chimera-core/src/dsp/engine_fm.rs`, `chimera-core/src/ui/viz.rs`; private #18.

@@ -606,7 +606,7 @@ git commit -m "Wave recipes and their band-limited tables"
 
 ### Task 2: `f32` math, TX81Z facts and the envelope
 
-The pure operator core (spec § Voice model, § Rendering): the TX81Z coarse ratio table and FINE steps (a table of facts from the owner's manual), DETUNE, the 0.75 dB LEVEL table, D1L, FEEDBACK, and a per-sample `f32` rate envelope written fresh. Nothing here uses `f64` or libm (spec § Principles: soft-double `f64` caused #26). A source scan guards the whole `algo` module from here on.
+The pure operator core (spec § Voice model, § Rendering): the TX81Z coarse ratio table and FINE steps (a table of facts from the owner's manual), DETUNE, the 0.75 dB LEVEL table, D1L, FEEDBACK, and a per-sample `f32` rate envelope written fresh. Nothing here uses `f64` or libm (spec § Principles: soft-double `f64` caused private #26). A source scan guards the whole `algo` module from here on.
 
 The envelope counts each stage's length in samples when the stage starts, so the sample loop does one multiply-add, one decrement and one integer compare, and no float comparison.
 
@@ -5411,7 +5411,7 @@ Expected: PASS. A failure stops the task: fix the engine first, never the gate.
 - [ ] **Step 3: Record them**
 
 Run: `GOLDEN_RECORD=1 cargo test -p chimera-core --test golden_test goldens_match -- --nocapture`
-The rows for `modal_init`, `modal_lfo_cutoff` and `algo_init` must print unchanged; add the twelve new rows to `GOLDENS` under the comment `// Recorded after the Algo sanity gate (ADR 0011).`. Add `("algo_to_modal_switch", "private issue #10")` to `KNOWN_BROKEN` (Modal's half is #10's known-broken output).
+The rows for `modal_init`, `modal_lfo_cutoff` and `algo_init` must print unchanged; add the twelve new rows to `GOLDENS` under the comment `// Recorded after the Algo sanity gate (ADR 0011).`. Add `("algo_to_modal_switch", "private issue #10")` to `KNOWN_BROKEN` (Modal's half is private #10's known-broken output).
 
 In `golden_test.rs`, `modulated_cases_differ_from_unmodulated` gets `(Case::AlgoLfoCutoff, Case::AlgoInit)` and `(Case::AlgoMorphSweep, Case::AlgoMorphStatic)`, and add:
 

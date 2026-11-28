@@ -63,7 +63,7 @@ fn render(v: &mut Rig, p: &ParamSnapshot) -> Block {
 }
 
 /// Under `bank2` MODAL's block plays from bank 2: the host's door opens
-/// as the unit's would (#830).
+/// as the unit's would (private #830).
 fn door() {
     chimera_core::bank2::DOOR_CELL.open_host_if_linked();
 }

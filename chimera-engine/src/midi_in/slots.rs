@@ -17,7 +17,7 @@ pub struct DinSinks<'a, 'q, const N: usize = CTRL_RING_LEN> {
     pub notes: &'a mut NoteProducer<'q>,
     pub ctrl: &'a CtrlRing<N>,
     /// The port's `SYSEX_IN` ring, where a UI drains it (`midi-map`);
-    /// `None`, a manufacturer's SysEx is dropped (#846).
+    /// `None`, a manufacturer's SysEx is dropped (private #846).
     pub sysex: Option<&'a SxRing>,
 }
 
@@ -121,7 +121,7 @@ impl PipeSlot {
 
     /// NotesOff or pedal-ups `lost` still owes the queue, or a refused
     /// wheel, pressure or timbre (`ExprOwed`): an empty `feed` retries them. Field
-    /// reads, so bank 1's shells may poll it (#884).
+    /// reads, so bank 1's shells may poll it (private #884).
     #[inline(always)]
     pub fn owes(&self) -> bool {
         self.pipe()

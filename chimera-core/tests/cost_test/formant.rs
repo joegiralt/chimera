@@ -165,7 +165,7 @@ fn formant_budget_keeps_three_voices() {
 
 /// A FRMT bills its counted lanes, linked when ALG A or B runs a link into
 /// it, and its law moving always: the pitch wheel and a glide steal move
-/// it with no route to see, as Modal's pitch (#437).
+/// it with no route to see, as Modal's pitch (private #437).
 #[test]
 fn a_formant_bills_its_lanes_and_its_moving_law() {
     use chimera_core::dsp::algo::algorithms::ALGORITHMS;

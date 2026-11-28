@@ -1,11 +1,11 @@
 # 0314. The stock bootloader is pointed to, not carried
 
 - **Status:** Accepted (2026-11-22)
-- **Deciders:** the owner (#94), 2026-11-21
+- **Deciders:** the owner (private #94), 2026-11-21
 - **Supersedes in part:** ADR 0266 (its host check read the repo copy `preenfm3-bootloader-backup.bin`)
 
 ## Context
-The repo tracked `preenfm3-bootloader-backup.bin`, a 128 KB dump of an older stock PreenFM3 bootloader, 1.05 (Xavier Hosxe, GPLv3, https://github.com/Ixox/preenfm3). `docs/recovery.md` offered it as a restore image, and ADR 0266's ITCM step checked it on the host. #94 asked whether a GPL binary belongs in the repo.
+The repo tracked `preenfm3-bootloader-backup.bin`, a 128 KB dump of an older stock PreenFM3 bootloader, 1.05 (Xavier Hosxe, GPLv3, https://github.com/Ixox/preenfm3). `docs/recovery.md` offered it as a restore image, and ADR 0266's ITCM step checked it on the host. private #94 asked whether a GPL binary belongs in the repo.
 
 ## Decision
 - The bootloader is Ixox's software, with Ixox's own update mechanism and instructions. Chimera rides on it and does not carry a copy: the binary is removed from the tree (it stays in the private history).

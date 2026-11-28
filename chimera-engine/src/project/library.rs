@@ -215,7 +215,7 @@ impl SavedPart {
 }
 
 /// Part `part`'s Sound as `save_library_sound` saves it, with the map
-/// record its closed door kept (#862) and, for a DRUM Part, its kit
+/// record its closed door kept (private #862) and, for a DRUM Part, its kit
 /// (ADR 0305). A DRUM Part with bank 2 closed is refused, nothing left
 /// on the card: its file would hold no kit.
 #[optimize(size)]

@@ -56,7 +56,7 @@ fn two_parts_perf() -> Performance {
 }
 
 /// Part 1 on a lone sine: the reverb scenes lock the FX, not INIT's
-/// voicing (INIT through this reverb peaks at 1.55: #193).
+/// voicing (INIT through this reverb peaks at 1.55: private #193).
 fn sine_perf() -> Performance {
     let mut perf = Performance::new();
     perf.edit(PartId::ALL[0]).sound.params.algo = AlgoParams::single(WaveId::W1);
@@ -222,7 +222,7 @@ fn the_costliest_patch_plays_six_voices_on_rev_v() {
 /// at Task 17 for ADR 0060's voice DC blocker; each comment names what came
 /// before. The Algo rows re-recorded for the filter's C1 `saturate` (ADR
 /// 0063), then every row for its INIT (OUT LEVEL 45/128, RR 5), then
-/// every row for CLEAN's ACCURATE tan and exact divides (#57), and
+/// every row for CLEAN's ACCURATE tan and exact divides (private #57), and
 /// `two_parts_two_pairs` (P2 is Modal INIT, STRING) for STRING's out_gain 5.7;
 /// then every row for CLEAN's k law and trims (ADR 0096).
 const GOLDENS: &[(&str, u64)] = &[
@@ -240,7 +240,7 @@ const GOLDENS: &[(&str, u64)] = &[
 /// bit for bit. These are the goldens as ADR 0049's INIT recorded them,
 /// before the output trim; every row re-recorded for ADR 0060's voice DC
 /// blocker, for ADR 0063's C1 `saturate` and INIT, and for CLEAN's
-/// ACCURATE tan and exact divides (#57); `two_parts_two_pairs` for
+/// ACCURATE tan and exact divides (private #57); `two_parts_two_pairs` for
 /// STRING's out_gain 5.7; every row for CLEAN's k law and trims (ADR 0096).
 const PRE_LIMITER: &[(&str, u64)] = &[
     ("poly_chord", 0xa98347004dd98bd1),

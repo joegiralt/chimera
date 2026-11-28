@@ -112,7 +112,7 @@ pub(super) fn header(d: &ModDest, c: DestCtx) -> &'static str {
 }
 
 /// Widest column header: the column pitch minus a 3px gap, so neighbouring
-/// headers never touch (#22).
+/// headers never touch (private #22).
 pub const HEADER_MAX_W: i32 = GRID_COL_W - 3;
 
 /// A column header's name: the spec's `short` (`CUT`), else its `label`,

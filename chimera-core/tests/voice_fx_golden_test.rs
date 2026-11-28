@@ -43,7 +43,7 @@ fn slot(engine: EngineType, ty: FxType, place: Place, mix: f32) -> ParamSnapshot
 }
 
 /// (case, (FNV-1a 64 over every sample's bits, sample bits at SPOT_IDX)).
-// Recorded at the slot's wiring (#614, Task 6); SOFT and FOLD rows
+// Recorded at the slot's wiring (private #614, Task 6); SOFT and FOLD rows
 // re-recorded in Task 14 for their `MAKE_UP` (level-matched wet).
 const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     (
@@ -186,7 +186,7 @@ fn every_type_and_place_matches_its_golden() {
 
 /// The old chain on VA INIT C4, DRIVE ½ (TONE ½, MIX 1) and FOLD ½ (SYM ½,
 /// MIX ½), each alone: FNV-1a over the golden harness's render, recorded
-/// before the stages were deleted (#614). SOFT PRE and FOLD POST at LEVEL ½
+/// before the stages were deleted (private #614). SOFT PRE and FOLD POST at LEVEL ½
 /// were those stages bit for bit; Task 14 re-recorded both for the
 /// `MAKE_UP` of SOFT (0.483) and FOLD (0.684), which level-match the wet.
 const OLD_DRV: u64 = 0x5db4_3ba4_e2df_eb02;

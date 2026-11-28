@@ -129,7 +129,7 @@ impl HeardCc for (Port, CtrlEvent) {
 pub trait Sinks {
     fn note(&mut self, e: InEvent) -> bool;
     fn ctrl(&mut self, e: CtrlEvent) -> bool;
-    /// A manufacturer's SysEx body for the UI's SysEx bindings (#846);
+    /// A manufacturer's SysEx body for the UI's SysEx bindings (private #846);
     /// a sink that keeps none takes it and drops it.
     fn sysex(&mut self, _body: &[u8]) -> bool {
         true
@@ -238,7 +238,7 @@ impl PipeStats {
 
 /// One source's byte stream, both parser layers: the note path to the note
 /// queue, every other controller to the control ring.
-/// A SysEx body's room: an MTS bulk dump with its bank, 407 B (#217),
+/// A SysEx body's room: an MTS bulk dump with its bank, 407 B (private #217),
 /// with `tuning`; without it (the bench builds, for their AXI) the 32 B a
 /// controller's messages need.
 pub const SYSEX_LEN: usize = if cfg!(feature = "tuning") { 408 } else { 32 };
@@ -393,7 +393,7 @@ pub fn idle(slot: &mut PipeSlot, out: &mut DinSinks<'_, '_>) {
 /// A map record checked and, with `m`, decoded (`codec::decode`) through
 /// bank 2's door with `bank2`: closed, it is not read, `m` keeps its
 /// empty map and nothing is skipped (spec § 6.4); over a full record is
-/// `Bounds`, as open, so the Part's `KeptMap` holds any it passes (#815).
+/// `Bounds`, as open, so the Part's `KeptMap` holds any it passes (private #815).
 #[inline(always)]
 pub fn decode_map(r: MapRecord, p: &[u8], m: Option<&mut MidiMap>) -> Result<u16, Bounds> {
     #[cfg(feature = "bank2")]
@@ -409,7 +409,7 @@ pub fn decode_map(r: MapRecord, p: &[u8], m: Option<&mut MidiMap>) -> Result<u16
 }
 
 /// Record `tag`'s payload `p` onto `k` if it is a map record bank 2's
-/// closed door leaves unread (#815).
+/// closed door leaves unread (private #815).
 #[inline(never)]
 pub fn keep_map(k: &mut KeptMap, tag: RecordTag, p: &[u8]) {
     let r = match tag {

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! #284, #365: a composite glyph eases the params it reads that the page
+//! private #284, private #365: a composite glyph eases the params it reads that the page
 //! has no cell for, as it eases its own cells', and follows them: a CC on
 //! the delay's SAT (CHAR's cell) moves the rings on the DELAY page over a
 //! few frames, never in one jump, and the band redraws them.
@@ -52,6 +52,6 @@ fn an_off_page_cc_eases_the_rings_and_redraws_them() {
         frame(&mut ui, &mut fb);
     }
     assert_eq!(sat(&ui), 1.0, "SAT eases home");
-    // The band as drawn is the band a fresh draw makes (#365).
+    // The band as drawn is the band a fresh draw makes (private #365).
     assert!(fb.px == render_ui(&ui).px, "the band is stale");
 }

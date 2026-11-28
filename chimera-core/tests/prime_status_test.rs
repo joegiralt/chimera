@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Mod-priming feedback (issue #21): MIX+PLUS reports its outcome in the
+//! Mod-priming feedback (private issue #21): MIX+PLUS reports its outcome in the
 //! focus band — `ADDED`, `ALREADY ROUTED`, `NOT MODULATABLE`, `MATRIX
 //! FULL` — until the next encoder, button or page change, and the matrix
 //! page's hint says where priming actually works.
@@ -65,7 +65,7 @@ fn mix_plus_on_a_non_modulatable_param_reports_not_modulatable() {
     assert_eq!(ui.prime_status(), Some(PrimeStatus::NotModulatable));
 }
 
-/// LFO DEPTH primes (#876), and primed again reports it.
+/// LFO DEPTH primes (private #876), and primed again reports it.
 #[test]
 fn mix_plus_on_lfo_depth_primes() {
     let mut ui = crate::screen::stack_ui();
@@ -140,7 +140,7 @@ fn matrix_hint_fits_its_row() {
     }
 }
 
-/// Review Focus (#21): the message is redrawn through the dirty-region
+/// Review Focus (private #21): the message is redrawn through the dirty-region
 /// system, not painted over the old frame — a dirty render with a status
 /// shown must equal a full render (the `all_pages_walk_test` pattern). The
 /// first `render_dirty_with_scope` call on a fresh `UiState` always redraws
@@ -367,7 +367,7 @@ fn priming_past_matrix_capacity_on_the_algo_chain_reports_full() {
     let chain = seen.iter().filter(|&&s| s == PrimeStatus::Added).count();
     assert!(chain < MAX_MOD_DESTS, "{seen:?}");
     for (n, def) in [(1, &ENVELOPE), (2, &ENV_2), (3, &ENV_3)] {
-        // Via Part 2, then MINUS back: Part 1's home (B*n* keeps the page, #957).
+        // Via Part 2, then MINUS back: Part 1's home (B*n* keeps the page, private #957).
         feed(&mut ui, Input::press(ButtonId::B2));
         feed(&mut ui, Input::press(ButtonId::B1));
         for _ in 0..8 {

@@ -529,7 +529,7 @@ fn a_dying_voice_keeps_its_slot_until_freed() {
     }
 }
 
-/// #33 M7: a dying voice's cost does not count against a note-on, so over
+/// private #33 M7: a dying voice's cost does not count against a note-on, so over
 /// budget only by the dying voice, the note takes a free slot and steals
 /// nothing.
 #[test]

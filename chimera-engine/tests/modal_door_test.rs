@@ -4,7 +4,7 @@
 //! MODAL's block through the door (ADR 0215): bank 1's own path on a host
 //! and the host's open door (`--features bank2,test-support`) both play
 //! what MODAL played before the move, bit for bit; closed, a MODAL note is
-//! silent and ends. The cases also lock #793's MODAL loops: every model,
+//! silent and ends. The cases also lock private #793's MODAL loops: every model,
 //! each MODES of the bank, POS, STRUCTURE, DAMP and BRIGHT moving under
 //! LFOs, glides, notes high enough to drop modes, and the built-in MODAL
 //! Sounds. The door is a process-wide static, so the tests take turns.
@@ -277,7 +277,7 @@ fn hashes() -> Vec<(String, u64, u64)> {
 /// 5ec76841, where the first 60 match too), bank 1's own path: the DAC's
 /// hash and Part 1's bus's. The four rows whose note-on PITCH is bent
 /// (STRING's and SYMP's "moving bent" and "pitch alone") re-taken when the
-/// routed pitch re-plucks at its length from the first pluck's noise (#233,
+/// routed pitch re-plucks at its length from the first pluck's noise (private #233,
 /// ADR 0310).
 const BEFORE: &[(&str, u64, u64)] = &[
     ("String init", 0x288b57ec5f5805d9, 0x99e2ab6099b7c094),

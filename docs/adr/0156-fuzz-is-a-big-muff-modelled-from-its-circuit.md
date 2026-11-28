@@ -1,7 +1,7 @@
 # 0156. Model FUZZ as a Big Muff Pi from its circuit, anti-aliased at 1×
 
 - **Status:** Proposed
-- **Deciders:** owner (product, sound), controller (plan #614), builder
+- **Deciders:** owner (product, sound), controller (plan private #614), builder
 
 ## Context
 The FX slot (ADR 0155) has a FUZZ type, code 2. The spec asks for a fuzz built from the papers and a published schematic, not from the spike, with the stage gains checked. FUZZ has to fit one filter's cost per voice: `FUZZ_CEILING` 271, so 176 cycles a sample on top of the bare chain (bench, 2026-10-19).
@@ -84,4 +84,4 @@ V3 (the plain law on clipper 1) counted 160, but failed the aliasing gate (−47
 - K. J. Werner et al., "An improved and generalized diode clipper model for wave digital filters", AES 139, 2015 (abstract).
 - "A case study: re-engineering the Big Muff π", guitarscience.net, 2014.
 - PedalParts.co.uk, Multi Muff build document (NYC Reissue column, after Kit Rae); cross-checked against the Aion FX Halo, GGG Green Russian and Coda Effects tone-stack tables.
-- The research ledger, (private notes), and its `fuzz-sim/` scripts; spec `2026-10-17-fx-in-filter-design.md` § FUZZ, § Cost, § Provenance; issue #614.
+- The research ledger, (private notes), and its `fuzz-sim/` scripts; spec `2026-10-17-fx-in-filter-design.md` § FUZZ, § Cost, § Provenance; private issue #614.

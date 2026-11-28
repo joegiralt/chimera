@@ -190,7 +190,7 @@ fn record(bytes: &[u8], tag: RecordTag) -> Option<Vec<u8>> {
         .map(|(_, p)| p)
 }
 
-/// #514: WHEEL and PRESSURE's routes go to `PerfRoutes` (codes 10 and 11),
+/// private #514: WHEEL and PRESSURE's routes go to `PerfRoutes` (codes 10 and 11),
 /// `Routes` keeps the other eight sources, and both come back.
 #[test]
 fn perf_routes_ride_their_own_record() {
@@ -206,7 +206,7 @@ fn perf_routes_ride_their_own_record() {
     let bytes = encode(&s);
     let perf = record(&bytes, RecordTag::PerfRoutes).expect("a PerfRoutes record");
     let codes: Vec<u8> = perf.chunks(4).map(|r| r[0]).collect();
-    // INIT's own WHEEL → LFO 1 DEPTH first (#876).
+    // INIT's own WHEEL → LFO 1 DEPTH first (private #876).
     assert_eq!(codes, [10, 11, 10, 10]);
     let routes = record(&bytes, RecordTag::Routes).unwrap();
     assert!(routes.chunks(4).all(|r| r[0] < 8), "{routes:?}");
@@ -478,7 +478,7 @@ fn random_sound(e: EngineType, rng: &mut XorShift) -> Sound {
         let label = [b'A' + i as u8; LABEL_LEN];
         s.dest_registry.add(a, label).unwrap();
     }
-    // Every Sound has every source (a file's count is not read, #514).
+    // Every Sound has every source (a file's count is not read, private #514).
     s.mod_state = ModState::from_registry(&s.dest_registry, MAX_MOD_SOURCES);
     for src in 0..s.mod_state.num_sources() {
         for d in 0..s.mod_state.num_dests() {
@@ -536,7 +536,7 @@ fn neutral_is_a_contract() {
     }
 }
 
-/// STEAL and GLIDE TIME (#254) round-trip.
+/// STEAL and GLIDE TIME (private #254) round-trip.
 #[test]
 fn steal_and_glide_time_round_trip() {
     use chimera_core::params::Steal;
@@ -719,7 +719,7 @@ fn sparse_sizes() {
     }
     // INIT as it ships: the default map's ten entries, the wheel's
     // vibrato (spec § 9: LFO 1 → PITCH, WHEEL → LFO 1 DEPTH in
-    // `PerfRoutes`, #876) and STABILITY's Prophet setting (ADR 0168); the
+    // `PerfRoutes`, private #876) and STABILITY's Prophet setting (ADR 0168); the
     // map as `Bindings`, 34 B over `MidiMap`'s.
     assert_eq!(encode(&Sound::init(EngineType::Algo)).len(), 239 + 34);
 }
@@ -794,7 +794,7 @@ fn worst(e: EngineType) -> (Sound, usize) {
 /// 16 + 5 (`Engine`) + 20 × 5 (block heads) + 293 × 5 (params, OUT WIDTH among them, ADR 0294) + 164
 /// (`Registry`) + 37 (`ModDests`) + 644 (`Routes`, the fixed columns'
 /// among them) + 36 (`TapRoutes`) + 14 (`SourceRef`) + 148 (`ZoneTune`,
-/// 24 zones) + 133 (`Bindings`, 16 entries) + 244 (`PerfRoutes`, #514
+/// 24 zones) + 133 (`Bindings`, 16 entries) + 244 (`PerfRoutes`, private #514
 /// and SLIDE's, ADR 0252) = 3 006 B, less 5 B for each param that has nowhere to move.
 /// TAPE's SLICE is on hold (`slice_in_play`): every code loads OFF, so a
 /// Sound never stores one, 5 B under it.

@@ -4,7 +4,7 @@
 - **Deciders:** owner (2026-11-08: "do both", these cuts and this policy), firmware
 
 ## Context
-Bank 2 is 0x08100000–0x0817FFFF, 524,288 B; bootloader 1.09 owns 0x08180000 and up. At origin/main `3633c52c` the ORBIT build (`--features orbit`, `CHIMERA_STAMP_CLEAN=1`) ends bank 2 at `__bank2_end` 0x0817F6A0: 2,400 B free. Pending 0.3 work needs about 7 KB for #887 alone. Bank 1 meanwhile has room: the ORBIT build's bank 1 is 836,840 B of 917,504 (the bootloader's SD flash), 80,664 B free.
+Bank 2 is 0x08100000–0x0817FFFF, 524,288 B; bootloader 1.09 owns 0x08180000 and up. At origin/main `3633c52c` the ORBIT build (`--features orbit`, `CHIMERA_STAMP_CLEAN=1`) ends bank 2 at `__bank2_end` 0x0817F6A0: 2,400 B free. Pending 0.3 work needs about 7 KB for private #887 alone. Bank 1 meanwhile has room: the ORBIT build's bank 1 is 836,840 B of 917,504 (the bootloader's SD flash), 80,664 B free.
 
 Three cuts free bank 2 without changing a sample (goldens bit-identical):
 

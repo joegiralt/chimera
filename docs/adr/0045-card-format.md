@@ -170,7 +170,7 @@ did, and no tear ever loaded wrong data.
   healthy and a delete makes room, so it leaves the card's state alone and
   nothing re-inits. `CardError` has no `Full`.
 - **No card-detect line.** Chimera uses none. `Absent` comes from the
-  presence check before each acquire (#186): CMD0 with CS low, three tries,
+  presence check before each acquire (private #186): CMD0 with CS low, three tries,
   and an empty slot (all 0xFF within NCR) fails in about a millisecond, not
   at `SD_ACQUIRE_MS`. Confirming against the schematic that the slot has no
   such line is tracked in private issue #198.

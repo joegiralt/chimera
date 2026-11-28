@@ -77,7 +77,7 @@ pub struct SlotCtx {
     /// TAPE's SOURCE as SRC reads it.
     pub src: SourceState,
     /// SOURCE's hint when the streamed source's RAM heads are another
-    /// Part's (#599, `notes::heads_hint`).
+    /// Part's (private #599, `notes::heads_hint`).
     pub heads: Option<Hint>,
     /// The chorus MODE the CHORUS send hints.
     pub chorus: ChorusMode,

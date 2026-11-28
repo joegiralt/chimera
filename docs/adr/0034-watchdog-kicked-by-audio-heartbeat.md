@@ -1,7 +1,7 @@
 # 0034. Reset on a stalled audio interrupt with the IWDG, kicked from the controls tick
 
 - **Status:** Proposed
-- **Deciders:** firmware (audit #86)
+- **Deciders:** firmware (audit private #86)
 
 ## Context
 Circular DMA replays its last 2.67 ms ring at full level once the CPU stops
@@ -18,7 +18,7 @@ controls tick both moving (`watchdog::Live`, else a reset after
 `LIVE_WAIT_MS`). Arming it before the audio, as first decided, put the
 start-up's own gaps on its clock: a cold boot reset twice under it
 (2026-10-02), spinning in USB's core reset, which never completes from
-cold (#331). USB's tries now run with interrupts on, under the armed
+cold (private #331). USB's tries now run with interrupts on, under the armed
 watchdog, each wait bounded. The tick kicks only once arming has returned, so no kick can
 interleave with its setup. The SysTick controls
 tick (500 Hz, lowest priority) kicks it only when the DMA interrupt's block
@@ -54,5 +54,5 @@ the reset; RST WDOG on the AUDIO page is the lasting trace.
 
 ## Sources
 RM0433: the independent watchdog and DMA error management chapters;
-STM32H750 datasheet: LSI characteristics; audit issue #86; batch 1 review
+STM32H750 datasheet: LSI characteristics; audit private issue #86; batch 1 review
 (M1, M2).

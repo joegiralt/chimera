@@ -1,7 +1,7 @@
 # 0179. One release a note: PLAY's FADE steps aside when a VCA route holds the voice
 
 - **Status:** Proposed
-- **Deciders:** owner (#698, "fix it all"), firmware
+- **Deciders:** owner (private #698, "fix it all"), firmware
 - **Amends:** [0170](0170-tape-machines-are-play-kit-tron-reel-scrub-stretch-and-wave.md) (PLAY's FADE as its release)
 
 ## Context
@@ -23,5 +23,5 @@ The adversarial review (musical finding 3) found two releases in series on LOOP 
 - `init_tape.snd`'s render pin is re-recorded on purpose.
 
 ## Sources
-- (private notes) finding 3; #698.
+- (private notes) finding 3; private #698.
 - `chimera-engine/src/dsp/tape_engine/mod.rs` (`release_by`), `dsp/voice.rs`, `dsp/engines.rs`, `tape_engine/proxy.rs`.

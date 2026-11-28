@@ -218,7 +218,7 @@ impl KitWriter {
 
     /// Every Part's view as at boot: no kit published, no hit, no seed
     /// drawn. The host tests share the process's one view; each starts
-    /// here, so none sees what an earlier one left (#1138). Never linked
+    /// here, so none sees what an earlier one left (private #1138). Never linked
     /// in the firmware, which boots to it.
     pub fn reset(&mut self) {
         for v in &KIT_VIEW.parts {

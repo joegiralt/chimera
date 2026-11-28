@@ -269,7 +269,7 @@ There is also a convenience: `chimera-usb.py update chimera-<v>.bin chimera-<v>.
 
 | Order | Move | Bank 1 freed (ORBIT build) | Note |
 |---|---|---|---|
-| 1 | **TAPE DSP** (`chimera-tape` crate, door, proxy) | TAPE re-enabled costs ~2–4 KB instead of **46,476 B**. Measured delta: ORBIT 846,936 vs ORBIT+TAPE 893,412 | Undoes ADR 0132 points 1–4 behind `Door` (superseding ADR, #476) |
+| 1 | **TAPE DSP** (`chimera-tape` crate, door, proxy) | TAPE re-enabled costs ~2–4 KB instead of **46,476 B**. Measured delta: ORBIT 846,936 vs ORBIT+TAPE 893,412 | Undoes ADR 0132 points 1–4 behind `Door` (superseding ADR, private #476) |
 | 2 | DRUM, built for bank 2 from day one | all of it (not yet written) | Its own door table |
 | 3 | Cold data, as it arrives | today ≤ 3 KB (`factory.bin` and splash). Fonts stay | The door gains `fn table(id) -> &'static [u8]` |
 | later | Non-default reverb TYPEs (ROOM, HALL, GATE/REVERSE, BLOOM ≈ 65 KB, flash audit) | up to ~65 KB | Only if bank 1 runs short again; a closed door falls back to a bank-1 TYPE |
@@ -290,7 +290,7 @@ Bank 2's 512 KB holds TAPE about eleven times over. The free bank-1 figures befo
   - A test `.bk2` that holds only a data table.
   - Pass: § 5 item 3, the power-pull test included.
 - **Phase 3: TAPE moves.**
-  - `chimera-tape` crate, door and proxy, `tape` on in the firmware, the ADR 0132 supersession (#476).
+  - `chimera-tape` crate, door and proxy, `tape` on in the firmware, the ADR 0132 supersession (private #476).
   - Pass: § 5 item 4, the door check clean, and bank-1 cost ≤ 4 KB.
 
 ## RM0433 / datasheet claims to check

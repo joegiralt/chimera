@@ -20,7 +20,7 @@ pub enum CtrlEvent {
     },
     /// Active Sensing armed, then silent past the timeout.
     SensingLost,
-    /// A SysEx body waits in the port's `SYSEX_IN` (#846).
+    /// A SysEx body waits in the port's `SYSEX_IN` (private #846).
     SysEx,
     /// A note-on on MIDI CONFIG › CONTROL's SEQUENCER channel: ORBIT's KEY
     /// (ADR 0254).

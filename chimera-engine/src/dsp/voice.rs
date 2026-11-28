@@ -54,7 +54,7 @@ const _: () = assert!(
 pub const DC_HZ: f32 = 5.0;
 
 /// An engine that ends with the voice past this (−80 dB) would end on a
-/// step: the DC blocker's tail after a fast release (#487).
+/// step: the DC blocker's tail after a fast release (private #487).
 const END_STEP: f32 = 1.0e-4;
 
 /// A voice's own expression targets (`Voice::ease_own`): its MPE member
@@ -126,7 +126,7 @@ pub struct Voice {
     last_note: MidiNote,
     last_velocity: Velocity,
     /// The velocity the VCA's VEL played last block: a re-strike's ramps
-    /// from it (#483).
+    /// from it (private #483).
     vca_velocity: Velocity,
     /// The VCA's gain at the last block's end, in 65 535ths: how loud the
     /// note is, for a streamed steal (`admit::Age::level`).
@@ -448,7 +448,7 @@ impl Voice {
             }
         }
         let key = self.held;
-        // Each VCA amount ramps from the last block's (#180); a fresh
+        // Each VCA amount ramps from the last block's (private #180); a fresh
         // note's starts on its own.
         let was = self.vca;
         if self.fade == 0 {
@@ -466,7 +466,7 @@ impl Voice {
         };
         // A block whose last route went (deleted, or the matrix cleared):
         // the routes ramp out from the last block's into the engine's own
-        // pass-through (#180), never a step. Steady, no buffer, as ever.
+        // pass-through (private #180), never a step. Steady, no buffer, as ever.
         let bypass_in = vca.bits == 0 && was.bits != 0;
         let mut gain = (vca.bits != 0 || bypass_in).then_some([0.0f32; BLOCK_SIZE]);
         // BASE ramps on into the pass-through's unity, the routes' share
@@ -717,7 +717,7 @@ impl Voice {
         let v = self.volume.step(m.out.volume * self.slot.out_gain());
         // The engine ended this block on a step: the VCA's own ramp takes
         // the voice to 0 over it, no work added. A ringing filter fades
-        // below (#374).
+        // below (private #374).
         let v = if !self.slot.is_active()
             && !self.filter.rings()
             && libm::fabsf(output[BLOCK_SIZE - 1]) * v.1 > END_STEP
@@ -740,7 +740,7 @@ impl Voice {
             match &gain {
                 None => {
                     // No route: the engine decides (spec § 4). No wildcard, so a new
-                    // engine can't inherit the pass-through (VA gates: #148).
+                    // engine can't inherit the pass-through (VA gates: private #148).
                     match &self.slot {
                         // TAPE's and VA's key ends it (`key_gates`), through the fade.
                         // DRUM's kernels carry their own decays.
@@ -778,7 +778,7 @@ impl Voice {
                     if was != vel {
                         // A re-strike or steal of a sounding voice at another
                         // velocity: AMP's VEL ramps with OUT LEVEL, one ramp,
-                        // never a step (#483); a multiply a sample fewer than
+                        // never a step (private #483); a multiply a sample fewer than
                         // OUT LEVEL's ramp below, so the bill stands.
                         let r = (v.0 * was, k);
                         let (from, step) = (r.0, step_of(r, BLOCK_SIZE));
@@ -812,7 +812,7 @@ impl Voice {
         self.active = self.slot.is_active();
         if !self.active && self.filter.rings() {
             // The engine ended, but a self-oscillating filter rings on
-            // (#374): fade it out over this block instead of cutting it,
+            // (private #374): fade it out over this block instead of cutting it,
             // inside a steal, kill or switch fade too, which ends with the
             // engine. The next note starts it from rest (`trigger`).
             for (i, sample) in output.iter_mut().enumerate() {

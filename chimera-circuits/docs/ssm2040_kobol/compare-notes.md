@@ -58,7 +58,7 @@
 
 - **Kobol's ring.** Its THD is about 1.5 %, it is lopsided (even harmonics), and it holds a flat level over 4 octaves.
   - Ours is close to a pure sine: about 0.1 % THD and perfectly odd-symmetric.
-  - The #711 lab component model (Prophet values with its four cell offsets) rings with H2 at −46 dBc. That is most of the way to the Kobol's −39, so cell offsets are what make H2. Its H3 is still −60 dBc, so the Kobol's ring is also limited harder than a tanh.
+  - The private #711 lab component model (Prophet values with its four cell offsets) rings with H2 at −46 dBc. That is most of the way to the Kobol's −39, so cell offsets are what make H2. Its H3 is still −60 dBc, so the Kobol's ring is also limited harder than a tanh.
 - **Key tracking.** The 2 oct/oct the owner set lies outside the filter: ours tracks whatever FREQ it is given.
 
 ### Phrases (phrases.md)
@@ -73,7 +73,7 @@ These are rough matches only. The centroid error is 0.3–0.4 octaves rms on phr
 
 1. **Bass loss (the big one).** Neither a RES-law change, STABILITY nor drive does it. A different RES→k mapping moves along the same 4-pole curve (bump vs 1/(1+k)), so it cannot keep the bass. STABILITY is per-voice spread, and drive doesn't apply because the Kobol is linear. What would: feed a share c ≈ 0.3–0.4 of the input into the loop sum on EXP, `u = x·(1 + c·k) − k·y₄`, i.e. a RES-dependent make-up of about +4 dB at RES 5 and +6–7 dB at max. It costs one multiply-add a sample. It moves the self-oscillation level and stage-1 drive, so the limiter and output trim would need a recheck. This contradicts kobol-research.md's "nothing compensates it". The measurement rests on the unchanged-level assumption above, so it needs an ADR (it supersedes part of 0105/0096).
 2. **Squelch.** EXP's 3080 limiter (L = 0.25) squelches the ring above −12 dB of input, and the Kobol doesn't. Raise L, or take the limiter law from REV2's linear loop (REV2 already behaves like the Kobol here). Free in cycles. ADR 0105's variant E ("circuit limiter law") is the place to start.
-3. **Ring purity.** Add the cells' offsets: the lab model's four offsets give H2 −46 dBc against the Kobol's −39, so a few mV more would match. Add a harder limit on the ring's amplitude for its H3 (−44 against our −60). Both are in the #711 component model's direction.
+3. **Ring purity.** Add the cells' offsets: the lab model's four offsets give H2 −46 dBc against the Kobol's −39, so a few mV more would match. Add a harder limit on the ring's amplitude for its H3 (−44 against our −60). Both are in the private #711 component model's direction.
 4. **Not needed:** a stage-bend or drive change (the Kobol is linear across its range) or a cutoff-law change (the RES 0 sweep matches).
 
 ## Files (16-bit mono 48 kHz)

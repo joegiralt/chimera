@@ -54,7 +54,7 @@ const EMPTY: Slot = Slot {
 static CACHE: [Slot; SLOTS] = [EMPTY; SLOTS];
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
-/// Searches the audio block may still run (#777, ADR 0211): one. A new
+/// Searches the audio block may still run (private #777, ADR 0211): one. A new
 /// window's search is some 50 k cycles, and eight in one block (a chord
 /// on eight windows) overran it; past the first, a note plays unlocked
 /// and searches in a later block (`Grains::render`).

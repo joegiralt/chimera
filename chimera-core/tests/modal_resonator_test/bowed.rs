@@ -138,7 +138,7 @@ fn steady(out: &[f32]) -> &[f32] {
     &out[SR as usize / 2..SR as usize * 3 / 2]
 }
 
-/// #240: G1 to C7 within `BOW_CENTS` of its note, not an octave low; at
+/// private #240: G1 to C7 within `BOW_CENTS` of its note, not an octave low; at
 /// G1 and C3 partials 2 to 4 on multiples of it.
 #[test]
 fn bowed_is_in_tune() {

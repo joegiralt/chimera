@@ -1,7 +1,7 @@
 # 0255. Edit, rename and delete a controller map on MIDI MAP, and reach it over USB
 
 - **Status:** Proposed (amends 0226)
-- **Deciders:** firmware (#880, PR #879's follow-ups; the owner's "stop pausing, get all 0.3 tickets done")
+- **Deciders:** firmware (private #880, private PR #879's follow-ups; the owner's "stop pausing, get all 0.3 tickets done")
 
 ## Context
 ADR 0226 keeps controller maps as card files a Part names. It left out three things the unit needs to own its maps:
@@ -58,6 +58,6 @@ Bank 1 is frozen (ADR 0198). ORBIT's bank 2 has about 10 KB free, D2 about 4 KB.
 - Not done here: the permanent built-in layer (its CCs aren't reserved yet) and ready-made maps shipped with the firmware.
 
 ## Sources
-- #880; PR #879; #807.
+- private #880; private PR #879; private #807.
 - ADR 0045 (card format), 0198, 0226, 0240 (a whole small file over `put`), 0251, 0253.
 - Elektron and Octatrack file management: rename and delete from the list the file is picked in.

@@ -40,7 +40,7 @@ fn reach(n: f32) -> f32 {
 }
 
 /// An oscillator's `b0` at BLEND `blend` and its own WAVE, before the cap
-/// (#683, ADR 0166): the harmonic at −45 dB rises in octaves, `100^e + 1`
+/// (private #683, ADR 0166): the harmonic at −45 dB rises in octaves, `100^e + 1`
 /// with `e = min(1, 1.5·wave·blend)`, so `|b0|` runs 0.0056 → 0.95 on an
 /// even curve (WAVE 2/3, the default, is ×1; WAVE 0 never loops). Negative,
 /// the paper's root; 0 at `e = 0`.
@@ -70,7 +70,7 @@ pub const LEAN: f32 = 5.0 / 7.0;
 
 /// The output scale for `b0` (`|b0| < 1`): RMS `R`, `R·√2/√(1 − b0²)`, up
 /// to `|b0| = LEAN`; past it the peak `scale·(1 + |b0|)` is held at `PEAK`
-/// (#683, ADR 0166), so the sharp pulse leans in RMS (−8.1 dB at 0.95)
+/// (private #683, ADR 0166), so the sharp pulse leans in RMS (−8.1 dB at 0.95)
 /// rather than clip.
 #[inline(always)]
 pub fn scale_of(b0: f32) -> f32 {

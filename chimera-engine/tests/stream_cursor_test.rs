@@ -556,7 +556,7 @@ fn quiet_fades_over_quiet_fade_and_cancels_wants() {
     assert_eq!(underruns(&rig), 0);
 }
 
-/// #608: a quiet shorter than the head plays on from it once released,
+/// private #608: a quiet shorter than the head plays on from it once released,
 /// warm: no cold start, no card read, the gain rising over `DROP_FADE`.
 #[test]
 fn a_short_quiet_returns_warm_from_its_head() {
@@ -595,7 +595,7 @@ fn a_short_quiet_returns_warm_from_its_head() {
     assert_eq!(underruns(&rig), 0);
 }
 
-/// #1083: a quiet released just short of the head's end, where the head
+/// private #1083: a quiet released just short of the head's end, where the head
 /// can't hold the block and its fade ahead, starts cold: no underrun
 /// counted for a drop-out that never sounded.
 #[test]
@@ -633,7 +633,7 @@ fn a_start_under_quiet_stays_silent() {
         assert!(gains.iter().all(|&(_, g)| g == 0.0));
         assert!(!rig.loud.get(), "never loud");
     }
-    // Still on its head: warm from it, rising over `DROP_FADE` (#608).
+    // Still on its head: warm from it, rising over `DROP_FADE` (private #608).
     p.quiet_off();
     let (plan, gains) = p.block(1.0);
     assert_eq!(p.cur.flow(), Flow::Head(H0));

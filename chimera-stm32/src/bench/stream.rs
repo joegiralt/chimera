@@ -220,7 +220,7 @@ pub(super) fn strike(
     });
 }
 
-/// TAPE STREAM (slice 1 § 10.4, #596): each row's eight voices streamed
+/// TAPE STREAM (slice 1 § 10.4, private #596): each row's eight voices streamed
 /// less the same eight on RAM sources (the LOOP row's), cold, over 8:
 /// what streaming adds a voice, `refresh_bills` and the ports in:
 /// `COST_STREAM`'s measure. `None` rings: not lent, nothing timed.

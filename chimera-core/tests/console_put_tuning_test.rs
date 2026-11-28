@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `put` takes a tuning (#217, ADR 0240, 0259): `/CHIMERA/TUNINGS/<stem>.SCL`
+//! `put` takes a tuning (private #217, ADR 0240, 0259): `/CHIMERA/TUNINGS/<stem>.SCL`
 //! or `.KBM`, any 8.3 stem, a whole file of at most 4 KiB, replacing an old
 //! one; the card is inside the case, so this is how a Scala file gets there.
 #![cfg(all(feature = "card-put", feature = "tuning"))]
@@ -268,7 +268,7 @@ fn ask_rm(s: &mut Mem, path: &str) -> String {
     String::from_utf8(host.out).unwrap()
 }
 
-/// `rm` takes a tuning file put there (#906): the card is inside the case,
+/// `rm` takes a tuning file put there (private #906): the card is inside the case,
 /// so a file `put` can always be taken off, under any 8.3 stem (ADR 0259).
 /// The Parts playing it read again (and play 12-TET with the file gone).
 #[test]

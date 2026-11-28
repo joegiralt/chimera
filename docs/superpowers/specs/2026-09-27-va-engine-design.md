@@ -2,8 +2,8 @@
 
 **Date:** 2026-09-27
 **Status:** Draft rev 2 (after adversarial self-review), awaiting user review
-**Tracks:** epic #118.
-**Builds after:** the FX diet (#36), for its CPU headroom.
+**Tracks:** private epic #118.
+**Builds after:** the FX diet (private #36), for its CPU headroom.
 **Supersedes in part:** ADR 0022's engine-set clause (`EngineType` and `ChainType` are `{Algo, Modal}`). What drives the VCA is the routing spec's concern (`2026-09-27-filter-routing-design.md`); ADR 0035 supersedes 0022's VCA note in part. The rest of 0022 stands; the old VA placeholder it removed stays removed.
 
 ## Intent
@@ -20,7 +20,7 @@ A third engine, **VA**, that is only an oscillator section. It feeds the Part's 
 
 ## Principles (binding)
 
-- **Only what the other engines can't make** (ADR 0033). Plain PWM and generic hard sync are left out: Algo's modulation modes (#38) cover them. The P5 model's own sync is the exception, because it belongs to that model's poly-mod sweep.
+- **Only what the other engines can't make** (ADR 0033). Plain PWM and generic hard sync are left out: Algo's modulation modes (private #38) cover them. The P5 model's own sync is the exception, because it belongs to that model's poly-mod sweep.
 - **One model per voice**, in the style of the Modal Cobalt8. Each model has three macros, A, B and C, and all three are modulation destinations.
 - **Functional core, imperative shell.** Shape builders, BLEP and BLAMP residuals, macro mappings, detune tables, the noise filters' coefficients and the pitch maths are pure, host-tested functions. `VaEngine` is the per-block and per-sample loop.
 - **`f32` only in the render path.** No `f64`, no libm per sample, no heap, no wavetables. Divides happen only per block or per waveform event (at most a few per cycle), never per sample. Trig uses the existing `sin_turns`, and `2^x` uses `algo::math::exp2`. The engine source scan (`engine_source_test.rs`) extends to `dsp/va/`.
@@ -342,7 +342,7 @@ chimera-core/src/dsp/va/
 ## ADRs
 
 - **0033 (new): VA holds only what the other engines can't make.**
-  - The principle, and why plain PWM and hard sync are left to Algo's modes (#38), with P5's sync as the exception.
+  - The principle, and why plain PWM and hard sync are left to Algo's modes (private #38), with P5's sync as the exception.
   - The 11 models and their three macros.
   - The band-limiting method (polyBLEP, polyBLAMP, segment shapes, no wavetables) and its provenance. The code is our own, from the cited papers and Szabo's published supersaw measurements; no Mutable or other synth code is used (ADR 0002).
   - VA's notes end through the routing spec's VCA: the default route ENV 2 → VCA, or the gate when there's no VCA route.

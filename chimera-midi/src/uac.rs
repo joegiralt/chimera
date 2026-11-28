@@ -97,7 +97,7 @@ impl Pacer {
     /// Whether the packet last aimed went unsent by the end of frame
     /// `missed` (`missed`): its own frame has ended. GINTSTS.IISOIXFR names
     /// no endpoint, and in duplex the feedback endpoint's misses raise it
-    /// too (#973).
+    /// too (private #973).
     pub fn late(&self, missed: u16) -> bool {
         let gap = usize::from(missed.wrapping_sub(self.last) & FRAME_MASK);
         gap < HIGH / NOMINAL
@@ -175,7 +175,7 @@ const FRAME_MASK: u16 = 0x7FF;
 /// The frame GINTSTS.IISOIXFR ended, read at bus frame `now` (DSTS.FNSOF)
 /// with SOF pending beside it or not: it is raised at EOPF, inside the
 /// frame that missed, so before the next SOF that frame is `now`, after
-/// it the one before (#973).
+/// it the one before (private #973).
 #[inline(always)]
 pub fn missed(now: u16, sof_pending: bool) -> u16 {
     now.wrapping_sub(u16::from(sof_pending)) & FRAME_MASK
@@ -228,7 +228,7 @@ pub fn aim(diepctl: u32, now: u16) -> u32 {
 /// `aim`'s write for an armed packet a frame ended without, or `None` if
 /// it already waits for the next frame's parity: the incomplete interrupt
 /// is any isochronous IN's, so with both streams running most are the
-/// other's (#943).
+/// other's (private #943).
 #[inline(always)]
 pub fn reaim(diepctl: u32, now: u16) -> Option<u32> {
     let held_odd = diepctl & EONUM != 0;

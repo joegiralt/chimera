@@ -102,7 +102,7 @@ fn every_flt_knob_changes_a_held_note() {
 }
 
 /// Part 1 left and entered again, on its home: B2 and B1 keep the page
-/// (#957), MINUS walks back to the first node.
+/// (private #957), MINUS walks back to the first node.
 fn part_1_home(ui: &mut UiState) {
     feed(ui, Input::press(ButtonId::B2));
     feed(ui, Input::press(ButtonId::B1));

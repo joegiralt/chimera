@@ -46,12 +46,12 @@ pub const SOURCE_MISSING: &str = "SOURCE MISSING";
 pub const NOT_ON_CARD: &str = "SOURCE NOT ON CARD";
 pub const READ_FAILED: &str = "CARD READ FAILED";
 /// A source in more runs than the stream registry keeps (slice 1 § 5.3).
-/// No fix promised: `put` won't replace a sealed file (ADR 0106, #643).
+/// No fix promised: `put` won't replace a sealed file (ADR 0106, private #643).
 pub const FRAGMENTED: &str = "FRAGMENTED · SILENT";
-/// A streamed file the card condemned whole (#609): records that won't
+/// A streamed file the card condemned whole (private #609): records that won't
 /// de-frame, so its voices drop out over them. Its cell reads `BAD FILE`
 /// (`DAMAGED` is a pixel past the column). The band promises no fix: `put`
-/// won't replace a sealed damaged file (ADR 0106, #267).
+/// won't replace a sealed damaged file (ADR 0106, private #267).
 pub const FILE_DAMAGED: &str = "BAD FILE · DROPS OUT";
 /// A ninth streamed source: the registry's eight rows taken.
 pub const STREAMS_FULL: &str = "STREAMS FULL";
@@ -461,7 +461,7 @@ pub(crate) enum HeadFor {
     /// A pick: the name, and ROOT and PERIOD for the Part.
     Pick,
     /// A library load's source, too big whole: the head, then its load
-    /// on the Part (#600).
+    /// on the Part (private #600).
     Load,
 }
 
@@ -530,7 +530,7 @@ enum Recovery {
     Stuck(Backoff),
 }
 
-/// UI passes a failed re-init skips before the next (m4, #761): a second
+/// UI passes a failed re-init skips before the next (m4, private #761): a second
 /// after the first failure, five after each one since.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Backoff(u8);
@@ -600,7 +600,7 @@ impl SourceCell {
     /// stream rows' takes the streamed sources with it
     /// (`Project::follow_card`); only then is the fault cleared, so the
     /// card IRQ never reads another card's blocks through a stale row
-    /// (#610, #1083).
+    /// (private #610, private #1083).
     pub fn recover<S: Store>(&mut self, card: &mut Card, s: &mut S, p: &mut Project) {
         let mut mounted = false;
         self.read = match (s.read_fault(), self.read) {
@@ -610,7 +610,7 @@ impl SourceCell {
             {
                 Recovery::Stuck(Backoff(n - 1))
             }
-            // A mount found another card (#1083), maybe one that bypassed
+            // A mount found another card (private #1083), maybe one that bypassed
             // `card` (the console's, the install's): mounted again here, no
             // re-init, so `card` and the rows follow what the store holds.
             // A read fault re-inits first.
@@ -631,7 +631,7 @@ impl SourceCell {
                 }
             },
         };
-        // The rows follow the card mounted now: another's go (#610, #1083).
+        // The rows follow the card mounted now: another's go (private #610, private #1083).
         // NO CARD forgets nothing here, so the same card back keeps them.
         if let Card::Ready(v) = *card
             && p.follow_card(v)
@@ -668,7 +668,7 @@ impl SourceCell {
 
     /// Once a frame: a streamed source whose Part moved START, the loop or
     /// XFADE off its heads re-stages them `REHEAD` after the last turn;
-    /// a note holding it keeps the old ones (spec § 5.6, #588, #598).
+    /// a note holding it keeps the old ones (spec § 5.6, private #588, private #598).
     /// Beside no other card work.
     #[cfg_attr(not(feature = "tape"), allow(unused_variables))]
     pub fn tick(&mut self, p: &mut Project) {
@@ -766,7 +766,7 @@ impl SourceCell {
 
     /// A library load landed `part` on card file `stem` (`size` B) too big
     /// whole: its head read, then it loads as MIX + PLUS on SOURCE would,
-    /// as its heads (#600).
+    /// as its heads (private #600).
     /// A job already queued keeps its slot: then nothing streams.
     pub fn stream_from_card(&mut self, part: PartId, stem: Stem, size: u32) {
         if self.job.is_some() {

@@ -1,10 +1,10 @@
 # 0345. The TAPE importer makes the same bits on every host: rubato patched scalar, libm's math
 
 - **Status:** Proposed
-- **Deciders:** owner (#1160: resampling deterministic on every host, the factory TAPE sources rebuilt once); firmware
+- **Deciders:** owner (private #1160: resampling deterministic on every host, the factory TAPE sources rebuilt once); firmware
 
 ## Context
-The same WAV made differently named `.SRC` files (the name is the CRC) through `chimera-import tape`, the editor's `tape.wasm` (the same converter, ADR 0093) and `just factory-tapes`, depending on the host (#1160). Two causes, both in the last bits of f32 values that the TPDF dither and the 12-bit rounding then turn, now and then, into a sample 1 LSB apart:
+The same WAV made differently named `.SRC` files (the name is the CRC) through `chimera-import tape`, the editor's `tape.wasm` (the same converter, ADR 0093) and `just factory-tapes`, depending on the host (private #1160). Two causes, both in the last bits of f32 values that the TPDF dither and the 12-bit rounding then turn, now and then, into a sample 1 LSB apart:
 
 - rubato 5's sinc resampler picks its dot product at run time (`make_interpolator`: AVX or SSE on x86-64, Neon on aarch64, scalar elsewhere, wasm32 included), and each sums in its own order.
 - rubato builds its sinc table with the platform's `f32::sin` and its window with `f64::cos` (through `windowfunctions`). glibc and libm (wasm32's) differ in the last bit for about 1.3 % of the table's sines and 3 % of the window's cosines.
@@ -33,7 +33,7 @@ rubato's scalar interpolator alone (reachable through its undocumented `bench_as
 - WAVE MORPH no longer follows the build path; a pipeline change reaches it only by keeping it again (and changing TINZ, the owner's call).
 
 ## Sources
-- #1160; ADR 0093 (the importer), ADR 0325 (WAVE MORPH frozen).
+- private #1160; ADR 0093 (the importer), ADR 0325 (WAVE MORPH frozen).
 - rubato 5.0.1 (MIT OR Apache-2.0, Henrik Enquist), https://github.com/HEnquist/rubato: `src/asynchro_sinc.rs` (`make_interpolator`), `src/sample.rs`, `src/sinc.rs`.
 - windowfunctions 0.1.1 (MIT, Henrik Enquist), https://github.com/HEnquist/windowfunctions-rs.
 - libm 0.2.16 (MIT, a port of musl's libm), https://github.com/rust-lang/compiler-builtins.

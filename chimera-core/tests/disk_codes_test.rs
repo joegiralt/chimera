@@ -579,7 +579,7 @@ fn retired_never_live() {
             (11, 2)
         ]
     );
-    // TAPE's MODEL REVERSE (#369): LOOP with END before START; PING-PONG
+    // TAPE's MODEL REVERSE (private #369): LOOP with END before START; PING-PONG
     // and ONESHOT, folded into PLAY (ADR 0170); TRON and MODE ONE, into
     // WALK's TRON and DIRECTION FORWARD (ADR 0203). TUNING's TUNE1–TUNE8,
     // for SCALA's named file (ADR 0259).

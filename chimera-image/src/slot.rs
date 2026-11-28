@@ -25,8 +25,8 @@ const SCB_VTOR: u32 = 0xE000_ED08;
 /// The stub's code, bytes 8..32 of the code word, as Thumb-2 halfwords.
 /// The two loads read the literals at 0x20 and 0x24 (the tag word).
 const CODE: [u16; 12] = [
-    0x4805, // ldr  r0, [pc, #20]  0x08020000 (literal at 0x20)
-    0x4906, // ldr  r1, [pc, #24]  0xE000ED08 (literal at 0x24)
+    0x4805, // ldr  r0, [pc, private #20]  0x08020000 (literal at 0x20)
+    0x4906, // ldr  r1, [pc, private #24]  0xE000ED08 (literal at 0x24)
     0x6008, // str  r0, [r1]       VTOR <- bank 1
     0xF3BF, 0x8F4F, // dsb sy
     0xF3BF, 0x8F6F, // isb sy

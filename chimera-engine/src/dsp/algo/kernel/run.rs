@@ -21,7 +21,7 @@ pub(super) fn pick2(env: &mut [OpEnv; OPS], a: usize, b: usize) -> (&mut OpEnv, 
 /// One sample of one operator, exactly as `render_samples` does it. With
 /// `PM` false (no link, FEEDBACK 0) the PM is left out: `0 · x` is ±0 or
 /// NaN, and either casts to phase 0. The increment then steps by `dinc`
-/// (#164), 0 but under a fast pitch route.
+/// (private #164), 0 but under a fast pitch route.
 #[inline(always)]
 fn tick<const N: usize, const PM: bool>(
     st: &mut OpState,

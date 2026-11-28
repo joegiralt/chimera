@@ -7,7 +7,7 @@
 //! v1.5 § Instrument (ping-pong); Morphagene manual (Slide, Vari-Speed).
 
 // TAPE's DSP as bank 1 builds it: under `bank2` the engine is the door's
-// proxy (tape_proxy_test), and none of this links (#811).
+// proxy (tape_proxy_test), and none of this links (private #811).
 #![cfg(not(feature = "bank2"))]
 
 mod common;
@@ -1243,7 +1243,7 @@ fn scrub_motion_drop_with_a_jump_stays_bounded() {
     }
 }
 
-/// A fresh note at MOTION about 0, MOTION then running backward (#383):
+/// A fresh note at MOTION about 0, MOTION then running backward (private #383):
 /// the head turns at its loop's start, so the turn's block has an event at
 /// once, in the new frame (it once wrapped as LOOP's flip, dropping the
 /// finger, and read past the source's end). At SCRUB's defaults (LENGTH 1,

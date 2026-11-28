@@ -25,5 +25,5 @@ FUZZ (ADR 0156) is a kernel of about 3.3 KB of code and a 2 KB law table, read b
 - The unit's bench of FUZZ (Task 13) runs from bank 2, as it ships.
 
 ## Sources
-- ADR 0137, 0142, 0156; issue #614.
+- ADR 0137, 0142, 0156; private issue #614.
 - `chimera-engine/src/dsp/voice_fx/fuzz.rs` (`Fuzz::play`, `FuzzDoor`), `chimera-engine/src/bank2.rs`, `chimera-stm32/build.rs` (`bank2.x`), `chimera-engine/tests/fuzz_proxy_test.rs`, `chimera-core/src/bank2.rs` (`closed_text`).

@@ -583,7 +583,7 @@ fn every_cable_has_its_jack_and_name() {
     }
 }
 
-// The configuration as one static (#885): layouts past the control
+// The configuration as one static (private #885): layouts past the control
 // buffer, answered by the class from `usb_config`'s bytes.
 
 /// The fake allocator's addresses, in `session`'s order: the console's
@@ -650,7 +650,7 @@ fn shipping_layout_served_from_the_static_cuts_to_wlength() {
 /// the stereo capture, the playback's OUT 3 and feedback IN 5.
 const DUPLEX: StaticLayout = usb_config::duplex(NAME, 0x02, 0x83, 0x84, (0x03, 0x85));
 
-/// Both streams, the six-channel capture and one cable (#885).
+/// Both streams, the six-channel capture and one cable (private #885).
 const FULL: StaticLayout = StaticLayout {
     cables: 1,
     name: NAME,
@@ -815,7 +815,7 @@ fn a_configuration_read_cut_short_answers_nothing_else_with_its_bytes() {
         get_interface(5),
         get_interface(0),
         get_config(9),
-        // The device, configuration and BOS at another index (#943).
+        // The device, configuration and BOS at another index (private #943).
         get_descriptor(1, 1),
         get_descriptor(2, 1),
         get_descriptor(0x0F, 1),

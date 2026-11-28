@@ -483,7 +483,7 @@ fn a_closed_bank2_labels_the_sem_filter() {
 
 /// Closed, every KEY plays FULL (ADR 0303): KEY's cell reads NEEDS UPDATE
 /// for any key but FULL, as the delay's TYPE does, never the stored key
-/// (#1057). FULL plays from bank 1, and reads FULL.
+/// (private #1057). FULL plays from bank 1, and reads FULL.
 #[test]
 fn a_closed_bank2_labels_a_key_that_plays_full() {
     use chimera_core::addr::{BlockRef, ParamAddr};

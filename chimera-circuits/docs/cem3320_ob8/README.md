@@ -27,7 +27,7 @@ The lab left adopting them to the owner, as a product call. The estimated cost w
 ## Lab history
 
 - **`cem3320-lab`, 19c87c8e**: this model, ported from `chimera-utils/src/cem3320.rs`. The ledger is (private notes).
-- **`curtis-lab`, cec352e9**: the earlier CURTIS lab (#720). It was the 2040 REV2 structure with a resonance limiter, and the owner rejected it. That model is not in the crate. Only its stimuli came over (`stimuli::{bassline, stab, pad}`). Its research and notes are kept as history: `curtis-history-research.md`, `curtis-history-notes.md`.
+- **`curtis-lab`, cec352e9**: the earlier CURTIS lab (private #720). It was the 2040 REV2 structure with a resonance limiter, and the owner rejected it. That model is not in the crate. Only its stimuli came over (`stimuli::{bassline, stab, pad}`). Its research and notes are kept as history: `curtis-history-research.md`, `curtis-history-notes.md`.
 
 ## Docs here
 

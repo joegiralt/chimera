@@ -1,7 +1,7 @@
 # 0186. TAPE says what it can't play where the player is
 
 - **Status:** Proposed
-- **Deciders:** owner (#698), firmware
+- **Deciders:** owner (private #698), firmware
 - **Amends:** [0178](0178-tape-model-lists-one-loop-and-ping-and-deck-holds-the-glyphs-knobs.md) (no TAPE page cell dimmed), [0151](0151-a-refused-kind-or-algorithm-is-shown-dimmed-with-its-reason.md) (held choices)
 
 ## Context
@@ -26,5 +26,5 @@ The adversarial review (musical findings 1, 3, 5 and 14) found TAPE silent or in
 - The band strings fit 216 px (`tape_musical_ui_test`).
 
 ## Sources
-- #698; (private notes) findings 1, 3, 5, 14.
+- private #698; (private notes) findings 1, 3, 5, 14.
 - `chimera-core/src/ui/{view,held,renderer}.rs`, `chimera-core/tests/tape_musical_ui_test.rs`.

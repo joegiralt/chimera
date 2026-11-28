@@ -210,7 +210,7 @@ const fn settings_slots() -> usize {
 
 /// What an answer's sections read: the box, its cells' context, the
 /// refusals PART says, and the synced cells' clock, read once so both
-/// passes see one fold (#1059).
+/// passes see one fold (private #1059).
 #[derive(Clone, Copy)]
 struct Reading<'a> {
     ui: &'a UiState,

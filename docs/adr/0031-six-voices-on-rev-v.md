@@ -50,7 +50,7 @@ further optimisation as private issue #141.
 - **Apply the spec's fallbacks to reach ≤ 1,000 anyway:** each trades a
   small, deliberate sound change (a cheaper saturation curve, a shared
   LFO, a coarser compressor control rate, fewer reverb taps) for headroom
-  the voice count does not need at 1,360; parked with the budget in #141
+  the voice count does not need at 1,360; parked with the budget in private #141
   instead of spent now.
 - **Spend the freed cycles on a second reverb or effect:** at 1,360 there
   are only about 98 cycles/voice beyond A16 ∪ A17's 842 (7,000 − 1,360 =
@@ -62,7 +62,7 @@ Nothing sheds on rev V: 6 × 842 + 1,360 = 6,412 ≤ 7,000. ADR 0027's
 shedding still governs rev Y and any costlier engine; its tests pin the
 pre-diet voice share. About 98 cycles per voice are left for the
 modulation modes. The FX bus still runs above the spec's 1,000-cycle
-target; closing that gap is tracked, not blocking, in #141.
+target; closing that gap is tracked, not blocking, in private #141.
 
 ## Sources
 - `docs/superpowers/specs/2026-09-27-fx-diet-design.md` § Intent.

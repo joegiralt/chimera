@@ -1,12 +1,12 @@
 # 0259. TUNING picks Scala files by name, and MAPPING lays them on the keys per Part
 
 - **Status:** Proposed (supersedes 0240's card files, slots and unmapped-keys parts)
-- **Deciders:** owner (#907, 2026-11-10: parity with stock PreenFM3's Mixer › Scala, files picked by their own name, KEYBOARD/CONTINUOUS per Part; and on review, long file names supported, shown by their long name, scrolling while focused), firmware
+- **Deciders:** owner (private #907, 2026-11-10: parity with stock PreenFM3's Mixer › Scala, files picked by their own name, KEYBOARD/CONTINUOUS per Part; and on review, long file names supported, shown by their long name, scrolling while focused), firmware
 
 ## Context
 ADR 0240 gave each Part a tuning and read Scala files from eight fixed slots, `TUNE1.SCL` to `TUNE8.SCL`, shown on screen as `TUNE3`. It rejected "a listing of the folder as the choice" (names that move when a file is added, and a dynamic cell format bank 1 lacks) and "unmapped keys silent" (a note-on refusal in bank 1).
 
-Stock PreenFM3 browses up to 128 `.scl` files by name, and maps them per instrument KEYBOARD (the octave rounded up to whole octaves of keys, a 7-note scale starting each octave on C, the spare keys silent) or CONTINUOUS. The owner asked for both (#907). ORBIT's bank 2 has about 2.4 KB free, below ADR 0251's 8 KB line, so the feature may go to bank 1; D2 has about 3.6 KB free.
+Stock PreenFM3 browses up to 128 `.scl` files by name, and maps them per instrument KEYBOARD (the octave rounded up to whole octaves of keys, a 7-note scale starting each octave on C, the spare keys silent) or CONTINUOUS. The owner asked for both (private #907). ORBIT's bank 2 has about 2.4 KB free, below ADR 0251's 8 KB line, so the feature may go to bank 1; D2 has about 3.6 KB free.
 
 ## Decision
 - **The choice.** `PartParams::TUNING` keeps its code and place: `12-TET`, `JUST`, `PYTHAG`, `MEANTONE`, `WERCK`, `MTS`, then one choice `SCALA` (6 on the cell) that plays the Part's Scala file, saved under a fresh disk code, 14. The old `TUNE1`–`TUNE8` disk codes (6–13) are retired: each is a refused code and the Part plays 12-TET. No compatibility past safe.
@@ -16,7 +16,7 @@ Stock PreenFM3 browses up to 128 `.scl` files by name, and maps them per instrum
 - **The page.** SETTINGS › AUDIO ROUTING › TUNING: A TUNE, B TUNING, C MAPPING.
   - Turning TUNING past `MTS` walks the card's `/CHIMERA/TUNINGS` `.SCL` files in the order of the names they show, stopping at the last; turning back past the first returns to `MTS`. With no files it stops at `MTS`. The focus band's line shows the `.scl` description (its first line that isn't a comment), upper case, 30 characters, or `<STEM>.SCL` when blank, `NO FILE PICKED` on SCALA without one.
   - The first 128 `.SCL` files in folder order are reached (`MAX_FILES`, stock's cap), and a read passes at most 256 files of any kind: a detent costs a bounded folder read however many files the card holds (a 5,000-file archive with a Mac's twins: 80 blocks a read, against 2,525 for the whole folder). Turning up past the last file reached when there are more says `FIRST 128 FILES ONLY`. No listing is kept. The turn's detents are counted in bank 1 (`Tuned::turn`); the next card pass reads the folder once a file detent and moves (`ui::tuning_walk::turn`). The current file's place comes from `SHOWN` without a read.
-  - A Mac leaves `._NAME.SCL` and `.DS_Store` (#930). The FAT listing skips hidden-attribute entries (`Entry::hidden`). Short names holding `_` are refused by `FileName`, and long names starting `.` are skipped. `list_stems` (MIDI MAP's controller list) takes the extensions it lists (`.A`/`.B`). A hidden file is still found by name, so a write never makes a second entry of its name. A controller map copied with a long name now lists too (its `~` stem), shown by the name inside it as before.
+  - A Mac leaves `._NAME.SCL` and `.DS_Store` (private #930). The FAT listing skips hidden-attribute entries (`Entry::hidden`). Short names holding `_` are refused by `FileName`, and long names starting `.` are skipped. `list_stems` (MIDI MAP's controller list) takes the extensions it lists (`.A`/`.B`). A hidden file is still found by name, so a write never makes a second entry of its name. A controller map copied with a long name now lists too (its `~` stem), shown by the name inside it as before.
 - **MAPPING** (`PartParams::MAPPING`, id 12, disk ident `MAPPING`): `CONTIN.` (continuous, 0, the default: ADR 0240's no-`.kbm` layout) and `KEYBD` (keyboard, 1). Full words don't fit the cell; the guide spells them out, `KEYBD` as the filter's.
   - KEYBOARD is a `Keymap` (`Keymap::keyboard`): its size the scale's steps rounded up to a multiple of 12, degree 0 on middle C at 12-TET's pitch, the period the scale's own, the keys past the degrees unmapped.
   - A `.KBM` of the same stem wins over MAPPING; the band on MAPPING says `<STEM>.KBM MAPS THE KEYS`. On a built-in or MTS it says `FOR SCALA FILES`.
@@ -43,6 +43,6 @@ Stock PreenFM3 browses up to 128 `.scl` files by name, and maps them per instrum
 - **Measured** against main ae687093: see the PR (`tools/bank1-budget.txt` lines name this ADR).
 
 ## Sources
-- #907; ADR 0240, 0251; #217.
+- private #907; ADR 0240, 0251; private #217.
 - Stock PreenFM3 firmware, `ScalaFile::applyScalaScale` and `FMDisplayMixer` (GPL-3.0: behaviour read, no code taken).
 - Scala file formats, Manuel Op de Coul (huygens-fokker.org/scala/scl_format.html, help.htm#mappings).

@@ -278,7 +278,7 @@ impl Instrument {
             return true;
         }
         // Bank 2's (`AdmitDoor::admit_sym`); closed, one worst note-on a
-        // block (`clear_left`), as before #306.
+        // block (`clear_left`), as before private #306.
         match Self::admission(|d| d.admit_sym(self, vi, params, note)) {
             Some(ok) => ok,
             None => {

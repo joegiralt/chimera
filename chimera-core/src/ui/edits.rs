@@ -160,7 +160,7 @@ impl UiState {
         true
     }
 
-    /// START or END turned on a held source (#698 finding 6): in time,
+    /// START or END turned on a held source (private #698 finding 6): in time,
     /// `onset::stepped`; with MIX, to the next onset the turn's way, or
     /// left where it is with none in RAM. `false` for any other cell.
     pub(super) fn turn_window(&mut self, at: PartId, a: ParamAddr, delta: i8, shift: bool) -> bool {

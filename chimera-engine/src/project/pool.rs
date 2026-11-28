@@ -115,12 +115,12 @@ pub struct Pool {
     /// AXI, not on the stack. Nothing reads it but the load.
     scratch: Sound,
     /// The scratch's map record a closed door left unread, for its slot
-    /// (#862).
+    /// (private #862).
     scratch_kept: KeptMap,
     /// Moved by every hand-out of the scratch to a writer (ADR 0305): a
     /// library read's `ReadPart` adopts only at the epoch it read at.
     scratch_epoch: u16,
-    /// The volume the stream rows' files are on; `None` with none (#1083).
+    /// The volume the stream rows' files are on; `None` with none (private #1083).
     pub(in crate::project) streams_on: Option<VolumeId>,
 }
 
@@ -131,7 +131,7 @@ enum SrcSlot {
     /// Held: its bytes in the arena, its row published.
     Live(SourceEntry),
     /// Kept by ref with no bytes (its card file missing, damaged, too big,
-    /// or unread), costing nothing; why, for its SOURCE cell (#372).
+    /// or unread), costing nothing; why, for its SOURCE cell (private #372).
     Absent(SourceRef, Absence),
     /// Out of the index, its row still live until its hole compacts: a
     /// voice may hold it (ADR 0087's retirement).
@@ -545,7 +545,7 @@ impl EncodedSound<'_> {
     }
 
     /// `sound_crc` of the Sound decoded: the same bytes, hashed. Closed,
-    /// a map record isn't the Sound's: it isn't hashed (#862). Out of
+    /// a map record isn't the Sound's: it isn't hashed (private #862). Out of
     /// line: bank 1 holds every caller.
     #[inline(never)]
     #[optimize(size)]
@@ -619,7 +619,7 @@ impl EncodedSound<'_> {
     }
 
     /// Its map record onto `k`, if bank 2's closed door leaves it unread
-    /// (#815).
+    /// (private #815).
     #[optimize(size)]
     pub(in crate::project) fn keep_map(&self, k: &mut KeptMap) {
         let _ = self.each(|e| {

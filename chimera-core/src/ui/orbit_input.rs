@@ -111,7 +111,7 @@ impl UiState {
 
     /// The UI's own part of a publish: SETTINGS > TUNING, MIDI CONFIG ›
     /// MPE's zones (ADR 0252), and nothing for a Part whose SOURCE sits on
-    /// a card row it hasn't loaded, as its cell reads (#742).
+    /// a card row it hasn't loaded, as its cell reads (private #742).
     pub fn publish_ui(&self, out: &mut AudioShared) {
         out.tune = self.midi.tune;
         out.mpe = self.midi.mpe;

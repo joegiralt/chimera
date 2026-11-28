@@ -312,7 +312,7 @@ pub enum Bank2Refusal {
     /// Card work is pending in the UI.
     Busy,
     /// The project has unsaved changes the install's restart would lose
-    /// (#1064): nothing written.
+    /// (private #1064): nothing written.
     Unsaved,
     /// No staged file.
     Nothing,
@@ -380,7 +380,7 @@ pub enum Bank2Answer {
 impl Bank2Answer {
     /// The unit restarts once this answer is out: USB took its layout at
     /// boot with the door closed (console alone), and only a boot lays out
-    /// what the open door brings (USB MIDI and audio, #1064).
+    /// what the open door brings (USB MIDI and audio, private #1064).
     pub const fn restarts(&self) -> bool {
         match self {
             Bank2Answer::Open { .. } => true,
@@ -408,7 +408,7 @@ pub enum RestartKind {
 /// request, each only once its answer is `sent` (a stalled one keeps the
 /// unit up for the host to ask again); an install that opened the door
 /// whether or not its answer stalled, as its USB needs the boot either
-/// way (#1064).
+/// way (private #1064).
 pub fn restart_after(
     dfu: bool,
     sweep: Option<super::SweepAsk>,

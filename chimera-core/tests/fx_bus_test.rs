@@ -305,7 +305,7 @@ fn the_master_section_is_off_by_default() {
     }
 }
 
-/// #61: an effect at MIX 0 keeps running on its send, so bringing MIX back
+/// private #61: an effect at MIX 0 keeps running on its send, so bringing MIX back
 /// up plays what the send is doing now. A burst into each effect, MIX 0
 /// through 2 s of silence, then MIX back to 0.5: the delay's line and the
 /// reverb's ring have long let the burst go, and the return stays silent.

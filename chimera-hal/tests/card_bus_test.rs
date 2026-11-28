@@ -55,7 +55,7 @@ fn stream_stuck_after_watchdog() {
     assert!(b.stuck(Ms(10_000)).is_none());
 }
 
-/// M2 (#761): a slow card within the SD spec waits up to 100 ms (Nac)
+/// M2 (private #761): a slow card within the SD spec waits up to 100 ms (Nac)
 /// for each block's token. A 9-block chunk at 90 ms a block holds the bus
 /// 810 ms; renewed at each burst, the watchdog never calls it stuck, and
 /// a burst that then stalls is still caught 200 ms after it began.
@@ -224,7 +224,7 @@ fn a_stream_take_drops_a_stale_abort() {
     assert!(b.take_abort());
 }
 
-/// #1086's re-review: the mount's `Moved` is one compare-exchange from
+/// private #1086's re-review: the mount's `Moved` is one compare-exchange from
 /// `Clear`, so a `Read` the card IRQ sets between a look and the raise is
 /// never overwritten.
 #[test]
@@ -237,7 +237,7 @@ fn moved_never_overwrites_a_read_fault() {
     assert_eq!(b.fault(), CardFault::Read);
 }
 
-/// #766: the watchdog's abort carries the hold it judged; the IRQ drops
+/// private #766: the watchdog's abort carries the hold it judged; the IRQ drops
 /// one whose hold isn't its transfer's (a give and retake between the
 /// judge and the ask), or that a burst renewed since.
 #[test]
@@ -266,7 +266,7 @@ fn a_stale_abort_never_stops_a_fresh_transfer() {
 
 /// From thread context an ask re-reads the hold: one already renewed or
 /// re-taken since the judge is not asked at all, so the asker may judge
-/// again (#766's review).
+/// again (private #766's review).
 #[test]
 fn an_ask_on_a_hold_already_moved_is_not_made() {
     let b = CardBus::new();
@@ -279,7 +279,7 @@ fn an_ask_on_a_hold_already_moved_is_not_made() {
     assert!(b.take_abort());
 }
 
-/// #569: a UI that has waited `UI_TURN_MS` asks a turn; the card IRQ then
+/// private #569: a UI that has waited `UI_TURN_MS` asks a turn; the card IRQ then
 /// parks (`Wanted`) instead of taking the bus, the UI takes it, and its
 /// give wakes the IRQ. Taking ends the turn; a UI that gives up cancels it.
 #[test]

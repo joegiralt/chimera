@@ -62,7 +62,7 @@ pub use crate::dsp::limiter::DacBlocks;
 /// view (`run_block`).
 const NO_SOURCES: GateView<'static> = GateView::empty();
 
-/// A note waiting for its voice's fade to end (#33 M7), and the source it
+/// A note waiting for its voice's fade to end (private #33 M7), and the source it
 /// latched at its note-on (TAPE).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Waiting {
@@ -81,7 +81,7 @@ enum Plays {
     /// A Sympathetic note on its sounding voice (a re-strike, a glide
     /// steal, a CUT): struck at the block's render, after every note-on of
     /// the block has booked, so its clear is judged against the bookings
-    /// as they stand (#306, ADR 0311). One that can't is faded and waits.
+    /// as they stand (private #306, ADR 0311). One that can't is faded and waits.
     Strike,
 }
 
@@ -251,10 +251,10 @@ pub struct Instrument {
     /// Each Part's WIDTH as its side last played it (ADR 0294).
     widths: crate::stereo::PartWidths,
     /// Each Part's `loads` when its voices were last faded for a new Sound
-    /// (`fade_replaced`, #14).
+    /// (`fade_replaced`, private #14).
     faded: [Loads; MAX_PARTS],
     /// The Parts whose fast pitch routes ramp ALGO (`engines::pitch_ramps`,
-    /// #164), a bit each: taken with the bills, once a publish.
+    /// private #164), a bit each: taken with the bills, once a publish.
     ramps: u8,
 }
 
@@ -273,7 +273,7 @@ pub const SYM_CLEAR_BUDGET: usize = SYM_NOTE_ON_CLEAR_MAX;
 
 /// The unit's string clear, cycles a byte: SYM NOTE-ON LOW's 225,533
 /// cycles for 31,392 B (DWT, rev V, 2026-10-02; 7.2), rounded up. Unit
-/// re-read owed (#1026, ADR 0311).
+/// re-read owed (private #1026, ADR 0311).
 pub const SYM_CLEAR_CYCLES_PER_BYTE: u32 = 8;
 
 /// ADR 0262's unbilled overhead, cycles a sample: a block's, and a Part's

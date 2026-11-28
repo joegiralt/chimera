@@ -6,7 +6,7 @@
 - **Supersedes in part:** [0086](0086-every-gesture-shows-a-contextual-hint-in-the-focus-band.md), for the Sound browser's hint rows.
 
 ## Context
-Testers save a good patch, update the firmware and come back to it, or carry a Sound from one project to another. ADR 0045 reserved `FileKind` 1 and `/CHIMERA/SOUNDS`, and nothing wrote or read them. Loading must work after an update: a Sound saved on a build that knows more or fewer params has to load (no-legacy-compat rule), and the card must stay safe: stock PreenFM3 files are never touched (#405).
+Testers save a good patch, update the firmware and come back to it, or carry a Sound from one project to another. ADR 0045 reserved `FileKind` 1 and `/CHIMERA/SOUNDS`, and nothing wrote or read them. Loading must work after an update: a Sound saved on a build that knows more or fewer params has to load (no-legacy-compat rule), and the card must stay safe: stock PreenFM3 files are never touched (private #405).
 
 ## Decision
 1. **The library file.** `FileKind` 1 in `/CHIMERA/SOUNDS`, `S#######.A|B` (ADR 0045's pair). User ids `S0000001`-`S8999999`, a save allocating top + 1, then the lowest free; factory ids from `S9000001`, never allocated by a save. A save is always a new id; duplicate names are allowed. `SOUNDS` is made on the first save, never at mount.
@@ -36,5 +36,5 @@ Testers save a good patch, update the firmware and come back to it, or carry a S
 
 ## Sources
 - `docs/superpowers/specs/2026-10-09-sound-library-design.md` (owner decisions 2026-10-10).
-- ADRs 0043, 0045, 0081, 0086, 0087, 0099, 0102; issue #405 (stock files).
+- ADRs 0043, 0045, 0081, 0086, 0087, 0099, 0102; private issue #405 (stock files).
 - `chimera-fat/tests/stock_files_test.rs`, `chimera-core/tests/library_*_test.rs`.

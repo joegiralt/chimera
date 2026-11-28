@@ -1,7 +1,7 @@
 # 0149. Dialogs confirm with EDIT and cancel with MENU or SEQ
 
 - **Status:** Proposed
-- **Deciders:** owner, from tester feedback (#563)
+- **Deciders:** owner, from tester feedback (private #563)
 
 ## Context
 ADR 0081 gave every chain one D-pad: SEQ up, EDIT down, MENU leaves. It left
@@ -40,4 +40,4 @@ prompt, since the press edge is spent before the prompt exists. Console
 scripts that answered with `key SEQ` use `key EDIT`.
 
 ## Sources
-Issue #563; ADRs 0066, 0077, 0081, 0086.
+Private issue #563; ADRs 0066, 0077, 0081, 0086.

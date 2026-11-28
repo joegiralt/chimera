@@ -16,8 +16,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-10-02-usb-console-design.md` (owner-reviewed 2026-10-02, binding, § The owner's answers included). Also binding:
 - ADR 0068 (Proposed). Task 12 moves it to Accepted after the flash; it is not otherwise edited once accepted.
-- ADRs 0019 (note sources) and 0066 (SETTINGS; USB CONFIG stays `Later`, #269).
-- Issues: #203 (USB MIDI), #204 (USB audio), #269 (USB CONFIG).
+- ADRs 0019 (note sources) and 0066 (SETTINGS; USB CONFIG stays `Later`, private #269).
+- Issues: private #203 (USB MIDI), private #204 (USB audio), private #269 (USB CONFIG).
 
 **Branch:** `usb-console`, cut from `nav-core` at `4653c3a`. It lands after `nav-core` (Pre-flight 1).
 
@@ -1669,7 +1669,7 @@ Every command the ship checklist names exists: `just flash`, `flash-bench`, `usb
   - Modal: STRING 405/voice; RES 1 491/voice, 13 315 for 8 voices (over budget, so the cost allocator steals voices); RES48 1 992/voice.
   - Bus: 1 146.
   - PROJ CRC: 1 173 308 cycles, 2.4 ms.
-  - Note-on bursts: SYM NOTE-ON LOW 225 k cycles; filed as #306.
+  - Note-on bursts: SYM NOTE-ON LOW 225 k cycles; filed as private #306.
 
 ### Ship flash checklist (Task 12, the owner)
 

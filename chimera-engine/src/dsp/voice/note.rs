@@ -131,7 +131,7 @@ impl Voice {
     }
 
     /// What the hit its DRUM slot sounds runs, for its Part's kit bill
-    /// (`DrumEngine::runs`, #977).
+    /// (`DrumEngine::runs`, private #977).
     /// Inlined into its one caller, bank 2's (ADR 0320).
     #[inline(always)]
     pub fn drum_runs(&self) -> Option<crate::dsp::drum::sound::Runs> {
@@ -142,7 +142,7 @@ impl Voice {
     }
 
     /// What its DRUM hit's live follow adds its next block, its Part's
-    /// kit at `seq` (`DrumEngine::follow_state`, #962); 0 for any other
+    /// kit at `seq` (`DrumEngine::follow_state`, private #962); 0 for any other
     /// slot.
     /// Inlined into its one caller, bank 2's (ADR 0320).
     #[inline(always)]

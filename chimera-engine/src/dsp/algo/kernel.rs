@@ -246,7 +246,7 @@ impl Kernel {
     }
 
     /// `render` with each table operator's increment ramping by `dinc[op]`
-    /// a sample (signed, wrapping), from its `inc` on the first (#164): a fast
+    /// a sample (signed, wrapping), from its `inc` on the first (private #164): a fast
     /// route on the voice's pitch. A noise or formant operator reads 0.
     /// Every loop adds the step, 0 under `render`: one loop for both, so
     /// all zeros renders as `render`, bit for bit.
@@ -607,7 +607,7 @@ impl Kernel {
             }
             env.store(run);
         }
-        // A ramp's block: Σ (inc + s·dinc) for s < 64 (#164); 0 adds 0.
+        // A ramp's block: Σ (inc + s·dinc) for s < 64 (private #164); 0 adds 0.
         let ramp = dinc.wrapping_mul((BLOCK_SIZE * (BLOCK_SIZE - 1) / 2) as i32);
         self.phase[op] = self.phase[op]
             .wrapping_add(o.inc.wrapping_mul(BLOCK_SIZE as u32))

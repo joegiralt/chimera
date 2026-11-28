@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Incoming pitch bend and the sustain pedal (#437): per Part, smoothed,
-//! on every engine; every other CC is the Part's MIDI map's (#247).
+//! Incoming pitch bend and the sustain pedal (private #437): per Part, smoothed,
+//! on every engine; every other CC is the Part's MIDI map's (private #247).
 
 mod common;
 use common::{InstRig, Rig, SR, goertzel, init_params, tri};
@@ -372,7 +372,7 @@ fn bend_round_trips_through_a_project_and_an_old_file_reads_the_default() {
     }
 }
 
-// ---- channel mode: CC 120, 121, 123 (#501) ----
+// ---- channel mode: CC 120, 121, 123 (private #501) ----
 
 use chimera_core::note_queue::{ChannelMode, ChannelModeEvent, InEvent};
 

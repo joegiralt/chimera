@@ -21,7 +21,7 @@ use chimera_hal::BLOCK_SIZE;
 /// The door's entry (`DelayDoor::run`): one block of the delay. GRAIN, or
 /// TAPE fading back from it, goes on to `grain::run`; a firmware build
 /// without bank 2 has no room for GRAIN and plays TAPE (ADR 0202).
-/// Whether `buf` is known all +0: the idle skip's (#793).
+/// Whether `buf` is known all +0: the idle skip's (private #793).
 #[inline(never)]
 pub fn run(
     d: &mut TapeDelay,
@@ -71,7 +71,7 @@ pub fn run(
 }
 
 /// Whether a steady, unfaded block of `span` would leave everything but the
-/// transport and the write head as it is (#793): the send all +0, the line
+/// transport and the write head as it is (private #793): the send all +0, the line
 /// all zero (`zeros`), so the head reads +0 at any finite delay; the tone's
 /// state a fixed point of its one-pole on that +0, and the write it then
 /// makes, `to_line` of the send plus its saturated feedback, 0; and the
@@ -253,7 +253,7 @@ pub(super) fn span<const FADE: bool, const RAMP: bool, const GLIDE: bool>(
 
 /// `libm::tanhf`, the same operations in the same order, inlined into the
 /// loop: bit for bit libm's at every input (`tanh_is_libms`), without the
-/// call, its register spills and its flag-raising stores (#793). Those
+/// call, its register spills and its flag-raising stores (private #793). Those
 /// stores (`force_eval!`) change no value and are left out.
 #[inline(always)]
 fn tanhf(mut x: f32) -> f32 {

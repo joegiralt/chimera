@@ -112,8 +112,8 @@ model, or, on a retrigger, rebuild the ringing model unfaded: now a sounding
 voice of another kind makes `note_on` wait for the fade.
 `ModalEngine::note_on` no longer rebuilds its model; it asserts that the
 model it holds is the model it is asked to play. `Voice::held_model_extra`
-(#183) bills the old model for the fade's 2 blocks at most. A fade from
-Modal to Algo is not yet billed that way (#205).
+(private #183) bills the old model for the fade's 2 blocks at most. A fade from
+Modal to Algo is not yet billed that way (private #205).
 
 The rebuilds are not billed in `Cost`, as the resets they replace
 weren't. The new `unsafe` lives

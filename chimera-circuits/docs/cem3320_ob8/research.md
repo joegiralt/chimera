@@ -3,7 +3,7 @@
 > Ported into `chimera-circuits/src/cem3320_ob8/` (see `README.md`). Paths to `dl/`, `crops/`, `out/` and `../curtis/dl/` name the lab ledger (private notes), which holds the downloads and WAVs; none of them are in the repo.
 
 
-Date 2026-10-20. Desktop and lab only. This replaces the rejected #720 CURTIS. That one was the 2040 REV2 structure with a resonance limiter, and nothing of its filter model is used here: no TPT-2040 loop, no constants, no `floor_neg`, no `limit_of`. I kept only the lab's stimuli (`curtis::{bassline, stab, pad}`, `circuit2040::{cutoff_sweep, res_sweep, saw}`), its WAV writer and its measurement helpers (`tone`, `bands`, `lsd`, `ac`, `pad_run`), plus the m7probe static-count method.
+Date 2026-10-20. Desktop and lab only. This replaces the rejected private #720 CURTIS. That one was the 2040 REV2 structure with a resonance limiter, and nothing of its filter model is used here: no TPT-2040 loop, no constants, no `floor_neg`, no `limit_of`. I kept only the lab's stimuli (`curtis::{bassline, stab, pad}`, `circuit2040::{cutoff_sweep, res_sweep, saw}`), its WAV writer and its measurement helpers (`tone`, `bands`, `lsd`, `ac`, `pad_run`), plus the m7probe static-count method.
 
 Code: lab branch `cem3320-lab` (19c87c8e), file `chimera-utils/src/cem3320.rs`; now `chimera-circuits/src/cem3320_ob8/` (`chip.rs`, `reference.rs`, `fw.rs`), its validation as tests (`tests.rs`). The lab's printers (`cem3320-validate | -probe | -ab | -onset | -cost`) were not ported; their tables are `validation.md` and `probes.md` here. The M7 count was in the ledger's `m7probe/`.
 

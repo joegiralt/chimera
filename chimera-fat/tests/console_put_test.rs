@@ -507,7 +507,7 @@ fn a_device_error_at_any_write_loses_nothing() {
     let blocks = put_writes(&base, &body);
     assert!(blocks.len() > 20);
     // The directory block holding A's entry: an entry write that fails
-    // keeps its chain (#360), the one leak allowed.
+    // keeps its chain (private #360), the one leak allowed.
     let entry_block = fat_check(&base).entry(b"P0000014A  ").unwrap().block;
     for (k, &block) in blocks.iter().enumerate() {
         let what = format!("write {k} of {} (block {block})", blocks.len());
@@ -788,7 +788,7 @@ fn a_source_put_lands_sealed_and_lists() {
 
 /// A device error at each block a source put writes: the put fails, no
 /// file is left, nothing is cross-linked or short, and nothing is lost but
-/// for the entry's own write (#360); the old pair still loads.
+/// for the entry's own write (private #360); the old pair still loads.
 #[test]
 fn a_device_error_at_any_source_write_loses_nothing() {
     let base = cut_base();
@@ -815,7 +815,7 @@ fn a_device_error_at_any_source_write_loses_nothing() {
             r.cross_linked.is_empty() && r.short.is_empty() && r.fats_differ.is_empty(),
             "{what}: {r:?}"
         );
-        // An entry write that fails keeps the chain it names (#360): the
+        // An entry write that fails keeps the chain it names (private #360): the
         // TAPES directory's cluster, or the file's.
         if entries.contains(&block) {
             assert!(r.lost.len() <= file.len().div_ceil(512), "{what}: {r:?}");

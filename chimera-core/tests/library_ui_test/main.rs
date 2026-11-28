@@ -139,7 +139,7 @@ struct Rig {
 
 /// Bank 2's door open, as the unit plays it, for every test here: under
 /// `bank2` the cell is the process's, and a closed one beside an open one
-/// made these flip (#1060 item 6). The closed door's own tests are
+/// made these flip (private #1060 item 6). The closed door's own tests are
 /// `kit_library_closed_test`.
 fn open_door() {
     chimera_core::bank2::DOOR_CELL.open_host_if_linked();

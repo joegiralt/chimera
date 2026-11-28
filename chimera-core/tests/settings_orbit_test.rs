@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! SETTINGS › ORBIT (#262): CLEAR, SAVE TO PROJ and RELOAD FROM PROJ act
-//! on the playing scene, each behind its prompt; RENAME is later (#298).
+//! SETTINGS › ORBIT (private #262): CLEAR, SAVE TO PROJ and RELOAD FROM PROJ act
+//! on the playing scene, each behind its prompt; RENAME is later (private #298).
 #![cfg(feature = "orbit")]
 
 mod screen;

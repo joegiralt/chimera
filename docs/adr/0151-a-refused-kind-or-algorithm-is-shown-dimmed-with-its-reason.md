@@ -1,7 +1,7 @@
 # 0151. A refused kind or algorithm is shown dimmed, with its reason
 
 - **Status:** Proposed
-- **Deciders:** owner (2026-10-17, #591)
+- **Deciders:** owner (2026-10-17, private #591)
 
 ## Context
 ADR 0131 refuses an edit that would overspend the formant budget, and says
@@ -58,4 +58,4 @@ load behaviour stand.
 - Goldens change only where a dimmed kind or a reason shows.
 
 ## Sources
-- ADR 0131, 0086 (gesture hints); #591.
+- ADR 0131, 0086 (gesture hints); private #591.

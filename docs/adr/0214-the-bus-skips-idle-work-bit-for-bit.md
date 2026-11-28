@@ -1,10 +1,10 @@
 # 0214. Skip the bus's idle work only where the result is known bit for bit
 
 - **Status:** Proposed
-- **Deciders:** owner (#793: "easy wins to make algorithms more efficient without changing the way they sound. Very important."), firmware
+- **Deciders:** owner (private #793: "easy wins to make algorithms more efficient without changing the way they sound. Very important."), firmware
 
 ## Context
-Under ADR 0061 every effect runs at MIX 0 and keeps its lines written, so a return brought back up plays what its send is doing now. #793's bus audit (private notes) found a lot of that work goes into producing exact zeros: a delay, chorus or reverb with nothing sent and its tail ended, and output pairs nothing is routed to. The owner's rule for 0.3 is absolute. The sound must not change: every golden, render hash and DAC word stays the same.
+Under ADR 0061 every effect runs at MIX 0 and keeps its lines written, so a return brought back up plays what its send is doing now. private #793's bus audit (private notes) found a lot of that work goes into producing exact zeros: a delay, chorus or reverb with nothing sent and its tail ended, and output pairs nothing is routed to. The owner's rule for 0.3 is absolute. The sound must not change: every golden, render hash and DAC word stays the same.
 
 ## Decision
 - **A skip runs only where the skipped work's result is known exactly.** That means the same state and the same output bits, so the DAC words can't change. Each skip's test is the skipped code's own arithmetic on the values it would see. Wherever a skip can't prove that, the full block runs.
@@ -23,17 +23,17 @@ Under ADR 0061 every effect runs at MIX 0 and keeps its lines written, so a retu
 ## Alternatives considered
 - **A level threshold ("quiet enough"):** it changes the sound by the tail it cuts. That is the owner's ear's call, not an efficiency change.
 - **Scanning a line for zeros when it might be idle:** QUAD's 46 KB arena is about 17,000 instructions in one block, a spike in the audio interrupt.
-- **Skipping ROOM, HALL, BLOOM, GATE and REVERSE whole:** their eases, crossfades and GRAIN noise run inside each engine's `run`, and their f32 lines and one-poles can settle at a floor (a denormal on a host, the smallest normal under FZ), not at exact 0. Each would need its own split and its own proof (a #793 follow-up). Only the parts every TYPE shares (the decimator, the tail gate, the interpolators and the gain) skip for them.
-- **Skipping pair 1's `+ ret` when every return is +0, and one zeroing of the pair pass's sums a chunk, not two (#793's audit, #6 and #8):** each costs bank 1 192 to 408 B of unswitched loop copies, for about 2 to 4 instructions a sample. Bank 1 is frozen (ADR 0198), so neither was taken.
+- **Skipping ROOM, HALL, BLOOM, GATE and REVERSE whole:** their eases, crossfades and GRAIN noise run inside each engine's `run`, and their f32 lines and one-poles can settle at a floor (a denormal on a host, the smallest normal under FZ), not at exact 0. Each would need its own split and its own proof (a private #793 follow-up). Only the parts every TYPE shares (the decimator, the tail gate, the interpolators and the gain) skip for them.
+- **Skipping pair 1's `+ ret` when every return is +0, and one zeroing of the pair pass's sums a chunk, not two (private #793's audit, #6 and #8):** each costs bank 1 192 to 408 B of unswitched loop copies, for about 2 to 4 instructions a sample. Bank 1 is frozen (ADR 0198), so neither was taken.
 - **Flushing QUAD's DAMP state to 0 after a silent ring length,** so it idles at high DAMP too: that is a sound change (about −90 dB), so it goes to the owner's ear.
 
 ## Consequences
 - The counters add a word to `TapeDelay` and `JunoChorus` and a halfword to `Ring`. Bank 1 sees that only as layout. The effects' skip code is all bank 2's (ADR 0213). Bank 2 grows about 23 KB over 0.2 (default 315,232 → 338,368 B), with ADR 0213's move: `delay::tape::run` is 13.4 KB, most of it TAPE's four loops each with `tanhf` and `expm1f` inlined; `Reverb::process` 20.5 KB with QUAD's tracking monomorph of the ring (about 4 KB); `chorus::kern::process` 3.6 KB. The pairs' skips are bank 1's (the mix, the limiter and the conversion, on the audio interrupt's path): about +190 B, paid for by the conversion running as one out-of-line loop for the three pairs (`engine::put`) where it was three inlined copies. Each set's bank 1 then sits 456 to 936 B under its line, and the lines come down to it (`tools/bank1-budget.txt`, naming this ADR), so the room stays bank 2's.
-- An idle bus costs less, but the bill doesn't change. `FxBus::COST` is reserved every block, so the savings are headroom, not voices, until the bus is billed by what is awake (#793).
+- An idle bus costs less, but the bill doesn't change. `FxBus::COST` is reserved every block, so the savings are headroom, not voices, until the bus is billed by what is awake (private #793).
 - QUAD never idles where its DAMP state holds ±1 LSB for good (high DAMP, `Ring::is_silent`'s note). That is correct, and it stays the full path.
 
 ## Sources
-- #793; (private notes). ADR 0050 (the limiter), 0061, 0090 (the delay's i16 line), 0142, 0198, 0213.
+- private #793; (private notes). ADR 0050 (the limiter), 0061, 0090 (the delay's i16 line), 0142, 0198, 0213.
 - `chimera-engine/src/dsp/delay/tape.rs`, `chorus.rs`, `ring.rs`, `rev/mod.rs`, `halfband.rs`, `limiter.rs`, `master_out.rs`, `fx_bus.rs`, `instrument.rs` (`mix_parts`), `dsp/mod.rs` (`may_skip`, `all_pos_zero`, `Skip`); `chimera-stm32/src/audio/engine.rs` (`put`); `chimera-core/tests/idle_skip_test.rs`.
 - libm 0.2.16 (rust-lang/libm, MIT OR Apache-2.0): `tanhf`, `expm1f`, from FreeBSD msun (Sun's notice, in `delay/tape.rs` and THIRD_PARTY.md).
 - The bench's ROUTING area times MIX and MIX DRY (every send 0, warmed 1,024 blocks until every effect idles) on its BUS screen.

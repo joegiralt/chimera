@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A Part's MAX VOICES and RESERVE (ADR 0281, #966): at its cap a Part
+//! A Part's MAX VOICES and RESERVE (ADR 0281, private #966): at its cap a Part
 //! steals its own voice, free voices or not; at or below its reserve
 //! another Part's note can't steal its voices; a shed takes guarded
 //! voices last; AUTO and 0 pick as before; DRUM's own-voice steal works
@@ -556,7 +556,7 @@ fn writer() -> MutexGuard<'static, KitWriter> {
         .get_or_init(|| Mutex::new(KitWriter::take().expect("the kit writer, once")))
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    // The process's one view, as at boot for each test (#1138).
+    // The process's one view, as at boot for each test (private #1138).
     w.reset();
     w
 }

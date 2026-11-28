@@ -34,7 +34,7 @@ thread_local! {
     static WROTE: RefCell<Vec<Quiet>> = const { RefCell::new(Vec::new()) };
     static PENDS: Cell<u32> = const { Cell::new(0) };
     /// A card IRQ the streams saturate: it holds the bus `SATURATE_HOLD`
-    /// ms a fill and takes it again at once, as `keep` does (#569).
+    /// ms a fill and takes it again at once, as `keep` does (private #569).
     static SATURATE: Cell<Option<(&'static CardBus, u32)>> = const { Cell::new(None) };
     /// Every device call and the stream's give, with the bus's owner then.
     static LOG: RefCell<Vec<(&'static str, Owner)>> = const { RefCell::new(Vec::new()) };
@@ -350,7 +350,7 @@ fn a_stream_between_identify_and_mounted_makes_the_mount_busy() {
 
 /// The card IRQ's read fault reaches the store; its recovery re-inits
 /// under the bus, then mounts, and leaves the fault for the UI to clear
-/// once it has dropped another card's rows (#610).
+/// once it has dropped another card's rows (private #610).
 #[test]
 fn recover_reinits_under_the_bus_and_clears_the_fault() {
     let (c, bus, _) = card(false);
@@ -418,7 +418,7 @@ fn mounted_publishes_the_card_addr_and_reinit_clears_it() {
     bus.set_fault(CardFault::Read);
     assert_eq!(c.mounted(), Ok(()));
     assert_eq!(addr.get(), Some(AddrMode::Block));
-    // #610: the mount leaves the read fault for the UI to clear.
+    // private #610: the mount leaves the read fault for the UI to clear.
     assert_eq!(bus.fault(), CardFault::Read);
     c.clear_read_fault();
     assert_eq!(bus.fault(), CardFault::Clear);
@@ -433,12 +433,12 @@ fn a_stuck_stream_is_asked_to_abort() {
     assert!(bus.try_take(Taker::Stream, Ms(0)));
     assert_eq!(read(&c), Err(SharedError::Busy));
     assert!(bus.take_abort());
-    // The abort's pend, then the turn the UI gave up on (#569).
+    // The abort's pend, then the turn the UI gave up on (private #569).
     assert_eq!(PENDS.get(), 2);
     assert!(!bus.turn_asked(), "a UI that gave up leaves no turn");
 }
 
-/// #569: streams that always want the card no longer starve a UI read
+/// private #569: streams that always want the card no longer starve a UI read
 /// into `Busy`: after `UI_TURN_MS` it asks a turn and gets the bus at the
 /// next give, slower but never failing.
 #[test]
@@ -457,7 +457,7 @@ fn a_saturated_stream_load_gives_the_ui_a_turn() {
     assert_eq!(PENDS.get(), 1, "the UI's give woke the streams");
 }
 
-/// #1083: a mount that finds another volume than the last one stops the
+/// private #1083: a mount that finds another volume than the last one stops the
 /// card IRQ (`CardFault::Moved`) until the UI has dropped the old card's
 /// stream rows and clears it; the same volume again raises nothing.
 #[test]
@@ -483,7 +483,7 @@ fn a_mount_on_another_volume_stops_the_streams() {
     assert_eq!(bus.fault(), CardFault::Moved, "and back");
 }
 
-/// I2 (#1086's review): a mount on another volume stops the streams before
+/// I2 (private #1086's review): a mount on another volume stops the streams before
 /// the card's address is published, never after: no IRQ window between.
 /// And a pending read fault stays `Read` (its re-init still runs).
 #[test]

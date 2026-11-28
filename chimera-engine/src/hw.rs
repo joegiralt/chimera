@@ -123,7 +123,7 @@ pub const VOICE_RAM_BUDGET: usize = D2_SRAM - D2_DMA_RESERVE - D2_THIRD_SLOTS;
 /// SCRUB's KEY, ADR 0203; 2,360 with STRETCH LENGTH, GRAIN, SPRAY and END,
 /// ADR 0204; 2,440 for the VCA's low-pass gate, 68 B and its padding, ADR
 /// 0195, measured on the merged tree; 2,448 for the WHEEL and PRESSURE
-/// sources' values and the voice's own pressure, #514; 2,464 for TIMBRE's
+/// sources' values and the voice's own pressure, private #514; 2,464 for TIMBRE's
 /// value and the voice's own MPE bend and timbre, ADR 0252; 2,472 for the
 /// played Sound's WIDTH, 4 B and its padding, ADR 0294; 2,480 for the
 /// last block's OUT PAN and BASE, kept apart from what a retrigger

@@ -765,7 +765,7 @@ fn rev_more_redraws_the_plate_zones_predelay() {
 const FOCUS_BOTTOM: usize = chimera_core::ui::theme::FOCUS_BOTTOM as usize;
 
 /// Each delay TYPE's cells dim under the other and say why (review of
-/// #761, m11): DLY › GRAIN under TAPE, DLY › CHAR under GRAIN; DELAY's
+/// private #761, m11): DLY › GRAIN under TAPE, DLY › CHAR under GRAIN; DELAY's
 /// shared cells never, nor SYNC, both TYPEs', in cell E of either page
 /// (ADR 0302).
 #[test]

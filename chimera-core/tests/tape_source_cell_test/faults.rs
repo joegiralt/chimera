@@ -17,7 +17,7 @@ fn streamed_rig(b: &(SourceHead, Vec<u8>)) -> Rig {
 
 /// While the card is faulted, a streamed source's band reads CARD READ
 /// FAILED: a re-init that fails leaves it so, tried again a second later,
-/// then every five (m4, #761); one the bus was too busy for is tried
+/// then every five (m4, private #761); one the bus was too busy for is tried
 /// again at once; one that mounts clears it.
 #[test]
 fn focus_band_reads_card_read_failed() {
@@ -80,7 +80,7 @@ fn volume_change_clears_registry() {
     assert_eq!(rig.band(), SOURCE_MISSING);
 }
 
-/// #610: another card's rows are gone before the fault clears, so the
+/// private #610: another card's rows are gone before the fault clears, so the
 /// card IRQ's first read after it never finds one.
 #[test]
 fn another_cards_rows_go_before_the_fault_clears() {
@@ -100,7 +100,7 @@ fn another_cards_rows_go_before_the_fault_clears() {
     assert_eq!(rig.band(), SOURCE_MISSING);
 }
 
-/// #610: NO CARD while faulted forgets no volume: the same card back
+/// private #610: NO CARD while faulted forgets no volume: the same card back
 /// keeps its rows and plays on.
 #[test]
 fn no_card_then_the_same_card_keeps_its_rows() {
@@ -119,7 +119,7 @@ fn no_card_then_the_same_card_keeps_its_rows() {
     assert_eq!(rig.band(), fine);
 }
 
-/// #610: a card op's mount that finds another card while the streams are
+/// private #610: a card op's mount that finds another card while the streams are
 /// faulted: the streams go with the old card, and only then does the
 /// fault clear.
 #[test]
@@ -145,7 +145,7 @@ fn an_ops_mount_on_another_card_loses_the_streams() {
     assert_eq!(rig.band(), SOURCE_MISSING);
 }
 
-/// #599: a streamed source two Parts play keeps the first Part's RAM
+/// private #599: a streamed source two Parts play keeps the first Part's RAM
 /// heads; touching SOURCE on the other says whose they are, in full words
 /// inside the band; on the first, nothing.
 #[test]
@@ -193,7 +193,7 @@ fn a_shared_stream_names_whose_heads_it_keeps() {
     }
 }
 
-/// #1083: with nothing faulted, a card op's mount that finds another card
+/// private #1083: with nothing faulted, a card op's mount that finds another card
 /// stops the card IRQ at once (`Moved`), before any pass's `recover`; the
 /// next one drops the old card's rows, then clears it.
 #[test]
@@ -218,7 +218,7 @@ fn a_swap_with_no_fault_stops_the_card_until_its_rows_go() {
     assert_eq!(rig.band(), SOURCE_MISSING);
 }
 
-/// C1 (#1086's review): a mount that bypasses the UI's `Card` (the
+/// C1 (private #1086's review): a mount that bypasses the UI's `Card` (the
 /// console's `ls`, a sweep, the bank-2 install) finds another card: the
 /// next pass follows the volume the store mounts, not the one `Card`
 /// last saw, and the old card's rows go before the fault clears.
@@ -241,7 +241,7 @@ fn a_raw_mount_on_another_card_loses_the_streams() {
     assert!(rig.registry().get(id).is_none());
 }
 
-/// C1 (#1086's review): a card pulled mid-read faults `Read`; a raw mount
+/// C1 (private #1086's review): a card pulled mid-read faults `Read`; a raw mount
 /// of another card since doesn't turn it into `Moved`: the re-init still
 /// runs, and the rows still go.
 #[test]
@@ -260,7 +260,7 @@ fn a_read_fault_survives_a_raw_mount() {
     assert!(rig.registry().get(id).is_none());
 }
 
-/// #1083: the stream rows follow their own card: the same volume again
+/// private #1083: the stream rows follow their own card: the same volume again
 /// keeps them; another loses them, once.
 #[test]
 fn stream_rows_follow_their_card() {
@@ -282,7 +282,7 @@ fn stream_rows_follow_their_card() {
     );
 }
 
-/// M5 (#1087's review): the library's stream hand-off never replaces a
+/// M5 (private #1087's review): the library's stream hand-off never replaces a
 /// SOURCE job already queued: SOURCE's own listing still runs and lands
 /// its Part on the card row.
 #[test]
@@ -318,7 +318,7 @@ fn same_card_keeps_its_rows() {
     assert_eq!(rig.band(), fine);
 }
 
-/// #609: a file the card condemned whole reads `BAD FILE · DROPS OUT` on
+/// private #609: a file the card condemned whole reads `BAD FILE · DROPS OUT` on
 /// the focus band and `BAD FILE` in its cell, each inside its width.
 #[test]
 fn a_condemned_file_says_so() {
@@ -340,7 +340,7 @@ fn a_condemned_file_says_so() {
     assert!(w <= CELL_COL_W, "cell {w}px over {CELL_COL_W}");
 }
 
-/// #643: a fragmented file's words fit the band and its cell, and promise
+/// private #643: a fragmented file's words fit the band and its cell, and promise
 /// no copy: `put` won't replace a sealed file (ADR 0106).
 #[test]
 fn fragmented_words_fit_and_promise_no_copy() {
@@ -357,7 +357,7 @@ fn fragmented_words_fit_and_promise_no_copy() {
     assert!(w <= CELL_COL_W, "cell {w}px over {CELL_COL_W}");
 }
 
-/// #598: with every stream row taken, a held source's heads can't go in
+/// private #598: with every stream row taken, a held source's heads can't go in
 /// beside it, so the re-stage waits (no card reads meanwhile); a row
 /// freed, they go in beside it.
 #[test]
@@ -422,7 +422,7 @@ fn reheading_waits_when_nothing_is_free_beside() {
     assert_ne!(rig.ui.project().pool().find_source(b.0.sref), Some(id));
 }
 
-/// m3 (#761): a re-init that mounts another card while a streamed load
+/// m3 (private #761): a re-init that mounts another card while a streamed load
 /// reads its heads takes the registry's rows with it; the load, which
 /// found its file's blocks on the old card, publishes nothing.
 #[test]
@@ -454,7 +454,7 @@ fn a_card_change_mid_load_publishes_nothing() {
     );
 }
 
-/// m4 (#761): a re-init that fails is tried again on its own, a second
+/// m4 (private #761): a re-init that fails is tried again on its own, a second
 /// later, then every five seconds, and the one that mounts clears the
 /// fault: the streams come back with no card op from the user.
 #[test]
@@ -483,7 +483,7 @@ fn a_failed_re_init_is_tried_again_on_a_backoff() {
     assert_eq!(rig.band(), fine);
 }
 
-/// m8 (#761): a note that starts while a re-stage reads its heads, with
+/// m8 (private #761): a note that starts while a re-stage reads its heads, with
 /// every stream row taken, leaves the heads where they were for now, not
 /// stuck for good: a row freed, they go in beside it with no turn.
 #[test]
@@ -549,7 +549,7 @@ fn a_rehead_that_meets_a_new_note_tries_again() {
     assert_heads(&rig, &b, after.as_slice());
 }
 
-/// m10 (#761): the SOURCE cell streams an unsealed file (copied onto the
+/// m10 (private #761): the SOURCE cell streams an unsealed file (copied onto the
 /// card by hand) once it checks out whole, and seals it.
 #[test]
 fn an_unsealed_file_streams_from_the_cell_once_checked() {

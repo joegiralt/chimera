@@ -4,11 +4,11 @@
 - **Deciders:** owner (2026-11-19, tester request chimera-releases#14, the design's recommendations A and C; the page and DRUM's cell the owner's), firmware
 
 ## Context
-A tester wants stereo motion saved in the patch: an LFO moving a pad, an envelope nudging a pluck. They asked, in order, for one internal pan destination, later for per-carrier pan in ALGO (the stock firmware has it), and for a per-Part width on signals that are already stereo, knowing a width can't make mono stereo (design: (private notes), #14).
+A tester wants stereo motion saved in the patch: an LFO moving a pad, an envelope nudging a pluck. They asked, in order, for one internal pan destination, later for per-carrier pan in ALGO (the stock firmware has it), and for a per-Part width on signals that are already stereo, knowing a width can't make mono stereo (design: (private notes), private #14).
 
 What the code had (37fc068b9, on origin/0.4 b136ef37):
 - Sound OUT PAN (OUT param 1, −1..1, ident `PAN`, NRPN 18:1) was stored but read by nothing (`modulatable = false`, `Smoothing::Unheard`); only the DEMO glyph pages showed it.
-- A Part's bus is mono. Stereo existed only as a per-Part side (`Sides`), written by DRUM pads off centre (`MidSide::split`, its gains `sinf`'d once a hit), mixed as left = mid − side, right = mid + side at the Part's own PAN and LEVEL; the sends and the scope take the mid. Every voice already received its Part's side buffer (`Voice::render_knobs`). Part EQ processes the sides (ADR 0284); #15's meters read them (ADR 0293).
+- A Part's bus is mono. Stereo existed only as a per-Part side (`Sides`), written by DRUM pads off centre (`MidSide::split`, its gains `sinf`'d once a hit), mixed as left = mid − side, right = mid + side at the Part's own PAN and LEVEL; the sends and the scope take the mid. Every voice already received its Part's side buffer (`Voice::render_knobs`). Part EQ processes the sides (ADR 0284); private #15's meters read them (ADR 0293).
 - Part PAN's law is constant power, two soft-float `sinf` cached per Part (`instrument::pan_gains`).
 
 The owner decided on 2026-11-19: PAN and WIDTH on a new AMP › STEREO sub-page; the same WIDTH cell also on DRUM's AMP › GATE, so DRUM Parts get it; carrier PAN (the design's D) is not in 0.4. The previous builder's engine plan was accepted: OUT PAN a per-voice destination through DRUM's mid/side path, WIDTH an eased gain on each Part's side in a bank-2 Part stage before the meters, a polynomial pan law, bit-identical at centre and at WIDTH's default.
@@ -23,7 +23,7 @@ The owner decided on 2026-11-19: PAN and WIDTH on a new AMP › STEREO sub-page;
    - With the Part's PAN centred it never changes the mono sum: left + right is twice the mid whatever WIDTH is, so a mono fold-down is unchanged at every setting (tested). With the Part's PAN off centre, panning comes after WIDTH, so left + right moves with WIDTH, linearly, by (gR − gL)·side·WIDTH: −4.7 to +1.9 dB across the range in the review's probe. That is inherent to a pan after a width, and accepted (tested as it is).
    - A DAW's width (Ableton's Utility, recalled from its manual, not checked here) also goes past 100 %. Twice is where I stop: further, a hard-panned pad's far side carries more anti-phase than its near side's level, and the near side is +3.5 dB over a hard pan already (the master limiter holds it).
    - Unity at the knob's middle keeps one law for the whole travel (no knee) and a readout already in bank 1 (`Uni`); a percent readout would be a new format in frozen bank 1.
-6. **The WIDTH stage.** Each block, after the Parts' EQ and before #15's meters (so the meters read what is heard), `stereo::kern::widths` eases each Part's WIDTH toward the stored one (one-pole, 20 ms, `ease_coeff`, landing within 1e-5) and ramps its side across the block. A Part with no side this block lands on its WIDTH unheard. Its state is `PartWidths` (24 B, the Instrument's).
+6. **The WIDTH stage.** Each block, after the Parts' EQ and before private #15's meters (so the meters read what is heard), `stereo::kern::widths` eases each Part's WIDTH toward the stored one (one-pole, 20 ms, `ease_coeff`, landing within 1e-5) and ramps its side across the block. A Part with no side this block lands on its WIDTH unheard. Its state is `PartWidths` (24 B, the Instrument's).
 7. **Unity is the mix as it was, bit for bit.** With every Part's WIDTH unity last block and this, the stage returns at once and touches no side. The check is bank 2's: bank 1's stub (`Instrument::part_widths`) is the door call alone, a call a block (measured as a 290 B stub with the check in bank 1).
 8. **The pages.** AMP › STEREO (`block_registry::STEREO`, id 120): PAN · WIDTH, C–F empty; AMP's sub-pages are STEREO, then SENDS (the voice's page, then the mix's, as DRUM's GATE then SENDS). DRUM's AMP › GATE takes WIDTH in F. The map reads STEREO. PAN reads C, L64..R63 as the Part's PAN does.
 9. **Each cell's words** (`ui::notes::cell`, bank 2's): PAN `PLACES EACH NOTE, ROUTABLE`; WIDTH `0 MONO, 64 AS PANNED, 127 WIDE`, on both pages. Both fit the band (tested). PAN's routing gesture is the matrix's own MIX + PLUS priming, hinted there.
@@ -76,7 +76,7 @@ CPU, host, release, best of five runs of 20,000 blocks of the whole instrument h
 Null: centre and unity make no change to any sample. `golden_test` (every factory Sound and case, voice and instrument paths), the reverb, VA, MODAL, TAPE and DRUM goldens and `vca_lpg_test`'s hash are unchanged; `stereo_test::centre_and_unity_are_the_mix_as_it_was` holds a centred note's left and right equal at WIDTH 1 and 2.
 
 ## Sources
-- Design: (private notes) § #14.
+- Design: (private notes) § private #14.
 - Tester request: chimera-releases#14.
 - Code: `chimera-engine/src/stereo/`, `dsp/voice.rs` (`Voice::out_pan`), `instrument.rs` (`Instrument::part_widths`), `params.rs` (OUT PAN, WIDTH), `dsp/drum/engine.rs` (`MidSide`, the law), `block_registry::STEREO`, `DRUM_GATE`.
 - Digitakt and Analog Rytm manuals, AMP PAN as an LFO destination (from memory, per the design's caveat).

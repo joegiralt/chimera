@@ -7,7 +7,7 @@
 //! holds behind 100 ms heads; a short loop in a head never asks the card.
 
 // TAPE's DSP as bank 1 builds it: under `bank2` the engine is the door's
-// proxy (tape_proxy_test), and none of this links (#811).
+// proxy (tape_proxy_test), and none of this links (private #811).
 #![cfg(not(feature = "bank2"))]
 
 #[path = "../common/mod.rs"]
@@ -179,7 +179,7 @@ struct Played<'r> {
 
 impl<'r> Played<'r> {
     /// Every Part's wheel full up: its notes bill their whole bend range
-    /// (admission bills the bend in use, #698).
+    /// (admission bills the bend in use, private #698).
     fn wheel_up(&mut self) {
         for i in 0..self.rig.shared.parts.len() {
             let channel = self.rig.shared.parts[i].mix.channel;

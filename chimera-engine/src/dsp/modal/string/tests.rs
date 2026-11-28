@@ -132,7 +132,7 @@ fn the_pluck_comb_runs_from_the_end_to_the_middle() {
     }
 }
 
-/// #233: a re-pluck on a just-plucked line leaves the line, its ring
+/// private #233: a re-pluck on a just-plucked line leaves the line, its ring
 /// and its noise as one clear and pluck at the new period would, up or
 /// down from the first.
 #[test]

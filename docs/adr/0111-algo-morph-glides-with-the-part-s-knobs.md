@@ -1,7 +1,7 @@
 # 0111. ALGO's MORPH glides 30 ms with the Part's knobs
 
 - **Status:** Proposed; superseded in part by [0112](0112-every-parameter-declares-its-motion.md) (point 1: MORPH is one of the knobs every parameter declares; the generic `Knobs` glides it)
-- **Deciders:** owner (UAT 2026-10-08: "the morph knob on the algorithm engine is very steppy", #417), firmware
+- **Deciders:** owner (UAT 2026-10-08: "the morph knob on the algorithm engine is very steppy", private #417), firmware
 
 ## Context
 Measured through the real path (panel acceleration, `nudge`, publish, Instrument; `chimera-core/tests/morph_smooth_test.rs`) on main:
@@ -25,7 +25,7 @@ Measured through the real path (panel acceleration, `nudge`, publish, Instrument
 - RAM: 8 B a Part (`[(Knobs, Loads); 6]`).
 - A MORPH turn lands 30 ms late (63 % in 30 ms, 95 % in 90 ms).
 - A note started mid-glide begins its engine on the stored MORPH and ramps to the eased one in its first block (the voice's engine state is its own); the filter has no such state. Inaudible under an attack; not fixed here.
-- Not covered, listed in #417's follow-ups: LEVEL, FDBK, FINE, DETUN and the Modal macros (STRUCT, BRIGHT, DAMP, POS, eased 0.3 a block, ~5 ms) step or glide short of 30 ms.
+- Not covered, listed in private #417's follow-ups: LEVEL, FDBK, FINE, DETUN and the Modal macros (STRUCT, BRIGHT, DAMP, POS, eased 0.3 a block, ~5 ms) step or glide short of 30 ms.
 
 ## Sources
-- #417, ADR 0107, `chimera-engine/src/dsp/knobs.rs`, `chimera-core/tests/morph_smooth_test.rs`.
+- private #417, ADR 0107, `chimera-engine/src/dsp/knobs.rs`, `chimera-core/tests/morph_smooth_test.rs`.

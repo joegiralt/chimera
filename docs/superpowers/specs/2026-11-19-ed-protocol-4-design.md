@@ -257,7 +257,7 @@ toast "<text>"                                    (the box's last toast, when it
 
 **Listing.** `ed projects` queues the box's own re-list (`card_work` reads it, as LOAD PROJECT does, at most `MAX_LISTED`). The SETTINGS section then carries the listing whole: `proj <id> "<name>" <ok|bad|newer> gen <g>`. No card read happens in the answer path.
 
-**Project commands** (owner, answer 2): `ed project save` (the loaded project's own slot, MENU hold's quick save), `ed project saveas <name>` (a new slot, never over another project) and `ed project load <id> <gen> [discard]` (witnessed by the listing's generation; over unsaved edits it refuses unless the editor sends `discard` after its own confirm naming the edited Parts). No RENAME, CLEAR or DELETE of a project. They go through `settings::job` (`card_work`, under BUSY, the box's prompts' witnesses: `Confirmed<OverwriteTarget>`, `Pending<ProjectSource>`). A name is one word with `_` for a space, accepted only if NAMING's character set has no `_` (a test; else another byte outside the set). Never through `ed`: OS UPGRADE (`EnterDfu`, the updater's, #1016), FORMAT CARD, the card's files (#1015 owns `ls`, `get`, `put` and `rm`).
+**Project commands** (owner, answer 2): `ed project save` (the loaded project's own slot, MENU hold's quick save), `ed project saveas <name>` (a new slot, never over another project) and `ed project load <id> <gen> [discard]` (witnessed by the listing's generation; over unsaved edits it refuses unless the editor sends `discard` after its own confirm naming the edited Parts). No RENAME, CLEAR or DELETE of a project. They go through `settings::job` (`card_work`, under BUSY, the box's prompts' witnesses: `Confirmed<OverwriteTarget>`, `Pending<ProjectSource>`). A name is one word with `_` for a space, accepted only if NAMING's character set has no `_` (a test; else another byte outside the set). Never through `ed`: OS UPGRADE (`EnterDfu`, the updater's, private #1016), FORMAT CARD, the card's files (private #1015 owns `ls`, `get`, `put` and `rm`).
 
 **Tests.** Every leaf cell described. A THEME set reaches the panel's colours on the next frame. A RANDOM set on a Part the box left writes nothing. `ed projects` while BUSY waits for the job, never stalls the answer.
 
@@ -390,7 +390,7 @@ The card is internal (files move over USB, never fill or junk it), and tester-fa
 - **b. Save.** `ed project save` (MENU hold's quick save over the loaded project's own slot) and `ed project saveas <name>` into a new slot, never over another project.
 - **c. b plus load.** `ed project load <id> <gen>`, witnessed by the listing's generation. With unsaved edits it refuses, unless the editor sends `discard`, after its own confirm dialog naming the edited Parts.
 - **d. c plus MANAGE.** RENAME, CLEAR and DELETE a project from the editor.
-- **Formatting or erasing the card:** never through `ed`, in any option. No `ed` command removes a card file. The card's files belong to #1015, over the existing `ls`, `get`, `put` and `rm`, which already guard every write.
+- **Formatting or erasing the card:** never through `ed`, in any option. No `ed` command removes a card file. The card's files belong to private #1015, over the existing `ls`, `get`, `put` and `rm`, which already guard every write.
 
 **Recommendation: c.** Save and load are the main reason to have a big screen. The witness and the explicit `discard` make a load as safe as the box's prompt. DELETE, CLEAR and RENAME (d) stay on the box for 0.4. Format: never.
 

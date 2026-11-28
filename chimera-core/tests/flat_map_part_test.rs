@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A Part on a flat controller map (ADR 0323, #1103, #1099): up to 90
+//! A Part on a flat controller map (ADR 0323, private #1103, private #1099): up to 90
 //! rows played through 16 seats, any map on any engine (rows the engine
 //! lacks dimmed and dead), one shared copy a map, `+ NEW BINDING` into the
 //! picked map, EDIT retargeting a map row, and MIX's fine step.
@@ -274,7 +274,7 @@ fn new_binding_joins_the_picked_map() {
 
 /// No card, a map edited: the edit waits, and no pass mounts the card for
 /// it alone; with the card back, the next card work writes it (review of
-/// #1122).
+/// private #1122).
 #[test]
 fn no_card_holds_an_edit_without_mounting() {
     let mut s = MemStore::new(1);
@@ -305,7 +305,7 @@ fn no_card_holds_an_edit_without_mounting() {
 
 /// Two rows of a long map on one control, one seated (heard least
 /// recently) and one not: the message seats the other without taking the
-/// first's seat, and moves both (review of #1122).
+/// first's seat, and moves both (review of private #1122).
 #[test]
 fn two_rows_on_one_control_both_take_seats() {
     let mut s = MemStore::new(1);

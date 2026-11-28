@@ -25,7 +25,7 @@ pub enum FileKind {
     System = 3,
     /// TAPE's audio, `/CHIMERA/TAPES/<CRC>.SRC` (ADR 0087).
     Source = 6,
-    /// A controller map, `/CHIMERA/MAPS/<stem>.A|B` (#807, ADR 0226).
+    /// A controller map, `/CHIMERA/MAPS/<stem>.A|B` (private #807, ADR 0226).
     Controller = 7,
 }
 
@@ -72,7 +72,7 @@ impl Generation {
         Generation(self.0.wrapping_add(1))
     }
 
-    /// A fresh pair's first generation (#455, ADR 0312): one after the
+    /// A fresh pair's first generation (private #455, ADR 0312): one after the
     /// last fresh pair's, from a start the shell seeds at boot
     /// (`seed_fresh`), not 1 for every file. A file deleted and put again
     /// under the same id and name is then another generation, and a
@@ -549,7 +549,7 @@ mod fresh_tests {
     use super::Generation;
 
     /// Fresh pairs start where the seed says and never repeat in a run
-    /// (#455).
+    /// (private #455).
     #[test]
     fn fresh_pairs_count_on_from_the_seed() {
         Generation::seed_fresh(0xDEAD_BEEF);

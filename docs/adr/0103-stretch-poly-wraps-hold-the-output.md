@@ -1,7 +1,7 @@
 # 0103. STRETCH POLY's wraps hold the output and crossfade from it (amends 0093)
 
 - **Status:** Accepted (owner, 2026-10-07)
-- **Deciders:** firmware (from the TAPE Task 19 desktop QA, #384)
+- **Deciders:** firmware (from the TAPE Task 19 desktop QA, private #384)
 
 ## Context
 ADR 0093 has a grain that reaches its window's end wrap in the render loop

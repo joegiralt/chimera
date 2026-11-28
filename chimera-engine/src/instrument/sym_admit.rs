@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Batch E's Sympathetic pacing and DRUM bills (#306, #962, #977; ADR
+//! Batch E's Sympathetic pacing and DRUM bills (private #306, private #962, private #977; ADR
 //! 0311, 0320): bank 2's, reached only through `AdmitDoor`'s entries.
 //! `bank2.x` links this module into an S4 group (`10instrument9sym_admit`),
 //! beside `ed`'s: S0-S3 is short of room (ADR 0251).
@@ -13,7 +13,7 @@ use crate::project::PartId;
 use crate::voice_alloc::VoiceIdx;
 
 impl Instrument {
-    /// The bytes this block may clear in all (#306, ADR 0311), asked at
+    /// The bytes this block may clear in all (private #306, ADR 0311), asked at
     /// each clear: what is left of the deadline (the audio share over
     /// `AUDIO_BUDGET_PERCENT`) once the bookings and the reserve and ADR
     /// 0262's overhead for each Part with a voice booked are spent, at the
@@ -39,7 +39,7 @@ impl Instrument {
         (room as usize).min(SYM_CLEAR_BUDGET)
     }
 
-    /// What this block may still clear (#306, ADR 0311): its room as the
+    /// What this block may still clear (private #306, ADR 0311): its room as the
     /// bookings stand less what it has cleared, within the one worst
     /// note-on a block `clear_left` keeps.
     #[optimize(size)]
@@ -51,7 +51,7 @@ impl Instrument {
     }
 
     /// Whether voice `v` may start Sympathetic `note` on `params` this
-    /// block, the clear it takes paid (#306, ADR 0311): a strike that adds
+    /// block, the clear it takes paid (private #306, ADR 0311): a strike that adds
     /// to what rings fits the room or waits; else none waits before it and
     /// its clear fits, or the room clears its lines ahead and it waits.
     pub(super) fn admit_sym_in(
@@ -80,7 +80,7 @@ impl Instrument {
         let avail = self.clear_avail_in();
         if bytes > avail {
             // The block's room clears its lines ahead; it waits for the
-            // rest (#306).
+            // rest (private #306).
             let done = self.voices[v].sym_pre_clear(&mut self.sym, avail);
             self.clear_left -= done;
             self.clear_backlog = true;
@@ -115,7 +115,7 @@ impl Instrument {
         false
     }
 
-    /// Each voice's DRUM hit's live follow next block (#962), from the kit
+    /// Each voice's DRUM hit's live follow next block (private #962), from the kit
     /// of the Part it sounds for (a steal across Parts hasn't handed it on).
     pub(super) fn follows_in(&self) -> [Cost; MAX_VOICES] {
         core::array::from_fn(|v| {
@@ -126,7 +126,7 @@ impl Instrument {
     }
 
     /// Each Part's kit bill as published, with each ringing hit's struck
-    /// runs folded in (`KitBill::with`, #977).
+    /// runs folded in (`KitBill::with`, private #977).
     pub(super) fn ringing_kits_in(
         &self,
     ) -> [crate::dsp::drum::sound::KitBill; crate::hw::MAX_PARTS] {

@@ -267,7 +267,7 @@ fn underrun_drops_out_cleanly() {
 /// Eight notes in one block at TRON's speed (×1.214: +3 st and 33 cents of
 /// wow), the card at M1's worst (6.66 ms a read, 5 blocks) behind one read
 /// in flight: 100 ms heads hold, 60 ms heads starve. Placed as a load
-/// places them (`stage::heads_for`: just past a chunk's start, #583), they
+/// places them (`stage::heads_for`: just past a chunk's start, private #583), they
 /// hold at every START, the worst included: there a 100 ms head cut at its
 /// length ends 2 frames short of a chunk, and starves.
 #[test]
@@ -425,7 +425,7 @@ fn span_reads_stay_in_bounds() {
     }
 }
 
-/// START turned while a note plays (#588): the heads stay until no note
+/// START turned while a note plays (private #588): the heads stay until no note
 /// holds the source (`Pool::source_rehead`), so the note plays on as held
 /// whole, never cut. A note at the new START before the re-stage starts
 /// cold, reading nothing stale (strict views), and fades in to the whole
@@ -516,7 +516,7 @@ fn a_start_turn_never_cuts_a_note() {
 }
 
 /// DRIFT moves every pass off the heads: each wrap still lands warm, a
-/// pass ahead's prefetch following the walk (#698), and no step passes 4×
+/// pass ahead's prefetch following the walk (private #698), and no step passes 4×
 /// the steady state's.
 #[test]
 fn walking_loop_lands_warm() {
@@ -562,7 +562,7 @@ fn walking_loop_lands_warm() {
 
 /// POSITION moves the loop off its staged head mid-note: each wrap's
 /// reads are prefetched a pass ahead into the slots its pass's end frees
-/// (#698), so every wrap lands warm. At XFADE 0.25 no step passes 4× the
+/// (private #698), so every wrap lands warm. At XFADE 0.25 no step passes 4× the
 /// steady state's largest (`click_free_test`'s rule); at XFADE 0 (a hard
 /// splice) it plays what the whole row plays, sample for sample. It used
 /// to drop out at every wrap.
@@ -634,7 +634,7 @@ fn moved_loop_lands_warm_at_the_wrap() {
 }
 
 /// A streamed LOOP's XFADE stops at 100 ms of source from its first pass
-/// (§ 7.3 step 6), which the loop head a load places holds (#584): every
+/// (§ 7.3 step 6), which the loop head a load places holds (private #584): every
 /// wrap lands warm on it, none cold, nothing starves, every read in its
 /// span.
 #[test]

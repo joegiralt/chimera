@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Gain staging (ADR 0050, #190; ADR 0109): everything before the limiter
+//! Gain staging (ADR 0050, private #190; ADR 0109): everything before the limiter
 //! is main's mix, untouched; the limiter gains it by `OUTPUT_GAIN` at rest
 //! and bends it along a soft knee to −1 dBFS, the only stage that bends
 //! it; `to_dac`'s clamp is never reached.
@@ -163,13 +163,13 @@ fn clamped(dac: &DacOut) -> usize {
     dac.iter().flatten().filter(|x| x.abs() >= 1.0).count()
 }
 
-/// #190, for typical chords only: eight saw-lead or init voices at
+/// private #190, for typical chords only: eight saw-lead or init voices at
 /// velocity 127, LEVEL 1, typical FX. Nothing reaches the final clamp;
 /// saw-lead pairs also sum to at most full scale after the output trim
 /// (at send 1 only with the master tape, ADR 0055), so the limiter does no
-/// more than the trim (INIT does more: #193). At the typical
+/// more than the trim (INIT does more: private #193). At the typical
 /// send (0.3) the reverb's ring stays off its i16 rail; at send 1 it may
-/// reach it, as on main (#142).
+/// reach it, as on main (private #142).
 #[test]
 fn no_stage_exceeds_ceiling() {
     for voices in [Voices::Saw, Voices::Init] {
@@ -191,7 +191,7 @@ fn no_stage_exceeds_ceiling() {
                 "{voices:?} send {send:?}: trimmed peak {pre}, ring peak {ring}, rail words {rails}"
             );
             // The gained mix passes full scale at eight voices (ADR 0109,
-            // #193): only the limiter keeps it off the clamp.
+            // private #193): only the limiter keeps it off the clamp.
             assert_eq!(
                 over, 0,
                 "{voices:?} send {send:?}: samples clamped at the DAC"

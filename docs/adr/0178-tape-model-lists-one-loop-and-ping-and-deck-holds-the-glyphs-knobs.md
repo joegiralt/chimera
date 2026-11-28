@@ -1,7 +1,7 @@
 # 0178. MODEL lists ONE, LOOP and PING beside the other machines, and DECK holds the glyph's knobs
 
 - **Status:** Proposed
-- **Deciders:** owner (UAT, 2026-10-19, #651), firmware
+- **Deciders:** owner (UAT, 2026-10-19, private #651), firmware
 - **Supersedes in part:** [0170](0170-tape-machines-are-play-kit-tron-reel-scrub-stretch-and-wave.md) § PLAY (ONESHOT, LOOP and PING-PONG folded in as MODE)
 - **Amends:** [0173](0173-tape-machine-glyphs-are-knob-driven-still-and-live.md) (which cells carry the glyph, the still cell, the dimmed rule's reach)
 
@@ -46,6 +46,6 @@ The pages were laid out by param, not by what the machine shows. DECK held POSIT
 - **KIT and REEL** (0170) join the list as machines of their own, with DECK cells for whatever moves their glyphs.
 
 ## Sources
-- #651 (the owner's ask), #645 and #648 (the dimmed-glyph UAT), #641 (the glyphs).
+- private #651 (the owner's ask), private #645 and private #648 (the dimmed-glyph UAT), private #641 (the glyphs).
 - ADR 0170 (the lineup), 0173 (the glyphs), 0093 (the machine table).
 - `chimera-engine/src/dsp/tape_engine/{params,machine}.rs`, `chimera-core/tests/tape_pages_test.rs`, `chimera-core/tests/tape_glyph_test.rs`.

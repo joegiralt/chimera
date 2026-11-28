@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The filter: typed modes (#111) and retired ids (#112).
+//! The filter: typed modes (private #111) and retired ids (private #112).
 
 use chimera_core::addr::{BlockRef, ParamAddr};
 use chimera_core::block::{Block, ParamId};
@@ -143,7 +143,7 @@ fn routed_cutoff_survives_huge_sums() {
 /// Spec § Tests "Clicks": an ENV sweep on CUTOFF (attack 1 ms and 50 ms,
 /// route ±100 %, RES 0.5) has a largest second difference at most 1.5 ×
 /// that of the same render with each block's cutoff held at the block's
-/// mean. And #53 itself: with the fast attack, the ramp removes at least
+/// mean. And private #53 itself: with the fast attack, the ramp removes at least
 /// half the largest second difference of the same targets stepped per
 /// block (a filter without the ramp fails this; the spec's own ratio would
 /// not tell the two apart).
@@ -250,7 +250,7 @@ fn a_steady_cutoff_does_not_ramp() {
 /// Every mode's output, steady and ramped, hot enough to saturate, bit for
 /// bit as recorded before `tick` was inlined into per-mode loops;
 /// re-recorded for the C1 `saturate` (ADR 0063), the first mode unmoved;
-/// then every mode for CLEAN's ACCURATE tan and exact divides (#57);
+/// then every mode for CLEAN's ACCURATE tan and exact divides (private #57);
 /// then every mode but LP6 (no `k`, trim 1) for CLEAN's k law and trims
 /// (ADR 0096); then LP6 and NOTCH for LP1 and NOTCH1 (ADR 0096); then
 /// PHASER for NOTCH2 (ADR 0096); then every mode for LEVEL's gain law.

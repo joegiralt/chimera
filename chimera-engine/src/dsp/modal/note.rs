@@ -30,7 +30,7 @@ impl ModalEngine {
         self.strike(note, velocity, params, (sample_rate, None), pool);
     }
 
-    /// `note_on` on a sounding engine (#254): what rings glides from the
+    /// `note_on` on a sounding engine (private #254): what rings glides from the
     /// pitch it sounds to `note`'s, a one-pole of `tau` seconds in log
     /// pitch, and the strike adds to it, as a re-strike does, nothing
     /// cleared. The strings and SYMP's halo retune each block, BANK's modes
@@ -264,7 +264,7 @@ impl ModalEngine {
     /// Note-off stops the exciter; the resonator rings on DAMP (the
     /// UAT, 2026-09-30): a string and SYMP's halo ring until their
     /// T60 or a steal. Bowed's bow lifts, its loop ramping to DAMP's ring.
-    /// Nothing scales a buffer (#51).
+    /// Nothing scales a buffer (private #51).
     pub fn note_off(&mut self, _pool: &mut SymPool) {
         let f = self.pitched(self.frequency);
         if let ModelSlot::Bowed(b) = &mut self.model {

@@ -216,7 +216,7 @@ fn ratio_ends_at_max() {
     assert!(!p.set_enum_code(CompParams::KEY, KEYS as u8));
 }
 
-/// #1066: KEY's hint on the status line clears the curve's OUT label: three
+/// private #1066: KEY's hint on the status line clears the curve's OUT label: three
 /// blank rows between the two over OUT's columns, for every choice.
 #[cfg(feature = "tape")]
 #[test]

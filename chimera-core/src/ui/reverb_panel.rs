@@ -279,7 +279,7 @@ fn find(t: ReverbType, id: ParamId) -> Option<&'static RevKnob> {
     panel(t).iter().flatten().copied().find(|c| c.id == id)
 }
 
-/// Slot `id`'s word under `t`: what any CC map shows (MIDI MAP, #247),
+/// Slot `id`'s word under `t`: what any CC map shows (MIDI MAP, private #247),
 /// never the static spec's where the TYPE names it.
 pub fn label(t: ReverbType, id: ParamId) -> &'static str {
     find(t, id)

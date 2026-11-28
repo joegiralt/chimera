@@ -33,7 +33,7 @@ pub fn render(edit: impl FnOnce(&mut chimera_core::project::Project)) -> (Vec<f3
         .publish_all(p.kits());
     let mut inst = Box::new(Instrument::new(
         chimera_hal::SAMPLE_RATE,
-        // Rev V's; twice that at master-tape, whose bus leaves the kit short (#951).
+        // Rev V's; twice that at master-tape, whose bus leaves the kit short (private #951).
         if cfg!(feature = "master-tape") {
             super::drum::PLAY_BUDGET
         } else {

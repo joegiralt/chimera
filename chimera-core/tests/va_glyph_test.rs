@@ -59,7 +59,7 @@ fn the_specs_carry_the_va_glyphs() {
         glyph(VaParams::WAVE2),
         FocusGlyph::Va(VaGlyph::Wave(VaOsc::Two))
     );
-    // SHAPE draws the wave it makes (#980): its oscillator's scope.
+    // SHAPE draws the wave it makes (private #980): its oscillator's scope.
     assert_eq!(
         glyph(VaParams::SHAPE1),
         FocusGlyph::Va(VaGlyph::Wave(VaOsc::One))
@@ -515,7 +515,7 @@ fn every_mode_word_fits_beside_the_scope() {
     assert_eq!(components::layout("PHASE", &gauge), Layout::SmallBeside);
 }
 
-// --- SHAPE's picture (#980) ---
+// --- SHAPE's picture (private #980) ---
 
 /// FNV-1a over the scope's own box: clear of the hint line under it,
 /// whose words follow the build's features.

@@ -100,7 +100,7 @@ impl AlgoEngine {
     }
 
     /// What a fast pitch route (`engines::pitch_ramps`) adds to a voice's
-    /// bill (#164): `COST_RAMP` for every table operator, an upper bound
+    /// bill (private #164): `COST_RAMP` for every table operator, an upper bound
     /// (the block takes a start increment for each one sounding). The
     /// Instrument bills it once a publish (`part_sound::ramps_in`).
     #[inline(always)]

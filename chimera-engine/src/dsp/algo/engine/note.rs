@@ -80,7 +80,7 @@ impl AlgoEngine {
         self.held = true;
     }
 
-    /// `note_on` on a sounding voice (#254): its operators glide from the
+    /// `note_on` on a sounding voice (private #254): its operators glide from the
     /// pitch they sound to the new note's, a one-pole of `tau` seconds in
     /// log pitch, the classic portamento; the envelopes strike as a CUT.
     /// On an idle voice, or the note it sounds, a plain `note_on`.

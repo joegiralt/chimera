@@ -253,7 +253,7 @@ impl UiState {
 
     /// Where the UI is as (place, node, sub) for the header and map keys:
     /// Part n's pages 64 + 8 × its chain + n (a program change swaps the
-    /// chain under a page that stays put, #1068), its mixer 10 + n, its
+    /// chain under a page that stays put, private #1068), its mixer 10 + n, its
     /// Sound rung 30 + n, SETTINGS 20, ORBIT on ring r 40 + r.
     fn loc_tag(&self) -> (u8, u8, u8) {
         let place = match (self.loc.settings(), self.loc.part(), self.loc.orbit()) {

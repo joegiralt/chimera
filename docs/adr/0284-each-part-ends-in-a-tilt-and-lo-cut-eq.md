@@ -1,10 +1,10 @@
 # 0284. End each Part's channel in a TILT and LO CUT EQ, in the project's mix
 
 - **Status:** Accepted
-- **Deciders:** owner (design approved 2026-11-18, #342), firmware
+- **Deciders:** owner (design approved 2026-11-18, private #342), firmware
 
 ## Context
-The owner asked for a channel EQ on every Part, after the Intellijel Jellymix: one TILT knob (±10 dB about 810 Hz) and a switchable 150 Hz LO CUT. It belongs to the project's mix, not the Sound, and sits at the end of the Part's channel so the FX hear the EQ'd Part. SMART EQ (#396) will later add automatic cuts to the same EQ. The DJ isolator (#570) is a master filter, out of scope.
+The owner asked for a channel EQ on every Part, after the Intellijel Jellymix: one TILT knob (±10 dB about 810 Hz) and a switchable 150 Hz LO CUT. It belongs to the project's mix, not the Sound, and sits at the end of the Part's channel so the FX hear the EQ'd Part. SMART EQ (private #396) will later add automatic cuts to the same EQ. The DJ isolator (private #570) is a master filter, out of scope.
 
 Bank 1 is frozen (ADR 0198); new 0.4 code goes to bank 2's S4 groups (ADR 0272). The door's own table is full, as ADR 0283 found; VA's solos' table heads the S4 groups at 0x08180400. D2, where the `Instrument` lives, has 3,424 B left on ORBIT's link and no margin of its own (it had about 8 B on 2026-11-12, ADR 0266). ITCM is the CPU-only RAM for state, zero-wait from either bank (ADR 0266), and keeps 8 KiB free (ADR 0286). The first measurement put the setting's byte 28 B over ADR 0087's AXI margin: `PartParams` has no padding, so one byte grows it 16 → 20 B, ×6 Parts ×3 audio snapshots = 72 B. ADR 0286 then moved the snapshots to ITCM.
 
@@ -29,7 +29,7 @@ Bank 1 is frozen (ADR 0198); new 0.4 code goes to bank 2's S4 groups (ADR 0272).
 8. **UI.** MIXER › PRT's second sub-page, EQ (`block_registry::PART_EQ`, id 118, under VOICES): TILT and LO CUT in cells A and B. EDIT walks PRT → VOICES → EQ → the Sound rung under STACK; SEQ back up.
    - TILT reads in dB, as the EQ plays it: `0 dB` flat, else signed to a tenth (`-10.0 dB` … `+9.8 dB`). The text is the UI door's (`walk::law_text_in` → `eq_tilt_text`, `ui::fmt::fixed`), as TAPE's laws are; bank 1 adds one arm to `fmt_law`'s door match. Closed, the cell shows no value, as TAPE's; the EQ then plays flat. `Law::EqTilt` snaps and draws bipolar, as `ValFmt::Bi` did.
    - The page's `BlockDef` stays bank-1 data. Nav and the chain walk pages without a door (VOICES' page, ADR 0281, is the precedent); hiding a page behind a closed door would add bank-1 nav code larger than the page's 96 B.
-9. **SMART EQ (#396)** adds its cuts as more stages of the same `part_eq` state and block, behind the same bypass test: one EQ per Part, never a second hidden one.
+9. **SMART EQ (private #396)** adds its cuts as more stages of the same `part_eq` state and block, behind the same bypass test: one EQ per Part, never a second hidden one.
 
 ## Measurements
 Release builds, `CHIMERA_STAMP_CLEAN=1`, origin/0.4 76de24c6 against this change (each set built in both trees). Each budget line is raised by exactly its set's measured change, never the slack:
@@ -49,11 +49,11 @@ Release builds, `CHIMERA_STAMP_CLEAN=1`, origin/0.4 76de24c6 against this change
 | bench-orbit | +876 | |
 | bench-tape | +924 | |
 
-- Merged with origin/0.4 d7611695 (#1027), each set measured again: only bench-orbit and bench-tape (bank 1, +8 B each) and default (bank 2, +32 B) were over their lines, raised by exactly that.
+- Merged with origin/0.4 d7611695 (private #1027), each set measured again: only bench-orbit and bench-tape (bank 1, +8 B each) and default (bank 2, +32 B) were over their lines, raised by exactly that.
 - Bank 1 on ORBIT:
   - The stub `Instrument::part_eq`, 252 B, with the closed door's rest.
   - `PART_SPECS` +144 B, `PART_EQ` 96 B, the row word, LO CUT's names: data, ADR 0198's closed-door data.
-  - `PartParams`' TILT and LO CUT arms: `write` +140 B, `get` +44 B, `enum_ident` +38 B, `set_enum_code` +36 B, `enum_code` +10 B, about 268 B. **These are code, an exception to ADR 0198's "no functions beyond the stubs"**, as ADR 0281's get/write/code arms for MAX VOICES and RESERVE (#966) are: the Part block's codec, the project's load and save, MIDI and the editor reach a setting only through these arms, with the door open or closed. `write` was shrunk first: TILT goes straight to its 7-bit code (a saturating cast, no `roundf`, which had inlined about 60 B), LO CUT straight to its bit; it was +212 B.
+  - `PartParams`' TILT and LO CUT arms: `write` +140 B, `get` +44 B, `enum_ident` +38 B, `set_enum_code` +36 B, `enum_code` +10 B, about 268 B. **These are code, an exception to ADR 0198's "no functions beyond the stubs"**, as ADR 0281's get/write/code arms for MAX VOICES and RESERVE (private #966) are: the Part block's codec, the project's load and save, MIDI and the editor reach a setting only through these arms, with the door open or closed. `write` was shrunk first: TILT goes straight to its 7-bit code (a saturating cast, no `roundf`, which had inlined about 60 B), LO CUT straight to its bit; it was +212 B.
   - `fmt_law`'s door arm for `Law::EqTilt`, and `ValFmt`'s bipolar snap and draw for it.
   - The rest is inlining churn.
   - A first draft took libm's `tanf` (768 B) into bank 1 for the warps; `dsp::tan_small` (its series to x⁷, exact in f32 at these angles) keeps it out.

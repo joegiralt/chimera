@@ -27,7 +27,7 @@ fn too_large_is_a_refusal_and_keeps_nothing() {
 }
 
 /// What one answer's passes read, at the clock `clock` (injected: no
-/// test moves the meter's global word, #1053's flake class).
+/// test moves the meter's global word, private #1053's flake class).
 fn reading<'a>(
     ui: &'a UiState,
     own: &'a CellOwn,
@@ -44,7 +44,7 @@ fn reading<'a>(
 
 /// One answer reads the delay's fold once: MIXER's commit writes what
 /// its measure counted, and the note's text is at that fold, not the
-/// meter's (#1059).
+/// meter's (private #1059).
 #[test]
 fn the_answers_fold_is_the_one_its_passes_and_texts_read() {
     let ui = UiState::new();

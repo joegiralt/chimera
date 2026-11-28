@@ -251,7 +251,7 @@ fn spd_reads_type_b_on_a_type_b_slot() {
 }
 
 /// FUNC's fixed MODE takes the focus but reads dimmed in the focus band as
-/// in its cell: label and value in MID, no arc (#123).
+/// in its cell: label and value in MID, no arc (private #123).
 #[test]
 fn a_fixed_slot_is_dimmed_in_the_focus_band() {
     use chimera_core::ui::components::{self, Look};

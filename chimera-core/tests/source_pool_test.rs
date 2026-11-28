@@ -921,7 +921,7 @@ fn pass_one_counts_the_whole_arena() {
         });
         // The audio: the voice holds the source until the load's epoch
         // kills it, a block each read of the UI's clock, so the load's
-        // waits never race a thread (#1118).
+        // waits never race a thread (private #1118).
         if let ("fades", Some(tok)) = (case, audio) {
             *FADES.lock().unwrap() = Some(SlowAudio {
                 tok,

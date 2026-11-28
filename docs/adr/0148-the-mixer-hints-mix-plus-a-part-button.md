@@ -1,7 +1,7 @@
 # 0148. The mixer hints MIX + B1-6 as the jump to another Part (amends 0086)
 
 - **Status:** Proposed
-- **Deciders:** firmware (issue #564, tester feedback 2026-10-16)
+- **Deciders:** firmware (private issue #564, tester feedback 2026-10-16)
 
 ## Context
 In the mixer, MIX + B*n* keeps the page and opens Part *n*'s. ADR 0044
@@ -34,4 +34,4 @@ The learn hint reads `LEARN` in the mixer, `LEARNS A CC` elsewhere.
 Amends 0086's "left without a hint" for MIX + B*n* in the mixer.
 
 ## Sources
-ADR 0044, 0086; issue #564.
+ADR 0044, 0086; private issue #564.

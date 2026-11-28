@@ -1,12 +1,12 @@
-# TAPE type-driven refactor (#697) Implementation Plan
+# TAPE type-driven refactor (private #697) Implementation Plan
 
-**Goal:** Close every finding of the TAPE type-driven review (H1–H4, M1–M7, L1–L10) and the three #702-review items, with no change in behaviour.
+**Goal:** Close every finding of the TAPE type-driven review (H1–H4, M1–M7, L1–L10) and the three private #702-review items, with no change in behaviour.
 
 **Architecture:** Three stacked PRs into `tape-streaming`: (A) stream, board and door types; (B) params, codec and UI types; (C) the deck. Each finding becomes a type that makes the forbidden state unrepresentable; pure functions stay pure, shells stay thin.
 
 **Tech Stack:** Rust, no_std, `chimera-engine`, `chimera-core`, `chimera-board`, `chimera-stm32`, `chimera-hal`, `chimera-fat`.
 
-**Spec:** (private notes) (the findings, with fix sketches) and issue #697 plus its comment (private notes S1, S2 and the `Judged` note). The report predates #702 and #706: check every finding against the code as it is now, and skip or trim what is already closed.
+**Spec:** (private notes) (the findings, with fix sketches) and private issue #697 plus its comment (private notes S1, S2 and the `Judged` note). The report predates private #702 and private #706: check every finding against the code as it is now, and skip or trim what is already closed.
 
 ## Global Constraints
 
@@ -66,7 +66,7 @@
 - [ ] Engine + core tests green; `bench_sets` builds compile (`cargo build -p chimera-stm32 --release --no-default-features --features bench-stress,bank2`).
 - [ ] Commit.
 
-### Task A3: Ring claims, board clocks, #702 S1 (L5, L10, S1)
+### Task A3: Ring claims, board clocks, private #702 S1 (L5, L10, S1)
 
 **Files:** `stream/ring.rs`, `chimera-board/src/card_dma.rs`, `chimera-stm32/src/midi_din.rs`.
 
@@ -78,7 +78,7 @@
 - [ ] Implement; `just loom` green; firmware builds.
 - [ ] Commit.
 
-### Task A4: Doors (M5, #702 `Checked`)
+### Task A4: Doors (M5, private #702 `Checked`)
 
 **Files:** `chimera-engine/src/bank2.rs`, `chimera-core/src/bank2.rs`, `chimera-board/src/bank2.rs`, the bank2.x slot asserts.
 
@@ -91,7 +91,7 @@
 - [ ] Host door tests (`stream_door_test`, `glyph_door_test`, proxy tests under `--features bank2,test-support`) green; firmware + door-check green.
 - [ ] Commit.
 
-### Task A5: FAT runs and the TAPE cfg gate (#702 S2, M7)
+### Task A5: FAT runs and the TAPE cfg gate (private #702 S2, M7)
 
 **Files:** `chimera-fat/src/store.rs:292-296`, `chimera-engine/src/lib.rs`, `stream/mod.rs`, `chimera-board/src/lib.rs`, `chimera-stm32/src/audio/engine.rs`, `project/codec.rs:607`, `serve.rs` `Rot`.
 
@@ -104,7 +104,7 @@
 
 ### PR A gate
 
-- [ ] `nice -n 15 just check` with `--no-fail-fast` semantics (run each line, collect failures; only #646 may fail), `just stack-check`, door-check. Flash/RAM delta vs baseline.
+- [ ] `nice -n 15 just check` with `--no-fail-fast` semantics (run each line, collect failures; only private #646 may fail), `just stack-check`, door-check. Flash/RAM delta vs baseline.
 - [ ] One sonnet review of the PR diff (quality, efficiency, performance, principled-ness); at most two fix rounds.
 - [ ] Push, `gh pr create --base tape-streaming`.
 

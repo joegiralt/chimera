@@ -31,7 +31,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     // Re-recorded: Modal 2 step A's resonators (spec § Tests), then ADR 0058's gain,
     // then Task 18's DAMP make-up and relative silence (ADR 0056),
     // then the free ring on release (ADR 0062).
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then STRING's out_gain 5.7 for it (ADR 0063's peak rule).
     // Then CLEAN's k law and trims (ADR 0096).
     (
@@ -47,10 +47,10 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     // Re-recorded: Modal 2 step A's resonators (spec § Tests), then ADR 0058's gain,
     // then Task 18's DAMP make-up and relative silence (ADR 0056),
     // then the free ring on release (ADR 0062).
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then STRING's out_gain 5.7 for it (ADR 0063's peak rule).
     // Then CLEAN's k law and trims (ADR 0096).
-    // Then LP4's open band's place by its reciprocal width (#1135's
+    // Then LP4's open band's place by its reciprocal width (private #1135's
     // re-review): the LFO sweeps CUTOFF through the band, an ulp moved.
     (
         "modal_lfo_cutoff",
@@ -66,7 +66,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     // then Task 18's DAMP make-up and relative silence (ADR 0056),
     // then the free ring on release (ADR 0062), then SYMP's out clip, stmlib's
     // rational curve for `tanhf` (ADR 0097).
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "modal_sympathetic",
@@ -80,9 +80,9 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     ),
     // Re-recorded, every Algo case: the output scale is the carrier power
     // (ADR 0049); INIT routes four operators. Factory Sounds compensate in
-    // their data and match 937b89f to about 1e-7, but MORPH PAD (#192).
+    // their data and match 937b89f to about 1e-7, but MORPH PAD (private #192).
     // Recorded after the Algo sanity gate (ADR 0011).
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_init",
@@ -95,9 +95,9 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
         ),
     ),
     // Re-recorded: CUTOFF routes in octaves, g ramped per block (filter-routing spec § 3).
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
-    // Then LP4's open band's place by its reciprocal width (#1135's
+    // Then LP4's open band's place by its reciprocal width (private #1135's
     // re-review): the LFO sweeps CUTOFF through the band, an ulp moved.
     (
         "algo_lfo_cutoff",
@@ -109,7 +109,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_t1",
@@ -121,7 +121,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_t2",
@@ -133,7 +133,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_t3",
@@ -145,7 +145,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_t4",
@@ -157,7 +157,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_t5",
@@ -169,7 +169,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_t6",
@@ -181,7 +181,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_t7",
@@ -193,7 +193,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_t8",
@@ -205,7 +205,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_morph_static",
@@ -217,7 +217,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "algo_morph_sweep",
@@ -232,7 +232,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     // Re-recorded: Modal 2 step A's resonators (spec § Tests), then ADR 0058's gain,
     // then Task 18's DAMP make-up and relative silence (ADR 0056),
     // then the free ring on release (ADR 0062).
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then STRING's out_gain 5.7 for it (ADR 0063's peak rule).
     // Then CLEAN's k law and trims (ADR 0096).
     (
@@ -247,7 +247,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     ),
     // Filter-routing spec § Migration: recorded before the change; re-recorded
     // only for ADR 0060's DC blocker.
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "factory_0",
@@ -258,7 +258,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "factory_1",
@@ -270,7 +270,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "factory_2",
@@ -282,7 +282,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "factory_3",
@@ -294,7 +294,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "factory_4",
@@ -306,7 +306,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     // Then the voice-end fade (ADR 0096): its filter tail, −65 dB, fades
     // over the last block instead of cutting.
@@ -321,7 +321,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
     (
         "factory_6",
@@ -333,9 +333,9 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Then CLEAN's ACCURATE tan and exact divides (#57).
+    // Then CLEAN's ACCURATE tan and exact divides (private #57).
     // Then CLEAN's k law and trims (ADR 0096).
-    // Then the voice-end fade past −80 dB (#487): its DC blocker's tail,
+    // Then the voice-end fade past −80 dB (private #487): its DC blocker's tail,
     // −69 dB, ramps out over the last block instead of cutting.
     (
         "factory_7",
@@ -382,7 +382,7 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     ),
     // Re-recorded in Task 14: DRV is SOFT, voiced at LEVEL 0.7626 to cancel
     // its `MAKE_UP` 0.483 (the factory Sounds keep their loudness). Again
-    // for #164 (ADR 0316): its ENV 3 → PITCH swoop ramps across the block.
+    // for private #164 (ADR 0316): its ENV 3 → PITCH swoop ramps across the block.
     (
         "factory_11",
         (
@@ -408,8 +408,8 @@ const GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
 /// with AGE and TAPE at 0.5 (`tape_render`). Recorded at TAPE Task 12; the
 /// machines' rows appended at Task 12b, the rest unchanged; re-recorded for
 /// `out_gain` (Task 19), then the smoothstep note-on ramp and LOOP's
-/// smoothstep fades (#385), then CLEAN's ACCURATE tan, exact divides, k law
-/// and trims (#57, ADR 0096) on main's merge; then #698's round: INIT's
+/// smoothstep fades (private #385), then CLEAN's ACCURATE tan, exact divides, k law
+/// and trims (private #57, ADR 0096) on main's merge; then private #698's round: INIT's
 /// LENGTH 0.8, one release a note, equal-power fades by correlation, AGE
 /// from the source's band and TRON's LENGTH over the strip (ADRs
 /// 0179–0182); then the TRON rows for WALK (ADR 0203).
@@ -516,11 +516,11 @@ const TAPE_GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
-    // Re-recorded for #1126: the block its 1.41 s tape runs out in eases
+    // Re-recorded for private #1126: the block its 1.41 s tape runs out in eases
     // into the run-out (`run_out::onset`); the engine plays every
     // other sample as before, and the voice's filter carries the block's
     // change under −80 dB until the note ends. Re-recorded again under
-    // the open LP4 (#695).
+    // the open LP4 (private #695).
     (
         "tape_tron_held",
         (
@@ -584,7 +584,7 @@ const TAPE_GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
 ];
 
 /// Goldens whose locked output no longer reflects intended behaviour, each
-/// with its issue. Empty: Modal 2 step A closed #10, and Modal's four
+/// with its issue. Empty: Modal 2 step A closed private #10, and Modal's four
 /// goldens were re-recorded then; `known_broken` guards whatever comes next.
 const KNOWN_BROKEN: &[(&str, &str)] = &[];
 
@@ -678,7 +678,7 @@ fn every_factory_sound_has_a_golden() {
 }
 
 /// The shared check fails a changed value, a row left behind by a renamed
-/// or deleted case, and a case with no row (#108).
+/// or deleted case, and a case with no row (private #108).
 #[test]
 fn golden_check_catches_every_disagreement() {
     let table = [("a", 1u64), ("b", 2), ("d", 4), ("a", 1)];
@@ -730,7 +730,7 @@ fn tape_cases() -> Vec<(&'static str, TapeEngineParams)> {
         ("tape_pingpong", ping),
         ("tape_transwave", model(M::Transwave)),
         // A moving tape: the neutral's MOTION 0 is a stopped, silent one;
-        // ½ is 1×, which plays as LOOP does (#706).
+        // ½ is 1×, which plays as LOOP does (private #706).
         (
             "tape_scrub",
             TapeEngineParams {
@@ -743,7 +743,7 @@ fn tape_cases() -> Vec<(&'static str, TapeEngineParams)> {
         ("tape_loop_tape", TapeEngineParams { tape: 0.5, ..p }),
         ("tape_oneshot", one),
         // SLICE 7: its value 8. SLICE is on hold (`slice_in_play`, review
-        // of #761): it plays as `tape_oneshot`, whose hash it now is.
+        // of private #761): it plays as `tape_oneshot`, whose hash it now is.
         (
             "tape_oneshot_slice7",
             TapeEngineParams {
@@ -768,11 +768,11 @@ fn tape_cases() -> Vec<(&'static str, TapeEngineParams)> {
         ),
         ("tape_stretch_reverse", rev(M::Stretch)),
         // GRAIN (ADR 0204): its own rows; CLASSIC's above are as recorded
-        // before GRAIN existed. Re-recorded on #749's final core: the strike
+        // before GRAIN existed. Re-recorded on private #749's final core: the strike
         // reads its own head (a hair off the old grain's at the second
         // spot), and a reversed grain reads forward at a negative speed,
         // its taps no longer a frame ahead of its place. Re-recorded again
-        // for the window's own period (review of #761, M2): the source has
+        // for the window's own period (review of private #761, M2): the source has
         // no PERIOD, and its grains now lock to the one its window repeats at;
         // again for that search's mean taken off and its answer kept to 1/64
         // frame, once a window.
@@ -840,7 +840,7 @@ fn tape_render(t: &TapeEngineParams) -> Vec<f32> {
 
 /// Task 12's REVERSE Sound (MODEL code 1, START and END at their base),
 /// loaded through `translate_v1`: LOOP with END before START, its render
-/// the recorded `tape_reverse` row, bit for bit (#369).
+/// the recorded `tape_reverse` row, bit for bit (private #369).
 #[test]
 fn reverse_golden_replays_bit_identically() {
     use chimera_core::dsp::tape_engine::TapeModel;
@@ -881,7 +881,7 @@ fn tape_goldens_match() {
 /// later task keeps it bit-identical, but for one deliberate change: a
 /// pad's VEL law is its kernel's level (design ruling 2026-11-14, ADR
 /// 0269), and the fixture's pads are on VEL 0.6. At VEL 1 it is slice 1's
-/// own render, bit for bit (`drum_slice1_vel_test`). Re-recorded for #963
+/// own render, bit for bit (`drum_slice1_vel_test`). Re-recorded for private #963
 /// (ADR 0316): a pad's STRIKE hits at its level, so VEL 0.6's.
 const DRUM_GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     (

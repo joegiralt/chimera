@@ -38,11 +38,11 @@ Moving them behind a door failed to link. The door's table (`Bank2Door`) sits at
 
   `check-door-placed` checks both sides: the five entries are in bank 2, and no out-of-line copy of the inlined pieces is in bank 1.
 - **With the door closed** (no bank 2, or NEEDS UPDATE):
-  - a Sympathetic note is admitted and struck unpaced, as before #306 (MODAL is silent then anyway);
+  - a Sympathetic note is admitted and struck unpaced, as before private #306 (MODAL is silent then anyway);
   - nothing is cleared ahead;
   - the kits bill as published, without the ringing-hit fold, and with no follow bill.
 
-  So a closed door can bill a republished ringing hit under its cost, as before #977. The load net (ADR 0273) is the backstop there.
+  So a closed door can bill a republished ringing hit under its cost, as before private #977. The load net (ADR 0273) is the backstop there.
 - **A DRUM door of its own** was not needed. The fold reaches `DrumEngine::runs` from admission's entry, inlined.
 
 ## Why an old half never runs with a new one

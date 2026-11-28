@@ -6,9 +6,9 @@
 
 **Tech Stack:** Rust 2024 (`no_std` core, `f32` only in DSP), embedded-graphics with u8g2 ASCII fonts, the DWT cycle counter on the chip, and `just`.
 
-**Spec:** `docs/superpowers/specs/2026-09-27-filter-routing-design.md` (binding). Epic private issue #120; this plan closes #121, #140, the routing part of #122, #111, #112's filter and envelope items, #57 (doc) and #53 for the filter. #48 (the saturator) is deferred to the filter-model work: its fix changes high-resonance levels, which needs a deliberate re-record.
+**Spec:** `docs/superpowers/specs/2026-09-27-filter-routing-design.md` (binding). Epic private issue #120; this plan closes private #121, private #140, the routing part of private #122, private #111, private #112's filter and envelope items, private #57 (doc) and private #53 for the filter. private #48 (the saturator) is deferred to the filter-model work: its fix changes high-resonance levels, which needs a deliberate re-record.
 
-> **Out of scope.** The filter MODELS (Moog #123, MS-20 #124, SH-101 #125, Prophet-5 #126 and TB-303 #127) are not built here: each needs its own spec under #128 (topology, references, cost, the KIND crossfade) before it is built. This plan builds only the machinery a model plugs into. The VA engine does not exist on `main` (#118), so its no-route gate and its default ENV 2 → VCA route are private issue #148; the no-route rule here is an exhaustive `match` on the engine, so VA cannot compile without its gate.
+> **Out of scope.** The filter MODELS (Moog private #123, MS-20 private #124, SH-101 private #125, Prophet-5 private #126 and TB-303 private #127) are not built here: each needs its own spec under private #128 (topology, references, cost, the KIND crossfade) before it is built. This plan builds only the machinery a model plugs into. The VA engine does not exist on `main` (private #118), so its no-route gate and its default ENV 2 → VCA route are private issue #148; the no-route rule here is an exhaustive `match` on the engine, so VA cannot compile without its gate.
 
 ## Global Constraints
 
@@ -39,12 +39,12 @@ Every task's requirements include this section. Numbers are the spec's, verbatim
 |---|---|---|---|
 | ENV (AD, AHR, CYCLE) | rise time, 2 ms – 5 s | fall time, 2 ms – 5 s | curvature: log · linear · exp |
 | LFO FREE | RATE, 0.05 – 800 Hz | PHASE, 0° – 360° | TILT: saw · triangle · ramp |
-| LFO SYNC | RATE until #44 | PHASE | TILT |
+| LFO SYNC | RATE until private #44 | PHASE | TILT |
 | LFO LFV | RATE, 0.05 – 800 Hz | DELTA, 0 – 1 | SLEW, 0 – 1 |
 | BURST (AD, AHR, CYCLE) | pulse RATE, 0.05 Hz – 1 kHz | LENGTH, 10 ms – 20 s | TILT of the burst and its pulses |
 
 - **SHAPE (ENV mode):** `s = 2·SHAPE − 1`, `w = 2^(4·s)`; rising `L = f(x)`, falling `L = 1 − f(1 − x)`, `f(x) = x / (x + (1 − x)·w)`; centre is linear and skips the divide; `f⁻¹(y) = w·y / (1 − y + w·y)`.
-- **LFO FREE tilt:** `r` = TILT position, `u = φ/r` for φ < r, `(1 − φ)/(1 − r)` after (r = 0: `1 − φ`; r = 1: `φ`), out = `2u − 1`. SYNC resets φ at each note-on until #44.
+- **LFO FREE tilt:** `r` = TILT position, `u = φ/r` for φ < r, `(1 − φ)/(1 − r)` after (r = 0: `1 − φ`; r = 1: `φ`), out = `2u − 1`. SYNC resets φ at each note-on until private #44.
 - **LFV:** `t_k = clamp(t_{k−1} + DELTA · r_k, −1, 1)`, `r_k` uniform in −1..1 from the slot's PRNG, linear from `t_{k−1}` to `t_k` across the cycle; SLEW is a one-pole low-pass of time constant SLEW × one cycle.
 - **BURST:** output 0..1; the burst envelope rises over p·LENGTH and falls over (1 − p)·LENGTH (p = TILT); pulses under AD and AHR are `(1 − m)·square + m·sine`, `m = 1 − |2p − 1|`, `sine = ½ − ½·cos 2πφ`; under CYCLE, the tilting saw, unipolar. AD: one burst per note-on; AHR: rises, holds at its peak while the key is held, falls after key-up; CYCLE: repeats while held, the running burst finishes at key-up.
 - **Rates:** a B slot routed to VCA runs per sample with the manual's full ranges; a B slot evaluated per block clamps any rate to the block rate ÷ 8. **Ruling:** the clamp is derived, `sample_rate / BLOCK_SIZE / 8` (93.75 Hz at 48 kHz, 86.1 Hz at 44.1 kHz), and it covers LFO RATE, BURST's pulse RATE and the repeat rates of ENV CYCLE (`1 / (RISE + FALL)`) and BURST CYCLE (`1 / LENGTH`); one-shot AD and AHR times are not clamped.
@@ -52,7 +52,7 @@ Every task's requirements include this section. Numbers are the spec's, verbatim
 - **LFO slots:** CLASSIC is today's LFO, its value taken before the block's advance with today's arithmetic, so LFO 1 is bit-identical; OFFSET is stored but no longer applied. FUNC is Envelope B locked to LFO mode, FORM FREE, SYNC or LFV (default FREE); DEPTH is not applied under FUNC.
 
 **Matrix (spec § 2, § 3)**
-- Sources, in this order, filling `MAX_MOD_SOURCES` (8): 0 ENV1, 1 LFO1, 2 ENV2, 3 ENV3, 4 LFO2, 5 LFO3, 6 VEL (the note's velocity, 0..1), 7 NOTE ((note − 60) / 120, clamped to −1..1). Tags E1, E2, E3, LF1, LF2, LF3, VEL, NTE (≤ 3 characters, #15).
+- Sources, in this order, filling `MAX_MOD_SOURCES` (8): 0 ENV1, 1 LFO1, 2 ENV2, 3 ENV3, 4 LFO2, 5 LFO3, 6 VEL (the note's velocity, 0..1), 7 NOTE ((note − 60) / 120, clamped to −1..1). Tags E1, E2, E3, LF1, LF2, LF3, VEL, NTE (≤ 3 characters, private #15).
 - **Route presence:** `ModState` and `MatrixState` gain `present: [u8; MAX_MOD_DESTS]`, one bit per source, copied by `sync_from_matrix`. Turning an empty cell creates the route; turning a route to 0 keeps it; MIX+MINUS on a matrix cell deletes it. `set_amount` with a nonzero amount sets the bit. The audio thread's sums ignore the bits.
 - New destinations: CUTOFF sums in octaves; VCA (`ParamAddr(Out, OutParams::VCA)`); ENV n LEVEL, TIME, RISE, FALL, SHAPE for n = 1–3.
 - **CUTOFF:** `fc = clamp(base · 2^(CUTOFF_OCTAVES · Σ), 20 Hz, min(20 kHz, 0.49·fs))`, `CUTOFF_OCTAVES = 10`. When Σ is 0, `fc` is `base` bit for bit (no `exp2` runs). The filter ramps `g` linearly across the block from the previous block's `fc` to this block's; on a fresh note there is no ramp; when the two are equal, `g` is held as today.
@@ -61,7 +61,7 @@ Every task's requirements include this section. Numbers are the spec's, verbatim
 
 **VCA (spec § 4)**
 - VCA's value is `clamp(0 + Σ, 0, 1)`. Per sample: `g[n] = clamp(Σ_ENV routes aᵢ · eᵢ[n] + Σ_other routes aⱼ · lerp(prevⱼ, curⱼ, n/64), 0, 1) · vel`, `vel = 1 − VEL + VEL · v`. **Ruling:** an ENV slot's LEVEL peak is ramped per sample across the block on this path, like the other sources, so an LFO → LEVEL route doesn't zipper the VCA.
-- No route into VCA on Algo and Modal: `sample · volume`, today's expression, bit for bit; AMP's VEL dimmed and unread. The rule is an exhaustive `match` on `EngineType` (VA's gate: #148).
+- No route into VCA on Algo and Modal: `sample · volume`, today's expression, bit for bit; AMP's VEL dimmed and unread. The rule is an exhaustive `match` on `EngineType` (VA's gate: private #148).
 - **Lifetime:** with routes into VCA, the voice ends at the end of the first block in which no routed source holds it or the engine is inactive. A type A slot, or B with FORM AD or AHR, holds it until idle; a B slot in CYCLE or LFO holds it only while the key is held (BURST CYCLE: until the burst running at key-up ends); an LFO slot, VEL or NOTE holds it while the key is held. If the gain isn't 0 then, it ends through ADR 0027's fade (`FADE`, 128 samples). An inactive engine always ends the voice.
 
 **Pages (spec § 5–7, § UI)**
@@ -120,7 +120,7 @@ The executor must not re-decide these; the reviewer checks them against the spec
 | `fast_exp2`, `fast_log2` | re-exports of `algo::math::exp2` and `log2` (exact at integers, rel. error < 1e-6; abs. error < 3e-5) | Task 3 |
 | CUTOFF offset law | `ParamSpec.law: OffsetLaw { Linear, Octaves(f32) }`; `ParamSpec::offset(v, off)` is the one formula, used by `apply_offset`, `routed_cutoff` and the UI's mod bars | Task 3 |
 | Cutoff ramp | `SvfFilter` keeps the last block's `g` (`None` on a fresh voice); the ramp reaches the new `g` on the block's last sample | Task 3 |
-| Phase-1 sources | the matrix has its eight rows from Task 4; ENV 2, ENV 3, LFO 2 and LFO 3 output 0 until Tasks 5 and 7 run them, so the first shippable slice (#121) ends after Task 7 | Tasks 4–7 |
+| Phase-1 sources | the matrix has its eight rows from Task 4; ENV 2, ENV 3, LFO 2 and LFO 3 output 0 until Tasks 5 and 7 run them, so the first shippable slice (private #121) ends after Task 7 | Tasks 4–7 |
 | Route knob step | one amount unit (1/127) per detent; MIX + turn snaps to −127, 0, +127 | Task 4 |
 | Route knob readout | `ValFmt::Route`: the amount as a percentage, `+47%`; an absent route draws a dash where the value goes, since the u8g2 `_tr` fonts have no "—" | Tasks 4, 8 |
 | Missing fonts glyphs | "°", "·" and "→" are not in the `_tr` fonts: PHASE shows plain degrees (`90`) and the ENV page title reads `ENV 1 / A`. The mockup's route caption is not built | Tasks 16, 17 |
@@ -143,8 +143,8 @@ The executor must not re-decide these; the reviewer checks them against the spec
 | No-route VCA | an exhaustive `match` on `EngineType` (Algo, Modal: pass-through) | Task 10 |
 | Cutoff ramp on a note-on | a note-on to an inactive voice drops the ramp (`SvfFilter::hold`); a retrigger of a sounding voice ramps from its last cutoff | Task 3 |
 | CLASSIC SYNC | a note-on retriggers a CLASSIC LFO with SYNC 1 at its PHASE (today nothing called `retrigger`); FREE, LFV and BURST phases run free | Task 7 |
-| `FilterMode` Lp18, Hp12 | not added: they land with their kinds (#127, #124); `FilterMode` has today's eight | Task 2 |
-| Filter panel data | `ui/filter_panel.rs` (`KindPanel`, `SVF_PANEL`, `panel(kind)`, `applies(kind, id)`), not a method on the DSP enum; `PanelTarget` has `Filter` and `Route` only (TB-303's `Env1` and Prophet's stepped view land with #127, #126) | Task 15 |
+| `FilterMode` Lp18, Hp12 | not added: they land with their kinds (private #127, private #124); `FilterMode` has today's eight | Task 2 |
+| Filter panel data | `ui/filter_panel.rs` (`KindPanel`, `SVF_PANEL`, `panel(kind)`, `applies(kind, id)`), not a method on the DSP enum; `PanelTarget` has `Filter` and `Route` only (TB-303's `Env1` and Prophet's stepped view land with private #127, private #126) | Task 15 |
 | Slot bindings | `SlotBinding::Route(ModSource)` (Task 4, removed in 15), `FilterPanel(u8)` (main 0–4, extras 5–6), `EnvPanel(EnvSlot, u8)`, `LfoPanel(LfoSlot, u8)` | Tasks 4, 15–17 |
 | `SlotCtx` | read from any `Blocks` through `Block::get`, so `part_page`'s signatures stay | Task 15 |
 | Dimming | `ui/view.rs::dimmed(addr, &Sound)` and `is_dimmed(&View, &Sound)`: a `View::Text` cell, KIND while one kind is built, a single-mode MODE, AMP VEL with no VCA route, SPD cells of a type-B slot | Tasks 14–17 |
@@ -178,12 +178,12 @@ Modified: `dsp/mod.rs`, `dsp/filter.rs`, `dsp/envelope.rs`, `dsp/lfo.rs`, `dsp/v
 ## Task order
 
 1. Lock the factory Sounds
-2. Typed MODE on FLT › MODE; FM, ENV and KEY leave the filter (#111, #57)
-3. CUTOFF in octaves; the cutoff ramps across the block (#53); the `*_lfo_cutoff` goldens re-recorded after the owner's listen — **listen STOP**
+2. Typed MODE on FLT › MODE; FM, ENV and KEY leave the filter (private #111, private #57)
+3. CUTOFF in octaves; the cutoff ramps across the block (private #53); the `*_lfo_cutoff` goldens re-recorded after the owner's listen — **listen STOP**
 4. Eight matrix sources; ENV, KEY and LFO as route knobs
 5. Envelope A, and ENV 1–3 on it
 6. Envelope B and the ENV slot's TYPE changes
-7. LFO slots: CLASSIC and FUNC — **end of the first shippable slice (#121)**
+7. LFO slots: CLASSIC and FUNC — **end of the first shippable slice (private #121)**
 8. Route presence, the default routes, MIX+MINUS and the "—" knob
 9. ENV destinations; the UI's stand-in sources
 10. VCA as a destination
@@ -309,9 +309,9 @@ git commit -m "Lock the eight factory Sounds with audio goldens"
 
 ---
 
-### Task 2: Typed MODE on FLT › MODE; FM, ENV and KEY leave the filter (#111, #57)
+### Task 2: Typed MODE on FLT › MODE; FM, ENV and KEY leave the filter (private #111, private #57)
 
-`FilterParams.mode` becomes a private `FilterMode` (#111) and MODE gets a spec (id 7) and a page. The three never-read fields (FM, ENV, KEY; ids 3–5) are deleted and their ids retired (#112). The FLT page takes its final SVF layout minus KIND, and the ENV and KEY cells stay empty until Task 4. FLT › MODE (id 59) is the new sub-page. `fast_tan`'s doc stops overclaiming (#57). #48 (the saturator) is not touched: its fix changes high-resonance levels and waits for the filter-model work (commented on #48).
+`FilterParams.mode` becomes a private `FilterMode` (private #111) and MODE gets a spec (id 7) and a page. The three never-read fields (FM, ENV, KEY; ids 3–5) are deleted and their ids retired (private #112). The FLT page takes its final SVF layout minus KIND, and the ENV and KEY cells stay empty until Task 4. FLT › MODE (id 59) is the new sub-page. `fast_tan`'s doc stops overclaiming (private #57). private #48 (the saturator) is not touched: its fix changes high-resonance levels and waits for the filter-model work (commented on private #48).
 
 **Files:**
 - Modify: `chimera-core/src/dsp/filter.rs` (`FilterMode`, `SVF_MODES`, `SVF_MODE_NAMES`, `process` via `mode()`)
@@ -655,7 +655,7 @@ In `chimera-core/src/ui/renderer.rs`, replace the `VizType::FilterResponse` arm 
 
 In `chimera-core/src/ui/page.rs`, in `DEMO_WAVES` replace `ParamAddr::new(BlockRef::Filter, FilterParams::ENV_AMOUNT),` with `ParamAddr::new(BlockRef::Folder, FolderParams::MIX),`. In `DEMO_SHAPES` replace `ParamAddr::new(BlockRef::Filter, FilterParams::FM_AMOUNT),` with `ParamAddr::new(BlockRef::Drive, DriveParams::MIX),`.
 
-- [ ] **Step 8: `fast_tan`'s doc (#57)**
+- [ ] **Step 8: `fast_tan`'s doc (private #57)**
 
 In `chimera-core/src/dsp/mod.rs`, replace the doc of `fast_tan` with:
 
@@ -757,9 +757,9 @@ git commit -m "Typed filter MODE on FLT › MODE; FM, ENV and KEY retire from th
 
 ---
 
-### Task 3: CUTOFF in octaves; the cutoff ramps across the block (#53)
+### Task 3: CUTOFF in octaves; the cutoff ramps across the block (private #53)
 
-CUTOFF's matrix routes apply in octaves (spec § 3) through a new offset law on `ParamSpec`. The SVF ramps its coefficient across a block whenever the cutoff changed, which fixes #53 for the filter only; a note-on to a voice that isn't sounding starts without a ramp. The two `*_lfo_cutoff` goldens move: this task passes them through the sanity gate, writes them out for a listen and re-records them (ADR 0011), so no golden is ever parked.
+CUTOFF's matrix routes apply in octaves (spec § 3) through a new offset law on `ParamSpec`. The SVF ramps its coefficient across a block whenever the cutoff changed, which fixes private #53 for the filter only; a note-on to a voice that isn't sounding starts without a ramp. The two `*_lfo_cutoff` goldens move: this task passes them through the sanity gate, writes them out for a listen and re-records them (ADR 0011), so no golden is ever parked.
 
 **Files:**
 - Modify: `chimera-core/src/dsp/mod.rs` (`fast_exp2`, `fast_log2`)
@@ -1160,7 +1160,7 @@ Expected: PASS except `golden_test`'s `goldens_match` and `goldens_match_through
 - [ ] **Step 8: The sanity gate**
 
 Run: `env $T cargo test -p chimera-core --test sanity_test`
-Expected: PASS. `every_algo_case_is_finite_bounded_audible_and_ends` covers `algo_lfo_cutoff` (finite, within ±1, audible, silent after note-off). `modal_lfo_cutoff` is Modal's known-broken case (#10) and is not gated.
+Expected: PASS. `every_algo_case_is_finite_bounded_audible_and_ends` covers `algo_lfo_cutoff` (finite, within ±1, audible, silent after note-off). `modal_lfo_cutoff` is Modal's known-broken case (private #10) and is not gated.
 
 - [ ] **Step 9: Write the two cases out for a listen**
 
@@ -4597,7 +4597,7 @@ git commit -m "Envelope B: ENV, LFO and BURST; an ENV slot changes TYPE without 
 
 ### Task 7: LFO slots: CLASSIC and FUNC
 
-`ParamSnapshot.lfo` becomes `lfos: [LfoParams; 3]` and `BlockRef::Lfo` becomes `BlockRef::Lfo(LfoSlot)`. `Lfo` runs CLASSIC (today's arithmetic, OFFSET no longer applied) or FUNC (`FuncGen` in LFO mode, DEPTH not applied), and glides across a TYPE or FORM change. `Voice` runs all three, which fills sources 4 and 5, and a note-on retriggers a CLASSIC LFO with SYNC 1 and a FUNC LFO on SYNC. With all six slots running, every matrix row moves its destination: this task ends the first shippable slice (#121).
+`ParamSnapshot.lfo` becomes `lfos: [LfoParams; 3]` and `BlockRef::Lfo` becomes `BlockRef::Lfo(LfoSlot)`. `Lfo` runs CLASSIC (today's arithmetic, OFFSET no longer applied) or FUNC (`FuncGen` in LFO mode, DEPTH not applied), and glides across a TYPE or FORM change. `Voice` runs all three, which fills sources 4 and 5, and a note-on retriggers a CLASSIC LFO with SYNC 1 and a FUNC LFO on SYNC. With all six slots running, every matrix row moves its destination: this task ends the first shippable slice (private #121).
 
 **Files:**
 - Modify: `chimera-core/src/dsp/modulator/mod.rs` (`LfoSlot`, `LfoType`)
@@ -5638,7 +5638,7 @@ git commit -m "ENV n LEVEL, TIME, RISE, FALL and SHAPE as destinations; all six 
 
 ### Task 10: VCA as a destination
 
-`OutParams` gains the hidden VCA destination (id 2) and AMP's VEL (id 3). With a route into VCA, the voice's output is `sample · volume · g[n]` (spec § 4). Every ENV slot routed to the VCA fills a block of per-sample levels into one 64-sample stack buffer (its LEVEL ramped, Task 5), and the other routed sources ramp from their last block's value. With no route, Algo and Modal pass through bit for bit, through an exhaustive `match` on the engine, so a new engine (VA, #148) must say what it does without a route. The routes a voice uses are kept across a fade.
+`OutParams` gains the hidden VCA destination (id 2) and AMP's VEL (id 3). With a route into VCA, the voice's output is `sample · volume · g[n]` (spec § 4). Every ENV slot routed to the VCA fills a block of per-sample levels into one 64-sample stack buffer (its LEVEL ramped, Task 5), and the other routed sources ramp from their last block's value. With no route, Algo and Modal pass through bit for bit, through an exhaustive `match` on the engine, so a new engine (VA, private #148) must say what it does without a route. The routes a voice uses are kept across a fade.
 
 **Files:**
 - Modify: `chimera-core/src/params.rs` (`OutParams.vca`, `vca_vel`, `OUT_SPECS`)
@@ -6313,7 +6313,7 @@ impl ModRouting {
 }
 ```
 
-In `voice.rs`, `Voice::cost` becomes `Engines::cost(p, mods) + Self::CHAIN_COST + ModRouting::cost(p, mods)` (import `ModRouting`). The allocator recosts on every block (`Instrument::recost`), so a route into VCA that raises a Sound's cost can shed held notes (ADR 0026, #31), as the spec intends.
+In `voice.rs`, `Voice::cost` becomes `Engines::cost(p, mods) + Self::CHAIN_COST + ModRouting::cost(p, mods)` (import `ModRouting`). The allocator recosts on every block (`Instrument::recost`), so a route into VCA that raises a Sound's cost can shed held notes (ADR 0026, private #31), as the spec intends.
 
 - [ ] **Step 4: Run the tests**
 
@@ -8680,7 +8680,7 @@ git commit -m "Filter routing played on the chip; ADRs 0035-0037 accepted"
 
 - [ ] **Step 4: File what the owner found**
 
-Each problem the owner reports that this plan does not fix becomes a GitHub issue (joegiralt/chimera), linked from epic #120. Nothing goes in repo files.
+Each problem the owner reports that this plan does not fix becomes a GitHub issue (joegiralt/chimera), linked from private epic #120. Nothing goes in repo files.
 
 ---
 
@@ -8689,14 +8689,14 @@ Each problem the owner reports that this plan does not fix becomes a GitHub issu
 Each one is settled in this plan as noted:
 
 1. **No way to reach the hidden destinations.** VCA, ENV n LEVEL and ENV n TIME are on no page, and a column is added only when a parameter is primed or a route knob creates one. So on Algo and Modal nobody could create E1 → VCA (the SH-101 feel) or VEL → LEVEL. **Owner's decision:** each is primed from the cell that owns it. AMP VEL primes VCA even while dimmed, A, D, R and H prime TIME, and S primes LEVEL. ADRs 0035 and 0037 record this as the one exception to the dimming rule.
-2. **The VA engine is not on `main`.** VA's no-route gate, its 64-sample edges and its default ENV 2 → VCA route can't be built or tested here. They are #148 (linked to #118 and #120). Task 10's rule is an exhaustive match on the engine, so adding VA fails to compile until #148 decides its arm.
+2. **The VA engine is not on `main`.** VA's no-route gate, its 64-sample edges and its default ENV 2 → VCA route can't be built or tested here. They are private #148 (linked to private #118 and private #120). Task 10's rule is an exhaustive match on the engine, so adding VA fails to compile until private #148 decides its arm.
 3. **"Within 1e-6" is beyond f32.** A 60 s stage accumulates f32 error well past 1e-6. Both paths (tick and `fill`) are tested against an f64 reference to 1e-4 absolute, with stage changes within ±1 sample. ADR 0036 records that this supersedes the spec's 1e-6.
 4. **`MAX_PAGES` is 64,** so ids 64 and 65 (L2, L3) do not fit; it rises to 72.
-5. **#48 and #57 would move the factory goldens.** A real `fast_tan` fix changes every Sound, so #57 gets its doc only. #48 is deferred to the model work (commented on #48).
+5. **private #48 and private #57 would move the factory goldens.** A real `fast_tan` fix changes every Sound, so private #57 gets its doc only. private #48 is deferred to the model work (commented on private #48).
 6. **The approved mockups use glyphs and words the fonts and spec don't.** The u8g2 `_tr` faces lack "°", "·" and "→". The mockups' LFV cell reads VARY where the spec says DELTA; the plan follows the spec. Their "→ CUTOFF" caption over the ENV viz is not in the spec and is not built.
 7. **The spec's one `form` field.** The FORM is stored per MODE (`env_form`, `lfo_form`, `burst_form`, each its own enum), so switching MODE back restores it. The ENV and BURST knob steps AD · AHR · CYCLE (AD first, the default).
 8. **The per-block B rate clamp.** It covers RATE (LFO), pulse RATE (BURST) and the repeat rates of ENV CYCLE and BURST CYCLE, at `block_rate_max(sr) = sr / BLOCK_SIZE / 8`. ENV-mode AD and AHR rise and fall times are not clamped.
-9. **Where the slice ships.** The shippable slice (#121) ends after Task 7, not after the UI tasks.
+9. **Where the slice ships.** The shippable slice (private #121) ends after Task 7, not after the UI tasks.
 
 ---
 

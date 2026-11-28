@@ -7,7 +7,7 @@
 //! from a map, only written back verbatim as a closed door kept it;
 //! `0x001F` wins over it. Both decode behind `MidiDoor`: closed, a Sound
 //! loads with an empty map and saves none, and a project keeps each Part's
-//! record for its saves (#815). Under `bank2` the door is the host's own
+//! record for its saves (private #815). Under `bank2` the door is the host's own
 //! (`open_host`), one test at a time.
 
 mod common;
@@ -367,7 +367,7 @@ fn bad_length_is_bounds() {
     }
 }
 
-/// A version this firmware can't read (#816): the Sound loads, its map
+/// A version this firmware can't read (private #816): the Sound loads, its map
 /// skipped and counted once, and the record still wins over `0x001E`.
 #[test]
 fn unknown_version_skipped() {
@@ -478,14 +478,14 @@ fn closed_door_loads_empty_map() {
     let t = tags(&encode(&snd));
     assert!(!t.contains(&0x001F) && !t.contains(&0x001E));
     // A version this firmware can't read loads; a payload past what a
-    // Part keeps (a full map of SysEx rows, #846) is refused, as open.
+    // Part keeps (a full map of SysEx rows, private #846) is refused, as open.
     assert!(load(&file(&[(RecordTag::Bindings, vec![3])])).is_ok());
     let long = vec![1; chimera_core::midi_map::KEPT_LEN + 1];
     assert!(load(&file(&[(RecordTag::Bindings, long)])).is_err());
 }
 
 /// Closed, a project save writes each Part's map record back as read, and
-/// opened again the map is there (#815). A Part that loads without one
+/// opened again the map is there (private #815). A Part that loads without one
 /// keeps none.
 #[cfg(feature = "bank2")]
 #[test]
@@ -540,7 +540,7 @@ fn sparse_bound_holds() {
     assert_eq!(m.len(), MAP_LEN);
     assert_eq!(encoded(&m).len(), 1 + MAP_LEN * 8);
     // `sparse_bound`'s 2 708 B with 0x001E's 4 + 80 B, now 4 + 129 B,
-    // and `PerfRoutes`' 4 + 240 B (#514, SLIDE's row ADR 0252).
+    // and `PerfRoutes`' 4 + 240 B (private #514, SLIDE's row ADR 0252).
     assert_eq!(
         MAX_SOUND_COST,
         (2708 - (4 + 80) + (4 + 1 + MAP_LEN * 8) + (4 + 240)).next_multiple_of(16)
@@ -595,7 +595,7 @@ fn closed_door_keeps_parts_clean() {
 }
 
 /// Closed, a Part's load that fails (an empty slot) leaves its Sound and
-/// its kept record as they were (#815).
+/// its kept record as they were (private #815).
 #[cfg(feature = "bank2")]
 #[test]
 fn closed_door_failed_load_keeps_the_record() {
@@ -618,7 +618,7 @@ fn closed_door_failed_load_keeps_the_record() {
 }
 
 /// Closed, a Part saved to a slot keeps its record there: the slot's
-/// Sound, read open, has the Part's map (#815).
+/// Sound, read open, has the Part's map (private #815).
 #[cfg(feature = "bank2")]
 #[test]
 fn closed_door_part_save_keeps_the_record() {
@@ -662,7 +662,7 @@ fn as_legacy(f: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A project saved before `0x001F` loads its Parts Clean (#810): slots and
+/// A project saved before `0x001F` loads its Parts Clean (private #810): slots and
 /// Parts both decode, then re-encode as `0x001F`.
 #[test]
 fn legacy_project_parts_load_clean() {
@@ -683,7 +683,7 @@ fn legacy_project_parts_load_clean() {
 
 /// Closed, a project's slots keep their map records through a load and a
 /// save, and a Part loaded from one (REVERT, UPDATE STALE) keeps it too
-/// (#862).
+/// (private #862).
 #[cfg(feature = "bank2")]
 #[test]
 fn closed_door_project_slots_keep_the_record() {
@@ -718,7 +718,7 @@ fn closed_door_project_slots_keep_the_record() {
 
 /// Closed, a Part loaded from a slot another Part then saves over reads
 /// Stale, not Edited: the slot's map record isn't the Sound's to hash
-/// (#862).
+/// (private #862).
 #[cfg(feature = "bank2")]
 #[test]
 fn closed_door_stale_is_stale() {
@@ -761,7 +761,7 @@ fn listed(
 }
 
 /// Closed, a Part saved to the library keeps its record, and a library
-/// Sound loaded into a Part keeps its own for the project's save (#862).
+/// Sound loaded into a Part keeps its own for the project's save (private #862).
 #[cfg(feature = "bank2")]
 #[test]
 fn closed_door_library_keeps_the_record() {
@@ -822,7 +822,7 @@ fn closed_door_library_keeps_the_record() {
 }
 
 /// Closed, a library Sound equal to a slot's but for its map doesn't
-/// dedupe onto that slot: its map would be lost (#862).
+/// dedupe onto that slot: its map would be lost (private #862).
 #[cfg(feature = "bank2")]
 #[test]
 fn closed_door_library_load_does_not_dedupe_over_a_map() {
@@ -867,7 +867,7 @@ fn closed_door_library_load_does_not_dedupe_over_a_map() {
 }
 
 /// Closed, a project whose slots' map records only just fit loads every
-/// slot its plan took: a record keeps only room the plan left over (#862).
+/// slot its plan took: a record keeps only room the plan left over (private #862).
 #[cfg(feature = "bank2")]
 #[test]
 fn closed_door_records_never_crowd_out_a_slot() {
@@ -932,7 +932,7 @@ fn closed_door_records_never_crowd_out_a_slot() {
 }
 
 /// A SysEx entry needs version 2's key: in a version 1 record it is
-/// skipped, never a keyless binding that hears every message (#846).
+/// skipped, never a keyless binding that hears every message (private #846).
 #[test]
 fn a_sysex_entry_in_version_1_is_skipped() {
     let _g = open();
@@ -944,7 +944,7 @@ fn a_sysex_entry_in_version_1_is_skipped() {
     assert_eq!((lost, s.map.len()), (1, 0));
 }
 
-/// A closed door keeps a map of sixteen SysEx rows whole (#846): version
+/// A closed door keeps a map of sixteen SysEx rows whole (private #846): version
 /// 2's 12-B rows fit what a Part keeps for its save.
 #[cfg(feature = "midi-map")]
 #[test]

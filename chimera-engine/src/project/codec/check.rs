@@ -205,7 +205,7 @@ impl ProjectCheck {
                     self.costs_mut().part_used |= 1 << k;
                 }
                 // Pass 1 decodes the Part's Sound into the stage too, to cost
-                // a streamed source's heads by its params (#600).
+                // a streamed source's heads by its params (private #600).
                 let staged = match target {
                     Some(t) => {
                         if let ReadTag::Known(k) = tag {
@@ -416,7 +416,7 @@ impl ProjectCheck {
         // A kind read as W1: a save would write other bytes.
         self.over |= self.sound.over_budget();
         // So would a Sound read leniently, an entry skipped or defaulted:
-        // one rule for every lossy decode (#318, ADR 0312).
+        // one rule for every lossy decode (private #318, ADR 0312).
         self.lossy |= self.over || self.sound.skips() > 0;
         r
     }
@@ -480,7 +480,7 @@ impl ProjectCheck {
 
     /// Pass 1's Part closed into `stage`: if it is the first TAPE Part on
     /// a source, what that source's heads cost as it would stream them
-    /// (#600). The plan takes them for a source too big whole.
+    /// (private #600). The plan takes them for a source too big whole.
     #[inline(never)]
     #[optimize(size)]
     fn part_heads(&mut self, stage: Option<&mut Sound>) -> Result<(), FileError> {
@@ -527,7 +527,7 @@ impl ProjectCheck {
         };
         sources(true, &mut p, &mut left);
         // A Part's source too big whole, as it streams it: its heads' room
-        // before the slots (#600). Still counted left out, as pass 2's
+        // before the slots (private #600). Still counted left out, as pass 2's
         // streamed pass expects.
         let taken = p.sources | p.missing;
         super::LoadDoor::with(|d| {

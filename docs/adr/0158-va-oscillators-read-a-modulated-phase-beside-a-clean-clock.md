@@ -1,7 +1,7 @@
 # 0158. VA oscillators read a modulated phase beside a clean clock
 
 - **Status:** Proposed
-- **Deciders:** owner (the VA MODEs plan, 2026-10-19, issues #601-#605), firmware
+- **Deciders:** owner (the VA MODEs plan, 2026-10-19, private issues #601-#605), firmware
 - **Amends:** [0118](0118-build-va-as-two-variable-wave-oscillators-an-operator-a-sub-and-stability.md) (adds a second phase to `VarOsc`; its rules for plain renders stand)
 
 ## Context
@@ -24,7 +24,7 @@ Three new VA MODEs move where an oscillator reads its wave: FM through zero (the
 - **A step (BLEP) at a turn, or a reset.** A turn leaves the value where it is; only the slope reverses. A reset is hard sync, which SYNC already is.
 
 ## Consequences
-- FM, PHASE and SOFT SYNC (#601-#605) build on one oscillator path; each picks its `k` and its `m`.
+- FM, PHASE and SOFT SYNC (private #601-#605) build on one oscillator path; each picks its `k` and its `m`.
 - Measured on the test bench (`chimera-core/tests/va_osc_mod_test.rs`): MOD with `m = 0` against plain, 21 WAVE x SHAPE points at C6 for 2,000 blocks, at most 2.98·10⁻⁷; a backward read at C6 (m = −2) aliases −55.4 dB at worst over GRID x SHAPE {0, ½}, equal to forward, in tune within 0.01 cent; FM through zero (index 3, f_m = f_c = C5) −49.3 dB at worst against −18.8 dB uncorrected, at least 21 dB better on every edged WAVE; a turn every 37.3 samples logs its BLAMP within 10⁻³ of `d·(rr' − rr)` and retraces the read within 10⁻⁴; a settled pair matches a fresh oscillator within 6·10⁻⁸ (unsettled, 9·10⁻²).
 - Flash: bank 1 free 67,064 B → 66,928 B (+136 B, the stores, `settle` and the plain call sites' extra arguments); no `MOD` code ships until a MODE uses it.
 - The clock jumps at the swap: the sub may skip or repeat one flip there, under the duck's zero gain.

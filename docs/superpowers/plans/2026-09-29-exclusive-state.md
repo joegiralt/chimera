@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- **Unchanged:** `MAX_VOICES` 8, `MAX_STRING_DELAY` 984 (ADR 0040), `VOICE_RAM_BUDGET` 286,720, `Voice::FADE` = 128 samples, all `ModalEngine::COST_*` and `PITCH`, the UI, and the #191 behaviours. `ResonatorMode` keeps its four variants and codes, and `modal/params.rs` is not touched. `SYM_SLOTS` = 4 (spec § 4); the per-Part VOICES control that will show it is #207, not built here.
+- **Unchanged:** `MAX_VOICES` 8, `MAX_STRING_DELAY` 984 (ADR 0040), `VOICE_RAM_BUDGET` 286,720, `Voice::FADE` = 128 samples, all `ModalEngine::COST_*` and `PITCH`, the UI, and the private #191 behaviours. `ResonatorMode` keeps its four variants and codes, and `modal/params.rs` is not touched. `SYM_SLOTS` = 4 (spec § 4); the per-Part VOICES control that will show it is private #207, not built here.
 - **Types decide (ADR 0012):** a slot's variant *is* its engine or model. No field records which one is active. Render dispatches with a `match` on the slot, so each arm sees only its own payload. There is no wildcard arm on either slot.
 - **Functional core, imperative shell:** `SlotKind::of`, `SlotKind::resting` and every `SymAlloc` method are pure and have unit tests. `Voice` and `Instrument` only call them.
 - **Audio thread:** no heap, no blocking, and no engine-sized value on the stack. Every rebuild writes through a pointer into the slot. `just stack-check` must stay green.
@@ -168,7 +168,7 @@ impl EngineSlot {
     - `note_on`'s wait condition and `render`'s fade check become `params.engine() != self.slot.kind().engine()`.
     - `trigger` rebuilds into `SlotKind::of(params)` when the engines differ.
     - `fade_ended` drops its `active_engine` write.
-    - The no-route VCA arm keeps its exhaustive `match &self.slot { EngineSlot::Algo(_) | EngineSlot::Modal(_) => … }` and its #148 comment.
+    - The no-route VCA arm keeps its exhaustive `match &self.slot { EngineSlot::Algo(_) | EngineSlot::Modal(_) => … }` and its private #148 comment.
     - `held_model_extra` matches `self.slot.modal_playing()`.
     - Add `const _: () = assert!(size_of::<Voice>() <= VOICE_CHAIN_BYTES + size_of::<EngineSlot>());`.
   - Update the four test files listed under Files.
@@ -656,7 +656,7 @@ impl EngineSlot {
     - One `rest` rebuild at a natural end.
     - The ADR 0051 bound is unchanged.
     - One `move_out`.
-    - Its cap is what #207 shows.
+    - Its cap is what private #207 shows.
     - A Mono voice can be stolen by the pool, an exception to the `Allocator`'s rule 1.
   - **Sources:** the spec; this plan, Tasks 7–9; `rings/dsp/part.h` and `part.cc` (MIT, Emilie Gillet; the design idea only); ADRs 0051 and 0052.
 

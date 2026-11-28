@@ -209,7 +209,7 @@ fn every_leaf_cell_is_described() {
     ] {
         assert!(got.contains(a), "{a}");
     }
-    // LIVE SNAP snaps to ORBIT's chord: none without it (#323).
+    // LIVE SNAP snaps to ORBIT's chord: none without it (private #323).
     assert_eq!(got.contains("PART4.SNAP"), cfg!(feature = "orbit"));
 }
 

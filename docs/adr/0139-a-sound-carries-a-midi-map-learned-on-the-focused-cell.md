@@ -4,7 +4,7 @@
 - **Deciders:** project owner (2026-10-13: "go with your recommendations"), firmware
 
 ## Context
-ADR 0128 left every CC except bend and CC 64 dropped until the per-Part MIDI map (#247). The issue asked for learn by "holding a cell's button". On this hardware that has no referent: B*n* acts on press outside ORBIT and is ORBIT's cross inside it, and the encoders have no push switch. An adversarial review (private notes) found three blockers:
+ADR 0128 left every CC except bend and CC 64 dropped until the per-Part MIDI map (private #247). The issue asked for learn by "holding a cell's button". On this hardware that has no referent: B*n* acts on press outside ORBIT and is ORBIT's cross inside it, and the encoders have no push switch. An adversarial review (private notes) found three blockers:
 - CCs on the note queue would starve note-ons.
 - More than `MOVES` (6) knob changes in one publish land every knob.
 - A 7-bit CC step on CUTOFF is 1.9× an encoder detent.
@@ -51,7 +51,7 @@ The owner approved its eleven recommendations on 2026-10-13. Spec: `docs/superpo
 - **Learn by holding B*n*.** It would slow every Part switch to a tap on release.
 
 ## Consequences
-- **Flash** is ~5–8 KB, under the ~40 KB escalation line the owner accepted. #460 (bank 2) is the next lever.
+- **Flash** is ~5–8 KB, under the ~40 KB escalation line the owner accepted. private #460 (bank 2) is the next lever.
 - **RAM** is ~2.5 KB UI-side. `AudioShared` is unchanged. `UiState` moved from AXI to D2 to fund the map's AXI (ORBIT's headroom was 244 B).
 - **Every Sound record context** carries the map with no project code. Older builds skip it.
 - **MIX+SEQ in ORBIT** no longer saves the scene. It does nothing.
@@ -59,7 +59,7 @@ The owner approved its eleven recommendations on 2026-10-13. Spec: `docs/superpo
 - **Merge order.** The CC ring is built on `all-notes-off`'s `from_midi`. Showcase-library's factory Sources get the default map after both branches merge.
 
 ## Sources
-- #247; ADR 0017, 0044, 0045, 0081, 0083, 0085, 0086, 0087, 0102, 0112, 0116, 0123, 0128.
+- private #247; ADR 0017, 0044, 0045, 0081, 0083, 0085, 0086, 0087, 0102, 0112, 0116, 0123, 0128.
 - `docs/superpowers/specs/2026-10-13-midi-map-design.md`; `docs/superpowers/plans/2026-10-13-midi-map.md`.
 - Precedent:
   - Deluge learn: hold LEARN, touch, move;

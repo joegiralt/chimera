@@ -106,7 +106,7 @@ fn steal_fades_through_allocator() {
 }
 
 /// The machines that seek, and PING, refuse a streamed source before the
-/// allocator is asked; ONE, LOOP and TRON forward play it (#698).
+/// allocator is asked; ONE, LOOP and TRON forward play it (private #698).
 #[test]
 fn ping_on_streamed_source_refused_before_allocation() {
     let whole = held_plain(&sine(RATE, 300.0, FRAMES), RATE);
@@ -178,7 +178,7 @@ fn mode_changed_to_ping_refuses_later_notes() {
     );
 }
 
-/// #585: a streamed note's cap covers every speed it can reach mid-note, a
+/// private #585: a streamed note's cap covers every speed it can reach mid-note, a
 /// PITCH route at full swing, the wheel at the bend's range, STEAL GLIDE up
 /// an octave and back, MOTION walking the loop and the wow, so the deck
 /// never caps its pitch: the speed it wants never passes `Plan::inc_max`.
@@ -317,7 +317,7 @@ fn sounding(pl: &Played<'_>, note: u8) -> usize {
     pl.voice_of(0, note).expect("booked")
 }
 
-/// #595 (a): a held streamed note's reach rises mid-note, PITCH, TUNING,
+/// private #595 (a): a held streamed note's reach rises mid-note, PITCH, TUNING,
 /// the bend's range, a route's depth or SNAP turned on: its bill is run
 /// again and admitted, its cap is what it pays, and the pitch follows the
 /// knob, never capped.

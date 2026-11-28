@@ -1,10 +1,10 @@
 # 0235. The chorus slot's TYPEs: FLANGER and PHASER beside the Juno modes
 
 - **Status:** Proposed
-- **Deciders:** owner (#794: CHORUS I, II, I+II, FLANGER, PHASER in the chorus bus slot, cheap, #793), firmware (the DSP, the controls)
+- **Deciders:** owner (private #794: CHORUS I, II, I+II, FLANGER, PHASER in the chorus bus slot, cheap, private #793), firmware (the DSP, the controls)
 
 ## Context
-The chorus slot had MODE OFF, I, II, I+II (Juno-60 buttons). #794 adds FLANGER and PHASER to the same slot. Constraints: the existing modes stay bit for bit (`fx_golden_test`); no new RAM for audio; each new TYPE no dearer than I+II on the host; the loops are bank 2's (ADR 0213); sweeps never zipper; clean provenance.
+The chorus slot had MODE OFF, I, II, I+II (Juno-60 buttons). private #794 adds FLANGER and PHASER to the same slot. Constraints: the existing modes stay bit for bit (`fx_golden_test`); no new RAM for audio; each new TYPE no dearer than I+II on the host; the loops are bank 2's (ADR 0213); sweeps never zipper; clean provenance.
 
 ## Decision
 - **One param.** The slot's choice (ident `MODE`, kept for disk and NRPN 20/0, ADR 0216) gains codes 4 FLANGER and 5 PHASER, and its cell reads TYPE, as DELAY's and REVERB's do. RATE, DEPTH and MIX are every TYPE's; no new cell, no dims. The feedback is fixed per TYPE (FLANGER 0.6, PHASER 0.5), as on a one-knob pedal: a FDBK cell would need a new param and dims through the UI door, left for a later call.

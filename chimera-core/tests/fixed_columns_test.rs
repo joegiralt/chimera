@@ -210,7 +210,7 @@ fn init_routes_live_in_fixed_freq() {
         };
         assert_eq!(m.fixed_present(FixedCol::Vca), vca, "{e:?}");
         // The registry holds only the wheel's PITCH and LFO 1 DEPTH (spec
-        // § 9, #876).
+        // § 9, private #876).
         assert_eq!(s.dest_registry.len(), 2);
         assert_eq!(m.num_dests(), 2);
     }
@@ -226,7 +226,7 @@ fn fixed_routes_drive_the_voice_as_registry_routes_did() {
     assert_eq!(ms.num_dests(), 0, "CUTOFF is fixed FREQ");
     // Recorded from the registry route (LFO 1 → a CUTOFF column at 64)
     // before the fixed columns existed. Re-recorded for LP4's open band's
-    // place by its reciprocal width (#1135's re-review): the route sweeps
+    // place by its reciprocal width (private #1135's re-review): the route sweeps
     // CUTOFF through the band, an ulp moved.
     assert_eq!(
         common::fnv1a(&common::render_sound(&p, &ms)),

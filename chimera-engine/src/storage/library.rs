@@ -185,7 +185,7 @@ pub fn encode_library_sound(
 }
 
 /// `encode_library_sound`, then `kept`'s record while the Sound has no
-/// map: a Part's, saved with bank 2's door closed (#862).
+/// map: a Part's, saved with bank 2's door closed (private #862).
 #[optimize(size)]
 pub fn encode_library_part(
     s: &Sound,
@@ -459,7 +459,7 @@ pub fn peek_library(b: &[u8], file_len: u32) -> Result<Peek, FileError> {
 pub struct LibraryDecoder<'a> {
     check: SoundCheck,
     target: &'a mut Sound,
-    /// The map record a closed door leaves unread (#862).
+    /// The map record a closed door leaves unread (private #862).
     kept: &'a mut KeptMap,
 }
 

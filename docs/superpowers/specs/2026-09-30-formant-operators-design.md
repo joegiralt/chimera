@@ -3,7 +3,7 @@
 **Date:** 2026-09-30
 **Status:** Refreshed 2026-10-11 against main 4473f0a1; awaiting owner review of the delta
 **Issue:** private issue #243
-**Related:** private issue #247 (the per-Part MIDI map); #37 (operator pages, a prerequisite)
+**Related:** private issue #247 (the per-Part MIDI map); private #37 (operator pages, a prerequisite)
 **Builds on:** main at 4473f0a1. Modal 2, ORBIT, projects-core, the param sweep, ADR 0044's ladder and ADR 0108's crate split have all merged: the DSP and the model live in `chimera-engine`, the UI in `chimera-core`. The CPU share of ADR 0124 (75 %, branch `audio-share-75`) is a prerequisite for three formants (§ 1).
 **Sources:** the research brief (FSVR's prose docs and Yamaha's patent US5610354), the Algo code on main (`chimera-engine/src/dsp/algo/*`), and ADRs 0010, 0022, 0024–0026, 0031, 0045, 0056, 0063, 0067, 0081, 0087, 0091, 0096, 0108, 0109, 0112, 0119, 0122 and 0126.
 
@@ -28,7 +28,7 @@
 
 ## Why
 
-The FS1R's formant operators make voices, choirs and breath from FM's parts: a grain train whose pitch is the note and whose spectral peak is fixed in Hz. Algo already has six operators, 32 algorithms, MORPH and a mod matrix, so two new operator kinds give most of #220's sound for far less work than a new engine.
+The FS1R's formant operators make voices, choirs and breath from FM's parts: a grain train whose pitch is the note and whose spectral peak is fixed in Hz. Algo already has six operators, 32 algorithms, MORPH and a mod matrix, so two new operator kinds give most of private #220's sound for far less work than a new engine.
 
 This spec adds a voiced kind, FRMT, and an unvoiced kind, NOIS, to Algo's WAVE list, and a VOWEL macro that moves them together. It is Chimera's own design: FS1R behaviour informs it, but it is not an FS1R clone. In particular, LEVEL means level, and no width or shape control changes loudness.
 
@@ -66,7 +66,7 @@ This spec adds a voiced kind, FRMT, and an unvoiced kind, NOIS, to Algo's WAVE l
   - Each operator page swaps in its kind's cells.
   - Plain FM patches look as they do today, apart from VOWEL's dimmed cell (§ 6).
 - **Modulation.** VOWEL, each operator's FRMT and each operator's BW are modulatable and read every block. SKIRT, KEY, VOWEL SLOT and the noise shape are read at note-on.
-- **No MIDI CC mod source.** External control is the per-Part MIDI map, #247.
+- **No MIDI CC mod source.** External control is the per-Part MIDI map, private #247.
 - **Cost.** It is estimated by ADR 0056's instruction-count method.
   - The owner's estimates were 75–110 cycles per voiced operator and about 55 per unvoiced one, against 60 for a sine.
   - There are no new wave tables, and DTCM is untouched.
@@ -74,7 +74,7 @@ This spec adds a voiced kind, FRMT, and an unvoiced kind, NOIS, to Algo's WAVE l
 - **Saving.** Disk codes and idents are frozen (ADR 0045). Old patches are unaffected.
 - **QA.** Claude writes the tests, and the owner does UAT: unit tests, the param-sweep harness, and three desktop demo clips (a choir pad, a talking bass, and breath).
 - **ADR.** It covers the patent provenance, the operator kinds and the cost terms.
-- **Order.** This comes after Modal 2 merges, alongside ORBIT and projects-core, and after #37's operator pages.
+- **Order.** This comes after Modal 2 merges, alongside ORBIT and projects-core, and after private #37's operator pages.
 
 ## Principles (binding)
 
@@ -125,7 +125,7 @@ This spec adds a voiced kind, FRMT, and an unvoiced kind, NOIS, to Algo's WAVE l
 
 > **Amended 2026-10-12 (owner; Task 11b; ADR 0131).** What follows this box is the 2026-09-30 design, kept for its derivation. What ships:
 >
-> - **Counted terms, never estimates** (§ 9; recounted on the final code 2026-10-13, Task 15): `COST_FRMT` 220 unlinked / 390 linked, `COST_FRMT_ONE` 210 / 380, `COST_NOIS` 80 / 100 linked (its band law is taken afresh each block, now that routes and knobs move it), and the moving law `COST_FRMT_MOVE` 40 / 60 linked, billed on every FRMT, as Modal bills its pitch (#437). Each is the worst block for a grain clock up to C8 (7 spans, or 7 fires linked); a voice that can reach past C8 pays its extra spans at admission (§ 9).
+> - **Counted terms, never estimates** (§ 9; recounted on the final code 2026-10-13, Task 15): `COST_FRMT` 220 unlinked / 390 linked, `COST_FRMT_ONE` 210 / 380, `COST_NOIS` 80 / 100 linked (its band law is taken afresh each block, now that routes and knobs move it), and the moving law `COST_FRMT_MOVE` 40 / 60 linked, billed on every FRMT, as Modal bills its pitch (private #437). Each is the worst block for a grain clock up to C8 (7 spans, or 7 fires linked); a voice that can reach past C8 pays its extra spans at admission (§ 9).
 > - **The three-voice floor (owner).** A Sound holding a FRMT keeps three voices on the reference heavy routing (`ModRouting::HEAVY`); every other Sound keeps ADR 0026's four. Both budgets are derived, never typed in:
 >
 >   ```
@@ -289,7 +289,7 @@ Algo block (`AlgoParams`):
   - INIT's algorithms are T1 (A) and A1 (B). Setting operators 1–3 to FRMT at MORPH A gives T1's stack: one FM-smeared formant on operator 1. At MORPH B (A1, all carriers) it gives the vowel A.
   - The spec default stays 72, as INIT's LEVELs already differ from LEVEL's spec default (ADR 0049).
   - These INIT values are part of the frozen decode base (§ 10), so they never change.
-- **ParamId 13 onward** are taken here. #37's LEVEL SCALE takes the next free id.
+- **ParamId 13 onward** are taken here. private #37's LEVEL SCALE takes the next free id.
 
 ### What the existing operator parameters mean
 
@@ -519,7 +519,7 @@ The table is in path order, from dark to bright round the vowel triangle:
   - At VOWEL A, the default, every Δ is 0. So FRMT is exactly the Hz shown, and a patch that never touches VOWEL plays FRMT as absolute Hz.
 - **"Offsets from its vowel position."** An operator's frequency is its vowel position `T_s(x)` times the ratio `FRMT / T_s(A)`. So FRMT sets where the operator sits relative to the vowel, and VOWEL moves every slotted operator together.
 - **Cost.** The segment and fraction are computed once per voice per block. Each slotted operator then does one lerp, which feeds the per-block `exp2` FC already needs.
-- **Stored steps.** VOWEL is stored in 25 steps a vowel. A MIDI-mapped CC (#247) moves in those steps: up to about 60 cents of F2 a step on E–I. That is borderline stair-stepping, so it is a question for #247's easing. Modulation is unrounded.
+- **Stored steps.** VOWEL is stored in 25 steps a vowel. A MIDI-mapped CC (private #247) moves in those steps: up to about 60 cents of F2 a step on E–I. That is borderline stair-stepping, so it is a question for private #247's easing. Modulation is unrounded.
 
 ## 6. Pages
 
@@ -556,10 +556,10 @@ The table is in path order, from dark to bright round the vowel triangle:
 - **Where they live (amended 2026-09-30, owner).** OP1 … OP6 are sub-pages of the OSC node, after its twelve group pages, which stay unchanged: CRS, FIN, DET, LVL, VEL, AR, D1R, D1L, D2R, RR, RS and FBK.
   - There is no envelope-page merge. That is the controller's default, which the owner may revisit.
   - EDIT and SEQ step through them as on every page. EDIT wraps from OP6 back to OSC (ADR 0081).
-  - There is no new gesture: B*n* keeps meaning Part *n*, and #37's hold-B1–B6 is dropped.
+  - There is no new gesture: B*n* keeps meaning Part *n*, and private #37's hold-B1–B6 is dropped.
 - **Dependency.** No operator page is built on main at 4473f0a1, and BW, SKIRT, KEY, RES and SLOT have no page without one.
   - The OP sub-pages land first, as their own branch (Phase 0), with the dynamic sub-row and focus by identity. This spec builds on that branch.
-  - Gang edit, LEVEL SCALE and the living diagram stay in #37.
+  - Gang edit, LEVEL SCALE and the living diagram stay in private #37.
 - **Cells by kind.** Cells come from a pure lookup keyed on the operator's kind, `op_page::page_cells(kind)`. It is resolved in `view::view` through a new `SlotBinding::OpPanel(op, k)`, as MDL2's cells are through `SlotBinding::ModalPanel` and `modal::page_cells`. Labels follow the full-word rule (62 px):
 
   | Kind | Cells |
@@ -599,7 +599,7 @@ The table is in path order, from dark to bright round the vowel triangle:
   - every gain ramps;
   - NOIS scales before its poles.
   - § Tests covers both square-LFO jumps and sweeps.
-- **External control.** There is no new MIDI CC mod source (owner, 2026-09-30). VOWEL, FRMT and BW, like any parameter, are mappable through the per-Part MIDI map, #247:
+- **External control.** There is no new MIDI CC mod source (owner, 2026-09-30). VOWEL, FRMT and BW, like any parameter, are mappable through the per-Part MIDI map, private #247:
   - a CC drives a parameter over a range;
   - the map is saved with the Part, assigned by MIDI learn, and listed on a MIDI MAP page.
   - This project builds nothing for it.
@@ -630,7 +630,7 @@ The table is in path order, from dark to bright round the vowel triangle:
   - `Kernel::reset(op)` becomes `reset(op, kind)`.
   - The new kind's state starts closed: a FRMT's lanes at `w = 1` with its first grain fired; a NOIS's poles at 0, keeping its seed.
 - **Idle.** A silent formant operator advances its grain clock and envelope, as `idle` does today.
-- **Glides.** `glide_on` and `glide_to` (#254) move the pitch, so they move the grain clock like any operator's. FC follows only through KEY.
+- **Glides.** `glide_on` and `glide_to` (private #254) move the pitch, so they move the grain clock like any operator's. FC follows only through KEY.
 - **In-place build.** `AlgoEngine::init_in_place` writes every new field, and `field_list!` fails to compile until it does.
 - **Seeding.** `EngineSlot::build`'s Algo arm seeds the noise from its `VoiceIdx`, as VA's `place` and TAPE's `seed` do.
 - **Unchanged:**
@@ -863,7 +863,7 @@ Three new factory Sounds. The clips render from them, so what the owner approves
 
 ## ADR
 
-The next free ADR number when it is written. On 2026-10-11 the highest on any branch is 0127 (`screensaver`); 0123 is reserved by `sound-sends` and 0124 is `audio-share-75`'s, 0128 is reserved by `midi-bend-sustain` and 0129 is `va-glyphs`' (PR #473), so expect 0131, after Phase 0's 0130: "Formant operators are Algo operator kinds, after the FS1R patent". It records:
+The next free ADR number when it is written. On 2026-10-11 the highest on any branch is 0127 (`screensaver`); 0123 is reserved by `sound-sends` and 0124 is `audio-share-75`'s, 0128 is reserved by `midi-bend-sustain` and 0129 is `va-glyphs`' (private PR #473), so expect 0131, after Phase 0's 0130: "Formant operators are Algo operator kinds, after the FS1R patent". It records:
 
 - **Provenance:** the split above, including FSVR's measured skirt law, and FSVR's GPL status.
 - **Kinds:** `OpKind`, the WAVE codes, and VOWEL SLOT.
@@ -882,7 +882,7 @@ It is added to `docs/adr/README.md`.
 ## Interactions with in-flight branches
 
 Branches open on 2026-10-11:
-- **#37's operator pages** land first, as their own branch and UAT (§ 6). Modal 2, ORBIT, projects-core and the param sweep have merged.
+- **private #37's operator pages** land first, as their own branch and UAT (§ 6). Modal 2, ORBIT, projects-core and the param sweep have merged.
 - **`audio-share-75`** (ADR 0124, `hw::AUDIO_BUDGET_PERCENT` 75) must merge before the budget is derived. On main's 70 % the budget is 72, so N = 1. It also edits `cost_test`, `param_sweep_test` and `hw.rs`.
 - **`sound-sends`** (ADR 0123) adds OUT params and edits:
   - `addr.rs`, `params.rs` and `storage/sound.rs` (`MAX_SOUND_COST` 2,352 to 2,368);
@@ -904,14 +904,14 @@ Branches open on 2026-10-11:
 - Formant sequences (Fseq), and a CENTRE that follows another operator (the patent's CSEL).
 - A third lane, for formants narrower than the floor on high notes.
 - A second vowel table (female or child). FRMT offsets cover a speaker's size.
-- A MIDI CC mod source. External control is the per-Part MIDI map (#247).
-- Gang edit, LEVEL SCALE and the living diagram (#37).
+- A MIDI CC mod source. External control is the per-Part MIDI map (private #247).
+- Gang edit, LEVEL SCALE and the living diagram (private #37).
 
 ## Plan order
 
 Each task leaves the tree green. Phase 0 is its own branch.
 
-0. **Phase 0, #37's operator pages**, as `2026-09-27-algo-pages-design.md` § Operator pages specifies, with its owner UAT. It brings the dynamic OSC sub-row (`PartChain` in `NavCtx`) and focus by `BlockDef.id` (`refocus`).
+0. **Phase 0, private #37's operator pages**, as `2026-09-27-algo-pages-design.md` § Operator pages specifies, with its owner UAT. It brings the dynamic OSC sub-row (`PartChain` in `NavCtx`) and focus by `BlockDef.id` (`refocus`).
 1. `OpKind`, `Kinds` and the formant budget (after `audio-share-75`), the WAVE list and its encoder, the new params and their disk codes, INIT's values, neutral and the Sound cap, and the decode pin. The engine treats FRMT and NOISE as silent. Goldens are bit-identical but for the pool's.
 2. The pure laws: the window, the constants and curves, the width floor, the level and peak gains, `fc_hz`, the vowel table and Δ, slot resolution, the NOISE band and gains, and the edge laws. Each has its unit tests.
 3. The NOISE kernel path, with its tests.
@@ -947,4 +947,4 @@ Design choices the owner hasn't seen, each with its reason above:
 
 ## Closes
 
-#243.
+private #243.

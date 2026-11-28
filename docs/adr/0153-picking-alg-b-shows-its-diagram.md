@@ -1,12 +1,12 @@
 # 0153. Picking ALG A or B shows that algorithm's diagram
 
 - **Status:** Proposed
-- **Deciders:** owner (0.2.0 epic #615, #565)
+- **Deciders:** owner (0.2.0 private epic #615, private #565)
 
 ## Context
 The ALGO page draws ALG A's diagram morphing into ALG B's with MORPH. At
 MORPH 0, the usual state, ALG B's diagram is never on screen, so a tester
-choosing B has to morph over to see what each algorithm is (#565, #338).
+choosing B has to morph over to see what each algorithm is (private #565, private #338).
 
 ## Decision
 - While the focused cell is ALG A or ALG B, the viz band draws that

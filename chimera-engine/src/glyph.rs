@@ -42,7 +42,7 @@ pub enum FocusGlyph {
     /// The LFO page's: what its control does to the LFO, drawn from the
     /// slot's set values (`lfo_glyph`, ADR 0177).
     Lfo,
-    /// STABILITY's spirit level (#593): a vial whose bubble rests off
+    /// STABILITY's spirit level (private #593): a vial whose bubble rests off
     /// centre by how far the voices wander, from the set value. VA's and
     /// the filter's STAB.
     Stability,

@@ -4,7 +4,7 @@
 - **Date:** 2026-10-09
 - **Supersedes:** `2026-09-27-va-engine-design.md` (rev 2, never reviewed; its 11 one-per-voice models become candidates for later macro oscillators, see § Later)
 - **Research:** (private notes) (codebase), (private notes) (what makes oscillators alive), (private notes) (literature check; references in § References)
-- **Ships in:** alpha (#414)
+- **Ships in:** alpha (private #414)
 
 ## Intent
 
@@ -289,11 +289,11 @@ chimera-engine/src/dsp/va/
 - OSC 1 and OSC 2 each become a choice of **macro oscillator**, each with its own pages of two controls.
 - The variable-wave oscillator is the first macro oscillator. Candidates for the others come from `va-alive-survey.md` and the 09-27 draft: swarm, formant, sync families, PD, chaos.
 - MODE stays as the glue between the two.
-- Drift capture of the owner's Kobol, SE-02 and prologue may later tune STABILITY's curves (#425 rig).
+- Drift capture of the owner's Kobol, SE-02 and prologue may later tune STABILITY's curves (private #425 rig).
 - BITS ADAA (Werner & Azelborn 2023 [9]), about 25 cycles, if UAT finds it harsh.
 - RING product correction for coincident edges (a GitHub issue).
 - A VA morph scope for WAVE's focus glyph, drawn from the oscillator (a GitHub issue).
-- Issues #130–#136 and #219 get re-scoped to that list once this lands.
+- Private issues #130–#136 and private #219 get re-scoped to that list once this lands.
 
 ## ADRs
 

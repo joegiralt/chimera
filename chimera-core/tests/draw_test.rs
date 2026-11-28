@@ -164,7 +164,7 @@ fn pill_stays_inside_its_box() {
     assert_ne!(fb.at(50, 276), theme::ACCENT, "rounded corner");
 }
 
-/// Issue #15 round-1 fix: a negative radius (or, for `pill`, a negative
+/// Private issue #15 round-1 fix: a negative radius (or, for `pill`, a negative
 /// height, which is what its radius is derived from) must draw nothing and
 /// must not panic -- not wrap to a huge `u32` (the bug the `.max(0)` guards
 /// fixed), and not even the single 1px dot a plain `.max(0)` clamp would

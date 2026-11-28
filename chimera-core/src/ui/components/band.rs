@@ -18,7 +18,7 @@ use u8g2_fonts::FontRenderer;
 /// value (ADR 0173), and an LFO cell its mode ignores (CLASSIC PHASE under
 /// FREE) its glyph (ADR 0177).
 ///
-/// While a MIX+PLUS `status` is pending (issue #21) the value readout — the
+/// While a MIX+PLUS `status` is pending (private issue #21) the value readout — the
 /// large numerals and the arc gauge — is replaced by the status word(s) at
 /// the mid-size value font, so the longest message (`NOT MODULATABLE`)
 /// still fits the full row width; the label above is unchanged, so the
@@ -108,7 +108,7 @@ pub fn focus_band<D>(
     }
 }
 
-/// A BigViz page's prime status (issue #21): one line at the top of the viz
+/// A BigViz page's prime status (private issue #21): one line at the top of the viz
 /// band, in the focus band's status style, between the header and
 /// `viz::PLOT_TOP` — above every curve and the touched-value readout, which
 /// is clamped to the plot. The strip behind the text is cleared first so a

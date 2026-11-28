@@ -26,7 +26,7 @@ impl Tempo {
     }
 
     /// A beat of `samples` at `sample_rate`, as it is: no grid, which held
-    /// 141.7 BPM a twentieth off (#1046). Its jitter is held upstream, in
+    /// 141.7 BPM a twentieth off (private #1046). Its jitter is held upstream, in
     /// samples (`MidiClock::beat`).
     pub fn from_beat(samples: u32, sample_rate: u32) -> Tempo {
         Self::from_bpm(60.0 * sample_rate as f32 / samples.max(1) as f32)

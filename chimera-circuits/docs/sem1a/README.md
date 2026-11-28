@@ -1,6 +1,6 @@
 # SEM-1A (Oberheim SEM VCF)
 
-The Oberheim SEM-1A's 12 dB OTA state-variable: two CA3080 integrators behind 100 K/220 Ω, 2N4302 source followers, a diode antisaturator in the RES path, and a MODE pot that crossfades LP through a moving notch to HP. Epic #720.
+The Oberheim SEM-1A's 12 dB OTA state-variable: two CA3080 integrators behind 100 K/220 Ω, 2N4302 source followers, a diode antisaturator in the RES path, and a MODE pot that crossfades LP through a moving notch to HP. Private epic #720.
 
 ## Models (`src/sem1a/`)
 

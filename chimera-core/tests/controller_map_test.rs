@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Controller maps (#807, ADR 0226, 0323): one flat list of up to 90 rows,
+//! Controller maps (private #807, ADR 0226, 0323): one flat list of up to 90 rows,
 //! a Part's rows saved into it, and its file on the card (`/CHIMERA/MAPS`,
 //! named in the header, its stem from the name); an old sectioned map
 //! loads flattened.
@@ -411,7 +411,7 @@ fn a_side_failing_its_checksum_is_passed_over() {
     assert_eq!(back, one, "untouched");
 }
 
-/// A SysEx row on `t`, its key `k` (#846).
+/// A SysEx row on `t`, its key `k` (private #846).
 #[cfg(feature = "midi-map")]
 fn sx(k: u32, t: Mappable) -> Binding {
     use chimera_core::midi_map::SxKey;

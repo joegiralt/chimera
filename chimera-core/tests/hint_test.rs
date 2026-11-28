@@ -108,7 +108,7 @@ fn mute_names_the_ring_buttons() {
             &[Gesture("MIX + B1-5", "MUTES THAT RING")][..]
         )
     );
-    // A ring amount takes a CC (#512).
+    // A ring amount takes a CC (private #512).
     assert_eq!(
         band(&ui, &ORBIT_RHYTHM, 3).1,
         &[Gesture("MIX + SEQ", "LEARNS A CC")][..],
@@ -645,7 +645,7 @@ fn reverb_hint_names_the_type() {
 }
 
 /// Bank 2 closed, the reverb plays nothing: its send's hint says so
-/// instead of naming a TYPE (#547). Open, or a build without bank 2, the
+/// instead of naming a TYPE (private #547). Open, or a build without bank 2, the
 /// TYPE.
 #[test]
 fn reverb_hint_needs_the_update_while_bank_2_is_closed() {
@@ -688,7 +688,7 @@ fn reverb_hint_needs_the_update_while_bank_2_is_closed() {
 }
 
 /// Bank 2 closed at boot: the toast says the unit needs the update, in
-/// ABOUT's words (#544). Open: nothing.
+/// ABOUT's words (private #544). Open: nothing.
 #[test]
 fn a_closed_bank_2_toasts_at_boot() {
     use chimera_core::bank2::{Bank2Status, Version};

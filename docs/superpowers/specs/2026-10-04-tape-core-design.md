@@ -4,7 +4,7 @@ Status: draft for owner review (2026-10-04), revised the same day after two adve
 
 It builds on:
 - the sound pool budget (private issue #337): ADR 0087, ADR 0090 and the plan at `sound-pool-budget` 4b7ac2c1, all unmerged;
-- the USB `put` of ADR 0092, merged in #361 (project files only), extended to sources by ADR 0094 (TAPE plan Task 18);
+- the USB `put` of ADR 0092, merged in private #361 (project files only), extended to sources by ADR 0094 (TAPE plan Task 18);
 - billing per ADR 0091 (`orbit-budget`).
 
 TRON, the streamed model, is the second sub-project. RESAMPLE and PROCESS (MELLOW, SMEAR, AGE, neural: private issue #282) come after it. Neither is specified here. § 8 decides what they need now, before any format freezes.
@@ -13,11 +13,11 @@ TRON, the streamed model, is the second sub-project. RESAMPLE and PROCESS (MELLO
 
 TAPE is Chimera's third engine, beside ALGO (six-operator PM) and MODAL. Its samples are **raw oscillator material**, not recordings to reproduce faithfully. The owner's rulings:
 
-- **One engine named TAPE.** MODEL picks the playback algorithm, and SOURCE picks the sample (#279, 2026-10-01).
-- **Four shared macros: POSITION, MOTION, TAPE and AGE.** Each model reads them its own way (#279).
+- **One engine named TAPE.** MODEL picks the playback algorithm, and SOURCE picks the sample (private #279, 2026-10-01).
+- **Four shared macros: POSITION, MOTION, TAPE and AGE.** Each model reads them its own way (private #279).
 - **Sources are stored S950-style:** 12-bit, with a sample rate per source. Every source lives on the card, write-once, under `/CHIMERA/TAPES`.
 - **The pool's arena holds a whole short source,** or the first slice of a streamed one. Both count on the one meter (ADR 0087). Projects store only a `SourceRef`.
-- **The RAM models in this core:** LOOP, TRANSWAVE, REVERSE, PING-PONG, SCRUB, and **STRETCH**, an S950-style time-stretch. **Amended (owner, 2026-10-05, #369):** they become seven machines, ONESHOT, LOOP, TRON, STRETCH, TRANSWAVE, SCRUB and PING-PONG, and END before START replaces REVERSE (§ 2 Machines).
+- **The RAM models in this core:** LOOP, TRANSWAVE, REVERSE, PING-PONG, SCRUB, and **STRETCH**, an S950-style time-stretch. **Amended (owner, 2026-10-05, private #369):** they become seven machines, ONESHOT, LOOP, TRON, STRETCH, TRANSWAVE, SCRUB and PING-PONG, and END before START replaces REVERSE (§ 2 Machines).
 - **Sources come from WAV import plus a factory set,** which lives on the card only. WAV import travels over USB, because the card is sealed inside the case.
 - **CPU:** a voice cost and an admission row, as for every engine (ADR 0040, `cost_test`, ADR 0091).
 - **Never snap a parameter, never allocate or block in audio, and never read the card in audio.**
@@ -33,7 +33,7 @@ TAPE is Chimera's third engine, beside ALGO (six-operator PM) and MODAL. Its sam
 | **Elektron Octatrack** | **Flex machines** play from RAM, and **Static machines** stream from the card. Time-stretch is real time, with pitch and tempo independent. Projects keep a slot list that points into the card's audio pool. (Octatrack manual OS 1.25, § Machines, § Timestretch.) | RAM models now and a streamed model later (TRON), in one engine. A real-time stretch, with pitch and time on separate controls. |
 | **Polyend Play / Tracker** | Sample types: one-shot, forward loop, backward loop, **ping-pong**, slice, **wavetable** (POSITION picks the window, WINDOW sets its length) and granular. One memory bar for the sample pool. (Tracker manual v1.5, § Instrument; Play manual, § Samples.) | PING-PONG as its own model. TRANSWAVE's frame and position. The one meter is ADR 0087's. |
 | **PPG Wave / Waldorf Microwave and Blofeld** | Wavetables stored with **band-limited copies per octave**, chosen by pitch, so a high note doesn't alias. | TRANSWAVE's octave mip levels, written by the importer. |
-| **Make Noise Morphagene** | **Vari-Speed** is "bipolar … speed and direction" of playback. **Slide** is "manual control for traveling through the captured sound and allows for scrubbing". **Gene-Size** shrinks the playback window into grains. **Organize** walks the splices. (Morphagene manual.) | SCRUB: a head with inertia under POSITION (Slide), at a bipolar MOTION (Vari-Speed). MOTION on LOOP walks the loop through the window (Organize). GRAIN, its own model, is later (#279). |
+| **Make Noise Morphagene** | **Vari-Speed** is "bipolar … speed and direction" of playback. **Slide** is "manual control for traveling through the captured sound and allows for scrubbing". **Gene-Size** shrinks the playback window into grains. **Organize** walks the splices. (Morphagene manual.) | SCRUB: a head with inertia under POSITION (Slide), at a bipolar MOTION (Vari-Speed). MOTION on LOOP walks the loop through the window (Organize). GRAIN, its own model, is later (private #279). |
 | **Ensoniq VFX/SD-1 Transwaves** | A long sample read as a series of single-cycle frames, the frame chosen live. | TRANSWAVE's name and its law. |
 
 Sources:
@@ -63,14 +63,14 @@ Sources:
   - retirement, and compaction under the gate;
   - 12-bit packing, two samples in three bytes;
   - source files at `/CHIMERA/TAPES/<CRC>.SRC`, written by `write_source`, which reads back, verifies and then **seals** the file read-only (`Wrote::{New, Present, Replaced}`). A sealed file that fails its check reads as missing and is never rewritten. A torn, unsealed file is replaced.
-- **Flash:** 120 304 B free on `bench,orbit`, the largest image (#337 spec, re-measured with fat LTO). #337 spends about 23 KB, leaving **about 97 KB**.
+- **Flash:** 120 304 B free on `bench,orbit`, the largest image (private #337 spec, re-measured with fat LTO). private #337 spends about 23 KB, leaving **about 97 KB**.
 - **The card,** measured on the owner's unit (`card` on the console, cf50ee74):
   - 2.3 MB/s sequential;
   - 5.4 ms p95 for a random 4 KB read;
   - a 16 GB card.
 
   That is about 10 streams at 24 kHz/12-bit with margin. Under load the UI loop runs 22–26 ms a pass (stress test, 2026-10-02).
-- **USB `put` (ADR 0092, merged in #361):** project files only (`/CHIMERA/PROJECTS/`), at most 1 MiB, written through an A/B save, with a 30 s deadline. It takes no source today.
+- **USB `put` (ADR 0092, merged in private #361):** project files only (`/CHIMERA/PROJECTS/`), at most 1 MiB, written through an A/B save, with a 30 s deadline. It takes no source today.
 
 ## 1. Sources
 
@@ -180,7 +180,7 @@ The images are relative to the signal, at `fs − f`.
 - Near the band edge both kernels are poor.
 - So **the importer's cut-off is 0.35 × rate,** not 0.45. Above it, the image would sit within 4 dB of the signal.
 - At 0.35 fs the top octave's images are 13 dB down, under −1.8 dB of droop. That is the price of a two-tap-wide kernel, and part of the dark sound.
-- At 24 kHz the cut-off is 8.4 kHz. #279's "~10 kHz" tape top needs 32 kHz.
+- At 24 kHz the cut-off is 8.4 kHz. private #279's "~10 kHz" tape top needs 32 kHz.
 
 **Folding on pitch-up, by design.** There is no anti-aliasing filter on the read.
 - Content up to 0.35 × rate folds back once a note plays the source above `24 000 / (0.35 · rate)` times its own speed:
@@ -200,7 +200,7 @@ The images are relative to the signal, at `fs − f`.
 
 ### The macros, and the window
 
-Every model plays inside the **window** `[START, END]`, as fractions of the source (SRC page); `W` is its length in frames. The four macros (#279) are on the home page, and SIZE is on the model page. All five are modulatable, read every block from the voice's modulated params, and eased `EASE` = 0.3 of the way each block, as MODAL's are (ADR 0056). A note's first block takes them whole.
+Every model plays inside the **window** `[START, END]`, as fractions of the source (SRC page); `W` is its length in frames. The four macros (private #279) are on the home page, and SIZE is on the model page. All five are modulatable, read every block from the voice's modulated params, and eased `EASE` = 0.3 of the way each block, as MODAL's are (ADR 0056). A note's first block takes them whole.
 
 | | **POSITION** | **MOTION** (bipolar, 0 still) | **TAPE** | **AGE** | **SIZE** (model page) |
 |---|---|---|---|---|---|
@@ -231,7 +231,7 @@ Every model plays inside the **window** `[START, END]`, as fractions of the sour
   - A moved POSITION or SIZE therefore never cuts a pass short, and the wrap's crossfade covers the step.
   - This is how the Digitakt's loop behaves.
 
-### Machines (owner, 2026-10-05; #369; TAPE Task 12b)
+### Machines (owner, 2026-10-05; private #369; TAPE Task 12b)
 
 The models below become Digitakt-style **machines**: each labels the shared params its own way, dims what it ignores and has its own defaults, so a player is nudged toward what it does. In MODEL's order: **ONESHOT, LOOP, TRON, STRETCH, TRANSWAVE, SCRUB, PING-PONG.** The label table is the plan's Task 12b; ADR 0093 records the ruling.
 
@@ -260,7 +260,7 @@ The models below become Digitakt-style **machines**: each labels the shared para
 - **New bounds latch at a turn.** If the head then lies outside them (SIZE shrank, or POSITION moved past it) and would not be inside within 5 ms at its speed, a second head starts at the clamped place inside, and a 5 ms crossfade moves the output there. A head nearer than that (bounds moved by a frame or two) plays on into the loop (ruled, TAPE Task 6). A bound change never jumps. While a clamp fades the bounds hold, but they still grow to the floor, away from the edge the head turns at, so a pitch rise under a clamp can't outrun the pass-rate bound (fix round 4). A jump needed while a clamp fades (a late reflection, or a head outside the held bounds) retargets the fade: its second head restarts where the head was before the jump, and the output the old fade had reached is held: over the new fade the output moves from it by the ghost's share, `y + (1 − gain)·(held − y)`, a convex mix of it and the reads, so it carries on without a step (fix round 5) and never passes the source's peak (final review: a constant carried on the moving ghost random-walked to +6.6 dB under pitch jumps).
 - XFADE dims. One head, two during a clamp; billed at its short-loop worst, a clamp (§ 5).
 
-**TRANSWAVE.** Plays only a `Transwave` source (§ 6); on any other, the note-on is refused, and SRC reads `NOT A TRANSWAVE` (now `NEEDS A WAVE TABLE`, the hint `TURN SOURCE TO A WAVE TABLE`: #709, ADR 0308).
+**TRANSWAVE.** Plays only a `Transwave` source (§ 6); on any other, the note-on is refused, and SRC reads `NOT A TRANSWAVE` (now `NEEDS A WAVE TABLE`, the hint `TURN SOURCE TO A WAVE TABLE`: private #709, ADR 0308).
 - **A transwave is `count` frames, each one cycle,** stored at **octave mip levels**, nominal `N` from a top level down to 16. Each level is band-limited to ⌊0.35 · N⌋ harmonics (42, not 44, at nominal 128, whose 2× storage leaves the read's images least room: 44 measured −60.2 dB on a pure saw, 42 −61.3): the PPG and Waldorf approach, computed by the importer.
   - **Each level is stored oversampled** (TAPE Task 7, fix round 1): nominal 256 at 512 samples, 128 at 256, 64 at 256, 32 at 128, 16 at 64 (2 N from 128 up, 4 N below); `--top 1024` adds nominal 512 (179 harmonics) at 1 024. The level is still chosen on its *nominal* step, `N · f / 48 000`. **Why:** the Hermite read's own images (the table in Reading a source) fold into the band as non-harmonic energy; at `N` samples they reached −32 dB at level 16 and −48 dB at level 512, measured. Stored this way everything off the note's harmonics stays under −60 dB at every level and step.
   - **The default top is nominal 256** (five levels; 1 216 samples a frame, stored top 512). `--top 1024` adds nominal 512 (2 240 a frame).
@@ -310,7 +310,7 @@ The models below become Digitakt-style **machines**: each labels the shared para
     - **MONO** wraps back by the fewest whole periods that are a wrap's travel (`WRAP_SAMPLES` at the block's fastest `inc`, and at least `INC_MAX` frames; at most the window's). It re-reads its last cycles, the nearest in kind: a sustain loop of the window's end that lasts at most one grain's life, until the next splice brings in the start.
     - **POLY** wraps by the whole window, under the lift, not under a splice's fade: the end cuts to the start there.
     - What the grain read the sample before, against the same place wrapped, at its share, joins the **lift**: a one-pole riding on the output, falling with a 5 ms time constant (an eighth of the wrap's interval, if shorter, so lifts lap after lap leave at most an eighth of a jump as DC, which the voice's DC blocker takes), as PING-PONG's retargeted clamp carries its ghost's share. The output never steps there; on a POLY tone a corner stays. MONO lifts only where whole periods hold (the grain latched locked, no hold in play, the jump within an eighth of the level); every other MONO wrap holds as POLY's does (ADR 0103).
-    - **POLY holds, not lifts (#384, ADR 0103).** A lift leaves the output at the new read plus `J · e^(−t/τ)`, `J` the jump at the grain's share; a POLY jump is up to twice the peak and the new read swings to its own peak while the lift falls, so the desktop QA saw +6.06 dBFS on a −0.5 dBFS sine (a C4 sine test 2.4×). POLY's wrap instead holds the output it left and crossfades from it to the new grain under the same one-pole, `y = x + w · (held − x)`. The held value leaves at the output's slope and slows to rest at most 12 moves on, at most 4 moves (and an eighth) past the grains' level, the larger of their mix and their last block's RMS, or `|o|` if further out (`hold_from`), so there is no corner and the peak passes the source's by an eighth at most (1.04× measured). It needs no read at the wrap. MONO's jump is whole periods, near 0, so MONO keeps the lift (a hold would duck or bend a held tone). A carry's kind is its wrap's (the block's lock); a lift's wrap takes on what the carry in play adds, whatever its kind.
+    - **POLY holds, not lifts (private #384, ADR 0103).** A lift leaves the output at the new read plus `J · e^(−t/τ)`, `J` the jump at the grain's share; a POLY jump is up to twice the peak and the new read swings to its own peak while the lift falls, so the desktop QA saw +6.06 dBFS on a −0.5 dBFS sine (a C4 sine test 2.4×). POLY's wrap instead holds the output it left and crossfades from it to the new grain under the same one-pole, `y = x + w · (held − x)`. The held value leaves at the output's slope and slows to rest at most 12 moves on, at most 4 moves (and an eighth) past the grains' level, the larger of their mix and their last block's RMS, or `|o|` if further out (`hold_from`), so there is no corner and the peak passes the source's by an eighth at most (1.04× measured). It needs no read at the wrap. MONO's jump is whole periods, near 0, so MONO keeps the lift (a hold would duck or bend a held tone). A carry's kind is its wrap's (the block's lock); a lift's wrap takes on what the carry in play adds, whatever its kind.
     - Every wrap is at least `INC_MAX` frames (the window is at least 64), so one subtraction does, no grain reads outside its window, and no path divides.
 - **Events.** A splice comes once in D-TIME/2 (at least 240 samples at 48 kHz). Where the source has them, the window is at least `2 · WRAP_SAMPLES · inc` frames (`WRAP_SAMPLES` = 128, two blocks; 256 frames at the source's own speed, 4 096 at `inc` 16), so a grain wraps at most once in two blocks; a shorter source's grains wrap at most once in `MIN_PASS_SAMPLES` with a lift (the bill's worst case).
   - **A waveform loop wraps bare.** A grain whose wrap comes more than once in `MIN_PASS_SAMPLES` samples (its span under `16 · inc` frames: 64 frames at +48 st) is played as an oscillator's cycle: it wraps with no lift. Each grain is judged every block at the block's fastest `inc`, so a pitch risen mid-grain makes its wraps bare at once (fix round 3); the lift's time constant likewise follows the shorter grain's wrap interval each block. One-shots longer than that are lifted at every pitch (fix round 2: the first cut, `128 · inc`, left one-shots of up to 2 047 frames stepping at +48 st).
@@ -375,7 +375,7 @@ The models below become Digitakt-style **machines**: each labels the shared para
 | The model page (id 94), named for its model: LOOP, REV, PING, WAVE, SCRUB, STRCH | as named | SIZE on every model, then: LOOP, REV: XFADE · PING: XFADE (dimmed) · WAVE: nothing more · SCRUB: XFADE, DRAG · STRCH: TYPE | none |
 | PIT (ADR 0042), a sub-page of DECK | PIT | PITCH, FINE, STEAL, GLIDE TIME | none |
 
-- (superseded in part 2026-10-11, ADR 0120: SPACE is removed; that cell is empty) **The home page is MODAL's RES pattern exactly:** MODEL, the four macros, then SPACE (the Part's reverb send). Owner question 1 of the first draft is closed: #279's four macros fit.
+- (superseded in part 2026-10-11, ADR 0120: SPACE is removed; that cell is empty) **The home page is MODAL's RES pattern exactly:** MODEL, the four macros, then SPACE (the Part's reverb send). Owner question 1 of the first draft is closed: private #279's four macros fit.
 - Block ids 92–94 follow main's highest (91). They are checked against the other branches when built.
 - **A control the model ignores is dimmed,** with its matrix column, from one `tape_engine::reads` table, as MODAL's `modal::reads` does. PING-PONG and STRETCH dim XFADE.
 - **The strip** is how a page shows what it does to the sound: a 216 × 40 px view of the window, the source's min/max per column in `MID`, with START and END marks. Over it, per model:
@@ -408,9 +408,9 @@ The models below become Digitakt-style **machines**: each labels the shared para
 - its matrix labels `TPE` / `TAPE` → `REL` / `REEL`;
 - the bench row `"TAPE"` → `"REEL"`.
 
-TAPE then means two things only on screen: the engine (the browser's engine tag and the chain's title), and its TAPE macro (#279). The home page is DECK.
+TAPE then means two things only on screen: the engine (the browser's engine tag and the chain's title), and its TAPE macro (private #279). The home page is DECK.
 
-## 4. With the pool (#337)
+## 4. With the pool (private #337)
 
 - **A source is loaded by the UI only:** from a project load (pass 2), a library Sound, or MIX + PLUS.
   - Its bytes are staged in the gap and CRC-checked, then indexed.
@@ -437,7 +437,7 @@ TAPE then means two things only on screen: the engine (the browser's engine tag 
 
   A transwave costs the same whatever its rate. Its levels sum to `count · 1 216` samples by default (1 824 B a frame; `--top 1024`: 2 240, 3 360 B).
 
-  The rate per source is the S950's trade, quality against time, and the factory set uses it (§ 7). 24 kHz stays the import default (#279).
+  The rate per source is the S950's trade, quality against time, and the factory set uses it (§ 7). 24 kHz stays the import default (private #279).
 
 ## 5. CPU
 
@@ -460,7 +460,7 @@ Host estimates, in the house manner (instructions × 1.46 × 1.1, + 12 a head fo
 - **Measured per path (TAPE Task 6, fix round 2),** static instructions a sample in each path's loop: LOOP 102 with one head, 217 in a fade; REVERSE (and PING-PONG going down) 104 and 224; SCRUB 117 and 241, plus about 4 while a stop or start eases; PING-PONG's turns (now run back to back in one call) up to 128 with one head, its clamp up to 251 with two. None has a `vdiv` in its loop.
 - **Per-call work in the shortest loops (TAPE Task 6, fix round 3).** Each pass's events (a fade's start, a wrap, a turn and its flip) cost a call and its bookkeeping, at most once in 16 output samples (§ 2). **Each model bills the worst a whole block can sit in, that work amortised over its shortest pass included.** It is measured on the host as time against LOOP's fade path (`tiny_loops_cost_within_their_bills`, release, the worst of three clean runs of five), times that path's 217 instructions, each model in its shortest legal loop at `inc` 16 (256 frames) and XFADE ½: LOOP 1.20× (260), REVERSE 1.20× (260), PING-PONG clamping under a POSITION square wave 1.33× (289), SCRUB 1.27× (276, + 4 for an ease). An 8-frame source, where a loop is the whole source, measures 0.93–1.33× (PING-PONG's turns the most).
 - **Measured TRANSWAVE (TAPE Task 7, fix round 1),** static instructions a sample on the M7: 217 in the two-head loop (`wave::Run::run`), 417 in a level change's four (`Run::fade`); the block's own work (the macros, one `exp2f`, the scan, the hysteresis, two table look-ups) is about 7.5 a sample spread over 64, and the Nyquist fade (only above 0.3 cycles a sample) 8 more. Neither loop has a `vdiv`. Steady 217 + 7.5 + 8 = 232.5 → 373 + 24 = 397 → **400**; a change 417 + 7.5 + 8 = 432.5 → 695 + 48 = 743 → **750 ≤ 770**.
-- **Measured STRETCH (TAPE Task 8, fix round 2),** static instructions a sample on the M7. The two-grain loop (`Stretch::play`: two reads, the smoothstep fade, the lift's one-pole, two wrap checks) is 226 on its common path, with no `vdiv`, division or remainder; a lifted wrap adds about 110 (a read), a waveform loop's bare wrap 8. Per block (the TapeEngine wrapper about 100, `render` about 80, `block`'s window, D-TIME, lock and the lift's `expf` 305 plus about 105 in libm, `play`'s frame 42, its runs' bookkeeping 54 each at 1.27 runs a block, a splice about 165 once in 240 samples) it is about 750, 11.7 a sample. **On a window the floor holds:** wraps once in 128 samples a grain, 226 + 1.7 + 11.7 = 239.4 → 385 + 24 = 409. **A waveform loop** (the shortest source at `inc` 16): bare wraps at most once in two samples a grain, 226 + 8.5 + 11.7 = 246.2 → 395 + 24 = 419. **A source under the floor, lifted** (its span just over `16 · inc`): wraps once in 16 samples a grain, 226 + 13.8 + 12.4 = 252.2 → 405 + 24 = 429 → **430** (fix round 3: the per-block judging adds about 47 a block); TAPE Task 9's macro tests make it 429.7, billed **440** for margin, TAPE's transport its own term. The host, against LOOP's fade path at `inc` 16 (`stretch_costs_within_its_bill`): 1.07× on the shortest and a long window, 1.02× on 64 frames, about the same on 400; the M7 count is the basis. The bench rows `TAPE STRETCH /VOICE` and `TAPE TINY /VOICE` confirm it. **POLY's hold (#384, ADR 0103):** the carry's terms are formed before the reads, and the loop indexes its output (the hold's slope reads it), and the grains' RMS is a multiply-add a sample, so the common path is 226 (235 before). A wrap's carry is out of line, one copy for both grains: a MONO lift about 190 a wrap (108 before), a POLY hold about 125. The worst case, MONO lifted under the floor, is −9 + 10.6 = +1.6 static, about 445 billed against the 450. The bench rows confirm it at ship.
+- **Measured STRETCH (TAPE Task 8, fix round 2),** static instructions a sample on the M7. The two-grain loop (`Stretch::play`: two reads, the smoothstep fade, the lift's one-pole, two wrap checks) is 226 on its common path, with no `vdiv`, division or remainder; a lifted wrap adds about 110 (a read), a waveform loop's bare wrap 8. Per block (the TapeEngine wrapper about 100, `render` about 80, `block`'s window, D-TIME, lock and the lift's `expf` 305 plus about 105 in libm, `play`'s frame 42, its runs' bookkeeping 54 each at 1.27 runs a block, a splice about 165 once in 240 samples) it is about 750, 11.7 a sample. **On a window the floor holds:** wraps once in 128 samples a grain, 226 + 1.7 + 11.7 = 239.4 → 385 + 24 = 409. **A waveform loop** (the shortest source at `inc` 16): bare wraps at most once in two samples a grain, 226 + 8.5 + 11.7 = 246.2 → 395 + 24 = 419. **A source under the floor, lifted** (its span just over `16 · inc`): wraps once in 16 samples a grain, 226 + 13.8 + 12.4 = 252.2 → 405 + 24 = 429 → **430** (fix round 3: the per-block judging adds about 47 a block); TAPE Task 9's macro tests make it 429.7, billed **440** for margin, TAPE's transport its own term. The host, against LOOP's fade path at `inc` 16 (`stretch_costs_within_its_bill`): 1.07× on the shortest and a long window, 1.02× on 64 frames, about the same on 400; the M7 count is the basis. The bench rows `TAPE STRETCH /VOICE` and `TAPE TINY /VOICE` confirm it. **POLY's hold (private #384, ADR 0103):** the carry's terms are formed before the reads, and the loop indexes its output (the hold's slope reads it), and the grains' RMS is a multiply-add a sample, so the common path is 226 (235 before). A wrap's carry is out of line, one copy for both grains: a MONO lift about 190 a wrap (108 before), a POLY hold about 125. The worst case, MONO lifted under the floor, is −9 + 10.6 = +1.6 static, about 445 billed against the 450. The bench rows confirm it at ship.
 - **Measured TAPE and AGE (TAPE Task 9, fix rounds 1 and 2),** static instructions on the M7 (the library's own build, its inputs opaque). **Every model** pays, at TAPE and AGE off, TAPE's test (3), AGE's settle test (13, its settle behind it), the cents' add (2) and AGE's bypass test (10): **28 a block, 0.44 a sample** (fix round 2 put each settle behind its stage's own test; round 1's settle loop ran every block, 33–44). With it LOOP and REVERSE are 260.4 → 442 (450), SCRUB 280.4 → 474 (480), PING-PONG 289.4 → 489 (490), TRANSWAVE 232.9 → 398 (400) and 432.9 → 743 in a level change (770), and STRETCH 252.6 → 429.7: under 430 by 0.3, inside the count's noise, so **STRETCH is billed 440** and the `TAPE STRETCH` bench row is a hard gate (TAPE Task 14). **TAPE** runs, and is billed, as AGE does (`tape_runs`: stored above 0, or routed): its transport and settle are 77 a block more (rates set once, a note's wow rate drawn at note-on, scaled by TAPE each block), **1.2 a sample → 1.9 → +10**. **AGE** (`Age::wear`) is 13 a sample in its loop (the one-pole 2, the hiss's xorshift, convert and multiply-add 6, the dropout gain's ramp and multiply 2, the load, store and a quarter of the loop's count 3), and at most 182 a block besides (two `exp2`, the open blend, the dropout's draw, the gain's ease), 2.8 a sample: 15.9 → 25.5, **+30** (the first estimate's 10 left out the loop and the block). Neither has a `vdiv`, `powf` or `roundf` in a sample's path. The note-on's wow draw is one xorshift and 4 more, once a note.
 - **Measured machines (TAPE Task 12b),** static instructions a sample on the M7, hot paths (the shortest cycle through each loop):
   - **ONESHOT and TRON** play one head: far from the end one loop either way (`once`, the mirror as `(u ^ m) + a`), 112 a sample, the release's gain in it; within reach of the end or the tape's run-out (`once_near`, a const generic on the way) the end's ramp is a line a sample, clamped and smoothstepped (as their note-on ramp is, so a slice cut mid-wave has no corner), 126 (134 reversed), no `vdiv`. A whole block sits there for a slice shorter than a block's travel, retriggered: 134 + 0.44 + 1 (the end event) = 135.4 → 217.5 + 12 = 229.5 → **230**; far from the end 113.4 → 182.1 + 12 → 200.
@@ -541,14 +541,14 @@ Host estimates, in the house manner (instructions × 1.46 × 1.1, + 12 a head fo
 
 ## 6. WAV import
 
-**Host only,** as ADR 0088's patch importer is. The firmware links no WAV parser, resampler, dither or mip builder. On-device conversion arrives with RESAMPLE (§ 8). The #337 plan still budgets an on-device importer (its Task 9 puts `quantise_tpdf` in `chimera-core/src/storage/twelve.rs`, and its spec's flash table counts an "importer with dither and decimator" in its 8 KB line). That should move to the host.
+**Host only,** as ADR 0088's patch importer is. The firmware links no WAV parser, resampler, dither or mip builder. On-device conversion arrives with RESAMPLE (§ 8). The private #337 plan still budgets an on-device importer (its Task 9 puts `quantise_tpdf` in `chimera-core/src/storage/twelve.rs`, and its spec's flash table counts an "importer with dither and decimator" in its 8 KB line). That should move to the host.
 
 `just tape <file.wav> [--rate 24k] [--root C3] [--transwave <cycle> [--top 1024]] [--name CHOIR] [--channel mix|L|R]` runs `chimera-import tape` (in `chimera-desktop`, beside ADR 0088's binary):
 
 1. **Read** PCM 8/16/24/32-bit or float WAV with `hound` (MIT/Apache-2.0, host only). Stereo is mixed `(L + R)/2` unless `--channel` picks a side.
 2. **Clean.** A 5 Hz high-pass takes out DC. Leading and trailing silence more than 60 dB under the file's own peak is trimmed (relative, so a quiet recording keeps its tail). The peak is normalised to −0.5 dBFS, so the 12 bits are used whole; the Sound sets the level.
 3. **Pitch.** The root comes from, in order: `--root`; the `smpl` chunk's unity note and fraction; a YIN estimate over the loudest 100 ms. YIN's period goes in the header (Q16.16) if its aperiodicity is under 0.2. Otherwise the source is **unpitched**: `period` 0, root C4, and the log says so.
-4. **Resample** to the chosen rate (48, 32, 24, 16, 12 or 8 kHz; 24 by default, #279) with `rubato`'s windowed-sinc resampler (MIT, host only), with its cut-off at **0.35 × rate** and 80 dB of stop band from 0.5 × rate.
+4. **Resample** to the chosen rate (48, 32, 24, 16, 12 or 8 kHz; 24 by default, private #279) with `rubato`'s windowed-sinc resampler (MIT, host only), with its cut-off at **0.35 × rate** and 80 dB of stop band from 0.5 × rate.
 5. **Transwave** (`--transwave <cycle>`, the cycle length in input samples):
    - stretch the input by `rubato`'s sinc so a cycle is a whole number of samples, and cut whole cycles from across it, at most 32;
    - turn each to one phase (harmonic 1 in sine phase; a frame whose harmonic 1 is more than 40 dB under its largest is turned to best match the frame before, by circular cross-correlation);
@@ -563,13 +563,13 @@ Host estimates, in the house manner (instructions × 1.46 × 1.1, + 12 a head fo
 
 A file is capped at 1 MiB, the `put` limit: 693 500 frames with its records' heads, so 28 s at 24 kHz, 14 s at 48 kHz, 86 s at 8 kHz (29 s at 24 kHz is 1 052 358 B, over). RAM models use only what fits the arena. A TRON zone set is larger (12 zones × 8 s at 24 kHz is about 3.5 MB), so it needs the resumable `put` below; this core doesn't send one.
 
-**What TAPE needs from the USB `put` (ADR 0092), as a dependency.** `put` as merged (#361) takes project files only. Sources come with ADR 0094, ADR 0092's extension, built as TAPE plan Task 18 (`docs/superpowers/plans/2026-10-05-tape-core.md`):
+**What TAPE needs from the USB `put` (ADR 0092), as a dependency.** `put` as merged (private #361) takes project files only. Sources come with ADR 0094, ADR 0092's extension, built as TAPE plan Task 18 (`docs/superpowers/plans/2026-10-05-tape-core.md`):
 - **A second path class:** `/CHIMERA/TAPES/XXXXXXXX.SRC`, eight hex digits, any case. `ls` takes `tapes`.
 - **A streaming `SourceCheck`** in place of `ProjectCheck`: the header's kind is `Source`; the `SourceHead`'s frames match the data; the CRC over the structure and data equals the stem. It refuses before writing, as a project's header is refused today.
 - **`write_source`'s rules, not A/B:**
   - a sealed file that verifies answers `OK PRESENT`, writing nothing;
   - a torn, unsealed file is deleted and written again;
-  - a sealed file that fails its check answers `ERR put: damaged`, is never rewritten, and reads as missing (card cleanup is #267);
+  - a sealed file that fails its check answers `ERR put: damaged`, is never rewritten, and reads as missing (card cleanup is private #267);
   - a failed `put` deletes its unsealed file;
   - only a verified file is sealed.
 - **Chunked from the start** (owner, 2026-10-05): `put <path> <size> <crc32>`, the data in 256 KiB chunks, each ending with its own CRC and under its own 30 s deadline. The core's limit is 1 MiB. A failure deletes the unsealed file, and a re-run is the retry.
@@ -578,14 +578,14 @@ A file is capped at 1 MiB, the `put` limit: 693 500 frames with its records' hea
 ## 7. The factory set
 
 - **Card only** (ADR 0087: 24 KB a second at 16 kHz is too much for flash).
-- **About 24 sources, about 1 MB on the card,** across #279's list: piano, choir, flute, strings, guitar, voice, organ, metal, glass, noise, field. Plus four 16-frame transwaves.
+- **About 24 sources, about 1 MB on the card,** across private #279's list: piano, choir, flute, strings, guitar, voice, organ, metal, glass, noise, field. Plus four 16-frame transwaves.
 - **The rate is chosen per source, as on the S950,** so a six-Part project fits:
   - 32 kHz for bright material (glass, metal);
   - 16 kHz for warm material (choir, flute, strings, organ, voice);
   - 12 kHz for noise and field recordings.
 
   Most sources are 0.5–1.5 s, 12–36 KB each.
-- **Where the audio comes from,** under #282's dataset rule (Chimera's renders, the owner's recordings, clearly licensed audio; never commercial records):
+- **Where the audio comes from,** under private #282's dataset rule (Chimera's renders, the owner's recordings, clearly licensed audio; never commercial records):
   1. **Chimera's own renders:** ALGO and MODAL patches rendered offline by the desktop simulator from recipes in `tools/factory-tapes/`.
   2. **CC0 recordings** (Freesound CC0).
   3. **The owner's own recordings, later** (owner ruling, 2026-10-05). `tapes-v1` is openly licensed recordings plus Chimera's renders. The owner will record their own samples in time, and they join with **no format change**: each is a new sealed `.SRC` file, with new factory TAPE Sounds in the card library, shipped as the next versioned release (`tapes-v2`, …) beside the earlier files.
@@ -595,11 +595,11 @@ A file is capped at 1 MiB, the `put` limit: 693 500 frames with its records' hea
   - A new or changed source is a new release, `tapes-v2`, beside the old files: they are write-once.
   - No audio is committed to the repo, as raw banks aren't (factory library method).
 - **Install:** `just put-factory-tapes v1` downloads the release and puts each file. Re-running it is safe, because a present file answers `OK PRESENT`.
-- **Each factory source has at least one factory TAPE Sound** in the card library (#317), by `SourceRef`. NEW's 32 stay ALGO and MODAL (ADR 0087).
+- **Each factory source has at least one factory TAPE Sound** in the card library (private #317), by `SourceRef`. NEW's 32 stay ALGO and MODAL (ADR 0087).
 
 ## 8. Decided now for what comes next
 
-**TRON's zones** (#279: two zones an octave; 12 an instrument; six Parts):
+**TRON's zones** (private #279: two zones an octave; 12 an instrument; six Parts):
 - **One `SourceRef` per TRON instrument: a `ZoneSet`,** not one per zone.
   - Its file holds all its zones, contiguous, in one `<CRC>.SRC`, with a `SourceZones` record (0x0019, defined now) after its head: per zone `start: u32`, `frames: u32`, `key: u8` (the MIDI note it serves), `root: u16` and `period: u32`, 15 B each, up to 24 zones (`count`).
   - **The layout (`start`, `frames`, `key`) is in the CRC,** because a voice's reads and zone choice depend on it. **Each zone's `root` and `period` are labels,** out of the CRC, as a plain source's are.
@@ -614,11 +614,11 @@ A file is capped at 1 MiB, the `put` limit: 693 500 frames with its records' hea
 - **So `MAX_SOURCES` = 32 and the `u32` `sounding` mask suffice.** Six TRON Parts are six sources, not 72. A zone set is one row, one bit and one meter entry.
 - **`SourceRef` (0x0016) freezes as ADR 0087 has it,** `{ crc, frames, rate }`, with `frames` the set's total. A zone set needs nothing from it.
 - `TapeModel` leaves code 6 for TRON. A source's `held` is the most its users need: all of it for a RAM model, the layout and the heads for TRON. A Part switching a zone set to a RAM model is then a pool add, refusable, and TRON's spec states it.
-- Refill stays in the UI loop. TRON's rings go in D2 (121.5 KB free) and must cover the slowest UI pass under load (26 ms) plus a card stall. At 43 KB/s a note (24 kHz pitched up 3 semitones), #279's estimate of about 10 KB a note holds.
+- Refill stays in the UI loop. TRON's rings go in D2 (121.5 KB free) and must cover the slowest UI pass under load (26 ms) plus a card stall. At 43 KB/s a note (24 kHz pitched up 3 semitones), private #279's estimate of about 10 KB a note holds.
 
 **RESAMPLE and PROCESS** write new sources through `write_source`. A file is named by its CRC, and the FAT layer has no rename, so an on-device writer needs the CRC before it opens the file. Renders are pure functions, so RESAMPLE renders twice: once for the CRC, once to write. Their spec decides, along with on-device dither.
 
-**GRAIN, SPECTRAL and FORMANT** (#279) are further `TapeModel`s. GRAIN reuses STRETCH's grain clock and complementary fade.
+**GRAIN, SPECTRAL and FORMANT** (private #279) are further `TapeModel`s. GRAIN reuses STRETCH's grain clock and complementary fade.
 
 ## 9. Tests
 
@@ -684,7 +684,7 @@ All host-side (`just test`). Hardware waits for the ship flash.
 
 Each step ships on its own.
 
-**Depends on #337:**
+**Depends on private #337:**
 - step 1, the delay as `i16` (ADR 0090), for the 160 KiB arena;
 - steps 2–5, the sparse encoder, the linker assert, the arena and the meter;
 - Task 9's source half: `SourceId`, the table, the gate, retirement, `Dir::Tapes`, `PoolSource`, `SourceRef`, `write_source` and sealing.
@@ -700,7 +700,7 @@ TAPE's steps 1–3 can be built on the host beside that, against a boxed arena.
    - the SRC, DECK and model pages (no strip yet);
    - the cost and its `cost_test` row;
    - LOOP's goldens and click tests;
-   - **the bench rows of § 5, flashed and measured** (the first on-unit run, after #359 and #360 are on main, as the #337 plan requires). The other models' bills are then re-derived from the measured head before they are built.
+   - **the bench rows of § 5, flashed and measured** (the first on-unit run, after private #359 and private #360 are on main, as the private #337 plan requires). The other models' bills are then re-derived from the measured head before they are built.
 4. **REVERSE, PING-PONG and SCRUB.**
 5. **TRANSWAVE,** with its levels and their crossfade.
 6. **STRETCH.**
@@ -708,7 +708,7 @@ TAPE's steps 1–3 can be built on the host beside that, against a boxed arena.
 8. **The strip,** on SRC and DECK, and the head atomics.
 9. **The source cell's card rows,** and MIX + PLUS LOADS.
 10. **USB `put` for sources:** ADR 0092's extension under its own ADR, after `console-put` merges. Then `just put-tape`.
-11. **The factory set:** the `tapes-v1` release, the factory TAPE Sounds in the card library (#317), and `just put-factory-tapes`.
+11. **The factory set:** the `tapes-v1` release, the factory TAPE Sounds in the card library (private #317), and `just put-factory-tapes`.
 12. **The ship flash:** the bench rows again on the full engine, then the owner's UAT.
 
 **Flash,** estimated, and measured with `rust-size` at each step:
@@ -716,7 +716,7 @@ TAPE's steps 1–3 can be built on the host beside that, against a boxed arena.
 - params, pages, the strip and the hint, about 4 KB;
 - the source reader, descriptor and check, about 1 KB.
 
-**About 10 KB,** from about 97 KB left after #337 (120 304 − 23 KB), leaving **about 87 KB.** If the #337 plan drops its on-device importer, add back its share.
+**About 10 KB,** from about 97 KB left after private #337 (120 304 − 23 KB), leaving **about 87 KB.** If the private #337 plan drops its on-device importer, add back its share.
 
 **RAM:**
 - **AXI, about 4 KB of the 36 KB margin:**
@@ -732,15 +732,15 @@ TAPE's steps 1–3 can be built on the host beside that, against a boxed arena.
 None open. The factory set's recordings were settled by the owner on 2026-10-05: openly licensed recordings and Chimera's renders now, and the owner's own recordings later as new `.SRC` files and Sounds in a later release, with no format change (§ 7).
 
 Settled by precedent or the code, not asked:
-- **#279's four macros are the home page, with SPACE,** as on MODAL's RES. SIZE is on the model page.
+- **private #279's four macros are the home page, with SPACE,** as on MODAL's RES. SIZE is on the model page.
 - **Mono sources** (the S950, the original Digitakt; stereo doubles the meter).
 - **Hermite interpolation with a 0.35 × rate cut-off,** and folding on pitch-up (the SP-1200's character, bounded).
 - **TRANSWAVE's octave levels** (PPG, Waldorf), nominal top 256 by default, each stored oversampled. The largest level whose step is ≤ 1; hysteresis at the alias limit (±6.2 st); level-change heads billed only where pitch can move that far.
 - **A real-time STRETCH with one complementary fade per splice,** period-locked for MONO. WSOLA is kept as a costed follow-up.
 - **Linear crossfades,** folded inside the loop when needed (an oscillator's loop is correlated).
-- **No one-shot model:** KIT and DRUM are the one-shot path (#214, #215; #279's own note).
+- **No one-shot model:** KIT and DRUM are the one-shot path (private #214, private #215; private #279's own note).
 - **Loops are Sound parameters,** not source attributes (the Digitakt).
 - **Root and period are labels in the file and identity in the Sound,** copied at pick. A zone set's go in `ZoneTune`.
 - **TRON is one zone-set source an instrument,** with 35 ms heads (18.6 KB an instrument). Its files need a chunked `put`, under its own ADR.
 - **The master stage keeps `BlockRef::Tape` and reads REEL on screen.** The engine is `BlockRef::TapeEngine`.
-- **The import default stays 24 kHz** (#279). The factory set picks a rate per source.
+- **The import default stays 24 kHz** (private #279). The factory set picks a rate per source.

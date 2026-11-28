@@ -109,7 +109,7 @@ where
         PLOT_BASE - (h * (out(db) + 48.0) / 48.0) as i32
     });
     draw::text(d, &theme::FONT_LABEL, "IN", x1 + 4, PLOT_BASE, theme::MID);
-    // Clear of KEY's hint on the status line above (#1066).
+    // Clear of KEY's hint on the status line above (private #1066).
     draw::text(
         d,
         &theme::FONT_LABEL,

@@ -1,10 +1,10 @@
 # 0248. Stream the main out to the host as a UAC1 asynchronous source in USB MIDI's function
 
 - **Status:** Proposed
-- **Deciders:** owner (#847: "USB audio (stretch): class-compliant audio alongside MIDI and the console"), firmware
+- **Deciders:** owner (private #847: "USB audio (stretch): class-compliant audio alongside MIDI and the console"), firmware
 
 ## Context
-#847 asks for class-compliant USB audio beside the CDC console and USB MIDI (ADR 0222). The 2026-10-25 spike (local branch `usb-audio-spike`, (private notes)) ran UAC1 stereo 48 kHz 24-bit both ways under PipeWire at 5.8 % CPU, worst entry 43 µs, but it also hit four problems. Its bank 1 grew 7.4 KB. It vendored synopsys-usb-otg for the isochronous even/odd frame fix. It squeezed the configuration under usb-device's 256-B control buffer with non-compliant 7-byte audio endpoint descriptors. Its endpoint disable plus FIFO flush, spinning inside the interrupt, got the port disabled by the hub, and the unit had to be recovered through DFU. ADR 0222 has since moved the console and MIDI onto `OTG_FS` at MIDI's level, with the storm guard and the RXFLVL park. usb-device 0.3.2's control buffer tops out at 256 B (`control-buffer-256`), and the console-plus-MIDI configuration is already 175 B. The unit is away, so this work ships off by default and must prove everything it can on the host.
+private #847 asks for class-compliant USB audio beside the CDC console and USB MIDI (ADR 0222). The 2026-10-25 spike (local branch `usb-audio-spike`, (private notes)) ran UAC1 stereo 48 kHz 24-bit both ways under PipeWire at 5.8 % CPU, worst entry 43 µs, but it also hit four problems. Its bank 1 grew 7.4 KB. It vendored synopsys-usb-otg for the isochronous even/odd frame fix. It squeezed the configuration under usb-device's 256-B control buffer with non-compliant 7-byte audio endpoint descriptors. Its endpoint disable plus FIFO flush, spinning inside the interrupt, got the port disabled by the hub, and the unit had to be recovered through DFU. ADR 0222 has since moved the console and MIDI onto `OTG_FS` at MIDI's level, with the storm guard and the RXFLVL park. usb-device 0.3.2's control buffer tops out at 256 B (`control-buffer-256`), and the console-plus-MIDI configuration is already 175 B. The unit is away, so this work ships off by default and must prove everything it can on the host.
 
 ## Decision
 - **UAC1, device → host only, the main out.** Stereo 48 kHz 24-bit (3-byte subframes) PCM: DAC pair 1, the main stereo out of the master bus (`chimera-product-architecture.md`). The samples are the DAC's own `to_dac` words, so the host records exactly what the jacks play. UAC1 is driverless on Linux, macOS and Windows. UAC2 adds nothing at full speed, plus a clock model that Windows' driver limits. The issue's comments don't ask for it.
@@ -42,7 +42,7 @@
 - **Follow-ups:** the host → device direction (OUT plus explicit feedback); a 6-channel alt setting for the three pairs; OTG DMA to cut the FIFO writes; the 512-B control buffer if the layout must grow.
 
 ## Sources
-- #847; ADR 0068, 0222, 0198, 0108, 0124; `docs/superpowers/specs/2026-11-02-usb-midi-design.md`.
+- private #847; ADR 0068, 0222, 0198, 0108, 0124; `docs/superpowers/specs/2026-11-02-usb-midi-design.md`.
 - The spike: local branch `usb-audio-spike` (b05c4631…f16cec8c), (private notes); `reports/MIDI controller and USB schemes.md` and its research notes.
 - USB Device Class Definition for Audio Devices 1.0 and its Frmts10 (Type I, PCM), USB Device Class Definition for MIDI Devices 1.0 (the Audio function), USB 2.0 § 5.12; RM0433 (OTG DIEPCTL, GINTSTS, DSTS).
 - usb-device 0.3.2 (MIT/Apache-2.0), synopsys-usb-otg 0.4.0 (MIT, pinned), kiffie/usbd-audio#4 (the even/odd frame bug), tinyusb dcd_dwc2 (MIT: parity from the frame now).

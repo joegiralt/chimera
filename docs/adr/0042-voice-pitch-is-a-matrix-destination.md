@@ -1,7 +1,7 @@
 # 0042. Voice pitch is a matrix destination on each engine's PITCH page
 
 - **Status:** Accepted (2026-09-28)
-- **Deciders:** owner (#162, 2026-09-28), firmware
+- **Deciders:** owner (private #162, 2026-09-28), firmware
 
 ## Context
 No matrix route could reach a voice's pitch, so vibrato and pitch-envelope
@@ -48,7 +48,7 @@ pitch that belongs to one engine would lose its routes on an engine switch.
   Modal Sound with any route into PITCH or FINE bills `ModalEngine::PITCH`
   (12 cycles/sample) on top. That figure is provisional, from the emulator
   (3 instructions a sample and 9 I-cache misses a block for an LFO on PITCH
-  on Sympathetic), pending a bench row (#182).
+  on Sympathetic), pending a bench row (private #182).
 
 ## Alternatives considered
 - Route Algo's TRANSPOSE: it is Algo's alone, so a route to it would not
@@ -62,8 +62,8 @@ pitch that belongs to one engine would lose its routes on an engine switch.
 Vibrato and pitch envelopes are one route away on every engine. Modal's
 strings have integer delay lengths, so on them a routed pitch moves in
 one-sample steps of the period. Vibrato there is coarse at high notes, and
-fixing that needs fractional delay reads (#163). Algo's pitch steps per
-block, as the note does (#164). The PIT page has four free cells for GLIDE
+fixing that needs fractional delay reads (private #163). Algo's pitch steps per
+block, as the note does (private #164). The PIT page has four free cells for GLIDE
 and SLEW.
 
 The sympathetic ratios are fixed at note-on, so an INHARM edit mid-note
@@ -72,7 +72,7 @@ Modal's settings are read at note-on and none is modulatable; only this
 branch's first cut retuned them, and only on a pitch change.
 
 Measuring the retune showed Modal's flat `ModalEngine::COST` (390, benched
-on String) undercounted the other models several times over (#49). Modal
+on String) undercounted the other models several times over (private #49). Modal
 is now billed per model (`ModalEngine::cost`): String 390 as benched;
 Bowed 620, Sympathetic 1,400 and the resonator bank 460 + 45 a mode (1,900
 at its 32) provisional, from the emulator scaled to String's bench reading
@@ -81,7 +81,7 @@ them. Beside the whole FX bus that gives, on rev V and rev Y: String 8
 and 8 voices, Bowed 8 and 6, Sympathetic 3 and 3, the bank 2 and 2. No
 factory Sound is Modal, so their counts are unchanged. A sounding voice
 keeps its note-on model until its next note, so after a MODE edit it is
-billed at the costlier of that model and the stored one (#183).
+billed at the costlier of that model and the stored one (private #183).
 
 RAM, measured with `memory_budget_test` after this change: `PitchParams`
 adds 8 B to `ParamSnapshot`; the engines' pitch state and Modal's seven
@@ -91,8 +91,8 @@ left on the firmware (+376 B there, per ADR 0040). AXI is 433,348 of
 524,288 B. These replace ADR 0040's figures of 35,200 B and 284,256 B.
 
 ## Sources
-- Issue #162 and the owner's comment on it; #163 (Modal's whole-sample
-  string steps) and #164 (Algo's per-block steps).
+- Private issue #162 and the owner's comment on it; private #163 (Modal's whole-sample
+  string steps) and private #164 (Algo's per-block steps).
 - `chimera-core/src/params.rs` (`PitchParams`, `PITCH_SPECS`),
   `chimera-core/src/block.rs` (`OffsetLaw`),
   `chimera-core/src/dsp/algo/engine.rs` (`cycles`),

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! RANDOMIZE's roll (#809, ADR 0232): one Sound per seed and amounts,
+//! RANDOMIZE's roll (private #809, ADR 0232): one Sound per seed and amounts,
 //! musical by construction. Bounds and determinism over many seeds, and
 //! every roll played through the whole engine: never silent, never far
 //! louder than its engine's INIT.

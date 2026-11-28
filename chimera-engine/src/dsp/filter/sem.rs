@@ -4,7 +4,7 @@
 
 //! SEM: the Oberheim SEM-1A VCF as built (ADR 0192), ported from the
 //! circuit lab's firmware model (`chimera-utils/src/sem_circuit/fw.rs`,
-//! branch `sem-circuit-lab`, #720). Every constant below is the lab's,
+//! branch `sem-circuit-lab`, private #720). Every constant below is the lab's,
 //! derived there from the schematic's parts and the datasheets.
 //!
 //! Zavalishin's TPT SVF in the circuit's own sign and volts, at 1×:
@@ -143,14 +143,14 @@ pub fn sem_g(fc: f32, fs: f32) -> f32 {
 /// instructions with the diodes conducting (77 quiet), 0 `vdiv`, its block
 /// 1.83 and 0.062 `vdiv`: ceil5(85.83 × 1.606 + 12 × 0.062) = 140, less 95.
 /// BANDPASS's runs 79: 135. The unit reads SEM 9 over CLEAN LP4 (667 and
-/// 658 a voice, 2026-10-22, ROUTING bench, rev V at 480 MHz; #726): 10.
+/// 658 a voice, 2026-10-22, ROUTING bench, rev V at 480 MHz; private #726): 10.
 pub const SEM_COST: Cost = Cost(10);
 /// The moving path over the steady one: MODE's loop 91 instructions and 1
 /// `vdiv`, its block 2.30 and 0.047, `ramps`' fill 6.25: ceil5(99.55 ×
 /// 1.606 + 12 × 1.047) = 175, less the steady 140. FB's loop (135, 1
 /// `vdiv`: 245) is inside `FB_COST` over it. The unit reads the moving path
 /// 47 over SEM's steady one (SEM MOVE 611 against SVF MOVE 568, CLEAN's
-/// own moving path 13 over its steady; 2026-10-22, ROUTING bench, #726): 50.
+/// own moving path 13 over its steady; 2026-10-22, ROUTING bench, private #726): 50.
 /// SEM MOVE reads 38 over 1 CUTOFF (2026-10-26, ROUTING bench, rev V at
 /// 480 MHz, 4eae5d81), 28 over the steady bill, and CLEAN's stepped
 /// CUTOFF 42 more (ADR 0249): 70.
@@ -163,7 +163,7 @@ pub struct Sem {
     s1: f32,
     s2: f32,
     last: Option<Ends>,
-    /// FB's signal (#393).
+    /// FB's signal (private #393).
     fbp: f32,
 }
 

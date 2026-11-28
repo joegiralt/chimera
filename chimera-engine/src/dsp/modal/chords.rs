@@ -69,7 +69,7 @@ pub(super) const FITS: f32 = (MAX_STRING_DELAY - 2) as f32 + 1.5;
 /// `period` raised by octaves (halved) until its line fits: a finiteness
 /// test first, then about 118 halvings at most (from `f32::MAX`); a period
 /// that never would fit (infinite, NaN) folds to half the longest line
-/// (#236).
+/// (private #236).
 pub fn fold(period: f32) -> f32 {
     if !period.is_finite() {
         return FITS * 0.5;
@@ -125,7 +125,7 @@ mod tests {
         assert_eq!(fold(979.6), 979.6);
     }
 
-    /// #236: a period no octave fits (infinite, NaN) still ends, in bounds.
+    /// private #236: a period no octave fits (infinite, NaN) still ends, in bounds.
     #[test]
     fn fold_ends_on_a_period_no_octave_fits() {
         for period in [f32::INFINITY, f32::NAN, f32::MAX] {

@@ -1,7 +1,7 @@
 # 0184. A streamed LOOP prefetches its next pass's start a pass ahead
 
 - **Status:** Proposed
-- **Deciders:** owner (#698), firmware
+- **Deciders:** owner (private #698), firmware
 - **Amends:** slice 1 § 5.7 (drop-outs fade), spec § 5.6 (REEL's "known a step ahead")
 
 ## Context
@@ -22,5 +22,5 @@ Musical finding 2. Each wrap of a streamed LOOP whose start wasn't on the staged
 - No more card reads than before: the prefetch takes the reads the pass's end used to waste.
 
 ## Sources
-- Musical finding 2; #698. Spec § 5.6 (REEL).
+- Musical finding 2; private #698. Spec § 5.6 (REEL).
 - `chimera-engine/src/stream/cursor.rs`, `dsp/tape_engine/{mod,span}.rs`, `chimera-core/tests/tape_stream_test.rs`.

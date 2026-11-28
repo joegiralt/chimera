@@ -1190,7 +1190,7 @@ fn an_old_files_live_loads_as_stored() {
     assert_eq!(q.orbit().live().chords.tonic, PitchClass::G);
 }
 
-/// One rule for every lossy decode (#318, ADR 0312): a Part's Sound read
+/// One rule for every lossy decode (private #318, ADR 0312): a Part's Sound read
 /// leniently (here a FILTER entry this firmware doesn't know, skipped)
 /// reads Modified as a lossy ORBIT record does, never Saved: a save would
 /// write other bytes.

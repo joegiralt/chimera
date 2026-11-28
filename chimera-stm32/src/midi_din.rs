@@ -141,7 +141,7 @@ fn USART1() {
         n += usize::from(!bad);
     }
     // Owed (a refused wheel, a silence's NotesOff): an empty feed retries
-    // it, the main loop pending this handler while `MIDI_OWES` (#884).
+    // it, the main loop pending this handler while `MIDI_OWES` (private #884).
     let owes = pipe.owes();
     if (idle || n > 0 || owes)
         && let (Some(notes), Some(ctrl)) = (notes.as_mut(), ctrl)
@@ -161,7 +161,7 @@ fn USART1() {
             },
         };
         // The silence first, so this entry's bytes may arm again; its
-        // counts too, as no byte may follow (#865).
+        // counts too, as no byte may follow (private #865).
         if idle {
             midi_in::idle(pipe, &mut sinks);
         }

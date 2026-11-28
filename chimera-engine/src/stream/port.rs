@@ -24,7 +24,7 @@ pub struct StreamPort<'a, 's> {
     pub turn: &'a mut AudioTurn<'s>,
     pub voice: StreamVoice,
     /// A streamed source's frames, `None` for one that isn't: the deck
-    /// asks for the source it latched (#594).
+    /// asks for the source it latched (private #594).
     pub frames: &'a dyn Fn(SourceId) -> Option<Frames>,
     pub now: AudioBlocks,
     pub bus: &'a CardBus,
@@ -32,7 +32,7 @@ pub struct StreamPort<'a, 's> {
     /// Pends the card IRQ (`DMA2_STR0`), after every new want, whoever
     /// owns the bus.
     pub pend: fn(),
-    /// The read ratio admission pays for this voice (slice 1 § 5.5, #585):
+    /// The read ratio admission pays for this voice (slice 1 § 5.5, private #585):
     /// its cap. `None`: unbilled (the bench's and the deck tests' ports),
     /// the note's own speed and wow.
     pub ratio_max: Option<ReadRatio>,
@@ -96,7 +96,7 @@ pub trait VoicePorts {
     ) -> R;
 
     /// Voice `v`'s ring emptied: it plays no stream (killed, its engine
-    /// changed, its deck rebuilt: #586).
+    /// changed, its deck rebuilt: private #586).
     fn drop_ring(&mut self, v: VoiceIdx);
 
     /// The streams' counters; `None` with no rings.

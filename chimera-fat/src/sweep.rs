@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The lost-cluster sweep (#360, ADR 0094): clusters the FAT holds that no
+//! The lost-cluster sweep (private #360, ADR 0094): clusters the FAT holds that no
 //! directory on the volume reaches, found in one operation at boot and,
 //! only in `Sweep::Free`, freed.
 //!

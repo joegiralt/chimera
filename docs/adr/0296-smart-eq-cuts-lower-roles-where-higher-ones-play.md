@@ -1,10 +1,10 @@
 # 0296. SMART EQ cuts a lower-role Part's four fixed bands where a higher-role Part plays
 
 - **Status:** Accepted (2026-11-20)
-- **Deciders:** owner (design approved 2026-11-19, #396; the kick's dip, AMOUNT's curve and the reverb return's role, 2026-11-19), firmware
+- **Deciders:** owner (design approved 2026-11-19, private #396; the kick's dip, AMOUNT's curve and the reverb return's role, 2026-11-19), firmware
 
 ## Context
-#396: the owner wants Parts to stop masking each other without manual EQ,
+private #396: the owner wants Parts to stop masking each other without manual EQ,
 after sonible smart:EQ 4's groups. ADR 0284 gave every Part one EQ (LO CUT,
 TILT) at the end of its channel and said SMART EQ would add its cuts there.
 The owner's design (2026-11-19): a role per Part (FRONT, MID, BACK) in the
@@ -125,7 +125,7 @@ bench-algo.
        5.9 dB. No fixed threshold separates a humanised kick on a tail
        from a snare. A plain follower has no such case.
    - LOW plays the deeper of its slow cut and the dip. Whole-mix pumping
-     is not this (#13).
+     is not this (private #13).
 5. **AMOUNT is a curve (owner).** How deep BACK yields under FRONT (one
    rank apart 2/3 of it), in one typed table, `dsp::smart::KNOTS`:
 
@@ -437,7 +437,7 @@ against off:
 - A docs page (annotated screenshots) is owed for PRT › EQ and MST › LVL.
 
 ## Sources
-- #396; owner's design and decisions 2026-11-19; the review of
+- private #396; owner's design and decisions 2026-11-19; the review of
   2026-11-19; spec `docs/superpowers/specs/2026-11-19-smart-eq-design.md`,
   plan `docs/superpowers/plans/2026-11-19-smart-eq.md`.
 - Perez Gonzalez and Reiss, DAFx-08 (selective minimization of masking);

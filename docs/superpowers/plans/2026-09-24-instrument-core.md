@@ -4195,7 +4195,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 | Engine change mid-note (not in spec) | Voices re-costed each block; `shed` cuts the newest over budget | Review Focus 3 |
 | Note-off routing (spec: by current channel at dequeue) | Note-offs release the voices their channel started | Review Focus 2: no stuck notes after a channel change |
 
-Out of scope and untouched: MIDI input from hardware/USB/controllers, Sound/Performance files, the STM32 port of `Instrument`/`AudioShared` and 3-DAC DMA, measuring costs with DWT, glide/legato, composable chains, DSP quality (#10).
+Out of scope and untouched: MIDI input from hardware/USB/controllers, Sound/Performance files, the STM32 port of `Instrument`/`AudioShared` and 3-DAC DMA, measuring costs with DWT, glide/legato, composable chains, DSP quality (private #10).
 
 ## Risks for the port sub-project (not fixed here)
 

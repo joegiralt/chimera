@@ -457,7 +457,7 @@ fn load_into<S: Store>(
     read?;
     let (missed, unread) = read_sources(s, r, p, to_read);
     let streamed = stream_sources(s, r, p, to_stream);
-    // Left out for room, they fit whole once a read above missed (#765):
+    // Left out for room, they fit whole once a read above missed (private #765):
     // each loads, didn't fit after all, or is missing.
     let (missed_too, unread_too) = read_sources(s, r, p, streamed.whole);
     let fit = streamed.n.saturating_add(streamed.whole.count());

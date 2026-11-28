@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Controller maps (#807, ADR 0226, 0323): named bindings kept on the card,
+//! Controller maps (private #807, ADR 0226, 0323): named bindings kept on the card,
 //! apart from projects and Sounds, so a controller is set up once.
 //!
 //! A map is one flat list of at most `MAP_ROWS` rows, any map on any

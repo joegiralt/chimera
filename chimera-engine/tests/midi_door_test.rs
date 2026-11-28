@@ -170,7 +170,7 @@ fn mpe_reads_go_through_the_door() {
     assert_eq!((w.lower(), w.upper()), (15, 4));
 }
 
-/// #515: the drain's hold runs through the door's `hold`: open, a pending
+/// private #515: the drain's hold runs through the door's `hold`: open, a pending
 /// channel's note waits; closed, it plays at once and nothing is held.
 #[test]
 fn the_hold_is_the_doors() {

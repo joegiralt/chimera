@@ -8,7 +8,7 @@
 //! onset, KIT's band lights every pad a UI frame struck, and the last
 //! struck, pad 12, ends selected. Then two pads struck together both
 //! light, and each stays lit while it sounds and goes dark when it ends
-//! (#950). Slice 2 (ADR 0269): FLT's turns set each pad's own filter,
+//! (private #950). Slice 2 (ADR 0269): FLT's turns set each pad's own filter,
 //! and its hits play it.
 
 mod common;

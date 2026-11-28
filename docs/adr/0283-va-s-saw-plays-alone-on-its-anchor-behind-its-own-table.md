@@ -4,13 +4,13 @@
 - **Deciders:** owner (0.3 efficiency: cycle wins sound-identical, bank 1 frozen), firmware
 
 ## Context
-VA's plain oscillators (every MODE but FM, LOOPFM, SOFT SYNC and PHASE, which have renders of their own) play WAVE as a pair of two waves, crossfaded: sine–tri, tri–saw, saw–pulse. WAVE's default is ⅔, the saw's anchor, where the pair is saw–pulse with the pulse at weight 0. The pair's run still tracks the pulse's two edges and corrects them at each crossing, for steps of ±0. DRUM's pulses already drop a weight-0 saw this way (`SawOff`, `off_kind!`, PR #994).
+VA's plain oscillators (every MODE but FM, LOOPFM, SOFT SYNC and PHASE, which have renders of their own) play WAVE as a pair of two waves, crossfaded: sine–tri, tri–saw, saw–pulse. WAVE's default is ⅔, the saw's anchor, where the pair is saw–pulse with the pulse at weight 0. The pair's run still tracks the pulse's two edges and corrects them at each crossing, for steps of ±0. DRUM's pulses already drop a weight-0 saw this way (`SawOff`, `off_kind!`, private PR #994).
 
 The pulse can't simply be dropped: when WAVE leaves the anchor, the pair's run must find the pulse's edges where they would have been, or the first block off the anchor differs. So the solo keeps the pulse's edges tracked, crossed and flipped, and only stops correcting them (`quiet_kind!`, `PulseQuiet`, `Edges::Silent`).
 
 The pair's run lerps its constants from the ones the oscillator holds from its last run. LOOPFM renders without them, so a block back from LOOPFM can find the pulse's held constants at another weight while WAVE already sits on the anchor (MIX at WAVE 0.8, LOOPFM, MIX at ⅔: the first draft's solo differed there, −35 dB in one block). The solo is the pair's only when those held constants are the pulse's weight-0 ones too.
 
-The solo's runs are two new monomorphs of the run loop (OSC 1's recording, flipping instance and OSC 2's plain one). Bank 1 is frozen (ADR 0198), so they go to bank 2. Bank 2's ORBIT build has about 8.2 KB free in S0–S3 once #1008 lands, at ADR 0251's 8 KB floor, so they go to an S4 group (ADR 0272: new 0.4 work goes high), as `console::ed` does.
+The solo's runs are two new monomorphs of the run loop (OSC 1's recording, flipping instance and OSC 2's plain one). Bank 1 is frozen (ADR 0198), so they go to bank 2. Bank 2's ORBIT build has about 8.2 KB free in S0–S3 once private #1008 lands, at ADR 0251's 8 KB floor, so they go to an S4 group (ADR 0272: new 0.4 work goes high), as `console::ed` does.
 
 `Bank2Door`, the door's own table, can't take the entry: it must fit the 256 B before the board's table at `DOOR_ADDR + 0x100` (`size_of::<Bank2Door>() <= 0x100`, `chimera-engine/src/bank2.rs`), and in the ORBIT build it is exactly that (`bank2::DOOR`, 256 B at 0x08100100). Growing it would move every slot table after it (board, UI, bench, ORBIT, MIDI UI, ed), each pinned by an assert in `bank2.x` and read by bank 1 at its fixed address: a re-layout of every table for one 4 B entry.
 
@@ -49,9 +49,9 @@ The static count of the M7 loops (`tools/loop_count.py`) shows no shorter fast p
 
 ## Alternatives considered
 - **An entry in `Bank2Door`.** No room under the 256 B the board's table leaves it (above).
-- **A slot after ed's in S0, as the other tables.** 128 B of S0–S3 for an 8 B table: ORBIT's S0–S3 8,288 → 8,160 B free in the first draft, under the 8 KB floor, before #1008.
+- **A slot after ed's in S0, as the other tables.** 128 B of S0–S3 for an 8 B table: ORBIT's S0–S3 8,288 → 8,160 B free in the first draft, under the 8 KB floor, before private #1008.
 - **The solo on WAVE's ramp alone (the first draft's `Solo::at`).** It ignored the held constants: after a LOOPFM block it played the saw alone while the pair would still be lerping the pulse home (−35 dB in one block).
-- **The solos in S0–S3 with VA's door code (`*3osc4door*`).** It would take S0–S3 under ADR 0251's floor once #1008 lands.
+- **The solos in S0–S3 with VA's door code (`*3osc4door*`).** It would take S0–S3 under ADR 0251's floor once private #1008 lands.
 - **Drop the pulse outright (`off_kind!`).** Leaving the anchor would find its edges stale: not bit for bit.
 - **Solos on every anchor.** Flash for anchors the default patch doesn't sit on; WAVE's default is the saw's.
 
@@ -61,6 +61,6 @@ The static count of the M7 loops (`tools/loop_count.py`) shows no shorter fast p
 - The quiet kind (`quiet_kind!`) is a pattern a later solo (another anchor, another engine's pair) can reuse.
 
 ## Sources
-- ADR 0163 (VA's MOD oscillators in bank 2), 0198, 0223, 0251, 0272; PR #994 (DRUM's `SawOff`).
+- ADR 0163 (VA's MOD oscillators in bank 2), 0198, 0223, 0251, 0272; private PR #994 (DRUM's `SawOff`).
 - `chimera-engine/src/dsp/va/osc.rs` (`Pair::at`, `Pair::weight`, `Weight`, `HeldPair`, `Wave::anchor`, `Edges`, `quiet_kind!`), `osc/anchor.rs` (`OnAnchor`, `VarOsc::on_anchor`), `osc/solo.rs` (`SoloDoor`, `play`), `dsp/va/mod.rs` (`PlainMode`, `Osc2Run`, `plain`, `VaEngine::oscs`), `dsp/va/stability.rs` (`JitterScale`, `WrapJitter`), `chimera-stm32/build.rs`.
 - Tests: `chimera-engine/tests/va_solo_door_test.rs`, `tests/va_scenes`, and `tests/va_solo_fuzz_test.rs` with `tests/va_fuzz` (64 scenes per build, with and without bank 2, pinned to their digests at 807e740d; 400 scenes each played with the solos and with every plain block forced to its pair, bit for bit; it fails on the first draft's flaw forced back in, on `piece`'s 0.25 → 0.26 and on the jitter ×1.001).

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The VA MODEs past the first five (#601–#605, #613), one section each.
+//! The VA MODEs past the first five (private #601–#605, private #613), one section each.
 //! Levels are the morph's (÷ `VA_CHAIN_GAIN`) unless said.
 
 #[path = "../common/mod.rs"]
@@ -105,7 +105,7 @@ fn click(swept: &[f32], held: &[Vec<f32>]) -> (f64, f64) {
     (d2(swept), 1.5 * h + 1e-6)
 }
 
-// ---- LOOPFM (#613) ----
+// ---- LOOPFM (private #613) ----
 
 use chimera_core::dsp::va::lbfm::{LEAN, PEAK, b0_cap, lbfm, render_loop, scale_of, target_b0};
 use chimera_core::dsp::va::stability::WrapJitter;

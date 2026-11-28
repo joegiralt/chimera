@@ -5,7 +5,7 @@
 //! `MidiDoor`. `Bindings` (0x001F): a version byte, then 8 B an entry,
 //! `[tag:3 | kind:5] [number hi] [number lo] [block] [param] [min] [max]
 //! [flags: bit 0 echo]`; version 2, written only for a map with a SysEx
-//! entry (#846, ADR 0241), adds the entry's SysEx key, 4 B LE (0 for the
+//! entry (private #846, ADR 0241), adds the entry's SysEx key, 4 B LE (0 for the
 //! rest): 12 B an entry, a SysEx entry `[4 << 5 | JUMP] [shape] [0]`.
 //! `MidiMap` (0x001E), read only: 5 B an entry,
 //! `(cc, block, param, min, max)`, each CC as JUMP without echo.
@@ -14,7 +14,7 @@
 //! control can't take, a reserved CC, an MSB outside `Cc14Msb`, an unknown
 //! address or a target that isn't `Mappable`) is skipped and counted. A
 //! duplicate target keeps the last. A version it can't read leaves the map
-//! empty, counted as one skip (#816). A bad length is `Bounds`.
+//! empty, counted as one skip (private #816). A bad length is `Bounds`.
 
 use chimera_midi::rel::ByteEncoding;
 use chimera_midi::take::Takeover;

@@ -156,7 +156,7 @@ class OneUpdate(unittest.TestCase):
     sealed .bk2, dropped on the card."""
 
     def test_release_ships_nrpn_json_fresh_and_current(self):
-        # #983: the chart for scripts, from the generator, summed and uploaded.
+        # private #983: the chart for scripts, from the generator, summed and uploaded.
         body = "\n".join(recipes()["release"])
         self.assertIn('{{utils}} nrpn-json > "$out/NRPN.json"', body)
         self.assertIn('cmp -s "$out/NRPN.json" docs/guide/NRPN.json', body)
@@ -230,7 +230,7 @@ class TargetDir(unittest.TestCase):
 
 class Fuzz(unittest.TestCase):
     def test_check_compiles_every_fuzz_crate(self):
-        # #505: a target that no longer compiles fails `check`, not the next fuzz run.
+        # private #505: a target that no longer compiles fails `check`, not the next fuzz run.
         body = "\n".join(check_body())
         for crate in sorted(p.parent.relative_to(ROOT) for p in ROOT.glob("*/fuzz/Cargo.toml")):
             self.assertIn("cargo check --manifest-path %s/Cargo.toml --bins" % crate, body)

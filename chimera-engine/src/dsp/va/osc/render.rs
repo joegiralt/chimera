@@ -94,7 +94,7 @@ impl VarOsc {
             macro_rules! run {
                 ($a:ty, $b:ty) => {
                     if PH && FLIP && !MOD {
-                        // AM's OSC 1 (#660): its own module's, linked high
+                        // AM's OSC 1 (private #660): its own module's, linked high
                         am::run::<$a, $b, N, REC, SYNC, FLIP, MOD, PH>(
                             self, &blk, span, r, out, mk, jit, draw, m, k,
                         )

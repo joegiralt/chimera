@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The ALGO operator envelope graph (`viz::op_env`, #311) against the
+//! The ALGO operator envelope graph (`viz::op_env`, private #311) against the
 //! envelope it pictures.
 
 use chimera_core::MidiNote;

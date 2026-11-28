@@ -129,7 +129,7 @@ pub fn g_track(from_hz: f64, to_hz: f64, fs: f64) -> Vec<f64> {
     )
 }
 
-/// `g`'s place in LP4's open band (#695, `OpenTop`), 0 to 1.
+/// `g`'s place in LP4's open band (private #695, `OpenTop`), 0 to 1.
 pub fn open_u(g: f64, fs: f64) -> f64 {
     use chimera_core::dsp::filter::clean::OpenTop as T;
     let (lo, top) = (
@@ -139,7 +139,7 @@ pub fn open_u(g: f64, fs: f64) -> f64 {
     f64::from(clampf(((g - lo) / (top - lo)) as f32, 0.0, 1.0))
 }
 
-/// LP4's open top at `g` and band place `u` (#695, `OpenTop`), in f64 from
+/// LP4's open top at `g` and band place `u` (private #695, `OpenTop`), in f64 from
 /// its constants: `g` lifted `2^(RISE·u)`, and the dry's weight, linear in
 /// the lifted `g` from `DRY_FROM` of the band to its top.
 pub fn open_top_ref(g: f64, u: f64, fs: f64) -> (f64, f64) {

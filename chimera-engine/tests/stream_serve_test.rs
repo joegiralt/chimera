@@ -165,7 +165,7 @@ fn a_slot_cancelled_mid_read_lands_nowhere() {
     assert!(turn.ready(V1, SlotIdx::C, again).is_some());
 }
 
-/// Design rule (#569): any want beats a waiting UI: `Idle`, the bus going
+/// Design rule (private #569): any want beats a waiting UI: `Idle`, the bus going
 /// back, only once no want is left to read.
 #[test]
 fn the_ui_is_last() {
@@ -221,7 +221,7 @@ fn a_want_the_card_cannot_read_is_passed_over() {
     }
 }
 
-/// #597: a read holds its row until it ends: the pool's drain can't free
+/// private #597: a read holds its row until it ends: the pool's drain can't free
 /// it under the read.
 #[test]
 fn a_read_holds_its_row() {
@@ -239,7 +239,7 @@ fn a_read_holds_its_row() {
 
 /// C1, I2: a first CRC or error token is read again; past that a failure
 /// blamed on the card faults it, one blamed on its chunk or file is passed
-/// over with no fault (#609); a chunk that won't de-frame is never read
+/// over with no fault (private #609); a chunk that won't de-frame is never read
 /// again, counted apart.
 #[test]
 fn read_errors_retry_once_then_go_by_blame() {
@@ -263,7 +263,7 @@ fn read_errors_retry_once_then_go_by_blame() {
     assert_eq!(f(Blame::File), ErrorStep::Rotted);
 }
 
-/// M1 (#761): only a first CRC or token is read again; a timeout, a bad
+/// M1 (private #761): only a first CRC or token is read again; a timeout, a bad
 /// R1 or a second CRC is blamed by `Rot` at once, the card for the
 /// chunk's first failure, the chunk for its next (after the re-init).
 #[cfg(feature = "tape")]
@@ -299,7 +299,7 @@ fn a_protocol_failure_is_blamed_on_its_chunk() {
 }
 
 /// The step taken: a retry touches nothing; a fault sets the bus's; a
-/// frame error counts, then faults, unless it is the file's (#609); a
+/// frame error counts, then faults, unless it is the file's (private #609); a
 /// protocol failure blamed on its chunk neither faults nor counts as one.
 #[test]
 fn a_failed_read_faults_the_bus_and_counts() {
@@ -352,7 +352,7 @@ fn chunk(stem: u32, file_at: u32, at: u32) -> FileChunk {
     )
 }
 
-/// #609: a chunk's first frame error is the card's; the same chunk failing
+/// private #609: a chunk's first frame error is the card's; the same chunk failing
 /// again, whatever failed between, is the file's; a second such chunk
 /// condemns the file whole, every chunk of it passed over. One that
 /// de-framed in between was the card's after all.
@@ -378,7 +378,7 @@ fn rot_blames_the_card_once_then_the_file() {
     assert!(!rot.passes_over(other_file));
 }
 
-/// #609 (I1): a full table drops its oldest suspects, never a verdict, so
+/// private #609 (I1): a full table drops its oldest suspects, never a verdict, so
 /// any number of bad chunks elsewhere can't make a condemned file or a
 /// rotted chunk fault the card again.
 #[test]
@@ -403,7 +403,7 @@ fn rot_full_keeps_its_verdicts() {
     assert_eq!(rot.blame(s(0)), Blame::Card, "the oldest suspect dropped");
 }
 
-/// m7 (#761): nine files condemned, more than the voices, keep every
+/// m7 (private #761): nine files condemned, more than the voices, keep every
 /// verdict: none goes through a fault and re-init again.
 #[test]
 #[cfg(feature = "tape")]
@@ -425,7 +425,7 @@ fn rot_keeps_nine_condemned_files() {
     }
 }
 
-/// #609 (I2): a copy of the same content at other blocks is another file:
+/// private #609 (I2): a copy of the same content at other blocks is another file:
 /// it plays clean, though the old copy is condemned.
 #[test]
 // `Rot` blames nothing without TAPE: nothing streams.
@@ -444,7 +444,7 @@ fn a_copy_at_new_blocks_is_clean() {
     assert_eq!(rot.blame(chunk(7, 5_000, 5_008)), Blame::Card);
 }
 
-/// #609: a rotted chunk's want is passed over, requeued and counted
+/// private #609: a rotted chunk's want is passed over, requeued and counted
 /// `unreadable`, never read; other voices' wants are served. Another card
 /// (`clear_all` moves the registry's epoch) forgets it: read again.
 #[test]
@@ -497,7 +497,7 @@ fn serve_step_passes_over_a_rotted_chunk_till_the_card_changes() {
     assert_eq!((claimed.voice(), claimed.chunk()), (V1, ix(1)));
 }
 
-/// #609: the read that condemns a file whole marks its row, under any row
+/// private #609: the read that condemns a file whole marks its row, under any row
 /// on that file, for the SOURCE cell; a fresh insert starts clean.
 #[test]
 // `Rot` blames nothing without TAPE: nothing streams.
@@ -534,7 +534,7 @@ fn a_condemned_file_marks_its_rows() {
     assert!(!rig.reg.damaged(id(4)), "another file");
 }
 
-/// m1 (#761): failures the protocol doesn't name fault the card at the
+/// m1 (private #761): failures the protocol doesn't name fault the card at the
 /// third in a row, then count again from none; a fill that lands (a
 /// fresh `Strikes`) starts over.
 #[test]

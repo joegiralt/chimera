@@ -119,7 +119,7 @@ BANK2_SEAL = slice(0x18, 0x20)  # the .bk2 header's seal
 BK2_HEADER = 256
 BK2_MAX = 1 << 20  # bank 2's slots: 1 MB
 UPDATE_BOOT_WAIT_S = 120.0  # the first boot installs the .bk2 behind DON'T POWER OFF, then the console comes up
-RESTART_WAIT_S = 60.0  # `bank2 install` opened the door: the unit restarts so USB lays out MIDI and audio (#1064)
+RESTART_WAIT_S = 60.0  # `bank2 install` opened the door: the unit restarts so USB lays out MIDI and audio (private #1064)
 # Firmware from before bank 2 refuses the path (its `put` usage, exactly): the
 # .bk2 then goes after the flash.
 OLD_PUT_REFUSALS = (

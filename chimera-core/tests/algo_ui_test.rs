@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! ALGO's 0.4 UI tickets (ADR 0298): the envelope pages' order, names and
-//! wiring (#987, #956), RATE SCALE's hint (#988), the ratio readout
-//! (#986), FDBK in tenths of the TX81Z's steps (#990, ADR 0299) and the
-//! chart's feedback loops (#989). Each ticket's tests follow its imports.
+//! wiring (private #987, private #956), RATE SCALE's hint (private #988), the ratio readout
+//! (private #986), FDBK in tenths of the TX81Z's steps (private #990, ADR 0299) and the
+//! chart's feedback loops (private #989). Each ticket's tests follow its imports.
 
 mod common;
 mod screen;
@@ -95,7 +95,7 @@ fn the_envelope_pages_follow_the_tx81z_order() {
     }
 }
 
-/// #987: each envelope cell edits the parameter its label names, for
+/// private #987: each envelope cell edits the parameter its label names, for
 /// every operator, and that parameter is the engine's rate of that name.
 #[test]
 fn each_envelope_cell_edits_the_parameter_its_label_names() {
@@ -140,7 +140,7 @@ fn each_envelope_cell_edits_the_parameter_its_label_names() {
     }
 }
 
-/// #987, #956: the header, the row and the focus band spell the stage out.
+/// private #987, private #956: the header, the row and the focus band spell the stage out.
 #[test]
 fn the_envelope_pages_spell_their_stage_out() {
     for s in &STAGES {
@@ -197,7 +197,7 @@ fn the_spelled_out_labels_fit_the_band() {
     assert!(slot.left + w("FEEDBACK") <= components::focus_label_slot(&bar).right);
 }
 
-// #988: RATE SCALE's words, and DECAY 1 LEVEL's under a held decay.
+// private #988: RATE SCALE's words, and DECAY 1 LEVEL's under a held decay.
 
 use chimera_core::addr::ParamAddr;
 use chimera_core::ui::block_registry::ALGO_RATE_SCALE;
@@ -210,7 +210,7 @@ fn op_addr(op: Op, id: ParamId) -> ParamAddr {
     ParamAddr::new(BlockRef::AlgoOp(op), id)
 }
 
-/// #988: RATE SCALE says what it does, on every operator, in the hint's
+/// private #988: RATE SCALE says what it does, on every operator, in the hint's
 /// place; its cells carry the operators' names, not the tab's RS.
 #[test]
 fn rate_scale_says_what_it_does() {
@@ -260,7 +260,7 @@ fn rate_scales_words_are_drawn_in_the_band() {
     assert!(lit.iter().all(|&(x, y)| shot.at(x, y) == want.at(x, y)));
 }
 
-/// #987's likely cause: with DECAY 1 RATE 0 the envelope holds at full
+/// private #987's likely cause: with DECAY 1 RATE 0 the envelope holds at full
 /// and DECAY 1 LEVEL does nothing, so its band says why.
 #[test]
 fn decay_1_level_says_when_it_is_never_reached() {
@@ -277,7 +277,7 @@ fn decay_1_level_says_when_it_is_never_reached() {
     assert!(w <= theme::CONTENT_W, "{w}");
 }
 
-// #986: the ratio CRSE, FINE and DETUN come to.
+// private #986: the ratio CRSE, FINE and DETUN come to.
 
 use chimera_core::dsp::algo::params::AlgoParams;
 
@@ -294,7 +294,7 @@ fn read_ratio(line: &str) -> (f32, f32) {
     }
 }
 
-/// #986: the readout is the engine's own ratio and detune, at every
+/// private #986: the readout is the engine's own ratio and detune, at every
 /// CRSE x FINE x DETUN, to the two decimals COARSE itself shows.
 #[test]
 fn the_ratio_readout_matches_the_engine_everywhere() {
@@ -411,7 +411,7 @@ fn the_ratio_is_drawn_in_fines_band() {
     assert!(lit.iter().all(|&(x, y)| shot.at(x, y) == want.at(x, y)));
 }
 
-// #990: FDBK in tenths.
+// private #990: FDBK in tenths.
 
 use chimera_core::dsp::algo::params::Fdbk;
 use chimera_core::ui::block_registry::ALGO_FEEDBACK;
@@ -422,7 +422,7 @@ fn fdbk_spec() -> &'static chimera_core::block::ParamSpec {
     ALGO_OP_SPECS.iter().find(|p| p.id == FDBK).unwrap()
 }
 
-/// #990: FDBK keeps the TX81Z's 0 to 7 and its place on the card and the
+/// private #990: FDBK keeps the TX81Z's 0 to 7 and its place on the card and the
 /// NRPN chart, in 71 steps of a tenth.
 #[test]
 fn fdbk_runs_the_tx81zs_range_in_tenths() {
@@ -581,7 +581,7 @@ fn the_knobs_place_fdbk_by_its_tenths() {
     }
 }
 
-// #989: the chart's feedback loops.
+// private #989: the chart's feedback loops.
 
 use chimera_core::dsp::algo::algorithms::AlgoId;
 use chimera_core::ui::notes::Loop;
@@ -610,7 +610,7 @@ fn algo_on(alg: AlgoId) -> AlgoParams {
     p
 }
 
-/// #989: FDBK 0 draws the chart as before; above 0 the operator, and only
+/// private #989: FDBK 0 draws the chart as before; above 0 the operator, and only
 /// it, gains a loop beside its node, on a stack, a fan and a row.
 #[test]
 fn an_operator_that_feeds_back_wears_a_loop() {

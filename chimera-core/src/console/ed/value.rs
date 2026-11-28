@@ -229,7 +229,7 @@ pub(super) fn reading(
     let spec = addr.param().spec()?;
     let (stored, norm) = (blk.get(addr.id()), blk.normalized(addr.id()));
     // The delay's note at the fold the answer read (`since::ClockSeen`),
-    // not the meter's now: its text and `since`'s decision agree (#1059).
+    // not the meter's now: its text and `since`'s decision agree (private #1059).
     if addr.param() == crate::ui::view::DELAY_NOTE {
         let mut text = FmtBuf::new();
         crate::ui::delay_sync::note_text_at(&mut text, norm, delay);
@@ -280,7 +280,7 @@ pub(super) fn get(addr: EdAddr, ui: &UiState, w: &mut dyn Write) -> Option<fmt::
 }
 
 /// `val <addr> <normalized> <stored> "<text>"`, newline-ended. The stored
-/// value reads back as itself (`exact::stored`, #1035); the normalized
+/// value reads back as itself (`exact::stored`, private #1035); the normalized
 /// one, a display's place, keeps `num`'s seven decimals.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.value.line"))]
 pub(super) fn line(

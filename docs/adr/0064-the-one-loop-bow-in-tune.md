@@ -4,7 +4,7 @@
 - **Deciders:** project owner (UAT 2026-09-30); firmware
 - **Supersedes in part:** [0056](0056-modal-resonators-share-four-macros.md)
   (§ Bowed, the two-delay bow; § Old patches, Bowed's translation)
-- **Relates to:** #240 (the bow an octave low), #241, #248 (drift)
+- **Relates to:** private #240 (the bow an octave low), private #241, private #248 (drift)
 
 ## Context
 ADR 0056 replaced the one-loop bow (330298c) with a two-delay waveguide
@@ -29,7 +29,7 @@ partials of f0/2 (C3 at 65.4 Hz).
   3 samples back: linear phase, its delay taken off the line and its
   gain at f0 made up. Without it the stick-slip locked to whole-sample
   periods, 26 cents sharp at C7. A note's first push primes it, so a low
-  note sounds from its first block (#206).
+  note sounds from its first block (private #206).
 - **A whole period's lock, stepped out of** (`unlocked`, `grip`): from
   C6 up a period within 0.18 samples under or 0.33 over a whole one is
   set at that edge, where the stick-slip plays the asked pitch within a
@@ -51,7 +51,7 @@ partials of f0/2 (C3 at 65.4 Hz).
   from the tap at POS 1, so the 3rd, 9th and 15th partials null there. It
   fades in over POS 0 to 0.03; a moved point glides across the block.
 - **The taps' place is set once a block** when still; the loop reads the
-  note's first pass as the write reaches it (#206), then the filtered
+  note's first pass as the write reaches it (private #206), then the filtered
   taps.
 - **A re-strike** sets the bow back on its ringing string (ADR 0062).
 - **Old Bowed patches** load the one-loop bow's own values: DAMP for v1's
@@ -93,7 +93,7 @@ lifted note keeps its pitch within 0.1 cent. BRIGHT 0 against 1 takes
 - SPEED moves the tone little at G1 (the partials' shares by 0.014).
 
 ## Sources
-- Owner UAT, 2026-09-30 (PR #252); 330298c (the one-loop bow), 96169dd,
+- Owner UAT, 2026-09-30 (private PR #252); 330298c (the one-loop bow), 96169dd,
   24c1882, 2be21bd (the two-delay bow).
 - `bowed_is_in_tune`, `bowed_is_stable_and_in_tune_at_every_corner`,
   `bowed_bright_is_heard`, `force_and_speed_move_the_bows_tone`,

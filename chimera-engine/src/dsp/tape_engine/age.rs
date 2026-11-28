@@ -75,7 +75,7 @@ impl Age {
 
     /// The note's source plays at `rate`: AGE's corner starts at its band
     /// edge, `rate / 2` (`AGE_TOP_HZ` at most), so AGE darkens over its
-    /// whole travel on a low-rate source too (#698).
+    /// whole travel on a low-rate source too (private #698).
     pub fn set_band(&mut self, rate: u16) {
         self.top = (0.5 * f32::from(rate)).min(AGE_TOP_HZ);
     }

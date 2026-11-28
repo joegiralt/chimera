@@ -6,7 +6,7 @@
 //! kernel home (the sub's flip writes `blep_into` out, its half step the
 //! level). The one-sample-late corrector they feed is inline in
 //! `VarOsc::run` and `Sub::step` (each holds its own sample), so a wider
-//! kernel (4-point polyBLAMP, Hohnerlein et al., DAFx-17, #451) changes
+//! kernel (4-point polyBLAMP, Hohnerlein et al., DAFx-17, private #451) changes
 //! these kernels, both correctors and the latency the tests assume.
 //! `Corrector` is the tests' reference corrector, not the product's.
 

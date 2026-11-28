@@ -182,7 +182,7 @@ impl Envelope {
     }
 
     /// `gain[n] += amount[n] · level[n] · peak[n]`, the peak ramped from
-    /// `from` to `to` and the route's amount from the last block's (#180)
+    /// `from` to `to` and the route's amount from the last block's (private #180)
     /// across the block, so neither a route into LEVEL nor a turn of the
     /// amount zippers the VCA; a gliding change's leftover in the same pass.
     fn add_ramped(

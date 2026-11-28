@@ -71,7 +71,7 @@ fn a_synced_cell_redraws_when_the_clock_moves() {
         }
     }
     // The cell's hint runs along the band's foot (the fine turn, learn's on
-    // a knob a CC may drive, #512, ADR 0279); it is not the value.
+    // a knob a CC may drive, private #512, ADR 0279); it is not the value.
     let jump = theme::MARGIN_X + hint::width(ui.focus_hint_for_test());
     for y in hint::FOCUS_Y - 8..theme::FOCUS_BOTTOM {
         for x in theme::MARGIN_X..jump {

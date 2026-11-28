@@ -7,7 +7,7 @@
 //! the head's speed.
 
 // TAPE's DSP as bank 1 builds it: under `bank2` the engine is the door's
-// proxy (tape_proxy_test), and none of this links (#811).
+// proxy (tape_proxy_test), and none of this links (private #811).
 #![cfg(not(feature = "bank2"))]
 
 mod common;
@@ -129,7 +129,7 @@ fn scrub_length_is_a_time() {
 
 /// At the default LENGTH a FINGER sweep moves the sound: it is not the
 /// unswept note (at LENGTH 1 the loop filled a short window and the
-/// finger had no room, #747's page).
+/// finger had no room, private #747's page).
 #[test]
 fn default_length_finger_sweep_is_heard() {
     let held = held_plain(&common::tape::saw_with_burst(48_000, 0.75), 48_000);
@@ -338,13 +338,13 @@ fn ripple(drag: f32, drive: &mut dyn FnMut(usize, &mut P)) -> (f32, f32) {
 
 /// The jog at 25 detents a second through a 33 ms UI pass, a turn's time
 /// its pass's, as the UI turns it. Its rate read from the time between
-/// turns over 250 ms and eased in (ADR 0205) halves #747's swing: the
+/// turns over 250 ms and eased in (ADR 0205) halves private #747's swing: the
 /// block-rate model's ×1.31 → ×1.16 at DRAG 32 ms, ×1.70 → ×1.41 at
 /// 10 ms, ×1.13 → ×1.08 at 120 ms; what is left is the UI pass's
 /// staircase through the aim and DRAG (×1.12 at 32 ms for an ideal jog).
 #[test]
 fn jog_moves_the_head_evenly() {
-    // Measured ×1.25, ×1.10, ×1.06 (#747: ×2.23, ×1.32, ×1.12).
+    // Measured ×1.25, ×1.10, ×1.06 (private #747: ×2.23, ×1.32, ×1.12).
     for (drag, most) in [(0.0, 1.3), (0.3, 1.13), (0.6, 1.08)] {
         let mut jog = Jog::new();
         let (mut next_ui, mut prev) = (0.0f32, 0i32);
@@ -371,7 +371,7 @@ fn jog_moves_the_head_evenly() {
 
 /// A CC on FINGER, a 1/128 step every 23 ms, and a matrix-rate ramp: the
 /// aim and DRAG hold the head's speed even (measured ×1.08, ×1.04,
-/// ×1.03; #747 ×1.19, ×1.07, ×1.04; a ramp ×1.01). DRAG 1's 500 ms is still rising at 1 s: it is
+/// ×1.03; private #747 ×1.19, ×1.07, ×1.04; a ramp ×1.01). DRAG 1's 500 ms is still rising at 1 s: it is
 /// held by the jump test.
 #[test]
 fn cc_and_matrix_move_the_head_evenly() {

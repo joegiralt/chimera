@@ -147,7 +147,7 @@ impl UiState {
     }
 
     /// The display's own motion put at rest (chimera-screen's stills,
-    /// #1035): the display LFOs back at their start and the map's scroll on
+    /// private #1035): the display LFOs back at their start and the map's scroll on
     /// its page's row, so the next frame depends on the Sound, the page
     /// and the focus alone, never on the frames drawn before it. The
     /// values' animators are already snapped by the page's entry.

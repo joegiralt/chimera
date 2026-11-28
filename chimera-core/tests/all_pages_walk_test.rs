@@ -118,7 +118,7 @@ impl Context {
             }
             Context::Fx => {
                 // MORE 2 holds HALL's DENSITY; under another TYPE, EDIT
-                // goes round past it (#637). The last page's encoders may
+                // goes round past it (private #637). The last page's encoders may
                 // have turned TYPE away.
                 let more2 = self.chain().active_def(node, sub).map(|d| d.id)
                     == Some(chimera_core::ui::block_registry::EFX_MORE2.id);
@@ -284,7 +284,7 @@ fn walk_at(
 }
 
 /// Every page reached by PLUS and EDIT alone, rendered on arrival before any
-/// encoder moves (#78): pages that differ only by their def must still
+/// encoder moves (private #78): pages that differ only by their def must still
 /// redraw. Returns the frames rendered.
 fn arrive_untouched(ctx: Context, frames_per_step: usize) -> usize {
     arrive_untouched_at(TextSize::Normal, ctx, frames_per_step)
@@ -421,7 +421,7 @@ fn every_settings_screen_large() {
     }
 }
 
-/// Each SETTINGS leaf redraws on arrival from another (#69): they share a
+/// Each SETTINGS leaf redraws on arrival from another (private #69): they share a
 /// layout and some read no values, so only their def tells them apart.
 #[test]
 fn settings_leaves_redraw_on_arrival() {

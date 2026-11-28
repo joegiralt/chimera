@@ -290,7 +290,7 @@ fn draw_branches<D>(
             .then_some(y)
     };
     // Trunk first, so a lit dot's fill draws over it instead of the other
-    // way round (#29).
+    // way round (private #29).
     if let Some(last_y) = (0..count as i32).rev().find_map(visible) {
         let cy = last_y + theme::BRANCH_LINE_HEIGHT / 2;
         draw::fill_rect(d, x, pill_bottom, 1, cy - 3 - pill_bottom, theme::FAINT);

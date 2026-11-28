@@ -310,7 +310,7 @@ pub fn sounds(dir: &Path, ports: Option<&Path>) -> Result<Vec<Source>, String> {
 
 /// Spec § 6 "Edits verified": a port, against its voice re-imported from
 /// its bank (`$CHIMERA_TX_BANKS`), must change something in every
-/// category its `edits` names. The TX81Z importer (#302) implements it;
+/// category its `edits` names. The TX81Z importer (private #302) implements it;
 /// until one is passed, no build claims the check.
 pub trait EditsCheck {
     /// Err at the port's `edits` line when it changes nothing in a

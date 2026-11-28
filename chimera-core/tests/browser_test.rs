@@ -304,7 +304,7 @@ fn the_longest_sound_name_is_not_truncated() {
 }
 
 /// A browser redraw clears the screen once, with the framebuffer fill, and
-/// draws only its contents through `draw_iter` (#82).
+/// draws only its contents through `draw_iter` (private #82).
 #[test]
 fn browser_redraw_does_not_fill_the_screen_again() {
     let mut ui = chimera_core::ui::UiState::new();
@@ -321,7 +321,7 @@ fn browser_redraw_does_not_fill_the_screen_again() {
     assert!(fb.px == full.px);
 }
 
-/// Browser input is a pure function of encoder A and the cursor (#75).
+/// Browser input is a pure function of encoder A and the cursor (private #75).
 #[test]
 fn browser_input_moves_the_cursor() {
     use browser::input;

@@ -409,7 +409,7 @@ impl Reverb {
     }
 
     /// Wet only: the engine's return × `mix`, into `out`; whether it is
-    /// known all +0 (#793). A synced time follows `tempo`; QUAD runs free
+    /// known all +0 (private #793). A synced time follows `tempo`; QUAD runs free
     /// of it. With `bank2` it is linked
     /// into bank 2 with the TYPEs' engines (`bank2.x`), and bank 1 calls
     /// it only through the door (`play`).
@@ -457,7 +457,7 @@ impl Reverb {
             EngineState::Quad(_) => None,
         };
         let mut u = [0.0f32; HALF];
-        // A +0 send on a +0 history decimates to +0s (#793).
+        // A +0 send on a +0 history decimates to +0s (private #793).
         if crate::dsp::may_skip() && crate::dsp::all_pos_zero(send) && self.dec.is_rest() {
             crate::dsp::skipped(crate::dsp::Skip::Decimator);
         } else {
@@ -573,7 +573,7 @@ impl Reverb {
         // MIX's ease × the tail gate's, one ramp.
         let (g0, g1) = self.tail.step(&mut lr, self.kind);
         let (from, to) = (from * g0, to * g1);
-        // #793: a +0 return on +0 histories interpolates to +0s, bit for
+        // private #793: a +0 return on +0 histories interpolates to +0s, bit for
         // bit (`quiet`). At MIX 0 (`unheard`) every output is a finite
         // sample × ±0, a zero, whose sign nothing downstream can see: the
         // return is only ever added onto pair 1's sums, which start at +0
@@ -770,7 +770,7 @@ impl TailGate {
         }
         let [l, r] = lr;
         // An all +0 return peaks at +0, and on +0 states the low-pass
-        // gives it back as it is (#793).
+        // gives it back as it is (private #793).
         let zero =
             crate::dsp::may_skip() && crate::dsp::all_pos_zero(l) && crate::dsp::all_pos_zero(r);
         let pk = if zero {
@@ -811,7 +811,7 @@ impl TailGate {
             self.y = [yl, yr];
         }
         // The gain ramps up as down: snapped, a tail under the knee
-        // stepped on each block edge its peak rose (#499). Only an onset
+        // stepped on each block edge its peak rose (private #499). Only an onset
         // snaps it, its edge sample at most last block's envelope, an
         // eighth of the block's own swing.
         let g1 = Self::gain(self.env, tail_knee(t));

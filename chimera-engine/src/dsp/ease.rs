@@ -5,7 +5,7 @@
 //! already used: a bus setting (level, pan, send, an effect's MIX) by a
 //! 20 ms one-pole once a block, as REV SEND; a voice setting, which a
 //! route may move every block, by a ramp across the block, as CUTOFF's
-//! `g` (#53). Either way the block ramps linearly from `from` to `to`.
+//! `g` (private #53). Either way the block ramps linearly from `from` to `to`.
 
 use chimera_hal::BLOCK_SIZE;
 use core::f32::consts::LOG2_E;

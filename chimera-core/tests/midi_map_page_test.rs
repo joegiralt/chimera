@@ -654,7 +654,7 @@ fn pickup_hint_absent_with_hints_off() {
 }
 
 /// A panel turn takes the hint down: the direction it showed is stale
-/// until the knob's next message (#820).
+/// until the knob's next message (private #820).
 #[test]
 fn a_panel_turn_clears_the_pickup_hint() {
     let (mut ui, a) = on_page(to_filter);
@@ -733,7 +733,7 @@ fn learn_done_drawn_once_sure() {
     }
 }
 
-/// A pickup on VA's STABILITY waits for a CC below the knob and hints UP (#838).
+/// A pickup on VA's STABILITY waits for a CC below the knob and hints UP (private #838).
 #[test]
 fn va_stability_pickup() {
     use chimera_core::ui::block_registry::{VA_CHAIN, VA_HOME};

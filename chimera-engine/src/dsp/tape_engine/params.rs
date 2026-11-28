@@ -266,13 +266,13 @@ pub enum NeedsRam {
 }
 
 /// `p` plays its window backward: REVERSE with END after START, or
-/// FORWARD or LOOP with END before it (#369).
+/// FORWARD or LOOP with END before it (private #369).
 pub fn backward(p: &TapeEngineParams) -> bool {
     (p.direction == Direction::Reverse) != (p.end < p.start)
 }
 
 /// `None`: WALK read forward, TRON or not. TRON's note is ONE's path, one
-/// head forward to END, so it streams as ONE does (#698).
+/// head forward to END, so it streams as ONE does (private #698).
 pub fn needs_ram(p: &TapeEngineParams) -> Option<NeedsRam> {
     match p.machine {
         TapeMachine::Walk if p.direction == Direction::Ping => Some(NeedsRam::Ping),
@@ -455,7 +455,7 @@ impl TapeEngineParams {
     }
 
     /// The SLICE a note plays: OFF while SLICE is on hold (ADR 0199, on
-    /// `tape-slice`, #748). No cell sets it, so a value an old file or a
+    /// `tape-slice`, private #748). No cell sets it, so a value an old file or a
     /// MODEL turn left would be a state the player can't see or change:
     /// every reader asks here, and none hears it. The code stays for the
     /// codec.
@@ -485,7 +485,7 @@ impl TapeEngineParams {
     pub const WOW: ParamId = ParamId(14);
     pub const MODE: ParamId = ParamId(15);
     pub const RETRIG: ParamId = ParamId(16);
-    // 17 and 18 are SLICE's (ADR 0199, on the `tape-slice` branch, #748).
+    // 17 and 18 are SLICE's (ADR 0199, on the `tape-slice` branch, private #748).
     pub const TRON: ParamId = ParamId(19);
     pub const DRIFT: ParamId = ParamId(20);
     /// SCRUB's KEY (ADR 0205).

@@ -1,11 +1,11 @@
 # 0159. Run VA MODE FM as OSC 2 driving OSC 1's read through zero
 
 - **Status:** Proposed
-- **Deciders:** owner (the VA MODEs plan, 2026-10-19, issue #601), firmware
+- **Deciders:** owner (the VA MODEs plan, 2026-10-19, private issue #601), firmware
 - **Amends:** [0118](0118-build-va-as-two-variable-wave-oscillators-an-operator-a-sub-and-stability.md) points 1 (FM joins the operators), 3 (FM's alias gate and its exceptions) and 10 (FM's bill); builds on [0158](0158-va-oscillators-read-a-modulated-phase-beside-a-clean-clock.md)
 
 ## Context
-VA's MODEs combined two finished waves (MIX, SYNC, RING, XOR, BITS). Issue #601 asks for a through-zero FM MODE in the manner of an analogue through-zero VCO pair (the Intellijel DPO, an instrument reference only): OSC 2 moves OSC 1's rate, the rate goes negative when the modulator is deep, and the note stays in tune at every depth. ADR 0158 gave `VarOsc` a read phase beside its clock, so the read can be modulated without the clock, the sub or the jitter following it. What was left was the index curve, how high a read can run, what is heard, the alias gate (Carson's rule does not hold for a saw carrier) and the bill.
+VA's MODEs combined two finished waves (MIX, SYNC, RING, XOR, BITS). Private issue #601 asks for a through-zero FM MODE in the manner of an analogue through-zero VCO pair (the Intellijel DPO, an instrument reference only): OSC 2 moves OSC 1's rate, the rate goes negative when the modulator is deep, and the note stays in tune at every depth. ADR 0158 gave `VarOsc` a read phase beside its clock, so the read can be modulated without the clock, the sub or the jitter following it. What was left was the index curve, how high a read can run, what is heard, the alias gate (Carson's rule does not hold for a saw carrier) and the bill.
 
 ## Decision
 1. **The MODE.** FM is disk code 5, ident `FM` (`VaMode::Fm`), appended; nothing renumbered. OSC 2 renders plain; its samples, scaled to its block peak bound (`b/pk.b`, in −1..1) and by the index, drive OSC 1's `MOD` render with `k = (1, 0)`: OSC 1's read rate is `inc·(1 + I·m)` (ADR 0158 point 2). This is linear FM of the rate, so the read's mean rate is OSC 1's note and the pitch stays centred at every index.
@@ -21,11 +21,11 @@ VA's MODEs combined two finished waves (MIX, SYNC, RING, XOR, BITS). Issue #601 
 8. **The bill** (amends 0118 point 10). By ADR 0118 point 9's count (`bills2.py` with a `mod_master` role, (private notes)): OSC 1's MOD instance 222.8 (SINE/TRI: its edges follow the read, crossed either way at the 0.45 cap plus their own motion, each at its dearest side with the crossing's divide, +12 a `vdiv`; the wrap and the sub's flip on the clock as MIX's master), OSC 2 plain 134.4, operator and sub 29.4, block 74.2 (5.1 of it the modulator's scaling loop), crossings 29.9, LP24 95: **585.7, bill 590** (`COST_FM`). With INIT's +98 a voice is 688: 7 voices on rev V (7 beside ORBIT, 7 with the master tape), **6 on rev Y**, so ADR 0040's six voices holds in FM. The other MODEs' bills are unchanged.
 
 ## Alternatives considered
-- **Phase modulation (DX-style) instead.** PM is a separate MODE (PHASE, #602); FM of the rate is what a through-zero VCO pair does, and only it runs the read backward.
+- **Phase modulation (DX-style) instead.** PM is a separate MODE (PHASE, private #602); FM of the rate is what a through-zero VCO pair does, and only it runs the read backward.
 - **Exponential FM.** It bends the pitch with depth (the mean rate rises); linear FM keeps the note centred.
 - **No cap, or clamping the rate per sample.** Uncapped, top notes' reads pass ½ a cycle a sample and the edges' crossings stop tracking; clamping per sample bends the waveform and the pitch. Capping the index a block keeps the shape and lets the top notes lose only depth.
 - **OSC 2 heard beside OSC 1.** The modulator's pitch would sit in every patch, and BLEND would have two jobs.
-- **Gating saw carriers at −45 dB.** Not reachable with 2-point kernels at 6× the note's rate; a 4-point kernel (#451) or a gentler index curve is post-alpha work (#650).
+- **Gating saw carriers at −45 dB.** Not reachable with 2-point kernels at 6× the note's rate; a 4-point kernel (private #451) or a gentler index curve is post-alpha work (private #650).
 - **The equal-tempered fifth in the alias gate.** It measures the lattice mask, not the alias.
 
 ## Consequences

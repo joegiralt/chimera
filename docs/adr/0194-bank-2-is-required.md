@@ -6,7 +6,7 @@
 ## Context
 Bank 2 began as an optional feature (0137): `chimera-stm32`'s `bank2`, in `default`, so `--no-default-features` built a firmware that played TAPE, the reverb, VA's MOD path, the LFO raster, FUZZ, FB and SEM from bank 1. Each move into bank 2 since (0142, 0157, 0163, 0175, 0177, 0190, 0192) kept that path working and checked it in `just check` and `stack-check`.
 
-After main was merged into tape-streaming (#723, at 7e2cd6a3) that build no longer fit FLASH: 11,664 B over. Three bench builds overflowed bank 1 even with `bank2`: `bench-algo,bank2` by 4,316 B, `bench-stress,bank2` by 4,336 B and `bench-routing,bank2` by 1,024 B. `bench-algo` also overflowed RAM_D2 by 924 B.
+After main was merged into tape-streaming (private #723, at 7e2cd6a3) that build no longer fit FLASH: 11,664 B over. Three bench builds overflowed bank 1 even with `bank2`: `bench-algo,bank2` by 4,316 B, `bench-stress,bank2` by 4,336 B and `bench-routing,bank2` by 1,024 B. `bench-algo` also overflowed RAM_D2 by 924 B.
 
 Every real install includes bank 2: a release is the `.bin` and its sealed `.bk2` (0137), and every bench run already needed its `.bk2` installed (0174). A build without bank 2 only exercises a configuration no one runs.
 
@@ -30,5 +30,5 @@ Every real install includes bank 2: a release is the `.bin` and its sealed `.bk2
 - The no-bank-2 firmware paths that 0141 point 4, 0142, 0157, 0163, 0174 and 0177 describe are now host-only (the desktop, the host tests).
 
 ## Sources
-- PR #723 (merge main into tape-streaming), its `just check` at 7e2cd6a3.
+- private PR #723 (merge main into tape-streaming), its `just check` at 7e2cd6a3.
 - ADR 0137 (bank 2), 0142 (Gate 3: bank 2 never slower), 0174 (benches with bank 2), 0175 (the board and UI door slots).

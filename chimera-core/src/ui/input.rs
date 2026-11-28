@@ -84,7 +84,7 @@ impl UiState {
     fn input(&mut self, controls: &impl Controls) {
         let pushes = self.step_pushes(controls);
         // Any encoder turn or button press retires the last prime-status
-        // message (issue #21; no timer). The MIX+Plus branch below re-sets
+        // message (private issue #21; no timer). The MIX+Plus branch below re-sets
         // it when this same frame is itself a prime attempt.
         if any_input(controls) {
             self.prime_status = None;
@@ -477,7 +477,7 @@ impl UiState {
                     self.load_source(at);
                 } else if plus {
                     // Unbound slots prime nothing; non-modulatable params are
-                    // refused. Report the outcome in the focus band (#21):
+                    // refused. Report the outcome in the focus band (private #21):
                     // an already-primed address is a silent `Ok` from
                     // `add`, so it must be checked for before calling it.
                     // A dimmed slot that primes itself is refused; one that
@@ -505,7 +505,7 @@ impl UiState {
                         // Amounts follow their destination's ParamAddr, not the
                         // column: reload from the still-committed ModState so a
                         // stale column (e.g. left over from a Part switch) can't
-                        // leak into the new route (issue #11).
+                        // leak into the new route (private issue #11).
                         self.matrix_state.load_amounts(&sound.mod_state);
                         self.sync_mod_state(at);
                     }
@@ -525,7 +525,7 @@ impl UiState {
                     // Re-key amounts to the (possibly shifted) destination
                     // columns by ParamAddr rather than position, so surviving
                     // routes keep their own amount, not their old column's
-                    // (issue #11).
+                    // (private issue #11).
                     self.matrix_state.load_amounts(&sound.mod_state);
                     self.sync_mod_state(at);
                 }
@@ -638,7 +638,7 @@ pub(super) fn any_down(controls: &impl Controls) -> bool {
 }
 
 /// Whether `controls` reports an encoder turn or a button press this frame —
-/// any of which retires the last prime-status message (issue #21).
+/// any of which retires the last prime-status message (private issue #21).
 pub(super) fn any_input(controls: &impl Controls) -> bool {
     ALL_ENCODERS.iter().any(|&e| controls.encoder_delta(e) != 0)
         || ALL_BUTTONS

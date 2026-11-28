@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// #374, ADR 0110: with RES 1 the filter self-oscillates, yet after
+/// private #374, ADR 0110: with RES 1 the filter self-oscillates, yet after
 /// note-off the voice follows its engine's tail down and frees, with no step
 /// at its end.
 #[test]

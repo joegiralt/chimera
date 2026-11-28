@@ -1,7 +1,7 @@
 # Phase A: effect sends saved with the Sound
 
 Owner decision 2026-10-11, for alpha. Phase B (configurable FX slots,
-#461) is out of scope; this spec's storage is built so it needs no second
+private #461) is out of scope; this spec's storage is built so it needs no second
 format break.
 
 ## Problem
@@ -239,13 +239,13 @@ Consequences:
 | Area | Effect |
 |---|---|
 | ORBIT scenes / rings | none: the runner reads only `mix.channel`; no scene or step holds a param lock. Several rings on one Part share its Sound's sends, as before. |
-| MIDI map (#247, not built) | sends become Sound params (`Out` SEND1–3), mappable per Part like any other; a mapped CC dirties the Sound. A comment on #247 records it (CC 91/93, the GM reverb/chorus sends, as a candidate default). |
-| Sound library (#459, ADR 0119) | nothing to do: library files are `encode_sound`, so sends ride along. |
+| MIDI map (private #247, not built) | sends become Sound params (`Out` SEND1–3), mappable per Part like any other; a mapped CC dirties the Sound. A comment on private #247 records it (CC 91/93, the GM reverb/chorus sends, as a candidate default). |
+| Sound library (private #459, ADR 0119) | nothing to do: library files are `encode_sound`, so sends ride along. |
 | VA (va-engine) | its chain also uses `FOLDER`: AMP's new layout and SYM sub-page apply to VA too. |
 | SPACE (ADR 0120) | not reinstated as such: AMP's cells are labelled by the effect they feed and edit the same value as the mixer's SENDS; no engine home page gets one. ADR 0120 superseded in part ("lives on SENDS only"). |
 | Edit marks | a send edit marks the Sound edited (it is the Sound's now), not the mix. |
 | Delay's REV SEND (`DelayParams::REV_SEND`) | unchanged, project level |
-| Phase B (#461) | sends are slot-indexed: a library Sound moved to a project whose slot n holds another effect sends its amount there. No format break; a meaning change, accepted in ADR 0123. |
+| Phase B (private #461) | sends are slot-indexed: a library Sound moved to a project whose slot n holds another effect sends its amount there. No format break; a meaning change, accepted in ADR 0123. |
 | KIT (later) | per-key Sounds with their own sends would need per-voice send sums (CPU); out of scope, noted in ADR 0123. |
 
 ### 7. Cost
@@ -268,7 +268,7 @@ Consequences:
 - [ ] NEW: chorus MODE I, every MIX 1.0; a send turned up on a NEW project is heard with no other knob.
 - [ ] A pre-change project loads with each Part's sends in its Sound, `lossy`, `ProjectStatus::Modified`; a pre-change Sound loads with sends 0.
 - [ ] Saving a Sound to the pool or the library and loading it into another Part brings its sends.
-- [ ] ADR 0123 in `docs/adr/` and `README.md`; comment on #247.
+- [ ] ADR 0123 in `docs/adr/` and `README.md`; comment on private #247.
 - [ ] `just check`, `just test`, `just clippy` green; flash delta in one line.
 
 ## Testing
@@ -300,7 +300,7 @@ audible". Supersedes in part 0120 (the reverb send on SENDS only) and the
 `PartParams` sends of the instrument-core spec; amends 0043 (a Part's
 "mix" no longer holds sends) and 0044 (SENDS on the Part rung now edits
 the Sound; 0057 is superseded by 0044). Records: OUT SEND1–3 slot-indexed
-for #461 and the meaning change that brings; retired PART 5–7 and the
+for private #461 and the meaning change that brings; retired PART 5–7 and the
 Part-close migration; the FX defaults; AMP's layout with SYM on a
 sub-page; SYM's bias-only law; sends easing on a Sound load as a
 deliberate exception to ADR 0107's landing; KIT's per-voice cost later.
@@ -327,7 +327,7 @@ Review: (private notes) (approve after revision).
 | m4 sweep wet set, `mixer_fx_*` goldens, fixture before removal | Accepted (Testing) |
 | m5 RAM: scratch, staged, voice clone | Accepted (§ 7) |
 | m6 va-engine cost and fourth chain | Accepted: "+16 B over the base"; every chain using `FOLDER` (§ 6, § 7) |
-| m7 ADR 0057 → 0044; no #247 spec | Accepted: cite 0044; comment on #247 |
+| m7 ADR 0057 → 0044; no private #247 spec | Accepted: cite 0044; comment on private #247 |
 | m8 Phase B meaning change; KIT | Accepted: recorded for ADR 0123 (§ 6) |
 | m9 ADR 0107 exception | Accepted: § 2 and ADR 0123 |
 

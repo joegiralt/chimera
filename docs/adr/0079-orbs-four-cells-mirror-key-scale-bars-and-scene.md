@@ -35,7 +35,7 @@ The mirror is replaced. ORB is the song's frame; CHRD is the progression.
   with SCALE named, EDIT on ORB does nothing for now. EDIT on CUSTOM
   returns to ORB, even with SCALE named under it. SCALE turned to CUSTOM
   still opens it. CHRD's EDIT does nothing.
-- **Why this EDIT:** #316 makes EDIT "down into sub-pages, wrapping from
+- **Why this EDIT:** private #316 makes EDIT "down into sub-pages, wrapping from
   the bottom to the top". CUSTOM as ORB's one sub-page is exactly that:
   EDIT goes down into it and wraps back up, and SEQ-as-up lands on ORB
   too. No hidden state gates it: a gate on the last-turned cell made the

@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- SOFT SYNC (#604) ----
+// ---- SOFT SYNC (private #604) ----
 
 const A3: u8 = 57;
 

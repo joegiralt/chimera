@@ -360,7 +360,7 @@ impl<R: Target> Pending<R> {
 
 impl<R: Target> Pending<R> {
     /// REPLACE / LOAD ANYWAY, answered: the target as it is now is what's
-    /// confirmed. Only a prompt's confirming pill holds a `Said` (#258).
+    /// confirmed. Only a prompt's confirming pill holds a `Said` (private #258).
     #[optimize(size)]
     pub fn confirm(self, p: &Project, _: Said<R>) -> Confirmed<R> {
         Confirmed::now(self.0, p)

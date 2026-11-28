@@ -104,7 +104,7 @@ where
     draw::fill_rect(d, cx - cap_w / 2 + 2, cy - 1, cap_w - 4, 2, theme::BG);
 }
 
-/// STABILITY's spirit level (#593): a FAINT vial, the wander's reach a
+/// STABILITY's spirit level (private #593): a FAINT vial, the wander's reach a
 /// FAINT ghost of the bubble's path, two MID marks at the middle and the
 /// bubble in the accent `offset` px right of them.
 pub(super) fn spirit_level<D>(d: &mut D, offset: i32, reach: i32)

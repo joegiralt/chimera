@@ -28,8 +28,8 @@ fn code_word_vectors() {
 #[test]
 fn code_word_decodes_to_the_restart() {
     let want: [u16; 12] = [
-        0x4805, // ldr r0, [pc, #20]
-        0x4906, // ldr r1, [pc, #24]
+        0x4805, // ldr r0, [pc, private #20]
+        0x4906, // ldr r1, [pc, private #24]
         0x6008, // str r0, [r1]
         0xF3BF, 0x8F4F, // dsb sy
         0xF3BF, 0x8F6F, // isb sy

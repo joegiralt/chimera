@@ -354,7 +354,7 @@ pub struct ModalEngine {
     /// The note's frequency per sample, before the pitch offset.
     frequency: f32,
     /// The voice's pitch ratio (`set_pitch`, ADR 0042); a glide steal's
-    /// ratio of the pitch it sounds over the note's, gliding to 1 (#254);
+    /// ratio of the pitch it sounds over the note's, gliding to 1 (private #254);
     /// and the ratio of both the strings are tuned to.
     pitch: f32,
     slide: Glide,
@@ -521,7 +521,7 @@ impl ModalEngine {
         })
     }
 
-    /// More with a route into PITCH or FINE, or at STEAL GLIDE (#254):
+    /// More with a route into PITCH or FINE, or at STEAL GLIDE (private #254):
     /// the strings re-split every block. A host estimate, as the `COST_*`:
     /// SYMP's eight `set_period`s a block and the halo's octave fold, 18
     /// instructions a sample (STRING's re-split with its dispersion, about
@@ -729,7 +729,7 @@ mod kern {
 /// median, ±1 dB; STRING's by its peak, its eight-note chord at velocity
 /// 127 under 3 dB of the limiter's gain reduction. After the bank's clip,
 /// SYMP's and the voice's filter, so none of them saturates more. STRING
-/// 5.95 to 5.7 for the filter's ACCURATE tan (#57): a brighter 20 kHz took
+/// 5.95 to 5.7 for the filter's ACCURATE tan (private #57): a brighter 20 kHz took
 /// its chord from 2.8 to 3.2 dB, back to 2.8 here.
 pub const fn out_gain(mode: ResonatorMode) -> f32 {
     match mode {

@@ -475,7 +475,7 @@ impl ModState {
     /// Sum of `source_value * amount / 127` over all sources for dest `d`.
     /// Same order and arithmetic as the old `compute_offset`. Returns 0.0
     /// when `d` is out of range instead of panicking (see `dest`).
-    // Inlined: bank 2's `ui::notes` calls it too (#149), so no
+    // Inlined: bank 2's `ui::notes` calls it too (private #149), so no
     // out-of-line copy stays in bank 1 for it (ADR 0289).
     #[inline(always)]
     pub fn sum_for(&self, d: usize, source_values: &[f32; MAX_MOD_SOURCES]) -> f32 {
@@ -542,7 +542,7 @@ impl ModState {
         *self = Self::new();
         self.num_sources = sources.min(MAX_MOD_SOURCES);
         // The live sources' bits only: a dead one would be routed and
-        // billed (#194).
+        // billed (private #194).
         let live = ((1u32 << self.num_sources) - 1) as SourceBits;
         self.fixed = fixed.0;
         self.fixed_present = fixed.1.map(|b| b & live);
@@ -756,7 +756,7 @@ mod tests {
         assert!(!a.bits_eq(&b));
     }
 
-    /// A matrix's present bits past `num_sources` never land (#194): what
+    /// A matrix's present bits past `num_sources` never land (private #194): what
     /// `routes_into` answers and `vca_cost` bills is the live sources'.
     #[test]
     fn a_synced_state_holds_no_dead_present_bit() {

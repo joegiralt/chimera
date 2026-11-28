@@ -136,7 +136,7 @@ fn closed(bank2: Option<Bank2Status>) -> bool {
 /// NOISE's KIND (ADR 0197, every KIND), the delay's TYPE and the chorus's
 /// MODE (ADR 0213, every value: both play from bank 2) and every ORBIT
 /// param (ADR 0208), RANDOMIZE's cells (ADR 0232) and the compressor's
-/// KEY but FULL (ADR 0303, #1057) read `NEEDS UPDATE` while their code
+/// KEY but FULL (ADR 0303, private #1057) read `NEEDS UPDATE` while their code
 /// can't play.
 pub fn closed_text(
     addr: crate::addr::ParamAddr,
@@ -183,7 +183,7 @@ pub fn closed_text(
             })
     };
     // Any KEY but FULL, which bank 1 plays (ADR 0303): FULL is code 0,
-    // so every other reads above 0 (#1057).
+    // so every other reads above 0 (private #1057).
     const _: () = assert!(crate::comp_key::CompKey::Full.code() == 0);
     let key =
         || addr == ParamAddr::new(BlockRef::Comp, crate::dsp::comp::CompParams::KEY) && v > 0.0;
@@ -673,7 +673,7 @@ static UI_DOOR: UiDoor = UiDoor::OWN;
 /// `f` on the UI's table: bank 2's through the door on the unit with
 /// `bank2`, `None` closed; this build's own elsewhere, `tape` or not: the
 /// table carries VOICE's, CHOKE's, the feel's and the band's words too
-/// (#829).
+/// (private #829).
 #[inline(always)]
 pub fn ui_door<R>(f: impl FnOnce(&UiDoor) -> R) -> Option<R> {
     #[cfg(all(feature = "bank2", target_os = "none"))]

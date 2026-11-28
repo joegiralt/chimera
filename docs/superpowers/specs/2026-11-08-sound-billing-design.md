@@ -1,4 +1,4 @@
-# Per-Sound billing (#448): design
+# Per-Sound billing (private #448): design
 
 Status: built on `sound-billing` (ADR 0249). The rule, the guard and the re-bills are in the ADR. This page has the model's terms and the census.
 

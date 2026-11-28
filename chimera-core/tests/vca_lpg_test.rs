@@ -18,7 +18,7 @@ use common::rig::Rig;
 const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 /// One Sound's run: C3 at 100 for 40 blocks, re-struck at 40 for 40 (the
-/// VEL ramp, #483), key up, 60 blocks of tail; once uneased, once glided.
+/// VEL ramp, private #483), key up, 60 blocks of tail; once uneased, once glided.
 fn play(p: &ParamSnapshot, m: &ModState, h: &mut u64) {
     for glided in [false, true] {
         let mut r = Rig::new(SR);
@@ -67,7 +67,7 @@ fn matrices(engine: EngineType) -> [ModState; 3] {
 /// CLEAN, the 2040, DIRTY, LADDER and SEM; then every VA MODE. The
 /// constant is the plain VCA's (ADR 0195), read again on the integrated
 /// tree with the gate's door closed: TAPE's INIT is WALK's there. Re-taken
-/// for VA AM's corrected product (#660, ADR 0321).
+/// for VA AM's corrected product (private #660, ADR 0321).
 #[test]
 fn the_gate_at_zero_is_todays_vca_bit_for_bit() {
     let mut h = 0xcbf2_9ce4_8422_2325u64;
@@ -525,7 +525,7 @@ fn strike_at_one_keeps_the_envelope() {
     assert!((full - none).abs() < 0.1, "STRIKE 1 {full} vs 0 {none} dB");
 }
 
-/// #798: ALGO's carrier envelopes hold the gate like VA's key: a held note
+/// private #798: ALGO's carrier envelopes hold the gate like VA's key: a held note
 /// under LPG 1, DECAY 0, STRIKE 1 sounds on instead of pinging shut.
 #[test]
 fn algo_held_note_holds_the_gate_at_strike_one() {
@@ -536,7 +536,7 @@ fn algo_held_note_holds_the_gate_at_strike_one() {
     assert!(tail > -60.0, "{tail}");
 }
 
-/// #798, released: the ALGO note held under STRIKE 1 ends by its carriers'
+/// private #798, released: the ALGO note held under STRIKE 1 ends by its carriers'
 /// envelopes after note-off, and the voice frees.
 #[test]
 fn algo_released_note_frees_through_its_carriers() {
@@ -548,7 +548,7 @@ fn algo_released_note_frees_through_its_carriers() {
     assert!(t.freed(off).is_some());
 }
 
-/// #806: with no route the ALGO gate follows its carrier envelopes. On a
+/// private #806: with no route the ALGO gate follows its carrier envelopes. On a
 /// slow attack STRIKE plucks ahead of the envelope (louder at the start
 /// the higher it goes), and DECAY lengthens the pluck.
 #[test]
@@ -633,7 +633,7 @@ fn the_gate_never_gates_twice() {
 
 /// A voice under the gate ends when it shuts. A struck MODAL note (STRIKE
 /// 1, no route into VCA) frees once its ping has shut, the key still held;
-/// an ALGO one holds on its carriers' envelopes (#798);
+/// an ALGO one holds on its carriers' envelopes (private #798);
 /// VA INIT's note rings past ENV 1's release on DECAY's tail, then frees;
 /// a VA note with no route falls from its key up and frees.
 #[test]

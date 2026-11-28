@@ -1,10 +1,10 @@
 # 0300. ALGO PAGES › FIRST picks which of ALGO's views OSC opens on
 
 - **Status:** Accepted (2026-11-20)
-- **Deciders:** owner (#985, on 0.4.0 since 2026-11-15), firmware
+- **Deciders:** owner (private #985, on 0.4.0 since 2026-11-15), firmware
 
 ## Context
-#985 (rephazed, Elektronauts PreenFM3 thread post 251): ALGO's OSC node opens on the pages that hold one parameter across the six operators, with each operator's own page after them (ADR 0130). The owner works that way. rephazed goes to the operator pages every time (FM8 and opsix habits) and has twelve pages to pass first. The ticket's decision: a SETTINGS preference picks which view comes first; every page stays; a setting, not a Sound field; parameter-first, today's order, is the default.
+private #985 (rephazed, Elektronauts PreenFM3 thread post 251): ALGO's OSC node opens on the pages that hold one parameter across the six operators, with each operator's own page after them (ADR 0130). The owner works that way. rephazed goes to the operator pages every time (FM8 and opsix habits) and has twelve pages to pass first. The ticket's decision: a SETTINGS preference picks which view comes first; every page stays; a setting, not a Sound field; parameter-first, today's order, is the default.
 
 What the code had (origin/0.4 a1dd3a9c): a Part's chain is a `PartChain` picked per Sound (`Algo`, or `AlgoFormant` while an operator is a formant), each a static `ChainDef2`; a page is kept by its id when a Part's chain changes (`refocus`, `Location::rechained`, `Recall::pages_of`).
 
@@ -48,12 +48,12 @@ The batch (ADRs 0298, 0299 and this one) was measured as one branch, merged with
 ORBIT after the batch: bank 1 902,840 B; bank 2 557,056 B used, S0-S3 7,296 B free, S4-S5 221,024 B free. Against 0.4's own measured ORBIT bank 1 (900,604 B, ADR 0301) the batch adds 2,236 B.
 
 Where bank 1's growth is, by symbol on ORBIT (`rust-nm`, taken before the review's round; the rest is alignment):
-- **#985, about 0.8 KB:** `SYS_ALGO_PAGES` (96 B), THEME's eleventh spec (72 B) and its arms (about 140 B), the leaf and its row (76 B), `order_pages`, `chain_of`, `ordered` and the door call for the chains, and `chimera_board::synth` re-laid round the theme's extra byte (112 B, as ADR 0295 met). The two chains' tables (404 B) are bank 2's since the review: that round, with the loops' link mask and FDBK's hint in it, took the batch from +2,444 B to +2,236 B on ORBIT.
-- **#990, about 0.3 KB:** `AlgoOpParams::write` and `get`, `fmt_val`'s arm, `quantize` by step, `snap_target`, PARAM OUT's index, `AlgoLive::from_params`.
-- **#956, #986, #987, #988, #989, about 0.6 KB:** the three door calls (the band's label and ratio, the chart's loops and the links handed to them), `kinds::reads` out of line now bank 2 asks it, the pages' names and row words.
+- **private #985, about 0.8 KB:** `SYS_ALGO_PAGES` (96 B), THEME's eleventh spec (72 B) and its arms (about 140 B), the leaf and its row (76 B), `order_pages`, `chain_of`, `ordered` and the door call for the chains, and `chimera_board::synth` re-laid round the theme's extra byte (112 B, as ADR 0295 met). The two chains' tables (404 B) are bank 2's since the review: that round, with the loops' link mask and FDBK's hint in it, took the batch from +2,444 B to +2,236 B on ORBIT.
+- **private #990, about 0.3 KB:** `AlgoOpParams::write` and `get`, `fmt_val`'s arm, `quantize` by step, `snap_target`, PARAM OUT's index, `AlgoLive::from_params`.
+- **private #956, private #986, private #987, private #988, private #989, about 0.6 KB:** the three door calls (the band's label and ratio, the chart's loops and the links handed to them), `kinds::reads` out of line now bank 2 asks it, the pages' names and row words.
 
 Everything else the tickets draw or say is bank 2's (`ui::notes`, `ui::feel`, S4).
 
 ## Sources
-- #985 (private issue #985); Elektronauts PreenFM3 thread, post 251.
+- private #985 (private issue #985); Elektronauts PreenFM3 thread, post 251.
 - ADR 0044 (recall), 0066 (homes), 0130 (operator pages), 0145 (the row), 0268 (PAD FOLLOW, the last THEME setting).

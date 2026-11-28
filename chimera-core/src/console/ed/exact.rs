@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A stored value as text that reads back as itself (#1035): the fewest
+//! A stored value as text that reads back as itself (private #1035): the fewest
 //! decimals that a correctly rounded parse (Rust's, JavaScript's) turns
 //! back into the same `f32`. `describe::num`'s seven places don't: the
 //! editor's mirror, fed what `ed get` printed, sat an ulp off the unit.
@@ -13,7 +13,7 @@
 //! binade's lower edge, where the neighbour below is half as far. Core's
 //! float `Display` is 20 KB of bank 1; this is `ed`'s, in its S4 group.
 //!
-//! And back (#1038): `read` is the correctly rounded parse `ed set`
+//! And back (private #1038): `read` is the correctly rounded parse `ed set`
 //! takes, so the unit reads its own text bit for bit.
 
 use core::fmt::{self, Write};
@@ -116,7 +116,7 @@ impl Wide {
 /// A whole part's most digits: `f32::MAX`'s.
 pub const WHOLE_MAX: usize = 39;
 
-/// m · 2^e past `u32`, whole: every digit of it (#1039).
+/// m · 2^e past `u32`, whole: every digit of it (private #1039).
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.exact.huge"))]
 fn huge(w: &mut dyn Write, neg: bool, m: u32, e: u32) -> fmt::Result {
     let mut n = Wide::pow2(e);
@@ -138,7 +138,7 @@ fn huge(w: &mut dyn Write, neg: bool, m: u32, e: u32) -> fmt::Result {
 
 /// `v` in the fewest decimals that read back as `v`, a whole part past
 /// `u32` in every digit. A value that is no number is `nan`, `inf` or
-/// `-inf`, never a number in its place (#1039): a corrupt stored value
+/// `-inf`, never a number in its place (private #1039): a corrupt stored value
 /// shows, and `ed set` takes none of the three back.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.exact.stored"))]
 pub(super) fn stored(w: &mut dyn Write, v: f32) -> fmt::Result {
@@ -255,7 +255,7 @@ impl Fraction {
     }
 }
 
-/// `stored` in reverse (#1038): the `f32` nearest a plain decimal, ties
+/// `stored` in reverse (private #1038): the `f32` nearest a plain decimal, ties
 /// to even, exactly; so what `ed get` printed, `ed set` stores bit for
 /// bit. `chimera_theory::tuning::decimal`'s grammar (`-12.5`, `440.`,
 /// `.5`, up to nine whole digits), whose float sum lands an ulp off.
@@ -358,7 +358,7 @@ mod tests {
         }
     }
 
-    /// #1039: a value that is no number says so, and one past `u32`
+    /// private #1039: a value that is no number says so, and one past `u32`
     /// prints whole: nothing is held at a top that hides it.
     #[test]
     fn nothing_prints_as_another_number() {
@@ -378,7 +378,7 @@ mod tests {
         }
     }
 
-    /// The two #1035 found: seven places read back an ulp off.
+    /// The two private #1035 found: seven places read back an ulp off.
     #[test]
     fn the_values_seven_places_lost_read_back() {
         for v in [0.5424871f32, 0.7167591, 1.0 / 3.0, 0.1 + 0.2, f32::EPSILON] {
@@ -425,7 +425,7 @@ mod tests {
         read(t.as_bytes()).map(f32::to_bits)
     }
 
-    /// #1038: what `stored` printed, `read` takes back bit for bit, over
+    /// private #1038: what `stored` printed, `read` takes back bit for bit, over
     /// the sweep `stored` is held to.
     #[test]
     fn what_it_printed_it_reads() {

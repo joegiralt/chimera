@@ -5,7 +5,7 @@
 - **Supersedes:** [0058](0058-a-loudness-reference-modal-matches-algo-init.md)
   (the reference at ALGO INIT's −15 LUFS)
 - **Relates to:** ADR 0049 (Algo INIT), ADR 0050 (the trim and the
-  limiter), #231 (the bank's tanh)
+  limiter), private #231 (the bank's tanh)
 
 ## Context
 At the owner's UAT BANK was harsh high up. Measured on P1, BANK INIT at
@@ -83,7 +83,7 @@ fundamental's band, and C2 to C6 span 4.0 dB.
 - BANK plays low notes louder and high ones softer than before.
 
 ## Sources
-- Owner UAT, 2026-09-30 (PR #252); the probes in the UAT investigation.
+- Owner UAT, 2026-09-30 (private PR #252); the probes in the UAT investigation.
 - `a_high_bank_note_is_not_harsh`, `bank_loudness_is_even_across_the_keyboard`,
   `filter::tests::saturate_is_smooth_and_bounded`,
   `modal_models_match_the_loudness_reference`, `algo_init_releases_in_about_a_second`.

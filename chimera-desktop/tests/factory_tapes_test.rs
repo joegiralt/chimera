@@ -288,7 +288,7 @@ fn sound_files_load_as_built() {
 }
 
 /// SCRUB at its machine defaults on note 60, MOTION 0.6 → −0.6 over 3 s
-/// with a fresh take at 1.5 s, where MOTION is about 0 (#383): the take
+/// with a fresh take at 1.5 s, where MOTION is about 0 (private #383): the take
 /// starts forward and turns, and adds no click the source played straight
 /// hasn't got (the QA's rule).
 #[test]
@@ -336,7 +336,7 @@ fn scrub_take_that_turns_is_click_free() {
     }
 }
 
-/// WALK FORWARD with TRON on, as `factory-tapes qa` plays it (#1126): a
+/// WALK FORWARD with TRON on, as `factory-tapes qa` plays it (private #1126): a
 /// short source goes round until the 8 s tape runs out, and the run-out
 /// adds no click the source played straight hasn't got.
 #[test]
@@ -419,8 +419,8 @@ fn factory_sounds_save_as_loaded() {
         // ONE's Sounds save FORWARD (3) and LENGTH 1, TRON BOWED WALK with
         // TRON on; each renders as before (`tape_legacy_test`). ADR 0204: the
         // STRETCH Sounds turn to GRAIN, with ONE's ENV 1, re-trimmed.
-        // Re-pinned on the integration's merged tree. #761's review (M3):
-        // KIT is out of the set until SLICE returns (#779). TINZ, a
+        // Re-pinned on the integration's merged tree. private #761's review (M3):
+        // KIT is out of the set until SLICE returns (private #779). TINZ, a
         // SCRUB on WAVE MORPH saved on the unit, makes 32 Sounds.
         // Re-pinned for the 0x001F map record (34 B a default map): only the map
         // record differs; the old layout still hashes to 0xEF0F_4F49.
@@ -439,7 +439,7 @@ fn factory_sounds_save_as_loaded() {
     }
 }
 
-/// #352: WAVE MORPH is MORPH PAD as origin/0.4 (6fb04d0e) rendered it, kept
+/// private #352: WAVE MORPH is MORPH PAD as origin/0.4 (6fb04d0e) rendered it, kept
 /// as a file (`frozen`): the engine's sine may change, its source may not.
 #[test]
 fn wave_morph_is_frozen() {

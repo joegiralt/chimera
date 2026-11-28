@@ -65,7 +65,7 @@ fn jump_error(mode: FilterMode, blocks: &[(f32, f32)]) -> f64 {
         // open band it is the damped `k`'s.
         t.extend(ramp_track(trim_ref(mode, k0), trim_ref(mode, k1)));
     }
-    // LP4's open top (#695): each sample's `g` lifted, `k` damped toward
+    // LP4's open top (private #695): each sample's `g` lifted, `k` damped toward
     // RES 0's, its dry weighed in.
     let open = mode == FilterMode::Lp24;
     let w: Vec<f64> = if open {

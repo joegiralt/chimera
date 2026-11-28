@@ -380,7 +380,7 @@ fn coming_back_is_no_edge() {
     assert_eq!(e.poll(S::Default), Some(Left::Reset));
 }
 
-/// The UI lost an echo (#842): what waits is stale, held and ring both
+/// The UI lost an echo (private #842): what waits is stale, held and ring both
 /// dropped, the packer reset; the UI re-echoes once the ring is empty.
 #[test]
 fn a_lost_echo_flushes_what_waits() {
@@ -463,7 +463,7 @@ fn on_channel_moves_channel_messages_only() {
 
 /// A Part cable's note-off and pedal-up go on the channel their note-on
 /// and pedal-down went on, though the Part's channel moved since: the
-/// Part's voice releases (#840 review).
+/// Part's voice releases (private #840 review).
 #[test]
 fn a_held_key_and_pedal_release_on_the_channel_they_went_on() {
     use chimera_midi::usb::PartCables;

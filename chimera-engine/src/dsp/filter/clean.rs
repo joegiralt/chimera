@@ -81,7 +81,7 @@ pub struct Clean {
     last: Option<Ends>,
     /// LEVEL's gain and clipper, before the loop.
     level: LevelStage,
-    /// FB's signal, the output a sample late through its one-pole (#393).
+    /// FB's signal, the output a sample late through its one-pole (private #393).
     fbp: f32,
 }
 
@@ -93,7 +93,7 @@ struct Ends {
     pre: f32,
 }
 
-/// LP4's open top (#695): over CUTOFF's top third of an octave, from
+/// LP4's open top (private #695): over CUTOFF's top third of an octave, from
 /// `FROM_HZ` to `TOP_HZ`, `g` lifts to `2^RISE` times itself, so the
 /// cascade opens toward Nyquist, where it passes everything; over the
 /// band's last quarter, where it lags under 20° at 15 kHz, the dry comes
@@ -162,7 +162,7 @@ impl OpenTop {
 
     /// `k` under `K_OPEN` damped toward it as `u` rises through the band,
     /// so a resonant peak the lift carries toward Nyquist fades instead
-    /// of ringing there (#1135's review, minor 4). The trim, linear in `k`
+    /// of ringing there (private #1135's review, minor 4). The trim, linear in `k`
     /// to `K_OPEN`, rises with it to 1 at the top, the dry's level; a `k`
     /// past it, already untrimmed, is kept.
     #[inline(always)]
@@ -285,7 +285,7 @@ impl Clean {
         match p.mode() {
             FilterMode::Lp6 => self.run::<0>(buf, r, t, mods.glide, mods.fb, fs),
             FilterMode::Lp12 => self.run::<1>(buf, r, t, mods.glide, mods.fb, fs),
-            // Through its open top in bank 2 (#695); closed, the plain path,
+            // Through its open top in bank 2 (private #695); closed, the plain path,
             // a held block on the moving loop: the same bits as `steady`'s
             // (equal ends, `held`'s cascade `tick`'s arithmetic), and bank 1
             // keeps no held copy for a path only the closed door plays.
@@ -384,7 +384,7 @@ impl Clean {
         }
     }
 
-    /// LP4 with the door closed (#695): `run::<2>` less `steady`.
+    /// LP4 with the door closed (private #695): `run::<2>` less `steady`.
     #[inline(always)]
     fn closed_lp4(
         &mut self,
@@ -405,7 +405,7 @@ impl Clean {
         }
     }
 
-    /// LP4's block through its open top, whole, in bank 2 (#695,
+    /// LP4's block through its open top, whole, in bank 2 (private #695,
     /// `fed::OpenTop::call`). False while the door is closed: the plain
     /// path plays it.
     #[inline(never)]
@@ -459,7 +459,7 @@ impl Clean {
     }
 
     /// `buf` through `tick` at `c`. A cascade's second stage runs a sample
-    /// behind its first, two chains the FPU overlaps (#793): each value is
+    /// behind its first, two chains the FPU overlaps (private #793): each value is
     /// `tick`'s arithmetic, so the same bits.
     #[inline(always)]
     fn held<const M: u8>(&mut self, buf: &mut [f32], c: &Coef) {
@@ -510,7 +510,7 @@ impl Clean {
     }
 
     /// `g` and `k` ramp to this block's values, reached on the last sample
-    /// (#53), each sample's through the taps if any (`TapShape`), and every
+    /// (private #53), each sample's through the taps if any (`TapShape`), and every
     /// sample divides exactly. The trim stays on the ramp's `k`.
     #[inline(always)]
     pub(super) fn moving<const M: u8>(
@@ -749,7 +749,7 @@ mod tests {
             assert!((a - b).abs() <= 1e-6 * peak, "sample {i}: {a} vs {b}");
         }
     }
-    /// LP4 with the door closed plays `run::<2>`'s bits (#695): a held
+    /// LP4 with the door closed plays `run::<2>`'s bits (private #695): a held
     /// block on the moving loop, glided or not, moving and RES 1 blocks.
     #[test]
     fn closed_lp4_is_run_to_the_bit() {
@@ -865,7 +865,7 @@ mod fed {
     }
 }
 
-/// LP4's open top (#695), bank 2's through `FedDoor::open`: its own
+/// LP4's open top (private #695), bank 2's through `FedDoor::open`: its own
 /// module, so it links in an S4 group (`clean::open`), not FB's in S0-S3.
 mod open {
     use super::super::fed::OpenCall;
@@ -874,7 +874,7 @@ mod open {
     use crate::hw::BLOCK_SIZE;
 
     impl OpenTop {
-        /// The door's one entry (#695): LP4's block on the raw ramps
+        /// The door's one entry (private #695): LP4's block on the raw ramps
         /// `c.r`. A block whose `g` moves per sample (a tap, FB, or a
         /// sweep that reaches the band) lifts, damps and weighs each
         /// sample's `g` after the taps and FB (`moved`); a held or glided
@@ -915,9 +915,9 @@ mod open {
     }
 
     impl Clean {
-        /// LP4's moving block through its open top (#695): each sample's
+        /// LP4's moving block through its open top (private #695): each sample's
         /// `g` after the taps and FB lifted, its `k` damped and its dry
-        /// weighed, so modulation and sweeps reach the top (#1135's
+        /// weighed, so modulation and sweeps reach the top (private #1135's
         /// review, I1). Under the band it is `moving::<2>`'s, or FB's
         /// `fed`, bit for bit.
         fn moved(
@@ -960,7 +960,7 @@ mod open {
                     // The trim is the ramp's, as under the band, and moves
                     // only by the band's damping of the ramp's `k`: 0 at the
                     // band's edge, so a tap's RES crossing it never steps
-                    // the gain (#1135's re-review).
+                    // the gain (private #1135's re-review).
                     let kr = g_at(r.k.0, k_step, i);
                     let tri = g_at(tr.0, t_step, i)
                         + (trim(mode, OpenTop::damped(kr, u)) - trim(mode, kr));
@@ -975,7 +975,7 @@ mod open {
             }
         }
 
-        /// LP4 near the top (#695): `wet·(1 − w) + dry·w`, `w` ramped
+        /// LP4 near the top (private #695): `wet·(1 − w) + dry·w`, `w` ramped
         /// across the block as `g` is, landing on `w.1` on its last
         /// sample; at 1, the dry exactly.
         #[inline(always)]

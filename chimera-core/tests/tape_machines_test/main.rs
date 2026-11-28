@@ -1,14 +1,14 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! TAPE's machines (spec § 2 Machines, ADR 0093, #369): WALK (ONE, LOOP,
+//! TAPE's machines (spec § 2 Machines, ADR 0093, private #369): WALK (ONE, LOOP,
 //! PING), TRON, STRETCH, TRANSWAVE, SCRUB; END before START plays
 //! reversed; SLICE, WOW WARBLE, PIT's SNAP and SCRUB's jog. Precedent:
 //! Elektron Digitakt II (machines; § Playback modes), Octatrack manual OS
 //! 1.25 § Machines, Mellotron M400, CHOMPI (ideas only).
 
 // TAPE's DSP as bank 1 builds it: under `bank2` the engine is the door's
-// proxy (tape_proxy_test), and none of this links (#811).
+// proxy (tape_proxy_test), and none of this links (private #811).
 #![cfg(not(feature = "bank2"))]
 
 #[path = "../common/mod.rs"]

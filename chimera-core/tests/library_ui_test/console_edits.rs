@@ -169,7 +169,7 @@ fn a_console_rm_after_listing_never_loads() {
 /// `rm` then `put` of another Sound under the same id and name between
 /// listing and EDIT: the put restarts the pair, and its first
 /// generation is no longer 1 for every fresh file, so the witness
-/// still tells the files apart (#455): FILE CHANGED, nothing loaded.
+/// still tells the files apart (private #455): FILE CHANGED, nothing loaded.
 #[test]
 fn a_console_rm_then_put_under_the_same_name_never_loads() {
     let mut r = Rig::new();

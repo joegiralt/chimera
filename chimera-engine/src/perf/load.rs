@@ -16,7 +16,7 @@ pub fn load_percent(cycles: u32, budget: BlockBudget) -> u16 {
 }
 
 /// Whether the console read the stats since the last block: its peaks
-/// (`read_peak`, `voices_peak`) start over (#995).
+/// (`read_peak`, `voices_peak`) start over (private #995).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Peaks {
     Kept,

@@ -9,7 +9,7 @@
 //! Digitakt II's machines, each its own labelled page.
 
 // It plays TAPE's DSP as bank 1 builds it: under `bank2` the engine is
-// the door's proxy (tape_proxy_test), and that doesn't link (#1018).
+// the door's proxy (tape_proxy_test), and that doesn't link (private #1018).
 #![cfg(not(feature = "bank2"))]
 
 mod common;
@@ -204,7 +204,7 @@ fn play_page_notes_say_why() {
     assert_eq!(note(Way::Tron, P::XFADE), None);
     assert_eq!(note(Way::One, P::XFADE), Some(view::XFADE_LOOP_ONLY));
     // PING-PONG with TRON on or off: it has no seam, and says so, not
-    // that TRON is off (review of #761, m1).
+    // that TRON is off (review of private #761, m1).
     assert_eq!(note(Way::Ping, P::XFADE), Some(view::XFADE_NO_SEAM));
     let mut ping_tron = live_on(Way::Ping);
     ping_tron.params.tape.tron = chimera_core::dsp::tape_engine::Tron::On;
@@ -370,7 +370,7 @@ fn model_change_applies_machine_defaults() {
     assert_eq!((t.way(), t.size), (Way::One, 1.0));
     assert_eq!(t.drag, chimera_core::dsp::tape_engine::FADE_HOLD);
     assert_eq!((t.start, t.end), (0.2, 0.7), "the window is the source's");
-    // ONE's hit (#698, ADR 0180): ENV 1 FAST, at its floor, holding full.
+    // ONE's hit (private #698, ADR 0180): ENV 1 FAST, at its floor, holding full.
     let e = ui.params().envelopes[0];
     assert_eq!(
         (e.speed, e.attack, e.sustain),
@@ -757,7 +757,7 @@ fn fade_reads_hold_only_in_one() {
     assert_eq!(text(Way::Tron), "500 ms");
 }
 
-/// Each TAPE cell with an engine law reads its unit (review of #761):
+/// Each TAPE cell with an engine law reads its unit (review of private #761):
 /// TRON once through's LENGTH is the tape, as STRETCH's LENGTH; SCRUB's
 /// LENGTH its loop; FADE and DRAG 10 to 500 ms; DRIFT a share; SPEED a
 /// factor of the source's own. A loop's LENGTH stays a share of its
@@ -907,7 +907,7 @@ fn streamed_refusals_reach_the_band() {
         text(SourceState::of(&p, Some(r), pool))
     };
     use Direction::{Forward as One, Loop, Ping, Reverse};
-    // Streamed, the band gives its polyphony (#698).
+    // Streamed, the band gives its polyphony (private #698).
     let poly = "24K · 30.0 S · 7 STREAMS / 30.0 S";
     assert_eq!(state(TapeModel::Walk, Loop, 0.0, 1.0), poly);
     assert_eq!(state(TapeModel::Walk, One, 0.0, 1.0), poly);
@@ -959,7 +959,7 @@ fn direction_edit_writes_walks_defaults_only() {
 }
 
 /// The focus readout says MODEL and DIRECTION in full words where the
-/// cell abbreviates them (review of #761, m12): STRETCH, FORWARD; the
+/// cell abbreviates them (review of private #761, m12): STRETCH, FORWARD; the
 /// cell keeps STRCH and FWD. PING-PONG would push the glyph out: PING.
 #[test]
 fn readout_names_in_full() {
@@ -984,7 +984,7 @@ fn readout_names_in_full() {
     assert!(cell_reads(&render_ui(&ui), 0, "STRCH"));
 }
 
-/// #709: a source WAVE can't play says what it needs in the band and what
+/// private #709: a source WAVE can't play says what it needs in the band and what
 /// to do in the hint's place, each inside the band.
 #[test]
 fn a_source_wave_cant_play_says_what_to_do() {

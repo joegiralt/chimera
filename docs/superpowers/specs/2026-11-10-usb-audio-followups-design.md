@@ -1,9 +1,9 @@
-# USB audio follow-ups (#885): design
+# USB audio follow-ups (private #885): design
 
 Status: step 1 (this note, ADR 0260 draft, the pure halves). Base: main ae687093.
 Rulings it builds on: ADR 0222 (USB from its interrupt), 0243 (Part cables), 0248 (UAC1 capture), 0256 (audio ships, one cable), 0257 (72-frame packets), 0251 (bank 1 once bank 2 is full).
 
-## 1. What #885 asks
+## 1. What private #885 asks
 
 - (a) Host → device audio: a UAC1 OUT stream, asynchronous, with explicit feedback.
 - (b) A six-channel alt setting carrying all three DAC pairs.
@@ -24,7 +24,7 @@ usb-device 0.3.2 offers every control IN to the classes before its own handling 
 
 The guard against a second stranding: the host test holds `usb_config::write`'s bytes for today's shipping (249 B) and bench (217 B) layouts equal, byte for byte, to what usb-device serves through its own `poll` (`static_bytes_match_what_usb_device_serves`). So step 2 can move the shipping layout onto the static path with no descriptor change at all, and flash that alone. A const assert holds the largest layout (every Part cable beside both streams and six channels, 417 B) inside the static's 512 B; the host test enumerates the 375-B and 417-B layouts through usb-device's poll (wLength 9 and 1023).
 
-This also lifts ADR 0256's limit: the Part cables (ADR 0243, #840) fit beside audio (417 B). That is a separate decision (a DAW's port list), not taken here.
+This also lifts ADR 0256's limit: the Part cables (ADR 0243, private #840) fit beside audio (417 B). That is a separate decision (a DAW's port list), not taken here.
 
 ## 3. The byte budget
 
@@ -89,7 +89,7 @@ The feedback endpoint is isochronous IN, `bInterval` 1, read every 4 frames: an 
 
 ## 6. Costs
 
-Budgets (coordinator, 2026-11-10, after #934/#936): bank 1 ~65 KB free on ORBIT; bank 2 ~352 B (ORBIT) — nothing new goes there; D2 ~8 B (bench-algo) — none; AXI: ORBIT 37,576 B from `__sheap` to AXI's end against the 32-KiB margin the link asserts (ADR 0087), so ~4.8 KB spendable.
+Budgets (coordinator, 2026-11-10, after private #934/#936): bank 1 ~65 KB free on ORBIT; bank 2 ~352 B (ORBIT) — nothing new goes there; D2 ~8 B (bench-algo) — none; AXI: ORBIT 37,576 B from `__sheap` to AXI's end against the 32-KiB margin the link asserts (ADR 0087), so ~4.8 KB spendable.
 
 | | Flash (bank 1, ADR 0251) | AXI | CPU (480 MHz) |
 |---|---|---|---|
@@ -105,7 +105,7 @@ Budgets (coordinator, 2026-11-10, after #934/#936): bank 1 ~65 KB free on ORBIT;
 ## 7. Risk
 
 - Static path: a byte wrong in the static is a stranded unit. Held by the parity test, the parse tests, and step 2 flashing the shipping bytes alone on the new path before any new layout.
-- The feedback: a host that ignores or misreads it drifts until the ring runs dry or overflows (counted); Linux's acceptance window is modelled, macOS and Windows are testers' (#841).
+- The feedback: a host that ignores or misreads it drifts until the ring runs dry or overflows (counted); Linux's acceptance window is modelled, macOS and Windows are testers' (private #841).
 - Windows and the six-channel cluster (§ 5).
 - AXI for (b) (§ 6).
 - The feedback endpoint's parity (§ 5): unit-only.
@@ -117,7 +117,7 @@ Budgets (coordinator, 2026-11-10, after #934/#936): bank 1 ~65 KB free on ORBIT;
 |---|---|---|---|
 | 1 (this PR) | `usb_config` (bytes, lengths, parity with usb-device, enumeration past 256 B), `uac_out` (feedback servo, drain, the Linux-host model for a minute and an hour) | all of it | — |
 | 2 | Serve today's 249 B through `control_in` + the static, `bcdDevice` unchanged | parity test | enumeration on Linux; `update` still works |
-| 3 | (a): playback, feedback, `USB IN` level, `bench` line `usb_play … short … overruns … fb …`, `bcdDevice` 0x0040, guide page | the model; door/placement checks | enumeration, `pw-play`/`aplay` an hour (short 0, no "feedback out of range" in dmesg), start/stop many times, cable pull; macOS/Windows by testers (#841) |
+| 3 | (a): playback, feedback, `USB IN` level, `bench` line `usb_play … short … overruns … fb …`, `bcdDevice` 0x0040, guide page | the model; door/placement checks | enumeration, `pw-play`/`aplay` an hour (short 0, no "feedback out of range" in dmesg), start/stop many times, cable pull; macOS/Windows by testers (private #841) |
 | 4 | (b), after the AXI ruling: six-channel pacer model (52-frame room), pack, alt 2 | model, descriptors | six channels recorded on Linux; Windows' view of the cluster |
 | 5 | (c), only if step 3 reads `usb_irq_pct` past 3 % | — | all |
 

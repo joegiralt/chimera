@@ -399,7 +399,7 @@ impl VarOsc {
                 let k = (i + 1) % N;
                 let mark = [JUMP - 1.0 - clampf(rep[0] / rep[1], 0.0, 1.0), rep[1]];
                 // a FLIP instance's marks are its sub's: AM's OSC 1 lists
-                // its steps only (#660)
+                // its steps only (private #660)
                 if !FLIP {
                     mk[k] = mark;
                 }

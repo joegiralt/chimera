@@ -74,7 +74,7 @@ door.
    is 0 off PIT, so every scope page shares the one arm. Measured on
    the default firmware against origin/tape-streaming (0d026a9a) as built
    then: bank 1 +104 B, bank 2 +2,624 B; the merged branch's `.text` reads
-   +144 B. On the integrated tree (integration-1021, before → after #755's
+   +144 B. On the integrated tree (integration-1021, before → after private #755's
    merge, each set as `just check` builds it): `orbit` 908,092 → 908,196 (+104); `default` 886,816 → 887,088 (+272); `bank2-gate` 888,612 → 888,876 (+264); `fault-inject` 860,968 → 860,944 (-24); `bench-algo` 905,288 → 905,384 (+96); `bench-algo,master-tape` 882,744 → 882,808 (+64); `bench-routing` 901,264 → 901,376 (+112); `bench-memory` 903,812 → 903,924 (+112); `bench-stress` 906,056 → 906,176 (+120); `bench-orbit` 885,956 → 886,004 (+48); `bench-tape` 868,544 → 868,568 (+24); `filter-probes` 917,488 → 917,456 (-32). The door
    calls and their layout; each line of `tools/bank1-budget.txt` names
    this ADR with its share.

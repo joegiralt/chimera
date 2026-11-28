@@ -101,7 +101,7 @@ pub fn boot(mut cp: cortex_m::Peripherals, dp: pac::Peripherals, checked: dfu::C
     }
 
     // The front-panel LED between D and E: low from boot, never floating.
-    // A plain GPIO; TIM3_CH4 is its pin for a later fade (#307). Without
+    // A plain GPIO; TIM3_CH4 is its pin for a later fade (private #307). Without
     // ORBIT it just stays low.
     let mut beat_led = gpiob.pb1.into_push_pull_output();
     beat_led.set_low();

@@ -19,7 +19,7 @@ pub const AUDIO_CHANGED: &str = "AUDIO CHANGED BY ENGINE UPDATE: re-listen";
 /// A residual at or under this still nulls: the same waveform, moved
 /// (coherent drift), and its size says how far. Near 0 dB the takes no
 /// longer null at all (a re-phased LFO decorrelates them), so the size
-/// says nothing. Between the two clusters #495 left: -6 to +3 dB, and
+/// says nothing. Between the two clusters private #495 left: -6 to +3 dB, and
 /// -12.6 to -39.4 dB. It measures coherent drift, not timbre.
 pub const COHERENT_DB: f32 = -11.0;
 /// What the page and `report.txt` say the residual measures.
@@ -32,9 +32,9 @@ pub const CAUSES: &str = "causes.txt";
 /// An engine change a Sound's residual bisects to (`CAUSES`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EngineChange {
-    /// #485: the VA sub flips at the shaped saw's edge.
+    /// private #485: the VA sub flips at the shaped saw's edge.
     SubFlip,
-    /// #489: FREE LFOs play their Part's clock (ADR 0135).
+    /// private #489: FREE LFOs play their Part's clock (ADR 0135).
     LfoClock,
 }
 
@@ -47,7 +47,7 @@ impl EngineChange {
         }
     }
 
-    /// Its page line at `db`, naming the Sound's `free_lfos` for #489.
+    /// Its page line at `db`, naming the Sound's `free_lfos` for private #489.
     fn line(self, db: f32, free_lfos: &[String]) -> String {
         match self {
             Self::SubFlip => {
@@ -72,7 +72,7 @@ impl EngineChange {
 pub fn causes(text: &str, id: u32) -> Result<Vec<(EngineChange, f32)>, String> {
     let mut out = Vec::new();
     for (n, l) in text.lines().enumerate() {
-        // `#` starts a comment only at the line's start: `#485` is a word.
+        // `#` starts a comment only at the line's start: `private #485` is a word.
         if l.trim_start().starts_with('#') {
             continue;
         }

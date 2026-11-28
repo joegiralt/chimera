@@ -79,7 +79,7 @@ pub struct DacBlocks {
     /// The block last put out, and so the next one mixed over; the other
     /// holds the last block in.
     out: usize,
-    /// Each block's pairs known to hold only +0 (#793): a pair nothing is
+    /// Each block's pairs known to hold only +0 (private #793): a pair nothing is
     /// routed to, which the mix, the limiter and the master stages then
     /// skip, as their work on it is `+0 × a gain of + sign`, +0. Only ever
     /// true where it is so; any writer that can't say clears it.

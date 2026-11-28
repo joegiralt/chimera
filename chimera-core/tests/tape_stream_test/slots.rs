@@ -13,7 +13,7 @@ fn ring_empty(pl: &mut Played<'_>, v: usize) -> bool {
         .all(|&s| turn.seen(StreamVoice::ALL[v], s) == SlotState::Empty)
 }
 
-/// #586: a killed voice (a project load's fade) drops its ring's slots
+/// private #586: a killed voice (a project load's fade) drops its ring's slots
 /// once its fade ends.
 #[test]
 fn a_killed_voice_drops_its_slots() {
@@ -36,7 +36,7 @@ fn a_killed_voice_drops_its_slots() {
     assert!(ring_empty(&mut pl, v), "every slot dropped");
 }
 
-/// #586: a voice whose next note plays another engine drops its slots
+/// private #586: a voice whose next note plays another engine drops its slots
 /// once the old note's fade ends.
 #[test]
 fn an_engine_change_drops_the_slots() {
@@ -62,7 +62,7 @@ fn an_engine_change_drops_the_slots() {
 }
 
 /// A block with no port ends a streamed note there and its stream with it
-/// (#697 H1): `streams` reads false, so the instrument drops the voice's
+/// (private #697 H1): `streams` reads false, so the instrument drops the voice's
 /// ring (`run_block`'s rule after each voice), with no cursor left to stop.
 #[test]
 fn a_portless_block_ends_the_stream() {

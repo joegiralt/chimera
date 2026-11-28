@@ -20,7 +20,7 @@
 
 **Tech Stack:** Rust `no_std` (`chimera-engine`, `chimera-core`), host tests in `chimera-core/tests` and in-crate `#[cfg(test)]`, `tools/loop_count.py` (ADR 0056 host count), `chimera-utils` (A/B, `voice-stats`), the unit's bench over USB (`just flash-bench`, `just usb bench`).
 
-**Spec:** `docs/superpowers/specs/2026-10-17-fx-in-filter-design.md` (copied onto this branch). Issue #614 (covers #573). Owner decisions: (private notes). Spike code, read-only reference: branch `drive-spike`, `chimera-desktop/src/bin/drive-spike.rs`.
+**Spec:** `docs/superpowers/specs/2026-10-17-fx-in-filter-design.md` (copied onto this branch). Private issue #614 (covers private #573). Owner decisions: (private notes). Spike code, read-only reference: branch `drive-spike`, `chimera-desktop/src/bin/drive-spike.rs`.
 
 **Owner rulings (2026-10-19):**
 - **FUZZ's kernel lives in bank 2** behind the door (Task 12). With bank 2 closed, FUZZ passes dry and its TYPE reads NEEDS UPDATE.
@@ -89,7 +89,7 @@ These are the inputs a person will meet that the spec implies but the task tests
 - Create: (private notes) (a durable ledger, git-ignored)
 
 **Interfaces:**
-- Produces: `FUZZ_CEILING`, a number in cycles a sample: the steady bill of the costliest filter kind a voice can run. **Measured 2026-10-19: `FUZZ_CEILING = 271`** (LADDER, `OLD_LP24` 95 + 176 on the ROUTING bench; the 2040 EXP reads 231). So FUZZ may cost up to 176 cycles a sample. The unit reads the 2040 and LADDER over their bills (#642). Ledger: (private notes). Later tasks quote it.
+- Produces: `FUZZ_CEILING`, a number in cycles a sample: the steady bill of the costliest filter kind a voice can run. **Measured 2026-10-19: `FUZZ_CEILING = 271`** (LADDER, `OLD_LP24` 95 + 176 on the ROUTING bench; the 2040 EXP reads 231). So FUZZ may cost up to 176 cycles a sample. The unit reads the 2040 and LADDER over their bills (private #642). Ledger: (private notes). Later tasks quote it.
 
 - [ ] **Step 1: Build and flash the ALGO bench from `origin/main`** (no code change): `nice -n 15 just flash-bench algo`.
   Expected: `bench running ~4 min; console appears after`.
@@ -649,4 +649,4 @@ git commit -m "The voice FX block: TYPE, PLACE, three pots and MIX"
   - TYPE and PLACE turned while holding a chord;
   - the 2040 at INPUT LEVEL 1 with FUZZ;
   - FLT's three pages, and the AMP page without FOLD.
-- [ ] **Step 3: Record the owner's verdict** in the ledger. File every finding as a joegiralt/chimera issue linked from #614. Merge only after the review passes and checks are green (merge-after-review).
+- [ ] **Step 3: Record the owner's verdict** in the ledger. File every finding as a joegiralt/chimera issue linked from private #614. Merge only after the review passes and checks are green (merge-after-review).

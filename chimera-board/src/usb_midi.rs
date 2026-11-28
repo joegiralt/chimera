@@ -544,7 +544,7 @@ mod door {
                 }
             }
         }
-        // What the queue refused, a lost's too: `status`'s (#865).
+        // What the queue refused, a lost's too: `status`'s (private #865).
         if let Some(p) = pipe {
             counts.pipe_drops = u32::from(p.stats().refused);
         }

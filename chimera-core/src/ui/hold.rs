@@ -33,7 +33,7 @@ impl HoldGate {
     }
 
     /// One result per frame; in a stalled frame the old press's release
-    /// wins, and the new press's hold fires the frame after (#289).
+    /// wins, and the new press's hold fires the frame after (private #289).
     /// `muted`: the press under way yields nothing (MIX + MENU). Applied after
     /// a press in `e` resets the gate, before its release or hold is decided.
     pub fn step(&mut self, e: Edges, now: Ms, muted: bool) -> Option<Press> {
@@ -154,7 +154,7 @@ impl HoldGates {
     /// MIX + B*n* is a mute in ORBIT), SEQ too by a turn while it is
     /// down (`SeqHold::Turned`), and B1–B5 while EDIT is: EDIT + B*n*
     /// is no ring key. MIX is down at frame end, or was through the key's
-    /// press inside the frame (`chorded`, #289). The B gates run
+    /// press inside the frame (`chorded`, private #289). The B gates run
     /// everywhere, so they are in step when ORBIT opens.
     pub fn step(&mut self, c: &impl Controls, seq: SeqHold) -> Presses {
         let now = c.now_ms();
@@ -181,7 +181,7 @@ impl HoldGates {
 
 /// MIX down at the press in `e` and let go after it inside this frame,
 /// pressed in it or held from before: a chord the level at frame end
-/// misses (#289).
+/// misses (private #289).
 fn chorded(mix: Edges, e: Edges) -> bool {
     match (mix.pressed_at, mix.released_at, e.pressed_at) {
         (down, Some(up), Some(p)) => {

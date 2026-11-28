@@ -11,7 +11,7 @@
 //! after `clear`, whose caller vouches no reader but the card's hold
 //! still holds it.
 //!
-//! The card IRQ's read spans many entries, so it holds its row (#597), as
+//! The card IRQ's read spans many entries, so it holds its row (private #597), as
 //! the audio's `sounding` mask holds a source (ADR 0087): `clear` leaves a
 //! held row, and the pool's drain tries again on its next pass. A row
 //! `clear_all` leaves so is the last card's: stale, found by no `get` or
@@ -49,7 +49,7 @@ pub enum RowRefused {
 
 struct Row {
     tag: AtomicU8,
-    /// The card condemned its file whole (#609): `FILE DAMAGED`.
+    /// The card condemned its file whole (private #609): `FILE DAMAGED`.
     damaged: AtomicBool,
     /// Held across `clear_all`: another card's file, for no reader.
     stale: AtomicBool,

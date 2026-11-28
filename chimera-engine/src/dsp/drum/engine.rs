@@ -233,8 +233,8 @@ impl FollowState {
 /// instructions a 16 B pass plus 10 a call and the ~20 of
 /// `__aeabi_memcpy4`'s tail into `compiler_builtins::memcpy` (40 for the
 /// byte-wise `__aeabi_memcpy`), 80 B, 64 B and 2 × 36 B: about 2,800
-/// instructions and 21 divides, 74 a sample at most (the #1080 review's
-/// recount reads 72.9–73.5): 75. Unit read owed (#1026).
+/// instructions and 21 divides, 74 a sample at most (the private #1080 review's
+/// recount reads 72.9–73.5): 75. Unit read owed (private #1026).
 pub const FOLLOW_GLIDE_COST: Cost = Cost(75);
 
 /// A publish's block on top of the glide's, as an upper bound:
@@ -247,8 +247,8 @@ pub const FOLLOW_GLIDE_COST: Cost = Cost(75);
 /// zero fill and the outlined normalize pieces (4 + 3, 7 divides more).
 /// The first count (115) missed the zero fill, the loop overhead, the
 /// outlined pieces, the two 80 B copies, `f32_or` and memcpy4's tail; the
-/// #1080 review's recount reads about 127 a sample: 130. Unit read owed
-/// (#1026).
+/// private #1080 review's recount reads about 127 a sample: 130. Unit read owed
+/// (private #1026).
 pub const FOLLOW_DECODE_COST: Cost = Cost(130);
 
 impl DrumEngine {
@@ -450,7 +450,7 @@ impl DrumEngine {
     }
 
     /// What `follow` does the hit's next block, its Part's kit at `seq`
-    /// (#962): a publish it hasn't seen decodes its pad and starts a
+    /// (private #962): a publish it hasn't seen decodes its pad and starts a
     /// glide, a glide under way steps; else nothing.
     #[inline(always)]
     pub fn follow_state(&self, seq: KitSeq) -> FollowState {
@@ -467,7 +467,7 @@ impl DrumEngine {
         }
     }
 
-    /// What the hit runs, for its Part's kit bill (#977): the shape it
+    /// What the hit runs, for its Part's kit bill (private #977): the shape it
     /// was struck on, a filter route moving where its amounts are or
     /// glide to, the mods and AMP envelope it struck with, its gate where
     /// it is or glides to. Inlined into its one caller, bank 2's

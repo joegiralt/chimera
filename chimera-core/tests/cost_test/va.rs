@@ -42,7 +42,7 @@ fn va_bills_each_mode() {
         (Xor, 550, [7, 5, 7, 7]),
         (Bits, 540, [7, 6, 7, 7]),
         (Fm, 590, [7, 5, 7, 7]),
-        // AM with its product corrected (#660, ADR 0321).
+        // AM with its product corrected (private #660, ADR 0321).
         (Am, 630, [7, 5, 6, 6]),
         (Max, 550, [7, 5, 7, 7]),
         // The unit reads LOOPFM 712 a voice against 584 (2026-10-22).

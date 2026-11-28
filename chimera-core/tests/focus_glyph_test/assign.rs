@@ -20,7 +20,7 @@ const ASSIGNED: &[(&str, &str, FocusGlyph)] = &[
     ("Va", "NOISEKIND", NONE),
     ("Va", "WAVE1", FocusGlyph::Va(VaGlyph::Wave(VaOsc::One))),
     ("Va", "WAVE2", FocusGlyph::Va(VaGlyph::Wave(VaOsc::Two))),
-    // SHAPE draws the wave it makes (#980).
+    // SHAPE draws the wave it makes (private #980).
     ("Va", "SHAPE1", FocusGlyph::Va(VaGlyph::Wave(VaOsc::One))),
     ("Va", "SHAPE2", FocusGlyph::Va(VaGlyph::Wave(VaOsc::Two))),
     // TAPE's machine cells: the machine's glyph (ADR 0173).
@@ -96,7 +96,7 @@ const ASSIGNED: &[(&str, &str, FocusGlyph)] = &[
     ("Va", "AMOUNT", FocusGlyph::Va(VaGlyph::Blend)),
     ("Va", "SUB", LEVEL),
     ("Va", "NOISE", LEVEL),
-    // STABILITY's spirit level (#593), VA's and the filter's.
+    // STABILITY's spirit level (private #593), VA's and the filter's.
     ("Va", "STAB", FocusGlyph::Stability),
     ("Filter", "STAB", FocusGlyph::Stability),
     ("Filter", "FB", FocusGlyph::Feedback),

@@ -192,7 +192,7 @@ pub struct Footer<'a> {
 }
 
 /// `SAVED`, or `* MODIFIED` in the warning colour. NEW has none: its
-/// CRC holds the name, so the name already reads NEW PROJECT (#286).
+/// CRC holds the name, so the name already reads NEW PROJECT (private #286).
 pub fn status_text(s: ProjectStatus) -> Option<(&'static str, Rgb565)> {
     match s {
         ProjectStatus::Pristine => None,

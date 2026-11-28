@@ -121,7 +121,7 @@ Voices admitted on rev V, no tape (with the master tape):
 
   | STRESS | keys first | keys a block after ORBIT starts |
   |---|---|---|
-  | before #355 | 534,142, 7 voices | 532,820, 7 voices |
+  | before private #355 | 534,142, 7 voices | 532,820, 7 voices |
   | ORBIT playing | 433,362, 6 voices | 393,718, 5 voices |
   | the block ORBIT starts in (T0) | 426,196 | 345,842 |
   | ORBIT stopped (`bench`) | 419,609, 6 voices | 419,817, 6 voices |

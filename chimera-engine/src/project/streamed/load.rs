@@ -37,7 +37,7 @@ fn corrupted() -> StreamFail {
 
 /// The card itself failed: not a busy bus (the card untouched), nor a
 /// file missing or damaged (`CardError::from_store`). Only that ends a
-/// project load's stream pass (#761 m9).
+/// project load's stream pass (private #761 m9).
 #[optimize(size)]
 fn card_faulted(e: &impl CardFault) -> bool {
     e.store_error().and_then(CardError::from_store).is_some()
@@ -68,7 +68,7 @@ impl StreamLoad {
         p: &mut Project,
         budget: usize,
     ) -> Result<Option<SourceId>, StreamFail> {
-        // Every pass on the card the first one read (#1083).
+        // Every pass on the card the first one read (private #1083).
         if *self.on.get_or_insert(r.volume()) != r.volume() {
             return Err(StreamFail::Read(SourceReadError::Load(LoadError::Missing)));
         }
@@ -127,7 +127,7 @@ impl StreamLoad {
                 .map(Some)
                 .ok_or(StreamFail::Sounding);
         }
-        // Rows of another card than this read's go first (#1083).
+        // Rows of another card than this read's go first (private #1083).
         follow(p, r.volume());
         p.pool
             .source_commit_streamed(self.sref, len, file, r.volume())
@@ -164,7 +164,7 @@ impl StreamLoad {
         // Unsealed, a source never read back whole against its CRC
         // (copied onto the card by hand, the host dropping the read-only
         // bit, or a cut `put`'s remains): streaming reads only its heads,
-        // so its samples are hashed first (#761 m10, ADR 0210). The CRC
+        // so its samples are hashed first (private #761 m10, ADR 0210). The CRC
         // starts as `source_crc`'s, on the head's shape and count.
         self.phase = if runs.seal == Seal::Sealed {
             Phase::heads(file)
@@ -223,7 +223,7 @@ impl StreamLoad {
 
     /// The file as found, on the card as found: a remount onto another
     /// volume, or the file deleted or replaced since, publishes nothing
-    /// (#761 m3).
+    /// (private #761 m3).
     #[optimize(size)]
     fn still_found(
         &self,
@@ -259,7 +259,7 @@ impl StreamLoad {
 /// does; one every stream row refuses, in too many runs, or with no room
 /// for its heads stays absent and says why. Returns how many streamed,
 /// and those that fit whole since another's read missed, for the loader
-/// to read whole (#765). A card fault ends them.
+/// to read whole (private #765). A card fault ends them.
 // Not size-optimised: its frame grows on the stack check's deepest chain (ADR 0267).
 pub(super) fn stream_sources(
     s: &mut dyn Store,
@@ -315,7 +315,7 @@ pub(super) fn stream_sources(
                 p.pool.mark_absent(id, Absence::NeedsRam(why));
                 continue;
             }
-            // Room since: read whole after this pass (#765).
+            // Room since: read whole after this pass (private #765).
             LoadKind::Whole => {
                 whole = whole.with(id);
                 continue;
@@ -362,7 +362,7 @@ pub(super) fn stream_sources(
     StreamedPass { n, whole }
 }
 
-/// `Project::follow_card`, bank 2's (#1083). Out of line: its
+/// `Project::follow_card`, bank 2's (private #1083). Out of line: its
 /// `lose_streams` stays off the streamed load's frame (the stack check's
 /// deepest chain runs through it).
 #[inline(never)]
@@ -396,7 +396,7 @@ pub(super) fn ask(a: super::LoadAsk<'_>) {
     }
 }
 
-/// `LoadAsk::PartHeads` (#600).
+/// `LoadAsk::PartHeads` (private #600).
 fn part_heads(
     stage: &crate::preset::Sound,
     refs: &[crate::project::SourceRef],

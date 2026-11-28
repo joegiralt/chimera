@@ -32,7 +32,7 @@ fn recipe(addr: ParamAddr) -> ParamSnapshot {
         BlockRef::Modal => EngineType::Modal,
         BlockRef::Va => EngineType::Va,
         BlockRef::TapeEngine => EngineType::Tape,
-        // The gate's fall is heard on a ringing engine: ALGO's carriers hold it (#798).
+        // The gate's fall is heard on a ringing engine: ALGO's carriers hold it (private #798).
         BlockRef::Out if addr.param.0 >= 7 => EngineType::Modal,
         _ => EngineType::Algo,
     };
@@ -198,8 +198,8 @@ fn every_modulatable_param_audibly_changes_output() {
     // + VCA; PITCH, FINE; Modal's macros; VA's twelve (NOISE's LEVEL among
     // them); FRMT and BW per operator, VOWEL; the FX slot's pots and MIX;
     // less DRV's three and the fold's; TAPE's five macros and ONE's START
-    // (#698); the filter's STABILITY, FB and SEM's MODE; the VCA's LPG, DECAY
-    // and STRIKE (ADR 0195); each LFO's DEPTH (#876); OUT PAN, heard in
+    // (private #698); the filter's STABILITY, FB and SEM's MODE; the VCA's LPG, DECAY
+    // and STRIKE (ADR 0195); each LFO's DEPTH (private #876); OUT PAN, heard in
     // the mid a voice keeps (ADR 0294).
     assert_eq!(
         checked,
@@ -207,7 +207,7 @@ fn every_modulatable_param_audibly_changes_output() {
     );
 }
 
-/// #188: ENV 2 → MORPH is heard on the INIT Sound, whose ALG B differs
+/// private #188: ENV 2 → MORPH is heard on the INIT Sound, whose ALG B differs
 /// from its ALG A.
 #[test]
 fn env2_into_morph_is_heard_on_init() {
@@ -225,7 +225,7 @@ fn env2_into_morph_is_heard_on_init() {
     assert!(rel > 0.1, "relative RMS change {rel}");
 }
 
-/// The gate's knobs on ALGO with ENV 1 routed into VCA (Routes, #798): an
+/// The gate's knobs on ALGO with ENV 1 routed into VCA (Routes, private #798): an
 /// LFO route into LPG, DECAY or STRIKE is heard.
 #[test]
 fn algo_gate_knobs_are_heard_through_a_vca_route() {

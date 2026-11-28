@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! TUNING picks a Scala file by name, MAPPING lays it on the keys (#907,
+//! TUNING picks a Scala file by name, MAPPING lays it on the keys (private #907,
 //! ADR 0259). `TUNINGS` is global: every test here holds `LOCK`.
 
 #![cfg(feature = "tuning")]
@@ -24,7 +24,7 @@ use screen::{Input, Rig};
 
 /// Held by every test that runs a card pass: a pass writes each Part's
 /// table in the process's `TUNINGS` (a Part on 12-TET zeroed too) and
-/// takes `files_put`'s change, whichever test's UI it is (#1033).
+/// takes `files_put`'s change, whichever test's UI it is (private #1033).
 static LOCK: Mutex<()> = Mutex::new(());
 
 const MAJOR: &[u8] = b"! major.scl\nJust major, 7 notes\n7\n9/8\n5/4\n4/3\n3/2\n5/3\n15/8\n2/1\n";
@@ -208,7 +208,7 @@ fn the_page_names_the_file_and_describes_it() {
 }
 
 /// A file copied with a long name walks by it, plays, and the page holds
-/// the name it shows (#907, ADR 0259).
+/// the name it shows (private #907, ADR 0259).
 #[test]
 fn long_names_walk_in_their_order_and_play() {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());

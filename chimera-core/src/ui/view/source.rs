@@ -16,9 +16,9 @@ pub enum SourceState {
     /// None picked.
     None,
     /// Picked, and the pool keeps its ref without its bytes, for this
-    /// reason (#372).
+    /// reason (private #372).
     Absent(Absence),
-    /// Streamed, and the card condemned its file whole (#609): it plays,
+    /// Streamed, and the card condemned its file whole (private #609): it plays,
     /// dropping out over the records that won't de-frame.
     Damaged,
     /// TRANSWAVE on a source that isn't one.

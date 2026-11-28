@@ -96,7 +96,7 @@ static MIXER_CHANNEL_BLOCKS: &[ChainBlock] = &[
     ChainBlock::with_subs(&DELAY, &DELAY_SUB_PAGES),
     ChainBlock::with_subs(&EFX, &EFX_SUB_PAGES),
     // Seven nodes sit 32 px apart: REEL beside a pill doesn't fit, so the
-    // map says MTP, ADR 0170's short for the master tape (#646).
+    // map says MTP, ADR 0170's short for the master tape (private #646).
     #[cfg(feature = "master-tape")]
     ChainBlock {
         def: &TAPE,

@@ -38,7 +38,7 @@ fn dispersion_keeps_pitch() {
 }
 
 /// BODY colours on the output: C2 and C3, at the INIT's 0.3 and at 1,
-/// sound the note, not its octave (#10).
+/// sound the note, not its octave (private #10).
 #[test]
 fn body_does_not_transpose() {
     for note in [36, 48] {
@@ -89,7 +89,7 @@ fn dispersion_stretches_the_partials() {
 /// at BRIGHT 1 nothing clicks past the strike; at BRIGHT 0, where a step
 /// would show, the glided kinks stay within 3× a held STRUCTURE's (1.81×;
 /// a step left unglided read 4.2×). LP4 at 15 kHz, under its open top:
-/// fully open it passes the string's top octave (#695, ADR 0327), whose
+/// fully open it passes the string's top octave (private #695, ADR 0327), whose
 /// kinks are not the chain's.
 #[test]
 fn a_structure_step_at_g1_does_not_click() {

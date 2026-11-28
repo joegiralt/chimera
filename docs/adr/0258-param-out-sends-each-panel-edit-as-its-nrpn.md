@@ -1,7 +1,7 @@
 # 0258. Send each panel edit as its NRPN under MIDI CONFIG › ECHO › PARAM OUT
 
 - **Status:** Proposed
-- **Deciders:** owner (#913, 0.3 scope: parity with stock), firmware
+- **Deciders:** owner (private #913, 0.3 scope: parity with stock), firmware
 
 ## Context
 Stock PreenFM3 sends an NRPN for every parameter turned on its panel, so a DAW or sequencer can record and replay edits. Chimera's only output was ECHO (ADR 0217): the value of each *bound* control, sent back to its controller. An unbound edit never left the unit.
@@ -22,7 +22,7 @@ ADR 0216 already gives every stored param a frozen NRPN address and a value law,
 - **Independent of ECHO.** One switch that silences everything is worth keeping; ECHO is on by default.
 - **Send `R` addresses too.** A recorded lane would do nothing on playback.
 - **CC output (Elektron's CC option).** Chimera has no global CC chart (ADR 0128); NRPN is the frozen space.
-- **Under PORT CONFIG** (Elektron's home for it). That row is a later issue (#265); ECHO's page is MIDI OUT's.
+- **Under PORT CONFIG** (Elektron's home for it). That row is a later issue (private #265); ECHO's page is MIDI OUT's.
 
 ## Consequences
 - A DAW can record panel edits and play them back through the canonical NRPN path.
@@ -31,5 +31,5 @@ ADR 0216 already gives every stored param a frozen NRPN address and a value law,
 - An edit path that skips `cc_hand` doesn't send: new edit paths must call it, as they must already for the hand-wins rule.
 
 ## Sources
-- #913; ADR 0216, 0217, 0222, 0243, 0251, 0254.
+- private #913; ADR 0216, 0217, 0222, 0243, 0251, 0254.
 - Elektron Digitakt manual, MIDI CONFIG › PORT CONFIG › PARAM OUTPUT; PreenFM3 manual, MIDI settings.

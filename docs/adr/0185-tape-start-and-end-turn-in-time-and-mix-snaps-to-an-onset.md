@@ -1,7 +1,7 @@
 # 0185. TAPE's START and END turn in time, and MIX + turn snaps to an onset
 
 - **Status:** Proposed
-- **Deciders:** owner (#698, "fix it all"), firmware
+- **Deciders:** owner (private #698, "fix it all"), firmware
 
 ## Context
 START and END were fractions stepped 1/128 of the source a detent: 33 ms on a 4.3 s RAM source, 195 ms on a 25 s streamed bed (adversarial review, musical finding 6). A few ms of pre-roll couldn't be trimmed and a phrase couldn't start on its consonant. The owner's unit has no push encoders, so the push-fine path (ADR 0140) is no answer. PREP (ADR 0171), which will own sample-accurate marks, isn't built.
@@ -23,6 +23,6 @@ START and END were fractions stepped 1/128 of the source a detent: 33 ms on a 4.
 - Goldens re-recorded: `tape_strip_oneshot*`, `tape_strip_loop_reversed`, `tape_src_pool`, `tape_src_loaded` (START and END read time).
 
 ## Sources
-- #698; (private notes) finding 6.
+- private #698; (private notes) finding 6.
 - `chimera-core/src/ui/onset.rs`, `chimera-core/tests/tape_musical_ui_test.rs`.
 - ADR 0140 (push encoders), 0171 (PREP), 0086 (hints).

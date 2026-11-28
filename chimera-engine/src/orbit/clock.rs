@@ -294,7 +294,7 @@ pub struct MidiClock {
     sample_rate: NonZeroU32,
     /// The beat as the reverb and the delay take it, in samples (`None`
     /// yet): the mean over the run since the tempo was last taken, not one
-    /// beat's sum (#1046).
+    /// beat's sum (private #1046).
     held: Option<NonZeroU32>,
     /// The run: the tick it starts on, the intervals since (a lost Clock's
     /// counted as the two it spans), and the count it is next refined at.
@@ -393,7 +393,7 @@ impl MidiClock {
         true
     }
 
-    /// The held beat (#1046): first the full average, then the mean over
+    /// The held beat (private #1046): first the full average, then the mean over
     /// the whole run since, refined each time the run doubles (2, 4, 8 …
     /// beats), so a tick's jitter and its block's drain shrink with the run
     /// and the long-run tempo is exact; a tempo change, a beat of sums

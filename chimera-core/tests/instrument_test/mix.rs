@@ -195,7 +195,7 @@ fn mix_parts_is_bit_identical_to_the_reference() {
             }
             part.mix.level = rnd();
             part.params.out.sends = [rnd(), rnd(), rnd()].map(SendLevel::new);
-            // Each Part's pair held: an OUT move crossfades (#250, its own
+            // Each Part's pair held: an OUT move crossfades (private #250, its own
             // test), the reference cuts.
             let pick = pairs[(rnd() * 3.0) as usize % 3];
             if block == 0 {

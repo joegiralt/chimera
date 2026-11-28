@@ -50,7 +50,7 @@ fn notes_bend_pedal_and_real_time_are_queued() {
     );
     assert_eq!(InEvent::from_event(c, &control(1, 2)), None);
     // Pitch bend and the pedal are queued; every other CC is the Part's
-    // MIDI map's (#247).
+    // MIDI map's (private #247).
     assert_eq!(
         InEvent::from_event(c, &Voice::PitchBend(Bend::from_u14(U14::new(0).unwrap()))),
         Some(InEvent::Bend(chimera_core::note_queue::BendEvent {
@@ -258,7 +258,7 @@ fn a_runtime_source_id_past_n_panics() {
     let _ = SourceId::<2>::new(i);
 }
 
-/// Each end exists once (#116): a second split gets nothing, so no second
+/// Each end exists once (private #116): a second split gets nothing, so no second
 /// producer or consumer can share a queue.
 #[test]
 fn queues_and_sources_split_once() {

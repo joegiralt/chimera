@@ -98,7 +98,7 @@ impl VaEngine {
         l.pk = Peaks { a: pk[0], b: pk[1] };
         // in SYNC the sub flips with the louder edge, AMOUNT mid-block: the
         // master's shaped edge, or the slave's reset at the wrap (ADR 0118
-        // point 13). A place between the two notches both (#485)
+        // point 13). A place between the two notches both (private #485)
         let slave = l.amount.0 + l.amount.1 * (BLOCK_SIZE / 2) as f32 >= 0.5;
         self.osc[0].set_sub_edge(if self.playing == VaMode::Sync && slave {
             SubEdge::Wrap
@@ -205,7 +205,7 @@ impl VaEngine {
                 }
                 // SYNC's slave starts where the master's sync would have
                 // put it, under the duck's silence: its first reset never
-                // jumps on the way up (#670)
+                // jumps on the way up (private #670)
                 if self.playing == VaMode::Sync {
                     let end = |r: &Ramps| r.inc.0 + r.inc.1 * BLOCK_SIZE as f32;
                     let (m, s) = (end(&l.osc[0]), end(&l.osc[1]));

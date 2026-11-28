@@ -101,7 +101,7 @@ fn v1_init(engine: EngineType) -> Sound {
 }
 
 /// TAPE's INIT as TAPE Task 12 saved it: LENGTH 1, before INIT's LOOP
-/// took 0.8 (#698).
+/// took 0.8 (private #698).
 fn v1_init_tape() -> Sound {
     let mut s = Sound::plain_init(EngineType::Tape);
     s.params.tape.size = 1.0;
@@ -554,7 +554,7 @@ const FIXTURE_RENDERS: &[(&str, u64)] = &[
     // Re-recorded, every row, as `golden_test`'s: ADR 0060's DC blocker;
     // SQR BASS and ALGO INIT for the filter's C1 `saturate` (ADR 0063); every
     // row for the harness's 1.6 s release (`OFF_BLOCKS`, ADR 0063); every
-    // row for CLEAN's ACCURATE tan and exact divides (#57); every row for
+    // row for CLEAN's ACCURATE tan and exact divides (private #57); every row for
     // CLEAN's k law and trims (ADR 0096).
     ("factory_0.snd", 0x1cbfa2a144a266a5),
     ("factory_1.snd", 0x1bd3d1c2f05c4f8f),
@@ -566,19 +566,19 @@ const FIXTURE_RENDERS: &[(&str, u64)] = &[
     // `MAKE_UP` 0.483 (same loudness, not the same bits).
     ("factory_5.snd", 0xfa8a040324329443),
     ("factory_6.snd", 0x8e3348ab90b89d95),
-    // Then the voice-end fade past −80 dB (#487): its −69 dB DC tail.
+    // Then the voice-end fade past −80 dB (private #487): its −69 dB DC tail.
     ("factory_7.snd", 0x54f583a5c0edc2d4),
     ("init_algo.snd", 0x39ae97c133decef7),
     // Re-recorded: Modal 2 step A's resonators (spec § Tests), then ADR 0058's gain,
     // then Task 18's DAMP make-up and relative silence (ADR 0056),
     // then the free ring on release (ADR 0062), then CLEAN's ACCURATE tan
-    // and exact divides (#57), and STRING's out_gain 5.7 for it, then
+    // and exact divides (private #57), and STRING's out_gain 5.7 for it, then
     // CLEAN's k law and trims (ADR 0096).
     ("init_modal.snd", 0x765987bf0ff72ac6),
     // On the rig's second of saw (`common::rig`); re-recorded for TAPE's
     // `out_gain` (ADR 0063, TAPE Task 19), then its smoothstep note-on ramp
-    // (#385), then CLEAN's ACCURATE tan, exact divides, k law and trims
-    // (#57, ADR 0096), then PLAY's FADE release in LOOP (ADR 0170), then
+    // (private #385), then CLEAN's ACCURATE tan, exact divides, k law and trims
+    // (private #57, ADR 0096), then PLAY's FADE release in LOOP (ADR 0170), then
     // AMP's release the one release a note and the fades' power (ADRs 0179,
     // 0182).
     ("init_tape.snd", 0x622941b46488873f),
@@ -652,7 +652,7 @@ fn init_va_fixture_pins_engine_code_3() {
     assert!(s.bits_eq(&Sound::plain_init(EngineType::Va)));
 }
 
-/// Every v1 file, saved before STEAL (#254), steals CUT.
+/// Every v1 file, saved before STEAL (private #254), steals CUT.
 #[test]
 fn v1_fixtures_steal_cut() {
     for (name, _) in sources() {
@@ -822,7 +822,7 @@ fn decode_modal(payload: &[u8]) -> ParamSnapshot {
 
 /// Spec § 3: DECAY → DAMP, STIFF or INHARM → STRUCTURE, FDBK dropped; the
 /// string models' BRIGHT flips to the new direction. BANK's BURST is its
-/// EXCITE; Bowed loads its old sound, now in tune (#240, ADR 0064).
+/// EXCITE; Bowed loads its old sound, now in tune (private #240, ADR 0064).
 #[test]
 fn old_modal_patches_translate() {
     use ResonatorMode::{Bowed, Modal, String, Sympathetic};

@@ -223,7 +223,7 @@ impl DinPipe {
                                 Heard::Ctl(ctl) => {
                                     // Queued, a program change holds its
                                     // channel's notes till the UI applies it
-                                    // (#515).
+                                    // (private #515).
                                     if sink.ctrl(CtrlEvent::Ctl(c, ctl))
                                         && matches!(ctl, Ctl::Program { .. })
                                         && PROGRAM_IN.load(Ordering::Relaxed)
@@ -287,7 +287,7 @@ impl DinPipe {
     /// held a key or pedal: a re-enumeration says nothing); then every pedal
     /// the source has down is lifted. NotesOff and pedal-ups a full
     /// queue refuses are owed, each channel's once, and go ahead of
-    /// anything fed after (`feed`); a refusal counts in `refused` (#865),
+    /// anything fed after (`feed`); a refusal counts in `refused` (private #865),
     /// as no byte may follow to count it.
     #[inline(never)]
     pub(super) fn lost<S: Sinks + ?Sized>(&mut self, out: &mut S, mut held: Option<&mut Held>) {

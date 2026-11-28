@@ -8,7 +8,7 @@ Hearing reverb took three knobs in three places: the Part's send (mixer SENDS), 
 
 ## Decision
 - **The sends are the Sound's.** `OutParams::SEND1`, `SEND2`, `SEND3` are ids 4, 5, 6 (idents frozen), `f32` 0..1, neutral 0, sparse (a Sound with sends at 0 writes no bytes, so old Sounds and `factory.bin` are unchanged). They are slot-indexed, not CHR/DLY/REV: slot n is the amount into FX slot n (today 1 chorus, 2 delay, 3 reverb). Not modulatable (ADR 0010).
-- **Phase B meaning change (#461).** When FX slots become configurable, a Sound moved to a project whose slot n holds another effect sends its amount there. No format break; the meaning changes, and that is accepted here.
+- **Phase B meaning change (private #461).** When FX slots become configurable, a Sound moved to a project whose slot n holds another effect sends its amount there. No format break; the meaning changes, and that is accepted here.
 - **`PartParams` loses its sends.** Ids 5-7 of `Block(PART)` are retired, never reused (`RETIRED`); SNAP and HELD keep 8 and 9. This supersedes in part ADR 0120 ("the reverb send lives on SENDS only") and the `PartParams` sends of the instrument-core spec, and amends ADR 0043 (a Part's mix no longer holds sends) and ADR 0044 (SENDS on the Part rung edits the Sound; 0057 is superseded by 0044).
 - **Part-close migration.** A pre-change project's Part scans ids 5-7 into `ProjectCheck::old_sends`; at the Part's close, if the staged Sound's sends are all 0, the old values (clamped) move into it. The file opens Modified (`lossy`) only when the migrated sends are not all 0: a file whose old sends are all 0 loses nothing and keeps its old PART bytes until the next save. A pre-change Sound or library file has no SEND ids: sends 0. Migrated sends are not written to pool slots; each Part holds its own Sound inline.
 - **Returns at unity.** A NEW project has chorus MODE I and every FX MIX 1.0 (struct `Default` and spec default agree). The send sets the amount, MIX trims the return. Stored projects keep their stored FX. `FxParams::OFF` is the dry preset for tests and benches. A Sound with sends at 0 sounds as before.
@@ -28,7 +28,7 @@ Hearing reverb took three knobs in three places: the Part's send (mixer SENDS), 
 - A send edit marks the Sound edited; anything that replaces a Part's Sound (pool or library load, RELOAD FROM PROJ, INIT, an engine change) replaces its sends.
 - Old FX MIX values stay, so an old project's sends stay silent until MIX is raised.
 - Flash <= 1.3 KB (measured); `MAX_SOUND_COST` +16 B; `ParamSnapshot` +12 B, `PartParams` -12 B.
-- Per-Part MIDI mapping of sends (#247, ADR 0128) needs nothing special: they are Sound params; CC 91/93 are candidate defaults.
+- Per-Part MIDI mapping of sends (private #247, ADR 0128) needs nothing special: they are Sound params; CC 91/93 are candidate defaults.
 
 ## Sources
-- `docs/superpowers/specs/2026-10-11-sends-with-the-sound-design.md`; #247, #461; ADR 0010, 0043, 0044, 0086, 0107, 0112, 0119, 0120, 0128.
+- `docs/superpowers/specs/2026-10-11-sends-with-the-sound-design.md`; private #247, private #461; ADR 0010, 0043, 0044, 0086, 0107, 0112, 0119, 0120, 0128.

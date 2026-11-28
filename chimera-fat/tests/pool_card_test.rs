@@ -4,7 +4,7 @@
 //! The pool on the arena against a card that fails (ADR 0087, Review Focus
 //! 1): a load's second pass cut short leaves NEW's arena, not half of one;
 //! a 128-slot project save cut or refused at every block write keeps a
-//! generation, cross-links nothing and loses no cluster but the one #359
+//! generation, cross-links nothing and loses no cluster but the one private #359
 //! leaves.
 
 #[path = "common/ab.rs"]
@@ -294,7 +294,7 @@ fn project_save_cut_at_every_write() {
     cut_at_every_write(full);
 }
 
-/// The same on a 175 KB project whose chain crosses FAT sectors (#362 is
+/// The same on a 175 KB project whose chain crosses FAT sectors (private #362 is
 /// a device error, not a cut).
 #[test]
 fn dense_project_save_cut_at_every_write() {
@@ -340,7 +340,7 @@ fn cut_at_every_write(base: Base) {
 /// After a fault: the next change on the card, as any save would make,
 /// settles a chain or a FAT 2 sector the card refused; then nothing is
 /// cross-linked or over its chain, and no cluster is lost unless the
-/// failed write was the entry's (#359 leaves that chain for #360).
+/// failed write was the entry's (private #359 leaves that chain for private #360).
 fn assert_no_leak(
     base: Base,
     what: &str,
@@ -398,7 +398,7 @@ fn project_save_device_error_no_leak() {
 
 /// A device error as a chain crosses into the next FAT sector, FAT 2's
 /// write among them, strands nothing: `drop_chain` frees the new sector's
-/// first cluster (#362), with no sweep.
+/// first cluster (private #362), with no sweep.
 #[test]
 fn sector_crossing_fat2_error_loses_nothing() {
     let base: Base = full;

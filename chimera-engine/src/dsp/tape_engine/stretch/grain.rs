@@ -219,7 +219,7 @@ pub struct Grains {
     win: Window,
     /// The lock's period on a pitched source.
     period: Option<Period>,
-    /// Its own-period search waits for a block with one left (#777).
+    /// Its own-period search waits for a block with one left (private #777).
     searching: bool,
     /// The block count it last rendered in (`period::rendering`).
     seen: u32,
@@ -295,7 +295,7 @@ impl Grains {
             Dir::Rev => Cloud::struck(&Src::<true>::new(*v, win.base, win.len), first),
             Dir::Fwd => Cloud::struck(&Src::<false>::new(*v, win.base, win.len), first),
         };
-        // The lock waits for the note's first block (#777): no grain
+        // The lock waits for the note's first block (private #777): no grain
         // starts before it, so it plays as found at note-on; a block runs
         // one window's own search at most, and a note past it plays
         // unlocked till a later block has one.
@@ -365,7 +365,7 @@ impl Grains {
         p: &TapeEngineParams,
         sr: u32,
     ) -> bool {
-        // A search the note-on's block had no room for (#777): unlocked
+        // A search the note-on's block had no room for (private #777): unlocked
         // till then, as a source that doesn't repeat plays.
         super::period::rendering(&mut self.seen);
         if self.searching
@@ -597,7 +597,7 @@ fn pointer_speed(win: Window, length: Seconds, motion: f32, sr: u32) -> Speed {
 /// first frames repeat (`period::of_window`, once a window), as found: a chord's common period
 /// is a multiple of its root's, and ROOT's would put its fifth out of
 /// phase. Two periods fit the window, or none.
-/// `None` while the window's own search waits for a block (#777).
+/// `None` while the window's own search waits for a block (private #777).
 fn lock_period(p: &TapeEngineParams, v: &WholeRow<'_>, win: Window) -> Option<Option<Period>> {
     let Some(yin) = Period::new(p.period) else {
         let rate = u32::from(v.desc().rate());

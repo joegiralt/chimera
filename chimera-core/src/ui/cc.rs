@@ -251,7 +251,7 @@ type PointHint = fn(Pointed) -> Hint;
 /// The door's `hear`: `UiState::hear_in`.
 type Hear = fn(&mut UiState, &mut dyn Iterator<Item = HeardEv>, Ms, bool);
 
-/// Without `midi-map` (the bench builds, #507) nothing heard is applied:
+/// Without `midi-map` (the bench builds, private #507) nothing heard is applied:
 /// the ring drained and dropped, as with the door closed.
 #[cfg(not(feature = "midi-map"))]
 fn deaf(_: &mut UiState, ev: &mut dyn Iterator<Item = HeardEv>, _: Ms, _: bool) {

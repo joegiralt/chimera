@@ -174,7 +174,7 @@ impl Sim {
             .go_for_test(Location::pages(p, chain.locate(def.id)?));
         self.ui.focus_for_test(how.focus.map_or(0, Slot::index));
         // The same instant as the mirror's still: the display's own motion
-        // at rest, whatever this simulator drew before (#1035).
+        // at rest, whatever this simulator drew before (private #1035).
         self.ui.still_for_test();
         // Its refusals' toasts gone: the editor's screens show none.
         self.ui.step_toast(60_000);
@@ -275,7 +275,7 @@ fn same_as_sim(sim: &mut Sim, m: &mut Mirror, vals: &[(String, f32)], how: &str)
         assert_eq!(m.ed_line(&get), sim.ask(&get), "{e:?} {how}: {a}");
     }
     // Bit for bit, not to `ed get`'s text alone: what it printed read
-    // back as the value the sim holds (#1035).
+    // back as the value the sim holds (private #1035).
     for (a, _) in vals {
         let at = EdAddr::parse(a.as_bytes()).unwrap();
         let (mine, theirs) = (m.stored(addr(a)), ed_stored(&sim.ui, at));
@@ -309,13 +309,13 @@ fn same_as_sim(sim: &mut Sim, m: &mut Mirror, vals: &[(String, f32)], how: &str)
 }
 
 /// The seeds `a_render_is_the_desktop_simulators` and the stills draw
-/// from: several, so no one Sound's luck passes them (#1035 hid behind
+/// from: several, so no one Sound's luck passes them (private #1035 hid behind
 /// 0x5EED_0000 until a new param moved its draws).
 const SEEDS: [u64; 4] = [0x5EED_0000, 0x5EED_0100, 0x0BAD_C0DE, 0x1035_1035];
 
 /// A still is its Sound's, its page's and its focus's alone: the same
 /// page drawn first, again, and after every other page is the same
-/// picture, on Sounds whose LFOs move the cells shown (#1035: the display
+/// picture, on Sounds whose LFOs move the cells shown (private #1035: the display
 /// LFOs ran on from paint to paint, so a gauge sat where the paints before
 /// it left it).
 #[test]

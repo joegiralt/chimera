@@ -4,7 +4,7 @@
 - **Deciders:** owner (UAT 2026-10-07: "the filter should be smooth and never ever steppy"), firmware
 
 ## Context
-The root-cause report (private notes) found the stepping in the parameters, not in any TYPE's DSP. Every TYPE already ramps `g` and `k` across a block (#53). But:
+The root-cause report (private notes) found the stepping in the parameters, not in any TYPE's DSP. Every TYPE already ramps `g` and `k` across a block (private #53). But:
 
 - CUTOFF ticked **156 Hz linear**: 1,099 c a tick at 176 Hz, 17 c at 15.6 kHz. The panel's acceleration (1, 2, 4, 5, 10 ticks a detent) made a normal turn up to 10 ticks, **998 c in one block** (750 c/ms) on the real path.
 - Nothing eased CUTOFF, RES or the FREQ/Q route amounts (ENV AMT, KEYBD, FM1–3, QM) between the encoder and the voice. Each detent reached the filter as a one-block jump, then held: a staircase, and on a resonant 2040 each stair pings.
@@ -31,7 +31,7 @@ The root-cause report (private notes) found the stepping in the parameters, not 
 ## Consequences
 - CPU (estimated, not benched on the unit): per Part with a voice, a block: one `log2`, one `exp2` while gliding, 16 amount divides and 18 one-pole steps, ~400–500 cycles: 6–8 cycles a sample per sounding Part, ≤ ~50 with all six sounding, ~0.5 % of the 10,000 a sample at 480 MHz. A silent Part costs a flag. The voices' FREQ/Q sums read eight `f32`s in place of eight `i8`s.
 - RAM: `[(Knobs, Loads); 6]` and the coefficient in `Instrument`, ~0.5 KB of D2's 121 KB left. No voice-chain bytes.
-- Flash: +1.8 KB on the default build (49.0 KB left with LADDER and EXP B). The bench's `bench-stress,orbit` set was 28 B from full on main and overflowed with this; the bench builds now leave out the console's `put` (`card-put`, ~7 KB, which no bench run needs), so every bench set keeps ≥ 5 KB (#303).
+- Flash: +1.8 KB on the default build (49.0 KB left with LADDER and EXP B). The bench's `bench-stress,orbit` set was 28 B from full on main and overflowed with this; the bench builds now leave out the console's `put` (`card-put`, ~7 KB, which no bench run needs), so every bench set keeps ≥ 5 KB (private #303).
 - A turn of CUTOFF, RES, ENV AMT, KEYBD or a jack amount now lands 30 ms late (63 % in 30 ms, 95 % in 90 ms).
 - A p-lock or MIDI CC on CUTOFF (when wired) glides too; it should denormalize through `ParamSpec::denormalize`, so a 7-bit CC steps 1/12.7 octave, eased.
 - Not eased: the taps' amounts (OP 5/6 → FREQ, Q) keep their one-block ramp; ENV AMT's own law stays 10/127 oct a unit (94 c), coarse but now glided.
@@ -39,5 +39,5 @@ The root-cause report (private notes) found the stepping in the parameters, not 
 
 ## Sources
 - (private notes) and its harness `steppy/steppy.rs.txt`.
-- ADR 0096 (filter types), ADR 0101 (voice chain bytes), #53 (the `g` ramp), #391 (ENV → FREQ sub-block, separate).
+- ADR 0096 (filter types), ADR 0101 (voice chain bytes), private #53 (the `g` ramp), private #391 (ENV → FREQ sub-block, separate).
 - `chimera-core/src/dsp/filter/knobs.rs`, `chimera-core/src/block.rs` (`Scale`), `chimera_hal::encoder_accel`.

@@ -82,7 +82,7 @@ const RATES: usize = 64;
 /// `attack_add` and `decay_log2` of every effective rate at the build's
 /// `SAMPLE_RATE`, computed at compile time by the same `const fn`s, so a
 /// note-on reads them bit for bit instead of running `exp2` and a division
-/// per stage (#355). 512 B of flash.
+/// per stage (private #355). 512 B of flash.
 struct RateTables {
     attack_add: [f32; RATES],
     decay_log2: [f32; RATES],
@@ -90,7 +90,7 @@ struct RateTables {
 
 const SR: f32 = crate::hw::SAMPLE_RATE as f32;
 
-/// A retrigger's fastest attack, 0 to 1 (#486): 2 ms, the shortest that
+/// A retrigger's fastest attack, 0 to 1 (private #486): 2 ms, the shortest that
 /// reads click-free on a MONO legato bass at every glide time.
 pub const RETRIGGER_SECONDS: f32 = 0.002;
 const RETRIGGER_ADD: f32 = 1.0 / (RETRIGGER_SECONDS * SR);
@@ -164,7 +164,7 @@ pub enum Stage {
     Decay2,
     Release,
     /// From the floor to silence, a straight line over `FADE` samples
-    /// (#695): a snap there is a step an open filter lets through.
+    /// (private #695): a snap there is a step an open filter lets through.
     Fade,
 }
 
@@ -223,7 +223,7 @@ impl OpEnv {
 
     /// Attacks from the current level, so a retrigger never clicks: a
     /// sounding operator's attack takes at least `RETRIGGER_SECONDS` a full
-    /// scale (#486), where AR 31's 12 samples would step its level mid-wave.
+    /// scale (private #486), where AR 31's 12 samples would step its level mid-wave.
     /// A note from silence keeps its snap.
     pub fn note_on(&mut self, coefs: EnvCoefs) {
         self.coefs = match self.stage {

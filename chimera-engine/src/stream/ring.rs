@@ -602,7 +602,7 @@ impl<'r> CardSide<'r> {
 
     /// Filling → Ready; false if the fill was dropped (cancelled). The
     /// chunk after it, Ready already and Unguarded (it landed first: a
-    /// requeue), takes its guard from it (#581).
+    /// requeue), takes its guard from it (private #581).
     pub fn fill_done(&mut self, c: Claim) -> bool {
         self.live[c.voice.index()][c.slot.index()] = false;
         let done = self

@@ -1,6 +1,6 @@
 > Kept from the circuit-2040 lab ledger (private notes, 2026-10-20). Paths and commands below are the lab's, on branch `circuit-2040`; the models now live in `chimera-circuits/src/ssm2040_prophet/` (see `README.md`). The WAVs it names stay in the ledger.
 
-# SSM2040 / Prophet-5 rev 1/2 filter: component-level research (#711, circuit 1)
+# SSM2040 / Prophet-5 rev 1/2 filter: component-level research (private #711, circuit 1)
 
 Date 2026-10-20. Desktop/lab only. Owner: "The 2040 to me still doesn't sound like a Prophet." Filters only.
 Downloads (untrusted, read as images/text only) are in `dl/` beside this file; none go in the repo.

@@ -41,7 +41,7 @@ mod imp {
     static PEAKS_READ: AtomicBool = AtomicBool::new(false);
 
     /// After the console's `stats`: the load and voice peaks start over,
-    /// as the loop's does (#995).
+    /// as the loop's does (private #995).
     #[cfg(feature = "usb-console")]
     pub fn restart_peaks() {
         PEAKS_READ.store(true, Ordering::Relaxed);

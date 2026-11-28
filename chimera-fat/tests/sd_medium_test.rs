@@ -140,7 +140,7 @@ fn no_card_is_no_card() {
     assert!(!calls.contains(&Call::SetPhase(BusPhase::Data)));
 }
 
-/// #186: when the presence check finds the slot empty, the bus starts the
+/// private #186: when the presence check finds the slot empty, the bus starts the
 /// acquire with its deadline already passed. The mount then fails as
 /// `NoCard` at each acquire's first transaction: no library retry, no delay.
 #[test]

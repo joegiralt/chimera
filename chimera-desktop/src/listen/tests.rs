@@ -249,7 +249,7 @@ fn take(ramp: bool) -> Vec<f32> {
 }
 
 /// A take's onset from silence has no peers before it, so curvature
-/// alone flags a declicked attack (#385); told where takes start, the QA
+/// alone flags a declicked attack (private #385); told where takes start, the QA
 /// judges an onset by its step against the material's own slope after
 /// it.
 #[test]
@@ -268,7 +268,7 @@ fn a_step_at_an_onset_fails() {
 }
 
 /// A sub's period, 30 Hz here, is past the old ±1024-sample reach (47
-/// Hz): its edges, one a period, read as clicks (#485). A train of the
+/// Hz): its edges, one a period, read as clicks (private #485). A train of the
 /// same small bump every 1600 samples is a tone, not a click.
 #[test]
 fn a_low_periodic_edge_passes() {

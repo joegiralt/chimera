@@ -392,7 +392,7 @@ mod maps_asked {
     }
 
     // A host's: each thread its own (a test is a thread with its own
-    // box; another's ask is never this one's: #1053's class), as the
+    // box; another's ask is never this one's: private #1053's class), as the
     // desktop runs its console and UI on one.
     #[cfg(not(target_os = "none"))]
     extern crate std;
@@ -796,7 +796,7 @@ mod asked_tests {
     extern crate std;
 
     /// Another thread's `ed maps` (another test's box) is not this one's
-    /// to list (#1053's class: it took this test's listing).
+    /// to list (private #1053's class: it took this test's listing).
     #[test]
     fn another_threads_ask_is_not_this_ones() {
         super::maps_asked::set(false);

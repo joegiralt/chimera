@@ -58,7 +58,7 @@ Sub-project 4 of the algorithmic engine: see `2026-09-26-algo-engine-design.md` 
 
 ## Living ALGO diagram
 
-It builds on sub-project 1's A/B blend and #30's overlap fix.
+It builds on sub-project 1's A/B blend and private #30's overlap fix.
 
 - **Node size:** each node's radius scales with its operator's LEVEL, between 60 % and 100 % of the layout radius. The overlap guarantee is checked at 100 %.
 - **Rings:** a ring around each node is lit in proportion to that operator's current envelope level. It is dark when nothing sounds.

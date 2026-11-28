@@ -116,7 +116,7 @@ buffer size, so the library has to be written for that.
      `DIFFUSER_MS` (ADR 0095). They are allowed in `chimera-dsp` and in paid
      plugins and carry `OwnerExempt { adr: 0095, ruling: 2026-10-08 }`, so the
      generated third-party notices list them. They are not quarantined. The
-     legal question is tracked on #410 for the owner's counsel and is not a
+     legal question is tracked on private #410 for the owner's counsel and is not a
      blocker. Adding to the list needs a new ADR.
 7. **A block enters `chimera-dsp` only when:**
    - **A product needs it now:** it lands in the same PR as its first caller
@@ -132,7 +132,7 @@ buffer size, so the library has to be written for that.
      cycles come at ship through the product's voice bill (`Cost` stays in
      `chimera-engine`; hardware checks happen at ship).
    `Measured` blocks come from a capture rig in chimera-utils, tracked in
-   issue #425; it waits for the first such block.
+   private issue #425; it waits for the first such block.
 8. **Stability of the sound.** `chimera-dsp` is versioned (semver, in-repo).
    Its goldens are the contract: a change that moves a golden is breaking, and
    lands as a new block or as a `Revision` taken at construction. The firmware
@@ -180,7 +180,7 @@ buffer size, so the library has to be written for that.
   `[profile.dev.package.chimera-dsp] opt-level = 1` beside the engine's, and
   the stack-check guard covers it.
 - The MidiVerb exemption is a recorded owner decision with an open legal
-  question (#410), not a cleared one.
+  question (private #410), not a cleared one.
 
 ## Sources
 - Owner's direction, 2026-10-08 (DSP company plan; the curation and tier
@@ -190,4 +190,4 @@ buffer size, so the library has to be written for that.
   (LADDER, 2040 models), ADR 0023 (TX81Z ratios from the manual).
 - ADR 0032 (MODAL provenance: Mutable's MIT notice), ADR 0098/0100
   (chimera-utils A/B tool).
-- Issues #410 (MidiVerb legal question), #425 (capture rig).
+- Private issues #410 (MidiVerb legal question), private #425 (capture rig).

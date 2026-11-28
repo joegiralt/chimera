@@ -28,8 +28,8 @@ use screen::*;
 // BREATH and VOX in the bank: the pool bar counts their bytes.
 // Re-recorded for ADR 0187: INIT TAPE joins the browser and NEW; the pool
 // meter, cost and the factory TAPE row follow.
-// Re-recorded for #562: a Part's SOUND and MIX headers draw six Part dots.
-// Re-recorded for #614 (FX in the filter, Task 7: layout A), the map
+// Re-recorded for private #562: a Part's SOUND and MIX headers draw six Part dots.
+// Re-recorded for private #614 (FX in the filter, Task 7: layout A), the map
 // without DRV, FLT's and AMP's new cells: engine_algo, algo_alg,
 // algo_alg_morph_dimmed, algo_formant_page, mod_matrix_morph_inert,
 // algo_wave, algo_level, algo_osc_last, algo_op_page_3,
@@ -60,9 +60,9 @@ use screen::*;
 // flt_front_fx, row_amp. Gone: row_drv, amp_sym, flt_mod_2040_exp.
 // Re-recorded in Task 14: the curve viz draws SOFT and FOLD at their
 // `MAKE_UP` 0.483 and 0.684 (flt_fx_soft, flt_fx_fold, _soft_pre, _fold_post).
-// Again for the TAPE merge: every TAPE map drops DRV (#614), and
+// Again for the TAPE merge: every TAPE map drops DRV (private #614), and
 // sound_browser_pool_full counts main's factory bytes.
-// #698: WOW dims at TAPE 0 and LOOP's and PING's FADE under an AMP route
+// private #698: WOW dims at TAPE 0 and LOOP's and PING's FADE under an AMP route
 // (tape_page_*); START and END read time (tape_strip_oneshot*,
 // tape_strip_loop_reversed, tape_src_pool, tape_src_loaded).
 // Re-recorded for the FREQ MOD / RES MOD band naming its source: flt_mode, flt_mod_clean.
@@ -97,7 +97,7 @@ use screen::*;
 // New: amp_gate, amp_sends. Re-recorded: row_amp, amp_vel_dimmed,
 // amp_vel_live, modal_amp, large_bigviz_filter (an AMP screen),
 // large_modal_amp; sound_browser_pool_full (a dense Sound is 15 B larger).
-// Review of #761: TAPE cells read their engine laws' units (TRON's LENGTH
+// Review of private #761: TAPE cells read their engine laws' units (TRON's LENGTH
 // in seconds, SCRUB's LENGTH, FADE and DRAG in ms, DRIFT in %, SPEED as a
 // factor), the readout names MODEL and DIRECTION in full, and SLICE is
 // never shown (tape_deck_*, tape_page_stretch*, tape_strip_*,
@@ -106,7 +106,7 @@ use screen::*;
 // ADR 0209: WALK's glyph is STRAIGHT, runners on the home straight
 // (tape_deck_* and tape_page_* of WALK's ways, tape_strip_* but stretch,
 // transwave, scrub and loop_reversed).
-// #514 (ADR 0236): the matrix gains WHEEL and PRESS rows (mod_matrix,
+// private #514 (ADR 0236): the matrix gains WHEEL and PRESS rows (mod_matrix,
 // mod_matrix_wide, mod_matrix_algo_taps at 11 px rows, mod_matrix_modal,
 // mod_matrix_morph_inert); sound_browser_pool_full: MAX_SOUND_COST 2928.
 // ADR 0252: the matrix gains the SLIDE row (MPE's timbre, CC 74):
@@ -117,16 +117,16 @@ use screen::*;
 // pad's), the mixer's too at rest; a choice cell keeps its own hint.
 // Re-recorded for the ALGO UI batch (ADRs 0298-0300): algo_ar, algo_d1l,
 // algo_d2r, row_osc_mid, row_osc_last (the envelope pages' names in the
-// header, the row and the band, #956, #987); algo_osc_last (FBK's hint
-// for its two turns, #990); algo_op_page_3, algo_op_page_3_turned (FDBK to a
-// tenth, #990); sound_browser_pool_full (the dense test Sound keeps a
+// header, the row and the band, private #956, private #987); algo_osc_last (FBK's hint
+// for its two turns, private #990); algo_op_page_3, algo_op_page_3_turned (FDBK to a
+// tenth, private #990); sound_browser_pool_full (the dense test Sound keeps a
 // fractional FDBK, 0.1K more); large_settings_personal (ALGO PAGES' row,
-// #985). New: algo_alg_loops (the chart's loops, #989), algo_fine_ratio (#986),
+// private #985). New: algo_alg_loops (the chart's loops, private #989), algo_fine_ratio (private #986),
 // row_osc_ops, settings_personal_algo.
-// env_a, row_mod: HOLD's bottom reads 0.001 ms (#159). Every browser and
-// library list: a row's cost stops clear of MODAL (#640). mixer_master,
-// mixer_master_key: OUT clear of KEY's hint (#1066).
-// mixer_fx_reverb_gate_sync: the TAIL at its synced LENGTH (#366).
+// env_a, row_mod: HOLD's bottom reads 0.001 ms (private #159). Every browser and
+// library list: a row's cost stops clear of MODAL (private #640). mixer_master,
+// mixer_master_key: OUT clear of KEY's hint (private #1066).
+// mixer_fx_reverb_gate_sync: the TAIL at its synced LENGTH (private #366).
 const GOLDENS: &[(&str, u64)] = &[
     ("engine_algo", 0xf68690304bba80fb),
     ("algo_alg", 0x6a6639f41cb3937f),
@@ -136,9 +136,9 @@ const GOLDENS: &[(&str, u64)] = &[
     ("algo_formant_page", 0x9a754f07cd0323c3),
     // Re-recorded: four fixed columns, FREQ Q VCA FOLD (filter-types § 7);
     // then ALGO's ten rows of 14, OP5 and OP6 with X cells (Task 17);
-    // then FOLD's column named FX (#614).
+    // then FOLD's column named FX (private #614).
     ("mod_matrix_morph_inert", 0x944b388af88ae6a8),
-    // Re-recorded: WAVE shows its scope (#310).
+    // Re-recorded: WAVE shows its scope (private #310).
     ("algo_wave", 0x7e339372006543ce),
     // Re-recorded: a knob that glides shows a bar (ADR 0112).
     ("algo_level", 0x4a980303b60457a9),
@@ -152,7 +152,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("algo_op_page_frmt", 0x5da1e716152e57f2),
     ("algo_op_page_nois", 0x2f69260b2cd74c4f),
     ("algo_op_page_3_turned", 0xd28c1606c14dda3a),
-    // The ENV stages' band draws the focused operator's envelope (#311).
+    // The ENV stages' band draws the focused operator's envelope (private #311).
     // Re-recorded: a knob that glides shows a bar (ADR 0112).
     ("algo_ar", 0x43fea77e6f5fcc91),
     // Re-recorded: a knob that glides shows a bar (ADR 0112).
@@ -170,14 +170,14 @@ const GOLDENS: &[(&str, u64)] = &[
     // Each type's FLT and FLT › MOD (filter-types § 5, Task 17): CLEAN's
     // NOTCH1, the 2040's lowered pass band and KEYBD HALF, its fixed MODE
     // dimmed and VOICE EXP, DIRTY's NOTCH1 at FREQ (its own MODE names).
-    // Layout A (#614): VOICE EXPNDR on FLT (flt_2040_exp, was
+    // Layout A (private #614): VOICE EXPNDR on FLT (flt_2040_exp, was
     // flt_mod_2040_exp), KEYBD HALF on FLT › MOD, no MODE cell.
     ("flt_clean", 0x56110a2e1e38df2e),
     ("flt_mod_clean", 0xed08e904e809a166),
     ("flt_2040", 0x15653ec5210b6730),
-    // KIND focused on the 2040: its readout names 4-POLE LP (#614).
+    // KIND focused on the 2040: its readout names 4-POLE LP (private #614).
     ("flt_2040_kind", 0x1e8668949f243f60),
-    // Modulation draws a ghost beside the set curve (#575).
+    // Modulation draws a ghost beside the set curve (private #575).
     ("flt_2040_env_amt", 0xdabadff9e26fed4f),
     ("flt_clean_lfo", 0xcdf3c95d4dd3230c),
     ("flt_mod_2040", 0x874d2be769536a3a),
@@ -189,10 +189,10 @@ const GOLDENS: &[(&str, u64)] = &[
     ("flt_sem", 0x75e5ccb533d0012e),
     ("flt_mod_sem", 0x2fb7e90b0c31855c),
     ("flt_sem_bp", 0x0a6d2faa61b68b67),
-    // New (#574): the peak at its real height, 2040 RES 0.3, CLEAN BP2 and
+    // New (private #574): the peak at its real height, 2040 RES 0.3, CLEAN BP2 and
     // LADDER RES 0.
-    // Re-recorded on the merge of main (#614): the filter picture and the
-    // #574 rows in layout A (also flt_clean, flt_2040, flt_dirty, flt_ladder,
+    // Re-recorded on the merge of main (private #614): the filter picture and the
+    // private #574 rows in layout A (also flt_clean, flt_2040, flt_dirty, flt_ladder,
     // flt_2040_kind, flt_2040_exp, flt_led_full, flt_front_fx, row_flt,
     // bigviz_filter above).
     ("flt_2040_res_30", 0xec0d1a26aabe229b),
@@ -200,7 +200,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("flt_ladder_res_0", 0xb120396d7760b858),
     // The LEVEL LED at 0 (dark), ½ and 1: beside LEVEL, beside the 2040's
     // DRIVE and in FLT's viz corner (Task 17); then beside FLT › FX's INPUT
-    // (#614).
+    // (private #614).
     ("flt_led_0", 0x2a0c2d8f445b3bcb),
     ("flt_led_half", 0xd993efce284a52a2),
     ("flt_led_full", 0xc679e27959a0f747),
@@ -208,14 +208,14 @@ const GOLDENS: &[(&str, u64)] = &[
     // FB on FLT › MOD (ADR 0190).
     ("flt_mod_fb", 0x7a70ad43f0467c9f),
     ("flt_mod_repatched", 0xafec0f75419629ad),
-    // FLT › FX (#614): OFF's dashes, SOFT's and FOLD's pots; FX and PLACE
+    // FLT › FX (private #614): OFF's dashes, SOFT's and FOLD's pots; FX and PLACE
     // on FLT's front.
     ("flt_fx_off", 0x704e7f99ed415872),
     ("flt_fx_soft", 0x982351920e9a6c38),
     ("flt_fx_fold", 0xba498eab5731eaf5),
     ("flt_fx_stab", 0x00ef388155cdce8b),
     ("flt_front_fx", 0x0186830cde57e60f),
-    // Task 8 (#614): PLACE's mini glyph in its cell (every FLT front, row_flt,
+    // Task 8 (private #614): PLACE's mini glyph in its cell (every FLT front, row_flt,
     // large_va_drive) and FLT › FX's strip and curve (flt_fx_*, flt_led_*).
     ("flt_fx_soft_pre", 0x999ea6f9fd19cc8a),
     ("flt_fx_fold_post", 0x8dc545b177d7957a),
@@ -248,13 +248,13 @@ const GOLDENS: &[(&str, u64)] = &[
     ("env_b_burst_cycle", 0xace5233f63f26a97),
     ("spd", 0x8354b555c4c1c4a0),
     // Re-recorded: the scope draws the LFO and each control its glyph;
-    // RATE reads Hz (ADR 0177). Then re-recorded on the merge with #614: the
+    // RATE reads Hz (ADR 0177). Then re-recorded on the merge with private #614: the
     // chain map without DRV under main's LFO page.
     ("lfo_classic", 0x7568fbe111210775),
     ("lfo_func", 0xae823f94b4712202),
     // Re-recorded: AMP is the sends over FOLD, VEL, MIX, SYM one page down (sends Task 5);
     // mod_matrix_wide primes FOLD and MIX on their new cells. Then AMP is
-    // the sends and VEL alone, SYM gone (#614).
+    // the sends and VEL alone, SYM gone (private #614).
     ("amp_vel_dimmed", 0xe0e9af0d1e5315c0),
     ("amp_gate", 0x6ae868aee0dac711),
     // AMP › STEREO (ADR 0294).
@@ -364,7 +364,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // (ADR 0303).
     #[cfg(not(feature = "master-tape"))]
     ("mixer_master_key", 0x587fede5712909fd),
-    // Re-recorded: the map names the master tape MTP, not REEL (#646).
+    // Re-recorded: the map names the master tape MTP, not REEL (private #646).
     // Re-recorded: PRT's map node has VOICES under it (ADR 0281).
     #[cfg(feature = "master-tape")]
     ("mixer_part", 0x0b8145c7369cec63),
@@ -373,7 +373,7 @@ const GOLDENS: &[(&str, u64)] = &[
     #[cfg(feature = "master-tape")]
     ("mixer_sends", 0x4f5f9daa56c5aea5),
     // DLY's branch hides REV's label it ran into (TAPE Task 15). With master-tape
-    // the delay pages, GRAIN's among them (#749), map seven nodes with MTP (#756).
+    // the delay pages, GRAIN's among them (private #749), map seven nodes with MTP (private #756).
     // ADR 0324's chorus pages, with MTP on the map.
     #[cfg(feature = "master-tape")]
     ("mixer_fx_chorus_flanger", 0xccdb9806b6c65165),
@@ -428,9 +428,9 @@ const GOLDENS: &[(&str, u64)] = &[
     ("algo_out_p3", 0x543753bd58a29fa6),
     // Re-recorded: four fixed columns, FREQ Q VCA FOLD (filter-types § 7);
     // then ALGO's ten rows of 14, OP5 and OP6 with X cells (Task 17);
-    // then FOLD's column named FX (#614), here and in the next three.
+    // then FOLD's column named FX (private #614), here and in the next three.
     ("mod_matrix", 0x3e8a8279546f39ca),
-    // Task 9 (#614): its FX headers read SOFT's TONE, not SHAP.
+    // Task 9 (private #614): its FX headers read SOFT's TONE, not SHAP.
     ("mod_matrix_wide", 0x2a2f8bbb0ca0416a),
     // OP5 → FREQ, the cursor on OP5's X cell and its hint; MODAL's eight
     // rows of 17 (Task 17).
@@ -486,7 +486,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("factory_no_card", 0xf2356a3f4d7b1db6),
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
     ("factory_tape_row", 0x4bd45a2cf12b8006),
-    // Re-recorded: a fresh project's footer drops NEW (#286).
+    // Re-recorded: a fresh project's footer drops NEW (private #286).
     // Re-recorded: INVERT in cell F (ADR 0126).
     ("settings_personal_theme", 0x69eb789acb0d98db),
     // PERSONALIZE › CHAIN MAP: PAGES, ROW (ADR 0145).
@@ -546,12 +546,12 @@ const GOLDENS: &[(&str, u64)] = &[
     // Re-recorded: a stepped param shows no bar (ADR 0112).
     ("orbit_voice", 0x6500e49745a3f9dc),
     ("orbit_notes", 0x2865bfd4ee762860),
-    // Re-recorded for #961: eight chips are in the font a sharp fits.
+    // Re-recorded for private #961: eight chips are in the font a sharp fits.
     ("orbit_notes_step", 0x05fbacf2c8d5ac66),
     // 32 steps, step 32 picked: the row scrolled to its last eight.
     ("orbit_notes_step32", 0xb434a6c2c107d8c4),
     // TEXT SIZE LARGE (ADR 0154): each its NORMAL case's screen a size up.
-    // Re-recorded on the merge of main (#614): LARGE text (ADR 0154) over the
+    // Re-recorded on the merge of main (private #614): LARGE text (ADR 0154) over the
     // chain map without DRV, and FLT layout A: large_engine_algo,
     // large_algo_level, large_bigviz_filter, large_modal_amp, large_va_drive.
     ("large_engine_algo", 0x05c1170e863ceb31),

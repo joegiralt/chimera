@@ -1,9 +1,9 @@
 # 0085. The master reverb picks a TYPE: QUAD plus ROOM, HALL, GATE, REVERSE and BLOOM
 
 - **Status:** Proposed; superseded in part by [0095](0095-every-reverb-type-matches-its-midiverb-ii-presets.md) (ROOM's and BLOOM's designs, the provenance rule for structure numbers, and the ±30 % A/B pass); supersedes in part [0028](0028-one-alesis-style-reverb.md) (its "one reverb", "TYPE retires" and GRIT, which leaves the reverb); amends [0067](0067-focus-glyphs.md) (the reverb composite); SMEAR's bound and depths amended by [0121](0121-smear-is-bounded-by-the-pitch-it-plays-and-rate-runs-to-2-hz.md)
-- **Deciders:** project owner. The rulings are those of 2026-10-03 on #343 and these of 2026-10-04:
+- **Deciders:** project owner. The rulings are those of 2026-10-03 on private #343 and these of 2026-10-04:
   - QUAD stays exactly as it is, and keeps its name;
-  - modulation is deferred to #345;
+  - modulation is deferred to private #345;
   - "sound first" on CPU;
   - ECHO is dropped;
   - reverbs stay pitch-stable;
@@ -30,13 +30,13 @@ The owner now wants more spaces. The rulings of 2026-10-03:
 
 The rulings of 2026-10-04 add four more:
 - "Sound first": QUAD's cost becomes the target rather than a cap.
-- Modulation waits for a mixer-level design (#345).
+- Modulation waits for a mixer-level design (private #345).
 - ECHO is dropped, since the master tape delay covers it. Its Midiverb
   design moves to a per-Part echo, filed separately.
 - Reverbs stay pitch-stable. A tail is never re-pitched pass after pass,
   and the tape-echo pitch dive belongs to that future per-Part echo.
 
-The #343 spike grouped the Midiverb II's 100 programs by dataflow graph. It
+The private #343 spike grouped the Midiverb II's 100 programs by dataflow graph. It
 found three reverb engines: diffuse loops, tap bursts and an allpass bloom.
 
 ## Decision
@@ -242,7 +242,7 @@ found three reverb engines: diffuse loops, tap bursts and an allpass bloom.
   - **SMEAR** on every TYPE, QUAD included.
   - **No external mod destinations** (owner, 2026-10-04): every mod source
     lives inside a Part, and a mixer-level LFO or matrix is
-    private issue #345. #345 must
+    private issue #345. private #345 must
     supersede ADR 0010 for bus destinations, decide what a semantic slot
     means as a destination, and move any modulated length by crossfade.
     Disk needs no change, because routes are stored by `ParamAddr`.
@@ -437,7 +437,7 @@ found three reverb engines: diffuse loops, tap bursts and an allpass bloom.
     45 ms; sweeps list this as by design.
   - A SIZE move colours the tail with a 30 ms comb per crossfade, as QUAD's
     does.
-  - #142's quiet-send tail loss applies to every TYPE alike.
+  - private #142's quiet-send tail loss applies to every TYPE alike.
 - **Order and acceptance.** Step 0 comes first, and tempo sync waits for
   ORBIT on `main`. ADR 0085 is accepted once every A/B pair passes the
   spec's criterion: each time metric within ±30 % of the named Midiverb
@@ -449,7 +449,7 @@ found three reverb engines: diffuse loops, tap bursts and an allpass bloom.
   - FREEZE;
   - glides and pitch dives in the reverb;
   - saving per-TYPE knobs to the card;
-  - external modulation of the reverb (#345).
+  - external modulation of the reverb (private #345).
 
   Per-TYPE knob memory exists in RAM only.
 
@@ -457,7 +457,7 @@ found three reverb engines: diffuse loops, tap bursts and an allpass bloom.
 - `docs/superpowers/specs/2026-10-04-reverb-types-design.md`.
 - private issue #343: the owner's rulings of 2026-10-03, and the naming ruling.
 - private issue #345: mixer-level modulation.
-- The #343 research spike, kept outside the repository; its prose and measurements are summarised in the spec.
+- The private #343 research spike, kept outside the repository; its prose and measurements are summarised in the spec.
 - github.com/thement/midiverb_emulator (GPL-3.0), read as documentation only.
 - M. R. Schroeder, "Natural sounding artificial reverberation", JAES, 1962.
 - W. G. Gardner, "A realtime multichannel room simulator", 1992.

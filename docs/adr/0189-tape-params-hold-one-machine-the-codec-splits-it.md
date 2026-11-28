@@ -1,7 +1,7 @@
 # 0189. TAPE's params hold one machine; only the codec splits it into MODEL and MODE
 
 - **Status:** Proposed
-- **Deciders:** firmware (TAPE type audit, #697, findings H2 and M3)
+- **Deciders:** firmware (TAPE type audit, private #697, findings H2 and M3)
 - **Supersedes in part:** [0178](0178-tape-model-lists-one-loop-and-ping-and-deck-holds-the-glyphs-knobs.md) § "The block keeps PLAY and its MODE" (the two in-memory fields)
 
 ## Context
@@ -35,6 +35,6 @@ The enum params also decoded loosely. TYPE, WOW and RETRIG read `v as u8 == 0` a
 - **PR C** rewrites the deck around one latched `TapeMachine` state. Task B3 types `NeedsRam::Machine`, which still carries a `TapeModel` here.
 
 ## Sources
-- #697 (the type audit), (private notes) H2 and M3.
+- private #697 (the type audit), (private notes) H2 and M3.
 - ADR 0178 (the flat list), 0170 (the retired codes, `translate_v1`).
 - `chimera-engine/src/dsp/tape_engine/{params,machine,mod}.rs`, `chimera-engine/src/stream/stage/place.rs`, `chimera-core/src/ui/tape_strip/raster.rs`, `chimera-core/tests/tape_machines_test.rs`, `chimera-desktop/tests/factory_tapes_test.rs`.

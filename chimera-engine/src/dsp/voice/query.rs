@@ -63,7 +63,7 @@ impl Voice {
     }
 
     /// Its Part's fast pitch routes can pass a semitone
-    /// (`engines::pitch_ramps`): ALGO ramps its increments (#164).
+    /// (`engines::pitch_ramps`): ALGO ramps its increments (private #164).
     pub fn set_pitch_ramps(&mut self, on: bool) {
         self.slot.set_pitch_ramps(on);
     }
@@ -152,7 +152,7 @@ impl Voice {
     }
 
     /// A streamed note sounds: its deck owns the voice's ring. Otherwise
-    /// the ring holds nothing of this voice's (#586).
+    /// the ring holds nothing of this voice's (private #586).
     pub fn streams(&self) -> bool {
         self.active && self.slot.streams()
     }

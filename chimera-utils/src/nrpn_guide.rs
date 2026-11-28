@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `docs/guide/NRPN.md` (#926): every writable NRPN address (ADR 0216),
+//! `docs/guide/NRPN.md` (private #926): every writable NRPN address (ADR 0216),
 //! grouped by engine and block, with the cell's screen name, its MSB:LSB
 //! and the values it takes, written from `nrpn::chart`, the same code the
 //! firmware answers with. Tests below keep it and `docs/midi/nrpn-chart.md`
@@ -290,7 +290,7 @@ struct JsonCell<'a> {
     codes: Option<&'a Codes>,
 }
 
-/// `NRPN.json` (#983): the page's cells for a script, from the same rows.
+/// `NRPN.json` (private #983): the page's cells for a script, from the same rows.
 pub fn json() -> String {
     let cells = cells();
     let doc = Doc {

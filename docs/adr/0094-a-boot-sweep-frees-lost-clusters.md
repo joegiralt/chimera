@@ -3,19 +3,19 @@
 - **Status:** Accepted (owner, 2026-10-08)
 - **Deciders:** project owner (the card is sealed in the unit and is their
   only one: no write on it that could free a reachable cluster; trigger
-  ruling 2026-10-08, #375); firmware; two adversarial reviews of the
+  ruling 2026-10-08, private #375); firmware; two adversarial reviews of the
   design (2026-10-04, 2026-10-05) and a safety review before unlocking
   (2026-10-08)
 
 ## Context
 A power cut mid-save can leave a new file's clusters marked used with no
 directory entry: up to the whole new chain, 343 clusters for a 175 KB
-project on the 512 B-cluster test card (#360). ADR 0048's layer writes
+project on the 512 B-cluster test card (private #360). ADR 0048's layer writes
 the FAT before the entry, so a cut never cross-links or truncates, but
 nothing ever frees what it strands, and on the owner's card that space
 is gone for good. A device error mid-session is different: the store is
-still running and frees the chain itself (`drop_chain`, #359), except
-when the chain's next cluster sits in the next FAT sector (#362): `alloc`
+still running and frees the chain itself (`drop_chain`, private #359), except
+when the chain's next cluster sits in the next FAT sector (private #362): `alloc`
 marks the new cluster end-of-chain before it links the previous one, and
 a failed flush of the link left `drop_chain` stopping one short.
 
@@ -28,7 +28,7 @@ whose 8.3 names `dir::parse` gives as `Slot::Other`. The store's RAM is
 `SD_IDLE_MS` (600) and `SD_OP_CAP_MS` (10 s).
 
 ## Decision
-- **#362 at its source, not by reordering.** `alloc` keeps writing the
+- **private #362 at its source, not by reordering.** `alloc` keeps writing the
   end mark before the link: linking first would let a cut leave a live
   chain (a growing directory) pointing at a free cluster, which the next
   `alloc` cross-links. `Table` keeps `fresh: Option<(u32, u32)>`, the
@@ -46,7 +46,7 @@ whose 8.3 names `dir::parse` gives as `Slot::Other`. The store's RAM is
   out of scope.
 - **The sweep runs at the boot after an unclean change, and on demand,
   in one card operation.** A power cut is always followed by a boot.
-  Device errors mid-session are #362's fix and the orphan's, and leave
+  Device errors mid-session are private #362's fix and the orphan's, and leave
   the mark dirty too. A card Chimera never wrote (no `/CHIMERA`) gets no
   sweep: its disk check is the computer's job.
 - **The mark: `/CHIMERA/SWEEP.MRK`, one block, written in place.** Clean
@@ -146,7 +146,7 @@ whose 8.3 names `dir::parse` gives as `Slot::Other`. The store's RAM is
   - The request writes in place, or makes the mark if it is `Missing`.
     No `/CHIMERA` is `ERR … nothing to sweep`.
   - SETTINGS › SYSTEM › STORAGE › CLEAN UP is the same request plus a
-    restart, once STORAGE exists (#267).
+    restart, once STORAGE exists (private #267).
 - **The bitmap is the arena's gap.** Before the project loads, the gap is
   unused: `Pool::sweep_scratch` lends it (`ArenaWriter::gap_mut`) and
   asserts no source is published; the sweep zeroes the bits it uses. On
@@ -239,7 +239,7 @@ whose 8.3 names `dir::parse` gives as `Slot::Other`. The store's RAM is
 - **The timing gate, measured.** The gate was: more than about 2 s on the
   owner's card means a trigger before `sweep-free`. On that card (16 GB,
   32 KB clusters, 485,936 of them):
-  - The every-boot dry run measured about 4.3 s (#375), and 3.2 s
+  - The every-boot dry run measured about 4.3 s (private #375), and 3.2 s
     (compare) + 1.6 s (count) + mark by the safety review. Free adds a
     FAT pass of about 1.6 s and its writes, under `SD_OP_CAP_MS` = 10 s.
   - 16 KB-cluster cards timed out every boot.
@@ -251,7 +251,7 @@ whose 8.3 names `dir::parse` gives as `Slot::Other`. The store's RAM is
   milliseconds at 25 MHz.
 
 ## Alternatives considered
-- **Link before marking the new cluster's end (#362 by reordering).**
+- **Link before marking the new cluster's end (private #362 by reordering).**
   A cut between the two writes leaves a live directory chain pointing at
   a free cluster, which the next `alloc` hands out again: a cross-link.
   That is worse than a lost cluster.
@@ -282,7 +282,7 @@ whose 8.3 names `dir::parse` gives as `Slot::Other`. The store's RAM is
   boot. `D`'s copy then made FAT 2 FAT 1's, and the next boot freed the
   files in that tail. A recoverable leak became loss.
 - **Sweep at every boot.** It was the dry run's first shape: 4.3 s on the
-  owner's card, and a timeout at every boot at 16 KB clusters (#375).
+  owner's card, and a timeout at every boot at 16 KB clusters (private #375).
 - **A dirty bit elsewhere.**
   - FAT[1]'s clean-shutdown bit, the volume's own dirty flag, makes a
     computer offer a disk check at every mount while it is set. It also
@@ -325,16 +325,16 @@ whose 8.3 names `dir::parse` gives as `Slot::Other`. The store's RAM is
   kept orphan stale; ADR 0048 already accepts this.
 
 ## Sources
-- #360 private issue #360,
-  #362 private issue #362
+- private #360 private issue #360,
+  private #362 private issue #362
 - ADR 0048 (own FAT layer), ADR 0087 (the arena), ADR 0045 (A/B saves)
 - `chimera-fat/src/sweep.rs`, `chimera-fat/src/mark.rs`,
   `chimera-fat/src/fat.rs`, `chimera-fat/src/store.rs`,
   `chimera-engine/src/storage/sweep.rs`, `chimera-fat/tests/sweep_test.rs`,
   `chimera-fat/tests/mark_test.rs`, `chimera-fat/tests/dosfstools_test.rs`
   (FAT32 at spc 2 and spc 64 too)
-- #375 private issue #375 (the owner's
-  trigger ruling), #267 private issue #267
+- private #375 private issue #375 (the owner's
+  trigger ruling), private #267 private issue #267
   (STORAGE)
 - Microsoft FAT32 File System Specification 1.03 (directory entry, LFN
   and `0x05` rules); dosfstools 4.2 `fsck.fat -n`

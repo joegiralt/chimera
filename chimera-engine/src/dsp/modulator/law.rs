@@ -97,7 +97,7 @@ pub const BURST_LEN: Range = Range {
     min: 0.01,
     oct: 10.965_784,
 };
-/// GLIDE TIME (#254), 1 ms – 2 s: a steal's glide, about there (95 %).
+/// GLIDE TIME (private #254), 1 ms – 2 s: a steal's glide, about there (95 %).
 pub const GLIDE_TIME: Range = Range {
     min: 1e-3,
     oct: 10.965_784,

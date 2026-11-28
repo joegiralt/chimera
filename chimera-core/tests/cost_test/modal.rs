@@ -21,7 +21,7 @@ fn a_pitch_route_on_modal_bills_the_retune() {
         ms
     };
     let modal = ParamSnapshot::for_engine(EngineType::Modal);
-    // The pitch wheel (#437) may retune any Modal voice, so every one bills
+    // The pitch wheel (private #437) may retune any Modal voice, so every one bills
     // the retune whether or not a route does.
     let bare = EngineSlot::cost(&modal, &ModState::new());
     assert_eq!(bare, ModalEngine::cost(&modal.modal) + ModalEngine::PITCH);
@@ -41,7 +41,7 @@ fn a_pitch_route_on_modal_bills_the_retune() {
         ModalEngine::cost(&symp.modal) + ModalEngine::PITCH + ModalEngine::HALO_PITCH
     );
     // ALGO steps its pitch a block; an LFO that can move it past a
-    // semitone ramps it, billed by the Instrument once a publish (#164),
+    // semitone ramps it, billed by the Instrument once a publish (private #164),
     // so the engine's own bill stays as it was.
     let algo = ParamSnapshot::for_engine(EngineType::Algo);
     assert_eq!(
@@ -95,7 +95,7 @@ fn a_structure_route_on_symp_bills_the_chord_glide() {
     }
 }
 
-/// Modal is billed per model (#49), and STRING and SYMP for BODY and the
+/// Modal is billed per model (private #49), and STRING and SYMP for BODY and the
 /// ensemble when on: host estimates until the bench's MDL rows (Modal 2
 /// step A, task 12; `modal` in chimera-stm32/src/bench.rs) read them.
 /// Voices beside the whole FX bus at its worst, on rev V and rev Y: the
@@ -131,7 +131,7 @@ fn modal_bills_each_model() {
         };
         let m = (p.modal.mode, p.modal.body, p.modal.ens_mix);
         let engine = EngineSlot::cost(&p, &ModState::new());
-        // The model's own bill, then the wheel's retune (#437).
+        // The model's own bill, then the wheel's retune (private #437).
         let halo = if p.modal.mode == Sympathetic {
             ModalEngine::HALO_PITCH
         } else {
@@ -175,7 +175,7 @@ fn force_and_speed_take_no_route_so_the_bows_retune_bills_none() {
 
 /// STEAL GLIDE retunes a gliding Modal voice every block, as a PITCH
 /// route does: billed `ModalEngine::PITCH`, once beside a route; ALGO's
-/// glide rides its per-block operator update (#254).
+/// glide rides its per-block operator update (private #254).
 #[test]
 fn a_glide_steal_bills_the_retune() {
     use chimera_core::addr::{BlockRef, ParamAddr};

@@ -103,7 +103,7 @@ impl SymPool {
     }
 
     /// Up to `max` bytes of `note_on_clear`'s lines cleared ahead of the
-    /// note, a block's room at a time (#306, ADR 0311): the main string
+    /// note, a block's room at a time (private #306, ADR 0311): the main string
     /// where the note keeps it (`engine` idle), and the set it will ring,
     /// its own or the one promised, which no voice renders meanwhile.
     /// What it cleared. Inlined into its one caller, bank 2's

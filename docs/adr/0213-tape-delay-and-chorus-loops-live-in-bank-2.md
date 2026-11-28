@@ -1,10 +1,10 @@
 # 0213. Move the TAPE delay's and the chorus's loops to bank 2
 
 - **Status:** Proposed (amends 0202's closed door: GRAIN no longer plays as TAPE closed, the delay is silent)
-- **Deciders:** owner (#793: 0.3's efficiency wins, the sound unchanged), firmware
+- **Deciders:** owner (private #793: 0.3's efficiency wins, the sound unchanged), firmware
 
 ## Context
-#793's bus audit (private notes) found the TAPE delay's and the chorus's sample loops inlined into `instrument::mix_parts` in bank 1: about 3.6 KB and 2.2 KB. Bank 1 is frozen and full (ADR 0198), and the idle skips #793 adds to both loops are new code, so they can't land there. The reverb (0142), GRAIN (0202) and FUZZ (0157) already run once a block through the door.
+private #793's bus audit (private notes) found the TAPE delay's and the chorus's sample loops inlined into `instrument::mix_parts` in bank 1: about 3.6 KB and 2.2 KB. Bank 1 is frozen and full (ADR 0198), and the idle skips private #793 adds to both loops are new code, so they can't land there. The reverb (0142), GRAIN (0202) and FUZZ (0157) already run once a block through the door.
 
 ## Decision
 - **One door call a block each.** `Bank2Door::delay` (`DelayDoor { run }`, replacing 0202's `GrainDoor`) and `Bank2Door::chorus` (`ChorusDoor { process }`). `TapeDelay::run` and `JunoChorus::process_wet` are bank 1's side, as `Reverb::play` is: with `bank2` they call the door; without it they call the kernel directly (the host, and firmware without bank 2).
@@ -18,7 +18,7 @@
 - **Closed, keep TAPE in bank 1 and move only the skip:** most of the 5.5 KB would stay. A closed door already says `NEEDS UPDATE` for the reverb, and every install carries the `.bk2` (0194).
 
 ## Consequences
-- **Flash**, `just check`'s plain release builds, bank 1 before (origin/main `bc20ae7c`'s lines) → after, with #793's DAC round (`vrinta`, −128 to −184 B) in the same lowering. Each line comes down by its Δ, through `BANK1_LOWER=1`, its comment naming this ADR.
+- **Flash**, `just check`'s plain release builds, bank 1 before (origin/main `bc20ae7c`'s lines) → after, with private #793's DAC round (`vrinta`, −128 to −184 B) in the same lowering. Each line comes down by its Δ, through `BANK1_LOWER=1`, its comment naming this ADR.
 
   | Set | Bank 1 line → measured (B) | Δ |
   |---|---|---|
@@ -37,8 +37,8 @@
 
   Bank 2 grows about 8.5 KB (default: 315,232 → 323,776 B). The loops' callers had inlined copies, so it grows by more than 0.3's audit estimated.
 - In a `bank2-gate` build, a live door closed under a ringing delay holds its line. A reopened door plays the tail from where it stopped.
-- The idle skips #793 adds to both loops (the delay's transport stepped exactly, the chorus's phases and write heads) are bank 2's.
+- The idle skips private #793 adds to both loops (the delay's transport stepped exactly, the chorus's phases and write heads) are bank 2's.
 
 ## Sources
-- #793; (private notes). ADR 0061 (effects run at MIX 0), 0137 and 0141 (the door, its labels), 0142 and 0174 (bank 2's cost), 0198 (the freeze), 0202 (GRAIN's door), 0208 (a move's lowering).
+- private #793; (private notes). ADR 0061 (effects run at MIX 0), 0137 and 0141 (the door, its labels), 0142 and 0174 (bank 2's cost), 0198 (the freeze), 0202 (GRAIN's door), 0208 (a move's lowering).
 - `chimera-engine/src/dsp/delay/tape.rs`, `chimera-engine/src/dsp/chorus.rs` (`kern`), `chimera-engine/tests/grain_proxy_test.rs`.

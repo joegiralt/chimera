@@ -331,7 +331,7 @@ impl<D: Medium> FatStore<D> {
         Ok(got)
     }
 
-    /// The lost-cluster sweep (#360): `Store::sweep`, one operation under
+    /// The lost-cluster sweep (private #360): `Store::sweep`, one operation under
     /// the card's deadlines. `DryRun` reads through `ReadOnly` and never
     /// heals: no stale sector or orphan is touched, no FSInfo patched.
     pub fn sweep(&mut self, vol: VolumeId, mode: Sweep, marks: &mut [u8]) -> SweepSeen {
@@ -619,7 +619,7 @@ impl<D: Medium> Store for FatStore<D> {
         };
         // Another card than the last mount's: the streams stop before the
         // card's address is published (`mounted`) and before any caller
-        // sees it (#1083). Only over `Clear` (`Medium::moved`, one
+        // sees it (private #1083). Only over `Clear` (`Medium::moved`, one
         // compare-exchange): a read fault stays, its re-init follows the
         // new card all the same.
         if self.last.is_some_and(|l| l != id) {

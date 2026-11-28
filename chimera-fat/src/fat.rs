@@ -105,7 +105,7 @@ pub struct Table<'a, B: Blocks> {
     cache: &'a mut FatCache,
     /// The `(prev, c)` of the last `alloc` whose `c` sits in another FAT
     /// sector than `prev`: `c` reads end-of-chain before `prev`'s link to
-    /// it is known to be in FAT 1 (#362). Cleared once a flush carrying
+    /// it is known to be in FAT 1 (private #362). Cleared once a flush carrying
     /// the link lands there; `alloc` flushes first while one is pending,
     /// so there is at most one.
     fresh: Option<(u32, u32)>,
@@ -282,7 +282,7 @@ impl<'a, B: Blocks> Table<'a, B> {
     /// error stopped its write, as far as the card has it: what the cache
     /// held unflushed is dropped first, so the walk ends where the card's
     /// copy does. A pending `fresh` cluster goes too if the walk ends on
-    /// its `prev` (#362). A card that refuses keeps what is left for the
+    /// its `prev` (private #362). A card that refuses keeps what is left for the
     /// next `heal`, and the error returns. An orphan still unhealed (no
     /// operation reaches here before `heal`) is kept, and this chain left
     /// for the sweep: `Corrupt`.

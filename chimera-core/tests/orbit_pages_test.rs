@@ -1087,7 +1087,7 @@ fn a_target_change_redraws_orb() {
     assert_ne!(after.1, before.1, "the RING cell redraws");
 }
 
-/// #961: NOTE turned through an octave, sharps and naturals, redraws its
+/// private #961: NOTE turned through an octave, sharps and naturals, redraws its
 /// own chip alone: the others keep their font, and none falls to a pitch
 /// mark. A STEP ring's picked step stays put under any turn.
 #[test]

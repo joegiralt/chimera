@@ -4,7 +4,7 @@
 - **Deciders:** owner (2026-11-20, private issue #1037, the design's four questions answered), firmware
 
 ## Context
-The master compressor (ADR 0030) keyed itself from the whole mix: one detector on the sum of all three DAC pairs, one gain on every pair. A kick and a pad through it gave glue and never the pump a kick-keyed compressor gives, and the owner asked for a sidechain (#1037): "follow the Analog Rytm: the compressor works on ranges, not Parts", then the Parts after the ranges.
+The master compressor (ADR 0030) keyed itself from the whole mix: one detector on the sum of all three DAC pairs, one gain on every pair. A kick and a pad through it gave glue and never the pump a kick-keyed compressor gives, and the owner asked for a sidechain (private #1037): "follow the Analog Rytm: the compressor works on ranges, not Parts", then the Parts after the ranges.
 
 Precedent, read in the manuals (design: (private notes), Part 1):
 - **Elektron Analog Rytm MKII** (manual OS 1.71, B.4): SEQ, the sidechain EQ, is OFF, LPF ("characteristic pumping"), HPF (avoids pumping) or HIT ("balanced"); four fixed curves on what the compressor analyses, never on the audio, with no corner published and no corner control. MIX 0–127 is parallel compression. RAT ends at MAX. A gain-reduction bar.

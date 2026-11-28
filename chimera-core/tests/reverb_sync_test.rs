@@ -128,7 +128,7 @@ fn jitter_at_a_fold_boundary_never_flips_it() {
     }
 }
 
-/// The tempo is a beat's samples as they are, on no grid (#1046): 141.7
+/// The tempo is a beat's samples as they are, on no grid (private #1046): 141.7
 /// BPM is 141.7, not 141.75; the clock's jitter is held upstream.
 #[test]
 fn a_beat_maps_to_its_tempo() {
@@ -418,7 +418,7 @@ fn retargets(tempos: &[Tempo]) -> Vec<(usize, f32, f32)> {
 }
 
 /// `retargets` past `bpm` BPM: tempo changes, not the run's refinements
-/// (#1046).
+/// (private #1046).
 fn moves_past(tempos: &[Tempo], bpm: f32) -> Vec<(usize, f32, f32)> {
     retargets(tempos)
         .into_iter()
@@ -451,7 +451,7 @@ fn steady_clocks_never_retarget() {
         let all = retargets(&tempos);
         println!("{bpm} BPM ±{jit} ms: {} retargets {all:?}", all.len());
         // The settled average taken once, then only the run's refinements
-        // (at 2, 4, 8 … beats, #1046), each under the first beat's drain,
+        // (at 2, 4, 8 … beats, private #1046), each under the first beat's drain,
         // a block in a beat: 0.4 % at 174 BPM.
         let moves = moves_past(&tempos, bpm * 0.005);
         assert!(moves.len() <= 1, "{bpm}: {moves:?}");
@@ -607,7 +607,7 @@ fn clock_dropout_moves_synced_length_once() {
     let changes: Vec<_> = targets
         .windows(2)
         .enumerate()
-        // Past a ms: the run's refinements move it by tenths (#1046).
+        // Past a ms: the run's refinements move it by tenths (private #1046).
         .filter(|(_, w)| (w[0] - w[1]).abs() > 1.0)
         .map(|(b, w)| (b + 1, w[0], w[1]))
         .collect();

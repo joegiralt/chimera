@@ -82,7 +82,7 @@ static mut LATCHES: [Latch; NUM_SWITCHES] = [Latch::new(); NUM_SWITCHES];
 static mut ENC_STATE: [u8; NUM_ENCODERS] = [0; NUM_ENCODERS];
 static mut ENC_DEBOUNCE: [u8; NUM_ENCODERS] = [0; NUM_ENCODERS];
 static mut DEBOUNCE: [Debounce; NUM_SWITCHES] = [Debounce::new(); NUM_SWITCHES];
-/// The switches down at the first tick, waiting for their release (#1000).
+/// The switches down at the first tick, waiting for their release (private #1000).
 static mut START: StartHold = StartHold::NONE;
 // One bit a switch.
 const _: () = assert!(NUM_SWITCHES <= 32);

@@ -1,7 +1,7 @@
 # 0305. A DRUM Part's kit travels with its library Sound, and only a library load weighs it
 
 - **Status:** Accepted
-- **Deciders:** the owner's reviews of PR #1058 (2026-11-21: the design correction below is their ruling), firmware
+- **Deciders:** the owner's reviews of private PR #1058 (2026-11-21: the design correction below is their ruling), firmware
 
 ## Context
 A DRUM Part keeps its kit on the Part, beside its Sound (ADR 0265): `project::Kits`, in ITCM, saved with the project's Part records (`Kit`, then a `KitSound` a pad, ADR 0269, 0270). Two things followed, found in DRUM slice 1's review and verified on 0.4 dac1fa97 with host tests (private issue #949):
@@ -49,7 +49,7 @@ The correction (the owner's ruling, 2026-11-21): **a kit lives on the Part and i
 16. **`KitMark` is the library's copy, and only the library sets it:** `Option<KitCrc>` in one representation, set by a library load's landing and by `library_saved`. A project load sets none: a kit that came from a project is not in the library until it is saved there. `KitCrc` is its own type; a Sound's CRC can't stand in for it.
 
 ### The status
-17. **`SoundStatus` and `PartStatus` are two types.** `sound_status(&Part, &Pool) -> SoundStatus` is what `part_status` was, and every caller that asks what a slot can answer takes it by type (the guards, Part actions, a save's Stale Parts, `differ`, a program change, KEEP MAP, the UI's Part mark). `PartStatus::{Clean, Edited(Edits), Stale(slot)}` with `Edits::{Sound, Kit, Both}` is made only by the total `PartStatus::of(SoundStatus, KitState)`; `part_status(&Project, PartId)` reads it, and `test_support::same` compares it. No guard reads it. The UI's Part mark stays the Sound's for now: a `*` no SAVE TO PROJ can clear would mislead until slots hold kits (#1050).
+17. **`SoundStatus` and `PartStatus` are two types.** `sound_status(&Part, &Pool) -> SoundStatus` is what `part_status` was, and every caller that asks what a slot can answer takes it by type (the guards, Part actions, a save's Stale Parts, `differ`, a program change, KEEP MAP, the UI's Part mark). `PartStatus::{Clean, Edited(Edits), Stale(slot)}` with `Edits::{Sound, Kit, Both}` is made only by the total `PartStatus::of(SoundStatus, KitState)`; `part_status(&Project, PartId)` reads it, and `test_support::same` compares it. No guard reads it. The UI's Part mark stays the Sound's for now: a `*` no SAVE TO PROJ can clear would mislead until slots hold kits (private #1050).
 
 ### Flash
 18. **Bank 2, behind `KitDoor`.** The kit's records, scan, CRC, mark and landing are `project::kit_library::kern`, an S4 group. The door's own table is full (ADR 0283), so `KitDoor` (a mark and five entries: `put`, `scan`, `found`, `land`, `seen`, 24 B) has its own slot in the S4 groups' tables, a stride after the compressor KEY's (`KIT_DOOR_ADDR` 0x08180450, four strides' room, `KIT_DOOR_ROOM`), checked at boot with the others (`kit_door_ok`). The kit's four coders, `KitRead` and `fill_pad_sounds` are inlined: a project's codec keeps its one copy in bank 1 and `kern` has its own in bank 2.
@@ -94,6 +94,6 @@ Every set against origin/0.4 75817f76b (its budget lines are its measure: `orbit
 | filter-probes | +1,080 |  |
 
 ## Sources
-- private issue #949 and its verification comment (2026-11-20); PR #1058's two reviews and the ruling on them (2026-11-21).
+- private issue #949 and its verification comment (2026-11-20); private PR #1058's two reviews and the ruling on them (2026-11-21).
 - ADR 0265 (the kit on the Part), 0269 (pad sounds), 0270 (TONAL's byte), 0087 (the pool), 0198 and 0251 (bank 1 frozen), 0266 and 0286 (ITCM), 0283 (the S4 tables), 0303 (the table before this one).
 - `chimera-engine/src/project/kit_library.rs`, `kit_library/kern.rs`, `library.rs`, `marks.rs`, `guard.rs`, `codec.rs`; `chimera-core/tests/kit_library_test.rs`, `kit_library_closed_test.rs`, `library_ui_test.rs`, `midi_program_test.rs`.

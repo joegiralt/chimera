@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Each Part's tuning (#217, ADR 0240): a key's offset from its Part's
+//! Each Part's tuning (private #217, ADR 0240): a key's offset from its Part's
 //! table reaches the voice at note-on; all zero plays the untuned bits.
 //! `TUNINGS` is global: every test here holds `LOCK`, and no other test
 //! binary writes it.
@@ -303,7 +303,7 @@ mod ui {
         r.st.plant(file(b"SCL"), b"q\n2\n50.\n2/1\n");
         r.pick(5, "TUNE2");
         assert_eq!(TUNINGS.offset(5, 61), -0.5);
-        // The console's `rm` deletes it (#906): the Part on TUNE2 reads
+        // The console's `rm` deletes it (private #906): the Part on TUNE2 reads
         // again, finds nothing and plays 12-TET.
         let vol = r.st.mount().unwrap();
         r.st.delete(vol, file(b"SCL")).unwrap();

@@ -1,6 +1,6 @@
 # Patch importer: DX7, TX81Z and PreenFM3 voices become Chimera Sounds
 
-Status: design, for owner review (2026-10-04), revised after an adversarial review the same day. Built on the 2026-10-03 draft and the owner's rulings on it (#302 comment (private issue #302)). ADR 0088 (Proposed) records the decisions. All owner questions are settled (§ 11).
+Status: design, for owner review (2026-10-04), revised after an adversarial review the same day. Built on the 2026-10-03 draft and the owner's rulings on it (private #302 comment (private issue #302)). ADR 0088 (Proposed) records the decisions. All owner questions are settled (§ 11).
 
 - **Issue:** private issue #302. Related: private issue #338 (curate ALGO's algorithms; the DX7 map re-imports onto its result), private issue #317 (factory library), private issue #301 (parity), private issue #336 (flash diet), private issue #263 (SysEx receive), private issue #38 (modulation modes), private issue #40 (TX character), private issue #327 (NOTE FX).
 - **Read against** `main` at 2e3cb4dc: `chimera-core/src/dsp/algo/{algorithms,tx,env,waves,params,kernel,engine}.rs`, `modulation.rs`, `dsp/lfo.rs`, `dsp/modulator/env_a.rs`, `name.rs`, `storage/{sound,record}.rs`, `chimera-desktop/src/store.rs`, `chimera-core/tests/common/sweep.rs`; ADRs 0022, 0023, 0024, 0026, 0035, 0042, 0045, 0049, 0063.
@@ -9,7 +9,7 @@ Status: design, for owner review (2026-10-04), revised after an adversarial revi
 
 ## 1. Intent and rulings
 
-Chimera loads DX7, TX81Z and PreenFM3 voices, as the stock firmware loads DX7 banks (#301). An imported voice becomes an ordinary ALGO Sound in the card library. It should sound like the original, close but not bit-exact. Everything the import loses is written down.
+Chimera loads DX7, TX81Z and PreenFM3 voices, as the stock firmware loads DX7 banks (private #301). An imported voice becomes an ordinary ALGO Sound in the card library. It should sound like the original, close but not bit-exact. Everything the import loses is written down.
 
 The owner's rulings, which this spec builds on without reopening:
 
@@ -17,9 +17,9 @@ The owner's rulings, which this spec builds on without reopening:
 |---|---|
 | **Host first.** The importer runs on the computer and writes Sounds to the card library. | § 3 |
 | **No fixed-frequency operators, ever.** A fixed operator becomes the nearest ratio and is logged. | § 6.4 |
-| **No new algorithm shapes.** Each DX7 voice maps to the nearest existing algorithm; the target is the set #338 curates (T1–T8 kept, A1–A24 trimmed). | § 6.1 |
+| **No new algorithm shapes.** Each DX7 voice maps to the nearest existing algorithm; the target is the set private #338 curates (T1–T8 kept, A1–A24 trimmed). | § 6.1 |
 | **A bad checksum warns.** It never refuses the file. | § 5 |
-| **The PreenFM3 arpeggiator and step sequencers are dropped** for v1. They may return as NOTE FX (#327). | § 6.9 |
+| **The PreenFM3 arpeggiator and step sequencers are dropped** for v1. They may return as NOTE FX (private #327). | § 6.9 |
 | **The factory library method:** port TX81Z voices, then mutate each one by design, never randomly. Raw bank data stays out of the repo; only our mutated results are committed. | § 9 |
 | **No legacy-compatibility promise.** Imported Sounds must load safely; they need not keep sounding the same across firmware versions. | § 4 |
 | From the draft's answers: operators may be renumbered; ratio errors are accepted in v1; losses go in the import report, not on the Sound; voice names only, no bank prefix; published measurements may be used with attribution; msfa (Apache-2.0) and ymfm (BSD-3-Clause) may be used host-side; imports leave ENV 1, ENV 3, LFO 2 and LFO 3 free. | throughout |
@@ -37,9 +37,9 @@ The owner's rulings, which this spec builds on without reopening:
 
 ## 3. Where it runs
 
-**v1 is host only.** The firmware does not link the importer, so it costs 0 B of flash (89.8 % used, #336). No new crate: the code splits along the line a later on-device import and SysEx receive (#263) would cut.
+**v1 is host only.** The firmware does not link the importer, so it costs 0 B of flash (89.8 % used, private #336). No new crate: the code splits along the line a later on-device import and SysEx receive (private #263) would cut.
 
-- **Parsers, in `chimera-core`** (`chimera-core/src/import/`), `no_std`, no allocation, no I/O. They are shared with SysEx receive (#263), which needs the same byte layouts on the device.
+- **Parsers, in `chimera-core`** (`chimera-core/src/import/`), `no_std`, no allocation, no I/O. They are shared with SysEx receive (private #263), which needs the same byte layouts on the device.
   - `parse(bytes: &[u8], hint: Option<Format>) -> Result<Dump, ParseError>`: recognises the format by its header and size (§ 5). `Dump` is an enum: `Dx7Bank`, `Dx7Voice`, `TxBank`, `TxVoice`, `PfmBank`, `PfmMix`. A dump yields voices one at a time.
   - The voice types (`Dx7Voice`, `TxVoice`, `PfmVoice`) hold the source fields as typed values (newtypes per range), so a map can't read a raw byte.
   - Parse warnings (`Warning::Checksum`, `Warning::Masked`, `Warning::Extra`) travel with the dump.
@@ -47,9 +47,9 @@ The owner's rulings, which this spec builds on without reopening:
   - `Loss { op: Option<OpNum>, kind: LossKind, detail }`. `LossKind` is one enum; each variant has a stable short tag (`fixed-freq`, `eg-shift`, `lfo-delay`, …) and says whether it is an **approximation** or a **drop**.
 - **Imperative shell:** a `chimera-import` binary in `chimera-desktop` (`src/bin/import.rs`). It reuses `DirStore` (`store.rs`) to write the card, and the offline renderer to normalise and check. `just import` runs it (§ 7).
 - **Render metrics:** the loudness, DC, click and stuck-note metrics move out of `chimera-core/tests/common/sweep.rs` into a `render_metrics` module behind `chimera-core`'s `test-support` feature (named apart from the desktop's `qa.rs`, the key-script frame loop). The tests and the importer then share one implementation.
-- **On-device import is in scope later, not in v1,** under its own ADR: an IMPORT source in the Sound browser reading `.syx` from the card, after #336 frees flash. It would reuse the core's parsers and move the maps into the core. It has one limit: render-based VOLUME and the QA checks (§ 7) exist only on the host, so it would set VOLUME from a stored-level estimate.
+- **On-device import is in scope later, not in v1,** under its own ADR: an IMPORT source in the Sound browser reading `.syx` from the card, after private #336 frees flash. It would reuse the core's parsers and move the maps into the core. It has one limit: render-based VOLUME and the QA checks (§ 7) exist only on the host, so it would set VOLUME from a stored-level estimate.
 
-**Why host first:** it costs no flash. It is the only path that can render every import, set its loudness, and run QA before the owner listens. #317's port-then-mutate workflow is host work anyway. None of the host work is thrown away later: the shell is the only host-specific part.
+**Why host first:** it costs no flash. It is the only path that can render every import, set its loudness, and run QA before the owner listens. private #317's port-then-mutate workflow is host work anyway. None of the host work is thrown away later: the shell is the only host-specific part.
 
 ## 4. What an import produces
 
@@ -61,7 +61,7 @@ The owner's rulings, which this spec builds on without reopening:
   - VOLUME from the host render at C4, velocity 100. By default the **bank's median** voice lands on the −22 LUFS reference and every voice keeps its level relative to the bank, as ADR 0063 keeps the factory Sounds' own levels around the median (the owner, 2026-10-04);
   - unused operators at LEVEL 0, so `AlgoEngine::cost` bills nothing for them (ADR 0026).
 - **Safe loading** is the codec's existing guarantee: every value is range-checked on decode. The importer clamps every field to its `ParamSpec` range before encoding, and a test runs every golden import through `SoundCheck` and the decoder.
-- **No compatibility promise.** A later importer or firmware may map the same voice differently, for example after #338 or #40. Re-importing then gives a different Sound. Sounds already imported are never migrated to match.
+- **No compatibility promise.** A later importer or firmware may map the same voice differently, for example after private #338 or private #40. Re-importing then gives a different Sound. Sounds already imported are never migrated to match.
 - **Dedupe:** a voice whose `sound_crc` equals a library Sound's is skipped and reported as `duplicate of S#######`. Importing the same bank twice adds nothing.
 - **Name:** the voice name (10 chars DX7/TX81Z, 12 PreenFM3) mapped to `SoundName` (16 chars: A–Z, a–z, 0–9, space, `-`). Any other character (`.`, `/`, `¥`, `→`, `←`) becomes `-`. Runs of `-` collapse, and the ends are trimmed. An empty result becomes `DX7 01`…`32`, `TX 01`…`32` or `PFM 001`…`128`, from the slot. Names may repeat in the library; the file number keeps them apart.
 
@@ -187,7 +187,7 @@ Each format's fields are an enum, matched exhaustively by its map, so a field wi
 
 A voice whose cost is 0 is exact. Otherwise the report gets `alg-nearest`, with the DX7 links lost and added in the DX7's own operator numbers. Host cost: 32 × 720 candidates a voice, under a millisecond.
 
-**The table below is the structural map**, with all six operators audible. `algo_map_test` pins it: the per-voice search with every OL at 99 must give the same row. It is computed against today's 32 algorithms, the v1 pool, and against the floor #338 guarantees (T1–T8 only).
+**The table below is the structural map**, with all six operators audible. `algo_map_test` pins it: the per-voice search with every OL at 99 must give the same row. It is computed against today's 32 algorithms, the v1 pool, and against the floor private #338 guarantees (T1–T8 only).
 
 | DX7 | Links (DX7 op numbers) | Today's 32 | DX7 op 1–6 → slot | Cost | T1–T8 only | Cost |
 |---|---|---|---|---|---|---|
@@ -217,16 +217,16 @@ A voice whose cost is 0 is exact. Otherwise the report gets `alg-nearest`, with 
 Cost here is the unweighted count of links and carriers that differ. Notes:
 - "6, 5, 4→3" means 6, 5 and 4 each modulate 3.
 - **Exact today:** 19 of 32. **Exact on T1–T8 alone:** 12.
-- Five A algorithms carry 7 DX7 algorithms exactly: A1 (32), A3 (25), A6 (30), A12 (3, 4) and A20 (16, 17). A3, A10 and A20 are also the nearest for 18, 19, 24 and 28. That list is an input to #338's listening session, not a demand on it.
-- DX7 32, six carriers, has no T equivalent. If #338 drops A1, DX7 32 loses one carrier to T8's 6→5 link.
+- Five A algorithms carry 7 DX7 algorithms exactly: A1 (32), A3 (25), A6 (30), A12 (3, 4) and A20 (16, 17). A3, A10 and A20 are also the nearest for 18, 19, 24 and 28. That list is an input to private #338's listening session, not a demand on it.
+- DX7 32, six carriers, has no T equivalent. If private #338 drops A1, DX7 32 loses one carrier to T8's 6→5 link.
 
 **Feedback.** FB goes on the slot the DX7 feedback operator lands in. DX7 4 and 6 feed back across a loop (4→6 and 5→6). ALGO has only self-feedback, so FB goes on the loop's top operator (`fb-loop`, A): the loop's noisy onset softens. The reference engine (§ 8.4, msfa) also runs 4 and 6 as self-feedback on op 6, so the A/B cannot see this loss; it is logged against the hardware.
 
-**The pool and #338.** v1 ships against today's pool: all 32 algorithms, T1–T8 included. It does not wait for #338. When #338 lands, the pool becomes the curated set, read from the one place #338 defines it in `ALGORITHMS` (never a copy), and a test then fails if a DX7 import targets an algorithm outside it. Then the owner's DX7 imports are **re-imported** onto the curated set. The no-legacy ruling allows this; the earlier imports stay loadable, since hidden algorithms keep their disk codes.
+**The pool and private #338.** v1 ships against today's pool: all 32 algorithms, T1–T8 included. It does not wait for private #338. When private #338 lands, the pool becomes the curated set, read from the one place private #338 defines it in `ALGORITHMS` (never a copy), and a test then fails if a DX7 import targets an algorithm outside it. Then the owner's DX7 imports are **re-imported** onto the curated set. The no-legacy ruling allows this; the earlier imports stay loadable, since hidden algorithms keep their disk codes.
 
 ### 6.2 Envelopes
 
-**TX81Z (E).** AR, D1R, D1L, D2R, RR and RS map 1:1: ALGO's envelope is the TX81Z's (ADR 0022). 0 means hold in both. EGSFT (EG shift: a 48, 24 or 12 dB floor) has no equivalent. It is **D** (`eg-shift`): the operator decays fully instead of stopping at its floor. That's a candidate for #40.
+**TX81Z (E).** AR, D1R, D1L, D2R, RR and RS map 1:1: ALGO's envelope is the TX81Z's (ADR 0022). 0 means hold in both. EGSFT (EG shift: a 48, 24 or 12 dB floor) has no equivalent. It is **D** (`eg-shift`): the operator decays fully instead of stopping at its floor. That's a candidate for private #40.
 
 **DX7 (C, A for some shapes).** The DX7 EG starts at L4, goes to L1 at rate R1, to L2 at R2 and to L3 at R3, sustains at L3, and returns to L4 at R4 after key-off. ALGO's EG is attack to full, D1R to D1L, D2R toward zero (0 = hold), and RR to zero.
 
@@ -327,7 +327,7 @@ Up to six LEVEL destinations, plus PITCH and FINE, fit in the 16.
 
 ### 6.6 LFO, pitch EG and controllers
 
-A DX7 or TX81Z import uses one LFO (LFO 1) and one pitch EG (ENV 2) at most. ENV 1, ENV 3, LFO 2 and LFO 3 stay free for #317's design pass and for CHARACTER (#335). A PreenFM3 import is the exception: its own LFOs and envelopes are its content, so it uses them (§ 6.8).
+A DX7 or TX81Z import uses one LFO (LFO 1) and one pitch EG (ENV 2) at most. ENV 1, ENV 3, LFO 2 and LFO 3 stay free for private #317's design pass and for CHARACTER (private #335). A PreenFM3 import is the exception: its own LFOs and envelopes are its content, so it uses them (§ 6.8).
 
 | Field | Mapping | Kind |
 |---|---|---|
@@ -357,7 +357,7 @@ A DX7 or TX81Z import uses one LFO (LFO 1) and one pitch EG (ENV 2) at most. ENV
 
 - **FM vs PM.** In the stock `Voice.cpp`, a modulator scales its target's frequency by `IM · f_mod · a`, so the FM index is β = IM · a. For a sine modulator, FM by `sin` equals PM by `−β cos`: the same sideband magnitudes.
   - So IM maps to the modulator's op LEVEL: `LEVEL = 99 + 8·log2(IM / 8π)` (8π rad is ALGO's 4-cycle swing). IM 1 gives LEVEL 62.
-  - Stacked chains, feedback and DC differ. Every PreenFM3 import carries `fm-as-pm` (A). #38's FM mode is the faithful route later, and no part of this design waits for it.
+  - Stacked chains, feedback and DC differ. Every PreenFM3 import carries `fm-as-pm` (A). private #38's FM mode is the faithful route later, and no part of this design waits for it.
 - **Per-link indexes.** A PreenFM3 modulator can carry different IMs to two targets, but ALGO has one LEVEL per operator. The importer takes the larger IM (A `im-per-link`).
 - **Algorithms.** The stock firmware's 32 topologies, taken from the `Voice.cpp` diagrams. They go through § 6.1's per-voice search against the pool.
 - **Envelopes.** Times in seconds (0–16), linear levels and curves.
@@ -370,7 +370,7 @@ A DX7 or TX81Z import uses one LFO (LFO 1) and one pitch EG (ENV 2) at most. ENV
   - **Sources:** LFO1–3 map to LFO1–3. LFOENV1 maps to ENV 1 and LFOENV2 to ENV 3, both Envelope A; LFOENV2's loop mode is A (`env-loop`). VELOCITY maps to VEL. NOTE1 and NOTE2 map to NOTE, and their curves are A (`note-curve`). MW, PB, AT, CC, breath, MPE, random and the step sequencers are D (`matrix-source`).
   - **Destinations:** IM n maps to that modulator's LEVEL, and MIX to the carrier's LEVEL. ALL_OSC_FREQ maps to PITCH. FILTER maps to CUTOFF (A). The rest are D (`matrix-dest`).
 - **Effects.** The filter effect maps to the voice filter's nearest kind (A `filter`). The other effects are D (`pfm-effect`).
-- **Dropped for v1, the owner's ruling:** the arpeggiator, both step sequencers, the performance macros and the mixer state (D `arp`, `step-seq`, `macro`, `pfm-mixer`). #327 may bring the first two back as NOTE FX.
+- **Dropped for v1, the owner's ruling:** the arpeggiator, both step sequencers, the performance macros and the mixer state (D `arp`, `step-seq`, `macro`, `pfm-mixer`). private #327 may bring the first two back as NOTE FX.
 
 ### 6.9 Fidelity estimate
 
@@ -378,7 +378,7 @@ These are hypotheses until § 8.4 measures them. The ADR that accepts this work 
 
 | | TX81Z | DX7 | PreenFM3 |
 |---|---|---|---|
-| Algorithms | exact | 19 exact on today's pool; the rest nearest, re-imported after #338 | per-voice nearest |
+| Algorithms | exact | 19 exact on today's pool; the rest nearest, re-imported after private #338 | per-voice nearest |
 | Envelopes | exact, except EG shift | ±19 % time, ±41 % release, some shapes approximated | curves approximated |
 | Frequency | exact, except fixed → ratio | median 0.2 c; small ×1.0x offsets 10–30 c; > 27.57 remapped | float ratios to the grid |
 | By ear | about 85–90 % recognisably the same | about 65–75 % the same, 15–25 % close, about 10 % off | about 40–60 % |
@@ -427,7 +427,7 @@ chimera-import ab --refs DIR [--write-features] [--controls]
 ### 8.2 Mapping tables as data
 - **`algo_map_test`:** for each DX7 algorithm, the per-voice search with every OL at 99 reproduces § 6.1's table against the pool in force.
   - Every exact row is re-checked as a graph isomorphism against `ALGORITHMS`.
-  - Once #338 lands, every target is in its curated set.
+  - Once private #338 lands, every target is in its curated set.
 - **Anchor tests:**
   - R 99 → AR 31; OL 99 carrier → LEVEL 99; DX7 FB 7 → FDBK 6, FB 1 → FDBK 0; TX81Z FBL n → n;
   - integer ratios to within 0.4 c;
@@ -535,7 +535,7 @@ Dexed is a DX7 engine: it can't play the TX81Z's waves, its four-operator algori
   - **Public, in CI:** authored TX81Z voices built in test code (INIT; each of W1–W8; each ALG; FBL 7; LS; KVS; an LFO voice). Their ymfm feature files are committed under `chimera-desktop/tests/import_ab/`.
   - **Private, the owner's ruling (2026-10-04):** the **TX81Z factory banks**, kept in `$CHIMERA_BANKS`. Their renders and feature files stay in `$CHIMERA_REFS`, never in the repo, because the features derive from Yamaha's voices. This A/B runs locally (`#[ignore]`), and its pass rate goes into the ADR that accepts the importer.
 - **The gate is § 8.4's**, applied per renderer: the self-test (a two-op stack and an FBL 7 voice, half margin), every unflagged voice passes, and every negative control fails.
-- **What it measures:** the map plus ALGO's own TX fidelity against ymfm's. ALGO's waves are our recipes (ADR 0023), so a wave-shape difference shows as spectral error. The calibration fixes it either by measuring that floor per wave and adding it to the spectral threshold, recorded in the feature header, or by filing it under #40. It never tunes the map to hide it.
+- **What it measures:** the map plus ALGO's own TX fidelity against ymfm's. ALGO's waves are our recipes (ADR 0023), so a wave-shape difference shows as spectral error. The calibration fixes it either by measuring that floor per wave and adding it to the spectral threshold, recorded in the feature header, or by filing it under private #40. It never tunes the map to hide it.
 
 ### 8.6 Golden conversions
 - For each reference voice and each TX81Z fixture (INIT; W2–W8 with FINE; LS and EG shift; a DX21 bank with ACED zeros; fixed), a committed text snapshot holds the mapped Sound's parameters and routes and the loss lines. A change to the map shows up as a reviewed diff.
@@ -550,7 +550,7 @@ Every import runs the existing sweep metrics on its render: the level window, no
 **The method, the owner's ruling:**
 1. Port the owner's TX81Z banks with `just import --card <private dir>`. The private dir is outside the repo, and the guard enforces it.
 2. **Design a mutation for each ported Sound:** a stated change of character, such as swapping op 2 to W5 and bringing LFO 2 into MORPH. This is done by hand or by a scripted edit with a one-line intent per Sound. **Never at random:** the importer has no mutate or randomise feature, and none is planned.
-3. **Commit only the mutated result, and not to the public repo before V1.** Mutated derivatives of Yamaha voices go to a private repository (or a branch that is never pushed to `joegiralt/chimera`) with their intent lines, until the owner's V1 licensing decision. A raw port is never committed anywhere. #317's public factory set meanwhile holds only Sounds designed from scratch.
+3. **Commit only the mutated result, and not to the public repo before V1.** Mutated derivatives of Yamaha voices go to a private repository (or a branch that is never pushed to `joegiralt/chimera`) with their intent lines, until the owner's V1 licensing decision. A raw port is never committed anywhere. private #317's public factory set meanwhile holds only Sounds designed from scratch.
 
 **What keeps raw data out:**
 - `.gitignore` gains `*.syx`, `*.SYX`, `*.bnk`, `*.mix` and `*.wav`. None is tracked today.
@@ -564,17 +564,17 @@ Every import runs the existing sweep metrics on its render: the level window, no
 
 ## 10. Build order
 
-Each step lands with its tests. Nothing waits on #338.
+Each step lands with its tests. Nothing waits on private #338.
 
 1. **TX81Z parsers** in `chimera-core/src/import/`: `Dump`, `ParseError`, `Warning`; VMEM (bit map checked against the manual's chart), VCED, ACED, DX21/27/100, DX11/V50 extras; masking; proptest and fuzz targets; the `.gitignore` entries and the `just check` guard.
 2. **The TX81Z map and the shell** in `chimera-desktop`: § 6's TX81Z rows, `Loss`/`LossKind`, the name map, the CLI with the render, VOLUME, QA, the report, the dedupe and the work-tree guard. The metrics move into `render_metrics`. TX81Z goldens, round trips and the logging-completeness tests.
 3. **The ymfm harness** (§ 8.5): the pinned commit, the FINE proof first, the noise floor and thresholds, the public authored set in CI with its negative controls, then the private factory-bank run.
-4. **#317's TX81Z pass can start:** the owner's banks are ported to a private card and the mutation pass begins, kept private (§ 9).
+4. **private #317's TX81Z pass can start:** the owner's banks are ported to a private card and the mutation pass begins, kept private (§ 9).
 5. **DX7 parsers and the Dexed harness.** VMEM, raw 4096 (with the headerless disambiguation) and VCED, with fuzz. `tools/dexed_render.py`, and **the load proof first** (§ 8.3); nothing else in this step proceeds until it passes. Then the noise floor and thresholds, `ab --write-features`, the reference set, and the calibration.
 6. **The DX7 map** against today's pool: the per-voice search, the EG fold, the ratio fit, fixed → ratio, FB, KVS, key scaling, the LFO and the PEG. Goldens; the A/B gate with its negative controls in CI.
-7. **When #338 lands:** the pool becomes the curated set, `algo_map_test` gains the curated-set assertion, and the owner's DX7 imports are re-imported.
+7. **When private #338 lands:** the pool becomes the curated set, `algo_map_test` gains the curated-set assertion, and the owner's DX7 imports are re-imported.
 8. **PreenFM3.** `.bnk` and `.mix` parsers (with the float checks) and § 6.8's map, imported as PM and flagged.
-9. **Later, each with its own issue and ADR:** on-device import (after #336), SysEx receive (#263, reusing step 1's parsers), LFO delay (needs DEPTH as a destination), EG shift (#40), controllers and porta (STEAL GLIDE, ADR 0065), and a finer DX-style ratio mode if the owner wants one.
+9. **Later, each with its own issue and ADR:** on-device import (after private #336), SysEx receive (private #263, reusing step 1's parsers), LFO delay (needs DEPTH as a destination), EG shift (private #40), controllers and porta (STEAL GLIDE, ADR 0065), and a finer DX-style ratio mode if the owner wants one.
 
 ## 11. Owner decisions
 

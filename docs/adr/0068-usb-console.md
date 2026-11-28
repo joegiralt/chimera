@@ -83,7 +83,7 @@ is `docs/superpowers/specs/2026-10-02-usb-console-design.md`.
   clears the flags before its jump (seen on the unit, 2026-10-09), so
   behind it every reset reads empty, and a VBAT-kept marker costs at most
   one boot into DFU, the marker being cleared before the jump. With RSR empty, the cause is inferred from the backup domain
-  (`ResetCause::infer`, #435): a fresh domain (BOOTS was 0) is a power-on,
+  (`ResetCause::infer`, private #435): a fresh domain (BOOTS was 0) is a power-on,
   the intent word `dfu::Marker::reset` writes to BKP13R before every
   firmware reset is software, and a kept domain with no intent reads
   `Watchdog` (a HardFault reset through the IWDG reads the same). A stuck marker boots the
@@ -156,7 +156,7 @@ is `docs/superpowers/specs/2026-10-02-usb-console-design.md`.
   boot hangs are not readable over it.
 - B4 to B7 come from `stats` (overruns, UI loop time) and B1 to B3 from
   `bench`, with no camera.
-- USB MIDI (#203) and USB audio (#204) make the device composite and move
+- USB MIDI (private #203) and USB audio (private #204) make the device composite and move
   USB to an interrupt, which supersedes the "polled" part of this ADR. The
   console core is unchanged by that.
 - Write commands extend the same grammar with typed arguments.
@@ -204,4 +204,4 @@ is `docs/superpowers/specs/2026-10-02-usb-console-design.md`.
 - ST RM0433 (CRS, OTG, unique device ID); ST AN2606 (STM32H74x/75x
   system-memory DFU on PA11/PA12).
 - ADRs 0019 (note sources), 0066 (SETTINGS, USB CONFIG later); issues
-  #203, #204, #269.
+  private #203, private #204, private #269.

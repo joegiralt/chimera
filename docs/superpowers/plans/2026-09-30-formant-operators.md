@@ -90,7 +90,7 @@ It was refreshed 2026-10-11 against main 4473f0a1.
   - no `f32 → u32` cast in a phase path unless its range is proven in `[0, 2^32)`. Otherwise use `cycles_to_phase`, which is wrapping fixed-point.
 - **Functional core, imperative shell.** Every law in the spec's § Principles is a `pub fn` with unit tests. The engine and kernel only call them.
 - **Type-driven.** `OpKind`, `Kinds`, `Skirt`, `VowelSlot`, `Formant` and `PartChain` are enums or newtypes. A kind is read only through `OpKind`.
-- **No MIDI CC source** (#247).
+- **No MIDI CC source** (private #247).
 - **No hardware** before the one shared ship flash (Task 17).
 - **Green per task.** `just check` passes before every commit: the crates with and without `master-tape`, desktop, every firmware build and bench set, clippy and `just stack-check`.
 - **Flash.** About 58 KB is free on main at 4473f0a1. Report each task's delta in a line. If free flash falls under 40 KB, stop for the owner.
@@ -101,7 +101,7 @@ It was refreshed 2026-10-11 against main 4473f0a1.
   - stage named paths only, never `docs/chimera-ui-ux-spec.md` or `chimera.bin`;
   - follow-ups go in GitHub issues, referenced by URL.
 - **ADRs:** `0000-template.md`, `Proposed`, with a README row; never edit an accepted ADR.
-  - On 2026-10-11 the highest number on any branch is 0127 (`screensaver`); 0123 is `sound-sends`', 0124 is `audio-share-75`'s, 0128 is reserved by `midi-bend-sustain` and 0129 is `va-glyphs`' (PR #473). So this plan's are **ADR P** (Phase 0, expected 0130) and **ADR F** (formant, expected 0131).
+  - On 2026-10-11 the highest number on any branch is 0127 (`screensaver`); 0123 is `sound-sends`', 0124 is `audio-share-75`'s, 0128 is reserved by `midi-bend-sustain` and 0129 is `va-glyphs`' (private PR #473). So this plan's are **ADR P** (Phase 0, expected 0130) and **ADR F** (formant, expected 0131).
   - Before writing each, list `docs/adr/` on `main` and on every open branch (`git for-each-ref refs/heads` then `git ls-tree`), take the next free number, and use it in the file name and README.
 
 ## Review Focus
@@ -118,7 +118,7 @@ It was refreshed 2026-10-11 against main 4473f0a1.
    - Today's twelve group pages stay unchanged: CRS, FIN, DET, LVL, VEL, AR, D1R, D1L, D2R, RR, RS and FBK. OP1–OP6 follow them.
    - There is no envelope-page merge. This is the controller's default, which the owner may revisit (2026-09-30).
 2. **Phase 0 owns the dynamic sub-row and focus by `BlockDef.id`**, plus OP1–OP6 and ADR P, which records operator pages as sub-pages and focus by identity.
-   - #37's hold, envelope playhead dot, gang edit, LEVEL SCALE and living diagram stay in #37.
+   - private #37's hold, envelope playhead dot, gang edit, LEVEL SCALE and living diagram stay in private #37.
    - Phase 0's hardware UAT joins the single end list at the shared ship flash.
 3. **`(AlgoOp(n), WAVE)` goes through `AlgoParams`.** `BlockRead::block` and `Blocks::block_mut` (`chimera-engine/src/addr.rs`, split since 2026-09-30) return guards (`BlockView`, `BlockViewMut`).
    - Their `Op` variants read and write WAVE through `Kinds`, and `AlgoParams::kinds` is private.
@@ -132,7 +132,7 @@ It was refreshed 2026-10-11 against main 4473f0a1.
    - The demo recipes are chosen at compile time by `FORMANT_N`: the spec's voicings at N ≥ 3, and the two-FRMT voicings below at N = 2.
    - Nothing stops on N ≥ 2. Task 11b sets the terms, and N follows from them at build time: 3 if its target is met, else 2. N < 2 (main's 70 % share) stops for the owner.
 7. **SKIRT latches when the operator is idle** at note-on, so a retrigger never changes an open grain's exponent.
-   - Billing stays by the stored SKIRT. `AlgoEngine::held_skirt_extra(&self, p) -> Cost` bills `COST_FRMT − COST_FRMT_ONE` for each operator latched at SKIRT ≥ 1 whose stored SKIRT is 0. It is added in `Voice::held_model_extra` (`chimera-engine/src/dsp/voice.rs`, beside `held_ops_extra` and `held_level_extra`), as #183 does for Modal.
+   - Billing stays by the stored SKIRT. `AlgoEngine::held_skirt_extra(&self, p) -> Cost` bills `COST_FRMT − COST_FRMT_ONE` for each operator latched at SKIRT ≥ 1 whose stored SKIRT is 0. It is added in `Voice::held_model_extra` (`chimera-engine/src/dsp/voice.rs`, beside `held_ops_extra` and `held_level_extra`), as private #183 does for Modal.
 8. **The viz shows live values.** The OP page viz shows the live FC and BW_eff of the edited Part's most recently started voice. They are published once per block, audio to UI, in a `TripleBuffer<FormantView>`, as `OrbitView` and the scope are. With no voice sounding it shows the stored parameters at C4 (spec § 6).
 9. **The loudness reference** is `param_sweep_test`'s `REFERENCE_LUFS`: −11.0, ADR 0063's median at ADR 0109's gain. Each demo Sound's VOL is tuned to within ±1 dB of it. If VOL can't reach it with the peak ≤ 1.0, stop for the owner.
 10. **The v1 fixture tests** stay on the existing fixtures (`codec_compat_test`'s `sources()`: the eight factory Sounds and the library fixture).
@@ -150,7 +150,7 @@ Re-read each before the task that touches it. The ones below are open on 2026-10
   - `param_declarations_test`, `sound_codec_test` and `chimera-stm32/src/bench.rs`.
 
   Rebase onto it, and recompute `sparse_bound`.
-- **`master-vol-tune`** (#438) moves master VOL and PAN after the limiter and adds SYSTEM TUNING to every engine's pitch (`EngineSlot::set_pitch(p, tune)`).
+- **`master-vol-tune`** (private #438) moves master VOL and PAN after the limiter and adds SYSTEM TUNING to every engine's pitch (`EngineSlot::set_pitch(p, tune)`).
   - KEY then follows TUNING, as it should.
   - Re-check `REFERENCE_LUFS` before tuning the demo VOLs.
 - **`va-glyphs`**: `FocusGlyph` and `ui/glyph.rs` (WAVE's gauge, Task 13).
@@ -305,7 +305,7 @@ git commit -m "Page focus is kept by page id; the Part's chain is picked per Sou
   - Names are "Operator 1" … "Operator 6", shorts "OP1" … "OP6", and `viz: VizType::OpPage(Op)`.
   - The cells are `ParamSlot::param(BlockRef::AlgoOp(op), id).with_label(..)` for WAVE, COARSE, FINE, LEVEL, FEEDBACK and VELOCITY, labelled WAVE, COARSE, FINE, LEVEL, FDBK and VELOCITY (Ruling 12). Task 14 turns them into `SlotBinding::OpPanel(op, k)`.
 - `ALGO_OSC_SUB_PAGES` (`[&BlockDef; 12]`) becomes the twelve group pages, then the six OP pages (`[&BlockDef; 18]`).
-- The viz band draws the wave with `glyph::wave_trace` (the WAVE glyph's, ADR 0070) and the envelope with `viz::op_env` (the `VizType::OpEnv` band's). Both exist on main, so there is no new curve code. There is no playhead (#37).
+- The viz band draws the wave with `glyph::wave_trace` (the WAVE glyph's, ADR 0070) and the envelope with `viz::op_env` (the `VizType::OpEnv` band's). Both exist on main, so there is no new curve code. There is no playhead (private #37).
 - Every colour is a `ui::theme` token (ADR 0126).
 
 - [ ] **Step 1: Write the failing tests.**
@@ -348,7 +348,7 @@ fn edit_and_seq_walk_into_and_out_of_the_op_pages() {
   - the owner's decision (no gesture; B*n* stays Part *n*);
   - OP1–OP6 after the group pages;
   - focus by `BlockDef.id` across dynamic sub-rows;
-  - that #37's hold is dropped.
+  - that private #37's hold is dropped.
 
   Add the README row.
 - [ ] **Step 5: Run the tests to verify they pass.** Run `just check`. Expected: PASS.

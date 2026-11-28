@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! #667: under MODE LOOPFM, WAVE scales each oscillator's loop (ADR 0162),
+//! private #667: under MODE LOOPFM, WAVE scales each oscillator's loop (ADR 0162),
 //! so WAVE's glyph draws that oscillator's looped wave at its own depth:
 //! it follows WAVE and BLEND, and the SHAPE LOOPFM ignores leaves it.
 
@@ -78,7 +78,7 @@ fn the_loop_glyphs_depth_is_target_b0() {
 }
 
 /// MODE is a choice: its glyph switches on the frame MODE does, never
-/// through the modes between on the way (review of #667).
+/// through the modes between on the way (review of private #667).
 #[test]
 fn modes_glyph_switches_with_mode_not_through_the_ones_between() {
     use chimera_core::ui::animation::UiTick;
@@ -99,7 +99,7 @@ fn modes_glyph_switches_with_mode_not_through_the_ones_between() {
 }
 
 /// BLEND's crossfader names its ends by MODE as stored: a MODE CC lands
-/// on its own names, never on the modes between (round 3 of #667's review).
+/// on its own names, never on the modes between (round 3 of private #667's review).
 #[test]
 fn blends_ends_follow_mode_as_stored() {
     use chimera_core::ui::animation::UiTick;

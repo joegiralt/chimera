@@ -97,7 +97,7 @@ macro_rules! with_ctx {
 
 impl Rig {
     /// What the Instrument hands a voice each block from its Part's Sound
-    /// (`part_sound::ramps_in`, #164): an ALGO Sound whose fast pitch
+    /// (`part_sound::ramps_in`, private #164): an ALGO Sound whose fast pitch
     /// routes can pass a semitone.
     fn ramps(&mut self, params: &ParamSnapshot, mods: &ModState) {
         let on = params.engine() == chimera_core::params::EngineType::Algo

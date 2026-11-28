@@ -70,9 +70,9 @@ fn solos_play_their_pairs_and_807e740d_bit_for_bit() {
 
 /// `va_fuzz::digest` of scenes `0..PINNED` at origin/0.4 `807e740d`,
 /// door toggled (`bank2`, `test-support`). Re-taken on bugs-d when SYNC's
-/// slave started on the master's phase at a MODE swap (#670, ADR 0310):
+/// slave started on the master's phase at a MODE swap (private #670, ADR 0310):
 /// the scenes that change MODE into SYNC moved; and for AM's corrected
-/// product (#660, ADR 0321): the scenes that play AM.
+/// product (private #660, ADR 0321): the scenes that play AM.
 #[cfg(feature = "bank2")]
 const DIGESTS: [u64; PINNED] = [
     0xda5eda69b4c38822,
@@ -142,7 +142,7 @@ const DIGESTS: [u64; PINNED] = [
 ];
 
 /// `va_fuzz::digest` of scenes `0..PINNED` at origin/0.4 `807e740d`, no
-/// door (`test-support`), re-taken as the bank-2 table was (#670).
+/// door (`test-support`), re-taken as the bank-2 table was (private #670).
 #[cfg(not(feature = "bank2"))]
 const DIGESTS: [u64; PINNED] = [
     0xda5eda69b4c38822,

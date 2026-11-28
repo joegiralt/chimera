@@ -567,7 +567,7 @@ impl<'a, B: Blocks> Fs<'a, B> {
         self.fresh(c, Some(up))?;
         if let Err(e) = self.table.flush() {
             // No entry holds it: freed now, or at the next change, as
-            // `replace` frees a chain (#359). A refusal is kept; `e` is
+            // `replace` frees a chain (private #359). A refusal is kept; `e` is
             // the cause.
             let _ = self.table.drop_chain(c);
             return Err(e);

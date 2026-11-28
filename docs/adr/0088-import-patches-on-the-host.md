@@ -1,32 +1,32 @@
 # 0088. Import DX7, TX81Z and PreenFM3 patches on the host, as ordinary Sounds on the nearest algorithm
 
 - **Status:** Proposed
-- **Deciders:** project owner (rulings on #302, 2026-10-02 and 2026-10-03); firmware
+- **Deciders:** project owner (rulings on private #302, 2026-10-02 and 2026-10-03); firmware
 - **Relates to:** ADR 0022 (one algorithmic engine; T1–T8 are the TX81Z's
   eight), 0023 (waves from our recipes), 0026 (cost by patch shape), 0042
   (pitch is a matrix destination), 0045 (card format), 0063 (the loudness
-  reference); #302, #338, #317, #336, #263
+  reference); private #302, private #338, private #317, private #336, private #263
 
 ## Context
-Parity with stock (#301) means loading DX7 banks, which the stock firmware
+Parity with stock (private #301) means loading DX7 banks, which the stock firmware
 does. The owner also wants TX81Z and PreenFM3 patches, and wants the TX81Z
-banks to seed the factory library (#317). ALGO is a six-operator PM engine
+banks to seed the factory library (private #317). ALGO is a six-operator PM engine
 shaped on the TX81Z: its rates, levels, ratios, waves and feedback law are
 the TX81Z's. The DX7 is PM too, but its envelope, level and ratio laws
-differ. Its 32 algorithms are not all in ALGO's set, which #338 is cutting
-down. Flash is at 89.8 % (#336). The spec is
+differ. Its 32 algorithms are not all in ALGO's set, which private #338 is cutting
+down. Flash is at 89.8 % (private #336). The spec is
 `docs/superpowers/specs/2026-10-04-patch-importer-design.md`.
 
 ## Decision
 - **Host first, no new crate.**
   - The parsers live in `chimera-core/src/import/`: `no_std`, no
-    allocation, no I/O, and shared with SysEx receive (#263).
+    allocation, no I/O, and shared with SysEx receive (private #263).
   - The maps are pure functions in `chimera-desktop/src/import/`.
   - A `chimera-import` binary in `chimera-desktop` writes ordinary ADR 0045
     Sound files to the card library through `DirStore`, and renders each
     import to set VOLUME and run the QA metrics. `just import` runs it.
   - The firmware does not link the importer in v1. On-device import is in
-    scope later, under its own ADR, after #336.
+    scope later, under its own ADR, after private #336.
 - **Formats:**
   - DX7: VMEM (4104 B), raw 4096 B banks and VCED singles;
   - TX81Z/DX21/DX27/DX100: VMEM, VCED and ACED. DX11/V50 extra bytes are
@@ -54,7 +54,7 @@ down. Flash is at 89.8 % (#336). The spec is
   - minimise the modulation lost or added, weighted by output level;
   - break ties to exact, then T before A, then the lower AlgoId.
 
-  v1's pool is today's 32. When #338 lands, the pool becomes its curated
+  v1's pool is today's 32. When private #338 lands, the pool becomes its curated
   set, and DX7 imports are re-imported onto it.
 - **There are no fixed-frequency operators.** A fixed operator becomes a
   grid ratio relative to a per-voice reference key: the key nearest the
@@ -134,11 +134,11 @@ down. Flash is at 89.8 % (#336). The spec is
   listens.
 - **A separate `chimera-import` crate:** one more crate, for a split that
   the core/desktop line already gives. The parsers are the only part the
-  device needs (#263).
+  device needs (private #263).
 - **Append the DX7's ten missing topologies as new algorithms:** the owner
-  ruled it out. #338 is cutting the set, not growing it.
-- **Wait for #338 before the DX7 map:** it blocks the work on curation. The
-  no-legacy ruling makes re-import after #338 cheap.
+  ruled it out. private #338 is cutting the set, not growing it.
+- **Wait for private #338 before the DX7 map:** it blocks the work on curation. The
+  no-legacy ruling makes re-import after private #338 cheap.
 - **A fixed DX7-algorithm → ALGO-algorithm table:** simpler, but it misses
   exact matches that open up when a voice leaves operators off.
 - **Note 60 as the reference for every fixed operator:** it puts drum and
@@ -161,9 +161,9 @@ down. Flash is at 89.8 % (#336). The spec is
 
 ## Consequences
 - The importer costs 0 B of flash. The firmware is unchanged.
-- TX81Z import, and #317's private seeding, can start at once. The DX7 map
-  ships against today's pool and is re-imported after #338. PreenFM3 comes
-  last, imported as PM and flagged until #38.
+- TX81Z import, and private #317's private seeding, can start at once. The DX7 map
+  ships against today's pool and is re-imported after private #338. PreenFM3 comes
+  last, imported as PM and flagged until private #38.
 - The A/B measures fidelity to msfa, not to a DX7. The known msfa-hardware
   gaps (the loop feedback of 4 and 6) are logged anyway.
 - Fixed-frequency voices track the keyboard from their reference key.
@@ -171,14 +171,14 @@ down. Flash is at 89.8 % (#336). The spec is
   it is logged.
 - The same DX7 algorithm number can land on different ALGO algorithms in
   different voices.
-- #317's public factory set holds only Sounds designed from scratch until
+- private #317's public factory set holds only Sounds designed from scratch until
   V1.
 - Lost in v1: LFO delay (DEPTH isn't a destination), EG shift, controller
   assignments, porta and mono, key-scaling curves beyond one fitted line,
   and the PreenFM3 arp and sequencers. Each is a follow-up issue.
 
 ## Sources
-- The spec above; #302 and the owner's rulings in it; #338; the 2026-10-04
+- The spec above; private #302 and the owner's rulings in it; private #338; the 2026-10-04
   adversarial review of the first draft.
 - Yamaha DX7 and TX81Z owner's manuals, MIDI data charts (VCED, VMEM,
   ACED).

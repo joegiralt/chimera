@@ -4,7 +4,7 @@
 - **Deciders:** owner (0.3 scope: "get all 0.3 tickets done"), implementer
 
 ## Context
-The MIDI map's whitelist (`Mappable`, ADR 0139, 0217) took a Sound's own params and the Part's LEVEL and PAN. #512 asks for FX and ORBIT targets (spec `2026-10-13-midi-map-design.md` § 12). The master FX and ORBIT are not a Part's: one copy serves every Part. ORBIT's params also edit through `OrbitSong::edit`, never a Part's blocks (ADR 0083), so the bind path could not reach them. ADR 0216's chart marks every non-`Mappable` address `R`.
+The MIDI map's whitelist (`Mappable`, ADR 0139, 0217) took a Sound's own params and the Part's LEVEL and PAN. private #512 asks for FX and ORBIT targets (spec `2026-10-13-midi-map-design.md` § 12). The master FX and ORBIT are not a Part's: one copy serves every Part. ORBIT's params also edit through `OrbitSong::edit`, never a Part's blocks (ADR 0083), so the bind path could not reach them. ADR 0216's chart marks every non-`Mappable` address `R`.
 
 ## Decision
 - **Targets.** `Mappable` adds:
@@ -28,6 +28,6 @@ The MIDI map's whitelist (`Mappable`, ADR 0139, 0217) took a Sound's own params 
 - The NRPN chart doc is regenerated.
 
 ## Sources
-- #512; spec `docs/superpowers/specs/2026-10-13-midi-map-design.md` § 12.
+- private #512; spec `docs/superpowers/specs/2026-10-13-midi-map-design.md` § 12.
 - ADR 0083 (scene edits), 0139, 0216, 0217.
 - Elektron Digitakt/Digitone: FX and per-track params on the track's channel (track-owned CC map).

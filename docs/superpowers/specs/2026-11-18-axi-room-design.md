@@ -1,7 +1,7 @@
 # AXI room: AUDIO's snapshots to ITCM
 
 Owner-approved approach (2026-11-18): free AXI once by moving CPU-only state
-into ITCM, so per-Part settings (#342's EQ, #396's SMART EQ, tester features)
+into ITCM, so per-Part settings (private #342's EQ, private #396's SMART EQ, tester features)
 stop hitting ADR 0087's 32 KiB margin.
 
 ## Baseline (ORBIT, origin/0.4 1ff9f2a2)

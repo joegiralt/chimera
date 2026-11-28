@@ -1,7 +1,7 @@
 # ssm2040_prophet: the Prophet-5 rev 1/2 filter
 
 An SSM 2040 wired as the Prophet's Voice schematic SD411, with half an SSM
-2020 as the resonance VCA. The lab is #711 (circuit 1), branch
+2020 as the resonance VCA. The lab is private #711 (circuit 1), branch
 `circuit-2040`, commits fdbd0b53, f5646597 and df667280, 2026-10-20.
 
 ## Models (`chimera-circuits/src/ssm2040_prophet/`)

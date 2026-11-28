@@ -1,6 +1,6 @@
 > **History only.** The CURTIS lab (branch `curtis-lab`, cec352e9) voiced the CEM3320 on the 2040 REV2's structure with a resonance limiter. The owner rejected that model, and it is not in the crate; only its stimuli (`cem3320_ob8::stimuli::{bassline, stab, pad}`) came over. The chip-level model that replaced it is `research.md`. `dl/` names the ledger's downloads (service manuals, data sheet), which are not in the repo.
 
-# CURTIS (CEM3320, OB-8 / OB-Xa 4-pole): research (#720)
+# CURTIS (CEM3320, OB-8 / OB-Xa 4-pole): research (private #720)
 
 Date 2026-10-20. Desktop/lab only. I read the downloads in `dl/` as images and text. None of them go in the repo.
 
@@ -49,7 +49,7 @@ I found no DAFx, JAES or AES paper that models the CEM3320. The reading list (`.
   - With the data sheet's 51 K, A8 = 0.066 and k_max = 13.2, 10 dB more. The OB-8's 130 K is consistent with [DS]'s `R_RI` rule for an oscillation that starts near the top of fig. 6: `3.6 K·(1.63 m·90.9 K − 1)/4` gives the onset at 130 K for gm ≈ 1.63, and fine control at the top ("the slope … becomes more gradual … finer resolution as the critical point is approached").
   - The ring's level: the OTA's knee at pin 8 is ~210 mV near the onset, which is **~7.9 V at the output**. A 1.25 % excess (k 4.05) rings at about 0.22 of that knee: ~1.8 V at the output and ~5 V at stage 1, just under stage 1's ±6 V. That is a clean sine, as [DS] intends. With the house's k(1) = 4.21 (5 % excess) the ring would reach ~4 V out and ~11 V at stage 1, which clips.
 - [OBXa] calibration: the 2-pole is "trimmed until a low frequency oscillation is heard, then turned back just to the point at which the oscillation stops" (so the 2-pole never self-oscillates). "There is not a resonance adjustment for the 4-pole filter." The 4-pole has an initial-frequency trimmer and a V/oct trimmer, and voices are matched by ear against a reference voice (spread is expected).
-- The OB-Xa's 12 dB (2-pole) mode is a state-variable filter built from three 3320 sections ([ED]), with a diode clipper (DX03/DX04, OB-8) in its resonance path. It is the same family as the SEM, and SEM is a separate TYPE in #720, so the OB 2-pole sound is covered there. CURTIS is the 4-pole.
+- The OB-Xa's 12 dB (2-pole) mode is a state-variable filter built from three 3320 sections ([ED]), with a diode clipper (DX03/DX04, OB-8) in its resonance path. It is the same family as the SEM, and SEM is a separate TYPE in private #720, so the OB 2-pole sound is covered there. CURTIS is the 4-pole.
 
 ## 3. How it differs from the SSM2040 (our 2040) and the Moog ladder (LADDER)
 

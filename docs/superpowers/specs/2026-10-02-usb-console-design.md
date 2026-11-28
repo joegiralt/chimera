@@ -15,7 +15,7 @@ Plug the unit into the computer and it shows up as a serial port (`/dev/ttyACM0`
 
 The `just` recipes wrap it. The desktop simulator answers the same requests over a local socket, so the protocol is tested on the host before the chip sees it.
 
-This version is read-only, with one exception: `dfu` restarts the unit into ST's ROM DFU loader, and so does SETTINGS › SYSTEM › OS UPGRADE. Then `just flash` needs no BOOT0 jumper (§ Enter DFU from the firmware). USB MIDI on the same cable (#203) and the other write commands come later; § Later says what this design keeps open for them.
+This version is read-only, with one exception: `dfu` restarts the unit into ST's ROM DFU loader, and so does SETTINGS › SYSTEM › OS UPGRADE. Then `just flash` needs no BOOT0 jumper (§ Enter DFU from the firmware). USB MIDI on the same cable (private #203) and the other write commands come later; § Later says what this design keeps open for them.
 
 ## Research
 
@@ -34,7 +34,7 @@ This version is read-only, with one exception: `dfu` restarts the unit into ST's
 - **New host tool:** `tools/chimera-usb.py` (Python 3, standard library only), its `just` recipes, and `tools/70-chimera.rules` (udev).
 - **New for DFU entry:** `chimera_core::boot`, the pure decision after a reset, and `chimera-stm32/src/dfu.rs`, the marker and the jump (§ Enter DFU from the firmware).
 - **Touched:** `main.rs`, which calls the shell once per UI loop iteration and checks the DFU marker at the top of `main`. `bench.rs` keeps its report text. `display.rs` (both shells) gains a read-only `frame()`. `priority.rs` gains a comment: USB has no interrupt priority because it is polled. In the SETTINGS tree, SYSTEM › OS UPGRADE changes from an empty one-page leaf to an action row with a prompt.
-- **Not touched:** the audio path and `priority.rs`'s levels. SYSTEM › USB CONFIG (#269) stays `Later`.
+- **Not touched:** the audio path and `priority.rs`'s levels. SYSTEM › USB CONFIG (private #269) stays `Later`.
 
 ## Protocol
 
@@ -149,7 +149,7 @@ OK
 ```
 
 - The first ten lines are `AudioStats`.
-- `peak_pct` is the worst block's load since the last `stats` (`AudioStats::read_peak`): reading starts it over, through the same flag as the voice peak, so one hit's peak can be read (#995). The blocks between the snapshot `stats` answers from and the block that takes the flag (usually none, at most the few the UI loop takes to reach it) count in neither answer: strike after `stats`, not with it. `peak_boot_pct` is the worst since boot (`load_peak`), the AUDIO LOAD page's.
+- `peak_pct` is the worst block's load since the last `stats` (`AudioStats::read_peak`): reading starts it over, through the same flag as the voice peak, so one hit's peak can be read (private #995). The blocks between the snapshot `stats` answers from and the block that takes the flag (usually none, at most the few the UI loop takes to reach it) count in neither answer: strike after `stats`, not with it. `peak_boot_pct` is the worst since boot (`load_peak`), the AUDIO LOAD page's.
 - `load_sheds` counts the voices the load net shed: a block past 95 % of its deadline fades one voice out before the next (ADR 0273). Above 0 means a bill is under the voices' real cost.
 - `drops` holds one count per note source (`sources` of them), separated by spaces; `-` when `sources` is 0.
 - `desyncs` counts trailing DMA streams drifting from stream 0; `dma_errors` and `fifo_errors` count transfer and FIFO errors on streams 1 and 2 (each transfer error re-arms the stream).
@@ -395,7 +395,7 @@ pub fn answer(req: Result<Request, Refusal>, unit: &mut impl Unit, out: &mut imp
 2. `usb::init(ready)`: the CRS (`CRSEN`, `SYNCSRC = 0b11` for USB2 SOF, `AUTOTRIMEN`, `CEN`, each PAC write with a `// SAFETY:` note), then `UsbBus::new(Otg2 { .. }, EP_MEMORY)`. `Otg2` is Chimera's `UsbPeripheral` for OTG2 (the HAL's constants: HS core, 1024 FIFO words, 9 endpoints). Its `enable` only sets `USB2OTGEN`, so `UsbBus::enable`'s masked spins repeat exactly what `preflight` saw complete; the HAL's `USB2::enable` would also pulse the RCC reset and set USB33DEN inside that section. `synopsys-usb-otg` then turns VBUS sensing off and forces the B-session valid by the core's ID, as with the HAL's `USB2`. `EP_MEMORY` is a `[u32; 256]` (1 KB) from `cortex_m::singleton!`, for the OUT packets only (EP0 and CDC's bulk OUT, 64 bytes each); the TX FIFOs live in the core's own 4 KB RAM. The `UsbBusAllocator` goes in a `singleton!` too, so the device and the class can borrow it for `'static`, then `SerialPort::new(&bus)`.
 3. `connect()`: the `UsbDeviceBuilder` with § Identity's values and `device_class(USB_CLASS_CDC)`. `build()` runs `UsbBus::enable`, which ends with the D+ pull-up. The UI loop polls it from then on.
 
-A failed try is retried from the UI loop every `USB_RETRY_MS` (500 ms), `USB_TRIES` (3) in all, through the pure `boot::UsbRetry`. After the last, the boot plays without USB and toasts `USB OFF: <field>` for 5 s. From a cold power-on CSRST never clears, so this is where a cold boot ends (#331, `docs/recovery.md`).
+A failed try is retried from the UI loop every `USB_RETRY_MS` (500 ms), `USB_TRIES` (3) in all, through the pure `boot::UsbRetry`. After the last, the boot plays without USB and toasts `USB OFF: <field>` for 5 s. From a cold power-on CSRST never clears, so this is where a cold boot ends (private #331, `docs/recovery.md`).
 
 The OTG interrupt is never unmasked in the NVIC (`pac::Interrupt::OTG_FS` stays disabled): nothing runs outside the UI loop.
 
@@ -428,7 +428,7 @@ The UI loop calls `usb.service(ui, stats, bench, display.frame())` at its top, b
 | Latency | One loop iteration (normally a few ms). During card work under BUSY, up to that work's length (about 100 ms for a project load). Linux gives each control transfer 5 s (`USB_CTRL_GET_TIMEOUT`), and bulk transfers simply NAK until served. | Sub-millisecond, which a console doesn't need. |
 | State shared with the audio interrupt | None. | None directly, but more `static` sharing. |
 
-Polling wins for a console. USB MIDI (#203) will need the interrupt (§ Later).
+Polling wins for a console. USB MIDI (private #203) will need the interrupt (§ Later).
 
 The USB crates take short critical sections (`interrupt::free` in `synopsys-usb-otg`'s `poll` and endpoint read/write). Each one copies at most a 64-byte packet through the FIFO, so it is microseconds long. The audio DMA's half buffer is 2.67 ms, so that delay to the audio interrupt costs no samples. The ship check confirms it (§ Tests): `overruns` stays at 0 through repeated `shot`s.
 
@@ -622,13 +622,13 @@ The plan's first task measures the real flash cost with `llvm-size`. Over 24 KB,
 
 ## Later, kept open but out of scope
 
-- **USB MIDI on the same cable (#203)** makes the device composite: CDC-ACM and MIDI streaming behind interface association descriptors (`UsbDeviceBuilder::composite_with_iads()` in `usb-device` 0.3).
+- **USB MIDI on the same cable (private #203)** makes the device composite: CDC-ACM and MIDI streaming behind interface association descriptors (`UsbDeviceBuilder::composite_with_iads()` in `usb-device` 0.3).
   - OTG_FS has 9 endpoints (`ENDPOINT_COUNT`). CDC uses 3 plus EP0 and MIDI needs 2, so they fit, as do the TX FIFOs in 4 KB.
   - MIDI needs lower latency than the UI loop gives (it stalls under BUSY and during a shot). So MIDI moves USB to an interrupt at its own level, below `AUDIO`, with the console's bytes crossing to the UI loop through SPSC queues. `NoteSources` already has room for a second chip source (ADR 0019, `MAX_NOTE_SOURCES = 2`).
   - The console core does not change: it only ever sees bytes. That switch needs its own ADR, superseding this one's "polled" decision.
-- **USB audio (#204)** would join the same composite device, and has the same consequence.
+- **USB audio (private #204)** would join the same composite device, and has the same consequence.
 - **Write commands** take arguments under the same grammar. Each becomes a `commands!` row with a typed argument parser (an enum per argument kind, never a raw string past the parser), e.g. a key press by name or a cell value. (`dfu`, the first command that acts, is in this version: § Enter DFU from the firmware.) A write acts through the same input path the keys use, so it obeys the lerp rule and the prompts.
-- **SYSTEM › USB CONFIG (#269)** could later turn the console off or choose the composite's parts.
+- **SYSTEM › USB CONFIG (private #269)** could later turn the console off or choose the composite's parts.
 
 ## The owner's answers (2026-10-02)
 
@@ -638,7 +638,7 @@ The five open questions are resolved; the design above already reads this way.
 2. **What `shot` shows:** both. `shot` is THEME's colours, as the panel shows them. `shot raw` is the canonical palette, matching `docs/screens` and the goldens. So `shot` takes one optional argument (§ Requests, § Answers).
 3. **The screen during a shot:** the UI holds still for the 0.15 to 0.3 s the shot streams. No 150 KB copy, no compression.
 4. **Host tool language:** Python 3, standard library only, no dependencies.
-5. **When the port appears:** once the UI loop starts, after the splash. A hang during boot is not readable over it. Not after a cold power-on, though: there it stays off until one pass through the ROM loader (#331, `docs/recovery.md`).
+5. **When the port appears:** once the UI loop starts, after the splash. A hang during boot is not readable over it. Not after a cold power-on, though: there it stays off until one pass through the ROM loader (private #331, `docs/recovery.md`).
 
 A later ask the same day:
 

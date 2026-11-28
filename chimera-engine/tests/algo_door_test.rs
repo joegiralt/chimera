@@ -105,7 +105,7 @@ const BEFORE: &[u64] = &[
     0x547570ece616094c,
     0x9b26bd5501773380,
     0x8bf931a905da35af,
-    0x215c8502144850ad, // #164: its ENV 3 → PITCH swoop ramps (ADR 0316)
+    0x215c8502144850ad, // private #164: its ENV 3 → PITCH swoop ramps (ADR 0316)
 ];
 
 fn hashes() -> Vec<u64> {

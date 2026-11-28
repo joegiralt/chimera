@@ -110,4 +110,4 @@ owner asked for a way to say "no machine on this pad".
 ## Sources
 - Owner request, 2026-11-22.
 - ADR 0045 (disk codes), 0265 (DRUM), 0269 (pad sounds), 0280 (voice
-  groups), 0287 (kernel bills), 0311 (ringing-hit bills, PR #1080).
+  groups), 0287 (kernel bills), 0311 (ringing-hit bills, private PR #1080).

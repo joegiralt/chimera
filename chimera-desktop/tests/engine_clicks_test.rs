@@ -151,7 +151,7 @@ fn rubber_bass() -> Sound {
     s
 }
 
-/// #487: a fast release ends without a click. The voice ended on its DC
+/// private #487: a fast release ends without a click. The voice ended on its DC
 /// blocker's tail: RUBBER BASS read 3071×, INIT at RR 10 363×. RR 12 to 15
 /// keep their snap: the release's own corner, which INIT's fully open LP4
 /// passes (ADR 0327), reads 3.5–10.8× on INIT's bass (owner, 2026-11-23:
@@ -170,7 +170,7 @@ fn algo_short_release_does_not_click() {
     }
 }
 
-/// #486: ALGO on a MONO Part, legato, CUT and GLIDE at three glide times:
+/// private #486: ALGO on a MONO Part, legato, CUT and GLIDE at three glide times:
 /// a sounding operator's AR 31 re-attack read 3.4–5.5×.
 #[test]
 fn algo_mono_legato_does_not_click() {
@@ -228,7 +228,7 @@ fn faded_hymn(release: f32) -> Sound {
     s
 }
 
-/// #483: FADED HYMN's `texture` at REL 0.8 (9.8× in the QA) and 0.5. Its
+/// private #483: FADED HYMN's `texture` at REL 0.8 (9.8× in the QA) and 0.5. Its
 /// sixteenths re-strike keys still ringing at a new velocity, and AMP's VEL
 /// stepped the VCA by their ratio.
 #[test]
@@ -269,7 +269,7 @@ fn glide_bass(shape: f32, sub: f32) -> Sound {
     s
 }
 
-/// #485: a MONO glide with SHAPE1 above 0 and SUB above 0 read 6.77× (SUB
+/// private #485: a MONO glide with SHAPE1 above 0 and SUB above 0 read 6.77× (SUB
 /// 0: 1.91×). The shaped saw's main edge sits s²/8 of a cycle before the
 /// wrap, where the sub flipped: a narrow notch each cycle. The sub now flips
 /// at the shaped edge; in SYNC at the louder of the master's edge and the
@@ -298,7 +298,7 @@ fn ring_saws(mode: VaMode) -> Sound {
     s
 }
 
-/// #488: RING on two saws reads 17× in the showcase QA (8× here, C2's
+/// private #488: RING on two saws reads 17× in the showcase QA (8× here, C2's
 /// first cycle). The product of two edged waves pulses where both edges
 /// meet, and the ideal additive-saw reference pulses the same: it is
 /// kept as RING's character (2026-10-13), so the QA's click gate

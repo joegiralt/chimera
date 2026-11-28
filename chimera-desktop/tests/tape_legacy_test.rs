@@ -94,7 +94,7 @@ fn old_machine_sounds_render_bit_identically() {
 }
 
 /// Sources a tree may lack: VOICE AH's CC0 recording is not in the public
-/// tree, and KIT 16 is out of the recipes (#779).
+/// tree, and KIT 16 is out of the recipes (private #779).
 const ABSENT_OK: [&str; 2] = ["VOICE AH", "KIT 16"];
 
 /// The full tree's marker: VOICE AH's CC0 recording is on this machine.

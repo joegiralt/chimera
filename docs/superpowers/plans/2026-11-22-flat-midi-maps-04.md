@@ -1,4 +1,4 @@
-# Flat MIDI maps for 0.4 (#1103, #1099): implementation plan
+# Flat MIDI maps for 0.4 (private #1103, private #1099): implementation plan
 
 Owner model approved 2026-11-12, reaffirmed 2026-11-22. ADR 0323 (replaces 0266, supersedes 0226's sections and 0264's SUGGEST). Base `0.4`, branch `midi-maps-04`.
 

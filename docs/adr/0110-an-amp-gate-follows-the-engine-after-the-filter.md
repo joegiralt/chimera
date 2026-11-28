@@ -1,7 +1,7 @@
 # 0110. An amp gate after the filter follows the engine's tail
 
 - **Status:** Accepted (2026-10-08)
-- **Deciders:** owner (ruling and approval 2026-10-08, #374); firmware
+- **Deciders:** owner (ruling and approval 2026-10-08, private #374); firmware
 
 ## Context
 ALGO and MODAL shape their note inside the engine: ALGO's operator envelopes, MODAL's resonator decay. Nothing after the filter gates the voice unless a source routes into VCA (ADR 0096's fixed VCA column; spec § 4). A filter that self-oscillates (CLEAN from RES 0.95; the 2040, DIRTY and LADDER too) is driven by the engine only to start. It keeps ringing after note-off until the engine ends: MODAL INIT held a 0.45 peak for 10.5 s, and `sweep_thorough` reported `Stuck Filter.RESO`. The owner ruled that the voice's amp gates the whole voice after the filter, as on a classic subtractive synth and the Cascadia, so a ringing filter follows the release. MODAL must still ring like Rings: note-off never damps the resonator.
@@ -29,5 +29,5 @@ ALGO and MODAL shape their note inside the engine: ALGO's operator envelopes, MO
 - Raising `REACH` lets a resonant release keep more of its peak; lowering it begins to touch a resonant normal release.
 
 ## Sources
-- #374; ADR 0096 (fixed VCA column, filter TYPEs), 0101 (voice chain), 0060 (DC blocker, chain cost), 0062 (MODAL rings free); spec § 4.
+- private #374; ADR 0096 (fixed VCA column, filter TYPEs), 0101 (voice chain), 0060 (DC blocker, chain cost), 0062 (MODAL rings free); spec § 4.
 - `chimera-engine/src/dsp/gate.rs`; `a_self_oscillating_filter_dies_with_its_note` in `chimera-core/tests/param_sweep_test.rs`.

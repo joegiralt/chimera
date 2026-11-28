@@ -294,7 +294,7 @@ impl UiState {
         };
     }
 
-    /// ORBIT's learn keys (#512): MIX + SEQ arms or ends it, as on a
+    /// ORBIT's learn keys (private #512): MIX + SEQ arms or ends it, as on a
     /// Part's page, and takes the frame (`true`); any other ORBIT key ends
     /// it. Out of line: `input` is big enough.
     #[cfg_attr(feature = "midi-map", inline(never))]

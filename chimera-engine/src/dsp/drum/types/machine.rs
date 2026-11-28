@@ -93,7 +93,7 @@ impl Machine {
         }
     }
 
-    /// Cycles/sample of its kernel (#951): a hit's `EngineSlot::cost`.
+    /// Cycles/sample of its kernel (private #951): a hit's `EngineSlot::cost`.
     /// Each is INIT DRUM's pad struck alone on the unit, whole voice over
     /// idle × 1.1 by ADR 0056's count, less the 83 the rest of INIT DRUM's
     /// bill holds (chain, AMP, pads' mods). Unit: `stats` load_pct 80 ms
@@ -146,7 +146,7 @@ impl PulsePace {
 }
 
 /// A pulse machine's bills while its pulses render a sample at a time
-/// (#991). COWBELL's squares never floor (`MAX_INC` < ½).
+/// (private #991). COWBELL's squares never floor (`MAX_INC` < ½).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ticking {
     CowbellSwept,

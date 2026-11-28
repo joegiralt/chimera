@@ -245,7 +245,7 @@ fn cc_moves_cutoff() {
     assert_eq!(sound_status(p.part(P1), p.pool()), SoundStatus::Edited);
 }
 
-/// CC 1 is INIT's wheel through a route (#876), not a map entry: moving
+/// CC 1 is INIT's wheel through a route (private #876), not a map entry: moving
 /// it writes nothing and leaves the Part as it was.
 #[test]
 fn cc1_leaves_init_unedited() {
@@ -769,7 +769,7 @@ fn hand_beats_a_cc_in_its_pass() {
 }
 
 /// The hand beats a canonical NRPN in its pass too, its param in no slot
-/// yet (#820): the turned value stands.
+/// yet (private #820): the turned value stands.
 #[test]
 fn hand_beats_a_canonical_nrpn_in_its_pass() {
     use chimera_core::nrpn::NrpnAddr;
@@ -1178,7 +1178,7 @@ fn both_rings_share_one_budget() {
 }
 
 /// A mapped CC on TAPE MODEL writes its machine's defaults, as the
-/// encoder's turn does (`machine_edit`, #381): the deck and ENV 1 land
+/// encoder's turn does (`machine_edit`, private #381): the deck and ENV 1 land
 /// where the same MODEL set by hand leaves them, not where they were.
 #[test]
 fn a_cc_on_model_writes_its_machines_defaults() {
@@ -1215,7 +1215,7 @@ fn a_cc_on_model_writes_its_machines_defaults() {
     assert!(deck(&untouched).0 != cc.0, "the defaults moved knobs");
 }
 
-/// #524: SCRUB's FINGER is the hand on POSITION: a jog stops the ramp a
+/// private #524: SCRUB's FINGER is the hand on POSITION: a jog stops the ramp a
 /// mapped CC had running, so the CC never fights the reel.
 #[test]
 fn a_jog_stops_a_position_ramp() {

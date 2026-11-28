@@ -114,7 +114,7 @@ fn loaded_row_moves_above_divider() {
     assert!(pool.source_view(h.sref).is_some());
 }
 
-/// #742: SOURCE on a card row it hasn't loaded plays nothing, as its
+/// private #742: SOURCE on a card row it hasn't loaded plays nothing, as its
 /// label says; off the row, the Part's own source plays again.
 #[test]
 fn an_unloaded_card_row_plays_nothing() {

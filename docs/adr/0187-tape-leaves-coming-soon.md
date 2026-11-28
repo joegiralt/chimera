@@ -30,4 +30,4 @@ This supersedes ADR 0132 points 1 to 3 for TAPE; DRUM keeps them.
 - `Soon::of`, `SOON_LOAD`, `LibState::tape` and `list_tape_for_test` go.
 
 ## Sources
-ADR 0132, ADR 0137, ADR 0141, #615 (0.2.0 epic).
+ADR 0132, ADR 0137, ADR 0141, private #615 (0.2.0 epic).

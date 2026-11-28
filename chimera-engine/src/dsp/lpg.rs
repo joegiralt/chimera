@@ -90,7 +90,7 @@ const NONE: Unit = Unit::new(0.0);
 /// with the block's own): ceil5(50.2 × 1.606 + 12 × 0.21) = 85 routed, 60
 /// not. The unit reads the routed gate 95 over ENV 2 on the VCA, the
 /// unrouted 72 over 1 OP (2026-10-22, ROUTING bench, rev V at 480 MHz,
-/// #735): billed 95 either way.
+/// private #735): billed 95 either way.
 pub const LPG_COST: Cost = Cost(95);
 
 /// AMP's LPG, DECAY and STRIKE as the gate reads them.
@@ -184,7 +184,7 @@ pub struct Drive<'a> {
     pub level: Level<'a>,
     pub knobs: Knobs,
     /// The strike's height, × its peak: the note's velocity; 1 for a DRUM
-    /// hit, whose velocity is already in its level (#963).
+    /// hit, whose velocity is already in its level (private #963).
     pub hit: Unit,
     /// The note, for the strike's rise (Plaits').
     pub note: MidiNote,

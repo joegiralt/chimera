@@ -3,7 +3,7 @@
 **Goal:** Move the chorus, delay and reverb sends from the Part's mix into the Sound. Show them on AMP and on the mixer's SENDS as one value. Make the effect returns default audible. Migrate old projects. Fix SYM.
 
 **Architecture:**
-- **Storage.** The sends are three params on the Sound's OUT block (code 18, ids 4–6, idents `SEND1`–`SEND3`, slot-indexed for #461). They are stored sparse, so old Sounds read 0.
+- **Storage.** The sends are three params on the Sound's OUT block (code 18, ids 4–6, idents `SEND1`–`SEND3`, slot-indexed for private #461). They are stored sparse, so old Sounds read 0.
 - **Audio.** `mix_parts` reads them from the published Sound, with the same ease as before.
 - **Migration.** A pre-change project's PART ids 5–7 are scanned out of the payload and written into the Part's Sound when the Part closes.
 - **UI.** AMP is rebuilt and SYM moves to a sub-page.
@@ -13,7 +13,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-10-11-sends-with-the-sound-design.md` (owner answers 2026-10-11; review (private notes) resolved in its last section). Read it and `CLAUDE.md` before any task.
 
-**Base and ordering.** The Sound library (#459, `sound-library`) and VA (`va-engine`) merge to `main` first. Rebase `sound-sends` onto that `main` before Task 1. If either hasn't merged yet:
+**Base and ordering.** The Sound library (private #459, `sound-library`) and VA (`va-engine`) merge to `main` first. Rebase `sound-sends` onto that `main` before Task 1. If either hasn't merged yet:
 - **VA not merged:** `MAX_SOUND_COST` is 2,288 → 2,304 (not 2,352 → 2,368). The VA chain's `FOLDER` doesn't exist yet, so Task 5 touches three chains, not four. When VA lands, its chain gets the same `with_subs`.
 - **Library not merged:** skip the library round trip in Task 2. The library branch then picks up the sends with no code of its own (`encode_sound`).
 - **Either way:** ADR 0123 and page id 98 are free on every branch, and fixture lines are appended only. Whichever lands second rebases the `disk_codes_v1.txt` and `neutral_v1.txt` appends.

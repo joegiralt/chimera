@@ -114,7 +114,7 @@ impl ModalBank {
 }
 
 /// The bank's block. With POS still its weights hold all block, so each
-/// pair of modes runs the whole block with its state in registers (#793);
+/// pair of modes runs the whole block with its state in registers (private #793);
 /// gliding, a sample at a time. Both sum the same products in the same
 /// order: bit for bit the same.
 pub(super) fn render_modal(bank: &mut ModalBank, output: &mut [f32; BLOCK_SIZE]) {

@@ -489,7 +489,7 @@ fn healed_clean(what: &str, disk: &RamDisk, l: &Layout, cache: &mut FatCache) {
     );
 }
 
-/// #362: an alloc whose new cluster is in the next FAT sector, refused or
+/// private #362: an alloc whose new cluster is in the next FAT sector, refused or
 /// landed-then-erred at each of its four FAT writes (both copies of both
 /// sectors): `drop_chain` frees the chain and the stranded cluster.
 #[test]

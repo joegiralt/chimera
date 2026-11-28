@@ -85,7 +85,7 @@ fn with_no_stream_plain_notes_take_the_first_eight() {
     assert!(slots[8..].iter().all(|s| s.is_free()));
 }
 
-/// #595: a knob turn never steals a held voice. Past what the card takes,
+/// private #595: a knob turn never steals a held voice. Past what the card takes,
 /// the rest hold at their caps, counted.
 #[test]
 fn a_knob_turn_never_steals_a_held_voice() {
@@ -118,14 +118,14 @@ fn a_knob_turn_never_steals_a_held_voice() {
     assert!(capped.count() > 0, "one at least holds at its cap");
 }
 
-/// #595: a knob turn steals what it needs from released voices only, the
+/// private #595: a knob turn steals what it needs from released voices only, the
 /// oldest first.
 #[test]
 fn a_knob_turn_steals_released_voices_only() {
     let (mut pl, _) = eight_held(&[50, 51]);
     let gone = [pl.voice_of(0, 50).unwrap(), pl.voice_of(0, 51).unwrap()];
     pl.rig.shared.parts[0].params.pitch.pitch = 6.0;
-    // A stolen voice's bill counts until it is freed (#764): never over,
+    // A stolen voice's bill counts until it is freed (private #764): never over,
     // the raise waits for the fades.
     for _ in 0..20 {
         pl.block();
@@ -166,7 +166,7 @@ fn a_note_that_needs(pl: &Played<'_>, freed: u8) -> u8 {
         .expect("a note one steal makes room for")
 }
 
-/// #764: a stolen voice streams through its fade, so its bill stays until
+/// private #764: a stolen voice streams through its fade, so its bill stays until
 /// it is freed, and the note it was stolen for waits behind that fade on
 /// its voice (one ring, one bill), not on a free one: the card's load
 /// never passes its budget, and one steal is all a note takes.
@@ -201,7 +201,7 @@ fn a_stolen_voice_keeps_its_bill_until_freed() {
     assert!(pl.rig.inst.active()[w], "the note plays once the fade ends");
 }
 
-/// #764: a dying voice is never a steal's victim: the next note that needs
+/// private #764: a dying voice is never a steal's victim: the next note that needs
 /// room takes a live released one.
 #[test]
 fn a_dying_voice_is_never_stolen() {
@@ -226,7 +226,7 @@ fn a_dying_voice_is_never_stolen() {
     }
 }
 
-/// #764: a note that one steal can't make room for is refused, and nothing
+/// private #764: a note that one steal can't make room for is refused, and nothing
 /// is stolen for it: a second victim's bill would stay until its fade
 /// ended, so it frees nothing in time.
 #[test]
@@ -254,7 +254,7 @@ fn a_note_one_steal_cant_fit_is_refused_and_steals_nothing() {
     assert!(slots.iter().all(|s| !s.dying()), "nothing stolen");
 }
 
-/// #705's path, scripted (#764): two Parts' six-note chords at a 32nd
+/// private #705's path, scripted (private #764): two Parts' six-note chords at a 32nd
 /// apart over a card they fill, each chord stealing what the last let go.
 /// Every steal's fade keeps its bill, so the card's load never passes its
 /// budget in any block.
@@ -308,7 +308,7 @@ fn first_note(from: u8, p: &TapeEngineParams, ok: impl Fn(u32) -> bool) -> u8 {
         .expect("a note the card's arithmetic allows")
 }
 
-/// I1 (#1086's review): a MONO retrigger that needs room never lands on
+/// I1 (private #1086's review): a MONO retrigger that needs room never lands on
 /// another Part's fade: its old note would hold on, two voices on a MONO
 /// Part. Refused; the Part keeps its one voice.
 #[test]
@@ -351,7 +351,7 @@ fn a_mono_retrigger_never_doubles_onto_a_fade() {
     assert_ne!(pl.voice_of(0, n), Some(d), "never on Part 2's fade");
 }
 
-/// I1 (#1086's review): a Part at its cap (ADR 0281) never takes another
+/// I1 (private #1086's review): a Part at its cap (ADR 0281) never takes another
 /// Part's fade for a note: that would be a voice over its cap.
 #[test]
 fn a_capped_part_never_takes_another_parts_fade() {
@@ -398,7 +398,7 @@ fn a_capped_part_never_takes_another_parts_fade() {
     assert!(part0 <= 1, "{part0} voices on a Part capped at 1");
 }
 
-/// #595 (b): a note started while its source moves is admitted once it
+/// private #595 (b): a note started while its source moves is admitted once it
 /// reads, and plays from where tape time has reached, as the same note
 /// started on time does.
 #[test]
@@ -478,7 +478,7 @@ fn a_note_that_waited_past_its_end_starts_no_stream() {
     assert_eq!(rings.wants().count(), 0, "no slot asked");
 }
 
-/// #595 (b): one that doesn't fit when its source reads is refused, the
+/// private #595 (b): one that doesn't fit when its source reads is refused, the
 /// voice freed, counted; the held notes play on.
 #[test]
 fn a_late_note_that_doesnt_fit_is_refused() {
@@ -557,7 +557,7 @@ fn a_slice_note_glide_holds_pitch() {
     }
 }
 
-/// #594: admission sheds a released voice for a note on its own Part,
+/// private #594: admission sheds a released voice for a note on its own Part,
 /// whose SOURCE changed since; the note queues behind the shed's fade. The
 /// fade reads its own file's length, so it fades rather than stops.
 #[test]

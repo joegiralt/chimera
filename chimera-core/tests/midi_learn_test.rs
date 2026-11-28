@@ -174,7 +174,7 @@ fn learn_maps_first_cc() {
 }
 
 /// Sensing trusts its entry only while it is still CUTOFF's: a map
-/// replaced under it (not by learn) ends learn (#820).
+/// replaced under it (not by learn) ends learn (private #820).
 #[test]
 fn a_replaced_map_ends_sensing() {
     use chimera_core::midi_map::{Input as MapInput, MidiMap};
@@ -224,7 +224,7 @@ fn learn_refusals() {
         }
     );
     assert!(ui.project().part(P1).sound.map.is_empty());
-    // Reserved on another channel: the channel is said, as any CC's (#820).
+    // Reserved on another channel: the channel is said, as any CC's (private #820).
     cc(&mut ui, ch(1), 121, 0, 20_008);
     assert_eq!(band(&ui), "CC 121 ON CH 2, PART ON CH 1");
 
@@ -306,7 +306,7 @@ fn menu_hold_cancels_learn() {
     assert_eq!(ui.learn(), Learn::Off);
 }
 
-/// ORBIT's pages learn as a Part's do (#512): MIX + SEQ arms on the
+/// ORBIT's pages learn as a Part's do (private #512): MIX + SEQ arms on the
 /// focused cell, no SEQ tap leaves and no scene is saved.
 #[cfg(feature = "orbit")]
 #[test]

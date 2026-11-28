@@ -17,7 +17,7 @@ A chord ring (key, scale, a progression over 1–8 bars) turns outside five rhyt
 
 - **Slice 1.** On the desktop, pressing PLAY on a fresh project gives five rings over a chord ring that sounds good within 10 seconds (the owner's milestone). RHYTHM, the CHRD page with custom scales, snapping and MUTATE work, the ORB page turns, the transport and navigation of § 7 work, and every Slice 1 test in § Tests passes.
 - **Slice 2.** The VOICE and NOTES pages, STEP rings, the SCN page and scenes, note and chord capture, live-input snapping with STAY and RE-SNAP, and the ORBIT records in the project file. Every Slice 2 test passes.
-- **Slice 3.** KIT targets, after #215.
+- **Slice 3.** KIT targets, after private #215.
 - The firmware builds with and without the `orbit` feature. It stays off by default until the owner says it feels right; then one combined flash covers it.
 
 ## Principles (binding)
@@ -84,7 +84,7 @@ desktop keys ────────────────┤ NoteSources    
 
 ## 2. `chimera-theory`
 
-A workspace crate beside `chimera-fat` and `chimera-waves`: `#![no_std]`, zero dependencies, const tables in flash (289 B, const-asserted ≤ 512 B), no heap. `chimera-core` depends on it. ORBIT, per-Part live snapping, KIT (#215) and possibly Modal's Sympathetic chords use it. It owns no disk codes; `chimera-core` implements `DiskCode` for its types. Merged in PR #246 (main 4374cff). (amended 2026-09-30: chimera-theory as merged)
+A workspace crate beside `chimera-fat` and `chimera-waves`: `#![no_std]`, zero dependencies, const tables in flash (289 B, const-asserted ≤ 512 B), no heap. `chimera-core` depends on it. ORBIT, per-Part live snapping, KIT (private #215) and possibly Modal's Sympathetic chords use it. It owns no disk codes; `chimera-core` implements `DiskCode` for its types. Merged in private PR #246 (main 4374cff). (amended 2026-09-30: chimera-theory as merged)
 
 Every value it hands out is valid by construction: a pitch class, a quality and a snap target are enums, a degree is a checked newtype, and a scale always holds its root. (amended 2026-09-30: chimera-theory as merged)
 
@@ -468,7 +468,7 @@ Per block: a clock step (a `u64` multiply and divide), five step lookups (a `u64
 | Test | Asserts |
 |---|---|
 | **Slice 1** | |
-| `chimera-theory/tests/theory_test.rs` (31, built) | `note_is_checked`, `pitch_class_arithmetic_wraps`, `note_names_c4_is_60`, `intervals_and_transposes_are_total`, `scales`, `major_diatonic_triads_and_sevenths`, `harmonic_minor_degrees`, `heptatonic_degrees_name_exact_chords`, `numerals_follow_quality`, `a_quality_chord_holds_its_tones`, `played_chords_keep_their_tones` (the played classes over the lowest note; `None` under two classes), `c_e_a_reads_a_minor_over_c_and_snaps_to_its_own_tones`, `every_quality_names_itself_in_every_inversion`, `played_inversions_name_the_quality`, `a_cluster_gets_the_nearest_name_marked` (the tones kept, the name marked "?"), `approximate_ties_prefer_a_slash_over_a_symmetric_chord`, `chords_compare_by_tones_and_bass`, `snap_to_scale`, `snap_to_chord`, `snap_is_pinned_to_brute_force` (every note × 12 tonics × all 2,048 root-holding sets, and every note × 12 roots × 16 qualities), `tables_stay_small`. (amended 2026-09-30: the tests as merged in PR #246) |
+| `chimera-theory/tests/theory_test.rs` (31, built) | `note_is_checked`, `pitch_class_arithmetic_wraps`, `note_names_c4_is_60`, `intervals_and_transposes_are_total`, `scales`, `major_diatonic_triads_and_sevenths`, `harmonic_minor_degrees`, `heptatonic_degrees_name_exact_chords`, `numerals_follow_quality`, `a_quality_chord_holds_its_tones`, `played_chords_keep_their_tones` (the played classes over the lowest note; `None` under two classes), `c_e_a_reads_a_minor_over_c_and_snaps_to_its_own_tones`, `every_quality_names_itself_in_every_inversion`, `played_inversions_name_the_quality`, `a_cluster_gets_the_nearest_name_marked` (the tones kept, the name marked "?"), `approximate_ties_prefer_a_slash_over_a_symmetric_chord`, `chords_compare_by_tones_and_bass`, `snap_to_scale`, `snap_to_chord`, `snap_is_pinned_to_brute_force` (every note × 12 tonics × all 2,048 root-holding sets, and every note × 12 roots × 16 qualities), `tables_stay_small`. (amended 2026-09-30: the tests as merged in private PR #246) |
 | `scale_always_holds_its_root`, `custom_forces_the_root` (built) | A set with no other notes holds the root; `Scale::custom` folds a repeated or missing root into one set; `toggle` of the root is a no-op, and every other interval toggles. (amended 2026-09-30: as merged) |
 | `scales_have_names` (built; replaces `named_scales_are_scale_values`) | The ten named scales' names in order, "CUSTOM" for any other set. A `Scale` is its set, so a CUSTOM set equal to a named one *is* that scale (`custom_pentatonic_sized_set`), with its degrees, chords, names and snaps. (amended 2026-09-30: as merged) |
 | `pentatonic_stacks_keep_exact_tones`, `custom_pentatonic_sized_set`, `custom_two_note_set`, `custom_chromatic_set` (built) | A 5-note set's degrees are its notes and wrap past V; its chords stack every other note and keep exactly those tones, labelled from them (A minor pentatonic's I–III: "Dsus4/A", "Am/C", "Gsus4/D"; numerals "III64sus4", "i6"); 2- and 12-note sets stay total ("I?", "XII?"). (amended 2026-09-30: as merged) |
@@ -548,15 +548,15 @@ Each task leaves the tree green. ADRs are written where the decision lands, at t
 
 **Slice 3**
 
-11. KIT targets (`Target::Kit`), unsnapped, after #215.
+11. KIT targets (`Target::Kit`), unsnapped, after private #215.
 
 ## Interactions with in-flight work
 
 - **`orbit-core`** builds tasks 1 and 2. This spec is its contract; names may change there, behaviour may not.
 - **Projects plan 2** (project files) writes and reads § 8's records. It takes the tempo record defined here.
-- **#214 / #215** (DRUM and KIT). ORBIT comes first (owner, 2026-09-30); slice 3 waits on #215.
-- **`nav-core`** (ADR 0044 as amended, ADR 0066) merges first; ORBIT adds `Loc::Orbit` to its `Location`, and **SETTINGS › ORBIT** (#262: CLEAR, SAVE TO PROJ, RELOAD FROM PROJ for the playing scene; RENAME later, #298) replaces its `Later` row (amended 2026-10-02: navigation, nav-core). RELOAD restarts the playing scene from its slot on the loop: its edits stay, its drift is dropped; it reads nothing from the card (amended 2026-10-04, owner: ADR 0083).
-- **#207** (per-Part VOICES) would cap a Part's share of the pool; ORBIT uses whatever cap exists and adds none.
+- **private #214 / private #215** (DRUM and KIT). ORBIT comes first (owner, 2026-09-30); slice 3 waits on private #215.
+- **`nav-core`** (ADR 0044 as amended, ADR 0066) merges first; ORBIT adds `Loc::Orbit` to its `Location`, and **SETTINGS › ORBIT** (private #262: CLEAR, SAVE TO PROJ, RELOAD FROM PROJ for the playing scene; RENAME later, private #298) replaces its `Later` row (amended 2026-10-02: navigation, nav-core). RELOAD restarts the playing scene from its slot on the loop: its edits stay, its drift is dropped; it reads nothing from the card (amended 2026-10-04, owner: ADR 0083).
+- **private #207** (per-Part VOICES) would cap a Part's share of the pool; ORBIT uses whatever cap exists and adds none.
 - **`Instrument::handle`** gains a `NoteOrigin` argument (`Live`, `Orbit(RingIdx)`; named apart from projects-core's `project::Origin`, and carrying the ring so rings never release each other). (amended 2026-09-30: plan) The bench (`chimera-stm32/src/bench.rs:566`, `:605-609`) and the test rigs pass `NoteOrigin::Live`.
 
 ## Out of scope
@@ -567,7 +567,7 @@ Each task leaves the tree green. ADRs are written where the decision lands, at t
 - Morphing between scenes (the owner chose no morph).
 - Sending MIDI clock, and Song Position Pointer.
 - Marbles-style macro knobs per ring: considered and not chosen by the owner.
-- KIT targets until #215.
+- KIT targets until private #215.
 
 ## Decisions made (owner, 2026-09-30)
 
@@ -580,7 +580,7 @@ Each task leaves the tree green. ADRs are written where the decision lands, at t
 - **MUTATE per ring,** Turing Machine style: 0 locks the ring; higher values give each loop a growing chance to swap a pool note or nudge a hit, staying in key through snapping; back to 0 freezes what it became.
 - **Expression:** GATE and VELOCITY per ring, plus an ACCENT fill: a second Euclidean pattern over the ring's hits. Accented hits play louder and drive the Part's velocity routes.
 - **Register:** OCTAVE (base register) and RANGE (0–3 octaves, for pool walks and mutation) per ring; snapping keeps it in key.
-- **Targets, per ring:** a Part, or a key in a KIT Part (#215).
+- **Targets, per ring:** a Part, or a key in a KIT Part (private #215).
 - **Clock:** internal BPM when nothing is connected; locks to incoming MIDI clock and start/stop when present. Chimera does not send clock.
 - **Scenes:** about eight per project, each the whole setup (chords, rings, notes, mutation state). SAVE captures the current drift. Switching lands on the next loop boundary. No morph. A scene keeps its edits across switches; its drift restarts when it lands again (amended 2026-10-04, owner: ADR 0083).
 - **Pages:** ORB (home, the rings animated), RING (RHYTHM, VOICE, NOTES), CHRD, SCN, as mocked. The full per-ring pages stay the main view.
@@ -589,10 +589,10 @@ Each task leaves the tree green. ADRs are written where the decision lands, at t
 - **Live input snapping:** while ORBIT runs, notes played on an attached keyboard go through the same snapper. A SNAP switch per Part says whether its live notes snap, and to the scale or the chord. KIT Parts stay unsnapped.
 - **Held notes on a chord change,** per Part: STAY (keep the pitch until released) or RE-SNAP (glide to the nearest tone of the new chord). Leads stay; pads follow the progression.
 - **The screen:** concentric rings turning, dots lighting as they fire.
-- **Order:** prototype ORBIT completely on the desktop simulator first, ahead of #214 and #215, as a sound-design tool; firmware wiring once it feels right. KIT targets wait for #215. It only emits notes into Parts and costs almost no CPU.
+- **Order:** prototype ORBIT completely on the desktop simulator first, ahead of private #214 and private #215, as a sound-design tool; firmware wiring once it feels right. KIT targets wait for private #215. It only emits notes into Parts and costs almost no CPU.
 - **Architecture (approved):** a pure `orbit` module; ordinary note events on the MIDI path, live notes through the per-Part snapper on it; a clock that follows MIDI clock and start/stop, with an internal BPM fallback; a seeded PRNG; the pages in the shared UI code; saved through the storage layer's frozen codes; desktop first, firmware behind a cargo feature; the three slices above.
 - **Navigation:** holding SEQ enters ORBIT, a new chain; a short SEQ press keeps its job (sub-page up; SETTINGS › PART on the mixer and the Sound rung (amended 2026-10-02: navigation, nav-core)). In ORBIT: B1–B5 pick a ring and open its RING page; MIX + B1–B5 mutes or unmutes it; B6 is PLAY/STOP; hold B<n> jumps to that ring's Part pages (there is no EDIT jump); EDIT on RING cycles RHYTHM, VOICE and NOTES, and back; a SEQ tap on any ORBIT page saves the scene; MENU tap leaves back to where you came from, and a second tap opens SETTINGS (owner, 2026-10-02) and MENU hold quick-saves the project (ADR 0066) (amended 2026-10-02: navigation, nav-core). (amended 2026-09-30, owner: ORBIT is a mode; ADR 0044; amended 2026-09-30, owner) ORBIT keeps playing after you leave; a small ORBIT dot in every page's header shows it runs and pulses on the beat. Holding SEQ again returns to ORBIT.
-- **Custom 12-note scales (slice 1):** a scale is a user-picked pitch-class set, a `chimera-theory` `Scale(u16)` that always contains the root. On CHRD, SCALE offers the named scales plus CUSTOM, which opens a 12-dot circle where each note is toggled with the encoder or buttons; the root stays locked on, enforced by the type. Saved with the project under a frozen code and ident. Snapping, degree-to-chord and naming work unchanged: degrees stack thirds within the set, and a set of fewer than 7 notes has its own notes as degrees, each chord stacking every other note. Microtuning is #217.
+- **Custom 12-note scales (slice 1):** a scale is a user-picked pitch-class set, a `chimera-theory` `Scale(u16)` that always contains the root. On CHRD, SCALE offers the named scales plus CUSTOM, which opens a 12-dot circle where each note is toggled with the encoder or buttons; the root stays locked on, enforced by the type. Saved with the project under a frozen code and ident. Snapping, degree-to-chord and naming work unchanged: degrees stack thirds within the set, and a set of fewer than 7 notes has its own notes as degrees, each chord stacking every other note. Microtuning is private #217.
 - **Music theory** (pitch classes, keys, scales, chord qualities, degrees → chords, `Chord`, `snap`, naming) is its own crate, `chimera-theory`: no_std, zero dependencies, const tables, no heap, a few hundred bytes, beside `chimera-fat` and `chimera-waves`. `chimera-core` depends on it. ORBIT, live snapping, and later KIT and possibly Sympathetic's chords use it.
 
 ## Technical decisions (this spec)
@@ -641,7 +641,7 @@ These fill gaps in the mockups and the owner's decisions. Each is the smallest c
 
 ## Conflicts for the owner
 
-- **Resolved (owner, PR #246): chords keep their exact tones** (§ 2.2, choice 1); the text below is the question as it stood. **Nearest-quality naming changed a chord's tones.** The owner ruled that a custom set's chord stacks every other note, and that a played chord's tones are what snapping uses. `orbit-core` stores a chord as a root and a `Quality`, so a stack or a played chord that names no quality becomes the nearest named one, with different tones: C D E G A's stack C E A becomes C6 (C E G A), adding G; a played C E A snaps to C E G A too. The alternatives: keep it (names always exist, one more tone), or give `Chord` a third form holding the exact set, unnamed. The spec keeps the built behaviour until the owner rules.
+- **Resolved (owner, private PR #246): chords keep their exact tones** (§ 2.2, choice 1); the text below is the question as it stood. **Nearest-quality naming changed a chord's tones.** The owner ruled that a custom set's chord stacks every other note, and that a played chord's tones are what snapping uses. `orbit-core` stores a chord as a root and a `Quality`, so a stack or a played chord that names no quality becomes the nearest named one, with different tones: C D E G A's stack C E A becomes C6 (C E G A), adding G; a played C E A snaps to C E G A too. The alternatives: keep it (names always exist, one more tone), or give `Chord` a third form holding the exact set, unnamed. The spec keeps the built behaviour until the owner rules.
 
 ## Open questions
 

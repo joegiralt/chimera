@@ -40,7 +40,7 @@ impl Arg for PairArg {
     }
 }
 
-/// `rm`'s argument: a pair, or a tuning file `put` wrote (#906).
+/// `rm`'s argument: a pair, or a tuning file `put` wrote (private #906).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RmArg {
     Pair(PairArg),

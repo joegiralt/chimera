@@ -166,7 +166,7 @@ fn a16_a17_sound() -> ParamSnapshot {
 /// (1,494), 2,377. Admission books the burst only while ORBIT plays
 /// (`Instrument::reserved`), so the columns without ORBIT keep a burst's
 /// margin, and the ORBIT column, its block (171) on top, is admission's
-/// room exactly. Spec § 5's admission table is counted against it (#836).
+/// room exactly. Spec § 5's admission table is counted against it (private #836).
 /// What admission holds beside one Part's voices: the bus, the control
 /// reserve, ORBIT's burst and the Part's first voice (ADR 0343).
 fn reserved() -> u32 {

@@ -194,7 +194,7 @@ fn longest_line(f: &mut Fake, p: &[String]) -> usize {
 /// - each value sits on its param's steps, as a knob, the editor's
 ///   controls and INIT put it (the points `longest_line` measures). `ed
 ///   get` prints a stored value in the fewest decimals that read back
-///   exactly (#1035): on a step that is the step's own few, but a value
+///   exactly (private #1035): on a step that is the step's own few, but a value
 ///   between steps (an NRPN place, a typed `ed set`) prints up to nine
 ///   significant digits, and one under 1e-7 more still (46 decimals at
 ///   the very most). An answer that outgrew the bound that way is refused

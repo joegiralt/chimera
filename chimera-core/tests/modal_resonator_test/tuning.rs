@@ -25,7 +25,7 @@ fn every_model_is_stable_at_every_extreme() {
                         let out = play_modal(&p, note, 30 * sr / BLOCK_SIZE, 0);
                         let label = format!("{mode:?} {note} {} = {v}", s.label);
                         assert_stable_at(&out, note_to_freq(note), 4.0, margin, &label);
-                        // Bowed's C2 sounds throughout (#206), not freed,
+                        // Bowed's C2 sounds throughout (private #206), not freed,
                         // unless the bow has no pressure or no motion.
                         let still =
                             v == 0.0 && (s.id == ModalParams::FORCE || s.id == ModalParams::SPEED);

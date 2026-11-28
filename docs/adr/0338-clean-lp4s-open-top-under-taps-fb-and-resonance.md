@@ -1,10 +1,10 @@
 # 0338. CLEAN LP4's open top under taps, FB and resonance
 
 - **Status:** Accepted (2026-11-24)
-- **Deciders:** firmware (the review of #1135, #695); amends ADR 0327
+- **Deciders:** firmware (the review of private #1135, private #695); amends ADR 0327
 
 ## Context
-The review of #1135 (ADR 0327's open top) found four problems.
+The review of private #1135 (ADR 0327's open top) found four problems.
 
 - **Filter FM was lost near the top (I1).** Under a tap or FB, the open top lifted and weighed the ramp's two ends and only then ran the taps and FB on the lifted `g`. At CUTOFF 20 kHz the weight is 1, so the output was the dry exactly. FB and the OP5/OP6 FREQ taps did nothing on any INIT Sound. A saw at RES ½ shows it: RMS of modulated minus unmodulated was 0 for FB 0.2, FB 0.5 and an OP6 tap at ½. In 0.4 (7b94ccd17), a plain LP4 at 20 kHz, it was 0.0050, 0.0077 and 0.0152.
 - **Bank 1 grew.** ORBIT's bank 1 was +304 B over 0.4 (913216 against 912912).
@@ -55,4 +55,4 @@ The review of #1135 (ADR 0327's open top) found four problems.
   - A held LP4 with the door closed divides every sample instead of once a block.
 
 ## Sources
-private issue #695, #1135 (the review); ADR 0327 (the open top), 0190 (FB's door), 0198 (bank 1's lines), 0272 (bank 2's).
+private issue #695, private #1135 (the review); ADR 0327 (the open top), 0190 (FB's door), 0198 (bank 1's lines), 0272 (bank 2's).

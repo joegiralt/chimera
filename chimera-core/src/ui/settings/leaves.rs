@@ -43,7 +43,7 @@ pub static CHANNELS: BlockDef = BlockDef {
 /// each OFF or a channel. One a Part's own channel takes reads dimmed.
 /// D: BUILT-IN, each Part's GM CCs on its own channel (ADR 0263).
 pub static CONTROL: BlockDef = BlockDef {
-    // Never used before: a new top, past MPE's 113 (#896), one more
+    // Never used before: a new top, past MPE's 113 (private #896), one more
     // focus slot (`MAX_PAGES`) each.
     id: 114,
     name: "Control",

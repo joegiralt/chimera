@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Mod matrix: routing state (cursor, amounts, sources, destinations), its
-//! amount grid and the route readout (UI refresh spec § Page types, #161).
+//! amount grid and the route readout (UI refresh spec § Page types, private #161).
 
 use crate::addr::ParamAddr;
 use crate::dsp::tape_engine::TapeMachine;

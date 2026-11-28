@@ -55,7 +55,7 @@ ASSERT(__eram_d2_dma - __sram_d2_dma == 8192, "the DMA region must fill exactly 
     // D2's floor (ADR 0306): what the UI's state and the Instrument may
     // still grow into before a build fails here, not at the overflow a
     // few bytes later. A bench build keeps 4 KiB, which its report's text
-    // was trimmed seven times to make (#1063); shipping 1 KiB, as much as
+    // was trimmed seven times to make (private #1063); shipping 1 KiB, as much as
     // its D2 has to spare.
     let d2_floor = if env::var_os("CARGO_FEATURE_BENCH").is_some() {
         "4K"
@@ -289,9 +289,9 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // rodata, linked by the MIDI UI's canonical NRPNs.
     // And the MIDI pipe (Phase 1, `MidiDoor`): `DinPipe`, its counting sink
     // (`Counted`), the sinks it runs on (`PipeSinks`), USB's slot and held keys (`UsbSlot`, `Held`), the SysEx
-    // bodies' ring (`SxRing`, #846), MPE's zone reads (`chimera_engine::mpe`, ADR 0252), the audio's program-change hold
+    // bodies' ring (`SxRing`, private #846), MPE's zone reads (`chimera_engine::mpe`, ADR 0252), the audio's program-change hold
     // (`NoteHold`, ADR 0224) and its `Ready` rings' push, and the `chimera_midi` stream, controller, sensing and
-    // SysEx layers it runs, and SysEx bindings' matching (`sxmap`, #846). And the map's codec (`midi_map::codec`), and
+    // SysEx layers it runs, and SysEx bindings' matching (`sxmap`, private #846). And the map's codec (`midi_map::codec`), and
     // the binding arithmetic the MIDI UI runs (`chimera_midi`'s take, law
     // and rel), learn's classifier (`chimera_midi::learn`) and the 14-bit
     // MSB check it shares with the codec (`chimera_midi::out`). And KEEP
@@ -338,7 +338,7 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // `algo::kernel`, text and rodata.
     let algo = "    *(.text.*4algo6engine4kern* .rodata.*4algo6engine4kern* .text.*4algo6kernel* .rodata.*4algo6kernel*);
 ";
-    // ORBIT (ADR 0208, #741). The runner: `orbit::door` in the engine, the
+    // ORBIT (ADR 0208, private #741). The runner: `orbit::door` in the engine, the
     // door's entries, and what only they reach: the block's steps
     // (`orbit::engine`), MUTATE, the walk, the runner's own block and load,
     // the MIDI clock's tick; the pools and the register note stay with the
@@ -382,7 +382,7 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // `ui::ed_cue` (ADR 0285) goes with them: `ed set`'s cue on the box.
     // VA's solos (ADR 0283): `va::osc::solo`, the saw's runs on its
     // anchor, the next S4 group; AM's corrected render and its OSC 1's
-    // listing instance (#660, ADR 0321: `VaEngine::render_am_kinks`,
+    // listing instance (private #660, ADR 0321: `VaEngine::render_am_kinks`,
     // `va::osc::am`) after them, reached through the solos' table. Its table heads the S4 groups
     // (`VA_SOLO_DOOR_ADDR`): the door's own is full, and a slot in S0
     // would take S0-S3 under ADR 0251's 8 KB.
@@ -478,7 +478,7 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // CLEAN LP4's open top (ADR 0327, `FedDoor::open`): `filter::clean::open`,
     // the whole LP4 block it plays; an S4 group (S0-S3 is full on ORBIT).
     let open_top = "    *(.text.*6filter5clean4open* .rodata.*6filter5clean4open*);\n";
-    // TRON's run-out onset (#1126): `tape_engine::run_out`, called from
+    // TRON's run-out onset (private #1126): `tape_engine::run_out`, called from
     // bank 2's TAPE render a block a note; an S4 group (S0-S3 is full).
     let tron = "    *(.text.*11tape_engine7run_out* .rodata.*11tape_engine7run_out*);\n";
     // A Part's first note's room (ADR 0343, `AdmitDoor::make_room`):

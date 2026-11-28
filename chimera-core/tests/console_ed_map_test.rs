@@ -680,7 +680,7 @@ fn a_whole_map_section_fits_the_bound() {
 
 /// A save under another name that fails (MAP FULL) leaves the Part on its
 /// own map, playing its rows: the slot it read the other map into gives
-/// its map back (review of #1122).
+/// its map back (review of private #1122).
 #[test]
 fn a_failed_save_as_keeps_the_part_s_map() {
     use chimera_core::block::ParamId;

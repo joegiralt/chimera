@@ -72,14 +72,14 @@ pub use crate::storage::SourceRef;
 /// A source's head in the arena, before its held bytes.
 pub const SOURCE_HEAD: usize = 16;
 
-/// Why a source the pool keeps by ref holds no bytes (#372): what its
+/// Why a source the pool keeps by ref holds no bytes (private #372): what its
 /// SOURCE cell says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Absence {
     /// On the card, but its file is damaged or names another source.
     Missing,
     /// On the card, but the load had no room left for it, whole or as
-    /// heads (#765): `POOL FULL`.
+    /// heads (private #765): `POOL FULL`.
     NoRoom,
     /// No file for it in `/CHIMERA/TAPES`.
     NotOnCard,
@@ -331,7 +331,7 @@ impl Project {
         moved
     }
 
-    /// The stream rows' card is `v` (#1083): rows on another volume go
+    /// The stream rows' card is `v` (private #1083): rows on another volume go
     /// (`lose_streams`), before the card IRQ reads again or a row of
     /// `v`'s goes in. True if any went.
     /// Bank 2's (`LoadDoor`): closed, nothing streams, nothing to lose.

@@ -4,7 +4,7 @@
 - **Deciders:** firmware (bills and bench); owner for the open items
 
 ## Context
-#448 asked that a Sound be billed only for what it routes or enables, so light Sounds get more voices: 8 typical, 10 or more for light ones. The owner accepted about 9–10 six-operator voices as 0.3's goal (#793, #329).
+private #448 asked that a Sound be billed only for what it routes or enables, so light Sounds get more voices: 8 typical, 10 or more for light ones. The owner accepted about 9–10 six-operator voices as 0.3's goal (private #793, private #329).
 
 By 0.3 the bill already works that way. `Voice::cost` adds a term only when the Sound turns it on:
 - ALGO's operators, by LEVEL or route (ADR 0026);
@@ -64,14 +64,14 @@ Against that model:
   | 3 | 3 |
 
   VELVET FOG bills 753 (was 733) and keeps 8. VA INIT on SEM with a CUTOFF LFO drops from 8 to 7. The full table is in the spec.
-- **#448's targets are out of reach by billing alone.** What remains:
+- **private #448's targets are out of reach by billing alone.** What remains:
   - the 8-voice pool (`MAX_VOICES`), which caps light Sounds at 8;
   - the bus, billed whole at 1,190. About 400 of that is effects that sleep at send 0 (ADR 0214, 0218 point 5). Billed awake-only, VA's 818 fits 8;
   - an 80 % audio share (ADR 0124), at which VA's 818 fits 8;
-  - engine cuts (#444, #446).
+  - engine cuts (private #444, private #446).
 - **Bank 1:** const values only. The bench rows are bank 2's.
 
 ## Sources
 - (private notes) (`bench-algo.txt`, `bench-trs.txt`, `summary.md`); (private notes).
 - `docs/superpowers/specs/2026-11-08-sound-billing-design.md`.
-- ADR 0026, 0124, 0190, 0197, 0211, 0214, 0218; #448, #793, #329.
+- ADR 0026, 0124, 0190, 0197, 0211, 0214, 0218; private #448, private #793, private #329.

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! TAPE's #793 loops, bit for bit as main played them (bc20ae7c): LOOP,
+//! TAPE's private #793 loops, bit for bit as main played them (bc20ae7c): LOOP,
 //! PING-PONG and TRON down to tiny loops (a wrap every few samples) with
 //! and without fades, SCRUB, and STRETCH GRAIN, MONO and POLY forward and
 //! reversed, short and long, held to their window's end. Each case's
@@ -9,7 +9,7 @@
 //! tail.
 
 // TAPE's DSP as bank 1 builds it: under `bank2` the engine is the door's
-// proxy (tape_proxy_test), and none of this links (#811).
+// proxy (tape_proxy_test), and none of this links (private #811).
 #![cfg(not(feature = "bank2"))]
 
 mod common;
@@ -209,7 +209,7 @@ fn hashes() -> Vec<(String, u64)> {
 
 /// Taken on main (bc20ae7c; the TRON and tiny SCRUB rows on 5ec76841,
 /// where the first 586 match too). The TRON FORWARD and REVERSE rows
-/// re-taken for #1126: each runs its tape out, and the block it runs out
+/// re-taken for private #1126: each runs its tape out, and the block it runs out
 /// in eases into the fall (`run_out::onset`); every other sample is
 /// as before.
 const BEFORE: &[(&str, u64)] = &[

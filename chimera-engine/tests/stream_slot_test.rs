@@ -323,7 +323,7 @@ fn zeroed_rings_are_empty() {
     assert_eq!(turn.want(V, A, ix(0), D), Some(Generation::ZERO.next()));
 }
 
-/// #581: chunk k's fill, requeued, lands after k+1's: k+1 is guarded from
+/// private #581: chunk k's fill, requeued, lands after k+1's: k+1 is guarded from
 /// it then, and a view taken before keeps what it saw.
 #[test]
 fn a_late_fill_guards_the_chunk_after_it() {

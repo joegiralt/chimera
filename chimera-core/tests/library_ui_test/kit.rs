@@ -25,7 +25,7 @@ fn kit_asked(r: &Rig) -> Option<bool> {
     Some(why.as_str() == "KIT NOT IN LIBRARY")
 }
 
-/// I-a (#949): a kit-only edit under a DRUM library load asks about the
+/// I-a (private #949): a kit-only edit under a DRUM library load asks about the
 /// kit, REPLACE or CANCEL: no SAVE PART FIRST, which a slot can't keep,
 /// so no slot is saved however it is answered.
 #[test]
@@ -83,7 +83,7 @@ fn save_part_first_then_the_kits_question() {
 
 /// SAVE PART FIRST over a slot P2 plays, then the kit's question dropped
 /// by a Part key: the Stale Parts' question goes with it, and never pops
-/// after a later load (#1060).
+/// after a later load (private #1060).
 #[test]
 fn a_dropped_kit_question_drops_the_stale_parts_question() {
     use chimera_core::dsp::drum::types::{Machine, PadId};

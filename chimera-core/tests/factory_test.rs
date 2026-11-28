@@ -105,7 +105,7 @@ fn the_morph_showcases_morph() {
     assert_ne!(pad.mod_state.amount(1, 0), 0, "LFO 1 moves MORPH");
 }
 
-/// #33: the LFO's full swing must not push MORPH past its 0..=127 range —
+/// private #33: the LFO's full swing must not push MORPH past its 0..=127 range —
 /// that clips the sweep flat at one end for a stretch of every cycle.
 #[test]
 fn morph_pad_lfo_sweep_stays_inside_morph_range() {

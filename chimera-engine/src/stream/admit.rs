@@ -24,7 +24,7 @@ pub const STREAM_BUDGET_BPS: BytesPerSec = BytesPerSec::new(315_978);
 /// Twice B4's load. The unit's 2x run (8 x 24 kHz at 2.4x, 2026-10-20,
 /// ledger stress/b4-2p4x-sustain8.txt) streamed clean, but B6's UI freeze
 /// rose to 328 ms against its 200 ms (b6-2p4x-ui8.txt): the budget stays
-/// until the UI's card waits shrink (#703).
+/// until the UI's card waits shrink (private #703).
 pub const STREAM_BUDGET_2X_BPS: BytesPerSec = BytesPerSec::new(2 * STREAM_BUDGET_BPS.get());
 /// Worst-case tape wow.
 pub const WOW_CENTS: Cents = Cents::new(33.0);
@@ -174,7 +174,7 @@ impl Age {
     /// one before a held one, the oldest; of held ones the quietest (the
     /// most decayed; one in its attack counts as loud). Among equals one
     /// past its attack goes before one in it, the youngest of them: the
-    /// oldest is usually the chord's root (#698), and a slow pad's newest
+    /// oldest is usually the chord's root (private #698), and a slow pad's newest
     /// notes, still swelling, are kept. Of notes all in their attack, the
     /// oldest goes.
     pub(crate) fn rank(self) -> (bool, u32, bool, u32) {
@@ -231,7 +231,7 @@ pub fn admit(
 /// Admits `new` onto a voice whose ring carries `on` already (a fade
 /// queued ahead of it, or nothing): one ring serves one stream at a time,
 /// so the two bill the larger. `others` is every other voice's bill, a
-/// dying one's too: a fade streams until its voice is freed (#764).
+/// dying one's too: a fade streams until its voice is freed (private #764).
 /// `Steal(w)`: `w`, a live voice in `stealable` (never a dying one), the
 /// first `Age::rank` gives, takes the note behind its own fade, if that
 /// makes room; else `Refuse`, nothing stolen: a second victim's bill
@@ -272,7 +272,7 @@ pub fn admit_on(
     }
 }
 
-/// What a mid-note raise to `new` does (#595, #764).
+/// What a mid-note raise to `new` does (private #595, private #764).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Raise {
     /// It fits beside every other bill, a dying voice's too.

@@ -126,7 +126,7 @@ impl LfoParams {
 }
 
 /// The LFO sources are computed from `params.lfos`; DEPTH alone takes
-/// routes, last block's sums, as an ENV slot's (#876).
+/// routes, last block's sums, as an ENV slot's (private #876).
 pub static LFO_SPECS: [ParamSpec; 11] = [
     ParamSpec::continuous(
         0,

@@ -20,7 +20,7 @@ datasheet's serial write cycle is 100 ns at the least (V1.11, § 19.3, serial in
 10 MHz. Stock PreenFM3 runs the same panel at 32 MHz (PLL2 8 MHz × 40 / 5,
 then /2) and ships TFT AUTO REINIT: every 500 ms it reads RDDPM and re-inits
 after two bad reads in a row (`lib/Src/TftDisplay.cpp`, `TftDisplay::tic`).
-That is a sign panels lose their mode in the field. Filed as #967.
+That is a sign panels lose their mode in the field. Filed as private #967.
 
 ## Decision
 - SPI1 stays at 50 MHz for every write. The owner wants the screen as quick as
@@ -93,4 +93,4 @@ raised under this ADR.
   `lib/Src/ili9341.c` (`ILI9341_ReadPowerMode`), `firmware/Src/main.c`
   (SPI1 and PLL2), and `stm32h7xx_hal_msp.c` (PA6 as SPI1_MISO). This is a
   local study clone, GPL-3.0; no code was copied.
-- #967, and commit 735e5201d (50 MHz).
+- private #967, and commit 735e5201d (50 MHz).

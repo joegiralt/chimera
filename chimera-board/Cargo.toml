@@ -13,11 +13,11 @@ perf-probe = []
 bench = ["perf-probe"]
 sd-probe = []
 orbit = ["chimera-core/orbit"]
-# TAPE's bench build: it drops the card bench, for FLASH (#539). Not TAPE
+# TAPE's bench build: it drops the card bench, for FLASH (private #539). Not TAPE
 # itself, which bank 2 brings to every firmware build (ADR 0194).
 bench-tape = ["chimera-core/tape"]
-# The MIDI map: CC apply, learn and the MIDI MAP page (#247). Bench
-# firmware leaves it out: FLASH (#507).
+# The MIDI map: CC apply, learn and the MIDI MAP page (private #247). Bench
+# firmware leaves it out: FLASH (private #507).
 midi-map = ["chimera-core/midi-map"]
 # Each Part's tuning tables (ADR 0240): off in the bench builds, for AXI.
 tuning = ["chimera-core/tuning"]

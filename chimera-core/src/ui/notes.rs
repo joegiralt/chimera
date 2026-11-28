@@ -80,7 +80,7 @@ pub enum Ask<'a> {
     },
     /// `key`: KEY's hint on the frame's status line.
     Key(&'a Frame<'a>, &'a mut Option<Hint>),
-    /// #600: a library TAPE Sound whose source `need` is too big whole:
+    /// private #600: a library TAPE Sound whose source `need` is too big whole:
     /// if it streams, the Sound lands with it absent and SOURCE streams
     /// it (`done`).
     LibStream {
@@ -91,7 +91,7 @@ pub enum Ask<'a> {
         need: crate::project::SourceNeed,
         done: &'a mut bool,
     },
-    /// `heads_of`'s hint for `part`'s SOURCE (#599).
+    /// `heads_of`'s hint for `part`'s SOURCE (private #599).
     Heads(
         &'a crate::project::Project,
         crate::project::PartId,
@@ -112,7 +112,7 @@ pub enum Ask<'a> {
         out: &'a mut f32,
     },
     /// `stage`: an ENV A stage cell's bar under the TIME or LEVEL routes
-    /// it primes (#149); `None` for any other cell, or none routed.
+    /// it primes (private #149); `None` for any other cell, or none routed.
     Stage {
         addr: ParamAddr,
         value: f32,
@@ -245,7 +245,7 @@ fn blank(on: &mut dyn Paint, (x, y, px): (i32, i32, i32), ink: Rgb565, soft: Rgb
 }
 
 /// A streamed source two Parts play keeps one pair of RAM heads, placed
-/// for the first TAPE Part that plays it (#599): on another, SOURCE says
+/// for the first TAPE Part that plays it (private #599): on another, SOURCE says
 /// whose they are, since that Part's own START and loop start cold.
 pub const HEADS_HINTS: [Hint; 6] = [
     &[Gesture("PART 1", "HOLDS THE RAM HEADS")],
@@ -258,7 +258,7 @@ pub const HEADS_HINTS: [Hint; 6] = [
 const _: () = assert!(HEADS_HINTS.len() == crate::project::PartId::ALL.len());
 
 /// The Part whose START and loop `part`'s streamed source's RAM heads
-/// hold, when another (#599): the first TAPE Part playing it, the one
+/// hold, when another (private #599): the first TAPE Part playing it, the one
 /// `source_cell`'s re-stage places them for.
 pub fn heads_of(
     p: &crate::project::Project,
@@ -281,8 +281,8 @@ pub fn heads_of(
 const LANES: usize = TAPE_GLYPH_PARAMS.len() + 1;
 
 /// The params a glyph reads that its page has no cell for, each eased in
-/// a lane of its own (#284): a CC on one moves the glyph over frames, as
-/// a turn does, and the band redraws as it eases (#365). Each lane is its
+/// a lane of its own (private #284): a CC on one moves the glyph over frames, as
+/// a turn does, and the band redraws as it eases (private #365). Each lane is its
 /// param and its value, eased as `AnimatedValue` eases a knob.
 pub struct Lanes {
     at: [Option<ParamAddr>; LANES],
@@ -338,7 +338,7 @@ impl Lanes {
     }
 }
 
-/// An ENV A stage cell's bar as the envelope plays it (#149): ATTACK,
+/// An ENV A stage cell's bar as the envelope plays it (private #149): ATTACK,
 /// DECAY, RELEASE and HOLD × 2^(−5·Σ) of the slot's TIME routes, as
 /// `ACoefs` takes them, in each law's octaves; SUS × the peak a LEVEL
 /// route sets. The cells prime those (`prime_target`), so no route is
@@ -518,7 +518,7 @@ pub static STEREO_PAN: &str = word(W::StereoPan);
 pub static STEREO_WIDTH: &str = word(W::StereoWidth);
 
 /// An operator param's name in full, where its page's cell can't say it:
-/// the TX81Z's envelope stages (#956, #987) and FDBK.
+/// the TX81Z's envelope stages (private #956, private #987) and FDBK.
 static OP_NAMES: [(ParamId, &str); 6] = [
     (AlgoOpParams::AR, word(W::AttackRate)),
     (AlgoOpParams::D1R, word(W::Decay1Rate)),
@@ -559,13 +559,13 @@ pub fn op_label(param: ParamId, page: OpCells, label: &mut FmtBuf) {
     }
 }
 
-/// RATE SCALE (#988): what it does, as on the TX81Z.
+/// RATE SCALE (private #988): what it does, as on the TX81Z.
 pub static RATE_SCALE: &str = word(W::RateScale);
-/// DECAY 1 LEVEL under a DECAY 1 RATE of 0 (#987): the envelope holds
+/// DECAY 1 LEVEL under a DECAY 1 RATE of 0 (private #987): the envelope holds
 /// at full, so the level it would fall to is never reached.
 pub static D1_HOLDS: &str = word(W::D1Holds);
 
-/// What the band says on operator `op`'s CRSE, FINE or DETUN (#986): the
+/// What the band says on operator `op`'s CRSE, FINE or DETUN (private #986): the
 /// ratio CRSE and FINE give, from the engine's own tables (`tx::ratio`),
 /// and DETUN in cents (`tx::DETUNE_CENTS` a step): `RATIO 1.41`,
 /// `RATIO 1.41, DETUNE +4.5 CENTS`. None on any other param, or on a
@@ -598,7 +598,7 @@ pub fn ratio(algo: &AlgoParams, op: Op, param: ParamId) -> Option<Line> {
     Some(Line::new(b.as_str()))
 }
 
-/// How hard an operator feeds back, as its loop is drawn (#989).
+/// How hard an operator feeds back, as its loop is drawn (private #989).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Loop {
     /// FDBK 0, or a noise band, which has none.
@@ -720,7 +720,7 @@ pub fn loop_centre(at: &AlgLayout, op: Op, links: &[u8; OPS]) -> (i32, i32) {
     }
 }
 
-/// The chart's feedback loops (#989): an ear on each operator that feeds
+/// The chart's feedback loops (private #989): an ear on each operator that feeds
 /// back into itself, as every operator can here, brighter from `HARD`.
 /// Drawn before the nodes, which cover each ear's inner half.
 pub fn loops(on: &mut dyn Paint, algo: &AlgoParams, at: &AlgLayout, links: &[u8; OPS]) {
@@ -888,7 +888,7 @@ pub fn cell(addr: ParamAddr, s: &Sound) -> Option<&'static str> {
     }
 }
 
-/// `Ask::LibStream` (#600): `need` streams for the library's TAPE Sound,
+/// `Ask::LibStream` (private #600): `need` streams for the library's TAPE Sound,
 /// and its file on `vol` is the size the read costed: the Sound lands with
 /// it absent (`Staged::Streams`) and SOURCE reads its head, then loads it
 /// as MIX + PLUS would.

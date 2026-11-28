@@ -45,7 +45,7 @@ fn a_delay_sync_flip_says_nothing_of_the_part() {
 
 /// PART's texts read a `SlotCtx` with the delay's SYNC held at FREE
 /// (`since::PartCtx`): every engine's whole PART answer is the same under
-/// FREE and SYNC, so no PART text reads SYNC (#1059).
+/// FREE and SYNC, so no PART text reads SYNC (private #1059).
 #[test]
 fn every_engine_part_reads_the_same_under_free_and_sync() {
     for e in EngineType::ALL {

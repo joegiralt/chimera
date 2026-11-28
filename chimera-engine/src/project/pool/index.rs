@@ -125,7 +125,7 @@ pub(crate) fn entry_len(sound: &Sound, kept: &KeptMap) -> usize {
 }
 
 /// `encode_sound`, then the Part's kept map record while the Sound has no
-/// map, as `put_part` writes it (#815).
+/// map, as `put_part` writes it (private #815).
 #[optimize(size)]
 fn encode_entry(sound: &Sound, kept: &KeptMap, w: &mut RecordWriter<'_>) -> Result<(), StoreError> {
     encode_sound(sound, w)?;

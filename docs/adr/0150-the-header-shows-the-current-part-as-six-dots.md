@@ -4,7 +4,7 @@
 - **Deciders:** project owner
 
 ## Context
-Issue #562: a tester found `PART 1 · SOUND` too quiet to say which Part a
+Private issue #562: a tester found `PART 1 · SOUND` too quiet to say which Part a
 page edits. The owner asked for a clearer indicator, possibly six dots, and
 that the current Part's dot be bright green: the accent is hard to see at
 that size.

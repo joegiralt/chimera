@@ -225,7 +225,7 @@ fn fmt_law(buf: &mut FmtBuf, v: f32, law: crate::dsp::modulator::law::Law) {
         _ => {
             let s = law.range().map_or(0.0, |r| r.at(v));
             let ms = s * 1000.0;
-            // HOLD's bottom reaches 0.001 ms (#159).
+            // HOLD's bottom reaches 0.001 ms (private #159).
             if ms > 0.0 && round(ms * 100.0) < 10 {
                 fixed(buf, ms, 3, " ms");
             } else if round(ms * 10.0) < 100 {
@@ -252,7 +252,7 @@ mod tests {
     use crate::dsp::modulator::law::Law;
     use crate::ui::page::ValFmt;
 
-    /// #159: HOLD's bottom quarter reads a time, never `0.0 ms`, at every
+    /// private #159: HOLD's bottom quarter reads a time, never `0.0 ms`, at every
     /// speed.
     #[test]
     fn hold_never_reads_zero() {

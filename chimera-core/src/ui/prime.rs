@@ -27,7 +27,7 @@ pub(super) fn prime_target(addr: ParamAddr) -> ParamAddr {
 /// the focus band in place of the value readout (on BigViz pages, which
 /// have no focus band, as a line at the top of the viz) until the next encoder,
 /// button or page change — no timer, matching the focus band's own rule
-/// (issue #21).
+/// (private issue #21).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PrimeStatus {
     /// The parameter was not yet a mod destination; it is now.

@@ -131,7 +131,7 @@ fn addr(id: ParamId) -> ParamAddr {
 }
 
 /// No reverb cell has a hint of its own; a knob a CC may drive says how
-/// to learn one (#512).
+/// to learn one (private #512).
 #[test]
 fn no_reverb_cell_has_a_hint() {
     use chimera_core::midi_map::Mappable;

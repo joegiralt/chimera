@@ -199,8 +199,8 @@ fn name83(h: &SourceHead) -> [u8; 11] {
 
 /// After a fault: nothing cross-linked or over its chain, and no cluster
 /// lost unless the failed write was an entry's, the file's or `TAPES`'s
-/// (#359 leaves that chain to
-/// the sweep, #360, which then frees it); a retry writes the source whole.
+/// (private #359 leaves that chain to
+/// the sweep, private #360, which then frees it); a retry writes the source whole.
 fn assert_no_leak<D: BlockDevice<Error = DiskError>>(
     what: &str,
     disk: &Rc<D>,
@@ -272,7 +272,7 @@ fn source_write_device_error_no_leak() {
 }
 
 /// A power cut at each block the write writes: nothing cross-linked or
-/// over its chain. What a cut strands is the sweep's (#360,
+/// over its chain. What a cut strands is the sweep's (private #360,
 /// private issue #360).
 #[test]
 fn source_write_power_cut_safe() {
@@ -474,7 +474,7 @@ fn a_streamed_stem_is_not_deleted() {
     assert_eq!(s.delete(vol, file), Ok(()));
 }
 
-/// m10 (#761): `runs` says whether the file is sealed, so a stream can
+/// m10 (private #761): `runs` says whether the file is sealed, so a stream can
 /// refuse one never read back against its CRC.
 #[test]
 fn runs_say_whether_the_file_is_sealed() {

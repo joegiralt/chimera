@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (owner, 2026-10-07)
 - **Deciders:** project owner (2026-10-05: chunked from the start, a re-run
-  is the retry; 2026-10-07: sources may go onto their card before #360's
+  is the retry; 2026-10-07: sources may go onto their card before private #360's
   sweep frees, accepting its risk); firmware (TAPE plan Task 18)
 
 ## Context
@@ -33,7 +33,7 @@ This amends ADR 0092: its project `put` is unchanged.
   - `OK PRESENT` for a file under that name whose head names the stem and
     whose samples hash to it; sealed now if it wasn't. No data is sent.
   - `ERR put: damaged` for a sealed file that fails that check: never
-    rewritten (card cleanup is #267).
+    rewritten (card cleanup is private #267).
   - otherwise `READY`, after deleting an unsealed file that fails (the
     torn remains of a cut write).
 - **Data in 256 KiB chunks** (`PUT_CHUNK_BYTES`; the last may be
@@ -69,7 +69,7 @@ This amends ADR 0092: its project `put` is unchanged.
   put-factory-tapes [dir]` puts every `.SRC` of the factory set
   (default `target/tapes-v1`), each answering `OK PRESENT` on a re-run.
   The factory TAPE Sounds stay off the card until the card library
-  reads `/CHIMERA/SOUNDS` (#317).
+  reads `/CHIMERA/SOUNDS` (private #317).
 
 ## Alternatives considered
 - **One 1 MiB stream with a deadline scaled to the size:** one stall late
@@ -83,12 +83,12 @@ This amends ADR 0092: its project `put` is unchanged.
   CRC, so a second side is never needed, and nothing may rewrite a sealed
   file.
 - **A `/CHIMERA/SOUNDS` path class for the factory TAPE Sounds:** no
-  firmware reads card Sounds yet (#317); the files would sit unread, and
+  firmware reads card Sounds yet (private #317); the files would sit unread, and
   their on-card form is that library's decision.
 
 ## Consequences
 - The firmware writes TAPE sources. A power cut mid-put can lose the new
-  file's clusters until the boot sweep frees them (#360, ADR 0094, still
+  file's clusters until the boot sweep frees them (private #360, ADR 0094, still
   dry by default); the owner accepted that on 2026-10-07. Tests cut power,
   fail the device, and land-then-fail at every block a two-chunk put
   writes: nothing is cross-linked or short, a failed put leaves no

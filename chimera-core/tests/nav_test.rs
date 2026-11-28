@@ -245,7 +245,7 @@ const CHAINS: [PartChain; 8] = [
     PartChain::Drum,
 ];
 
-/// #957: B<n> from another Part's sound page keeps the page.
+/// private #957: B<n> from another Part's sound page keeps the page.
 #[test]
 fn bn_from_a_sound_page_keeps_the_page() {
     for from in CHAINS {
@@ -477,7 +477,7 @@ fn edit_and_the_sound_rung() {
 fn later_rows_are_inert() {
     let cx = cx();
     let mut r = Recall::new();
-    // ORBIT › RENAME (#298); ORBIT itself without its feature (#262).
+    // ORBIT › RENAME (private #298); ORBIT itself without its feature (private #262).
     let later = if cfg!(feature = "orbit") {
         path_of(&["ORBIT", "RENAME"])
     } else {

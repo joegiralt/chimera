@@ -61,7 +61,7 @@ fn the_model_bills_every_bench_row_high() {
         assert!(billed >= measured, "{name}: {billed} < {measured}");
     }
     // The TAPE rows (spec § 5), TAPE and AGE at 0.5 on each, as the bench
-    // plays them; read cold on the unit (TAPE COLD, 2026-10-22, #771; its
+    // plays them; read cold on the unit (TAPE COLD, 2026-10-22, private #771; its
     // LOOP row found the arena full under the booted project).
     // WALK's DIRECTIONs and TRON are the old LOOP, PING-PONG, ONESHOT and
     // TRON (ADR 0203).

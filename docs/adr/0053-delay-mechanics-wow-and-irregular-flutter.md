@@ -63,7 +63,7 @@ dirt).
   default MIX is 0), so none changes; the FX goldens for the delay are
   re-recorded.
 - The delay has no per-event state or new param; a multi-head delay with
-  its own transport controls is #208's future, and would supersede this.
+  its own transport controls is private #208's future, and would supersede this.
 
 ## Sources
 - Strymon El Capistan and Volante manuals (the knob's scope, not code).

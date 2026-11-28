@@ -80,7 +80,7 @@ fn synced(n: DelayNote) -> DelayParams {
 /// A clock jittering ±0.5 ms a tick moves the synced delay's head once at
 /// when the settled average is taken (a glide, or a crossfade where the
 /// tempo is far from the 120 BPM it started on) and a few times more,
-/// less each time, as the run's mean refines it (#1046), and then never
+/// less each time, as the run's mean refines it (private #1046), and then never
 /// again: no glide, no crossfade, the head on 1/8D of the tempo held. With
 /// no clock the project's 120 BPM plays, never the knob's ms; and the
 /// fold the cells read is the engine's (1/4 at 97 BPM, halved).
@@ -102,7 +102,7 @@ fn a_jittering_clock_never_moves_the_synced_delay() {
             .filter(|&b| seen[b].0 != seen[b - 1].0)
             .collect();
         // The settled average taken, then refined as the run doubles (2,
-        // 4, 8 … beats, #1046): each wait twice the last, never a hunt.
+        // 4, 8 … beats, private #1046): each wait twice the last, never a hunt.
         assert!(moves.len() <= 5, "{bpm}: {moves:?}");
         for w in moves.windows(3) {
             let (a, b) = (w[1] - w[0], w[2] - w[1]);

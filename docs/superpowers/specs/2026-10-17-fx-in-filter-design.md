@@ -48,7 +48,7 @@ Each voice gets one simple effect, and you choose where it sits around the filte
    - **ALGO:** ALG · OSC · FLT · AMP · MOD
    - **TAPE:** SRC · DECK · FLT · AMP · MOD
    - **MODAL:** unchanged, but it gains the slot through its FLT.
-2. **FOLD moves into the slot as a TYPE.** The AMP page loses FOLD and FOLD MIX, and AMP › SYM goes away. AMP keeps SEND 1–3 and VCA VEL; its two free cells stay empty for now. A DJ-style isolator EQ was discussed and belongs to the mixer work (#570), not here.
+2. **FOLD moves into the slot as a TYPE.** The AMP page loses FOLD and FOLD MIX, and AMP › SYM goes away. AMP keeps SEND 1–3 and VCA VEL; its two free cells stay empty for now. A DJ-style isolator EQ was discussed and belongs to the mixer work (private #570), not here.
 3. **The filter's LEVEL stays its own knob and is renamed INPUT LEVEL** (the cell says INPUT). It's what drives the 2040's saturating OTA stages, the Kobol Expander character, whatever PLACE says. In PRE, the effect's output level and INPUT LEVEL stack.
 4. **The name is FX.** The cell on the front page is FX and the sub-page is FLT › FX.
 5. **Layout A** (mocked up on the Drive Spike page as layout v2, where the slot was still called DRIVE):

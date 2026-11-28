@@ -1,10 +1,10 @@
 # 0302. The delay's TIME follows the tempo under SYNC, in notes, for TAPE and GRAIN
 
 - **Status:** Accepted (2026-11-20)
-- **Deciders:** owner (2026-11-20, #959, the design's recommendations), firmware
+- **Deciders:** owner (2026-11-20, private #959, the design's recommendations), firmware
 
 ## Context
-The delay's TIME is 10–500 ms and knows nothing of the tempo (#959). The owner's brief: the principle of least surprise. Two states, FREE or SYNC; in SYNC a knob picks straight, dotted and triplet notes; a MIDI clock is followed without more settings; both TYPEs, TAPE and GRAIN. The design, with the precedent read from the manuals: (private notes).
+The delay's TIME is 10–500 ms and knows nothing of the tempo (private #959). The owner's brief: the principle of least surprise. Two states, FREE or SYNC; in SYNC a knob picks straight, dotted and triplet notes; a MIDI clock is followed without more settings; both TYPEs, TAPE and GRAIN. The design, with the precedent read from the manuals: (private notes).
 
 What the code had (origin/0.4 fda23e52):
 - `DelayParams` ids 0–11, TIME continuous in ms (ADR 0014: the line is 500 ms so the FX bus fits AXI). A TIME change crossfades two read heads over 20 ms (`TIME_FADE`); nothing glides.

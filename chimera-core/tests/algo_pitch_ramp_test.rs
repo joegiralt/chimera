@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! #164: under a fast route into PITCH (an LFO or an ENV), ALGO's table
+//! private #164: under a fast route into PITCH (an LFO or an ENV), ALGO's table
 //! operators ramp their increment across the block instead of stepping it
 //! once a block. A steady pitch keeps the old arithmetic, bit for bit.
 mod common;
@@ -120,7 +120,7 @@ fn a_still_pitch_under_a_fast_route_plays_as_before() {
     assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()));
 }
 
-/// The ramp's bill (#164): `COST_RAMP`, 2, for every table operator (an
+/// The ramp's bill (private #164): `COST_RAMP`, 2, for every table operator (an
 /// upper bound), on a Sound with a fast route into PITCH; none with a slow
 /// one.
 #[test]

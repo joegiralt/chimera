@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// #51: note-off on every model, the DC blocker in place, passes the click
+/// private #51: note-off on every model, the DC blocker in place, passes the click
 /// detector from a block before it on (F6: the bank's strike is not the
 /// subject), and does not cut: the level just after it keeps half the
 /// level just before, which the detector's absolute threshold misses at a
@@ -28,7 +28,7 @@ fn release_does_not_click() {
     }
 }
 
-/// #206: Bowed G1 sounds in its first block and is not freed while bowed.
+/// private #206: Bowed G1 sounds in its first block and is not freed while bowed.
 #[test]
 fn bowed_low_notes_sound() {
     let mut p = ParamSnapshot::for_engine(EngineType::Modal);

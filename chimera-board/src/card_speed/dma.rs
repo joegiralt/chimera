@@ -756,7 +756,7 @@ fn ui_read(store: &mut SdStore, vol: VolumeId, bed0: FileName) -> bool {
 
 /// B5's 4 KB at `slot` of the test file, split where a run ends: through
 /// the shared card's write, which asks the streams' quiet first, as the
-/// UI's writes do (#767).
+/// UI's writes do (private #767).
 fn write_4k(
     store: &mut SdStore,
     ext: &Extents,

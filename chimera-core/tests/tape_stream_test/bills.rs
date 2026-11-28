@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// #698 finding 1: INIT's reach in use is the note's own. Its wheel
+/// private #698 finding 1: INIT's reach in use is the note's own. Its wheel
 /// vibrato (LFO 1 → PITCH at DEPTH 0) reaches nothing, the wheel at rest
 /// bends nothing, and TAPE at 0 adds no wow, so a seven-note cluster about
 /// ROOT on a 24 kHz source (289 KB/s) streams whole; under the old bill
@@ -37,7 +37,7 @@ fn an_init_chord_about_root_streams_whole() {
     assert!(pl.billed() <= STREAM_BUDGET_BPS.get());
 }
 
-/// #876: INIT's wheel is a route, WHEEL → LFO 1 DEPTH, so the reach
+/// private #876: INIT's wheel is a route, WHEEL → LFO 1 DEPTH, so the reach
 /// counts the wheel where it sits: a held note bills its vibrato once the
 /// wheel goes up (`refresh_in`), and none of it at rest.
 #[test]
@@ -73,7 +73,7 @@ fn inits_wheel_up_bills_the_vibrato() {
     assert!((1.01..1.04).contains(&ratio), "{ratio}");
 }
 
-/// #698 finding 11: ONE's RETRIG CUT chokes the Part's other notes (a
+/// private #698 finding 11: ONE's RETRIG CUT chokes the Part's other notes (a
 /// closed hat cutting an open one); STACK lets them ring.
 #[test]
 fn retrig_cut_chokes_the_part() {
@@ -105,7 +105,7 @@ fn retrig_cut_chokes_the_part() {
     }
 }
 
-/// #706: a routed START (VEL → START) past END on a streamed ONE stays on
+/// private #706: a routed START (VEL → START) past END on a streamed ONE stays on
 /// its side of END: the hit plays forward from END's side, every read
 /// inside its span (`strict_spans`), and never clicks.
 #[test]
@@ -148,7 +148,7 @@ fn a_routed_start_past_end_never_reverses_a_stream() {
     assert!(worst < 0.02, "a step of {worst}");
 }
 
-/// #706: the bill is the reach in use. INIT's wheel vibrato (LFO 1 →
+/// private #706: the bill is the reach in use. INIT's wheel vibrato (LFO 1 →
 /// PITCH, DEPTH 0) and the wheel at rest bill nothing past the note; DEPTH
 /// up re-bills it by the route's swing, and the wheel up by the bend.
 #[test]
@@ -184,7 +184,7 @@ fn the_live_reach_is_what_bills() {
     );
 }
 
-/// #706: RETRIG CUT cuts before its note is admitted: on a full card the
+/// private #706: RETRIG CUT cuts before its note is admitted: on a full card the
 /// note takes the room of the note it chokes, never another Part's.
 #[test]
 fn a_cut_takes_the_room_it_frees() {

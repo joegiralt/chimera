@@ -4,7 +4,7 @@
 - **Deciders:** owner (2026-11-19, tester request chimera-releases#10, the design's recommendation B), firmware
 
 ## Context
-A tester routed PRESS alone into VCA and found the note near-silent until the pad was pressed; ENV 1 +50 with PRESS −50 brought the attack back and let pressure duck it, but a positive PRESS on top of an ENV 1 that already reaches full did nothing. They asked whether a VCA route replaces the amp contour or adds to it, for a hint on the first VCA route, and for a way to keep the normal attack and swell or duck with pressure (design: (private notes), #10).
+A tester routed PRESS alone into VCA and found the note near-silent until the pad was pressed; ENV 1 +50 with PRESS −50 brought the attack back and let pressure duck it, but a positive PRESS on top of an ENV 1 that already reaches full did nothing. They asked whether a VCA route replaces the amp contour or adds to it, for a hint on the first VCA route, and for a way to keep the normal attack and swell or duck with pressure (design: (private notes), private #10).
 
 What the code did (origin/0.4 b136ef37):
 - `Voice::render_mono`: the VCA's gain buffer exists only with a route into VCA, starts at 0.0, and each route adds `amount/127 × source`; the sum is clamped to 0..1 and multiplies the voice. With no route the engine decides (ALGO's carrier EGs, MODAL's decay, DRUM's kernels; TAPE and VA by the key).
@@ -69,7 +69,7 @@ Bank 1's growth is `vca_start` (60 B, out of line and sized), `render_knobs`' ca
 Null: `golden_test` (every factory Sound and case, voice and instrument paths) and `vca_lpg_test::the_gate_at_zero_is_todays_vca_bit_for_bit` (every engine's INIT through no route, ENV 1, ENV 1 + LFO 1, five filters, two VELs, every VA MODE, uneased and glided) hash bit for bit as before. `vca_base_test` holds the rest.
 
 ## Sources
-- Design: (private notes) § #10.
+- Design: (private notes) § private #10.
 - Tester request: chimera-releases#10.
 - Code: `chimera-engine/src/dsp/voice.rs` (`vca_start`, `Voice::base`, `base_holds`), `params.rs` (OUT VCA), `chimera-core/src/ui/notes.rs`, `block_registry::AMP`.
 - Intellijel Cascadia manual, VCA A's LEVEL.

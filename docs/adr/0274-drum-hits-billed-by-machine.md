@@ -4,7 +4,7 @@
 - **Deciders:** owner, firmware
 
 ## Context
-DRUM was admitted on ALGO's bill (`EngineType::Drum => AlgoEngine::cost(...)`, #951). On the unit (2026-11-14, ce1f5243, INIT DRUM) the open METAL HAT and TONE CYMBAL cost about 53 % of a block each, far above that bill. Eight overlapping hits overran the audio and twelve reset the unit (ADR 0273). The machines differ by more than 2× (TONE CLAP about 600 a sample, the metals about 1,400). One bill for all of them would either under-bill the metals or cost a light kit most of its voices. ADR 0269's "Billed by the pads" covers the pads' filters, AMP and mods only, not the kernel.
+DRUM was admitted on ALGO's bill (`EngineType::Drum => AlgoEngine::cost(...)`, private #951). On the unit (2026-11-14, ce1f5243, INIT DRUM) the open METAL HAT and TONE CYMBAL cost about 53 % of a block each, far above that bill. Eight overlapping hits overran the audio and twelve reset the unit (ADR 0273). The machines differ by more than 2× (TONE CLAP about 600 a sample, the metals about 1,400). One bill for all of them would either under-bill the metals or cost a light kit most of its voices. ADR 0269's "Billed by the pads" covers the pads' filters, AMP and mods only, not the kernel.
 
 ## Decision
 - **A hit bills its own machine.** A Part's bill is split at its kernel (`PartBill { rest, kernel }`, from `Voice::drum_cost`). A sounding or waiting hit's voice bills the rest plus its own machine's `Machine::cost` (`PartBill::hit`). Nothing is subtracted, so no bill falls under its machine's cost. `recost` reads each Part's kit bill (`KIT_VIEW`) once per snapshot and keeps the Part's `PartBill` (`Instrument::costs`). Admission (`drum_on`) bills from that kept bill, and the per-block recost (through `hit_of`) from the same read, so both compute the same bill from one kit. A pad switched to another machine after that read, before the next snapshot, still bills its new machine over the kept rest.
@@ -31,5 +31,5 @@ DRUM was admitted on ALGO's bill (`EngineType::Drum => AlgoEngine::cost(...)`, #
 ## Sources
 - `chimera-engine/src/dsp/drum/types.rs` (`Machine::cost`, `MAX_COST`), `chimera-engine/src/dsp/drum/sound.rs` (`KitBill::kernel`, `PartBill::hit`), `chimera-engine/src/instrument.rs` (`drum_on`, `recost`, `hit_of`).
 - Tests: `chimera-core/tests/drum_bill_test.rs`, `cost_test.rs`.
-- #951, #975; commits afdce176, 006bafaa; unit readings on 9c2cfd1d.
+- private #951, private #975; commits afdce176, 006bafaa; unit readings on 9c2cfd1d.
 - ADR 0026 (bill by patch shape), 0202 (voice floor), 0269 (pads' bill), 0273 (load net).

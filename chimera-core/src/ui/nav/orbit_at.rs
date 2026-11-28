@@ -80,7 +80,7 @@ impl OrbitAt {
                         let n = ORBIT_CHAIN.blocks[RING_NODE].sub_page_count().max(1);
                         page(ORBIT_CHAIN.page(RING_NODE, (sub + 1) % n))
                     }
-                    // Down (#316): ORB's one sub-page, CUSTOM, always
+                    // Down (private #316): ORB's one sub-page, CUSTOM, always
                     // opens, a named scale shown by its notes (ADR 0084);
                     // from it, down wraps back to ORB.
                     Some(Move::Down) if self.on(ORB_NODE) && sub == 1 => {

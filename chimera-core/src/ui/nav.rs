@@ -368,7 +368,7 @@ impl NavCtx {
 }
 
 /// A Part's page chain: its engine's, picked per Sound. Its number is
-/// the header and map keys' (`UiState::loc_tag`, #1068).
+/// the header and map keys' (`UiState::loc_tag`, private #1068).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum PartChain {

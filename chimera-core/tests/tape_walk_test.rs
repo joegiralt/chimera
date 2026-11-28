@@ -7,7 +7,7 @@
 //! machines' codes, NaN safety and where a voice ends.
 
 // TAPE's DSP as bank 1 builds it: under `bank2` the engine is the door's
-// proxy (tape_proxy_test), and none of this links (#811).
+// proxy (tape_proxy_test), and none of this links (private #811).
 #![cfg(not(feature = "bank2"))]
 
 mod common;
@@ -787,7 +787,7 @@ fn tron_reverse_is_end_before_start() {
     assert!(at(&back, 0.1) < at(&back, 0.5) && at(&back, 0.5) < at(&back, 0.9));
 }
 
-/// SLICE is on hold (review of #761, M3): a main-era Sound's SLICE, NOTE or
+/// SLICE is on hold (review of private #761, M3): a main-era Sound's SLICE, NOTE or
 /// slice 5, loads OFF on every MODEL code, and one left in memory is never
 /// heard. A LOOP Sound with SLICE NOTE turned to FORWARD plays its key at
 /// the key's pitch, over the whole window.

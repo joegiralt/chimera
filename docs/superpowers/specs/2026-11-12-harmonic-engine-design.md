@@ -153,7 +153,7 @@ D-pad as everywhere: MINUS/PLUS along HRM · FLT · AMP · MOD, EDIT/SEQ through
 
 Against 27.2 KB free before DRUM's later slices, it fits only if those slices and the other 0.4 slices take under ~8 KB.
 
-**Cut first, in order** (least sound lost per byte): (1) store 48 partials if the ear chose 48 anyway, −0.4; (2) MAP's field as a dot grid with no per-node thumbnails, −1.0; (3) COMB, −0.6 (weakest support, survey §2.11); (4) AIR, −0.8 with its cell; (5) a 4×4 map, −0.6 (3×3: −1.0); (6) 2 slots, −0.5. About 4 KB in all. Past that, HARMONIC waits for bank 2 (#460) rather than shipping thin.
+**Cut first, in order** (least sound lost per byte): (1) store 48 partials if the ear chose 48 anyway, −0.4; (2) MAP's field as a dot grid with no per-node thumbnails, −1.0; (3) COMB, −0.6 (weakest support, survey §2.11); (4) AIR, −0.8 with its cell; (5) a 4×4 map, −0.6 (3×3: −1.0); (6) 2 slots, −0.5. About 4 KB in all. Past that, HARMONIC waits for bank 2 (private #460) rather than shipping thin.
 
 **RAM** (Claude's estimate):
 - **Per voice, in `EngineSlot`:** per partial u, v (state), k₁, k₂ (coefficients), amplitude = 20 B → 1,280 B at 64 (960 at 48); PLUCK's decay gains 256 B; AIR's four noise streams and filters ~48 B; the played `HarmonicParams` ~32 B (see below); misc ~64 B. **~1.7 KB at 64, ~1.3 KB at 48, against `ModalEngine`'s 4,240 B: it fits, and the slot does not grow.**

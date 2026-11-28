@@ -1,11 +1,11 @@
 # 0166. Set VA MODE LOOPFM's b0 on an even curve to a sharp pulse
 
 - **Status:** Proposed
-- **Deciders:** owner (the A/B pick, variant B, issue #683), firmware
+- **Deciders:** owner (the A/B pick, variant B, private issue #683), firmware
 - **Supersedes in part:** [0162](0162-va-loopfm-loops-each-oscillator-in-closed-form.md) points 4 (BLEND's `B = 0.95·BLEND²`), 5 (WAVE's scale of `B`) and 7 (where the cap binds); amends its point 2 (the output scale above `|b0|` 5/7)
 
 ## Context
-On the unit LOOPFM did little across most of BLEND (#683). The `b0` cap was never the limit: below C6 it allows `|b0|` 0.94–0.99, and the curve never asked for more than 0.724. Two things squeezed it. `B ≤ 0.95` through `b0 = −B/(1 + √(1 − B²))` caps `|b0|` at 0.724 (harmonic `k` is `|b0|^(k−1)`: centroid 3.6 harmonics, 15 within −40 dB, against INIT's MIX saws at 26 at C3). And `B = 0.95·BLEND²` with `|b0| ≈ B/2` near 0 made three quarters of the knob a sine with a trace of h2 (−30 dB at BLEND 32, −18 at 64, −11 at 96); it all happened in the last ~25 steps.
+On the unit LOOPFM did little across most of BLEND (private #683). The `b0` cap was never the limit: below C6 it allows `|b0|` 0.94–0.99, and the curve never asked for more than 0.724. Two things squeezed it. `B ≤ 0.95` through `b0 = −B/(1 + √(1 − B²))` caps `|b0|` at 0.724 (harmonic `k` is `|b0|^(k−1)`: centroid 3.6 harmonics, 15 within −40 dB, against INIT's MIX saws at 26 at C3). And `B = 0.95·BLEND²` with `|b0| ≈ B/2` near 0 made three quarters of the knob a sine with a trace of h2 (−30 dB at BLEND 32, −18 at 64, −11 at 96); it all happened in the last ~25 steps.
 
 Three variants were rendered for the owner (scratch `9a768a1c`, (private notes)): A (`|b0|` to 0.846), B (to 0.95) and C (B with OSC 2 odd-only, +110 on the bill). The owner picked B. Its catch was headroom: held at RMS `R`, B's top peaks +14 dB over MIX's saws (crest 21 dB).
 
@@ -35,7 +35,7 @@ The full-chain check (INIT VA: 2040 LP24 wide open and at 1 kHz, the clean SVF, 
 - Bill 350, voices unchanged.
 
 ## Sources
-- Issue #683; the diagnosis and renders: (private notes), `measure.md` (scratch `9a768a1c`, branch `loopfm-voice`, not merged).
+- Private issue #683; the diagnosis and renders: (private notes), `measure.md` (scratch `9a768a1c`, branch `loopfm-voice`, not merged).
 - Tamara Smyth, "Loopback Frequency Modulation Using a Time-Varying Delay Line", DAFx-26, paper 36 (CC BY 4.0): the closed form (eq. 25), as ADR 0162; credited in `THIRD_PARTY.md` and `lbfm.rs`'s `PROVENANCE`.
 - ADR 0162 (LOOPFM), 0109 (the output stage's knee), the filter LEVEL stage (`filter::level`).
 - Tests: `va_modes_test` (`loopfm_curve_is_even`, `loopfm_alias_gate`, `loopfm_peak_stays_near_mix`, `loopfm_blend_sweeps_do_not_click`, `loopfm_is_dc_free_at_level`), `cost_test` (bill 350).

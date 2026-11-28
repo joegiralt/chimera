@@ -110,7 +110,7 @@ DOOR_ONLY = {
 # its address must never be taken.
 # A name list is the ceiling: each link may collide anew. The
 # real fix counts only words in relocated function-pointer tables or
-# sections, not any data word that happens to match (#1088).
+# sections, not any data word that happens to match (private #1088).
 DIRECT_ONLY = ("chimera_board::bank2::boot_install::<",)
 
 HEADER = re.compile(r"^([0-9a-f]{8}) <(.+)>:$")

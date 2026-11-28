@@ -123,7 +123,7 @@ pub struct Dirty {
     /// and it is 8 B under three (ADR 0101's 2,112 B voice chain).
     last: Option<Ends>,
     level: LevelStage,
-    /// FB's signal (#393).
+    /// FB's signal (private #393).
     fbp: f32,
 }
 

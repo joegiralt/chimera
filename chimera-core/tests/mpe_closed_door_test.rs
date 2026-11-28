@@ -3,7 +3,7 @@
 
 //! MPE's zones through SYSTEM with bank 2's door closed (ADR 0252): a
 //! load stores each cell as saved and a save writes it back, so a boot
-//! with the door closed never drops the user's zones (as #815's maps).
+//! with the door closed never drops the user's zones (as private #815's maps).
 //! One test: the door is a process-wide static.
 #![cfg(all(feature = "bank2", feature = "test-support"))]
 

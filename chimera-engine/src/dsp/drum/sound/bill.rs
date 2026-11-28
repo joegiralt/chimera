@@ -171,7 +171,7 @@ impl Runs {
 
 impl KitBill {
     /// `self` with what `r` runs: a pad's, or a ringing hit's
-    /// (`DrumEngine::runs`, #977).
+    /// (`DrumEngine::runs`, private #977).
     pub fn with(self, r: Runs) -> KitBill {
         let f = r.shape.bit();
         KitBill {

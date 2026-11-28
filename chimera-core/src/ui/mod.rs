@@ -189,7 +189,7 @@ pub struct UiState {
     focus: focus::FocusMemory,
     /// Display-side LFO for animating modulated parameters
     display_lfos: [Lfo; 3],
-    /// The last MIX+PLUS outcome; `None` once retired (issue #21).
+    /// The last MIX+PLUS outcome; `None` once retired (private issue #21).
     prime_status: Option<PrimeStatus>,
     /// A WAVE or ALG choice the budget refused, shown dimmed (ADR 0151).
     held: Option<(PartId, held::Held)>,

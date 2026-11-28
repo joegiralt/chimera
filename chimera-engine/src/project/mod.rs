@@ -172,9 +172,9 @@ pub struct Project {
     /// ORBIT's scene and tempo: project data, as the Parts are.
     orbit: OrbitSong,
     /// Each Part's map record a closed door left unread, for the save
-    /// (#815): here, not on the Sound, so no Sound copy carries it.
+    /// (private #815): here, not on the Sound, so no Sound copy carries it.
     kept: [KeptMap; MAX_PARTS],
-    /// Each Part's controller map, by name (#807, ADR 0226): the map
+    /// Each Part's controller map, by name (private #807, ADR 0226): the map
     /// itself is a card file, read again on every load. None without
     /// `controller-maps` (the bench builds, no MIDI MAP): their D2 is full.
     ctl: [Option<SoundName>; CTL_PARTS],
@@ -435,7 +435,7 @@ impl Project {
 
     /// Stores a copy of p's sound in s and sets p's Origin fresh. Returns the
     /// other users of s that now derive Stale(s). Only a Part action
-    /// (`apply_part_action`) saves a Part (#257):
+    /// (`apply_part_action`) saves a Part (private #257):
     ///
     /// ```compile_fail,E0624
     /// use chimera_engine::project::{PartId, Project, SlotId};
@@ -547,7 +547,7 @@ impl Project {
                 part.origin = Origin::Init(e);
             }
         }
-        // Landed: the audio sees a new Sound (and fades the old, #14); a
+        // Landed: the audio sees a new Sound (and fades the old, private #14); a
         // refused load moves neither.
         part.loads.bump();
         part.env = [0; 2];

@@ -1,10 +1,10 @@
 # 0240. Each Part plays a tuning table, read at note-on
 
 - **Status:** Proposed
-- **Deciders:** owner (0.3 scope, #217: per-Part tuning as stock PreenFM2/3, Scala files over USB, MTS SysEx; "the microtuning UX has to be easy"), firmware
+- **Deciders:** owner (0.3 scope, private #217: per-Part tuning as stock PreenFM2/3, Scala files over USB, MTS SysEx; "the microtuning UX has to be easy"), firmware
 
 ## Context
-Stock PreenFM2/3 load Scala tunings per instrument; Chimera played 12-TET only, with an unwired SCALE cell on SETTINGS › TUNING. The owner's notes on #217:
+Stock PreenFM2/3 load Scala tunings per instrument; Chimera played 12-TET only, with an unwired SCALE cell on SETTINGS › TUNING. The owner's notes on private #217:
 - per Part, like stock's per-instrument scale, saved with the project;
 - named temperaments first, picked by ear; Scala `.scl`/`.kbm` the advanced path;
 - files copied to the card over USB (the card is inside the case: one folder, never junk it);
@@ -31,7 +31,7 @@ Bank 1 is frozen (ADR 0198). Every engine's pitch already takes one offset, `Eng
 - **A MIX › PART sub-page** (stock's place). EDIT on PART opens the Sound rung, so a sub-page can't be reached by the D-pad; a mixer node would be an eighth on the map, which seven fill.
 - **Retuning sounding notes.** MTS real-time allows it; held notes keeping their pitch is simpler and matches how a new table is picked. Later if asked.
 - **Unmapped keys silent.** Needs a note-on refusal in bank 1; 12-TET is heard and harmless.
-- **ORBIT and live snap in the tuning's steps** (#217's text). Not in this step: snap still works in semitones, then the table tunes the result.
+- **ORBIT and live snap in the tuning's steps** (private #217's text). Not in this step: snap still works in semitones, then the table tunes the result.
 
 ## Consequences
 - A Part can play just intonation by ear in one turn; Scala archives work once renamed `TUNEn.SCL`.
@@ -45,4 +45,4 @@ Bank 1 is frozen (ADR 0198). Every engine's pitch already takes one offset, `Eng
 - Scala file formats, Manuel Op de Coul (huygens-fokker.org/scala/scl_format.html, help.htm#mappings).
 - MIDI Tuning Standard, MMA CA-020 and CA-021 (midi.org).
 - PreenFM2/3 manual, Mixer › Scala.
-- ADR 0010, 0042, 0112, 0137, 0198, 0217. Issue #217.
+- ADR 0010, 0042, 0112, 0137, 0198, 0217. Private issue #217.

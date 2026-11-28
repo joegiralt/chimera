@@ -29,7 +29,7 @@ This spec turns that into three engines and five new TYPEs beside today's ring. 
 | A TYPE setting. Only the selected model runs. | § Switching TYPE: one engine at a time, the fade included. |
 | TYPEs are families: QUAD, ROOM, HALL (PLATE a zone of it), BLOOM, GATE, REVERSE. The engines are LOOP, BURST and BLOOM. ECHO is dropped (2026-10-04). | § Engines; § PLATE is a zone of HALL. |
 | Study github.com/thement/midiverb_emulator (GPL-3.0) as documentation only. Never copy its code or transcribe its ROM coefficient tables. Commit 7119f7ad is not revived. | § Provenance. |
-| Extend past the hardware: modulation of the loops (a sine wobble, now SMEAR's random wander, 2026-10-04), mod destinations, and tempo-synced PRE-DLY, GATE LENGTH and optionally DECAY. Mod destinations are deferred to #345 (2026-10-04). | § SMEAR; § Modulation (deferred); § Tempo sync. |
+| Extend past the hardware: modulation of the loops (a sine wobble, now SMEAR's random wander, 2026-10-04), mod destinations, and tempo-synced PRE-DLY, GATE LENGTH and optionally DECAY. Mod destinations are deferred to private #345 (2026-10-04). | § SMEAR; § Modulation (deferred); § Tempo sync. |
 | "Sound first" (2026-10-04). QUAD's 485 cycles per output sample is the **target**. The **hard limit** is the cost model's headroom, enforced by a test, plus a stress run on the unit. | § CPU budget; § Build order, step 0. |
 | One 23,220-sample i16 arena (46,440 B), and nothing grows. About 1–3 KB of flash per TYPE. | § Arena; § Flash. |
 | QUAD stays exactly as it is, crossfade included (2026-10-04). Amended the same day: GRIT leaves the reverb, and QUAD gains SMEAR (bit-identical at SMEAR 0). | § QUAD; § SMEAR; § GRIT is retired. |
@@ -39,7 +39,7 @@ This spec turns that into three engines and five new TYPEs beside today's ring. 
 | User-facing names are sound names. Any MIX or hold gesture gets a contextual focus-band hint. | § UI. The reverb adds no gesture, so it has no hint (ADR 0086). |
 | Every review dimension ≥ 8/10. | § Review bar. |
 
-## What the Midiverb II teaches (summary of the #343 spike)
+## What the Midiverb II teaches (summary of the private #343 spike)
 
 The spike read the emulator's machine model and decompiled programs as documentation, and measured impulse responses. It produced no code and no tables. What carries over:
 
@@ -680,15 +680,15 @@ The audio thread runs one engine. When `params.reverb.kind` differs from the one
 - **Pitch** is bounded at 25 cents, with no drift and no vibrato (§ Pitch bounds).
 - **The only motion.** It is the TYPEs' only modulation (§ Modulation). Its cost is in § CPU budget.
 
-## Modulation (deferred to #345)
+## Modulation (deferred to private #345)
 
 Owner, 2026-10-04: every mod source today lives inside a Part, and nothing exists at the mixer level. A mixer-level LFO or matrix gets its own thought before anything routes into shared FX (private issue #345).
 - **This build has no external mod destinations.** Every reverb spec stays `modulatable: false`. The only motion is each TYPE's own SMEAR (§ SMEAR), set by its SMEAR and RATE knobs.
-- **Out of scope, deferred to #345:** Part-matrix routes into the reverb, an envelope follower or DUCK on the send, and MIX+PLUS priming on reverb cells.
-- **What #345 will have to change:**
+- **Out of scope, deferred to private #345:** Part-matrix routes into the reverb, an envelope follower or DUCK on the send, and MIX+PLUS priming on reverb cells.
+- **What private #345 will have to change:**
   - **Disk: nothing.** Routes are stored by `ParamAddr` (block and id), and the ids exist.
-  - **ADR 0010.** It makes only params that `Voice` reads per block modulatable, and the reverb runs on the bus, outside every `Voice`. Whatever #345 decides must supersede ADR 0010 for bus destinations.
-  - **What a destination means.** The slots are semantic: slot 3 is SIZE under ROOM and LENGTH under GATE, so a route to slot 3 changes meaning with TYPE. #345 must decide whether a destination is the slot, labelled per TYPE, or a per-TYPE address.
+  - **ADR 0010.** It makes only params that `Voice` reads per block modulatable, and the reverb runs on the bus, outside every `Voice`. Whatever private #345 decides must supersede ADR 0010 for bus destinations.
+  - **What a destination means.** The slots are semantic: slot 3 is SIZE under ROOM and LENGTH under GATE, so a route to slot 3 changes meaning with TYPE. private #345 must decide whether a destination is the slot, labelled per TYPE, or a per-TYPE address.
   - **Pitch.** A modulated length would have to move by crossfade too, to stay within § Pitch bounds.
 - **No slot is reserved.** Every knob maps through one pure function of its stored value, so an offset can later be added before the mapping without touching storage.
 
@@ -790,7 +790,7 @@ Hints follow ADR **0086** ("Every gesture shows a contextual hint in the focus b
 - **Where informational text goes instead.**
   - A folded synced time shows in the value text, with 0086's ▾/▴ mark (§ Tempo sync).
   - The plate is one knob away (HALL's SIZE plate zone), and its value text says `PLATE`.
-- **If 0086 changes or never lands,** this spec still needs no hint: there is no reverb gesture to explain. A later gesture on a reverb cell (#345's priming) brings its static `Gesture` with it.
+- **If 0086 changes or never lands,** this spec still needs no hint: there is no reverb gesture to explain. A later gesture on a reverb cell (private #345's priming) brings its static `Gesture` with it.
 
 ## CPU budget
 
@@ -1194,6 +1194,6 @@ Each plan task's review grades quality, efficiency, performance and principled-n
   - then go to 14 taps, which fits (§ CPU budget).
 - **Fixed output taps in ROOM and HALL.** The taps sit at fractions of each line's maximum length (with one early tap per side), so the pattern does not scale with SIZE. The ear decides at A/B. Scaled taps fit the default build's headroom but not the tape's (§ CPU budget).
 - **BLOOM's long delay** may echo rather than swell at SWELL 1. The A/B checks it, and the fallback fits.
-- **#142** (quiet sends lose their tail to i16 truncation) applies to every TYPE alike, and is fixed or not for all of them at once, outside this spec. The new truncating feedback writes add to it at low send levels; the silent-tail tests show how much. Input gains stay at QUAD's ½, so nothing else does.
+- **private #142** (quiet sends lose their tail to i16 truncation) applies to every TYPE alike, and is fixed or not for all of them at once, outside this spec. The new truncating feedback writes add to it at low send levels; the silent-tail tests show how much. Input gains stay at QUAD's ½, so nothing else does.
 - **ADR 0086** is not yet on `main` (§ Hints).
 - **Flash** is ≈ 9.5–12.5 KB in total. Each step's delta is gated (§ Flash).

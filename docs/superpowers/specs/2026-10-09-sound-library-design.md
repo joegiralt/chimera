@@ -16,14 +16,14 @@ Testers save a good patch, update the firmware, and come back to it: to check it
 
 Loading always works after an update. Unknown or removed params load safely; the sound may change with fixes (no-legacy-compat rule).
 
-**Not in alpha:** rename, delete, overwrite or organise on the unit (USB only); tags and `SNDINDEX`; the ~250-Sound factory library (#317); the per-Part CC map (#247). Factory files get their own id range now (§ Files), so #317 slots in without a format change.
+**Not in alpha:** rename, delete, overwrite or organise on the unit (USB only); tags and `SNDINDEX`; the ~250-Sound factory library (private #317); the per-Part CC map (private #247). Factory files get their own id range now (§ Files), so private #317 slots in without a format change.
 
 **Done when:**
 - MIX + EDIT in the LIBRARY tab (or SETTINGS › PART › SAVE TO LIBRARY) names and saves the active Part's Sound as a new file, on the desktop and on the chip;
 - the LIBRARY tab lists the card's Sounds newest first, each row showing its name and engine, and the selected row showing its build stamp;
 - EDIT on a row copies the Sound (and a TAPE Sound's source) into the pool and loads it into the Part, through the guard, or refuses with a reason and changes nothing;
 - every v1 Sound fixture and a stamped library fixture load and render identically (`codec_compat_test`);
-- #405's stock-files test passes with library saves, console `put`/`rm`, listings and loads added;
+- private #405's stock-files test passes with library saves, console `put`/`rm`, listings and loads added;
 - the owner saves a Sound on one build, flashes the next, and loads it back by ear (UAT).
 
 ## Files
@@ -40,7 +40,7 @@ ADR 0045 already reserves the name, `FileKind` 1 (Sound) and the format. The lib
 | Every user id taken | `NO SOUND IDS LEFT`, nothing written |
 | Any other name in `SOUNDS/` | Ignored by the listing, never opened, never written |
 
-**Body:** `Engine`, then **`Build`**, then the rest of `encode_sound`'s records unchanged (sparse against `Sound::neutral`, ADR 0087). One encoder still writes the arena, projects and library files: `encode_sound` is split after its `Engine` record, and the library writer puts `Build` between the two parts. Host writers (the TAPE factory set, the importer #302) write user- or factory-range files through the same writer and stamp what they were built from (`dev` on host builds).
+**Body:** `Engine`, then **`Build`**, then the rest of `encode_sound`'s records unchanged (sparse against `Sound::neutral`, ADR 0087). One encoder still writes the arena, projects and library files: `encode_sound` is split after its `Engine` record, and the library writer puts `Build` between the two parts. Host writers (the TAPE factory set, the importer private #302) write user- or factory-range files through the same writer and stamp what they were built from (`dev` on host builds).
 
 **`Build` record** (new, `0x001C`, not critical):
 
@@ -57,7 +57,7 @@ ADR 0045 already reserves the name, `FileKind` 1 (Sound) and the format. The lib
 - `Build` is skipped in every context of every file kind: a project's `Slot` and `Part` (through `SoundCheck`) and its top level, `Fx` and `Orbit` contexts. A later build may stamp projects, and this one must still load them.
 - `SoundCheck::seen` needs no new bit: `Build` is never once-checked.
 - Far under ADR 0102's 640 B. A Sound file is at most `MAX_SOUND_COST` + 41 B (header 28 + `Build` 25 + trailer 4 − the 16 B name the cost counts).
-- **Later records:** the per-Part CC map (#247, "saved with the Part, in the project file and in library sounds") becomes a non-critical Sound-level record after `Build`, so alpha files simply lack it. `0x0C`–`0x0F` stay reserved for the project's own records.
+- **Later records:** the per-Part CC map (private #247, "saved with the Part, in the project file and in library sounds") becomes a non-critical Sound-level record after `Build`, so alpha files simply lack it. `0x0C`–`0x0F` stay reserved for the project's own records.
 
 **Writes are A/B (ADR 0045).** A first save writes `.A` at generation 1 through `save_ab`. `pick`, `write_target` and the two-pass load are reused. A/B matters for overwrite later and for a console `put --over`.
 
@@ -148,7 +148,7 @@ EDIT on a library row:
 
 1. **Guard first, no card.** `ReplaceGuard::check` with a new sealed target **`LibraryPart { part, file: LibFile }`**. It is a third `Target` beside `PartSource` and `ProjectSource`, with `PartSource`'s `at_risk` and `witness`. `load_part` never sees a library source, so nothing can reach it untyped. `LibFile` is the id, the `VolumeId` and the listed `Seen` (generation and name, as `OverwriteTarget` holds), never parsed data (ADR 0043).
 2. **Answers.** A Clean or Stale Part goes straight on. An Edited Part asks **SAVE PART FIRST / REPLACE / CANCEL**:
-   - REPLACE confirms through the prompt's `Said` (`Pending::confirm`, #258), with a `LibraryAnswer` declared in `confirm.rs`;
+   - REPLACE confirms through the prompt's `Said` (`Pending::confirm`, private #258), with a `LibraryAnswer` declared in `confirm.rs`;
    - SAVE PART FIRST runs `save_first`'s save (generic over the target), then re-checks through `save_then`;
    - CANCEL drops it.
 
@@ -168,7 +168,7 @@ EDIT on a library row:
 
 - The Part's Origin is the new (or deduped) slot, so it reads Clean. The pool changed, so the project reads Modified (ADR 0043).
 - `adopt` is a second public Part load beside `replace_part`, under the same witness re-check. This amends ADR 0043's "only public Part load" (ADR 0119).
-- **Slot choice:** always the first free slot (or the deduped one), and the Part is always replaced. That is an alpha deviation from #317's "pick a library Sound, then a pool slot" and the projects spec's "EDIT on an empty slot aims LIBRARY at it"; #317 adds "add to slot".
+- **Slot choice:** always the first free slot (or the deduped one), and the Part is always replaced. That is an alpha deviation from private #317's "pick a library Sound, then a pool slot" and the projects spec's "EDIT on an empty slot aims LIBRARY at it"; private #317 adds "add to slot".
 - **Estimate shown before EDIT:** the row's cost is about the file's length − header − trailer − `Build` + 16, rounded to 16 B. It is not a bound. A translation can add an entry: v1 Modal's EXCITE sets BURST. A TAPE source isn't in it, because its `SourceRef` sits past the peek. The check after the read is the real one.
 
 | Fails with | Says | State |
@@ -185,7 +185,7 @@ EDIT on a library row:
 - All card work runs in `card_work` on the UI loop behind BUSY, never in the audio path. The audio plays its last snapshot meanwhile (ADR 0021).
 - A library load is a Part replace, not a project swap: no epoch bump (ADR 0046/0099 don't apply). An engine change fades through `Voice::render`'s switch fade, as any slot load does.
 - The TAPE source is staged in the arena's gap while voices play and published with `Release` in `adopt`, as SOURCE's card-row load does (ADR 0087). No allocation; no new statics on the audio side.
-- **Stock files (#405):** the library writes only `/CHIMERA/SOUNDS/S#######.A|B`, opens only those names, and makes `SOUNDS` only on the first save. ADR 0094's sweep walks every directory on the volume and is unchanged.
+- **Stock files (private #405):** the library writes only `/CHIMERA/SOUNDS/S#######.A|B`, opens only those names, and makes `SOUNDS` only on the first save. ADR 0094's sweep walks every directory on the volume and is unchanged.
 - **Card inside the case:** files move over USB. The console gets these verbs, all behind `card-put`, absolute paths only, any case:
 
 | Command | Does |
@@ -234,7 +234,7 @@ Any other directory, `..`, `//` or a malformed stem is `ERR <verb> takes …`. A
   - MENU in the source read leaves everything as it was;
   - a file rewritten or removed after listing refuses `FILE CHANGED` / `FILE IS GONE`.
 - **Console:** `ls sounds`; `put` onto a free id, onto an existing id (`ERR put: exists`) and with `--over`; `rm` of a pair, of a torn pair, of a missing one and of `S9…`; `get` of a pair and of a pair with both sides torn; `..`, `//`, `/CHIMERA/PROJECTS/…` with `rm`, and lowercase paths. Each card verb answers `ERR busy` while a library load is pending.
-- **Stock files (#405):** the card-image test adds a save, a console `put` and `rm` of a Sound, a listing of every page and a load. It still finds every stock file byte-identical and nothing written outside `/CHIMERA/SOUNDS`.
+- **Stock files (private #405):** the card-image test adds a save, a console `put` and `rm` of a Sound, a listing of every page and a load. It still finds every stock file byte-identical and nothing written outside `/CHIMERA/SOUNDS`.
 - **Fuzz:** a stamped seed for `decode_sound`, and a `peek_library` target over arbitrary 0–64 B.
 - **UI:**
   - screen goldens: both tabs with `P n`, an empty library, NO CARD, a greyed row, the paging rows, `WON'T FIT`, line 3's three forms, and NAMING's SAVE TO LIB;
@@ -247,8 +247,8 @@ Any other directory, `..`, `//` or a malformed stem is `ERR <verb> takes …`. A
 
 - Rename, overwrite and delete on the unit, each behind a confirm (projects spec decision 9). MIX + MINUS gets its library meaning then.
 - Tags, the engine filter on C, and `SNDINDEX` (projects spec § Library index).
-- The FACTORY tab over `S9…` (#317), read-only, and "add to slot".
-- The CC map record in library Sounds (#247).
+- The FACTORY tab over `S9…` (private #317), read-only, and "add to slot".
+- The CC map record in library Sounds (private #247).
 - Audition a library Sound before loading it.
 - A `Build` stamp on project files.
 
@@ -304,7 +304,7 @@ Every finding in (private notes) was accepted.
 | m12 | Listing cost; no cache | Peek seen sides only; per-volume session cache |
 | m13 | Stale `LibId` | `LibFile` carries `Seen`; `FILE CHANGED` / `FILE IS GONE` |
 | m14 | Browser details | MIX + MINUS gated; `P n` kept; empty row shortened; paging rows new |
-| m15 | #247, #317, pool spec, #302 | Paragraphs added in § Files and § Load |
+| m15 | private #247, private #317, pool spec, private #302 | Paragraphs added in § Files and § Load |
 | m16 | Small inaccuracies | Sweep scope, + 41 B (round 2's correction), old-build proof, fuzz targets |
 
 ### Round 2
@@ -315,7 +315,7 @@ Every round-2 finding was accepted; the plan's § Review resolutions maps each t
 |---|---|
 | A | The TAPE source is read without commit (`step_staged`) and enters the pool only in `adopt` |
 | B | `queue`, the key loop and `SourceCell` refuse while a library load is pending (MENU cancels); a library load refuses while SOURCE streams |
-| C | REPLACE through `Said` / `Pending::confirm` (#258); `LibraryAnswer` in `confirm.rs` |
+| C | REPLACE through `Said` / `Pending::confirm` (private #258); `LibraryAnswer` in `confirm.rs` |
 | D | `Build` is skipped in every project context, the top level included |
 | E | A source is costed from its `.SRC` directory size; a missing one costs 0 and takes no slot |
 | m1–m15 | See the plan; spec edits: + 41 B, hash cut to 8, `PART CHANGED`, save re-lists `Below(id + 1)`, fallback ids sort by id, empty cache lists |

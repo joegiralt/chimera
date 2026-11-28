@@ -41,7 +41,7 @@ fn mappable_whitelist() {
             // LEVEL, PAN and TILT (ADR 0284).
             let part_mix = b == BlockRef::Part
                 && matches!(s.id, PartParams::LEVEL | PartParams::PAN | PartParams::TILT);
-            // The master FX's knobs and ORBIT's ring amounts (#512,
+            // The master FX's knobs and ORBIT's ring amounts (private #512,
             // `midi_fx_orbit_test`).
             let global = matches!(
                 b,

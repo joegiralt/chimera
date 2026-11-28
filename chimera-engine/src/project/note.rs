@@ -61,7 +61,7 @@ impl Write for Line {
 pub enum Subject {
     Name(ProjectName),
     File(ProjectId),
-    /// SYSTEM, the settings' file (#197).
+    /// SYSTEM, the settings' file (private #197).
     System,
 }
 

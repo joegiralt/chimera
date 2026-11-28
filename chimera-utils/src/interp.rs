@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! TAPE's read interpolator A/B (#698 finding 8): today's 4-point Hermite
+//! TAPE's read interpolator A/B (private #698 finding 8): today's 4-point Hermite
 //! against a polyphase windowed-sinc, on a 24 kHz 12-bit source pitched
 //! −12, 0, +12 and +24 st, rendered at 48 kHz for listening. Nothing
 //! in the firmware changes: the A/B comes first.

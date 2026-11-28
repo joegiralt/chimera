@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! TRON's run-out onset (#1126), out of line in an S4 group
+//! TRON's run-out onset (private #1126), out of line in an S4 group
 //! (`chimera-stm32`'s `build.rs`): it runs a block a note, and S0-S3,
 //! where the rest of TAPE lies, is full.
 

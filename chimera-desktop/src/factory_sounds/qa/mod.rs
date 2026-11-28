@@ -242,7 +242,7 @@ pub struct Report {
     pub about: Vec<Fact>,
     /// An APPROVED Sound's renders against `--baseline` (`compare`).
     pub baseline: Option<Baseline>,
-    /// Its routed FREE LFOs (`about::free_lfos`), for a #489 cause.
+    /// Its routed FREE LFOs (`about::free_lfos`), for a private #489 cause.
     pub free_lfos: Vec<String>,
     /// The voices the unit sounds for it (`unit_voices`).
     pub voices: usize,

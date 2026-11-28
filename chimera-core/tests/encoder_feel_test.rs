@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Encoder feel (ADR 0279, #1005): lists and menus accelerate gentler than
+//! Encoder feel (ADR 0279, private #1005): lists and menus accelerate gentler than
 //! a parameter, and SEQ + turn steps fine with no push.
 
 mod common;

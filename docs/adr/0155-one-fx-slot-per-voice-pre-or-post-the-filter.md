@@ -1,7 +1,7 @@
 # 0155. One FX slot per voice, PRE or POST the filter (supersedes in part 0037)
 
 - **Status:** Proposed
-- **Deciders:** owner (2026-10-17, rulings 2026-10-19), #614
+- **Deciders:** owner (2026-10-17, rulings 2026-10-19), private #614
 
 ## Context
 
@@ -60,6 +60,6 @@ A voice can run two shaping stages today: DRV before the filter and the AMP page
 
 ## Sources
 
-- Spec `docs/superpowers/specs/2026-10-17-fx-in-filter-design.md` (chimera-fx-plan) and plan `2026-10-19-fx-in-filter.md`; issue #614.
+- Spec `docs/superpowers/specs/2026-10-17-fx-in-filter-design.md` (chimera-fx-plan) and plan `2026-10-19-fx-in-filter.md`; private issue #614.
 - ADR 0045 (card format, frozen codes), 0051/0101/0131 (voice chain bytes), 0096 and 0104 (filter types), 0112 and 0117 (motion and knob glide), 0132 (COMING SOON).
 - The drive spike: branch `drive-spike`, the private "Drive Spike" page (layout v2 mockups, 35 loudness-matched clips).

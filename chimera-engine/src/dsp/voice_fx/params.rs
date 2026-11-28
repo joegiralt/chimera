@@ -69,7 +69,7 @@ impl FxType {
 
     /// The type running steady.
     /// - SOFT, today's DRV: the unit reads 58 (2026-10-19, rev V, ROUTING
-    ///   bench, run 2, `/VOICE` slope); the host-era bench said 57 (#642).
+    ///   bench, run 2, `/VOICE` slope); the host-era bench said 57 (private #642).
     /// - FOLD: the bench's FOLD row less 1 OP (measured 2026-09-28, rev V
     ///   at 480 MHz), 43, and the offset of silence's fold (ADR 0060), 1
     ///   instruction a sample, 1.6 by ADR 0056's host method. LEVEL's
@@ -95,7 +95,7 @@ impl FxType {
     /// A route on P1–P3 or MIX, or FOLD's tap: the type ramps every block.
     /// - SOFT: 36 instructions a sample against the steady 22; the unit
     ///   reads 26 (84 − 58; 2026-10-19, rev V, ROUTING bench, run 2,
-    ///   `/VOICE` slope), the host count 23 (#642).
+    ///   `/VOICE` slope), the host count 23 (private #642).
     /// - FOLD: recounted on the bench ELF at 1879169d (2026-10-07): the
     ///   moving loop 45 instructions a sample (silence's fold per sample,
     ///   ADR 0060) + 3.48 of block, 80, against the steady 24 + 3.48, 45.

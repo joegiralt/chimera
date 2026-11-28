@@ -27,5 +27,5 @@ The one firmware a release ships is the ORBIT build (`CHIMERA.BIN`). Its bank 1 
 - Every bank-2 function bakes bank-1 addresses, and the reverb calls into bank 1 often (`TailGate`, the half-bands, `pow2`): almost any firmware change changes the seal. Each release therefore ships the `.bk2` beside the `.bin`, to be copied to the card root (ADR 0137's one-action update); "a firmware change that leaves bank 2's bytes alone keeps its seal" is now rare.
 
 ## Sources
-- (private notes) (candidate B), `docs/superpowers/plans/2026-10-13-bank2.md`; ADR 0137; issue #460.
+- (private notes) (candidate B), `docs/superpowers/plans/2026-10-13-bank2.md`; ADR 0137; private issue #460.
 - `chimera-engine/src/dsp/rev/mod.rs` (`Reverb::play`, `ReverbDoor`), `chimera-engine/src/bank2.rs`, `chimera-stm32/build.rs` (`bank2.x`), `chimera-engine/tests/reverb_proxy_test.rs`.

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A DRUM Part's kit beside its Sound (ADR 0305, #949): saved into the
+//! A DRUM Part's kit beside its Sound (ADR 0305, private #949): saved into the
 //! library's file and brought back by its load, and weighed by a library
 //! load's guard, the one replace that takes a kit. Under `bank2` the
 //! host's own door is opened: the kit's records and marks are bank 2's
@@ -756,7 +756,7 @@ fn the_sounds_own_check_still_refuses_a_kit_record() {
 
 /// The kit's question trusts the listing's engine; the read re-peeks it:
 /// a file whose engine is not the one listed is FILE CHANGED, so a kit no
-/// question weighed never lands (#1060).
+/// question weighed never lands (private #1060).
 #[test]
 fn a_file_whose_engine_is_not_the_listed_one_is_changed() {
     let mut st = card();

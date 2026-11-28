@@ -67,7 +67,7 @@ fn put_encoded(
 }
 
 /// `kept`: the map record a closed door left unread, written back while
-/// the Sound has no map of its own (#815).
+/// the Sound has no map of its own (private #815).
 /// Out of line, as when `put_init_part` called it too (bank 1, ADR 0198).
 #[inline(never)]
 #[optimize(size)]

@@ -520,7 +520,7 @@ fn a_sound_already_in_the_pool_takes_no_new_slot() {
 }
 
 /// No reverb TYPE leaves a demo's clicks to the ear: REVERSE's and
-/// GATE's edges ramp since #499, so their takes are click-gated like ROOM's.
+/// GATE's edges ramp since private #499, so their takes are click-gated like ROOM's.
 #[test]
 fn reverse_and_gate_settings_are_click_gated() {
     let sounds = demo_sounds();

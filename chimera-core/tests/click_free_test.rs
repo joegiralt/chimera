@@ -427,7 +427,7 @@ fn max_step(x: &[f32]) -> f32 {
     x.windows(2).fold(0.0f32, |s, w| s.max((w[1] - w[0]).abs()))
 }
 
-/// #33 M6: a Sound's engine change fades the old engine out over
+/// private #33 M6: a Sound's engine change fades the old engine out over
 /// `Voice::FADE` on the settings it was playing: exactly a `kill` fade, no
 /// step bigger than the signal's own. The held note then restarts on the
 /// new engine exactly as on a fresh voice.
@@ -535,7 +535,7 @@ fn an_engine_switch_ends_a_released_tail() {
     assert!(!v.is_active());
 }
 
-/// #33 M7: a note-on on a fading voice waits for the fade, then starts
+/// private #33 M7: a note-on on a fading voice waits for the fade, then starts
 /// exactly as on a fresh voice.
 #[test]
 fn a_note_on_mid_fade_starts_clean_after_it() {
@@ -568,8 +568,8 @@ fn a_note_on_mid_fade_starts_clean_after_it() {
 }
 
 /// A note-off releases through the envelope: no step after it is larger
-/// than the held note's own largest step (#68). The fixed 0.15 threshold
-/// above misses a full mute of this triangle. Modal's release is #51.
+/// than the held note's own largest step (private #68). The fixed 0.15 threshold
+/// above misses a full mute of this triangle. Modal's release is private #51.
 #[test]
 fn a_released_note_steps_no_more_than_the_held_note() {
     let saw = chimera_core::factory::factory_sound(4).unwrap(); // SAW LEAD

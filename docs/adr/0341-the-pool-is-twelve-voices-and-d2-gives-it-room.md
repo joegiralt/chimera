@@ -1,10 +1,10 @@
 # 0341. The voice pool is twelve; the rings, DRUM groups and SYMP stay at their own numbers; D2 gives it room
 
 - **Status:** Proposed (2026-11-25), accepted at merge
-- **Deciders:** firmware (Phase 1 of the 12-voices plan, #1036), for the owner's review
+- **Deciders:** firmware (Phase 1 of the 12-voices plan, private #1036), for the owner's review
 
 ## Context
-#1036's plan (`12-voices-plan.md`, Phase 0 re-baseline on `a92c06116`) wants 12 voices for the Sounds that bill 523 or less. Memory came first: 4 more `Voice` are 26,784 B on the target and D2 had 3,360 B free (floor 1,024). Every change here is sound-identical: goldens bit-identical, no bill and no audio share moved.
+private #1036's plan (`12-voices-plan.md`, Phase 0 re-baseline on `a92c06116`) wants 12 voices for the Sounds that bill 523 or less. Memory came first: 4 more `Voice` are 26,784 B on the target and D2 had 3,360 B free (floor 1,024). Every change here is sound-identical: goldens bit-identical, no bill and no audio share moved.
 
 ## Decision
 - **`MAX_VOICES` is 12.** `VoiceSet` is a `u16` (`VoiceBits`), asserted wide enough for the pool. MAX VOICES and RESERVE list 0 to 12, the new codes appended (disk codes 9 to 12: `disk_codes_v1.txt`, ADR 0216), and the six reserves may sum to 12. `Voicing`, the one value MODE, MAX VOICES and RESERVE share, is a `u16` (2 x 13 x 13 = 338 values no longer fit a byte); it takes the byte of padding `PartParams` had, still 20 B.
@@ -17,7 +17,7 @@
 - **Bank 1 and 2 do not grow.** The loops over 12 voices grew them; `#[optimize(size)]` on cold bank-1 and bank-2 admission and allocator functions (as ADR 0198's precedent) brought both back under their lines: bank 1 default 897,248 B and ORBIT 912,288 B, equal to 0.4's.
 
 ## Alternatives considered
-- **A leased MODAL line (#1089)**: costs 12 KB more than embedding at 12 voices with eight lines (plan section 3).
+- **A leased MODAL line (private #1089)**: costs 12 KB more than embedding at 12 voices with eight lines (plan section 3).
 - **M5, moving `SLOT` to AXI**: AXI cannot hold it beside `RECALL` and `BUF` without superseding ADR 0087's margin.
 - **Round-robin over all twelve**: moves note 9 onto voice 8's chip, so goldens change.
 

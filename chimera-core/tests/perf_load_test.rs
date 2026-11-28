@@ -105,7 +105,7 @@ fn the_voice_peak_holds_until_restarted() {
     assert_eq!(s.voices_peak, 3);
 }
 
-/// #995: the console's peak (`read_peak`, `peak_pct`) starts over at the
+/// private #995: the console's peak (`read_peak`, `peak_pct`) starts over at the
 /// block after each `stats`; the since-boot peak (the AUDIO page's)
 /// holds.
 #[test]

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A Part's controller map on the unit (#807, ADR 0226): read from the card
+//! A Part's controller map on the unit (private #807, ADR 0226): read from the card
 //! when picked, played under the Sound's own rows, picked and saved on
 //! MIDI MAP's row 0, its rows shown and dropped there.
 
@@ -59,7 +59,7 @@ fn put_map(s: &mut MemStore, n: &str, rows: &[(u8, ParamAddr)]) {
 /// Part 1 on INIT ALGO, its map the default's.
 fn ui() -> Box<UiState> {
     // MIDI MAP is bank 2's: under `bank2` it plays through the host's
-    // door, open (#902).
+    // door, open (private #902).
     chimera_core::bank2::DOOR_CELL.open_host_if_linked();
     let mut ui = Box::new(screen::stack_ui());
     screen::init_part(&mut ui, P1);
@@ -95,7 +95,7 @@ fn place(ui: &UiState, a: ParamAddr) -> f32 {
 }
 
 /// A `map_put` on another thread is another test's card: this one's
-/// layers and listing never see it (#1053).
+/// layers and listing never see it (private #1053).
 #[test]
 fn a_put_on_another_thread_is_not_this_one_s() {
     let was = chimera_core::midi_map::maps_put();
@@ -400,7 +400,7 @@ fn a_map_put_over_usb_plays_at_once() {
 }
 
 /// A map removed over USB (`rm`, which bumps `map_put`) takes every Part
-/// on it to NONE, as a delete on the unit does (#905, ADR 0255).
+/// on it to NONE, as a delete on the unit does (private #905, ADR 0255).
 #[test]
 fn a_map_removed_over_usb_leaves_its_parts_on_none() {
     use chimera_hal::store::{Dir, FileName, Store};
@@ -653,7 +653,7 @@ fn a_delete_after_an_edit_leaves_no_map() {
 }
 
 /// Edits of two rows before any card work both reach the card: a row's
-/// edit never waits for another's (ADR 0323; #903's CARD BUSY is gone).
+/// edit never waits for another's (ADR 0323; private #903's CARD BUSY is gone).
 #[test]
 fn edits_of_two_rows_both_reach_the_card() {
     let mut s = MemStore::new(1);
@@ -698,9 +698,9 @@ fn delete_takes_the_map_it_asked_about() {
 }
 
 /// A controller map's layer row on a shared target (REVERB MIX) is
-/// claimed as a Sound's own row is (#512): Part 1's layer row on CC 21
+/// claimed as a Sound's own row is (private #512): Part 1's layer row on CC 21
 /// and Part 2's unbound NRPN in one pass end on the last message, never
-/// alternating (#944).
+/// alternating (private #944).
 #[test]
 fn a_layer_row_on_a_shared_target_yields_to_the_last_message() {
     use chimera_core::midi_in::CtrlEvent;

@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Deciders:** project owner (UAT 2026-09-30); firmware
 - **Supersedes in part:** [0056](0056-modal-resonators-share-four-macros.md)
-  (a note-off releases a string, #51)
+  (a note-off releases a string, private #51)
 
 ## Context
 ADR 0056 gave STRING and SYMP's main string a release: a note-off ramped
@@ -92,7 +92,7 @@ glide the long way round.
   step).
 
 ## Sources
-- Owner UAT, 2026-09-30 (PR #252); `a_released_string_rings_on_damp`,
+- Owner UAT, 2026-09-30 (private PR #252); `a_released_string_rings_on_damp`,
   `an_undamped_c5_frees_60_db_under_its_peak`, `a_restruck_key_reuses_its_voice`,
   `a_restrike_adds_to_the_ring`, `a_restrike_reuses_its_string_and_nothing_clicks`,
   `chord_change_glides`, `a_chord_glide_never_crosses_an_octave`.

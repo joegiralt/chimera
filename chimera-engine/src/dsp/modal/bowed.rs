@@ -309,7 +309,7 @@ pub(super) fn render_bowed(
             feedback
         };
         if written == 0 {
-            // A note's first push is its first pass's tap (#206): the
+            // A note's first push is its first pass's tap (private #206): the
             // smoothing starts as if held at it, not 3 samples of silence.
             hair.past = [v; 6];
         }

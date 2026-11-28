@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Batch D3's per-Part Sound work (#14, #164; ADR 0316): a new Sound's
+//! Batch D3's per-Part Sound work (private #14, private #164; ADR 0316): a new Sound's
 //! fade and the Parts whose fast pitch routes ramp ALGO. Bank 2's, reached
 //! only through `AdmitDoor`'s `fade_replaced` and `ramps`; `bank2.x` links
 //! this module into the S4 group beside `sym_admit`.
@@ -15,7 +15,7 @@ use crate::voice_alloc::VoiceIdx;
 
 /// The Parts whose fast pitch routes ramp ALGO (`engines::pitch_ramps`), a
 /// bit each, and what the ramp adds to each of their voices' bills
-/// (`AlgoEngine::ramp_cost`): taken once a Part, a publish (#164).
+/// (`AlgoEngine::ramp_cost`): taken once a Part, a publish (private #164).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Ramps {
     pub(crate) parts: u8,
@@ -31,7 +31,7 @@ impl Ramps {
 }
 
 impl Instrument {
-    /// A Part's new Sound (its `loads` moved, #14): its held voices (a key
+    /// A Part's new Sound (its `loads` moved, private #14): its held voices (a key
     /// or the pedal) fade out over `Voice::FADE` and end, as CC 120's do.
     /// None restarts on the new Sound, nor plays on under it; one fading
     /// toward a restart stops restarting. A released tail rings on, landed

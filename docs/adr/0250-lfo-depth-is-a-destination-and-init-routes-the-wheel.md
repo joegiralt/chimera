@@ -12,7 +12,7 @@ ADR 0236 made the mod wheel a matrix source (WHEEL). LFO blocks were not voice-r
 3. **INIT routes WHEEL → LFO 1 DEPTH at +127** (registry label `LF1 DEPT`), beside LFO 1 → PITCH at 2. LFO 1 DEPTH rests at 0. At rest INIT sounds bit for bit as before.
 4. **CC 1 leaves the default map** (`default_for`). There are six shared entries: ten on ALGO, MODAL and VA, six on TAPE. Moving the wheel on INIT, or on a Sound built from it, no longer edits the Part.
 5. **The factory rule** (`Sound::factory_map`, used by the firmware blob's and the desktop library's generators): a factory Sound whose LFO 1 has a nonzero route keeps CC 1 → LFO 1 DEPTH where it always sat (`wheel_map_for`), and no WHEEL route. Factory TAPE Sounds start from `Sound::factory_init`, which is INIT without the WHEEL route. These Sounds encode byte for byte as before and play the wheel as they were voiced. The wheel still edits them and marks the Part Edited. A factory Sound without an LFO 1 route gets the plain default map, since CC 1 moved an LFO nobody heard. Whether to move them to DEPTH 0 and WHEEL +127 instead is a later ear decision for the owner.
-6. **Streaming's reach** (`Admission::reach`, #698) takes an LFO's swing as its DEPTH plus its DEPTH routes' |amounts|, WHEEL's at where the wheel sits and every other source's at full, clamped to 1. INIT at rest reaches nothing, and a wheel moving up re-bills the note (`refresh_in`).
+6. **Streaming's reach** (`Admission::reach`, private #698) takes an LFO's swing as its DEPTH plus its DEPTH routes' |amounts|, WHEEL's at where the wheel sits and every other source's at full, clamped to 1. INIT at rest reaches nothing, and a wheel moving up re-bills the note (`refresh_in`).
 
 ## Alternatives considered
 - **Write the route into the played LFO block after the sums** (the generic path). The next block's `clone_from` overwrites it before the LFO reads it.
@@ -21,7 +21,7 @@ ADR 0236 made the mod wheel a matrix source (WHEEL). LFO blocks were not voice-r
 - **The DEPTH pass in bank 1, as an audio-path exception to ADR 0198.** It measured +200 to +500 B a set, and ADR 0198 § 3 wants a bench row a bank for that, which can't be taken while the unit is away. Behind the door it costs bank 1 only the call.
 - **Keep CC 1 in the map and add the route on INIT.** The wheel would both route and edit, doubling the depth and still dirtying the Part.
 - **Migrate the factory Sounds to WHEEL +127.** Their LFO 1 sits at DEPTH 1, so the clamp makes the route inaudible and the wheel would do nothing (option b, DEPTH 0 and WHEEL +127, changes the sound at rest: an ear decision).
-- **Bill a routed DEPTH at full swing** (`moves_addr` → 1). INIT's vibrato at rest would cost a streamed TAPE chord its last note (#698's finding 1).
+- **Bill a routed DEPTH at full swing** (`moves_addr` → 1). INIT's vibrato at rest would cost a streamed TAPE chord its last note (private #698's finding 1).
 
 ## Consequences
 - **Voice RAM:** none. `Voice` stays 6,696 B.
@@ -31,4 +31,4 @@ ADR 0236 made the mod wheel a matrix source (WHEEL). LFO blocks were not voice-r
 - **Bank 1:** grows by the door call and INIT's second route. That is +104 to +168 B on the sets past the slack (default +120, orbit +128, on main f52b0da6), at the lines in `tools/bank1-budget.txt` that name this ADR. There is no audio-path exception, so no bench row is owed.
 
 ## Sources
-- #876, #514, #698; ADR 0236 (WHEEL and PRESS), 0198 (bank 1 frozen), 0195 (the gate's door, the pattern), 0139 and 0217 (the map); MIDI IO design `docs/superpowers/specs/2026-10-15-midi-io-design.md` (branch `midi-io`, commit 2ab016a3), decision 4.
+- private #876, private #514, private #698; ADR 0236 (WHEEL and PRESS), 0198 (bank 1 frozen), 0195 (the gate's door, the pattern), 0139 and 0217 (the map); MIDI IO design `docs/superpowers/specs/2026-10-15-midi-io-design.md` (branch `midi-io`, commit 2ab016a3), decision 4.

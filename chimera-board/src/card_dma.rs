@@ -54,7 +54,7 @@ pub const REG_WAIT_US: Micros = Micros::new(50);
 const READY_BYTES: u32 = 64;
 
 // Each burst renews the watchdog (`CardBus::renew`), so it bounds one
-// burst, not a read whose every block may wait out a token (M2, #761).
+// burst, not a read whose every block may wait out a token (M2, private #761).
 const _: () = assert!(WATCHDOG_MS.get() >= 2 * TOKEN_TIMEOUT_MS.get());
 
 // DMAMUX1's channels 8 and 9 are DMA2's streams 0 and 1 (DMA1's are 0-7);
@@ -495,7 +495,7 @@ enum Abort {
 struct Fill {
     /// The one `Claim` (Task 5) of the slot.
     claim: Claim,
-    /// Its file's registry row, held until the fill drops (#597), and
+    /// Its file's registry row, held until the fill drops (private #597), and
     /// the chunk's read on it.
     row: HeldRead<'static>,
     /// The piece under way.

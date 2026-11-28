@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Typed overwrite and delete confirmations (#257): a confirmation holds the
+//! Typed overwrite and delete confirmations (private #257): a confirmation holds the
 //! file's newest generation as listed, and a file that moved since refuses
 //! it. NEW streams without a second project in RAM.
 //!
@@ -191,7 +191,7 @@ fn clear_of_the_loaded_file_is_refused() {
 }
 
 /// A pair deleted and made again at the same id starts at another
-/// generation (#455): the witness tells them apart by it, and by the name.
+/// generation (private #455): the witness tells them apart by it, and by the name.
 #[test]
 fn a_file_made_again_at_the_same_id_refuses_a_stale_confirmation() {
     let mut s = MemStore::new(1);

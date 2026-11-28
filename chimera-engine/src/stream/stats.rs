@@ -21,7 +21,7 @@ pub struct StreamStats {
     /// each one may be a step.
     pub cold_loud: AtomicU32,
     /// A held note's reach rose mid-note past what the card could admit:
-    /// it plays on at its cap (#595).
+    /// it plays on at its cap (private #595).
     pub held_at_cap: AtomicU32,
     /// A note whose source was moving at note-on, refused once it read.
     pub late_refused: AtomicU32,

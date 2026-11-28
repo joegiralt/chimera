@@ -148,7 +148,7 @@ fn modulatable_addresses_are_exactly_the_spec_list() {
             want.push(ParamAddr::new(BlockRef::AlgoOp(op), id));
         }
     }
-    // TAPE's five macros and ONE's START (#698).
+    // TAPE's five macros and ONE's START (private #698).
     for id in [
         chimera_core::dsp::tape_engine::TapeEngineParams::START,
         chimera_core::dsp::tape_engine::TapeEngineParams::POSITION,
@@ -170,7 +170,7 @@ fn modulatable_addresses_are_exactly_the_spec_list() {
             want.push(ParamAddr::new(BlockRef::Env(s), id));
         }
     }
-    // Each LFO's DEPTH (#876).
+    // Each LFO's DEPTH (private #876).
     for s in chimera_core::dsp::modulator::LfoSlot::ALL {
         want.push(ParamAddr::new(
             BlockRef::Lfo(s),

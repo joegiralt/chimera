@@ -175,7 +175,7 @@ impl UiState {
         true
     }
 
-    /// A SysEx body (#846): each Part's SysEx bindings it matches, its
+    /// A SysEx body (private #846): each Part's SysEx bindings it matches, its
     /// value 14 bits as an absolute `Jump`. No channel: a box addresses a
     /// synth, not a channel.
     pub(super) fn cc_sysex(&mut self, body: &[u8], now: Ms) {
@@ -252,7 +252,7 @@ impl UiState {
             Motion::Continuous(_) => m.ramps[j].moving(),
         };
         let place = echo::param_place(spec, was, bins_of(&self.project, a, spec));
-        // Its echo heard back (#817): a relative CC's value is no turn.
+        // Its echo heard back (private #817): a relative CC's value is no turn.
         if let (Input::Cc(_, CcKind::Relative(_)), Ctl::Cc { value, .. }) = (e.input, c) {
             let v = u16::from(value.get());
             if self.cc.ui().echo.looped(p, j, v, now) {

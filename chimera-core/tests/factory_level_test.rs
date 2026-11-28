@@ -5,9 +5,9 @@
 //! and each one's data compensates (carrier LEVELs in whole steps ahead of
 //! the SVF, then VOLUME; SQR BASS's LEVEL and DRIVE). The reference is
 //! every eighth block's RMS of the golden harness's render at 937b89f
-//! (origin/main before #188/#189), taken again through ADR 0060's voice DC
+//! (origin/main before private #188/#189), taken again through ADR 0060's voice DC
 //! blocker at Task 17: with the blocker off, each of these renders matched
-//! 937b89f's within 1e-5. MORPH PAD's row is 937b89f's (#192).
+//! 937b89f's within 1e-5. MORPH PAD's row is 937b89f's (private #192).
 
 mod common;
 use chimera_core::dsp::fx_bus::FxBus;
@@ -342,7 +342,7 @@ const OLD_RMS: [[f32; 50]; V1_FACTORY] = [
         0e0,
         0e0,
     ],
-    // MORPH PAD at 937b89f, kept: #192.
+    // MORPH PAD at 937b89f, kept: private #192.
     [
         5.27846e-4,
         1.0683838e-2,
@@ -456,14 +456,14 @@ fn block_rms(out: &[f32]) -> Vec<f32> {
         .collect()
 }
 
-/// Sounds whose data can't restore the old render exactly (#192): the
+/// Sounds whose data can't restore the old render exactly (private #192): the
 /// largest per-block change allowed, in dB, just above the measured one.
 /// MORPH PAD only, over this harness's first 0.53 s of its sweep (1.06 dB,
 /// 1.12 through ADR 0060's blocker); `morph_pad_over_its_whole_lfo_sweep`
 /// bounds the whole of it.
 /// SQR BASS: the filter's C1 `saturate` (ADR 0063) no longer clips its
 /// resonant state at 1, 0.55 dB at most. The rest: CLEAN's ACCURATE tan
-/// and exact divides (#57) move the cutoff a little, 0.09 dB at most.
+/// and exact divides (private #57) move the cutoff a little, 0.09 dB at most.
 /// CLEAN's k law (ADR 0096) gives RES a little more `k` swing: 4 (RES 0.3)
 /// 0.065 dB, 5 (SQR BASS, RES 0.4) 0.73; the others' RES 0 moves k from
 /// 2.01 to 2, within their old allowances. CLEAN LP4 fully open (ADR 0327)
@@ -645,7 +645,7 @@ fn pad_sweep() -> Vec<f32> {
     r
 }
 
-/// MORPH PAD, accepted by ear (#192): the old scale followed MORPH (six
+/// MORPH PAD, accepted by ear (private #192): the old scale followed MORPH (six
 /// carriers at A1, one at A17) and ADR 0049's does not, so over the whole
 /// sweep it plays within PAD_DB of before: louder towards A1 (MORPH 0),
 /// quieter towards A17 (MORPH 80). ADR 0060's blocker adds up to 0.07 dB

@@ -361,7 +361,7 @@ fn sub_under(hz: f32, n: usize) -> (Vec<f32>, Vec<usize>) {
     (y, wraps)
 }
 
-/// #485: the sub flips once a cycle where the shaped saw's main edge is,
+/// private #485: the sub flips once a cycle where the shaped saw's main edge is,
 /// `1 − s²/8` of a cycle, so the two steps coincide; at SHAPE 0 that is
 /// the wrap, bit for bit.
 #[test]

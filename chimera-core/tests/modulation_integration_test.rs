@@ -206,7 +206,7 @@ fn env_source_moves_on_an_algo_sound() {
     assert!(diff > 0.01, "the ENV route changed nothing ({diff})");
 }
 
-/// #33: ENV 1 (source 0) drives its route on a Modal sound too.
+/// private #33: ENV 1 (source 0) drives its route on a Modal sound too.
 #[test]
 fn env_source_moves_on_a_modal_sound() {
     let mut params = ParamSnapshot::for_engine(EngineType::Modal);
@@ -233,7 +233,7 @@ fn env_source_moves_on_a_modal_sound() {
     assert!(diff > 0.01, "the ENV route changed nothing ({diff})");
 }
 
-/// #32: the only carrier at LEVEL 0, opened by an ENV or LFO route, sounds
+/// private #32: the only carrier at LEVEL 0, opened by an ENV or LFO route, sounds
 /// and keeps the voice alive, as `cost` bills it.
 #[test]
 fn a_routed_carrier_at_level_zero_sounds() {

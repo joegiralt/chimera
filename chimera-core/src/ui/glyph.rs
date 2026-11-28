@@ -55,7 +55,7 @@ pub enum Gauge {
     Tail(Tail),
     /// A VA oscillator's scope: `va_wave_trace` of its WAVE and SHAPE.
     VaWave(Morph),
-    /// A VA oscillator's scope under LOOPFM (ADR 0162, #667): its looped
+    /// A VA oscillator's scope under LOOPFM (ADR 0162, private #667): its looped
     /// wave at its own `b0` (`lbfm::target_b0` of BLEND and its WAVE),
     /// `va_loop_trace`.
     VaLoop(LoopB0),
@@ -595,7 +595,7 @@ pub struct Tail {
 impl Tail {
     /// From `REVERB_PARAMS`' set values (normalized) under TYPE `t` and
     /// SYNC `sync` at the reverb's `clock` (its tempo and its synced
-    /// time's fold: the lengths it plays, #366), the focused one's index
+    /// time's fold: the lengths it plays, private #366), the focused one's index
     /// in them, and the UI clock's `frame` (20 fps).
     #[inline(never)]
     pub fn from_set(

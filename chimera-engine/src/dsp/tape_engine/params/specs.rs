@@ -59,7 +59,7 @@ pub static TAPE_ENGINE_SPECS: [ParamSpec; 24] = [
     )
     .ident("MODEL")
     .glyph(TAPE),
-    // A matrix destination, latched at note-on: VEL → START (#698).
+    // A matrix destination, latched at note-on: VEL → START (private #698).
     unit(1, "START", 0.0, true, Smoothing::NoteOn).ident("START"),
     unit(2, "END", 1.0, false, Smoothing::NoteOn).ident("END"),
     unit(3, "POSITION", 0.0, true, Smoothing::KNOB)

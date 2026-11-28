@@ -314,7 +314,7 @@ fn test_structure_spreads_spectrum() {
     );
 }
 
-/// Sympathetic mode (#68): at DAMP and STRUCTURE's top the output stays
+/// Sympathetic mode (private #68): at DAMP and STRUCTURE's top the output stays
 /// finite and inside its tanh's ±1, held and released, and after note-off
 /// the engine falls silent. The halo gets no release (ADR 0054), so the
 /// slowest loop is a halo string on its held T60: twice the main string's

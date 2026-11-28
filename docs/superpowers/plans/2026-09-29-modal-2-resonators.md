@@ -8,7 +8,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-09-29-modal-2-resonators-design.md` (owner-approved, binding). Read it with this plan; § numbers below are the spec's.
 
-**Where it runs:** worktree `$SP/wt-m2`, branch `modal2-resonators`, based on `exclusive-state` (PR #213), where `SP=<scratchpad>/scratchpad`. Every command runs from the worktree root.
+**Where it runs:** worktree `$SP/wt-m2`, branch `modal2-resonators`, based on `exclusive-state` (private PR #213), where `SP=<scratchpad>/scratchpad`. Every command runs from the worktree root.
 
 ## Global Constraints
 
@@ -25,7 +25,7 @@
 - **Green gate per task:** `just check` exits 0 (it runs the tests, the firmware builds, `just clippy`, `cargo fmt --check` and `just stack-check`). If ALSA's pkg-config is missing, set `PKG_CONFIG_PATH` as the Justfile says.
 - **Commits:** a terse plain sentence, no type prefix. Stage named paths only. Never stage `docs/chimera-ui-ux-spec.md` or `chimera.bin`.
 - **Hardware:** no flash until Task 12, which runs last, after Tasks 13 and 14. Between tasks, the owner listens on the desktop (the demo renderer steps below, or `just desktop`).
-- **Task order (owner, 2026-09-30):** Tasks 1–11, then Task 13 (the EXC node), then Task 14 (the two-delay bow, #240), then Task 12 (the ship flash).
+- **Task order (owner, 2026-09-30):** Tasks 1–11, then Task 13 (the EXC node), then Task 14 (the two-delay bow, private #240), then Task 12 (the ship flash).
 
 ## Review Focus
 
@@ -54,17 +54,17 @@
   - **DAMP on BOWED** sets the lifted bow's release target; the bowed loop keeps `BOW_GAIN` while the bow is on, as before.
   - ~~**POS on BOWED** is a second, interpolated tap feeding only the friction, so the loop's period, and the pitch, are untouched. It uses the pluck's comb law and 0.03 threshold.~~ Superseded by Task 14 (POS became an output comb in Task 13, then the bow position in Task 14).
   - ~~**BRIGHT on BOWED** is the strings' linear-phase 3-tap low-pass at `0.25·(1 − BRIGHT)`, so it adds no delay. At BRIGHT 1 the tap is read alone.~~ Superseded by Task 14.
-  - ~~**Old Bowed patches' macros:** v1 Bowed stored BRIGHT, DAMP and POS but never read them. They translate to the values that reproduce today's Bowed (BRIGHT 1, POS 0, DAMP = `damp_for(RELEASE_T60)`), extending "FORCE and SPEED reproduce today's sound" to the three newly live macros. The held note is pinned bit for bit. The release matches to within the `powf`/`logf` round trip.~~ Superseded by Task 14: the old sound was the bug (#240).
+  - ~~**Old Bowed patches' macros:** v1 Bowed stored BRIGHT, DAMP and POS but never read them. They translate to the values that reproduce today's Bowed (BRIGHT 1, POS 0, DAMP = `damp_for(RELEASE_T60)`), extending "FORCE and SPEED reproduce today's sound" to the three newly live macros. The held note is pinned bit for bit. The release matches to within the `powf`/`logf` round trip.~~ Superseded by Task 14: the old sound was the bug (private #240).
   - **The bow's lift** sheds the note's force over `RELEASE_SAMPLES` at any FORCE (`lift = force / RELEASE_SAMPLES`), which equals today's `BOW_LIFT` at full force.
   - **EXC's settings** are note-on and unmodulatable, like the model page. Step B's mixer decides what becomes live.
   - **EXC's header** reads the exciter's name (PLUCK, STRIKE, BOW), and the map node reads EXC. The Part opens on EXC, the chain's first node.
-- **Task 14 (owner, 2026-09-30, #240).** The amended spec's § 2 BOWED leaves these open; they are ruled here:
+- **Task 14 (owner, 2026-09-30, private #240).** The amended spec's § 2 BOWED leaves these open; they are ruled here:
   - **One ring, two lines, spliced at the bow.** The ring holds the bridge line's cells and then the nut line's. Each sample, at the write the nut line's oldest cell is read (the nut's return) and the bridge line's input is written; `Lb` cells behind it the bridge line's cell is read (the bridge's return) and the nut line's input is written in its place. The ring's loop length `d` is `Lb + Ln`, so the two lines cost no new memory (D2 +0 B; `BowedString` grows by a few registers, inside `ModelSlot`'s 4,160 B). Two separate rings would need about 1.5× the line (+1.8 KB a voice, past `ModelSlot`).
   - **Pitch.** The loop is `Lb + Ln` whole samples, the bridge filter's one sample (`BRIDGE_DELAY`) and the tuning allpass's fraction on the bridge line's input: `KsString::set_period(period, BRIDGE_DELAY, w)`, the existing `split` and `eta_for`. Each end reflects inverted (nut −1, bridge −g·H), so the wave comes back upright once a period: C3 is 130.8 Hz.
   - **The split is whole samples.** `Lb = round(β·d)`, clamped to `[1, d − 1]`, with β = `BETA_MIN + (BETA_MAX − BETA_MIN)·POS`, `BETA_MIN = 0.06` and `BETA_MAX = 0.5` (near the bridge to the middle). The sum stays `d`, so the pitch is exact at every split. A fractional split needs two interpolated reads, whose loss varies with the fraction and would move the tone as much as BRIGHT does; two allpasses cost more and keep the whole-sample crossing. A whole sample of bow position is 1/d of the string: 0.3 % at C3, 4 % at C7, where few harmonics sound.
   - **The split glides.** One whole-sample step at most every `BOW_SLEW = 32` samples, at the block's samples 0 and 32: two a block, `DISP_SLEW`'s rate. A step of +1 re-reads the last bridge return (held in the bridge filter's register) and drops one nut-line sample; a step of −1 writes the nut line's input into both cells, repeating one. Either way the sum is unchanged and nothing is read from the wrong line.
   - **The bow table (ours).** `ρ(Δv) = w⁴ / (w⁴ + Δv⁴ + 1e-20)` with `w = BOW_WIDTH·force`, `BOW_WIDTH = 0.3`: 1 at rest (the string sticks), ½ at `|Δv| = w`, falling as `Δv⁻⁴` (it slips). The push `Δv·ρ` is at most `0.57·w`. FORCE widens the stick region, which is its pressure; the curve has no offset, since an offset puts DC into the string. Force 0 gives `ρ = 0`, exactly, so a lifted bow lets the string ring free. One `vdiv.f32` a sample, no `tanhf`, no `powf`. STK's table (`|x·slope + offset| + 0.75` to the −4th, slope `5 − 4·pressure`) is not used.
-  - **The output** is the wave the bow sends toward the bridge, × `BOW_OUT`: what the bridge hears `Lb` samples later, with the same spectrum, and non-zero from the first sample, so a low note sounds in its first block (#206). `BOW_OUT` is set so the v1 Bowed patch's held C3 is within ±1 dB of the old bow's RMS (Step 1 records it).
+  - **The output** is the wave the bow sends toward the bridge, × `BOW_OUT`: what the bridge hears `Lb` samples later, with the same spectrum, and non-zero from the first sample, so a low note sounds in its first block (private #206). `BOW_OUT` is set so the v1 Bowed patch's held C3 is within ±1 dB of the old bow's RMS (Step 1 records it).
   - **BRIGHT** is the bridge filter, `c/2·(a[n] + a[n−2]) + (1 − c)·a[n−1]` on the bridge's returns, `c = BOW_BRIGHT·(1 − BRIGHT)`, `BOW_BRIGHT = 0.5`: linear phase, one sample's delay at every frequency, `|H| ≤ 1`. It is in the loop once a period, so it sets how fast the upper harmonics lose energy, and the bow no longer re-saturates them. If `bowed_bright_is_heard` reads under 3 dB at `BOW_BRIGHT = 0.5`, square the filter (five taps, two samples' delay, `BRIDGE_DELAY = 2.0`), still linear phase; don't raise `c` past 0.5, which would break `|H| ≤ 1`.
   - **DAMP** keeps Task 13's law: the bridge's `LoopGain` is `BOW_GAIN` while bowed, and ramps at note-off to `LoopGain::from_t60(t60(damp), f0)` through `Release`. That is exact per period, since the gain is met once a period.
   - **FORCE and SPEED** keep Task 13's easing (`BOW_EASE` a sample, from the block's values while bowing), the lift, `bow_force`, `BOW_SPEED = 0.3` and `vel_scale`. The force now sets `w`; `w⁴` is two multiplies a sample from the eased force.
@@ -166,7 +166,7 @@ assert!((last.iter().sum::<f32>() / last.len() as f32).abs() < 1e-3, "{mode:?} {
   - Move `click_free_test`'s detector to `common::clicks` and call it from there.
 - [ ] **Step 5: Run the tests to verify they pass.** Run `cargo test -p chimera-core --test modal_resonator_test --test golden_test --test codec_compat_test --test click_free_test --test sanity_test --test modal_test --lib modal`. Expected: PASS. Only Modal output moved. If a non-Modal golden fails, stop and investigate.
 - [ ] **Step 6: Write ADR 0056** (Proposed, Deciders: project owner).
-  - **Context:** #191's survey, where FDBK above ~0.012 made the loop gain >1, a clamp latched DC, and no DC blocker existed.
+  - **Context:** private #191's survey, where FDBK above ~0.012 made the loop gain >1, a clamp latched DC, and no DC blocker existed.
   - **Decision (so far):** `LoopGain` capped at 0.9995 by its constructor; a 10 Hz normalized DC blocker in every string loop; FDBK and its clamp deleted.
   - **Sources:** the spec and this plan.
   - In the README, add row 0056: "Modal's resonators share four modulatable macros; loops are stable by construction (supersedes in part 0010, 0040, 0054)" | Proposed.
@@ -180,7 +180,7 @@ git commit -m "Modal's string loops cannot run away: LoopGain, a DC blocker, no 
 
 ---
 
-### Task 2: Fractional tuning (#163)
+### Task 2: Fractional tuning (private #163)
 
 **Files:**
 - Modify: `chimera-core/src/dsp/modal/string.rs:211-403` (`MAX_STRING_DELAY`, the ring, `set_freq`, `trigger`, `clear`, `ring_tap`), `:415-529` (the ticks, the low-pass); `chimera-core/src/dsp/modal/loop_parts.rs`; `chimera-core/src/dsp/modal/mod.rs:465-484` (`retune`), `:772-777` (`SympatheticSet::tune`); `chimera-core/tests/memory_budget_test.rs:69-79`; `docs/adr/0056-*.md`
@@ -535,7 +535,7 @@ git commit -m "MDL shows the macros and SPACE; MDL2 follows the model"
 
 ---
 
-### Task 7: The release ramp (#51) and Bowed's low notes (#206)
+### Task 7: The release ramp (private #51) and Bowed's low notes (private #206)
 
 **Files:**
 - Modify: `chimera-core/src/dsp/modal/loop_parts.rs`, `chimera-core/src/dsp/modal/mod.rs:486-512` (`note_off`), `:539-567` (`exciting`), `:847-883` (`render_bowed`), `:87-93` (`BowedString`); `chimera-core/src/dsp/modal/string.rs:405-413` (`damp` deleted)
@@ -560,7 +560,7 @@ impl Release {
 - STRING and the SYMP main string: at note-off, `Release::start(current, LoopGain::from_t60(RELEASE_T60, f0))`. Each halo string starts one with `2.0 * RELEASE_T60`. `KsString::damp` and every buffer scaling go.
 - BOWED: `BowedString` gains `force_to: f32` and `written: u32`.
   - At note-off, the force ramps linearly to 0 over `RELEASE_SAMPLES`. Today's `release_decay` 0.995 applies once it reaches 0.
-  - The #206 fix: `ring_tap` reads `min(delay, written.max(1))` behind the write. So a note sounds from its first samples, and the tap reaches its full period after one period.
+  - The private #206 fix: `ring_tap` reads `min(delay, written.max(1))` behind the write. So a note sounds from its first samples, and the tap reaches its full period after one period.
   - BOWED's `exciting` is `force > 0.0`, so a bowed note is never freed for silence while bowing.
 
 - [ ] **Step 1: Write the failing tests** in `modal_resonator_test.rs`.
@@ -581,7 +581,7 @@ git commit -m "Note-off ramps the loop over 5 ms; low bowed notes sound at once"
 
 ---
 
-### Task 8: Dispersion from STRUCTURE, and BODY as an output body (#10)
+### Task 8: Dispersion from STRUCTURE, and BODY as an output body (private #10)
 
 **Files:**
 - Create: `chimera-core/src/dsp/modal/dispersion.rs` (Mutable's MIT notice, as `rings.rs`), `chimera-core/src/dsp/modal/body.rs` (ours)
@@ -629,7 +629,7 @@ pub(super) struct StringVoice { string: KsString, disp: Dispersion, body: Body, 
     - `dispersion_keeps_pitch`: STRING at notes 36, 60 and 84, BRIGHT 0, DAMP 1. `period_hz` at STRUCTURE 0 and at 1 differ by < 2 cents.
     - `body_does_not_transpose`: STRING note 48, BODY 0 vs 1. `period_hz` within 2 cents, and within 2 cents of `note_to_freq(48)`.
     - `dispersion_stretches_the_partials`: STRING note 48 at STRUCTURE 1. The 8th partial's peak (Goertzel search ±3 % around 8·f0) sits above 8·f0 by > 5 cents, and is within 1 cent of it at STRUCTURE 0.
-  - In `sanity_test.rs`, remove `#[ignore]` from `modal_is_pitched` (#10).
+  - In `sanity_test.rs`, remove `#[ignore]` from `modal_is_pitched` (private #10).
 - [ ] **Step 2: Run them to verify they fail.** Run `cargo test -p chimera-core --lib modal::dispersion modal::body && cargo test -p chimera-core --test modal_resonator_test dispersion_keeps_pitch body_does_not_transpose dispersion_stretches_the_partials && cargo test -p chimera-core --test sanity_test modal_is_pitched`. Expected: compile errors, then the comb's octave fails `body_does_not_transpose` and `modal_is_pitched`.
 - [ ] **Step 3: Implement** the Interfaces. `live_knobs_move_dimmed_knobs_do_not` must stay green: STRUCTURE and BODY stay live on STRING and SYMP.
 - [ ] **Step 4: Run the tests to verify they pass.** Run `cargo test -p chimera-core --lib modal && cargo test -p chimera-core --test modal_resonator_test --test sanity_test --test memory_budget_test --test sym_pool_test`. Expected: PASS.
@@ -650,7 +650,7 @@ git commit -m "STRUCTURE stiffens the string in tune; BODY colours without trans
 
 ---
 
-### Task 9: The ensemble, rebuilt (#50)
+### Task 9: The ensemble, rebuilt (private #50)
 
 **Files:**
 - Create: `chimera-core/src/dsp/modal/ensemble.rs` (ours)
@@ -802,7 +802,7 @@ git commit -m "Sympathetic steps Rings' chords and glides between them"
   - In `cost_test.rs`:
     - `voice_costs_are_the_bench_measurements` expects `Cost(ModalEngine::COST_STRING.0 + 10)`.
     - New `modal_costs_are_the_host_estimates`: `assert_eq!` the four values above, and that `cost` of BANK at `M48` is `480 + 45·48`.
-  - In `golden_test.rs`: `PENDING` is empty. `KNOWN_BROKEN` drops its four #10 entries, and its doc comment says why (Modal 2 step A closes #10). `known_broken` accepts an empty list.
+  - In `golden_test.rs`: `PENDING` is empty. `KNOWN_BROKEN` drops its four private #10 entries, and its doc comment says why (Modal 2 step A closes private #10). `known_broken` accepts an empty list.
 - [ ] **Step 2: Run them to verify they fail.** Run `cargo test -p chimera-core --test cost_test --test golden_test`. Expected: the cost asserts fail, and the four Modal rows mismatch.
 - [ ] **Step 3: Implement.**
   - Set the `COST_*`. Each doc comment says "host estimate, provisional until the bench row (Task 12)", with its arithmetic.
@@ -1075,9 +1075,9 @@ git commit -m "Exciters get their own node, and soft keys bow"
 
 ---
 
-### Task 14: Bowed as a two-delay bowed string (#240)
+### Task 14: Bowed as a two-delay bowed string (private #240)
 
-The owner's decision of 2026-09-30 (spec § 1 Bowed row, § 2 BOWED, § 3 and the tests, each marked "amended 2026-09-30, owner: #240"). The one-loop bow inverts its wave every pass, so it plays an octave low (C3 at 65 Hz); BRIGHT moves it under 0.5 dB; and POS became an output comb because a second tap moved the pitch. Bowed becomes Smith's two-delay bowed string. It runs after Task 13 and before Task 12, whose ship flash covers it. The rulings are under "Spec ambiguities ruled here", Task 14. It supersedes Task 13's three parked Bowed DSP findings (`.superpowers/sdd/2026-09-29-modal-2-resonators/task-13-review.md`, Important 1–3).
+The owner's decision of 2026-09-30 (spec § 1 Bowed row, § 2 BOWED, § 3 and the tests, each marked "amended 2026-09-30, owner: private #240"). The one-loop bow inverts its wave every pass, so it plays an octave low (C3 at 65 Hz); BRIGHT moves it under 0.5 dB; and POS became an output comb because a second tap moved the pitch. Bowed becomes Smith's two-delay bowed string. It runs after Task 13 and before Task 12, whose ship flash covers it. The rulings are under "Spec ambiguities ruled here", Task 14. It supersedes Task 13's three parked Bowed DSP findings (`.superpowers/sdd/2026-09-29-modal-2-resonators/task-13-review.md`, Important 1–3).
 
 **Files:**
 - Create: `chimera-core/src/dsp/modal/bow.rs` (ours, citing Smith).
@@ -1187,7 +1187,7 @@ impl KsString {
   - `+1`: the next sample's `a` is the filter's `a1` (the last return re-read), and the nut line's input overwrites the cell one further back.
   - `−1`: the nut line's input is written into both the cell `a` came from (the new split) and the cell one further back (the old split's), so no bridge-line sample is read as the nut's.
 - Note-on: `force`, `force_to`, `lift`, `bow_vel`, `vel_scale`, `bowing` and `release` as Task 13; `start(freq, sr, m.pos)`. Note-off as Task 13.
-- `render`'s return is unchanged: the voice is held while `force > 0` (#206).
+- `render`'s return is unchanged: the voice is held while `force > 0` (private #206).
 - `translate_v1`, BOWED: `DAMP = damp_for(0.5)`, `BRIGHT = 0.5`, `POS = 0.15`, after the DECAY and BRIGHT rules as before. FORCE and SPEED stay at their defaults, 0.5.
 - `BowedString` grows by the filter's two floats and the split, less `written`: it stays under `ModelSlot`'s 4,160 B, so `Voice` and `Instrument` do not grow. D2 +0 B.
 
@@ -1227,7 +1227,7 @@ impl KsString {
   - Prove the click clause discriminates: temporarily make `glide` jump straight to its target, run `cargo test -p chimera-core --test modal_resonator_test -- a_bowed_pos_sweep_does_not_click`, and see it fail on the step measure. Restore `glide`. If it passes with the jump, the measure is blind to the splice: tighten it to 1.0 × the corner, or measure the second difference as `kink` does, and say which in the report.
   - If `bowed_bright_is_heard` reads under 3 dB, apply the ruled fallback (the squared five-tap filter, `BRIDGE_DELAY = 2.0`) and record the measured dB either way.
 - [ ] **Step 6: Set `BOW_OUT`.** Run `cargo test -p chimera-core --test codec_compat_test -- a_v1_bowed_patch_bows_in_tune --nocapture` with a temporary `eprintln!` of the held RMS at `BOW_OUT = 1.0`. Set `BOW_OUT = BOWED_V1_RMS / that`, rounded to 3 significant figures, with its measurement in the doc comment. Remove the print.
-- [ ] **Step 7: Re-record the v1 pins, deliberately.** With a temporary `eprintln!` of both hashes, run `cargo test -p chimera-core --test codec_compat_test -- a_v1_bowed_patch_bows_in_tune --nocapture`. Paste them into `BOWED_V1_HELD` and `BOWED_V1_RELEASED`, and replace their doc comment with "A v1 Bowed patch on the two-delay bow (plan Task 14): re-recorded deliberately, since the one-loop bow played an octave low (#240)". Remove the print. Only after the pitch, level and translation clauses pass.
+- [ ] **Step 7: Re-record the v1 pins, deliberately.** With a temporary `eprintln!` of both hashes, run `cargo test -p chimera-core --test codec_compat_test -- a_v1_bowed_patch_bows_in_tune --nocapture`. Paste them into `BOWED_V1_HELD` and `BOWED_V1_RELEASED`, and replace their doc comment with "A v1 Bowed patch on the two-delay bow (plan Task 14): re-recorded deliberately, since the one-loop bow played an octave low (private #240)". Remove the print. Only after the pitch, level and translation clauses pass.
 - [ ] **Step 8: Run the tests to verify they pass.**
   - `cargo test -p chimera-core --lib -- modal`
   - `cargo test -p chimera-core --test modal_resonator_test --test codec_compat_test --test golden_test --test pitch_test --test exclusive_state_test --test sym_pool_test --test in_place_test --test memory_budget_test --test modal_integration_test --test modulatable_test --test sanity_test -- --nocapture`
@@ -1245,7 +1245,7 @@ impl KsString {
   - **Costs:** the BOWED rows of both tables (the count, `T`, the `vdiv`), the voice counts, and the bench rows' note on BOW+.
   - **Open for the owner:** drop the octave bullet.
   - **Alternatives considered:** Task 13's output comb (pitch held, but not a bow position, and BRIGHT inaudible); two separate rings (+1.8 KB a voice); a fractional split by interpolation (its loss moves the tone with the fraction) or by two allpasses (more cost, the same whole-sample crossing); STK's bow table (a licensed constant set; ours is a rational curve with no `powf`).
-  - **Sources:** J. O. Smith, *Physical Audio Signal Processing*, CCRMA, "Bowed Strings" and "Digital Waveguide Bowed-String"; M. E. McIntyre, R. T. Schumacher and J. Woodhouse, "On the oscillations of musical instruments", JASA 74(5), 1983; STK's `Bowed` named as a known implementation, not a source: no STK code, constant or table is used, so THIRD_PARTY.md does not change. Add "Task 14" to the plan's range, and the owner's decision of 2026-09-30 on #240.
+  - **Sources:** J. O. Smith, *Physical Audio Signal Processing*, CCRMA, "Bowed Strings" and "Digital Waveguide Bowed-String"; M. E. McIntyre, R. T. Schumacher and J. Woodhouse, "On the oscillations of musical instruments", JASA 74(5), 1983; STK's `Bowed` named as a known implementation, not a source: no STK code, constant or table is used, so THIRD_PARTY.md does not change. Add "Task 14" to the plan's range, and the owner's decision of 2026-09-30 on private #240.
   - Check provenance: `git diff 330298c -- chimera-core | grep -n -i -E "stk|0\.75|5\.0 - 4\.0|bowTable"` prints nothing.
 - [ ] **Step 11: Listen on the desktop**, in `$SP/demo-m2` only. Leave `$SP/demo` alone.
   - `modal_bowed()` and `modal_bowed_soft()` keep their settings; their descriptions in `src/clips.rs` say the bow now plays at its note, POS moves the bow and BRIGHT darkens it.
@@ -1263,7 +1263,7 @@ git commit -m "Bowed is a two-delay bowed string: in tune, POS is the bow, BRIGH
 
 ### Task 12: Ship: one flash, the bench and the ears
 
-Task 12 runs after Task 14, which follows Task 13 (the owner's decisions of 2026-09-30): the one flash ships the EXC node and the two-delay bow (#240) with the resonators.
+Task 12 runs after Task 14, which follows Task 13 (the owner's decisions of 2026-09-30): the one flash ships the EXC node and the two-delay bow (private #240) with the resonators.
 
 **Files:**
 - Modify: `chimera-core/src/dsp/modal/mod.rs` (`COST_*` to the bench figures), `chimera-core/tests/cost_test.rs` (a measured row per MDL bench row), `docs/adr/0056-*.md` (Consequences: chip figures)
@@ -1306,4 +1306,4 @@ git add chimera-core/src/dsp/modal/mod.rs chimera-core/tests/cost_test.rs docs/a
 git commit -m "Modal 2 resonators billed at the ship bench's figures"
 ```
 
-- [ ] **Step 7: Close the issues.** In the PR description, reference #191, #10, #50, #51, #163, #206 and #240 as closed. File any by-ear finding as a new GitHub issue; don't write it into the repo.
+- [ ] **Step 7: Close the issues.** In the PR description, reference private #191, private #10, private #50, private #51, private #163, private #206 and private #240 as closed. File any by-ear finding as a new GitHub issue; don't write it into the repo.

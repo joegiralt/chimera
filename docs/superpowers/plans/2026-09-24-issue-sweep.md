@@ -1,6 +1,6 @@
 # Issue Sweep Implementation Plan
 
-**Goal:** Close the small, well-understood GitHub issues (#1, #7, #11, #15, #21 and the test half of #10) in one branch, one commit per issue.
+**Goal:** Close the small, well-understood GitHub issues (#1, #7, private #11, private #15, private #21 and the test half of private #10) in one branch, one commit per issue.
 
 **Architecture:** Independent fixes to existing code; no new subsystems. Order matters only where tasks share files (`ui/mod.rs`, `ui/mod_grid.rs`).
 
@@ -19,15 +19,15 @@
 
 ## Review Focus
 
-- Matrix cursor past the last destination after a Part switch or un-prime: an encoder turn must not create a phantom route (#11).
-- Un-priming a middle destination: the remaining routes keep their own amounts (#11).
-- MIX+PLUS on a non-modulatable parameter, on an already-routed one, and with the matrix full: each gives its own message, and the message goes away when the focus changes (#21).
+- Matrix cursor past the last destination after a Part switch or un-prime: an encoder turn must not create a phantom route (private #11).
+- Un-priming a middle destination: the remaining routes keep their own amounts (private #11).
+- MIX+PLUS on a non-modulatable parameter, on an already-routed one, and with the matrix full: each gives its own message, and the message goes away when the focus changes (private #21).
 - Idle browser: zero flushes per frame; moving the cursor redraws (#7).
 - `KsRenderParams` refactor: Modal goldens identical (#1).
 
 ---
 
-### Task 1: Hygiene part 1 — SAFETY comments, warnings, clippy (#15)
+### Task 1: Hygiene part 1 — SAFETY comments, warnings, clippy (private #15)
 
 **Files:** `chimera-core/src/ui/fmt.rs:22`, `chimera-core/src/ui/scope.rs:24`, `chimera-core/src/dsp/mod.rs:12,14`, `chimera-core/src/dsp/fm_tables.rs:15-16`, `chimera-stm32/src/main.rs:11,22`, `chimera-stm32/src/audio.rs:151`, `chimera-stm32/src/controls.rs:217`, plus whatever `just clippy` reports.
 
@@ -40,12 +40,12 @@
 - [ ] No behaviour change: `just check` green, all goldens unchanged. Do not run `cargo fmt` (Task 8 does).
 - [ ] Commit: `chore: SAFETY comments, clippy clean, firmware warnings (#15)`.
 
-### Task 2: Modal tail test replaces the ignored note-off gate (#10, test half)
+### Task 2: Modal tail test replaces the ignored note-off gate (private #10, test half)
 
 **Files:** `chimera-core/tests/sanity_test.rs` (around lines 58-97).
 
 - [ ] Replace the ignored `modal_is_silent_after_note_off` with a physics-correct test: after note-off, the Modal init patch's block RMS trends down (e.g. RMS of later windows < RMS of earlier windows, measured over several windows, not a strict per-block monotone check), and a patch with higher damping (or shorter decay, whichever param the Modal block exposes) falls below a threshold sooner than the default.
-- [ ] `modal_is_pitched` stays `#[ignore]` pointing at #10 (the body-comb octave bug is a design decision left to the user).
+- [ ] `modal_is_pitched` stays `#[ignore]` pointing at private #10 (the body-comb octave bug is a design decision left to the user).
 - [ ] Commit: `test(core): Modal tail decays after note-off, faster with more damping (#10)`.
 
 ### Task 3: `KsRenderParams` for `KsString::tick_full` (#1)
@@ -66,7 +66,7 @@
 - [ ] Screen goldens unchanged.
 - [ ] Commit: `fix(ui): browser redraws only when it changes (#7)`.
 
-### Task 5: Matrix cursor clamp and amounts after (un)priming (#11)
+### Task 5: Matrix cursor clamp and amounts after (un)priming (private #11)
 
 **Files:** `chimera-core/src/ui/mod.rs` (`load_matrix` ~157-162; priming/un-priming ~376-393), `chimera-core/src/ui/mod_grid.rs` (`adjust_amount` ~148, ~100-117).
 
@@ -77,7 +77,7 @@
 - [ ] After prime and un-prime, rebuild amounts from the Part's routes (call `load_amounts` or equivalent) so columns stay keyed to destinations.
 - [ ] Commit: `fix(ui): matrix cursor clamped, amounts follow routes on (un)prime (#11)`.
 
-### Task 6: Mod priming feedback (#21)
+### Task 6: Mod priming feedback (private #21)
 
 **Files:** `chimera-core/src/ui/mod.rs` (`let _ = ...dest_registry.add(...)` ~379), `chimera-core/src/ui/mod_grid.rs` (hint at ~322), `chimera-core/src/mod_path.rs` (registry errors `NotModulatable`/`Full` at ~54-67), renderer focus band, `RegionData::Focus`.
 
@@ -88,7 +88,7 @@
 - [ ] Out of scope: a "modulatable" marker on labels (needs a user decision).
 - [ ] Commit: `fix(ui): matrix hint says where to prime; MIX+PLUS reports its outcome (#21)`.
 
-### Task 7: Hygiene part 2 — UI-refresh leftovers (#15)
+### Task 7: Hygiene part 2 — UI-refresh leftovers (private #15)
 
 Items from the issue comment:
 
@@ -102,7 +102,7 @@ Items from the issue comment:
 - [ ] Leave the Demo FM page's `ALGO` 0–7 alone (placeholder page).
 - [ ] Commit: `chore(ui): drop dead viz/label code, 1-based System CH, matrix arrow (#15)`.
 
-### Task 8: rustfmt and check gates (#15)
+### Task 8: rustfmt and check gates (private #15)
 
 - [ ] `cargo fmt --all`, as its own commit, with no other changes: `style: cargo fmt (#15)`.
 - [ ] `Justfile` `check`: add `cargo fmt --all -- --check` and the clippy recipe's command (`-D warnings`). `just check` green.

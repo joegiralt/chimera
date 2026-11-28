@@ -153,7 +153,7 @@ impl TapeDeck {
                             let a = v.read(h0);
                             g = f.gain(h0);
                             // A smoothstep, as SCRUB's: a tiny loop's linear
-                            // fade bent in one sample at its ends (#385).
+                            // fade bent in one sample at its ends (private #385).
                             out[i] = xmix(a, v1.read(h1), g, f.power);
                             cur = cur.wrapping_add(step);
                             h0 = h0 + Pos(cur);
@@ -186,7 +186,7 @@ impl TapeDeck {
                 // `render_heads` would hand this run the same views and
                 // stops, and call it again in the same frame (`leaves`
                 // false) with the same state, which is all it reloads
-                // here. A tiny loop wraps every few samples (#793). SCRUB
+                // here. A tiny loop wraps every few samples (private #793). SCRUB
                 // still backs out: its finger is reloaded as it was set,
                 // so staying would be the same bits too (the hash test's
                 // tiny SCRUB loops agree), but it is left as it ran.

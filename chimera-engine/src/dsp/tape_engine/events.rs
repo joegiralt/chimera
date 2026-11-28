@@ -56,7 +56,7 @@ impl TapeDeck {
                 let b = Bounds::of_min(ws, we, Sizing { size, place, xfade }, k.rate, self.min_len);
                 if self.fed() {
                     // The loop head holds XFADE before the loop, at most
-                    // `XFADE_MAX_MS` of source (§ 7.3 step 6, #584).
+                    // `XFADE_MAX_MS` of source (§ 7.3 step 6, private #584).
                     b.lx_at_most(xfade_max(k.rate))
                 } else {
                     b

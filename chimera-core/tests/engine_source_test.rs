@@ -14,7 +14,7 @@ fn sound_init_plays_its_engine() {
 }
 
 /// A Sound holds its engine once, in its params: replacing them replaces
-/// the engine the UI reads too (#105).
+/// the engine the UI reads too (private #105).
 #[test]
 fn a_sounds_engine_is_its_params_engine() {
     let mut s = Sound::init(EngineType::Algo);

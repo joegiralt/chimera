@@ -2,7 +2,7 @@
 
 - **Status:** Approved 2026-10-13 (owner: go with your recommendations)
 - **Date:** 2026-10-13
-- **Issue:** #247 (per-Part MIDI map). Related: #440 (USB MIDI), #43 (MPE, program change), #460 (bank 2), #337 (memory budget)
+- **Issue:** private #247 (per-Part MIDI map). Related: private #440 (USB MIDI), private #43 (MPE, program change), private #460 (bank 2), private #337 (memory budget)
 - **Builds on:** ADR 0017 (prime status), 0044 and 0081 (the keys), 0045 and 0087 (records, neutral omitted), 0083 (ORBIT edits), 0086 (hints), 0102 (record ceiling), 0112, 0115 and 0116 (knob glide and deltas), 0123 (sends in the Sound), 0128 (bend and sustain per Part, every other CC the map's)
 - **Review:** (private notes) (against 18a8f7e7). This spec is checked against `origin/main` d708d591; § 13 lists what the review got wrong.
 
@@ -18,9 +18,9 @@ The owner approved all eleven of the review's recommendations as written:
 6. **A controller that disagrees with the stored value jumps (glided), as Elektron does.** No pickup.
 7. **Smoothing is a UI-side ramp over the CC inter-arrival time, 15–120 ms.** 14-bit is deferred. Confirm by ear on a resonant CC 74 sweep.
 8. **UI-loop latency is accepted for alpha.** The audio-side p-lock path is filed post-alpha.
-9. **CC 1 stays a map entry,** with no mod-wheel source, for alpha. Revisit with MPE (#43).
+9. **CC 1 stays a map entry,** with no mod-wheel source, for alpha. Revisit with MPE (private #43).
 10. **CC 120/121/123 are fixed now, as a separate alpha issue.** That work is in progress on branch `all-notes-off`, outside this spec.
-11. **Flash: ~5–8 KB is approved.** #460 (bank 2) is the next lever.
+11. **Flash: ~5–8 KB is approved.** private #460 (bank 2) is the next lever.
 
 **The owner's two rulings on § 14 (2026-10-13, with the plan's approval):**
 
@@ -39,7 +39,7 @@ CCs never ride the note queue. The note queue is 64 slots with 8 reserved for no
   - Both shells' ingress sites call it: `chimera-stm32/src/midi_din.rs:70` and `chimera-desktop/src/audio.rs:346`.
 - **`CcEvent { channel: MidiChannel, cc: Cc, value: u7 }`** packs into a `u32`. `Cc` is a newtype over 0..=127.
 - **`CcRing`** is an SPSC ring of 64 × `AtomicU32` (256 B), with the same orderings as `NoteQueue::push`/`pop`. A full ring drops the newest and counts it in `dropped()`. There is no reserve: every CC is equal.
-- **One ring per source:** DIN today. USB gets its own when #440 lands. A desktop MIDI port is its one source.
+- **One ring per source:** DIN today. USB gets its own when private #440 lands. A desktop MIDI port is its one source.
 - **The UI drains every ring once per loop iteration,** before `handle_input`: `UiState::hear_ccs(&mut self, ccs: impl Iterator<Item = CcEvent>, now: Ms)`. The UI loop spins unthrottled (`chimera-board/src/lib.rs:548`), so latency is one iteration. A full-page redraw or card work stalls it.
 - **Coalescing is latest-wins per mapped entry.** A full ring loses intermediate values, never the resting one, unless the last message is the one dropped. CCs lost during a card stall are accepted: a load replaces the Sound anyway.
 
@@ -104,7 +104,7 @@ It refuses everything else: CH, MODE, OUTPUT, BEND, SNAP and HELD on the Part, `
 
 - **Labels** are the cell's full-word label (the full-words note), and a TYPE-dependent label where a slot has one (ADR 0085).
 - **Reserved CCs**, refused by learn and by decode:
-  - 0 and 32: bank select (#43);
+  - 0 and 32: bank select (private #43);
   - 6, 38 and 96–101: RPN/NRPN, where RPN 0 is the standard bend range;
   - 64: sustain;
   - 120–127: channel mode.
@@ -182,7 +182,7 @@ It refuses everything else: CH, MODE, OUTPUT, BEND, SNAP and HELD on the Part, `
 
 ## 10. Budgets
 
-- **Flash:** 5–8 KB in all, against the review's ~37 KB free on ORBIT. That is under the flash-counting note's ~40 KB escalation line, which the owner has accepted. #460 (bank 2) is next. Roughly:
+- **Flash:** 5–8 KB in all, against the review's ~37 KB free on ORBIT. That is under the flash-counting note's ~40 KB escalation line, which the owner has accepted. private #460 (bank 2) is next. Roughly:
   - the ring and route, ~0.5 KB;
   - map, codec and `Mappable`, ~1.5 KB;
   - learn and ramp, ~2 KB;
@@ -225,8 +225,8 @@ It refuses everything else: CH, MODE, OUTPUT, BEND, SNAP and HELD on the Part, `
 - Pickup and scale modes.
 - FX and ORBIT targets.
 - An audio-side, sample-accurate CC path for sequencer p-locks (review H5): each Part's map published as `(cc → knob, min, max)`, ~1 KB AXI.
-- Mod wheel and aftertouch sources (with MPE, #43; a stock-parity gap).
-- Program change and bank select (#43).
+- Mod wheel and aftertouch sources (with MPE, private #43; a stock-parity gap).
+- Program change and bank select (private #43).
 - MIDI out and CC feedback.
 - `KEEP MAP` on load (MIX+PLUS).
 - The ISR-side latch, 16 ch × 128 × `u8` + a dirty bitmap (~2.3 KB), if USB floods show losses.

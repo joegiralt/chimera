@@ -142,7 +142,7 @@ fn a_taken_id_is_refused() {
     assert_eq!(frames(&r, 4), Some(7_000));
 }
 
-/// #597: the card IRQ's hold keeps a row from being freed under its read.
+/// private #597: the card IRQ's hold keeps a row from being freed under its read.
 /// `clear` leaves it (the pool's drain waits a pass), and frees it once
 /// the hold drops; the row's file stays guarded meanwhile.
 #[test]

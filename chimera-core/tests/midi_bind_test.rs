@@ -456,7 +456,7 @@ fn button_momentary_and_toggle() {
     press(&mut r, 21, 127);
     assert_eq!(r.place(P1, CUTOFF), 0.0, "the next press flips back");
     // It flips the param, not its own memory: moved to max meanwhile, a
-    // press takes it down (#820).
+    // press takes it down (private #820).
     press(&mut r, 21, 0);
     r.set(P1, CUTOFF, 1.0);
     press(&mut r, 21, 127);
@@ -496,7 +496,7 @@ fn canonical_nrpn_moves_mappable_only() {
     let want = f32::from(fine.get()) / 16383.0;
     assert!((r.place(P1, CUTOFF) - want).abs() < 1e-4, "14-bit");
     // The Part's LEVEL is mappable; FX TYPE isn't, nor the reverb's and a
-    // ring's switches (#512).
+    // ring's switches (private #512).
     let level = ParamAddr::new(BlockRef::Part, PartParams::LEVEL);
     let e = r.nrpn(P1, addr_of(level), DataValue::Coarse(u7(0)));
     r.pass(&[e]);
@@ -742,7 +742,7 @@ const MORPH: ParamAddr = ParamAddr::new(
 );
 
 /// Stepped, ≤ 128 values: a canonical NRPN's coarse byte is the step
-/// (Index7); a 14-bit pair bins by its MSB (#820).
+/// (Index7); a 14-bit pair bins by its MSB (private #820).
 #[test]
 fn stepped_targets_index_and_bin() {
     let mut r = Rig::algo();
@@ -761,7 +761,7 @@ fn stepped_targets_index_and_bin() {
 }
 
 /// An NRPN bound relative turns as detents; one bound IncDec steps on
-/// CC 96 / 97 (#820).
+/// CC 96 / 97 (private #820).
 #[test]
 fn nrpn_relative_and_inc_dec_turn() {
     for kind in [
@@ -795,7 +795,7 @@ fn nrpn_relative_and_inc_dec_turn() {
 
 /// After a ramp lands on CUTOFF (Octaves: its stored value reads back a
 /// hair off the place it landed on), a ±1 reversal inside `DEAD_MS` is
-/// still jitter (#873 review).
+/// still jitter (private #873 review).
 #[test]
 fn jitter_after_landing_is_still_rejected() {
     let mut bad = Vec::new();
@@ -820,7 +820,7 @@ fn jitter_after_landing_is_still_rejected() {
     );
 }
 
-/// Moved by something else, a key heard before moves it again (#820).
+/// Moved by something else, a key heard before moves it again (private #820).
 #[test]
 fn a_moved_param_hears_a_key_again() {
     let mut r = Rig::algo();

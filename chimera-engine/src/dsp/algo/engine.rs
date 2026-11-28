@@ -175,14 +175,14 @@ pub struct AlgoEngine {
     /// The voice's pitch offset in semitones (`set_pitch`, ADR 0042).
     pitch: f32,
     /// The last block's ratio-1 cycles a sample, which a ramped block's
-    /// increments start from (#164); 0 before a note's first block.
+    /// increments start from (private #164); 0 before a note's first block.
     ramp_from: Option<f32>,
     /// Its Part's fast pitch routes can pass a semitone
     /// (`engines::pitch_ramps`, taken once a publish by the Instrument):
-    /// this voice's table operators ramp (#164).
+    /// this voice's table operators ramp (private #164).
     ramps: bool,
     /// A glide steal's portamento: the sounding pitch over the note's,
-    /// gliding to 1 (#254).
+    /// gliding to 1 (private #254).
     slide: Glide,
     velocity: f32,
     active: bool,
@@ -256,7 +256,7 @@ impl AlgoEngine {
     pub const COST_OP: Cost = Cost(78); // was 60: (891 - 509) / 5 = 76.4; 60 x 1.30
     pub const COST_LINK: Cost = Cost(11); // was 8: WC (988 - 897 - 12) / 8 = 9.9; 8 x 1.30 = 10.4
     pub const COST_FEEDBACK: Cost = Cost(2); // was 1: 1 x 1.30
-    /// A priced table operator under a fast pitch route (#164): its
+    /// A priced table operator under a fast pitch route (private #164): its
     /// block's start increment (`render_ramped`).
     pub const COST_RAMP: Cost = Cost(RAMP_CYCLES);
     // Counted on the bench-algo ELF with tools/loop_count.py (ADR 0131): a
@@ -279,7 +279,7 @@ impl AlgoEngine {
     /// divides, its scan of 15 edges (+105) and its six operators' turns
     /// (+55), `formant_law_pm` 290 and 10, `LawBlock::new` 113 and 6,
     /// `formant_fc` 126 and 1 and a 100 B copy. Billed on every FRMT, as
-    /// Modal bills its pitch (#437): the pitch wheel or a glide steal can
+    /// Modal bills its pitch (private #437): the pitch wheel or a glide steal can
     /// move any voice's laws with no route to see.
     pub const COST_FRMT_MOVE: Cost = Cost(40); // counted, ADR 0056's method, Task 15
     /// With links in, `drive` sums up to five edges (four more bodies of
@@ -494,7 +494,7 @@ impl AlgoEngine {
             OpKind::Formant | OpKind::Noise => (0, 0.0, 0.0),
         });
         // Under a fast pitch route each table operator starts the block at
-        // the last block's pitch and ramps to this one's (#164).
+        // the last block's pitch and ramps to this one's (private #164).
         let from = self.ramp_from.filter(|_| self.ramps);
         self.ramp_from = Some(cycles);
         let mut dinc = [0i32; OPS];

@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Deciders:** owner; firmware (Modal 2, task 17)
 - **Relates to:** CLAUDE.md ("all parameter changes lerped — never snap"),
-  #53 (CUTOFF's per-block ramp), ADR 0053 (the delay's MECHANICS),
+  private #53 (CUTOFF's per-block ramp), ADR 0053 (the delay's MECHANICS),
   ADR 0056 (the host cost method), ADR 0060 (the voice's DC blocker)
 
 ## Context
@@ -14,10 +14,10 @@ The parameter sweep found 80 jumps that click:
   triangle probe reached 27–37× the steady second difference.
 - An effect below MIX 0.001 stopped running. Its return cut out, and its
   delay line, chorus lines or reverb ring froze. Bringing MIX back up
-  replayed a tail from minutes before (#61, #65).
+  replayed a tail from minutes before (private #61, private #65).
 - The codebase already eased two ways: REV SEND by a 20 ms one-pole once a
   block, ramped across the block, and CUTOFF's `g` by a ramp across the
-  block from the last block's value (#53).
+  block from the last block's value (private #53).
 
 ## Decision
 - **Two eases, as the codebase had them** (`dsp::ease`):
@@ -56,7 +56,7 @@ The parameter sweep found 80 jumps that click:
 - **Every effect runs whatever its MIX, which only sets its return.** At
   MIX 0 the return fades out, but the lines and the ring keep taking the
   send. Brought back up, the effect plays what the send is doing now, as a
-  send effect on a desk does. This closes #61 and #65.
+  send effect on a desk does. This closes private #61 and private #65.
 - **An Algo voice's lifetime (the sweep's D3):**
   - While the key is held, every carrier holds the voice, whichever
     algorithm it belongs to. A MORPH sweep, by hand or by route, never ends
@@ -141,5 +141,5 @@ The parameter sweep found 80 jumps that click:
 `chimera-core/src/instrument.rs` (`MixState`, `glide`);
 `param_sweep_test::jumps_never_click`;
 `fx_bus_test::an_effect_at_mix_0_never_replays_a_stale_tail`;
-`fx_swap_test`; #53, #61,
-#65.
+`fx_swap_test`; private #53, private #61,
+private #65.

@@ -4,10 +4,10 @@
 - **Deciders:** owner, firmware
 
 ## Context
-On the owner's unit (firmware 046257ca: 0.4 with #1123 and #1129), ADR
+On the owner's unit (firmware 046257ca: 0.4 with private #1123 and private #1129), ADR
 0326's health check never armed. `stats` read `panel_armed 0`,
 `panel_reinits 0` and `spi_errors 0` many minutes after boot, so the
-recovery for #967 was off on the hardware it exists for.
+recovery for private #967 was off on the hardware it exists for.
 
 A diagnostic build (5586796e) added `stats`' `panel_read`. On the unit it
 read:
@@ -74,4 +74,4 @@ read's single CS frame with DC held low.
   (https://github.com/ropg/spi_lcd_read). Neither was copied: the
   technique is the datasheet's.
 - `chimera-core/tests/panel_link_test.rs::the_real_panels_answer_arms`.
-- #967, #1123, ADR 0326.
+- private #967, private #1123, ADR 0326.

@@ -304,7 +304,7 @@ pub(crate) mod door {
     #[inline(always)]
     pub(crate) fn events(s: &mut Stream) {
         let g = otg();
-        // DSTS before GINTSTS (#973): a SOF landing between the reads then
+        // DSTS before GINTSTS (private #973): a SOF landing between the reads then
         // leaves `at` a frame behind the flags, so `missed` names a frame
         // earlier than the one that ended. That errs toward leaving a
         // packet armed: a real miss is re-aimed by the next frame's flag,
@@ -325,7 +325,7 @@ pub(crate) mod door {
             // writes it only in `write` and its reset's configure, both
             // from this poll's context, never concurrently.
             // Only a capture packet past its own frame: in duplex the
-            // feedback endpoint's misses raise the flag too (#973).
+            // feedback endpoint's misses raise the flag too (private #973).
             // Not told apart (ADR 0312): a poll held off past EOPF in the
             // same frame, its SOF still pending, reads as one past the next
             // SOF, so a real miss of that frame is taken for the one before
@@ -334,8 +334,8 @@ pub(crate) mod door {
             // nothing finer than the frame and its parity.
             unsafe {
                 let v = p.read_volatile();
-                // Its own frame ended (#973): aimed at the next frame, by
-                // parity only if it holds the other one (#943), and the
+                // Its own frame ended (private #973): aimed at the next frame, by
+                // parity only if it holds the other one (private #943), and the
                 // pacer's frame moved on either way.
                 if uac::armed(v) && s.pacer.late(uac::missed(at, flags & SOF != 0)) {
                     if let Some(w) = uac::reaim(v, at) {

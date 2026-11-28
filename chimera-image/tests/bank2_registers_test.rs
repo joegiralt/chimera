@@ -5,7 +5,7 @@
 //! here, not in chimera-board (a thumb crate with no host tests), and reads
 //! the driver's source as text.
 
-// `bank2.rs` and its children (#1073): the flash driver and the gate.
+// `bank2.rs` and its children (private #1073): the flash driver and the gate.
 const SRC: &str = concat!(
     include_str!("../../chimera-board/src/bank2.rs"),
     include_str!("../../chimera-board/src/bank2/flash.rs"),

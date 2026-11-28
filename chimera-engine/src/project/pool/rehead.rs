@@ -50,7 +50,7 @@ impl Pool {
         Ok(id)
     }
 
-    /// Whether source `s`'s heads can be re-staged now (#598): no voice
+    /// Whether source `s`'s heads can be re-staged now (private #598): no voice
     /// holds it (in place), or a free slot and stream row wait for them
     /// beside it.
     #[optimize(size)]
@@ -62,7 +62,7 @@ impl Pool {
     /// Source `s`'s heads re-staged (slice 1 § 5.6): the `len` bytes
     /// `source_staging` holds become its heads. With no voice on `s` they
     /// replace its row in place, under the gate. While a note holds it
-    /// they go in beside it (#598): a free id on the same stream file
+    /// they go in beside it (private #598): a free id on the same stream file
     /// takes them, and `s` retires (ADR 0087), so its notes finish on the
     /// old heads, never cut, while new notes find the new id at once. The
     /// id the heads are under; `None`, nothing moved, when `s` sounds and

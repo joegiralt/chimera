@@ -29,7 +29,7 @@
 //! shorter: lifts again and again add at most an eighth of a jump as DC),
 //! as PING-PONG's retargeted clamp carries its ghost's share. POLY's wrap
 //! is by the window, not whole periods, so its jump can be twice the peak
-//! and a lift would add the new grain's swing to it (+6 dBFS, #384): it
+//! and a lift would add the new grain's swing to it (+6 dBFS, private #384): it
 //! holds the output it left instead, the held value moving on at the
 //! output's slope as it slows (`hold_from`), and crossfades from it to the
 //! new grain under the same one-pole, an eighth past the peak at most (ADR
@@ -42,7 +42,7 @@
 //! `MIN_PASS_SAMPLES` samples is a waveform loop, as an oscillator's cycle
 //! is: it wraps bare.
 //!
-//! END before START plays reversed (spec § 2 Machines, #369): the
+//! END before START plays reversed (spec § 2 Machines, private #369): the
 //! window is mirrored, as LOOP's is, so the grains read backward and time
 //! walks from START toward END (MOTION below 0, back toward START). Each
 //! grain keeps the way it started, so a flip lands at a splice, under its
@@ -97,7 +97,7 @@ pub fn d_time_s(size: f32) -> f32 {
 /// Time's speed for MOTION `motion`, −1 to +2 times the source's own:
 /// freeze at 0, 1× at ½, 2× at 1. Under 1× either way it is `slow`, an
 /// exponential from 0, so the slow stretches (0.1–0.5×, the usual musical
-/// ones) take 14 detents, not 8 (#698); 1× to 2× is linear.
+/// ones) take 14 detents, not 8 (private #698); 1× to 2× is linear.
 pub fn time_speed(motion: f32) -> f32 {
     let m = clampf(motion, -1.0, 1.0);
     match m {
@@ -313,7 +313,7 @@ pub struct Stretch {
     runup: bool,
     /// The splice's `heads::xgains` power: equal-power between unlocked
     /// (POLY) grains, whose material is uncorrelated; a sum to 1 between
-    /// locked ones and the note's first, which read alike (#698).
+    /// locked ones and the note's first, which read alike (private #698).
     pow: f32,
     /// The grain in play started locked.
     locked: bool,
@@ -323,7 +323,7 @@ pub struct Stretch {
     /// its carry the jump, so no corner, where that holds (`carry_at_wrap`;
     /// else it holds). POLY's window isn't whole periods,
     /// so its jump is up to twice the peak and a lift would add the new
-    /// grain's swing to it (#384): it holds (`hold` 1) the output it left
+    /// grain's swing to it (private #384): it holds (`hold` 1) the output it left
     /// and crossfades from it to the new grain, an eighth past the peak at
     /// most; the held value moves on at the output's slope (`vel`, falling
     /// by `vel_k` a sample, `hold_from`), so there is no corner.

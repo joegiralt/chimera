@@ -1,10 +1,10 @@
 # 0192. SEM: a filter KIND from the SEM-1A circuit (supersedes in part 0168 and 0190)
 
 - **Status:** Proposed
-- **Deciders:** owner (approved the circuit lab's SEM by ear, 2026-10-20, epic #720; RES keeps the circuit's law, not spread), firmware (the port, the controls' layout, bank 2)
+- **Deciders:** owner (approved the circuit lab's SEM by ear, 2026-10-20, private epic #720; RES keeps the circuit's law, not spread), firmware (the port, the controls' layout, bank 2)
 
 ## Context
-The owner rejected the first SEM prototype as "an existing model played with a little": its RES law was CLEAN's, so it was CLEAN up to RES ½. The second pass (#720, branch `sem-circuit-lab`, ledger (private notes)) modelled the Oberheim SEM-1A VCF as built:
+The owner rejected the first SEM prototype as "an existing model played with a little": its RES law was CLEAN's, so it was CLEAN up to RES ½. The second pass (private #720, branch `sem-circuit-lab`, ledger (private notes)) modelled the Oberheim SEM-1A VCF as built:
 - **The reference** (`chimera-utils/src/sem_circuit/reference.rs`) is the VCF sheet's parts in one nodal system, 15 unknowns, Newton with an analytic Jacobian at ×8 (384 kHz). It holds A12 (an LM301A, with finite GBW, slew and rails), the two CA3080 integrators (an Ebers–Moll pair with base currents, output mirrors that saturate, and output resistance), the 2N4302 source followers Q39/Q40, A14, the RES pot PS16 with R157, D11/D12 with R156, C15, C18, C22 and C23. The method and the CA3080 fit are Köper et al.'s (DAFx-22, CC BY 4.0). It was checked against the schematic's algebra and the datasheets (`notes.md`, § Validation): BP peak = 1/k within 0.0035, the MODE notch where PS19 puts it, and no self-oscillation (Q 59 at 100 Hz to 13 at 12 kHz, every ring decays).
 - **The firmware model** (`fw.rs`) is Zavalishin's TPT SVF in the circuit's own sign and volts, with every constant derived from the reference's parts. Over the lab's 75 A/B jobs (seven stimuli, RES 0 / ½ / 0.9 / 1, LEVEL −12 / 0 / +12 dB) it nulls the circuit at −32.4 dB mean (worst −14.2, at RES 1 on bass), LSD 0.31 dB mean. The gain at fc is within 0.2 dB over every RES and level. H2 is within 1–2 dB of the reference from −12 to +18 dB of drive. The full-RES ring times to −40 dB are 402 / 278 / 55 / 8.2 / 2.8 ms against the circuit's 382 / 286 / 55 / 8.0 / 3.5 ms (100 Hz to 10 kHz). The MODE notch lands within 0.4 % of the circuit's, 55–63 dB deep. An "exact" variant (the followers folded into the solve, a divide a sample) was no better.
 - **How it differs from CLEAN at matched Q** (`notes.md`): RES runs from Q 0.33 to 13–59, ending in a ring that never holds; the diodes give about 18 dB of headroom, then damp; the ring's length depends on the cutoff; MODE has a moving notch; and the followers add even harmonics.
@@ -44,7 +44,7 @@ The lab's cost probe counted 120/130 cycles steady and 155–165 moving. It foun
   | MODE moving, with `ramps`' fill | 91 + 2.30 + 6.25 | 1.047 | 175 |
   | MODE with FB | 135 + 1.67 + 6.25 | 1.047 | 245 |
 
-  `SEM_COST` is 45 (140 over `OLD_LP24`'s 95), `SEM_MOVE_COST` is 35, and FB's 70 over the moving path is inside `FB_COST`'s 100. The glide's three extra divides a block fit the shared `glide_cost` 5. This is a static count, not yet read on the unit. The 2040 and LADDER read 60 or more over their static counts there (#642), so the bill should be re-read on the bench (private issue #726).
+  `SEM_COST` is 45 (140 over `OLD_LP24`'s 95), `SEM_MOVE_COST` is 35, and FB's 70 over the moving path is inside `FB_COST`'s 100. The glide's three extra divides a block fit the shared `glide_cost` 5. This is a static count, not yet read on the unit. The 2040 and LADDER read 60 or more over their static counts there (private #642), so the bill should be re-read on the bench (private issue #726).
 - **Voices**, beside the reserve (`sem_bills_its_count_and_its_voices`), rev V (480 MHz) / rev Y (400 MHz):
 
   | Kind | ALGO INIT steady | moving (CUTOFF LFO) | VA INIT steady | moving |
@@ -86,5 +86,5 @@ The lab's cost probe counted 120/130 cycles steady and 155–165 moving. It foun
 - Oberheim Electronics, *SEM-1A schematic*, VCO/VCF/VCA/ENV/LFO/PSU sheets (PSU 11 Nov 1975, rev. 5-30-78), a service document: part values and topology only.
 - Datasheets, facts only: Intersil CA3080/CA3080A FN475; 2N4302 (onsemi PN4302 listing); the 1N4148 SPICE card; National LM301A and 741 typicals.
 - V. Zavalishin, *The Art of VA Filter Design*, rev. 2.1.0 (NI 2018), § 4.4 (the TPT SVF), § 6.9 (the OTA) and § 6.11 (the antisaturator): the firmware model's frame.
-- The lab: branch `sem-circuit-lab` (`chimera-utils/src/sem_circuit/`: `reference.rs`, `validate.rs`, `fw.rs`, `ab.rs`, `export.rs`), ledger (private notes) (`notes.md`, `research.md`, `ab/table.md`). Epic #720.
-- ADRs 0060, 0096, 0101, 0104, 0117, 0155, 0157, 0167, 0168, 0190; issue #642 (the unit's re-read of the filter bills).
+- The lab: branch `sem-circuit-lab` (`chimera-utils/src/sem_circuit/`: `reference.rs`, `validate.rs`, `fw.rs`, `ab.rs`, `export.rs`), ledger (private notes) (`notes.md`, `research.md`, `ab/table.md`). Private epic #720.
+- ADRs 0060, 0096, 0101, 0104, 0117, 0155, 0157, 0167, 0168, 0190; private issue #642 (the unit's re-read of the filter bills).

@@ -130,7 +130,7 @@ fn clear_hint_names_bytes() {
     hint::draw(
         &mut want,
         // Factory 0 with its default map as `Bindings` (MIDI phase 1), CC 1
-        // out of it (#876).
+        // out of it (private #876).
         &[Gesture("MIX + MINUS", "CLEARS · FREES 0.3K")],
         theme::MARGIN_X,
         browser::CLEAR_Y,

@@ -4,7 +4,7 @@
 - **Deciders:** project owner
 
 ## Context
-The 2026-09-27 audit (#56) found `dsp/modal.rs` saying its Karplus-Strong string was "ported from Ambika custom firmware". Mutable Instruments' Ambika firmware is GPLv3, while Chimera was then MIT (it is GPL-3.0-or-later since ADR 0330), so a port of it would not be allowed here.
+The 2026-09-27 audit (private #56) found `dsp/modal.rs` saying its Karplus-Strong string was "ported from Ambika custom firmware". Mutable Instruments' Ambika firmware is GPLv3, while Chimera was then MIT (it is GPL-3.0-or-later since ADR 0330), so a port of it would not be allowed here.
 
 The same file's SVF bandpass, fast tangent, cosine oscillator and bow table are described as "matching Rings/stmlib". Mutable's Eurorack code, Rings and stmlib included, is MIT, which requires its copyright and permission notice to travel with substantial portions.
 
@@ -22,11 +22,11 @@ The same file's SVF bandpass, fast tangent, cosine oscillator and bow table are 
 - **Relicensing Chimera as GPLv3.** Unnecessary, and it would constrain future work.
 
 ## Consequences
-- Closes #56.
+- Closes private #56.
 - Modal 2, which is built on Rings and Elements, needs only the same MIT notice on whatever it ports.
-- #94 (the tracked stock PreenFM3 bootloader binary) is a separate question and is untouched here.
+- private #94 (the tracked stock PreenFM3 bootloader binary) is a separate question and is untouched here.
 
 ## Sources
 - (private notes): the owner's Carcosa firmware; git log shows sole authorship.
 - Mutable Instruments Eurorack, Rings and stmlib: MIT, Copyright 2014–2015 Emilie Gillet.
-- Issue #56.
+- Private issue #56.

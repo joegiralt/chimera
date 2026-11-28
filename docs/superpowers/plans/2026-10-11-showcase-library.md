@@ -1,6 +1,6 @@
 # Showcase Library Implementation Plan
 
-**Goal:** A card-only showcase factory library for the alpha: a read-only FACTORY tab with one-line descriptions, Sounds and demo projects built from committed text Sources on the host, QA'd by render gates and the owner's ear; plus a TX81Z importer and a private pipeline whose 16 ports never enter git or the public set until #410 clears.
+**Goal:** A card-only showcase factory library for the alpha: a read-only FACTORY tab with one-line descriptions, Sounds and demo projects built from committed text Sources on the host, QA'd by render gates and the owner's ear; plus a TX81Z importer and a private pipeline whose 16 ports never enter git or the public set until private #410 clears.
 
 **Architecture:**
 - **Firmware** (`chimera-engine`, `chimera-core`): the `Note` record and a 128 B peek; `LibId` split into `UserId`/`FactoryId`; the project id floor; a third browser tab, FACTORY, sharing LIBRARY's page static and load path.
@@ -164,7 +164,7 @@
 - [ ] **Step 2–4:** Fail, implement, pass. The page lists name, description, demo mode, a player per render, LUFS, peak, `edits`; private ports in their own PRIVATE section.
 - [ ] **Step 5:** Commit `factory-sounds qa: render gates and the listening page in the ledger`.
 
-### Task 9: TX81Z importer (#302 slice)
+### Task 9: TX81Z importer (private #302 slice)
 
 **Files:**
 - Bring over: `git checkout importer-spec -- docs/superpowers/specs/2026-10-04-patch-importer-design.md docs/adr/0088-import-patches-on-the-host.md` (docs only; add 0088 to the README if missing)
@@ -233,4 +233,4 @@ Content work, judged by Task 8's gates and the owner's page, not by unit tests. 
 - [ ] **Step 4:** `just check` green; flash and AXI deltas for the branch in one line.
 - [ ] **Step 5:** Commit any Source fixes `Showcase: fixes from the listening round`.
 
-**Deferred:** **After #410 clears:** a new ADR supersedes 0134's port rule; ports move into `tools/factory-sounds/fm.toml` and the guard narrows to banks and voice names. **Formant placeholders lean IDM (owner):** `S9100028`–`S9100030` (VOWEL CHOIR, TALK BASS, FORMANT LEAD) follow the late-90s IDM set (`S9100038`–`S9100043`): a talking FM bass whose vowel sweeps, a robotic formant lead with VOWEL on an LFO, and a breathy choir. They stay placeholders until formant-ops (#243, three-voice formant patches) merges; then each gets a phrase audition, the same gates and a listening round. **Left as placeholders after #243 merged (Task 12d, 2026-10-13):** NEW's built-in CHOIR, TALK BASS and VOX (factory 8–11) already ship a formant choir, a vowel-swept talking bass and a robotic formant lead on every unit, TALK BASS under the same name; and the FM + formant hybrids S9100047–52 cover the IDM talking bass (SINGING BASS) and the talking lead (YELLING LEAD). **Retired (owner, 2026-10-13):** S9100028–30 are removed and their ids are never reassigned; `source::parse` refuses them.
+**Deferred:** **After private #410 clears:** a new ADR supersedes 0134's port rule; ports move into `tools/factory-sounds/fm.toml` and the guard narrows to banks and voice names. **Formant placeholders lean IDM (owner):** `S9100028`–`S9100030` (VOWEL CHOIR, TALK BASS, FORMANT LEAD) follow the late-90s IDM set (`S9100038`–`S9100043`): a talking FM bass whose vowel sweeps, a robotic formant lead with VOWEL on an LFO, and a breathy choir. They stay placeholders until formant-ops (private #243, three-voice formant patches) merges; then each gets a phrase audition, the same gates and a listening round. **Left as placeholders after private #243 merged (Task 12d, 2026-10-13):** NEW's built-in CHOIR, TALK BASS and VOX (factory 8–11) already ship a formant choir, a vowel-swept talking bass and a robotic formant lead on every unit, TALK BASS under the same name; and the FM + formant hybrids S9100047–52 cover the IDM talking bass (SINGING BASS) and the talking lead (YELLING LEAD). **Retired (owner, 2026-10-13):** S9100028–30 are removed and their ids are never reassigned; `source::parse` refuses them.

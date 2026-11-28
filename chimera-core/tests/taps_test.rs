@@ -487,7 +487,7 @@ fn fold_tap_moves_the_fold_at_the_op_rate() {
 
 /// FOLD's tap reaches the fold wherever PLACE puts it: at PRE the tapped
 /// fold sounds different from the untapped one, and the bill is PLACE's
-/// either way (#614).
+/// either way (private #614).
 #[test]
 fn fold_tap_acts_at_pre_too() {
     let mut s = am_patch();

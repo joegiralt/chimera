@@ -328,7 +328,7 @@ fn tape_on_pit_reads_root_and_transposition() {
 }
 
 /// The corner reads the note as the Part's TUNING plays it (ADR 0240):
-/// JUST's E4, 13.7 cents flat, reads its cents off 12-TET's E4 (#904).
+/// JUST's E4, 13.7 cents flat, reads its cents off 12-TET's E4 (private #904).
 /// Part 6's table, so no other test here reads it.
 #[cfg(feature = "tuning")]
 #[test]

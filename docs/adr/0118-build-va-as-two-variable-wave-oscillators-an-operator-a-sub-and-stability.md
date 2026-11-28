@@ -5,7 +5,7 @@
 - **Amends:** [0056](0056-modal-resonators-share-four-macros.md) (its cost-counting method; VA gets its own, point 9)
 
 ## Context
-The VA engine slot was a stub with a draft of eleven one-per-voice models (#130-#136, #219). The spec (`docs/superpowers/specs/2026-10-09-va-variable-wave-design.md`) replaced it with one voice shape that covers the classic analog territory: two oscillators that morph their wave, a combine MODE, a sub and a STABILITY knob for analog character. It had to sit beside the reverb bus at six voices (ADR 0040) and keep every wave clean enough to hear.
+The VA engine slot was a stub with a draft of eleven one-per-voice models (private #130-#136, private #219). The spec (`docs/superpowers/specs/2026-10-09-va-variable-wave-design.md`) replaced it with one voice shape that covers the classic analog territory: two oscillators that morph their wave, a combine MODE, a sub and a STABILITY knob for analog character. It had to sit beside the reverb bus at six voices (ADR 0040) and keep every wave clean enough to hear.
 
 ## Decision
 1. **Architecture.** VA is two variable-wave oscillators, an operator (MODE: MIX, SYNC, RING, XOR, BITS), a sub locked to OSC 1 and STABILITY. It is an open nod to the Mutable Instruments Ambika's architecture, taken from its manual only: no GPL code and no wavetables (ADR 0114).
@@ -15,7 +15,7 @@ The VA engine slot was a stub with a draft of eleven one-per-voice models (#130-
 5. **Code home.** The technique files (`blep.rs`, `osc.rs`, `stability.rs`) are written for `chimera-dsp` (no product types, `prepare(rate)`, `PROVENANCE`) and stay in `chimera-engine/src/dsp/va/` until ADR 0114 is accepted; `dsp/provenance.rs` moves with them.
 6. **Rulings that constrain later work:**
    - the sine's SHAPE crossfade, the split saw, the one-sample pulse floor, signed threshold crossings, the three-part sync split, the raised-cosine MODE duck (two blocks each way), and no cell hints without a gesture;
-   - `blep.rs`'s `blep_into`, `blamp_into` and `blamp6_into` are the one kernel home; the one-sample-late corrector is inline in `VarOsc::run` and `Sub::step` (the sub writes `blep_into` out), so a wider kernel changes both correctors and the latency the tests assume (#451). `Corrector` is the tests' reference only;
+   - `blep.rs`'s `blep_into`, `blamp_into` and `blamp6_into` are the one kernel home; the one-sample-late corrector is inline in `VarOsc::run` and `Sub::step` (the sub writes `blep_into` out), so a wider kernel changes both correctors and the latency the tests assume (private #451). `Corrector` is the tests' reference only;
    - a MODE edit bills `max(new, playing)` until the duck swaps the MODE (`held_model_extra`; VA's `playing_cost` is the playing MODE's);
    - with no VCA route, VA's key ends the note through the fade (`key_gates`): VA never decays on its own;
    - entering SYNC clears nothing, the slave's corrector included (the spec's MODE changes: SYNC keeps no reset state);
@@ -39,9 +39,9 @@ The VA engine slot was a stub with a draft of eleven one-per-voice models (#130-
    - *One OSC 1 (2026-10-13, flash):* OSC 1 records its wraps in every MODE, not only SYNC, so one instance of its loop serves all five (6.7 KB less flash; only SYNC's slave reads the wraps, so renders are bit-identical). Recounted the same way (private notes), OSC 1 is 158.2: MIX 530, SYNC 540, RING 530, XOR 550, BITS 530 (MIX and XOR +10). XOR beside the master tape keeps seven voices, not eight; every room keeps ADR 0040's six.
 
 ## Alternatives considered
-- **The 09-27 draft's eleven one-per-voice models.** Kept as later macro-oscillator candidates; #130-#136 and #219 are re-scoped to that list.
+- **The 09-27 draft's eleven one-per-voice models.** Kept as later macro-oscillator candidates; private #130-#136 and private #219 are re-scoped to that list.
 - **`chimera-dsp` now.** ADR 0114 is not accepted; the code stays put and is written to move.
-- **A per-interval RING product correction.** Simulated: fixes coincidence but is 5 dB worse detuned. The cheaper correction near coincidence is #449.
+- **A per-interval RING product correction.** Simulated: fixes coincidence but is 5 dB worse detuned. The cheaper correction near coincidence is private #449.
 - **Flat event costs in the count** (2 x 1.8 x one event). Per-edge rates are exact and cut the over-bill.
 - **Stopping to optimise toward 540 cycles** (rounds 1-2). Round 3 went on with no change to the sound: the run's setup inlined into its loop, edges tracked as the phase since them, a WAVE crossing solved instead of walked, the sine's polynomial in turns, the operators' constant work folded, the duck in the operator loop. Kept out, each measured: a crossing that lerps its three waves once (no cheaper), a separate steady run (its loop compiled worse), cold crossing paths (the events cost more than the fast path saved), the sine's angle accumulated instead of its phase (it drifts against the phase the tests replay).
 
@@ -56,4 +56,4 @@ The VA engine slot was a stub with a draft of eleven one-per-voice models (#130-
 - The spec and plan: `docs/superpowers/specs/2026-10-09-va-variable-wave-design.md`, `docs/superpowers/plans/2026-10-09-va-variable-wave.md`.
 - Valimaki & Huovilainen 2007 (2-point polyBLEP); Esqueda, Valimaki & Bilbao, EUSIPCO 2015 (polyBLAMP); Hohnerlein, Rest & Parker, DAFx-17 (the 4-point upgrade path); La Pastina & D'Angelo, DAFx20in22 (CC-BY 4.0; sine hard sync); Kleimola, DAFx-08 (bitwise modulation); Werner & Azelborn, DAFx23 (CC-BY 4.0; ADAA).
 - The Mutable Instruments Ambika manual (architecture only).
-- Issues: #444, #448, #449, #450, #451, #452, #453; re-scoped #130-#136, #219.
+- Issues: private #444, private #448, private #449, private #450, private #451, private #452, private #453; re-scoped private #130-#136, private #219.

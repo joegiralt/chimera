@@ -1,10 +1,10 @@
 # 0281. Give each Part a MAX VOICES cap and a RESERVE floor in the shared pool
 
 - **Status:** Accepted
-- **Deciders:** owner (approved #966 on 2026-11-15, from dspmax's request in chimera-releases#5), firmware
+- **Deciders:** owner (approved private #966 on 2026-11-15, from dspmax's request in chimera-releases#5), firmware
 
 ## Context
-Chimera's six Parts share one pool of 8 voices (ADR 0015, 0027, 0040). When the pool is full, rules 3 and 4 of `Allocator::pick_where` steal the oldest non-mono voice of any Part. The load net's `shed_one` (ADR 0273) also picks across all Parts. Stock PreenFM3 gives each timbre a fixed set of voices (`Synth.cpp:719-736, 776-790`) and steals only within the timbre (`Timbre.cpp:378-433`). In chimera-releases#5, a VA pad with long held notes cut out whenever Part 5 got busy. MONO on Part 5 was too little. The owner approved a per-Part cap and floor (#966). The default had to keep today's behaviour bit for bit.
+Chimera's six Parts share one pool of 8 voices (ADR 0015, 0027, 0040). When the pool is full, rules 3 and 4 of `Allocator::pick_where` steal the oldest non-mono voice of any Part. The load net's `shed_one` (ADR 0273) also picks across all Parts. Stock PreenFM3 gives each timbre a fixed set of voices (`Synth.cpp:719-736, 776-790`) and steals only within the timbre (`Timbre.cpp:378-433`). In chimera-releases#5, a VA pad with long held notes cut out whenever Part 5 got busy. MONO on Part 5 was too little. The owner approved a per-Part cap and floor (private #966). The default had to keep today's behaviour bit for bit.
 
 ## Decision
 - **The types** (`chimera_engine::voice_limit`). Illegal states can't be built, and the rule lives in one place:
@@ -36,7 +36,7 @@ Chimera's six Parts share one pool of 8 voices (ADR 0015, 0027, 0040). When the 
   - A hit's `Steal` (ADR 0280) is applied inside the Part's voices at the cap: `Steal::Only(own) ∩ the Part's live voices`, or every voice of the Part for `Any`. A STACK pad with live voices still ends only its own oldest voice. A CUT pad's hit, or a pad with no voice left, at the cap ends the Part's oldest voice: the oldest tail first, then the oldest held. That voice may be another pad's. ADR 0280 already lets such a hit steal any voice of the pool; the cap only narrows the pool to the Part.
   - Chokes and CUT run first (`Instrument::choke`). The voices they end are dying, so they no longer count toward the cap, and the hit takes a free or dying slot as before.
   - A kit holds at most 8 voice groups (ADR 0280). A DRUM Part capped below its group count sounds at most its cap at once, and the next group's hit takes the Part's oldest voice. This is the player's choice and is not refused on the cell. The `GROUPS n/8` note on CHOKE is unchanged.
-  - A DRUM Part's RESERVE guards its hits from other Parts' notes and their card steals, until each hit's voice finishes, its pad's note-off or not. This is the use ADR 0280 deferred to #966: a busy synth Part can no longer take a hit's tail.
+  - A DRUM Part's RESERVE guards its hits from other Parts' notes and their card steals, until each hit's voice finishes, its pad's note-off or not. This is the use ADR 0280 deferred to private #966: a busy synth Part can no longer take a hit's tail.
 - **Mono.** A Mono Part retriggers its one voice (rule 1), which is never stolen. A cap of 1 counts voices the same as Mono, but it steals rather than retriggers, so a new note on a capped Poly Part starts a new voice in the Part's slot with its own envelope.
 - **One byte with MODE (AXI).** Each Part's block is copied into the audio's three snapshots (ADR 0021). `PartParams` was 16 B with no padding, so any new field cost 4 B × 6 Parts × 3 = 72 B of AXI. That put ORBIT 12 B under ADR 0087's 32 KiB margin. So MODE, MAX VOICES and RESERVE share one byte, `part::Voicing`.
   - The byte is a mixed-radix number, `(mode × VALUES + max) × VALUES + reserve`, with radices `MODES` = 2 and `VALUES` = 9, named constants. Each digit is below its radix, so the byte is below `VOICINGS` = 2 × 9 × 9 = 162 (asserted to fit a `u8`).

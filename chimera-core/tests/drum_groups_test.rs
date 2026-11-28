@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! DRUM's voice groups (ADR 0280, #993): a kit has at most 8, each choke
+//! DRUM's voice groups (ADR 0280, private #993): a kit has at most 8, each choke
 //! group in use once and each pad with choke OFF once; a choke edit that
 //! would make a 9th is refused on the cell with its reason; a STACK pad
 //! that needs room ends its own oldest voice, never another pad's; an old
@@ -36,7 +36,7 @@ fn writer() -> MutexGuard<'static, KitWriter> {
         .get_or_init(|| Mutex::new(KitWriter::take().expect("the kit writer, once")))
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    // The process's one view, as at boot for each test (#1138).
+    // The process's one view, as at boot for each test (private #1138).
     w.reset();
     w
 }

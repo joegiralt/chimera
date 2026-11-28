@@ -371,7 +371,7 @@ fn a_hard_note_after_a_soft_one_starts_fresh() {
     reused_voice_starts_fresh(10, 127);
 }
 
-/// #498: VEL → ENV 2 LEVEL scales ENV 2's route into VA AMOUNT; it never
+/// private #498: VEL → ENV 2 LEVEL scales ENV 2's route into VA AMOUNT; it never
 /// stops it. At full velocity the LEVEL route changes nothing.
 #[test]
 fn a_level_route_on_env2_keeps_env2_moving_va_amount() {

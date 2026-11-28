@@ -1,7 +1,7 @@
 # 0090. Store the master delay line as i16, full scale ±2.0 (supersedes in part 0014)
 
 - **Status:** Proposed
-- **Deciders:** owner (ruling 2026-10-04, on #337's budget), firmware
+- **Deciders:** owner (ruling 2026-10-04, on private #337's budget), firmware
 
 ## Context
 ADR 0014 sized the tape delay's line to 24 064 samples for its 10–500 ms
@@ -122,7 +122,7 @@ that the delay line goes to `i16`, so the arena can grow.
     3 dB of the measured figures above.
 
 ## Sources
-- Owner ruling, 2026-10-04 (via the #337 review).
+- Owner ruling, 2026-10-04 (via the private #337 review).
 - `chimera-core/src/dsp/delay.rs` (`TapeDelay`, `read`,
   `MAX_DELAY_SAMPLES`).
 - ADR 0011 (goldens), 0013 (bench), 0014 (memory map, delay line), 0028

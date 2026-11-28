@@ -967,7 +967,7 @@ fn a_shed_voice_that_never_sounded_frees_its_slot_and_promise() {
     );
 }
 
-// ── A low note's clear paced by the block's room (#306, #704, ADR 0311) ──
+// ── A low note's clear paced by the block's room (private #306, private #704, ADR 0311) ──
 
 /// The host model of a block's cycles a sample: every booked voice, the
 /// bus and the control reserve, ADR 0262's unbilled overhead (160 a block
@@ -1150,7 +1150,7 @@ fn under_deadline(s: &mut Stage, blocks: usize, what: &str) {
 
 /// A mono Sympathetic Part retriggered at STEAL CUT on a full pool: the
 /// cut restarts its voice clean, so its whole clear is paced like a
-/// fresh note's, never one block's (#306 review C1).
+/// fresh note's, never one block's (private #306 review C1).
 #[test]
 fn a_mono_cut_retrigger_on_a_full_pool_keeps_every_block_under_its_deadline() {
     let mut s = full_with(PartMode::Mono, Steal::Cut, 0);
@@ -1162,7 +1162,7 @@ fn a_mono_cut_retrigger_on_a_full_pool_keeps_every_block_under_its_deadline() {
 
 /// A STEAL GLIDE from a high note down to MIDI 0 on a full pool: its
 /// rings' growth is most of a worst note-on, so it waits out a fade and
-/// starts paced rather than clear it in one block (#306 review I3).
+/// starts paced rather than clear it in one block (private #306 review I3).
 #[test]
 fn a_long_glide_down_on_a_full_pool_keeps_every_block_under_its_deadline() {
     let mut s = full_with(PartMode::Mono, Steal::Glide, 96);
@@ -1246,7 +1246,7 @@ fn a_slot_handed_on_mid_clear_carries_nothing() {
     );
 }
 
-/// The review's probe (#1080 round 3, C1′): Part 5's slot dirty to MIDI 0,
+/// The review's probe (private #1080 round 3, C1′): Part 5's slot dirty to MIDI 0,
 /// then in one block its note-on and seven ALGO notes after it. The clear
 /// is judged before those notes book, so its room must already allow for
 /// a pool at its budget: no block passes its deadline.

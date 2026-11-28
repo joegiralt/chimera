@@ -228,7 +228,7 @@ fn non_finite_live_output_is_flat() {
     assert_eq!(fb.oob, 0);
 }
 
-/// A Part switch redraws the cells when only their mod bars differ (#74):
+/// A Part switch redraws the cells when only their mod bars differ (private #74):
 /// both Parts prime MORPH at 0 with different cuts, so the shown values
 /// both clamp to 0.
 #[test]
@@ -260,7 +260,7 @@ fn part_switch_redraws_mod_bars_that_differ() {
     assert!(fb.px == full.px);
 }
 
-/// Issue #559: after a turn the readout is the set value at once; only the
+/// Private issue #559: after a turn the readout is the set value at once; only the
 /// gauges and bars ease.
 #[test]
 fn the_readout_shows_the_target_the_frame_after_a_turn() {
@@ -298,7 +298,7 @@ fn the_readout_shows_the_target_the_frame_after_a_turn() {
     assert!(cell(&mid) == cell(&rest), "cell readout lags");
 }
 
-/// Issue #559 through the viz readout and the matrix amount, full and dirty:
+/// Private issue #559 through the viz readout and the matrix amount, full and dirty:
 /// one tick after a turn, a filter slot that does not move the curve
 /// draws the settled screen, pixel for pixel.
 #[test]
@@ -334,7 +334,7 @@ fn flushed(ui: &mut UiState, fb: &mut Fb) -> Vec<(u16, u16)> {
     out.into_iter().filter(|&(a, b)| a != b).collect()
 }
 
-/// The text keys follow what is printed (#559): a target move below the
+/// The text keys follow what is printed (private #559): a target move below the
 /// display resolution dirties nothing, a change in the number dirties the
 /// focus band and the cells.
 #[test]
@@ -345,7 +345,7 @@ fn a_cell_page_redraws_on_the_printed_number_only() {
     let mut fb = Fb::new();
     flushed(&mut ui, &mut fb);
     assert!(flushed(&mut ui, &mut fb).is_empty());
-    // The number reads the set value (#575); the animator follows it.
+    // The number reads the set value (private #575); the animator follows it.
     let v = ui.renderer.set[2].target();
     let aim = |ui: &mut UiState, t: f32| {
         ui.renderer.set[2].set_target(t);

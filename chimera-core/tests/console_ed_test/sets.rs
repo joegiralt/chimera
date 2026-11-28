@@ -58,7 +58,7 @@ fn stored_word(f: &mut Fake, a: ParamAddr) -> String {
     got.split(' ').nth(3).unwrap().to_string()
 }
 
-/// #1038: `ed get`'s stored word, sent back through `ed set`, stores the
+/// private #1038: `ed get`'s stored word, sent back through `ed set`, stores the
 /// same bits, on every ALGO knob's grid.
 #[test]
 fn get_then_set_is_bit_exact() {

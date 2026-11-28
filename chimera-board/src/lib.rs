@@ -236,7 +236,7 @@ fn midi_out(ui: &mut chimera_core::ui::UiState, out: &chimera_core::out_ring::Ou
 }
 
 /// DIN owes the note queue with no byte to come (`MIDI_OWES`): its
-/// handler retries (#884). Out of line, as `midi_out`.
+/// handler retries (private #884). Out of line, as `midi_out`.
 #[cfg(feature = "midi-din")]
 #[inline(never)]
 fn din_retry() {
@@ -359,7 +359,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     //    `connect` spins on with interrupts masked. A port that isn't ready
     //    is tried again from the loop every 500 ms, 3 tries in all; the
     //    last failure is toasted, and `last_usb` keeps how it ended. From
-    //    a cold power-on it fails (#331): the synth plays without USB;
+    //    a cold power-on it fails (private #331): the synth plays without USB;
     // 5. the UI loop.
     // `last_stage` on the next boot says how far this one got.
     // Step 1: SYSTEM behind the splash, then its theme. Card work runs only
@@ -408,7 +408,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     // Streamed sources' files go in the registry for the card (slice 1
     // § 5.5), if its interrupt runs: else no row is lent, and a source too
     // big for the arena reads STREAMS FULL, not a silent stream. Nor on
-    // rings in an SRAM4 that failed its self-test (#768). A bench build's
+    // rings in an SRAM4 that failed its self-test (private #768). A bench build's
     // beds keep its rows to themselves.
     #[cfg(not(feature = "bench"))]
     if let Some(r) = shared::registry()
@@ -419,7 +419,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     ui.set_theme(settings.theme);
     ui.set_midi(settings.midi);
     apply_theme(settings.theme, &mut theme, &mut backlight, &mut display);
-    // Still behind the splash: the lost-cluster sweep (#360, ADR 0094),
+    // Still behind the splash: the lost-cluster sweep (private #360, ADR 0094),
     // only when the card's mark owes one (an unclean change), its bitmap
     // in the arena's gap before the project fills it. A clean mark costs
     // a few block reads. A doubt is reported and the boot goes on.
@@ -436,7 +436,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     ui.boot_project(&mut card, store, settings.last_project);
     // Fresh pairs start this run where the card's reads left the cycle
     // count: it varies from boot to boot, so a file deleted and put again
-    // is another generation (#455, ADR 0312).
+    // is another generation (private #455, ADR 0312).
     chimera_core::storage::Generation::seed_fresh(cortex_m::peripheral::DWT::cycle_count());
     ui.show_system_note(system);
     ui.note_sweep(&swept);
@@ -546,9 +546,9 @@ pub fn synth(board: Board, shell: Shell) -> ! {
 
     // The console's `card`: the measurement over the card, its chord on
     // the `CARD` note source. Only in bank 2's bench builds, where `card
-    // dma` runs (#568); not ORBIT's, the master tape's nor TAPE's: with it
+    // dma` runs (private #568); not ORBIT's, the master tape's nor TAPE's: with it
     // they no longer fit FLASH, or AXI's margin (TAPE's comes back with
-    // streaming: #539).
+    // streaming: private #539).
     #[cfg(all(
         feature = "bench",
         feature = "usb-console",
@@ -651,7 +651,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
                 usb::Restart::Dfu(asked) => dfu::enter(&marker, dfu::DfuFrom::Console(asked)),
                 // The boot it restarts into sweeps, the arena's gap free.
                 usb::Restart::Sweep(_) => marker.reset(),
-                // The door's USB layout is a boot's (#1064).
+                // The door's USB layout is a boot's (private #1064).
                 usb::Restart::Bank2(_) => marker.reset(),
             }
         }
@@ -683,7 +683,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
         }
         // Mapped CCs, in the room the hand's moves left: DIN's then USB's,
         // one pass, one budget. No bench run plays a controller: bench
-        // firmware leaves the MIDI map out (FLASH, #507) and drops the rings
+        // firmware leaves the MIDI map out (FLASH, private #507) and drops the rings
         // unread, so they never fill.
         #[cfg(all(any(feature = "midi-din", feature = "midi-usb"), feature = "midi-map"))]
         ui.hear_ccs(ctrl.drain(), controls::now_ms(), shared_w.taken());

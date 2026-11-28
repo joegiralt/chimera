@@ -130,7 +130,7 @@ pub struct MidiUi {
     dump: super::param_dump::ParamDump,
     /// Each Part's controller layer (ADR 0226).
     pub(in crate::ui) ctl: layer::Layers,
-    /// Learn's first SysEx message, its length 0 for none (#846).
+    /// Learn's first SysEx message, its length 0 for none (private #846).
     sx_first: ([u8; SX_LEN], u8),
     /// A carry sensing heard, waiting for a second to confirm a pair.
     sx_carry: Option<chimera_midi::sxmap::Carry>,
@@ -176,7 +176,7 @@ impl MidiSlot {
             core::ptr::addr_of_mut!((*m).param_out).write(super::param_out::ParamOut::REST);
             core::ptr::addr_of_mut!((*m).dump).write(super::param_dump::ParamDump::REST);
             layer::rest_at(core::ptr::addr_of_mut!((*m).ctl));
-            // All zero is no message kept (#846).
+            // All zero is no message kept (private #846).
             core::ptr::write_bytes(core::ptr::addr_of_mut!((*m).sx_first), 0, 1);
             core::ptr::addr_of_mut!((*m).sx_carry).write(None);
             core::ptr::addr_of_mut!((*m).seq_high).write(0);
@@ -288,7 +288,7 @@ pub(in crate::ui) fn stored(project: &Project, p: PartId, a: ParamAddr) -> Optio
 
 /// The bins a stepped target is cut into: one a unit of its spec, but a
 /// ring's HITS (0 to STEPS) and ROTATE (0 to STEPS - 1) follow the ring's
-/// STEPS, so a sweep covers the ring once (#512).
+/// STEPS, so a sweep covers the ring once (private #512).
 #[inline(always)]
 fn bins_of(project: &Project, a: ParamAddr, spec: &crate::block::ParamSpec) -> u16 {
     use crate::orbit::scene::SceneRing;
@@ -361,11 +361,11 @@ impl UiState {
     /// §§ 5-7). After `handle_input`, before the publish: the hand's moves
     /// are in. `taken`: the audio has taken the last publish. A load
     /// waiting drops them (spec § 1): a write now would refuse it or adopt
-    /// its witness confirmed. Saves and listings replace nothing (#528).
+    /// its witness confirmed. Saves and listings replace nothing (private #528).
     /// The door's `hear`.
     pub(super) fn hear_in(&mut self, ev: &mut dyn Iterator<Item = HeardEv>, now: Ms, taken: bool) {
         // USB's Part cables play on the Parts' channels as they are now
-        // (#840, ADR 0243).
+        // (private #840, ADR 0243).
         for p in PartId::ALL {
             PART_CHANNELS.set(p.index(), self.project.part(p).mix.channel);
         }
@@ -423,7 +423,7 @@ impl UiState {
                 self.cc.ui().echo.ask(port);
                 continue;
             }
-            // The notes already let go: say why, busy or not (#818).
+            // The notes already let go: say why, busy or not (private #818).
             if let HeardEv::Ctrl(port, CtrlEvent::SensingLost) = e {
                 self.notice(Line::new(match port {
                     Port::Din => "DIN MIDI LOST",

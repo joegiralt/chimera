@@ -159,7 +159,7 @@ const PLAIN: [(usize, u64); 15] = [
     (222, 0x9230ae34f69000cc),
     (197, 0x792b43e5997f6bf6),
     (157, 0x2d008a43ca7e3f7e),
-    // SQR BASS's DRV, now the FX slot's SOFT (#614); Task 14 adds P3 (the
+    // SQR BASS's DRV, now the FX slot's SOFT (private #614); Task 14 adds P3 (the
     // LEVEL that cancels SOFT's `MAKE_UP`), 5 bytes: re-recorded.
     (172, 0x653d62d7e78f390c),
     (268, 0x972b0812999ae0b4),
@@ -167,7 +167,7 @@ const PLAIN: [(usize, u64); 15] = [
     // CHOIR, TALK BASS, BREATH and VOX, captured when they joined the bank.
     // CHOIR, BREATH and VOX's sends re-voiced for the taper (ADR 0278).
     (483, 0x0268409abfa0cf83),
-    // TALK BASS's and VOX's DRV, now the FX slot's SOFT (#614).
+    // TALK BASS's and VOX's DRV, now the FX slot's SOFT (private #614).
     // Task 14: P3 added (cancels SOFT's `MAKE_UP`).
     (448, 0xc4c61a8fc438278d),
     (446, 0x84459cd24c53a181),

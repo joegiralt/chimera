@@ -981,7 +981,7 @@ Record which test catches each mutation in the report. A mutation that no test c
   - a tap left fixed through a SIZE move.
 - [ ] **Step 9: Bench and flash (unit).**
   - Flash the bench build, and record REV ROOM, STRESS with ROOM and REV SWITCH MAX (QUAD → GATE → ROOM → HALL), on both builds.
-  - **Gates:** ΔCOST ≤ 76 (default) and ≤ 23 (tape). ADR 0095 estimates REV ROOM at about 34 and 82, ΔCOST −21 and +11. STRESS must stay under budget as it was before (#355 is not this task).
+  - **Gates:** ΔCOST ≤ 76 (default) and ≤ 23 (tape). ADR 0095 estimates REV ROOM at about 34 and 82, ΔCOST −21 and +11. STRESS must stay under budget as it was before (private #355 is not this task).
   - Record the flash delta over `ba2d1acf` in one line.
   - Over the tape gate goes to the owner, before anything is cut.
 - [ ] **Step 10: Provenance report.** Every ROOM table against ADR 0095's tables, with no other number from the emulator, and the fitted knobs shown fitted, not copied.
@@ -1446,7 +1446,7 @@ BUS+V's frame is QUAD_BUS_V + ΔCOST, so ΔCOST = that row − QUAD_BUS_V.
 
 - **ΔCOST ≤ headroom** on both builds: GATE and REVERSE cost less than QUAD.
   STRESS is over budget with ORBIT on both builds, with QUAD and with GATE
-  alike: that is #355, not this task (GATE reads under QUAD).
+  alike: that is private #355, not this task (GATE reads under QUAD).
 - **Flash** (`--features orbit`, release, against `fbeb4f8a`): `.text`
   +8,680, `.rodata` +1,000.
 - **AXI:** `FxBus` +88 B (`BurstEngine`, 152 B, is `EngineState`'s largest).
@@ -1489,7 +1489,7 @@ BUS+V's frame is QUAD_BUS_V + ΔCOST, so ΔCOST = that row − QUAD_BUS_V.
   23 untouched). REV ROOM runs DECAY held with SIZE and PRE-DLY always
   crossfading; the bench has no DECAY-moving row (host estimate: about
   +390 instructions a block, under 11 cycles a sample). STRESS is over
-  with ORBIT for every TYPE alike, ROOM the lowest: #355, not this task.
+  with ORBIT for every TYPE alike, ROOM the lowest: private #355, not this task.
 - The host estimate before the unit read −9 (steady): the chip reads
   −38 and −30.
 - **Flash:** plain release `text` 720,404 B (+5,220 over `13b55276`'s
@@ -1624,7 +1624,7 @@ BUS+V's frame is QUAD_BUS_V + ΔCOST, so ΔCOST = that row − QUAD_BUS_V.
 - **Arena:** 19,750 i16 + 782 f32 = 21,314 of 23,220 slots.
 - **Flash:** plain release `text` 769,984 B, +10,648 over `d78331d9`. The
   debug default firmware no longer fits FLASH; `just check` builds it in
-  release, as #303 did the rest.
+  release, as private #303 did the rest.
 - **WET_BLOOM 5.72:** short-term loudness −6.70 dB against QUAD's −6.73,
   peak +5.4 dBFS against +5.95. Noise floor at DECAY 0 15.6 dB (QUAD
   12.0), 17.9 at DIFFUSE 1.

@@ -12,7 +12,9 @@ Standard library only.
 `export` refuses a non-empty <dir> unless an earlier export wrote it (its
 `.oss-export` marker). The tree is the public repo joegiralt/chimera's root
 (ADR 0339): files under tools/oss-root/ land at its root, as its CI
-workflow, which would run here too if it sat at .github/ in this repo. `refs` counts what points into the private tracker. The scan's deny list
+workflow, which would run here too if it sat at .github/ in this repo.
+A bare `#nnn` in prose is written `private #nnn` (ADR 0346). `refs`
+counts what points into the private tracker, and what is left bare. The scan's deny list
 is read from outside the tree (`$OSS_DENY_FILE` or
 ~/.config/chimera/oss-deny.txt).
 """
@@ -100,13 +102,6 @@ EDITS = {
     ],
     "docs/superpowers/specs/2026-10-04-reverb-types-design.md": [
         ("and this workspace is MIT (`Cargo.toml`).", f"and this workspace was then MIT (`Cargo.toml`; {THEN})."),
-    ],
-    "CLAUDE.md": [
-        (
-            "GitHub issue tracker (joegiralt/chimera), not in repo files",
-            "private tracker (joegiralt/chimera-private), not in repo files"
-            " (public bug reports come in at joegiralt/chimera-releases' issues)",
-        )
     ],
 }
 
@@ -205,11 +200,208 @@ def unagent_plan(text):
     return "\n".join(_unattribute(l) for l in text.split("\n"))
 
 
-def rewrite(data, path=""):
+# A bare `#nnn` is the private tracker's (ADR 0346): the export writes it
+# `private #nnn`, and "issue #nnn" `private issue #nnn`. Only prose is
+# touched: a doc's text outside code and URLs, headings included, and the
+# comments of code (never its strings, which the build and the tests read).
+# Already marked (`private #nnn`, `private issue #nnn`), `chimera#N`,
+# `&#123;`, a path's `/#12`, a format's `{:#04x}`, a leading zero (`#0000`),
+# colours and a range's end (`private #601–#605`) stay; so do numbers that are not
+# issues: a TX81Z bank's voice (`tx81z 4a271c8a #16`), a patch sheet's, a
+# DAFx paper's, and the MidiVerb II presets in REF_PRESETS.
+REF = re.compile(r"(?<![\w/&:{%])#(?!0)(\d{2,4})\b")
+REF_KEPT = re.compile(
+    r"(?i)(?:\bprivate (?:issues? |prs? |pull requests? |epics? )?|\b(?:colou?r|fill|stroke|background|bg|fg)\b\W{0,3}"
+    r"|\b(?:tx81z|dx\w*) [0-9a-f]+ |\bsheet |\bdafx-\d+ |#\d{1,4}[-–])$"
+)
+# Files whose one- and two-digit `#nn` are MidiVerb II presets, not issues.
+REF_PRESETS = {
+    "docs/adr/0095-every-reverb-type-matches-its-midiverb-ii-presets.md",
+    "docs/superpowers/plans/2026-10-04-reverb-types.md",
+    "chimera-core/tests/reverb_loop_test/hall_tail.rs",
+    "chimera-utils/README.md",
+}
+# Never rewritten at all: the mapping table, whose public links must stand.
+# No references marked in third-party code (its numbers are its own
+# tracker's) or in fixtures a test compares byte for byte.
+MAPPING = "docs/private-issues.md"
+REF_SKIP_DIRS = ("vendor/", "fixtures/")
+URL = re.compile(r"<?\b(?:https?|ftp)://[^\s<>)\]]+>?|\]\([^)\s]*\)")
+MD_FENCE = re.compile(r"(?m)^[ \t]*(`{3,}|~{3,})")
+MD_CODE = re.compile(r"(`+)(?:[^`\n]|\n(?![ \t]*\n))+?\1")
+RUST_RAW = re.compile(r'b?r(#*)"')
+RUST_CHAR = re.compile(r"'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]*\}|.)|[^\\'\n])'")
+
+
+def _minus(spans, cut):
+    """`spans` less every range in `cut`."""
+    cut = sorted(cut)
+    out = []
+    for start, end in spans:
+        for c_start, c_end in cut:
+            if c_end <= start or c_start >= end:
+                continue
+            if c_start > start:
+                out.append((start, c_start))
+            start = max(start, c_end)
+        if start < end:
+            out.append((start, end))
+    return out
+
+
+def _md_prose(text):
+    """A doc's prose: spans outside fenced blocks and code spans (a heading's
+    `#` markers never match: a space follows them)."""
+    out, pos, fence = [], 0, None
+    for m in MD_FENCE.finditer(text):
+        mark = m.group(1)
+        if fence is None:
+            out.append((pos, m.start()))
+            fence = mark
+        elif mark[0] == fence[0] and len(mark) >= len(fence):
+            end = text.find("\n", m.end())
+            pos, fence = (len(text) if end < 0 else end), None
+    if fence is None:
+        out.append((pos, len(text)))
+    return _minus(out, [(m.start(), m.end()) for m in MD_CODE.finditer(text)])
+
+
+def _rust_comments(text):
+    """The spans of Rust's `//` and `/* */` comments, outside its strings."""
+    out, idx, size = [], 0, len(text)
+    while idx < size:
+        prev = text[idx - 1] if idx else " "
+        raw = None if prev.isalnum() or prev == "_" else RUST_RAW.match(text, idx)
+        if text.startswith("//", idx):
+            end = text.find("\n", idx)
+            end = size if end < 0 else end
+            out.append((idx, end))
+            idx = end
+        elif text.startswith("/*", idx):
+            depth, end = 0, idx
+            while end < size:
+                if text.startswith("/*", end):
+                    depth, end = depth + 1, end + 2
+                elif text.startswith("*/", end):
+                    depth, end = depth - 1, end + 2
+                    if not depth:
+                        break
+                else:
+                    end += 1
+            out.append((idx, end))
+            idx = end
+        elif raw:
+            close = text.find('"' + raw.group(1), raw.end())
+            idx = size if close < 0 else close + 1 + len(raw.group(1))
+        elif text[idx] == '"':
+            idx += 1
+            while idx < size and text[idx] != '"':
+                idx += 2 if text[idx] == "\\" else 1
+            idx += 1
+        elif text[idx] == "'":
+            char = RUST_CHAR.match(text, idx)
+            idx = char.end() if char else idx + 1
+        else:
+            idx += 1
+    return out
+
+
+def _hash_comments(text, triple):
+    """The spans of `#` comments outside quotes (Python, TOML, shell, just);
+    with `triple`, three-quote strings run across lines."""
+    out, idx, size, quote = [], 0, len(text), None
+    while idx < size:
+        if quote:
+            if text.startswith(quote, idx):
+                idx, quote = idx + len(quote), None
+            elif text[idx] == "\\":
+                idx += 2
+            else:
+                if text[idx] == "\n" and len(quote) == 1:
+                    quote = None
+                idx += 1
+        elif triple and text.startswith(('"""', "'''"), idx):
+            quote, idx = text[idx : idx + 3], idx + 3
+        elif text[idx] in "\"'":
+            quote, idx = text[idx], idx + 1
+        elif text[idx] == "#":
+            end = text.find("\n", idx)
+            end = size if end < 0 else end
+            out.append((idx, end))
+            idx = end
+        else:
+            idx += 1
+    return out
+
+
+def ref_spans(text, path):
+    """Where `path`'s bare references may be marked: its prose, as spans."""
+    name = path.rsplit("/", 1)[-1]
+    if path == MAPPING or any(path.startswith(d) or "/" + d in path for d in REF_SKIP_DIRS):
+        return []
+    if path.endswith(".md"):
+        spans = _md_prose(text)
+    elif path.endswith(".rs"):
+        spans = _rust_comments(text)
+    elif path.endswith((".py", ".toml")):
+        spans = _hash_comments(text, True)
+    elif path.endswith((".sh", ".yml", ".yaml")) or name == "Justfile" or (path.startswith("tools/") and path.endswith(".txt")):
+        spans = _hash_comments(text, False)
+    else:
+        return []
+    return _minus(spans, [(m.start(), m.end()) for m in URL.finditer(text)])
+
+
+def bare_refs(text, path):
+    """The bare private references in `path`'s prose, as matches."""
+    spans = ref_spans(text, path)
+    found, at = [], 0
+    for m in REF.finditer(text):
+        while at < len(spans) and spans[at][1] <= m.start():
+            at += 1
+        if at == len(spans):
+            break
+        if spans[at][0] > m.start() or REF_KEPT.search(text[max(0, m.start() - 40) : m.start()]):
+            continue
+        if path in REF_PRESETS and int(m.group(1)) < 100:
+            continue
+        found.append(m)
+    return found
+
+
+# The word a reference follows takes the mark: "Private issue #16" reads
+# "Private issue #16", "PR #5" "private PR #5".
+REF_WORD = re.compile(r"(?i)\b(?:issues?|prs?|pull requests?|epics?) $")
+
+
+def _private_word(word):
+    if word[0].isupper() and not word.rstrip().rstrip("s").isupper():
+        return "Private " + word[0].lower() + word[1:]
+    return "private " + word
+
+
+def mark_refs(text, path):
+    """`path`'s bare private references as `private #nnn`, or `private
+    issue #nnn` after "issue" (PR, pull request, epic): (text, count)."""
+    found = bare_refs(text, path)
+    out, pos = [], 0
+    for m in found:
+        lo = max(0, m.start() - 20)
+        word = REF_WORD.search(text[lo : m.start()])
+        if word and lo + word.start() >= pos:
+            out += [text[pos : lo + word.start()], _private_word(word.group(0))]
+        else:
+            out += [text[pos : m.start()], "private "]
+        pos = m.start()
+    return "".join(out) + text[pos:], len(found)
+
+
+def rewrite(data, path="", marked=None):
     """`/home/<user>` becomes `~` in a text file, links into the tracker
-    plain text, a doc's private pages and paths go, and `path`'s EDITS
-    apply; binaries pass."""
-    if not is_text(data):
+    plain text, a doc's private pages and paths go, `path`'s EDITS apply,
+    and bare references read `private #nnn` (counted into `marked[0]`);
+    binaries and the mapping table pass."""
+    if not is_text(data) or path == MAPPING:
         return data
     text = HOME.sub("~", data.decode("utf-8"))
     text = untrack(text)
@@ -221,6 +413,9 @@ def rewrite(data, path=""):
         if old not in text and new not in text:
             sys.exit(f"{path}: the public edit no longer matches {old!r}")
         text = text.replace(old, new)
+    text, count = mark_refs(text, path)
+    if marked is not None:
+        marked[0] += count
     return text.encode("utf-8")
 
 
@@ -235,10 +430,11 @@ def dropped(path, drop):
     return any(path == d.strip("/") or path.startswith(d.strip("/") + "/") for d in drop)
 
 
-def export(repo, dest, rev="HEAD", drop=()):
+def export(repo, dest, rev="HEAD", drop=(), marked=None):
     """Write `rev`'s public files into `dest`, less any path under a `drop`
     prefix (a part that lives elsewhere in the public home, as `editor/`);
-    returns the paths written."""
+    returns the paths written, and counts the references marked private
+    into `marked[0]`."""
     dest = pathlib.Path(dest)
     if dest.exists() and any(dest.iterdir()):
         if not (dest / MARKER).is_file():
@@ -260,7 +456,7 @@ def export(repo, dest, rev="HEAD", drop=()):
                 sys.exit(f"{m.name} would overwrite {name}")
             out = dest / name
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_bytes(rewrite(t.extractfile(m).read(), name))
+            out.write_bytes(rewrite(t.extractfile(m).read(), name, marked))
             out.chmod(0o755 if m.mode & 0o111 else 0o644)
             written.append(name)
     (dest / MARKER).write_text(f"exported from {rev}\n")
@@ -397,20 +593,27 @@ REFS = {
     "private issue/PR URLs": re.compile(r"github\.com/joegiralt/chimera/(?:issues|pull)/\d+"),
     "claude.ai pages": re.compile(r"claude\.ai/artifact/"),
     "private-note paths": re.compile(r"~/dev/|\.superpowers/ledgers"),
-    "bare #nnn references": re.compile(r"(?<![\w/&])#\d{2,4}\b"),
+    "bare #nnn references (unmarked, any context)": re.compile(r"(?<![\w/&])(?<!private )(?<!private issue )(?<!private PR )#\d{2,4}\b"),
+    "private #nnn references": re.compile(r"\bprivate (?:issue |PR )?#\d+"),
     '"the owner"': re.compile(r"(?i)\bthe owner\b|\bthe owner's\b"),
     "ADR references": re.compile(r"\bADRs? \d{4}"),
 }
 
 
+# What the rewrite would still mark: 0 after an export.
+REF_LEFT = "bare #nnn references in prose, still to mark"
+
+
 def refs(root):
     counts = {k: [0, 0] for k in REFS}  # mentions, files
+    counts[REF_LEFT] = [0, 0]
     for path, data in walk(root):
         if not is_text(data):
             continue
         text = data.decode("utf-8")
-        for k, rx in REFS.items():
-            n = len(rx.findall(text))
+        found = {k: len(rx.findall(text)) for k, rx in REFS.items()}
+        found[REF_LEFT] = len(bare_refs(text, path))
+        for k, n in found.items():
             if n:
                 counts[k][0] += n
                 counts[k][1] += 1
@@ -425,9 +628,10 @@ def main(argv):
         rev = argv[argv.index("--rev") + 1] if "--rev" in argv else "HEAD"
         drop = [argv[i + 1] for i, a in enumerate(argv) if a == "--drop"]
         repo = pathlib.Path(__file__).resolve().parent.parent
-        files = export(repo, dest, rev, drop)
+        marked = [0]
+        files = export(repo, dest, rev, drop, marked)
         size = sum((pathlib.Path(dest) / f).stat().st_size for f in files)
-        print(f"exported {len(files)} files, {size} B, to {dest}")
+        print(f"exported {len(files)} files, {size} B, to {dest}; {marked[0]} references marked private")
     if cmd == "refs":
         for k, (n, f) in refs(dest).items():
             print(f"{k}: {n} in {f} files")

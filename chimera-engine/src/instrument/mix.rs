@@ -42,7 +42,7 @@ pub struct MixState {
 
 /// A Part's DAC pair. An OUT moved while the Part sounds crossfades from
 /// the pair it leaves over `GATE_BLOCKS` (20 ms), linearly, as the stage
-/// gates do, never a cut (#250). A move back mid-fade carries on from
+/// gates do, never a cut (private #250). A move back mid-fade carries on from
 /// where the fade is; a move to a third pair waits for the fade to land,
 /// then fades on, so the pair it leaves is never cut either. `None` in
 /// `MixState` is unprimed: the first block lands.
@@ -266,7 +266,7 @@ pub(super) fn mix_sided(
     let moving = &moving[..moving_n];
 
     let mut scope = [0.0f32; BLOCK_SIZE];
-    // No Part written: every sum is its +0 start, as the scope's is (#793).
+    // No Part written: every sum is its +0 start, as the scope's is (private #793).
     if n == 0 && crate::dsp::may_skip() {
         *sends = [[0.0; BLOCK_SIZE]; FX_SENDS];
     } else {
@@ -305,7 +305,7 @@ pub(super) fn mix_sided(
     for (k, pair) in out.iter_mut().enumerate() {
         let parts = &dry[k][..dry_n[k]];
         // Nothing routed (pair 1 takes the FX return): +0s, already there
-        // if this block's pair was +0 when it went out (#793).
+        // if this block's pair was +0 when it went out (private #793).
         if k != 0 && parts.is_empty() {
             if zero[k] && crate::dsp::may_skip() {
                 crate::dsp::skipped(crate::dsp::Skip::Pairs);

@@ -11,11 +11,11 @@
 # (ADR 0163, 0174) and the bench itself play from it, and Gate 3 found
 # bank 2 never slower (ADR 0142). A bench run needs its build's .bk2
 # installed. `bench-stress,orbit` is out: it fails the stack check
-# (#656).
+# (private #656).
 bench_sets := "fault-inject bench-algo bench-algo,master-tape bench-routing bench-memory bench-stress bench-orbit bench-tape filter-probes"
 bench_all := "bench-algo,bench-routing,bench-memory,bench-stress,bench-orbit"
 # Where cargo builds: the checks read the ELF from there, not a fixed
-# target/ (#379).
+# target/ (private #379).
 target_dir := env_var_or_default("CARGO_TARGET_DIR", "target")
 
 # Build desktop simulator
@@ -302,7 +302,7 @@ utils := "cargo run -q --profile utils -p chimera-utils --"
 smart-eq-ab:
     {{utils}} smart-eq-ab
 
-# The NRPN guide page (#926) and its JSON (#983), from the chart the firmware answers with.
+# The NRPN guide page (private #926) and its JSON (private #983), from the chart the firmware answers with.
 nrpn-guide:
     {{utils}} nrpn-guide > docs/guide/NRPN.md
     {{utils}} nrpn-json > docs/guide/NRPN.json
@@ -339,7 +339,7 @@ bank2-split elf out:
     fi
 
 # Release binaries: the shipping firmware and its ORBIT variant with every build
-# path remapped (#413), so no home directory, user name or registry path
+# path remapped (private #413), so no home directory, user name or registry path
 # survives in the .bin. `--config` arrays append to .cargo/config.toml's
 # target rustflags (RUSTFLAGS would replace them).
 # Panics carry no locations (.cargo/config.toml). Output: target/release-bin/chimera{,-orbit}.{bin,bk2}
@@ -514,14 +514,14 @@ check-slots elf bk2:
     echo "{{bk2}}: slots, fill and stubs ok"
 
 # Draft a release of the path-clean firmware on the PUBLIC chimera-releases
-# repo (#413): `just release 0.1.0 [--dry-run]`. Refuses a dirty tree or a
+# repo (private #413): `just release 0.1.0 [--dry-run]`. Refuses a dirty tree or a
 # version already tagged or released; builds `release-bin`; names the files
-# CHIMERA.BIN (8.3, so the stock bootloader lists it, #558; the ORBIT build,
+# CHIMERA.BIN (8.3, so the stock bootloader lists it, private #558; the ORBIT build,
 # the only firmware shipped), CHIMERA.BK2 (sealed for that .bin: dropped in
 # the card root, the next boot installs it) and factory-v1.zip (the
 # card's whole CHIMERA folder: every factory Sound, TAPE's sources, the
 # demo projects and the factory controller maps) and NRPN.json (the NRPN
-# chart for scripts, #983); writes
+# chart for scripts, private #983); writes
 # SHA256SUMS and the notes from docs/alpha/RELEASE-NOTES.md.tmpl; asserts
 # the assets are exactly those five and none is a private file's bytes. A
 # draft only: the maintainer publishes. --dry-run does everything but `gh release create`.
@@ -560,7 +560,7 @@ release version *flags:
     pub=${FACTORY_PUBLIC:-target/factory-sounds/public}; tapes=${FACTORY_TAPES:-target/tapes-v1}
     rm -rf target/factory-maps; just engine-maps target/factory-maps
     python3 -I tools/factory_zip.py "$pub" "$tapes" target/factory-maps "$out/factory-v1.zip"
-    # The NRPN chart for scripts (#983), fresh from the chart the firmware
+    # The NRPN chart for scripts (private #983), fresh from the chart the firmware
     # answers with; the guide's copy must be this one.
     {{utils}} nrpn-json > "$out/NRPN.json"
     cmp -s "$out/NRPN.json" docs/guide/NRPN.json || { echo "docs/guide/NRPN.json is stale: run just nrpn-guide" >&2; exit 1; }
@@ -610,7 +610,7 @@ release version *flags:
     echo "drafted v$V on $REPO: review and publish it there"
 
 # Fail if a binary carries a home directory, the cargo registry, the user name
-# (#413), a crate's source path or the remapped repo (`/build/chimera`).
+# (private #413), a crate's source path or the remapped repo (`/build/chimera`).
 check-bin-paths bin:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -633,7 +633,7 @@ build:
 # chimera-circuits runs its fast tests here; its slow and ngspice
 # references are #[ignore]d (chimera-circuits/README.md).
 # Its firmware is stamped clean (CHIMERA_STAMP_CLEAN): a dirty tree's flag
-# folds into code, and bank 1 is measured as the commit would build (#874).
+# folds into code, and bank 1 is measured as the commit would build (private #874).
 check $CHIMERA_STAMP_CLEAN="1":
     just check-tools
     just check-host
@@ -662,7 +662,7 @@ check-host $CHIMERA_STAMP_CLEAN="1":
     cargo test -p chimera-tape-wasm
     cargo test -p chimera-core -p chimera-engine --no-default-features
     cargo test -p chimera-core --features fault-inject --test console_fault_test --test console_answer_test
-    # The whole page walks, normal and LARGE (~15 s): ignored by `test` for their time (#637).
+    # The whole page walks, normal and LARGE (~15 s): ignored by `test` for their time (private #637).
     cargo test -p chimera-core --test all_pages_walk_test -- --ignored
     # WALK's kept glyph styles (ADR 0209): host only, never in firmware.
     cargo test -p chimera-core --features walk-styles --test tape_walk_glyph_test
@@ -671,14 +671,14 @@ check-host $CHIMERA_STAMP_CLEAN="1":
     cargo test -p chimera-core --features bank2-gate --test console_parse_test --test console_answer_test --test bank2_status_test --test bank2_close_test
     # TAPE's, the reverb's, VA FM's and solos' (and the solos fuzzed against their pairs), the LFO raster's, FUZZ's, FB's, SEM's, GRAIN's, the VCA gate's, ALGO's and the streamed loads' bank-1 sides through the host's own door.
     cargo test -p chimera-engine --features bank2,test-support --test tape_proxy_test --test reverb_proxy_test --test va_proxy_test --test va_solo_door_test --test va_solo_fuzz_test --test lfo_proxy_test --test fuzz_proxy_test --test fed_proxy_test --test sem_proxy_test --test stream_door_test --test glyph_door_test --test grain_proxy_test --test gate_proxy_test --test depth_proxy_test --test algo_door_test --test modal_door_test --test midi_door_test
-    # ORBIT's runner and pages through the host's own door: open it plays as before the move, closed nothing (ADR 0208); a closed door keeps each Part's map record for its saves (#815).
+    # ORBIT's runner and pages through the host's own door: open it plays as before the move, closed nothing (ADR 0208); a closed door keeps each Part's map record for its saves (private #815).
     cargo test -p chimera-core --features bank2 --test orbit_door_test --test part_eq_door_test --test part_peaks_door_test --test stereo_door_test --test comp_key_door_test --test randomize_door_test --test drum_groups_door_test --test part_voices_door_test --test feel_door_test --test algo_pages_door_test --test midi_ui_door_test --test midi_map_door_test --test midi_boot_door_test --test ed_door_test --test mpe_closed_door_test --test bindings_codec_test --test replace_guard_test --test controller_page_test --test library_ui_test --test exclusive_state_test
     # A DRUM Part's kit in the library and its status through the host's own door, open and closed (ADR 0305).
     cargo test -p chimera-core --features bank2 --test kit_library_test --test kit_library_closed_test
     just test-fat-tools
     cargo test -p chimera-desktop
     cargo build -p chimera-desktop --no-default-features
-    # The fuzz targets compile, so none rots unnoticed (#505).
+    # The fuzz targets compile, so none rots unnoticed (private #505).
     cargo check --manifest-path chimera-core/fuzz/Cargo.toml --bins
     cargo check --manifest-path chimera-desktop/fuzz/Cargo.toml --bins
     cargo check --manifest-path chimera-midi/fuzz/Cargo.toml --bins
@@ -689,10 +689,10 @@ check-host $CHIMERA_STAMP_CLEAN="1":
 # The shipping firmware sets in release, each held to its bank budgets,
 # ITCM and door placement; the jump stub and chimera-theory on the target.
 check-firmware $CHIMERA_STAMP_CLEAN="1":
-    # The default build in release too: with TAPE its dev build passes FLASH (#303).
+    # The default build in release too: with TAPE its dev build passes FLASH (private #303).
     cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release
     # Every other feature set in release: a build check, not a debug flash;
-    # their dev builds sit at or past FLASH (#303).
+    # their dev builds sit at or past FLASH (private #303).
     cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release
     just check-bank1 default
     just check-bank2 default
@@ -785,7 +785,7 @@ stack-check:
         if [[ "$features" != *sd-probe* ]]; then
             addr() { "$nm" "$elf" | awk -v s="$1" '$3 == s { print strtonum("0x" $1) }'; }
             echo "stack-depth (features: ${features:-default})"
-            # Three hash seeds, one answer (#582): the walk's order never moves it.
+            # Three hash seeds, one answer (private #582): the walk's order never moves it.
             stack=$(( $(addr _stack_start) - $(addr _stack_end) ))
             runs=()
             for seed in 0 1 2; do
@@ -831,7 +831,7 @@ test-firmware-features:
 
 # The FAT layer checked by dosfstools (ADR 0048): mkfs.fat images must read
 # back and fsck.fat -n must pass, after the suite and after console puts
-# that a device error stopped, and a stock PreenFM3 tree kept bit-identical (#405). The tests are #[ignore]d so a plain
+# that a device error stopped, and a stock PreenFM3 tree kept bit-identical (private #405). The tests are #[ignore]d so a plain
 # `cargo test` stays hermetic; without dosfstools this fails with an install
 # message, it never skips.
 test-fat-tools:
@@ -854,7 +854,7 @@ clippy-main:
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit -- -D warnings
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features bank2-gate -- -D warnings
     cargo clippy -p chimera-core --features bank2-gate --all-targets -- -D warnings
-    # bank2's tests, the door's proxies among them (#811, #1018).
+    # bank2's tests, the door's proxies among them (private #811, private #1018).
     cargo clippy -p chimera-core --features bank2,test-support --all-targets -- -D warnings
     cargo clippy -p chimera-engine --features bank2,test-support --all-targets -- -D warnings
     cargo clippy -p chimera-core --features walk-styles --test tape_walk_glyph_test -- -D warnings
@@ -1000,7 +1000,7 @@ flash-bench area extra="":
 accept-scene *args:
     python3 tools/accept_scene.py {{args}}
 
-# Flash the fault-injection build (console `fault dma <1|2>`, for #25;
+# Flash the fault-injection build (console `fault dma <1|2>`, for private #25;
 # `fault card`) with its bank 2, both halves as `flash` does: `fault-inject`
 # less `put`, so TAPE streams and `fault card` has reads to fail. A test
 # build only.
@@ -1098,11 +1098,11 @@ mv-ab type:
 mv-structure +progs:
     {{utils}} mv-structure {{progs}}
 
-# The chorus slot's TYPEs on a stab and a sine, stereo WAVs into dir, and each TYPE's host cost (#794)
+# The chorus slot's TYPEs on a stab and a sine, stereo WAVs into dir, and each TYPE's host cost (private #794)
 chorus-listen dir:
     {{utils}} chorus-listen {{dir}}
 
-# DRUM's host prototypes (0.4, #214): each machine's hits and pattern, a kit, COMBINE, low-bit clips
+# DRUM's host prototypes (0.4, private #214): each machine's hits and pattern, a kit, COMBINE, low-bit clips
 drum-render dir="../drum-renders":
     {{utils}} drum-render {{dir}}
 
@@ -1114,7 +1114,7 @@ harmonic-render dir="../harmonic-renders":
 macro-render dir="../macro-osc-renders":
     {{utils}} macro-render {{dir}}
 
-# TAPE's Hermite read against a polyphase sinc, 24 kHz source, -12..+24 st (#698)
+# TAPE's Hermite read against a polyphase sinc, 24 kHz source, -12..+24 st (private #698)
 tape-interp-ab dir:
     {{utils}} tape-interp-ab {{dir}}
 

@@ -40,7 +40,7 @@ const _: () = {
 /// Why a command is dimmed: the legend says it, as the column has no room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Note {
-    /// RENAME of a project not loaded (#273, Pre-flight 9).
+    /// RENAME of a project not loaded (private #273, Pre-flight 9).
     LoadToRename,
 }
 

@@ -8,7 +8,7 @@
 //! room, and each copied to USB's. The identity reply goes first, out of
 //! the port that asked, then the active Part, the other Parts, and last
 //! the bursts (a load, a Part change, a map change). A copy USB lost goes
-//! again, to USB alone (#842). Bank 2's, as `ui::midi` is; the state is
+//! again, to USB alone (private #842). Bank 2's, as `ui::midi` is; the state is
 //! `MidiSlot`'s, in AXI.
 
 use chimera_hal::Ms;
@@ -44,14 +44,14 @@ pub struct EchoPlan {
     last: [[Option<u16>; BINDS]; MAX_PARTS],
     heard_at: [[Option<Ms>; BINDS]; MAX_PARTS],
     /// Each binding's last echo, out of either port: heard back as turns
-    /// within `QUIET_MS`, through a thru loop, it is not a turn (#817).
+    /// within `QUIET_MS`, through a thru loop, it is not a turn (private #817).
     echoed: [[Echoed; BINDS]; MAX_PARTS],
     loads: [Loads; MAX_PARTS],
     active: Option<PartId>,
     identity: [bool; Port::COUNT],
     /// Entries (a bit each) whose values USB is owed: a copy was lost,
     /// and USB's poll drops all it holds, ring and packets alike, so
-    /// every Part's (#842). Sent USB's alone once the ring is empty and
+    /// every Part's (private #842). Sent USB's alone once the ring is empty and
     /// the loss taken.
     owed: [u32; MAX_PARTS],
 }
@@ -154,7 +154,7 @@ impl EchoPlan {
 
     /// Entry `j` of Part `p` hears `v` at `now`: its last echo's value,
     /// sent within `QUIET_MS`, so its own echo come back through a thru
-    /// loop (#817), whatever moved the param since; a relative binding
+    /// loop (private #817), whatever moved the param since; a relative binding
     /// takes it for no turn. A real turn of that same byte in that window
     /// is lost with it.
     pub fn looped(&self, p: PartId, j: usize, v: u16, now: Ms) -> bool {

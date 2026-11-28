@@ -204,7 +204,7 @@ pub static SYS_SYNC: BlockDef = BlockDef {
     // Held by `UiState` and stored in SYSTEM (`ui::midi_settings`).
     params: [
         ParamSlot::param(BlockRef::Midi, MidiSettings::SYNC),
-        // #515: whether a program change loads a Sound (ADR 0224).
+        // private #515: whether a program change loads a Sound (ADR 0224).
         ParamSlot::param(BlockRef::Midi, MidiSettings::PROGRAM_IN),
         EMPTY,
         EMPTY,

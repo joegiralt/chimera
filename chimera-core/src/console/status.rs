@@ -35,7 +35,7 @@ pub enum Sram4 {
 
 impl Sram4 {
     /// The stream rings live in SRAM4: the registry lends rows only on
-    /// RAM that passed (#768); else nothing streams, and a source too big
+    /// RAM that passed (private #768); else nothing streams, and a source too big
     /// for the arena reads STREAMS FULL. Whole sources play either way.
     pub fn lends_streams(self) -> bool {
         match self {

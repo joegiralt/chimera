@@ -1,7 +1,7 @@
 # 0188. Keep TAPE's streaming in every build, gated at run time
 
 - **Status:** Proposed
-- **Deciders:** firmware (#697, review finding M7)
+- **Deciders:** firmware (private #697, review finding M7)
 
 ## Context
 The type-driven review (`tape-adversarial/types.md` M7) found the stream machinery in builds without `tape`: `pub mod stream` and `tape_engine` are unconditional, `card_dma` is built and `init`'d whenever `sd-probe` is off, and three cuts are runtime ones: the audio shell picks `NoPorts` on `!stream::STREAMS`, `serve::Rot` tests `STREAMS`, the codec's streamed-load arm has `cfg!(feature = "tape")` in a guard. It asked for `#[cfg(feature = "tape")]` on `stream::{cursor, ring, serve, slot, registry, stage, layout}`, an always-on `stream::off`, and `card_dma` behind `any(tape, bench)`.
@@ -31,5 +31,5 @@ A trial gate on the seven modules alone broke `chimera-engine --no-default-featu
 - They carry about 10 KB of flash and 104 KB of RAM they never use. If a `tape`-less build ever ships, or bank 1 or SRAM4 runs short in one, supersede this ADR with the gate.
 
 ## Sources
-- (private notes) M7; #697.
+- (private notes) M7; private #697.
 - `chimera-engine/src/stream/mod.rs`, `chimera-engine/src/stream/serve.rs` (`Rot`), `chimera-engine/src/project/codec.rs`, `chimera-board/src/{lib,shared,card_dma}.rs`, `chimera-stm32/src/audio/engine.rs`.

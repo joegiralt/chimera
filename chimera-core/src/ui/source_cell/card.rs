@@ -29,7 +29,7 @@ fn heads_key(heads: &Heads) -> HeadsKey {
 
 /// The first streamed source a Part's START, loop or XFADE moved off its
 /// heads that `ready` lets re-stage, and the heads it wants. A source two
-/// Parts play takes its first Part's heads (#599); SOURCE names that Part
+/// Parts play takes its first Part's heads (private #599); SOURCE names that Part
 /// on the other's band (`view::heads_of`).
 #[cfg(feature = "tape")]
 fn moved_heads(p: &Project, ready: impl Fn(SourceId, &Heads) -> bool) -> Option<(SourceId, Heads)> {
@@ -174,7 +174,7 @@ impl SourceCell {
             return;
         }
         // Neither a source that can't re-stage yet (a note holds it, and
-        // nothing is free beside it: #598) nor one stuck on these heads
+        // nothing is free beside it: private #598) nor one stuck on these heads
         // keeps the others waiting.
         let pool = p.pool();
         let ready = |id: SourceId, h: &Heads| {
@@ -221,7 +221,7 @@ impl SourceCell {
                             p.edit_part(part).sound.pick_source(&h, None);
                         }
                         // The library's Sound still on it: loaded as on
-                        // its card row (#600).
+                        // its card row (private #600).
                         // The cell's own row on another Part is kept.
                         HeadFor::Load
                             if sound.source_ref() == Some(h.sref)
@@ -258,7 +258,7 @@ impl SourceCell {
                 StreamStep::More => self.job = Some(SourceJob::Rehead(l)),
                 StreamStep::Done(_) => {}
                 // A card fault, or a note that started during the head
-                // read with nothing free beside it (#761 m8): passing, so
+                // read with nothing free beside it (private #761 m8): passing, so
                 // tried again after another `REHEAD` once `can_rehead`
                 // lets it.
                 StreamStep::Failed(StreamFail::Sounding) => self.wait = None,

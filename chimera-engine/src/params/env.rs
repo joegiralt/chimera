@@ -18,7 +18,7 @@ pub struct EnvParams {
     pub sustain: f32,
     /// LEVEL destination's stored value; the peak comes from its routes.
     pub level: f32,
-    /// Unread and off the pages (#112).
+    /// Unread and off the pages (private #112).
     pub vel_sens: f32,
     pub env_type: EnvType,
     pub speed: EnvSpeed,

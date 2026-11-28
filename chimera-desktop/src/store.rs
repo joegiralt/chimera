@@ -21,7 +21,7 @@ pub struct DirStore {
     /// `recover`.
     bus: Option<&'static CardBus>,
     /// The volume the last mount found: another one stops the streams, as
-    /// `FatStore` does (#1083).
+    /// `FatStore` does (private #1083).
     last: Option<VolumeId>,
 }
 

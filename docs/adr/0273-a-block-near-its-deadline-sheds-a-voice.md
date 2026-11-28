@@ -4,7 +4,7 @@
 - **Deciders:** owner, firmware
 
 ## Context
-Voices are admitted by bill (ADR 0026, 0262). When a bill is under a voice's real cost nothing stops the audio. On the unit (2026-11-14, ce1f5243, INIT DRUM) DRUM was billed as ALGO (#951) while the open METAL HAT and TONE CYMBAL cost about 53 % of a block each. Eight overlapping hits overran the audio. Twelve kept the audio interrupt re-entering back to back, so the controls tick never kicked the IWDG and the unit reset (ADR 0034). Tasks 1 and 2 of the drum-perf plan make the kernels cheaper and the bill right. But the next under-bill, in any engine, would reset the unit the same way.
+Voices are admitted by bill (ADR 0026, 0262). When a bill is under a voice's real cost nothing stops the audio. On the unit (2026-11-14, ce1f5243, INIT DRUM) DRUM was billed as ALGO (private #951) while the open METAL HAT and TONE CYMBAL cost about 53 % of a block each. Eight overlapping hits overran the audio. Twelve kept the audio interrupt re-entering back to back, so the controls tick never kicked the IWDG and the unit reset (ADR 0034). Tasks 1 and 2 of the drum-perf plan make the kernels cheaper and the bill right. But the next under-bill, in any engine, would reset the unit the same way.
 
 ## Decision
 - **Admission is unchanged.** Voices are still admitted, stolen and shed by bill. The net is only a backstop for a bill that is wrong.
@@ -35,6 +35,6 @@ A shed voice keeps rendering at its old cost through its two-block fade. Its res
 - Bank 1 (ORBIT): +496 B (ADR 0251); the review fixes (typed net, `load_net` status, `PartBill`) +824 B more.
 
 ## Sources
-- `docs/superpowers/plans/2026-11-14-drum-perf.md` (Task 3); #951.
+- `docs/superpowers/plans/2026-11-14-drum-perf.md` (Task 3); private #951.
 - ADR 0027 (shed order and fade), 0034 (IWDG), 0124 (75 % share), 0262 (worst billed block 81–89 % of the deadline).
 - `chimera-engine/src/hw.rs` (`BlockBudget::shed_at`), `chimera-engine/src/perf/load.rs` (`LoadNet`), `chimera-engine/src/voice_alloc.rs` (`shed_one`), `chimera-engine/src/instrument.rs` (`shed_for_load`), `chimera-board/src/clocks.rs` (`CycleCounter`), `chimera-stm32/src/audio/dma.rs` and `audio/engine.rs`.

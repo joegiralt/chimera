@@ -1,7 +1,7 @@
 # 0241. SysEx controllers bind by a learned shape and key
 
 - **Status:** Proposed (amends 0198: bank 1 grows by the binding type and stubs, measured below)
-- **Deciders:** owner (0.3 scope, #846: controllers that edit synths by SysEx drive Chimera's params, learnable like CCs), firmware
+- **Deciders:** owner (0.3 scope, private #846: controllers that edit synths by SysEx drive Chimera's params, learnable like CCs), firmware
 
 ## Context
 Hardware editors and programmers for other synths (Roland PG and Juno programmers, DX7 and Korg editors, generic boxes) send one SysEx message a parameter: fixed header and address bytes, the value in one byte (or an MSB/LSB pair), often a Roland-style checksum. ADR 0217's bindings hear CC, 14-bit CC, NRPN and pressure only, and the pipe dropped every SysEx but the identity request. `Binding` is a bank-1 type, at most 12 B (its assert), 16 a Sound.
@@ -29,4 +29,4 @@ Hardware editors and programmers for other synths (Roland PG and Juno programmer
 
 ## Sources
 - Roland DT1 / checksum (Roland MIDI implementation charts); Yamaha DX7 parameter change format; FNV-1a (Fowler, Noll, Vo).
-- ADR 0139, 0198, 0217. Issue #846.
+- ADR 0139, 0198, 0217. Private issue #846.

@@ -117,7 +117,7 @@ impl Renderer {
                 .or_else(|| view::kit_or_voices_note(a, f.pads.kit, f.parts, f.active_part))
                 .or_else(|| view::ratio_note(a, sound))
         });
-        // SOURCE has no address: its own state says what to do (#709).
+        // SOURCE has no address: its own state says what to do (private #709).
         let (at, src) = match view {
             View::Source(s) => (None, Some(s)),
             v => (v.addr(), v.addr().map(|_| f.ctx.src)),

@@ -16,7 +16,7 @@ const P11: f64 = P9 * PI * PI;
 /// Copyright 2014 Emilie Gillet, MIT): its coefficients, each × π^n in
 /// double and rounded to f32 as the C++ does. At 48 kHz it reads low by
 /// 3e-6 at 5 kHz, 6e-4 at 10 kHz and 1.4 % at 15 kHz: a 20 kHz cutoff
-/// lands at 19.3 kHz (`fast_tan`: 18.3, #57). It has no clamp; `g_of`
+/// lands at 19.3 kHz (`fast_tan`: 18.3, private #57). It has no clamp; `g_of`
 /// adds one at 0.497, where it reads 6.7 (21.7 kHz).
 #[inline(always)]
 #[allow(clippy::excessive_precision)] // stmlib's digits, as written

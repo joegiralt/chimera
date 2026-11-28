@@ -6,11 +6,11 @@ Status: draft for owner review (2026-10-04), revised after an adversarial review
 
 The owner, 2026-10-03: the project's sound pool is budgeted by **memory**, not by 32 slots, as on the Polyend Play. The rulings this spec builds on:
 
-- **One byte budget** covers the project's Sounds and the TAPE sample data held in RAM. TAPE's separate sample pool from #279 merges into it.
+- **One byte budget** covers the project's Sounds and the TAPE sample data held in RAM. TAPE's separate sample pool from private #279 merges into it.
 - **One meter**, a single bar like the Play's.
 - **Sounds are stored encoded and variable-size.** A Sound is decoded only when a Part loads it. Library → pool → Part stays a copy at each step (ADR 0043).
 - **TAPE sources are stored S950-style:** 12-bit, with a rate per source.
-- **NEW fills its pool with 32 curated built-in factory Sounds.** About 250 more live in the card library (#317).
+- **NEW fills its pool with 32 curated built-in factory Sounds.** About 250 more live in the card library (private #317).
 - **No users yet.** Old projects must load safely; they need not sound identical.
 - **Few controls.** Every MIX or hold gesture gets a contextual focus-band hint (ADR 0086).
 - **Never snap parameters, and never allocate in the audio thread.**
@@ -18,7 +18,7 @@ The owner, 2026-10-03: the project's sound pool is budgeted by **memory**, not b
 **The frame this revision adds.** RAM can't hold TAPE's sources; the card can. Even with the master delay line moved to `i16` (owner ruling 2026-10-04, ADR 0090), the honest ceiling for the arena is about 214 KB (209 KiB) on the shipping build. That is 5.9 s of 24 kHz 12-bit audio for the whole project, which would make a RAM-only TAPE a one-source engine. So:
 
 - **Every source lives on the card**, written once, under `/CHIMERA/TAPES`.
-- **The arena holds, per source, either the whole of a short source** (a microsample, for the random-access models: TRANSWAVE, LOOP, GRAIN, SCRUB and the rest) **or the first slice of a streamed one** (TRON, #279). Both count on the one meter.
+- **The arena holds, per source, either the whole of a short source** (a microsample, for the random-access models: TRANSWAVE, LOOP, GRAIN, SCRUB and the rest) **or the first slice of a streamed one** (TRON, private #279). Both count on the one meter.
 - **Projects carry only a `SourceRef` to each source, never audio.** That is the Octatrack's and the Digitakt's model: a project's sample list points into the card's audio pool. Quick-save never rewrites sample data.
 
 ## What exists (measured 2026-10-04 on `main` at cf50ee74)
@@ -48,7 +48,7 @@ Three findings shape the design:
 
 1. **Today's encoding is bigger than the RAM struct.** `encode_sound` writes all 19 voice blocks, MODAL's on an ALGO Sound and ALGO's on a MODAL Sound, at 5 B a param. "Store Sounds encoded" saves nothing until the encoding is sparse, which is step 1 of the build.
 2. **The paper AXI rule binds before the chip does.** `AXI_RESIDENT` counts `UI_RESERVE` at 64 KiB. ADR 0014 sized that reserve from `main`'s measured stack, and ADR 0025 has since moved the stack to DTCM. The reserve now quietly covers statics no one budgeted (the row above). On the paper model, a 96 KiB arena would fail the `≥ 64 KiB` const assert (about 59 KB spare), even with the chip holding 140 KB free. The rule is replaced (§ The budget).
-3. **D2 is TAPE's streaming memory.** Its 121.5 KB free is the TRON ring buffers (#279: about 10 KB a note, about 60 KB for six) and VA's state. The arena does not go there.
+3. **D2 is TAPE's streaming memory.** Its 121.5 KB free is the TRON ring buffers (private #279: about 10 KB a note, about 60 KB for six) and VA's state. The arena does not go there.
 
 ## Prior art, and what we take
 
@@ -217,10 +217,10 @@ A source delete leaves a hole below the sources above it. Compaction slides them
   - Parts reach the audio through `AudioShared`, as now. The audio thread never decodes a Sound.
 - **Edits touch only the Part**, so editing can never fail on the budget.
 - **Marks compare encodings.** `part_status` encodes the Part's Sound through a comparing sink against the slot's bytes, and reads `Clean` when they are equal. It needs no buffer. `project_crc` hashes the slot bytes directly.
-- **A TAPE Sound carries a `SourceRef`, never audio.** When a Part loads it, the ref resolves to the pool `SourceId` whose entry has the same `crc`, `frames` and `rate`. The Part keeps that id and its generation, and `AudioShared` carries the id. Sharing an immutable source can't be told apart from copying it, so ADR 0043's copy rule holds for what a user can observe. Deletion, the one observable difference, is guarded by `InUse` and retirement. A source is never edited in place: #279's PROCESS writes a new card file.
+- **A TAPE Sound carries a `SourceRef`, never audio.** When a Part loads it, the ref resolves to the pool `SourceId` whose entry has the same `crc`, `frames` and `rate`. The Part keeps that id and its generation, and `AudioShared` carries the id. Sharing an immutable source can't be told apart from copying it, so ADR 0043's copy rule holds for what a user can observe. Deletion, the one observable difference, is guarded by `InUse` and retirement. A source is never edited in place: private #279's PROCESS writes a new card file.
 - **Whole or head.** The TAPE model decides how much of a source the arena holds:
   - random-access models (TRANSWAVE, LOOP, GRAIN, SCRUB, PING-PONG, REVERSE, SPECTRAL, FORMANT) hold the whole source;
-  - TRON holds a 100 ms head per zone and streams the rest from the card into D2 rings (#279).
+  - TRON holds a 100 ms head per zone and streams the rest from the card into D2 rings (private #279).
 
   Both are the same pool entry with a different `held`.
 - **An unresolved ref is not an error.** The Part loads, its TAPE voice is silent, and its page reads `SOURCE MISSING`.
@@ -230,7 +230,7 @@ A source delete leaves a hole below the sources above it. Compaction slides them
 - **Two samples in three bytes**, little-endian: `b0 = s0[7:0]`, `b1 = s0[11:8] | s1[3:0] << 4`, `b2 = s1[11:4]`. Samples are 12-bit two's complement. An odd frame count pads the last pair with 0. A card source file and the arena hold the same bytes, so a load is a copy.
 - **The audio reads** by sign-extending `(x << 20) >> 20` on an `i32` and scaling by `1/2048`. Unaligned byte loads are free on the Cortex-M7.
 - **Conversion is host-only** (ADR 0093, the TAPE spec). The host tool resamples a WAV, band-limits it, dithers it to 12 bits and writes the `.SRC` file. The unit only stores and plays verified `.SRC` files. `chimera-core` carries no importer, decimator or dither.
-- **The rate is per source,** `rate` in Hz, 4 000–48 000. The UI offers 48, 32, 24, 16, 12 and 8 kHz, and **24 kHz is the default, per #279** (honest to tape's ~10 kHz top). The host tool band-limits to 0.45 × rate before decimating. The voice steps through the source at `rate / 48 000 × pitch ratio`.
+- **The rate is per source,** `rate` in Hz, 4 000–48 000. The UI offers 48, 32, 24, 16, 12 and 8 kHz, and **24 kHz is the default, per private #279** (honest to tape's ~10 kHz top). The host tool band-limits to 0.45 × rate before decimating. The voice steps through the source at `rate / 48 000 × pitch ratio`.
 
 ## The meter, and the UI
 
@@ -309,22 +309,22 @@ A source delete leaves a hole below the sources above it. Compaction slides them
 
 ### The card library
 
-- **Library Sounds** (`/CHIMERA/SOUNDS`, #317) are written sparse. A row's cost is the file size − 28 (header) − 4 (CRC) + 16 (name), rounded up to 16, read from the listing with no extra card I/O.
+- **Library Sounds** (`/CHIMERA/SOUNDS`, private #317) are written sparse. A row's cost is the file size − 28 (header) − 4 (CRC) + 16 (name), rounded up to 16, read from the listing with no extra card I/O.
 - **Sources live only on the card,** in a new `Dir::Tapes` (`/CHIMERA/TAPES`), as `FileKind` 6 `Source` files: a header, a `SourceHead` record (`0x8017`: the `SourceRef` and a 16 B name), then `SourceData` records (`0x0018`) of up to 504 B of packed pairs (168 pairs). Both are refused (`Corrupt`) outside a `Source` file.
   - **The 8.3 name is the CRC in hex, with `.SRC`** (`1A2B3C4D.SRC`), so a `SourceRef` finds its file by name, with no index. Identical sources share one file. It is a single file, not an A/B pair: it never changes once written.
-  - **Write-once, by sealing.** A file arriving from the host tool (ADR 0093) is written once. The writer reads it back, checks the header and CRC, and only then sets the FAT read-only attribute. From then on, the FAT layer's `writable()` check (console-put, #359) refuses any rewrite or delete.
-  - **A torn file is replaced.** An unsealed `<CRC>.SRC` is a write a power cut interrupted. The next write of the same source deletes it and writes it again. A sealed file whose check fails reads as missing, and is never rewritten in place; card cleanup is #267.
+  - **Write-once, by sealing.** A file arriving from the host tool (ADR 0093) is written once. The writer reads it back, checks the header and CRC, and only then sets the FAT read-only attribute. From then on, the FAT layer's `writable()` check (console-put, private #359) refuses any rewrite or delete.
+  - **A torn file is replaced.** An unsealed `<CRC>.SRC` is a write a power cut interrupted. The next write of the same source deletes it and writes it again. A sealed file whose check fails reads as missing, and is never rewritten in place; card cleanup is private #267.
   - The `SourceRef`'s `frames` and `rate` are checked against the header, and a mismatch reads as missing.
 - **Adding a library TAPE Sound** brings its source's `held` bytes into the pool too, unless the pool already holds that source. The preview and the refusal count both. A source not on the card refuses the add: `SOURCE NOT ON CARD`.
-- **Purge never touches the card.** Orphaned `/CHIMERA/TAPES` files are a card-cleanup job for SETTINGS › SYSTEM › STORAGE (#267), outside this spec.
+- **Purge never touches the card.** Orphaned `/CHIMERA/TAPES` files are a card-cleanup job for SETTINGS › SYSTEM › STORAGE (private #267), outside this spec.
 
 ### The factory set
 
-- **NEW's 32 curated Sounds are one sparse blob in flash** (`factory.bin`, about 10 KB). A desktop tool generates it from the authored Sounds (#317), and a test decodes every entry against its authored form. NEW copies the entries into the arena without decoding, since they are already canonical.
+- **NEW's 32 curated Sounds are one sparse blob in flash** (`factory.bin`, about 10 KB). A desktop tool generates it from the authored Sounds (private #317), and a test decodes every entry against its authored form. NEW copies the entries into the arena without decoding, since they are already canonical.
 - **Factory sources are card-only.** Flash has 120 KB free on the largest build, and one second of 16 kHz 12-bit audio is 24 KB. Until a card is present, the 32 are ALGO and MODAL Sounds. A factory TAPE Sound on the card library brings its source from `/CHIMERA/TAPES` like any other.
 - **NEW reads 7 %.**
 - **`TemplateCrc`** is computed at run time from the arena as filled.
-- **ADR 0073's `NEW_PARTS`** carries over, with slot numbers from #317's curated list.
+- **ADR 0073's `NEW_PARTS`** carries over, with slot numbers from private #317's curated list.
 
 ### Flash cost
 
@@ -344,10 +344,10 @@ These are estimates, to be measured with `rust-size` on `bench,orbit` (the large
 | Case | What happens |
 |---|---|
 | **No card at boot** | NEW from flash: 32 Sounds, 7 %. Library rows read `NO CARD`. Sound-only pool work goes on. |
-| **No card, project with TAPE Parts** | It can't be loaded without a card, since projects live on the card. A card pulled after load leaves whole sources playing. Streamed (TRON) notes play their heads, then fall silent per note, which is #279's rule. |
+| **No card, project with TAPE Parts** | It can't be loaded without a card, since projects live on the card. A card pulled after load leaves whole sources playing. Streamed (TRON) notes play their heads, then fall silent per note, which is private #279's rule. |
 | **Card pulled during an add or a project load's pass 2** | The add abandons its staged bytes, with no index entry and the meter unchanged: `CARD READ FAILED`. A load fails and falls back to NEW, as today. |
 | **Card swapped** | `Card::run`'s volume check refuses it (ADR 0043/0046), with the same outcome. |
-| **Slow card** | A source read is 4 KiB a UI pass, behind `ui::busy`. 154 KB at 1.3 MB/s (#279's measurement) is 120 ms of card time. At full audio load, with UI passes of 22–26 ms (stress test 2026-10-02), it takes about 1 s on screen. MENU cancels an add. A project load's sources read inside its existing fade. |
+| **Slow card** | A source read is 4 KiB a UI pass, behind `ui::busy`. 154 KB at 1.3 MB/s (private #279's measurement) is 120 ms of card time. At full audio load, with UI passes of 22–26 ms (stress test 2026-10-02), it takes about 1 s on screen. MENU cancels an add. A project load's sources read inside its existing fade. |
 | **A source missing from the card at load** | Its `PoolSource` loads as an **absent** entry: it keeps its `SourceRef`, costs 0 B, and its row reads `MISSING`. A Part that resolves to it loads silent, with `SOURCE MISSING`, and the note names the count. A save writes the ref back unchanged, so a card missing a file for a while never loses the project's reference to it. PURGE removes an absent entry only when nothing uses it. |
 | **Project over the budget** | It loads in priority order, with a note. |
 | **A purged or cleared source still sounding** | It is retired, its bytes stay pending until the note ends, and the meter shows them in `FAINT`. |
@@ -419,8 +419,8 @@ Each step ships on its own, and the meter is right at each.
 3. **The linker assert in place of the paper rule.** `UI_RESERVE` and the 64 KiB const go, and `axi_residents_fit` becomes a report. It lands before step 4, on its own, because step 4 can't link under the paper rule.
 4. **The arena and the index, Sounds only.** `Pool` changes over to 128 `SlotId`s, `EncodedSound`, encoded marks and Sound compaction. The `Slot` range grows, and the 28 KB of fixed slots go.
 5. **The meter and the refusals:** the bar, row costs, the preview, `POOL FULL`, the amended hints, and SETTINGS › PROJECT › POOL. PURGE waits for sources.
-6. **NEW from the factory blob,** once #317's 32 are curated. Until then, the blob holds today's 8 and the two INITs: about 2 %.
-7. **Sources,** with the TAPE core (#279):
+6. **NEW from the factory blob,** once private #317's 32 are curated. Until then, the blob holds today's 8 and the two INITs: about 2 %.
+7. **Sources,** with the TAPE core (private #279):
    - `SourceId`, the source end, the table, the gate, retirement, `source_users`;
    - PURGE UNUSED SOURCES;
    - 12-bit packing and `Dir::Tapes` (the importer is host-only, ADR 0093);
@@ -436,6 +436,6 @@ None open. Settled by the owner, by precedent or by the code:
 - **The budget size** comes from the arithmetic (§ The budget).
 - **PURGE takes samples only,** as on the Play, the Digitakt and the Octatrack.
 - **Factory sources are card-only,** because of flash.
-- **24 kHz is the default import rate,** per #279.
+- **24 kHz is the default import rate,** per private #279.
 - **The meter shows a percentage only,** as on the Play.
 - **The compaction gate's 2.7 ms worst-case note-on delay is accepted.** It is far below the 10–20 ms flam threshold, and notes already land on 1.33 ms block edges.

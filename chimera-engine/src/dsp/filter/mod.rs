@@ -66,7 +66,7 @@ pub(crate) fn step_to(r: (f32, f32), j: usize) -> f32 {
 }
 
 /// Sample `i`'s coefficient on a ramp from `from` by `step` a sample: the
-/// block's last sample lands on the new `g` (#53).
+/// block's last sample lands on the new `g` (private #53).
 #[inline(always)]
 pub fn g_at(from: f32, step: f32, i: usize) -> f32 {
     from + step * (i + 1) as f32
@@ -172,7 +172,7 @@ impl<'a> TapShape<'a> {
 /// 2040's: 874 − 682 − 65 = 127: 130.
 pub const FB_COST: Cost = Cost(130);
 
-/// FB's octaves at ±1 for a unit of the filter's own output (#393): the
+/// FB's octaves at ±1 for a unit of the filter's own output (private #393): the
 /// voice's filtered saw runs at about ±0.3, so about ±2.5 octaves play at
 /// full FB (the demo's; ±4 barely moved the pluck).
 pub const FB_OCTAVES: f32 = 8.0;
@@ -181,7 +181,7 @@ pub const FB_OCTAVES: f32 = 8.0;
 /// closes as FB rises, where its fizz is.
 pub const FB_LP_A: f32 = 0.279_397;
 
-/// FB (#393, ADR 0190): the filter's own output, a sample late, through a
+/// FB (private #393, ADR 0190): the filter's own output, a sample late, through a
 /// one-pole into its `g`: `g·2^(FB_OCTAVES·amt·clamp(y, ±1))`, held to the
 /// type's FREQ-tap range. `amt` ramps across the block, `(from, step)`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -691,7 +691,7 @@ impl Filter {
         (self.last, self.fade) = (None, None);
     }
 
-    /// The running type still rings (the voice-end fade, #374).
+    /// The running type still rings (the voice-end fade, private #374).
     pub fn rings(&self) -> bool {
         match self.last {
             Some(s) => match s.kind {

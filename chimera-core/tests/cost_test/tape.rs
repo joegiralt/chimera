@@ -30,7 +30,7 @@ fn tape_bills_each_model() {
     let on = |q| ParamAddr::new(BlockRef::TapeEngine, q);
     // Model, bill, voices with TAPE and AGE off, with both.
     for (w, bill, off, both) in [
-        // The unit's TAPE COLD rows, 2026-10-22 (#771); LOOP, TRON and
+        // The unit's TAPE COLD rows, 2026-10-22 (private #771); LOOP, TRON and
         // PING-PONG at their floor, a pass every 256 samples or more:
         // shorter passes bill over it at note-on (ADR 0211,
         // tape_loop_bill_test).
@@ -97,7 +97,7 @@ const PING_OFF: [u32; 4] = [9, 7, 9, 9];
 const PING_BOTH: [u32; 4] = [9, 6, 8, 8];
 
 /// STRETCH bills by TYPE (ADR 0204): CLASSIC 540, GRAIN 945 (the unit's
-/// TAPE COLD rows, 2026-10-22, #771), and the
+/// TAPE COLD rows, 2026-10-22, private #771), and the
 /// voices GRAIN is admitted beside the reserve on rev V, rev Y, rev V with
 /// ORBIT and with the master tape, TAPE and AGE off and both at 0.5.
 #[test]

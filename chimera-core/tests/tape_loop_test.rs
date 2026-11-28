@@ -7,7 +7,7 @@
 //! Digitakt II manual § Playback modes; Morphagene manual (Organize).
 
 // TAPE's DSP as bank 1 builds it: under `bank2` the engine is the door's
-// proxy (tape_proxy_test), and none of this links (#811).
+// proxy (tape_proxy_test), and none of this links (private #811).
 #![cfg(not(feature = "bank2"))]
 
 mod common;
@@ -216,7 +216,7 @@ fn lone_bend(x: &[f32], floor: f32) -> f32 {
 
 /// Tiny loops (SIZE sweeping 0.1–0.4, XFADE 0.1: fades of 10–60 samples)
 /// on a sine at C4's period: each wrap's fade lands without a corner
-/// (#385). A linear fade bends at its ends by the heads' difference over
+/// (private #385). A linear fade bends at its ends by the heads' difference over
 /// its length, in one sample (the QA's EPIANO at 8.58 s: 0.005 → −0.010).
 #[test]
 fn tiny_loop_fades_have_no_corner() {
@@ -328,7 +328,7 @@ fn note_on_ramps_from_zero() {
 }
 
 /// The note-on ramp lands without a corner on every machine that loops
-/// (#385): a smoothstep, as ONESHOT's. A fast attack (a slow sine at its
+/// (private #385): a smoothstep, as ONESHOT's. A fast attack (a slow sine at its
 /// peak, START a quarter period in) is near full scale when the ramp ends; a linear ramp
 /// bends there by `1/NOTE_ON_RAMP` of it (0.02), a smoothstep by at most
 /// `6/NOTE_ON_RAMP²` (0.003).

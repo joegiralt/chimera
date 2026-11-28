@@ -307,7 +307,7 @@ fn usb_in(
 
 /// `pair`'s words of the block out into its DMA `half`: none to write
 /// where the pair is +0 and the half already holds its 0 words (`held`,
-/// #793). One copy of the conversion's loop for the three pairs.
+/// private #793). One copy of the conversion's loop for the three pairs.
 #[inline(never)]
 fn put(dac: &DacBlocks, pair: DacPair, half: Half, held: &mut bool) {
     let zero = dac.is_zero(pair);

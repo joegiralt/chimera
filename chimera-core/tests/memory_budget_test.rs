@@ -175,7 +175,7 @@ fn instrument_fits_d2() {
 }
 
 /// The Project is the Performance, ORBIT's song, each Part's kept map
-/// record (#815) and controller map's name (ADR 0226), plus no more than
+/// record (private #815) and controller map's name (ADR 0226), plus no more than
 /// its meta and the pool's index: the Sounds live in the arena (ADR 0087).
 #[test]
 fn axi_counts_the_project() {
@@ -201,7 +201,7 @@ fn axi_counts_the_project() {
     );
     // The index (128 Sound entries, 32 source entries, their
     // generations), the arena's writer and a load's scratch Sound with
-    // its kept map record (#862).
+    // its kept map record (private #862).
     let scratch = size_of::<chimera_core::preset::Sound>() + size_of::<KeptMap>();
     assert!(pool - scratch <= 3072, "the pool's index is {pool} B");
     let parts = perf + pool + orbit + kept + ctl;
@@ -243,7 +243,7 @@ fn ui_state_rest_under_4k() {
     // 0177). 152 B PIT's tuner: each Part's last note and the corner's two
     // lines (ADR 0201). 8 B more on the tree that merges them all
     // (integration-1021), past the sum of each feature's line. The focus
-    // memory's 8 B (a slot per page id, the OP pages' ids up to 105, #484)
+    // memory's 8 B (a slot per page id, the OP pages' ids up to 105, private #484)
     // fit in what `LibId` gave back as a bare u32 instead of a tagged enum.
     assert!(
         rest <= 4096

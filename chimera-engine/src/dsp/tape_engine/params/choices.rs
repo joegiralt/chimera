@@ -184,7 +184,7 @@ impl Choice for Wow {
     }
 }
 
-/// ONE's RETRIG (#698): a note on the Part STACKs on its others, or CUTs
+/// ONE's RETRIG (private #698): a note on the Part STACKs on its others, or CUTs
 /// them (an open hat choked by a closed one, MPC's mute group within a
 /// Part) until KIT's choke groups land. A key struck again always cuts its
 /// own note (the allocator's re-strike).

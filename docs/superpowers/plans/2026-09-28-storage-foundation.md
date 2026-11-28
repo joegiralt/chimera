@@ -154,7 +154,7 @@ These are the failure modes the spec implies but no spec'd test exercises, most 
 - **dosfstools cross-checks.** `mkfs.fat` makes images our layer must read, and `fsck.fat -n` must pass images our layer wrote. The tests are `#[ignore]`d and run by `just test-fat-tools`, which `just test` and `just check` include. A machine without dosfstools fails `just test` with an install message; it never skips silently (Task 4a).
 - **Error classification lives in the medium.** `embedded-sdmmc` maps every `SpiDevice` error to `Error::Transport`, and `FatStore<D: Medium>` can't read a generic `D::Error`. So `Medium::classify(&self, &Self::Error) -> StoreError` classifies device errors. Our layer passes every device error up as `FsError::Dev`, so nothing hides one behind "full", and b1ee1c9's `Medium::fault` goes. The SD adapter keeps a `timed_out` flag and a `BusPhase` (`Acquire` or `Data`): a failure while acquiring is `NoCard`; a timeout after it is `Timeout`.
 - **Timeouts.** One deadline per whole operation is wrong both ways: a missing card would take seconds of CMD0 retries, and a FAT scan or plan 2's 60 KB save can legitimately pass 2 s. So:
-  - `SD_ACQUIRE_MS = 1500`: one whole acquire; the shell tries a second acquire (fresh `wake`) when the first fails with a card present, after the #186 presence check (`AcquireOpts { acquire_retries: SD_ACQUIRE_RETRIES = 3, use_crc: true }`); a missing card is `NoCard` within it;
+  - `SD_ACQUIRE_MS = 1500`: one whole acquire; the shell tries a second acquire (fresh `wake`) when the first fails with a card present, after the private #186 presence check (`AcquireOpts { acquire_retries: SD_ACQUIRE_RETRIES = 3, use_crc: true }`); a missing card is `NoCard` within it;
   - `SD_IDLE_MS = 600`: no 512 B block moved for this long is `Timeout` (above SDHC's 500 ms write busy);
   - `SD_OP_CAP_MS = 10_000`: a backstop per operation.
 
@@ -1237,7 +1237,7 @@ pub fn toast_for(r: &Result<Exit, SyncError>) -> Option<Toast>;            // SA
 - Modify: `chimera-stm32/src/sd_probe.rs`: lines 4 and 5 go through `SdStore`. Line 4 is `mount` and `list(Chimera)`. Line 5 is `make_dir(Chimera)`, then write, read back and delete `/CHIMERA/CHIMPROB.TXT`. The probe then measures the owned layer, and no build links `VolumeManager`.
 - Modify: `chimera-core/tests/memory_budget_test.rs`: add the `STORE_RESERVE` row to `axi_residents_fit`'s list (its `assert_eq!(total, AXI_RESIDENT)` needs it), and assert that the AXI left over is ≥ 64 KB (it was ~91 KB before this plan; the SYSTEM path adds no other static)
 - Modify: `chimera-stm32/src/sd.rs`:
-  - Presence check before acquire (#186): pure `chimera_fat::sd::r1_within_ncr(&[u8]) -> Option<u8>` with host tests; the shell sends CMD0 (`40 00 00 00 00 95`) with CS low, reads ≤ 8 bytes, three tries; all 0xFF → `NoCard` in ~2 ms. With a card present, a failed acquire gets one fresh `wake` + acquire (the probe's first cold acquire failed, the second passed).
+  - Presence check before acquire (private #186): pure `chimera_fat::sd::r1_within_ncr(&[u8]) -> Option<u8>` with host tests; the shell sends CMD0 (`40 00 00 00 00 95`) with CS low, reads ≤ 8 bytes, three tries; all 0xFF → `NoCard` in ~2 ms. With a card present, a failed acquire gets one fresh `wake` + acquire (the probe's first cold acquire failed, the second passed).
   - `impl chimera_fat::SdBus for SdSpi`: `Acquire` → `set_hz(SD_INIT_HZ.Hz())` and `SD_ACQUIRE_MS`; `Data` → `set_hz(SD_FAST_HZ.Hz())` and `SD_IDLE_MS`; `start_op` → `arm(phase's ms)`; `wake` and `timed_out` forward;
   - `pub type SdStore = FatStore<SdDevice>`;
   - `const _: () = assert!(size_of::<SdStore>() <= STORE_RESERVE);`;
@@ -1282,7 +1282,7 @@ pub fn toast_for(r: &Result<Exit, SyncError>) -> Option<Toast>;            // SA
 | Reading | Value |
 |---|---|
 | Kernel / init SCK | 100 MHz / 390 625 Hz, OK; DWT runs |
-| No card | every mode ran the full 1 000 ms budget, NO MODE ACQUIRED (#186) |
+| No card | every mode ran the full 1 000 ms budget, NO MODE ACQUIRED (private #186) |
 | Cold acquire | first M0 FAIL at 1 360 ms (library gave up, 5 s budget); M3 then OK in 140 ms; M1 (not an SD mode) TO |
 | Partition | LBA 8192, type 0C, Fat32, serial 37376530, NO NAME; mount 1 ms |
 | 12.5 MHz | OK, write 326 KB/s, read 888 KB/s, worst gap 2 721 µs |

@@ -4,7 +4,7 @@
 - **Deciders:** owner (the picks, 2026-10-19, "All the LFO glyphs are absolutely positively excellent"; the rulings below), firmware
 
 ## Context
-The LFO pages (L1–L3) were `CellGrid` with `VizType::None`, so their band drew `viz::live_output`: the audio, not the LFO (#649). RATE, PHASE and DEPTH showed the arc, SYNC a switch, SHAPE, FORM and TYPE nothing. CLASSIC RATE read 0–127 though it is Hz; CLASSIC PHASE did nothing under FREE (ADR 0135: FREE plays the Part's clock) yet read live; FUNC RATE read up to 800 Hz but a per-block slot stops at the block rate ÷ 8 (`block_rate_max`, 93.75 Hz at 48 kHz), so the top 22 % of the knob was dead. The owner picked a scope and a glyph a control from mockups (private notes, outside the repo).
+The LFO pages (L1–L3) were `CellGrid` with `VizType::None`, so their band drew `viz::live_output`: the audio, not the LFO (private #649). RATE, PHASE and DEPTH showed the arc, SYNC a switch, SHAPE, FORM and TYPE nothing. CLASSIC RATE read 0–127 though it is Hz; CLASSIC PHASE did nothing under FREE (ADR 0135: FREE plays the Part's clock) yet read live; FUNC RATE read up to 800 Hz but a per-block slot stops at the block rate ÷ 8 (`block_rate_max`, 93.75 Hz at 48 kHz), so the top 22 % of the knob was dead. The owner picked a scope and a glyph a control from mockups (private notes, outside the repo).
 
 ## Decision
 - **The scope is one cycle of the LFO** (`VizType::Lfo(slot)`): the set SHAPE, DEPTH and (RETRIG) PHASE under CLASSIC, TILT and PHASE under FUNC; S&H and LFV a fixed eight-step picture. A dot rides it at the newest sounding voice's phase on the active Part: the clock under CLASSIC FREE, the cycle from PHASE under RETRIG, FUNC's φ, S&H and LFV walking the eight steps (wraps counted by the UI, frame to frame). The UI sees the phase at 20 fps, so above ~10 Hz it misses wraps (`Head::next` counts a fall of more than half a cycle) and the S&H and LFV dot aliases across the steps: still the picture, not the true position. With no voice it parks as a ring at the start.
@@ -33,7 +33,7 @@ The LFO pages (L1–L3) were `CellGrid` with `VizType::None`, so their band drew
 - **Scope B (a fixed 2 s window)** and **C (the true output scrolling over 4 s)**: B loses the shape above ~6 Hz; C redraws the whole band every frame while a voice sounds. The owner picked A.
 - **The playhead's strips redrawn through `DrawTargetExt::clipped`:** a second monomorph of every band primitive, ~1.3 KB of bank 1; drawing the boxes' columns instead leaves the same pixels.
 - **The raster in bank 1:** 7.8 KB; behind the door per the ~1.5 KB rule.
-- **A rect flush for the dot's boxes** (the mockup's ~2 KB a frame): the display flushes row bands only; two 9-row bands are ~8.6 KB a frame while a voice sounds. A windowed flush is a HAL change left for later (#684).
+- **A rect flush for the dot's boxes** (the mockup's ~2 KB a frame): the display flushes row bands only; two 9-row bands are ~8.6 KB a frame while a voice sounds. A windowed flush is a HAL change left for later (private #684).
 - **FUNC RATE rescaled under a new ParamId with a migration:** the same result for old saves (under the cap the same Hz, over it the cap) at the cost of a retired id.
 - **CLASSIC PHASE offsetting the Part clock under FREE:** changes what every FREE voice plays; dimming says what it does today.
 
@@ -46,6 +46,6 @@ The LFO pages (L1–L3) were `CellGrid` with `VizType::None`, so their band drew
 - Factory sources' comments read CLASSIC RATE in Hz; the About text names it in Hz.
 
 ## Sources
-- #649; the mockup (private notes) and `notes.md`.
+- private #649; the mockup (private notes) and `notes.md`.
 - ADR 0135 (the Part's LFO clock), 0146 (number and unit), 0173 (the TAPE glyphs' rule, on tape-streaming), 0137 and 0163 (the door).
 - `chimera-engine/src/lfo_glyph/`, `chimera-core/src/ui/lfo_glyph.rs`, `chimera-core/tests/lfo_glyph_test.rs`, `chimera-core/tests/lfo_view_test.rs`, `chimera-engine/tests/lfo_proxy_test.rs`.

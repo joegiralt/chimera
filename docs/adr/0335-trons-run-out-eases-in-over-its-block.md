@@ -1,7 +1,7 @@
 # 0335. TRON's run-out eases in over its block
 
 - **Status:** Accepted (2026-11-23)
-- **Deciders:** firmware (bug batch G, #1126; the owner's rule: no known bugs at release)
+- **Deciders:** firmware (bug batch G, private #1126; the owner's rule: no known bugs at release)
 
 ## Context
 `factory-tapes qa` failed on 0.4: `walk-epiano-c4-tron` clicked at 7.999 s (4.47×) and `walk-tx-bass-c2-tron` at 7.999 s (4.18×), where the 8 s tape runs out. ADR 0203 has the run-out fall in 2 ms. The deck did that with a one-pole (`RUN_OUT_S`, τ 2 ms) that started on the first sample of the block the tape ends in. A one-pole starts at its full slope (1/96 a sample at 48 kHz), so the gain had a corner there. On a loud, low or slow wave that corner bends the wave further than its own curvature: a click. Quieter TRON renders passed, and that is why only two of the 23 failed.
@@ -22,6 +22,6 @@
 - Flash: bank 1 +0 B on every set. Bank 2, measured on 0.4 9898eef5d: default +576 B, orbit +576 B, bank2-gate +608 B, all in S4.
 
 ## Sources
-- #1126; `factory-tapes qa` (`chimera-desktop/src/bin/factory-tapes.rs`, `listen::qa_takes`).
+- private #1126; `factory-tapes qa` (`chimera-desktop/src/bin/factory-tapes.rs`, `listen::qa_takes`).
 - Code: `chimera-engine/src/dsp/tape_engine/run_out.rs`, `mod.rs` (`render_reads`'s run-out), `tron.rs` (`RUN_OUT_S`), `chimera-stm32/build.rs`.
 - Test: `chimera-desktop/tests/factory_tapes_test.rs` `tron_runs_out_click_free`.

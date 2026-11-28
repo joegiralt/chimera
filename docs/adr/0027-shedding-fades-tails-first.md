@@ -34,12 +34,12 @@ were still ringing (private issue #31).
   steal within a Part stays a legato retrigger.
 - **Costs are current first:** `handle` recosts and sheds before it admits a
   note-on, so a note played with a patch edit is judged at the new cost
-  (#33 M1). If the edit leaves no room, the note steals the oldest held
+  (private #33 M1). If the edit leaves no room, the note steals the oldest held
   note (ADR 0015's rule 4), as it would a block later.
 - **Engine change:** a Sound that changes engine under a sounding voice
   fades the old engine out the same way, resets the voice, then restarts a
   held note on the new engine. A released tail, or a key let go during the
-  fade, just ends (#33 M6).
+  fade, just ends (private #33 M6).
 - **Overrun:** `shed` stops once the voices that are not dying fit, so the
   pool runs over budget, for at most two blocks, by the voices still
   rendering an old sound: dying voices, engine-switch fades (billed at the

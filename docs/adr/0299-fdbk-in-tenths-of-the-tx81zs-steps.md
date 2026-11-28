@@ -1,10 +1,10 @@
 # 0299. FDBK runs the TX81Z's 0–7 in tenths
 
 - **Status:** Accepted (2026-11-20)
-- **Deciders:** owner (#990, on 0.4.0 since 2026-11-15), firmware
+- **Deciders:** owner (private #990, on 0.4.0 since 2026-11-15), firmware
 
 ## Context
-#990: FDBK ran 0–7 in the TX81Z's eight steps (`tx::FEEDBACK_CYCLES`: 0, then 1/32 of a cycle doubling to 2). The step from 0 to 1 is already a clear buzz, so "a little grit" could not be dialled. The ticket left the law to design: a finer table, or FDBK continuous between today's steps, today's steps landing where they were.
+private #990: FDBK ran 0–7 in the TX81Z's eight steps (`tx::FEEDBACK_CYCLES`: 0, then 1/32 of a cycle doubling to 2). The step from 0 to 1 is already a clear buzz, so "a little grit" could not be dialled. The ticket left the law to design: a finer table, or FDBK continuous between today's steps, today's steps landing where they were.
 
 What the code had (origin/0.4 a1dd3a9c):
 - `AlgoOpParams::feedback: u8`, 0–7; the spec `Int(7)`, stepped by 1, `Motion::Continuous(KNOB)`: the Part's knobs already glide it (ADR 0112) and `tx::feedback_cycles` already gives the swing between two steps, linear from one to the next.
@@ -47,5 +47,5 @@ What the code had (origin/0.4 a1dd3a9c):
 - Bank 1: the format's arm, `quantize`, `Fdbk`'s conversions (measured in ADR 0300's table).
 
 ## Sources
-- #990 (private issue #990); Elektronauts PreenFM3 thread, post 251.
+- private #990 (private issue #990); Elektronauts PreenFM3 thread, post 251.
 - Yamaha TX81Z owner's manual (feedback level 0–7), ADR 0023; ADR 0045 (frozen codes), 0112 (glides), 0216 (NRPN).

@@ -1,17 +1,17 @@
 # Browser editor, slice 1b: every engine
 
-**Status:** approved 2026-11-18 (owner, #1014). The three questions at the end are answered, each with the recommendation: DRUM addresses every pad (B), TAPE's SOURCE is read-only in this slice (a, the picker with #1015), and the screens go on ALGO's grid after one mockup of all four is approved.
+**Status:** approved 2026-11-18 (owner, private #1014). The three questions at the end are answered, each with the recommendation: DRUM addresses every pad (B), TAPE's SOURCE is read-only in this slice (a, the picker with private #1015), and the screens go on ALGO's grid after one mockup of all four is approved.
 
 ## Intent
 
-The editor reaches ALGO only. `ed describe` walks `ALGO_FORMANT_CHAIN`, `ed set` refuses a Part that isn't ALGO, `ed since` answers a non-ALGO Part with its `part` line alone, and the editor says "THE EDITOR EDITS ALGO FOR NOW." This slice brings MODAL, VA, TAPE and DRUM to the same footing, so the editor is worth unhiding on the site at 0.4 (`Features.editor`). It also folds in #996 (a choice whose name has a space can't be set), #997 (`describe` emits each param's scale) and one of #1002's items.
+The editor reaches ALGO only. `ed describe` walks `ALGO_FORMANT_CHAIN`, `ed set` refuses a Part that isn't ALGO, `ed since` answers a non-ALGO Part with its `part` line alone, and the editor says "THE EDITOR EDITS ALGO FOR NOW." This slice brings MODAL, VA, TAPE and DRUM to the same footing, so the editor is worth unhiding on the site at 0.4 (`Features.editor`). It also folds in private #996 (a choice whose name has a space can't be set), private #997 (`describe` emits each param's scale) and one of private #1002's items.
 
 It follows slice 1 (`2026-11-14-editor-algo-slice-design.md`, ADR 0276) everywhere: the unit describes itself from its own tables, the editor holds no parameter list, values read as the box writes them, the editor pulls with `ed since`, and `set` takes the knob path. Nothing here adds a new mechanism where slice 1 has one.
 
 ## Non-goals
 
 - The Part mod matrix and patch bay (slice 2). MOD's MTX cells stay `route "<label>" next-slice` on every engine.
-- Mixer, FX returns, ORBIT, card files (#1015), update (#1016), saving.
+- Mixer, FX returns, ORBIT, card files (private #1015), update (private #1016), saving.
 - Per-engine "ancestor" looks (Rings, Prophet, Machinedrum, a reel deck). See question 3.
 
 ## What each engine's screen shows
@@ -37,8 +37,8 @@ FILTER, FX, ENV and LFO panels keep slice 1's variants on every engine.
   - DRUM's `Knob(Machine)` and `PadFilter(FilterKind)`, panel `MCH` and `PADFLT`, variant the MACHINE option name and the filter kind's name.
   `Group::on` and `Group::cell` stay exhaustive over `SlotBinding`. Today they end in `_ => false` and `_ => None` across two owned enums, and this slice replaces those arms with the full match, as the standard asks. A binding no editor cell can show (`Legacy`, `SelectedRing`, `Orbit`: no engine chain holds them) is matched by name and returns `None`, and a test proves no engine chain holds one.
 - **The variants a page lists are per engine.** `group_at(i)` becomes `group_at(engine, i)`. The common groups come first, then the engine's own: OPs only for ALGO, EXC and MDL2 only for MODAL, and so on. The walk and `mark_described` stay one walk, so `since` can't report an address `describe` didn't list.
-- **The param line gains its scale (#997).** It becomes `param <addr> "<label>" <kind> <lin|oct> <min> <max> <step> <default>`, from `ParamSpec::scale` (`Scale::Linear` or `Scale::Octaves`, matched exhaustively, not guessed). `Gesture.scaleOf`'s guess is deleted, and the editor reads the scale from the schema.
-- **Choices by index (#996).** `ed set <addr> #<n>` sets option `n` (`EdValue::Index(OptIndex)`, checked against the cell's names once at parse time). `#` can't start a name or a number, so it collides with neither. The editor sends every choice by index, so `GATE EXT` and any future name with a space just work. Names stay accepted for a human at a terminal. ADR 0276's "never by number" is superseded in part by the new ADR. The index is the `opt` line's own, which `describe` already emits.
+- **The param line gains its scale (private #997).** It becomes `param <addr> "<label>" <kind> <lin|oct> <min> <max> <step> <default>`, from `ParamSpec::scale` (`Scale::Linear` or `Scale::Octaves`, matched exhaustively, not guessed). `Gesture.scaleOf`'s guess is deleted, and the editor reads the scale from the schema.
+- **Choices by index (private #996).** `ed set <addr> #<n>` sets option `n` (`EdValue::Index(OptIndex)`, checked against the cell's names once at parse time). `#` can't start a name or a number, so it collides with neither. The editor sends every choice by index, so `GATE EXT` and any future name with a space just work. Names stay accepted for a human at a terminal. ADR 0276's "never by number" is superseded in part by the new ADR. The index is the `opt` line's own, which `describe` already emits.
 
 ## What `ed since`, `ed get` and `ed set` change
 
@@ -48,7 +48,7 @@ FILTER, FX, ENV and LFO panels keep slice 1's variants on every engine.
 - **`value::reading` and `edits::fmt_of` walk the followed Part's chain**, not ALGO's.
 - **`set` checks the engine the address belongs to**, not `== Algo`. `Pending` keeps the engine it was taken for, and `apply` drops a set whose Part has since changed engine. This replaces "a Part that is no longer ALGO drops its sets".
 - **DRUM's CHOKE goes through ADR 0280's check.** `ed set` of a CHOKE reaches `edit_in`, which already routes a CHOKE edit through `kit_groups::Ask::Edit`. A 9th group is refused with its toast, nothing is written, and the editor sees the unchanged value. ADR 0280's "the console's `ed set` reaches only ALGO's cells" stops being true, and the new ADR says so. A test pins it.
-- **TAPE's held turn** (`Held::Sound(Pick::Tape(..))`) is box hover state, as ALGO's held WAVE and ALG are. It stays #1002's "dimmed values" item and isn't folded in here.
+- **TAPE's held turn** (`Held::Sound(Pick::Tape(..))`) is box hover state, as ALGO's held WAVE and ALG are. It stays private #1002's "dimmed values" item and isn't folded in here.
 
 ## Protocol version
 
@@ -65,7 +65,7 @@ FILTER, FX, ENV and LFO panels keep slice 1's variants on every engine.
 - `Unit.Engine` becomes the five engines (`Algo | Modal | Va | Tape | Drum`), replacing `Other String`. An engine name the editor doesn't know is a protocol refusal, which shows UPDATE THE EDITOR. `Main` stops gating the screen on `Algo`. Each engine gets `Layout/<Engine>.elm` and `View/<Engine>.elm` on the shared sections, and a `case` over `Engine` picks them, with no catch-all (elm-review `NoCatchAllForSpecificRemainingPatterns`).
 - On connect and on every engine change, the editor describes that engine (`ed describe <ENGINE> 0..n`) and caches each engine's schema for the session. The schema is static per engine and firmware.
 - Placement is checked per engine. The fixtures from `gen-fixture.js` are generated for each engine from the simulator, and `LayoutTest` fails if any described address of any engine has no place. The unplaced strip stays as the visible fallback.
-- #1002's back-to-back answers: on building, the model already counts answers owed (`owed`, `leftover`), so a late second answer is counted and its lines are true. Nothing changes. The rest of #1002 stays open (see below).
+- private #1002's back-to-back answers: on building, the model already counts answers owed (`owed`, `leftover`), so a late second answer is counted and its lines are true. Nothing changes. The rest of private #1002 stays open (see below).
 
 ## Testing
 
@@ -74,7 +74,7 @@ FILTER, FX, ENV and LFO panels keep slice 1's variants on every engine.
 - **e2e (`editor/e2e/sim.mjs`):** one pass per engine on the simulator: set the Part's engine, then change every described address and see it in `ed get`, and turn a simulated knob and see the editor follow.
 - **Unit gate:** the same e2e with `ED_SERIAL` after merge and flash (not in this task).
 
-## #1002, what this slice leaves open
+## private #1002, what this slice leaves open
 
 - Dimmed values, now ALGO's and TAPE's held turns: a `held` line in `since` is its own small protocol change.
 - The answer size bound is a measured figure from the unit, and needs a flash.
@@ -102,9 +102,9 @@ SOURCE isn't a param. It's the Sound's `SourceRef` (a CRC, frames and rate), and
 
 - **a.** Read-only in this slice: the editor shows the source's name as the box writes it (a new `source "<name>"` line in `since`). Picking stays on the box.
 - **b.** A picker now: `ed sources` lists the card's prepared sources and `ed source <name>` queues the box's own load job.
-- **c.** Leave SOURCE out until #1015.
+- **c.** Leave SOURCE out until private #1015.
 
-**Answer (owner, 2026-11-18): a**, read-only; the picker comes with #1015. **Recommendation was a**, with the picker built in #1015 (files on the unit), which owns listing the card. Building it here would design card listing twice.
+**Answer (owner, 2026-11-18): a**, read-only; the picker comes with private #1015. **Recommendation was a**, with the picker built in private #1015 (files on the unit), which owns listing the card. Building it here would design card listing twice.
 
 ### 3. Do the new screens need a mockup approved first?
 

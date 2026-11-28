@@ -51,7 +51,7 @@
 | One ZDF/TPT SVF (Simper/Zavalishin form), with C1 `saturate` on the integrator states | `dsp/filter.rs` `tick_svf_nonlinear`, `saturate` |
 | `g = fast_tan(π·fc/fs)` once a block, ramped linearly. `k = 2(1 − RES) + 0.01` is not ramped, and is never ≤ 0, so it never self-oscillates. | `SvfFilter::process` |
 | Every 2-pole stage divides each sample by `1 + kg + g²`. LP6 divides by `1 + g`. | `tick_svf_nonlinear`, `tick_onepole` |
-| `fast_tan` (Taylor) puts a 20 kHz cutoff at about 18.3 kHz | `dsp/mod.rs:115`, #57 |
+| `fast_tan` (Taylor) puts a 20 kHz cutoff at about 18.3 kHz | `dsp/mod.rs:115`, private #57 |
 | PHASER outputs two SVF all-passes with no dry signal: unit magnitude, no notches | `tick` |
 | NOTCH is `lp + hp`, a notch **at** FREQ | `tick` |
 | LP6 is a plain one-pole that ignores RES | `tick_onepole` |
@@ -80,7 +80,7 @@
   - CLEAN's NOTCH1 notches at 2 × FREQ (the Cascadia's NT2). DIRTY's NOTCH1 notches at FREQ (Chamberlin's own).
   - A mode's disk code and ident are its identity and are unchanged: `Notch` = 6 "NOTCH" and `Phaser` = 7 "PHASER". Only the screen label changes.
 - **Labels and defaults belong to the type.**
-  - `FilterKind::mode_label(mode)` replaces the global name tables (#165).
+  - `FilterKind::mode_label(mode)` replaces the global name tables (private #165).
   - `FilterKind::default_mode()` replaces "`modes()[0]` is the default" (ADR 0037, superseded by 0096). MODE's `ParamSpec` default resolves through it, so index 0, now LP1, never becomes a default.
 - **Display names:**
   - The code's `FilterKind::Svf` keeps ident "SVF" and shows **CLEAN**.
@@ -188,7 +188,7 @@
   - **One onset everywhere.** Every resonant type maps RES so it begins to oscillate at **RES 0.95**: CLEAN here, 2040 at `k = 4` (§ 3), and DIRTY at `q = 0` (§ 4).
   - **LP4:** `k₂ = 1.2k + 0.3`, clamped ≥ 0.1. The second stage resonates but does not oscillate on its own.
   - **Per-mode trim at onset (M-new-1).** Untrimmed, CLEAN's self-oscillation is hot and uneven by mode, up to +8.4 dBFS on BP2. Each resonant mode gets an output trim, `trim(mode, k) = 1` for `k ≥ 0.5`, falling linearly to the mode's pinned `TRIM_OSC[mode]` at `k ≤ 0`. The trims are set at build so every mode's self-oscillation sits below 0 dBFS, within a band shared with the 2040's REV2 voice (test 2); EXP's band sits about 6 dB lower (§ 3). It is one multiply on the output, ramped with `k`.
-- **`tan` per block (M2).** `g = tan_accurate(min(fc/fs, 0.497))`, using stmlib's FREQUENCY_ACCURATE polynomial. The clamp is ours, because ACCURATE has none. It replaces `fast_tan` in the filter, which addresses #57 there. The Modal resonators' second approximation stays #57's.
+- **`tan` per block (M2).** `g = tan_accurate(min(fc/fs, 0.497))`, using stmlib's FREQUENCY_ACCURATE polynomial. The clamp is ours, because ACCURATE has none. It replaces `fast_tan` in the filter, which addresses private #57 there. The Modal resonators' second approximation stays private #57's.
 - **Coefficients: exact where they move, precomputed where they don't (B1).**
   - **Steady block** (g and k equal at both ends, no tap on FREQ or Q): `d = 1/(1 + kg + g²)` and `d₂` are computed once, with no per-sample divide. This is the common case and the billed baseline.
   - **Moving block** (FREQ or RES changed, a route moves them, or a tap drives them): `g` and `k` ramp per sample. `d` and `d₂` are **divided per sample, exactly.** Lerping `d` is unsafe: `d` is convex in `g`, so a one-block 10 → 20 kHz jump errs by 95 %, and a 1 ms envelope's +10-octave jump from 100 Hz peaks at 413 against 0.97.
@@ -530,7 +530,7 @@ Owner ruling (2026-10-05): every patch, the taps included, is made and seen in t
 - **Per block:** `tan_accurate` is about 14 instructions; up to 3 `vdiv`s, 1 `vsqrt`, 1 `fast_exp2` and the ramps add under 1.5 cycles a sample. That is included above.
 - **The crossfade blocks** are not billed (§ 1).
 - **`cost_test`** replaces `each_svf_mode_bills_its_delta_over_lp24` with `filter_bills_each_type_and_mode` and `taps_bill_each_destination`. Every bill is ≥ 0. Every built type and mode is listed. `Voice::cost` adds the move, LEVEL and tap terms exactly when they apply, reading `p.taps`, and adds nothing when no tap is present.
-- The bench's SVF row (#177) gains 2040, DIRTY and tap rows at ship time.
+- The bench's SVF row (private #177) gains 2040, DIRTY and tap rows at ship time.
 
 ### Memory
 
@@ -670,4 +670,4 @@ None. Every question from revision 1 is answered above. Three constants are tune
 - Chimera:
   - the filter-routing spec;
   - ADRs 0009, 0010, 0026, 0035, 0036, 0037, 0051, 0056, 0061, 0086, 0089;
-  - issues #53, #57, #123–#128, #165, #177, #278.
+  - private issues #53, private #57, private #123–#128, private #165, private #177, private #278.

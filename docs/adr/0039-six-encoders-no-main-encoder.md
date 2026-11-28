@@ -1,7 +1,7 @@
 # 0039. Six encoders; no main encoder
 
 - **Status:** Proposed
-- **Deciders:** firmware (audit #92)
+- **Deciders:** firmware (audit private #92)
 
 ## Context
 The HAL declared seven encoders, A–F plus a `Main` that only the
@@ -31,4 +31,4 @@ select, fine-tune) are corrected to point here.
 
 ## Sources
 `chimera-stm32/src/controls.rs` (ENC_BITS, BTN_BITS, the 24-bit scan);
-ADR 0005; ADR 0013; audit issue #92.
+ADR 0005; ADR 0013; audit private issue #92.

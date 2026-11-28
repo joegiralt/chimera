@@ -30,7 +30,7 @@ Decisions made while brainstorming the whole engine, and binding on later sub-pr
 One 6-operator phase-modulation engine becomes the voice's oscillator. It must:
 - cover the old roles: TX81Z-style FM, and simple 1–2-operator Sounds for the Pizza and VA roles;
 - play 6 voices on the chip inside the budget;
-- fix #26.
+- fix private #26.
 
 **Done when:**
 - `ChainType` is `{Algo, Modal}`;
@@ -41,7 +41,7 @@ One 6-operator phase-modulation engine becomes the voice's oscillator. It must:
 ## Principles (binding)
 
 - **Functional core, imperative shell.** These are all pure, host-tested functions: wave recipes, operator maths, the envelope, algorithm tables, `plan`, the morph blend and carrier normalisation. `AlgoEngine` is the per-sample loop.
-- **`f32` only in the render path.** The chip has no double-precision FPU, and `f64` becomes software float. That is the cause of #26: `FmEnvelope::run` makes 24 `__aeabi_d*` calls per sample, and `libm::sinf` calls soft-double too. A test or lint guards the engine module against `f64`, and there is no `libm` trig in the render path.
+- **`f32` only in the render path.** The chip has no double-precision FPU, and `f64` becomes software float. That is the cause of private #26: `FmEnvelope::run` makes 24 `__aeabi_d*` calls per sample, and `libm::sinf` calls soft-double too. A test or lint guards the engine module against `f64`, and there is no `libm` trig in the render path.
 - **Type-driven** (ADR 0012). The existing `Op` operator index extends from A–D to A–F, with no second index type. Also `WaveId`, `AlgoId`, `Morph`, and compact `u8`/`i8` stored parameters.
 - **Parity** (ADR 0013). **Nothing snaps** (CLAUDE.md), as described under Rendering.
 
@@ -100,7 +100,7 @@ That's 7 destinations, within the 16-slot matrix. Level modulation is applied to
 
 An `Algorithm` is a const table, `mods: [u8; 6]`, a bitmask per operator of which operators it modulates, plus a carrier mask and a short name. Notation below: `a→b` means a modulates b; `[..]` lists the carriers.
 
-**T1–T8: the TX81Z's 8 algorithms on operators 1–4**, as verified in #18, plus a 6→5 pair carried out alongside:
+**T1–T8: the TX81Z's 8 algorithms on operators 1–4**, as verified in private #18, plus a 6→5 pair carried out alongside:
 
 | Algorithm | Routing |
 |---|---|

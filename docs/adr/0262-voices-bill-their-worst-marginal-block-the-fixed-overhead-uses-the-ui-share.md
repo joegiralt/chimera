@@ -4,7 +4,7 @@
 - **Deciders:** owner (option B, the five voice losses, the formant gate's freeze), firmware (bench and bills)
 
 ## Context
-ADR 0249 billed every term at the bench's 64-block means. ADR 0261 found STRESS's six A16+17 voices reading 463,605 cycles a block against 432,128 billed. #883 asked for every Sound's bill to cover its worst block.
+ADR 0249 billed every term at the bench's 64-block means. ADR 0261 found STRESS's six A16+17 voices reading 463,605 cycles a block against 432,128 billed. private #883 asked for every Sound's bill to cover its worst block.
 
 The bench now times every voice row under the bus at its worst (every effect at its worst, sends at ½). Each row is read at 0 to 8 voices, keeping each count's costliest block. Rev V at 480 MHz, 2026-11-11, bench 280c8c2e: (private notes).
 
@@ -49,4 +49,4 @@ The bench now times every voice row under the bus at its worst (every effect at 
 
 ## Sources
 - (private notes) (ROUTING, ALGO), (private notes) (STRESS), (private notes).
-- #883, #448, #704; ADR 0026, 0061, 0124, 0211, 0218, 0249, 0261.
+- private #883, private #448, private #704; ADR 0026, 0061, 0124, 0211, 0218, 0249, 0261.

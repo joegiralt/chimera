@@ -105,7 +105,7 @@ impl PartChain {
     }
 }
 
-/// `at` on another Part's chain (#957): as it is on the same chain, by
+/// `at` on another Part's chain (private #957): as it is on the same chain, by
 /// page id on another that has the page, else that chain's home.
 pub(super) fn kept(from: PartChain, at: PageAt, to: PartChain) -> PageAt {
     if from == to {

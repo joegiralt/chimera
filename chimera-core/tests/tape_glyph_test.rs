@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! TAPE's machine glyphs (#641, ADR 0173): each machine's still and live
+//! TAPE's machine glyphs (private #641, ADR 0173): each machine's still and live
 //! pictures locked by golden, the focus band's glyph keyed only on its
 //! quantised steps (a dirty redraw is a full one while a knob turns, and
 //! nothing redraws at idle).
@@ -221,7 +221,7 @@ fn cases() -> Vec<(String, TapeGauge)> {
         ("loop_sits", Machine::Loop(loop_(0.0, 1.0, 0.0))),
         ("loop_runs_right", Machine::Loop(loop_(0.2, 0.9, 1.0))),
         ("loop_runs_left", Machine::Loop(loop_(0.9, 0.1, -0.6))),
-        // POSITION rolls the wheel even at LENGTH 1 (#645); XFADE dashes
+        // POSITION rolls the wheel even at LENGTH 1 (private #645); XFADE dashes
         // the loop's end.
         ("loop_whole_right", Machine::Loop(loop_(1.0, 1.0, 0.0))),
         (
@@ -316,7 +316,7 @@ fn cases() -> Vec<(String, TapeGauge)> {
             "scrub_back",
             Machine::Scrub(sponge(0.4, -0.5, 0.0, 0.5, 0.0)),
         ),
-        // The chosen DRAG 0, LENGTH 27 (#645), its end crossfaded.
+        // The chosen DRAG 0, LENGTH 27 (private #645), its end crossfaded.
         (
             "scrub_length_xfade",
             Machine::Scrub(sponge(0.3, 0.5, 27.0 / 127.0, 0.0, 1.0)),
@@ -572,7 +572,7 @@ fn values_clear_the_glyph() {
     }
 }
 
-// ── UAT round 1 (#645) ───────────────────────────────────────────────
+// ── UAT round 1 (private #645) ───────────────────────────────────────────────
 
 fn ink(i: tape_glyph::Ink) -> u16 {
     RawU16::from(Palette::THEME.of(i)).into_inner()
@@ -860,7 +860,7 @@ fn direction_turned_onto_forward_burns_the_match() {
 }
 
 /// The glyph's inputs decode TYPE and TRON from their normalised set
-/// values into their enums (review of #761, m7): GRAIN is TYPE's top
+/// values into their enums (review of private #761, m7): GRAIN is TYPE's top
 /// (1.0), which the old `>= 1.5` on the normalised value never met, so
 /// GRAIN's bellows drew CLASSIC's.
 #[test]

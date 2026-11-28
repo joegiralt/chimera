@@ -1,7 +1,7 @@
 # 0065. A Part's own steal cuts, or glides the ring to the new note
 
 - **Status:** Proposed
-- **Deciders:** project owner (#254, "instead of the note being stolen, it
+- **Deciders:** project owner (private #254, "instead of the note being stolen, it
   glides up to the new note, like the Prophet 5/6 glide"); firmware
 
 ## Context
@@ -118,7 +118,7 @@ new note's.
   nothing glides.
 
 ## Sources
-- Issue #254; owner's UAT, 2026-09-30.
+- Private issue #254; owner's UAT, 2026-09-30.
 - ADR 0062 (re-strike, halo glide), 0064 (the bow's `grip`), 0042 (voice
   pitch), 0051 (a voice holds one engine), 0027 (fades).
 - `chimera-core/src/dsp/glide.rs`, `dsp/engines.rs` (`EngineSlot::note_on`),

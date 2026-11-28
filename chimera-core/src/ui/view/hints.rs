@@ -77,11 +77,11 @@ pub fn cell_words(def: &BlockDef, v: &View, ctx: &SlotCtx) -> Words {
     }
 }
 
-/// The reverb send's hint while bank 2 is closed: it plays nothing (#547).
+/// The reverb send's hint while bank 2 is closed: it plays nothing (private #547).
 const REV_CLOSED: Hint = &[Gesture("REVERB ▸", crate::bank2::NEEDS_UPDATE)];
 
 /// `words`, but the reverb send's say `NEEDS UPDATE` while bank 2 is
-/// closed instead of naming a TYPE that can't play (#547). `None`: a
+/// closed instead of naming a TYPE that can't play (private #547). `None`: a
 /// build without bank 2.
 pub fn closed_words(v: &View, words: Words, bank2: Option<crate::bank2::Bank2Status>) -> Words {
     let send = v.addr() == Some(ParamAddr::new(BlockRef::Out, OutParams::SEND3));
@@ -113,10 +113,10 @@ pub(super) const CHORUS_HINTS: [Hint; 6] = [
 pub(super) const MUTE_HINT: Hint = &[Gesture("MIX + B1-5", "MUTES THAT RING")];
 /// RANDOMIZE's cells (ADR 0232): a turn rewrites the Part's Sound.
 pub const ROLL_HINT: Hint = &[Gesture("TURN", "ROLLS THE SOUND")];
-/// START and END: MIX + a turn snaps to the next onset its way (#698).
+/// START and END: MIX + a turn snaps to the next onset its way (private #698).
 pub const ONSET_HINT: Hint = &[Gesture("MIX + TURN", "NEXT ONSET")];
 /// SOURCE's hint on `part` when its streamed source's RAM heads are
-/// another Part's (#599): `notes`' answer, bank 2's. Closed, none.
+/// another Part's (private #599): `notes`' answer, bank 2's. Closed, none.
 pub(crate) fn heads_hint(
     p: &crate::project::Project,
     part: crate::project::PartId,

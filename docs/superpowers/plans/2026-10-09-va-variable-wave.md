@@ -754,4 +754,4 @@ Spec § ADRs, § Later.
 **At ship, not in this plan:**
 - on-unit bench rows for each MODE (`chimera-stm32/src/bench.rs`, a `bench-va` area), checked against Task 9's bills on rev V and rev Y;
 - the owner's listening pass (and the INIT STAB and FINE2 by ear);
-- issues #130–#136 and #219 re-scoped to § Later's macro-oscillator list.
+- private issues #130–#136 and private #219 re-scoped to § Later's macro-oscillator list.

@@ -121,7 +121,7 @@ fn every_engine_variant_is_a_panel() {
 
 /// DELAY's note is a place in its list, stored `i / 10` (ADR 0302): a
 /// stepped param, so a number between two notes lands on one, on the box
-/// and from `ed set` alike (#1055, ADR 0306).
+/// and from `ed set` alike (private #1055, ADR 0306).
 #[test]
 fn the_delays_note_is_stored_on_a_note() {
     let mut f = fake(EngineType::Algo);
@@ -133,7 +133,7 @@ fn the_delays_note_is_stored_on_a_note() {
 /// A param line's kind is its spec's: a named one (`choice`, `toggle`)
 /// picks by name; else `cont` a `ParamKind::Continuous`, `stepped` one
 /// `quantize` rounds to its step (`Stepped`, `Enum`). The editor snaps
-/// only a stepped one (#1055).
+/// only a stepped one (private #1055).
 #[test]
 fn every_param_line_says_its_specs_kind() {
     use chimera_core::console::ed_schema_pages;

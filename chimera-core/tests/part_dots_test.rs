@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The header's Part dots (#562): the current Part filled bright green, a
+//! The header's Part dots (private #562): the current Part filled bright green, a
 //! sounding one a ring, the rest small and faint.
 #![cfg(feature = "orbit")]
 

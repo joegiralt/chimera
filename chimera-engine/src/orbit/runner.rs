@@ -340,10 +340,10 @@ pub struct OrbitRunner {
     /// The harmony last handed to the `Instrument`: a change re-snaps.
     harmony: Option<Harmony>,
     /// Each Part's SNAP and HELD last handed on: an edit re-snaps its held
-    /// keys at once, as a harmony change does (#322).
+    /// keys at once, as a harmony change does (private #322).
     snaps: [(LiveSnap, Held); MAX_PARTS],
     /// A gate build's `bank2 erase` shut it (`shut_in`): stopped, its
-    /// offs sent, until the write is done (#784).
+    /// offs sent, until the write is done (private #784).
     #[cfg(feature = "bank2-gate")]
     pub(super) shut: Shut,
     /// The external tempo the reverb follows, a beat in samples, with the
@@ -353,7 +353,7 @@ pub struct OrbitRunner {
 
 const _: () = assert!(size_of::<OrbitRunner>() <= 1024);
 
-/// A gate build's `bank2 erase` and ORBIT (#784): playing as ever, asked
+/// A gate build's `bank2 erase` and ORBIT (private #784): playing as ever, asked
 /// to stop by the gate (the next block through the door does it), or
 /// stopped with its offs sent until the write is done.
 #[cfg(feature = "bank2-gate")]
@@ -666,7 +666,7 @@ impl OrbitRunner {
         }
     }
 
-    /// Before bank 2's door closes for a write (#784): every note ORBIT
+    /// Before bank 2's door closes for a write (private #784): every note ORBIT
     /// holds let go now, while its code is still there to send the offs,
     /// the transport down and the harmony let go, so nothing it started
     /// sounds on and a reopen resumes nothing stale. Shut until the gate

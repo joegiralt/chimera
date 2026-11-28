@@ -589,7 +589,7 @@ fn close_tape(ui: &mut chimera_core::ui::UiState) {
     // Still streaming then: the abort asked while the door is open, so
     // bank 2's stop sends CMD12 and drains the card before the door
     // closes; `closed` grounds a burst with no stop only if that too ran
-    // out (#761 m12).
+    // out (private #761 m12).
     #[cfg(not(feature = "sd-probe"))]
     {
         use crate::sd::BUS;
@@ -602,7 +602,7 @@ fn close_tape(ui: &mut chimera_core::ui::UiState) {
         };
         wait();
         // The hold as it is when asked: a burst's renew between the read
-        // and the ask reads again, a few times at most (#766).
+        // and the ask reads again, a few times at most (private #766).
         if (0..4).any(|_| BUS.held().is_some_and(|h| BUS.ask_abort(h))) {
             crate::card_dma::pend();
             wait();

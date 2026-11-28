@@ -6,7 +6,7 @@ use super::*;
 /// The 2040, LADDER, SOFT and tapped FOLD bill what the unit reads.
 #[test]
 fn the_2040_and_ladder_bill_the_unit() {
-    // Unit bench 2026-10-19, rev V, ROUTING, `/VOICE` slope (#642).
+    // Unit bench 2026-10-19, rev V, ROUTING, `/VOICE` slope (private #642).
     assert_eq!(FilterKind::K2040.cost(K2040Voice::Exp), Cost(136));
     assert_eq!(FilterKind::K2040.cost(K2040Voice::Rev2), Cost(78));
     assert_eq!(FilterKind::Ladder.cost(K2040Voice::Exp), Cost(176));
@@ -21,7 +21,7 @@ fn the_2040_and_ladder_bill_the_unit() {
 /// Every built (TYPE, MODE, VOICE) bills `max(0, cycles − OLD_LP24)`:
 /// CLEAN 35–80 and DIRTY 70 sit under LP24's 95 (host counts, plan §
 /// Measured, Task 15); the 2040 REV2 78, EXP 136 and LADDER 176 as the
-/// unit reads them (#642, ADR 0104), billed its costliest mode.
+/// unit reads them (private #642, ADR 0104), billed its costliest mode.
 #[test]
 fn filter_bills_each_type_and_mode() {
     use FilterKind as K;
@@ -265,7 +265,7 @@ fn a_running_clipper_bills_until_it_stops() {
 }
 
 /// The 2040 bills by its VOICE alone (spec § Cost), as measured over
-/// `OLD_LP24` (95): REV2 78 cycles, EXP 136 (the unit's, #642); CLEAN ignores VOICE.
+/// `OLD_LP24` (95): REV2 78 cycles, EXP 136 (the unit's, private #642); CLEAN ignores VOICE.
 #[test]
 fn the_2040_bills_its_voice() {
     let mut f = chimera_core::params::FilterParams::default();

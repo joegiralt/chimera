@@ -1,11 +1,11 @@
 # 0050. Gain staging: an output trim and a final peak limiter
 
 - **Status:** Proposed
-- **Deciders:** owner; firmware (#190)
+- **Deciders:** owner; firmware (private #190)
 
 ## Context
 Nothing in the bus left headroom. A host probe that drives the real FX
-types and the real `Instrument` (#190) measured:
+types and the real `Instrument` (private #190) measured:
 
 - The voice sum had no trim. Eight saws at 0.8 peak summed to 4.93
   (+13.9 dBFS). Three voices, with the FX off, already clipped the DAC.
@@ -14,7 +14,7 @@ types and the real `Instrument` (#190) measured:
 - The sends are taken from that hot bus. The reverb's return is `WET_GAIN`
   4.54, about +11 dB over the send's peak at MIX 1 (+12 dB with TIME and
   SIZE at max). The i16 ring reaches its rail only at maximum settings
-  (#142).
+  (private #142).
 - The compressor's makeup (up to +24 dB) and the tape's 1.78 ceiling both
   fed the only safety, the hard `clamp(-1, 1)` in `to_dac`. At maximum
   settings 85 % of samples were clamped.
@@ -96,7 +96,7 @@ types and the real `Instrument` (#190) measured:
 - **Recalibrating the reverb (`WET_GAIN`).** The reverb's hot return is
   part of the sound the owner likes. With the trim and the limiter in
   place it cannot clip the DACs. Whether it should be quieter is a
-  question for the ear, kept for later (#190).
+  question for the ear, kept for later (private #190).
 - **Trimming the voice sum, sends included (this ADR's first draft).**
   It changed the reverb's character, as above.
 - **Trimming the voice sum around the FX bus (the second draft).** The
@@ -126,7 +126,7 @@ types and the real `Instrument` (#190) measured:
   - With typical FX (sends 0.3) its peak is 17,700 of 32,767 in the probe,
     and 6,852 to 13,646 with real voices, with no word on the rail.
   - At send 1 with the default Sound, or at maximum settings, it reaches
-    the rail as before: 6.3 % of the words at maximum (#142, separate).
+    the rail as before: 6.3 % of the words at maximum (private #142, separate).
 - **The limiter will pump at high reverb sends.** At MIX 1 the reverb's
   return peaks 11–12 dB over its send, and more with the long settings. At
   send 1 the limiter takes 16–18 dB of gain reduction. Whether the
@@ -149,7 +149,7 @@ types and the real `Instrument` (#190) measured:
   - If the limiter costs more than 28 cycles, the costliest patch (889)
     drops from five voices to four on rev Y. Rev V keeps six up to 306
     cycles.
-  - The FX bus is already over its target (#141).
+  - The FX bus is already over its target (private #141).
   - The trim itself costs nothing: it folds into the limiter's constants.
 - Memory: `Limiter` is 1,688 bytes inside `FxBus`, in AXI SRAM: one block
   of all three pairs (1,536 B) and the gain state. No heap. Flash grows by
@@ -167,10 +167,10 @@ types and the real `Instrument` (#190) measured:
   and its knee is smooth. The quintic meets its ceiling with zero slope
   and zero curvature, so the clamp there adds no corner
   (`the_tapes_clip_has_no_hard_corner`). The ring's i16 rail is a hard
-  edge, but it is off at typical sends (#142).
+  edge, but it is off at typical sends (private #142).
 
 ## Sources
-Issue #190 and its probe (`gainprobe`); #141 (FX bus cost); #142 (ring
+Private issue #190 and its probe (`gainprobe`); private #141 (FX bus cost); private #142 (ring
 rail); ADR 0030 (master section); ADR 0011 (goldens); M. van Herk, "A fast
 algorithm for local minimum and maximum filters on rectangular and
 octagonal kernels", Pattern Recognition Letters 13 (1992);

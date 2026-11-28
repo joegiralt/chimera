@@ -47,7 +47,7 @@ fn sync_page_edits_what_orbit_is_sent() {
     assert_eq!(published(&ui), SyncMode::Int);
 }
 
-/// #515: B is PROGRAM IN, OFF out of the box; SYSTEM keeps it, and a
+/// private #515: B is PROGRAM IN, OFF out of the box; SYSTEM keeps it, and a
 /// SYSTEM from before it reads OFF.
 #[test]
 fn program_in_is_on_the_sync_page() {

@@ -89,7 +89,7 @@ pub enum RecordTag {
     /// critical: an older build loads the Sound without them, and `Routes`
     /// keeps its 640 B bound (ADR 0102).
     PerfRoutes,
-    /// A project Part's controller map (#807, ADR 0226): its name, 16 B
+    /// A project Part's controller map (private #807, ADR 0226): its name, 16 B
     /// padded, after the Part's `Origin`. Not critical.
     Controller,
     /// A controller map file's section: its code (`midi_map::ctl::Section`),

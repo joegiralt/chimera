@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A Part's FREE LFOs run on its phase clock (ADR 0135, #489): every voice
+//! A Part's FREE LFOs run on its phase clock (ADR 0135, private #489): every voice
 //! of the Part at one phase, whenever its note started; RETRIG restarts; a
 //! RATE change keeps the phase; nothing on the audio path allocates.
 
@@ -118,7 +118,7 @@ fn shared(snd: &Sound) -> Box<AudioShared> {
     Box::new(AudioShared::from_performance(&perf))
 }
 
-/// #489: two notes started 37 blocks apart on a FREE LFO play it at one
+/// private #489: two notes started 37 blocks apart on a FREE LFO play it at one
 /// phase, the Part's (each voice ran its own before).
 #[test]
 fn free_lfos_of_two_voices_share_the_part_phase() {

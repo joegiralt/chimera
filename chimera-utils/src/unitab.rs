@@ -598,7 +598,7 @@ mod tests {
     }
 
     /// A DRUM Part's library file: its Sound's records, then its kit's
-    /// (ADR 0305), which the Sound skips (#1060).
+    /// (ADR 0305), which the Sound skips (private #1060).
     #[test]
     fn a_drum_parts_library_file_reads_its_sound() {
         use chimera_core::storage::{

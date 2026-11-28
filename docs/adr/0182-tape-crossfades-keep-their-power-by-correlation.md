@@ -1,7 +1,7 @@
 # 0182. TAPE's long crossfades keep their power, the law picked by the material's correlation
 
 - **Status:** Proposed
-- **Deciders:** owner (#698), firmware
+- **Deciders:** owner (private #698), firmware
 
 ## Context
 Musical finding 9. LOOP's fades and STRETCH's splices used gains that sum to 1 (a smoothstep on a linear ramp). That is right for correlated material (a held tone, a short loop) and leaves −3 dB at the middle of uncorrelated material: LOOP on a choir or noise bed dipped once a pass ("at some lengths it pulses"), and STRETCH POLY at D-TIME 50 ms fluttered by up to 3 dB at 40 Hz. Equal-power gains on correlated material peak at +2.8 dB instead, past the bounds `tape_bounds_test` and ADR 0103 hold.
@@ -22,5 +22,5 @@ Musical finding 9. LOOP's fades and STRETCH's splices used gains that sum to 1 (
 - Saved LOOP and STRETCH Sounds on uncorrelated material sound steadier; they load safely.
 
 ## Sources
-- Musical finding 9; #698. Kontakt manual (crossfade curves); the constant-power pan law.
+- Musical finding 9; private #698. Kontakt manual (crossfade curves); the constant-power pan law.
 - `chimera-engine/src/dsp/tape_engine/{heads,mod,stretch}.rs`.

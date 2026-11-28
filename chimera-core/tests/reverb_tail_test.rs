@@ -181,7 +181,7 @@ fn edge_ratio(x: &[f32]) -> (f32, usize) {
 /// No tail bends harder at a block edge than within its blocks by more
 /// than the listen QA's click bar (3×): `TailGate`'s gain ramps up as it
 /// ramps down, snapping only on an onset. Opening at once stepped HALL
-/// 3.4×, BLOOM 14.5×, QUAD 4.9× and REVERSE 3.5× (#499).
+/// 3.4×, BLOOM 14.5×, QUAD 4.9× and REVERSE 3.5× (private #499).
 #[test]
 fn a_tail_never_steps_on_a_block_edge() {
     for t in ReverbType::ALL {

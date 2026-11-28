@@ -1,6 +1,6 @@
 > Kept from the circuit-2040 lab ledger (private notes, 2026-10-20). Paths and commands below are the lab's, on branch `circuit-2040`; the models now live in `chimera-circuits/src/ssm2040_prophet/` (see `README.md`). The WAVs it names stay in the ledger.
 
-# Filter STABILITY: per-voice spread and drift (#711)
+# Filter STABILITY: per-voice spread and drift (private #711)
 
 The hypothesis is that the Prophet's character is partly that each voice has its own 2040 with an exponential converter that is not temperature-compensated. SD411 shows R479 as a plain 1 % 1 K, with no tempco resistor, and the tech manual § 4-17 says "the filters will drift and they will never track as well as the oscillators". So every voice's cutoff sits a little apart, wanders slowly and tracks the keyboard a little differently. Desktop only. Lab code: `chimera-utils/src/stability.rs` (`c2040-stability`, env `STAB_OUT`, `NGSPICE`), branch `circuit-2040`.
 

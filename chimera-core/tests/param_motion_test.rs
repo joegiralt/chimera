@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Every parameter the Part's knobs glide is smooth, never steppy (ADR
-//! 0112, #419): each of `KNOBS`, the registry's own list, turned through
+//! 0112, private #419): each of `KNOBS`, the registry's own list, turned through
 //! the real path (the panel's acceleration, `Block::nudge`, a publish, the
 //! Instrument), held under a sounding note.
 //!
@@ -205,7 +205,7 @@ fn every_knob_lands_on_the_stored_value() {
     }
 }
 
-/// The declarations #419 asked for, by name: the steppy knobs it found glide
+/// The declarations private #419 asked for, by name: the steppy knobs it found glide
 /// at the knobs' 30 ms; CRSE and TRNSP step.
 #[test]
 fn the_419_knobs_are_declared() {
@@ -242,7 +242,7 @@ fn the_419_knobs_are_declared() {
 
 /// An op LEVEL turned to 0 under a held note keeps sounding while it glides
 /// (ADR 0112): the allocator bills it until the kernel stops running it,
-/// then drops it (#424).
+/// then drops it (private #424).
 #[test]
 fn a_level_gliding_to_zero_is_billed_until_it_lands() {
     use chimera_core::addr::Op;

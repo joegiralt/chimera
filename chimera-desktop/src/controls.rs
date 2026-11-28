@@ -140,7 +140,7 @@ mod tests {
         chimera_hal::ALL_ENCODERS.map(|e| c.encoder_delta(e))
     }
 
-    /// The piano's black keys turn nothing (#93); Q-Y turn A-F, Shift down.
+    /// The piano's black keys turn nothing (private #93); Q-Y turn A-F, Shift down.
     #[test]
     fn piano_keys_turn_no_encoder() {
         assert_eq!(deltas(&[Key::S, Key::D, Key::G, Key::H]), [0; NUM_ENCODERS]);

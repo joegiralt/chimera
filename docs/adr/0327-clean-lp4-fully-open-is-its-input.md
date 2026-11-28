@@ -1,10 +1,10 @@
 # 0327. CLEAN LP4 fully open is its input: the top third of an octave opens it
 
 - **Status:** Accepted (2026-11-22)
-- **Deciders:** owner (2026-11-22, #695: bypass when CUTOFF is fully open, and never steppy); firmware (bug batch D3)
+- **Deciders:** owner (2026-11-22, private #695: bypass when CUTOFF is fully open, and never steppy); firmware (bug batch D3)
 
 ## Context
-CLEAN LP4 at CUTOFF 20 kHz was 4 dB down at 15 kHz, with a spectral centroid 31 % lower (#695), and every INIT Sound sits there. A dry/wet crossfade alone notches: LP4 lags ~180° at its cutoff, so mixing the two cut 13 dB mid-band. A hard bypass at the top steps by 4 dB.
+CLEAN LP4 at CUTOFF 20 kHz was 4 dB down at 15 kHz, with a spectral centroid 31 % lower (private #695), and every INIT Sound sits there. A dry/wet crossfade alone notches: LP4 lags ~180° at its cutoff, so mixing the two cut 13 dB mid-band. A hard bypass at the top steps by 4 dB.
 
 ## Decision
 - **`clean::OpenTop`.** Over CUTOFF's top third of an octave, 15.87 to 20 kHz:

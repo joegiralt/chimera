@@ -5,7 +5,7 @@
 - **Amends:** [0200](0200-scrub-s-finger-aims-before-it-drags.md) (the aim is two poles of 20 ms, not one of 40), [0093](0093-tape-plays-12-bit-card-sources-through-six-ram-models.md) § SCRUB (LENGTH's law, the key)
 
 ## Context
-After #747 (ADR 0200) SCRUB's finger no longer snaps, but three things kept it from playing well:
+After private #747 (ADR 0200) SCRUB's finger no longer snaps, but three things kept it from playing well:
 - **The jog still rippled.** The jog's speed was the count of the detents in the last 125 ms. At 25 detents a second that count is 3 or 4, so the speed stepped by a third as detents entered and left the window. A turn's time is also its UI pass's (33 ms), not the hand's. On the deck's own head probe (a 4 s window, SPEED 0, two-block readings from 1.0 to 1.9 s), the head's speed under that jog swung by 0.77, 0.28 and 0.11 of its mean at DRAG 10, 32 and 120 ms.
 - **FINGER did nothing as loaded.** SCRUB's LENGTH defaulted to 1, which is a loop the length of the window, so the finger had no room. A musical scrub took three steps (shorten LENGTH, then move FINGER, then fix XFADE). LENGTH was also a share of the window, so no single default could be a given time: a share that gives 70 ms on a 4 s source gives 37 ms on 1 s and 180 ms on 30 s.
 - **A key did nothing but pitch.** SCRUB is vari-speed, so pitch already comes from SPEED and the finger. A key could not choose where in the source to play, as an Octatrack slice or a Digitakt start does.
@@ -28,7 +28,7 @@ After #747 (ADR 0200) SCRUB's finger no longer snaps, but three things kept it f
      - 70 ms is the middle of the band: the loop repeats at 14 Hz, well under fusion, and holds several periods of anything pitched.
 5. **KEY: POSITION or PITCH** (param 21, `KeyMode`, on SCRUB's page). The default is POSITION.
    - **POSITION:** a key places the finger and plays at ROOT.
-     - **The places.** There are 12 places an octave (`KEY_PLACES`), every octave alike. C places the finger at the window's start, C♯ 1/12 of the way along, and up to B at 11/12. This is SLICE's octave grid (#748, ADR 0199 on the `tape-slice` branch), so any octave and either hand play the whole source.
+     - **The places.** There are 12 places an octave (`KEY_PLACES`), every octave alike. C places the finger at the window's start, C♯ 1/12 of the way along, and up to B at 11/12. This is SLICE's octave grid (private #748, ADR 0199 on the `tape-slice` branch), so any octave and either hand play the whole source.
      - **The range.** Places are relative to START and END: they are shares of the finger's room, the window less the loop.
      - **Quantised, not continuous.** Each key is one of 12 steps. FINGER gives the fine placement.
      - **FINGER adds to the key's place.** The finger sits at `place + FINGER`, at most the room's end. At FINGER 0 a key plays its own place. Turning FINGER, a CC or a route moves the finger from there. C plays exactly as before.
@@ -43,12 +43,12 @@ After #747 (ADR 0200) SCRUB's finger no longer snaps, but three things kept it f
    - `KeyMode` is the KEY enum. The deck holds the key as `Option<Place>`, where `None` is PITCH, so no PITCH note can carry a place.
 
    The tests cover only what the types can't: the timings, the ripple bounds, the codec and the audio.
-7. **Codes are append-only.** KEY is param 21 (17 and 18 are SLICE's on #748, 19 and 20 PLAY's on tape-play), and its disk codes are 0 POSITION and 1 PITCH. A Sound saved before this ADR has no KEY and loads at POSITION, and its LENGTH reads by the new law. Under the owner's no-legacy-compat rule it loads safely but may sound different. Every other machine is bit for bit: `golden_test`'s ONE, LOOP, PING, TRON, STRETCH and WAVE renders are unchanged.
+7. **Codes are append-only.** KEY is param 21 (17 and 18 are SLICE's on private #748, 19 and 20 PLAY's on tape-play), and its disk codes are 0 POSITION and 1 PITCH. A Sound saved before this ADR has no KEY and loads at POSITION, and its LENGTH reads by the new law. Under the owner's no-legacy-compat rule it loads safely but may sound different. Every other machine is bit for bit: `golden_test`'s ONE, LOOP, PING, TRON, STRETCH and WAVE renders are unchanged.
 
 ## Measured
 The deck's head probe as described in Context. The swing is (highest − lowest) over the mean.
 
-| Input | DRAG | #747 | This ADR |
+| Input | DRAG | private #747 | This ADR |
 |---|---|---|---|
 | jog, 25 detents/s, 33 ms pass | 10 ms | 0.772 (×2.23) | 0.215 (×1.25) |
 | | 32 ms | 0.280 (×1.32) | 0.098 (×1.10) |
@@ -57,7 +57,7 @@ The deck's head probe as described in Context. The swing is (highest − lowest)
 | | 32 ms | 0.063 | 0.035 |
 | | 120 ms | 0.035 | 0.029 |
 
-At the default DRAG the jog's swing is 0.35 of #747's, more than halved. `scrub_finger_speed_never_steps` (0200's test, at DRAG 0, 0.3, 0.6 and 1) now measures:
+At the default DRAG the jog's swing is 0.35 of private #747's, more than halved. `scrub_finger_speed_never_steps` (0200's test, at DRAG 0, 0.3, 0.6 and 1) now measures:
 - a jump at 0.15 of its peak at most, for its first block and its largest change;
 - a 33 ms staircase at ×1.16 at most.
 
@@ -79,7 +79,7 @@ Its bounds are tightened from 0.4 and ×1.4 to 0.2 and ×1.2.
   - FINGER's hint (one string and its arm), `SlotCtx::keys_place`;
   - `UiDoor::jog`, and `MAX_SOUND_COST` 2 656 → 2 672 (one more param).
 
-  Measured on the ORBIT build (`just firmware-orbit`) against tape-streaming `8d0faa8d` (#747 merged):
+  Measured on the ORBIT build (`just firmware-orbit`) against tape-streaming `8d0faa8d` (private #747 merged):
   - **bank 1: +396 B** (904,952 → 905,348 B). By symbol: KEY's codec arms and spec about +260 B (`write`, `set_enum_code`, `enum_ident`, `enum_code`, `get` and `TAPE_ENGINE_SPECS` +226 B, their switch tables the rest), FINGER's hint and `SlotCtx::keys_place` +56 B, the door call in the input path +48 B, and the rest outlining and alignment;
   - **bank 2: +2,208 B** (258,144 → 260,352 B): the jog's estimator, `scrub`'s units, the key's place and the second aim pole.
 
@@ -91,4 +91,4 @@ Its bounds are tightened from 0.4 and ×1.4 to 0.2 and ×1.2.
 - `chimera-core/src/ui/jog.rs`, `chimera-engine/src/dsp/tape_engine/mod.rs` (`scrub_block`, `scrub_size`, `key_place`, `AIM_S`), `machine.rs` (`SCRUB_LENGTH_DEFAULT`), `params.rs` (`KeyMode`), `chimera-core/src/ui/view.rs` (`KEY_HINT`).
 - Tests: `tape_scrub_play_test`, `tape_models_test::scrub_finger_speed_never_steps` and `scrub_drag_slews`, `tape_machines_test::jog_*`.
 - (private notes) (the probe, the block-rate model, the renders and the listening page).
-- Precedent: Elektron Octatrack slice mode and Digitakt sample start (a key chooses where); Morphagene's Slide (a slewed position); SLICE's octave grid (ADR 0199 on the `tape-slice` branch, #748).
+- Precedent: Elektron Octatrack slice mode and Digitakt sample start (a key chooses where); Morphagene's Slide (a slewed position); SLICE's octave grid (ADR 0199 on the `tape-slice` branch, private #748).

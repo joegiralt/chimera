@@ -68,7 +68,7 @@ fn print(blocks: &[[f32; BLOCK_SIZE]]) -> u64 {
 
 /// The scenes' prints before the move (`896bae53`, OSC 1's MOD render
 /// called in place; SOFT SYNC's at `52b48dd7`, OSC 2's reversing render
-/// called in place; LOOPFM's re-recorded for its curve, #683).
+/// called in place; LOOPFM's re-recorded for its curve, private #683).
 const BEFORE: [(VaMode, u8, u64); 6] = [
     (VaMode::Fm, 48, 0x69d1_9009_2f94_a263),
     (VaMode::Fm, 84, 0xe30a_41c6_2610_2b05),
@@ -134,7 +134,7 @@ fn the_door_modes_play_through_the_door_and_are_silent_closed() {
             ..scene(48, b, VaMode::Fm)
         }
     };
-    // AM plays its corrected product open, bank 1's closed (#660)
+    // AM plays its corrected product open, bank 1's closed (private #660)
     let modes = VaMode::ALL
         .into_iter()
         .filter(|m| !m.in_bank2() && *m != VaMode::Am);

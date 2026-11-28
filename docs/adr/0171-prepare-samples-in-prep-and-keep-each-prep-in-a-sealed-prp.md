@@ -4,7 +4,7 @@
 - **Deciders:** owner (decisions 2, 3 and 8, 2026-10-15), firmware
 
 ## Context
-TAPE becomes a sampler with a preparation stage (#476). Every serious sampler keeps the audio untouched and saves the preparation beside it: the Octatrack's `.ot`, the MPC's program, the Blackbox's preset. Rewriting the audio is a separate, explicit act. The owner ruled that PREP is its own mode with its own UI language (as SETTINGS has, ADR 0066), that a `.PRP` beside the `.SRC` holds the prep, and that sound-changing tools render new files and never overwrite. Sources are sealed, write-once and named by CRC (ADR 0087, 0093, 0106). The FAT layer has no rename (ADR 0048). Mutable files are A/B pairs (ADR 0045). The owner power-pulls the unit.
+TAPE becomes a sampler with a preparation stage (private #476). Every serious sampler keeps the audio untouched and saves the preparation beside it: the Octatrack's `.ot`, the MPC's program, the Blackbox's preset. Rewriting the audio is a separate, explicit act. The owner ruled that PREP is its own mode with its own UI language (as SETTINGS has, ADR 0066), that a `.PRP` beside the `.SRC` holds the prep, and that sound-changing tools render new files and never overwrite. Sources are sealed, write-once and named by CRC (ADR 0087, 0093, 0106). The FAT layer has no rename (ADR 0048). Mutable files are A/B pairs (ADR 0045). The owner power-pulls the unit.
 
 ## Decision
 - **Prep types:** RAW (trim, loop, root), KIT (up to 64 slices with key policy), ZONES (key ranges and roots over a zone set's layout), REEL (up to 32 splices, 8 programs).
@@ -21,7 +21,7 @@ TAPE becomes a sampler with a preparation stage (#476). Every serious sampler ke
   - **Precision** (owner, 2026-10-15, from the UX review): one view rule (the view centres on the last-touched mark; a detent moves one pixel at every zoom; ZOOM eases down to 1 sample a pixel; MIX + ZOOM scrolls). EDIT opens **FOCUS** on any mark (FINE to the sample, directional zero-crossing jumps, play from and up to the mark, height zoom, the loop seam); SEQ returns. A persistent head with HERE tools; a played key selects its slice. Positions read to the sample; LOOP and GRID take BEATS at a TEMPO. SNAP goes to the next crossing in the direction of the turn, so it can't trap a mark.
   - **Undo:** 8 levels of the prep's marks (about 11 KB in AXI), MIX + SEQ undo and MIX + EDIT redo, a hint after each edit. PREP has no MIDI learn, so MIX + SEQ is free there. Renders aren't undone: they never overwrite, and an unwanted one is deleted in SAMPLES. Undo replaces the hand-edit prompt.
   - **Nothing depends on pushing an encoder** (ADR 0140: optional hardware); a push may only be a shortcut.
-- **SETTINGS › SAMPLES** is the library in SETTINGS' list language: sources and their preps by category, DELETE (refused while a saved Sound uses the source), RESAMPLE, CARD TEST, CLEAN UP (#398, plus: a `.PRP` whose source is gone is deleted).
+- **SETTINGS › SAMPLES** is the library in SETTINGS' list language: sources and their preps by category, DELETE (refused while a saved Sound uses the source), RESAMPLE, CARD TEST, CLEAN UP (private #398, plus: a `.PRP` whose source is gone is deleted).
 - **A card write in PREP fades streamed notes out and back in** (ADR 0172).
 
 ## Alternatives considered
@@ -43,4 +43,4 @@ TAPE becomes a sampler with a preparation stage (#476). Every serious sampler ke
 - (private notes) §§ 1, 2.2, 4.
 - Octatrack manual OS 1.25 (AUDIO EDITOR, the `.ot` file); Akai MPC (Sample Edit, Chop, Convert to program); 1010music Blackbox (preset XML beside WAVs). Behaviour only (ADR 0114).
 - (private notes) (the adversarial UX review); `mockups/index.html` (Proposed: precision) and `walkthrough.html#pro`.
-- ADR 0044, 0045, 0048, 0066, 0081, 0086, 0087, 0093, 0102, 0106, 0137, 0140, 0143; issue #398.
+- ADR 0044, 0045, 0048, 0066, 0081, 0086, 0087, 0093, 0102, 0106, 0137, 0140, 0143; private issue #398.

@@ -22,7 +22,7 @@ pub const CLICK_RATIO: f32 = 3.0;
 
 /// Why `snd`'s clicks are left to the ear instead of `CLICK_RATIO`, if
 /// they are. VA's RING multiplies two edged waves, and where their edges
-/// meet the product pulses: two saws read 17× at a note's onset (#488).
+/// meet the product pulses: two saws read 17× at a note's onset (private #488).
 /// The ideal additive-saw reference pulses the same, so it is RING's
 /// character, not a fault (judged 2026-10-13); its DSP is unchanged. Only
 /// RING: XOR and BITS are exempt from the alias gate (ADR 0118 point 3),
@@ -40,7 +40,7 @@ const FLOOR: f32 = 1e-3;
 
 /// How far a click looks for its peers: ±64 ms, a period down to 15.6
 /// Hz, C1's sub (C0, 16.4 Hz). ±1024 (47 Hz) read a low sub's edges, one a
-/// period, as clicks (#485).
+/// period, as clicks (private #485).
 const REACH: usize = 3_072;
 
 /// Samples about a candidate that its own click spreads into.
@@ -108,7 +108,7 @@ const ONSET_RAMP: f32 = 1.0 / 16.0;
 /// `qa`, told where `takes` start (fresh notes, the render's first
 /// included): a take's onset from silence has no peers before it, and its
 /// attack (the engine's declicked ramp, then the source's own) bends more
-/// than anything after it, so curvature alone flags it (#385). The first
+/// than anything after it, so curvature alone flags it (private #385). The first
 /// `ONSET` samples of each take are judged instead by their steepest step,
 /// against the material's own over the `REACH` after or the declick ramp's
 /// at the onset's level: a step at an onset still fails.

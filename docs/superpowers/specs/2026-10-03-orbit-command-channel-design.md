@@ -393,7 +393,7 @@ Skips and repeats exercise TB(c). Every publish goes through `Writer::publish`, 
 
 ### 5.0 What the `UiState` cap protects (finding, and the ruling applied)
 
-- **The guard** is `ui_state_fits_the_ui_reserve` in `chimera-core/tests/memory_budget_test.rs`: `size_of::<UiState>() − size_of::<Project>() ≤ 4 * 1024`. It came in at 2 KB and was raised to 4 KB in 7c87aab0 (SETTINGS, #300) for the project listing (`MAX_LISTED`). No ADR set it.
+- **The guard** is `ui_state_fits_the_ui_reserve` in `chimera-core/tests/memory_budget_test.rs`: `size_of::<UiState>() − size_of::<Project>() ≤ 4 * 1024`. It came in at 2 KB and was raised to 4 KB in 7c87aab0 (SETTINGS, private #300) for the project listing (`MAX_LISTED`). No ADR set it.
 - **Where `UiState` lives.** On the unit it is one `static mut UI: MaybeUninit<UiState>` in AXI (`chimera-stm32/src/shared.rs`), built in place by `UiState::init_in_place`. It never passes through `main`'s frame. The stack is in DTCM (ADR 0025, which also notes `UiState` moved to AXI).
 - **What the AXI budget charges for it.** `axi_residents_fit` charges a fixed `UI_RESERVE` of 64 KB (`hw.rs`) for everything in `UiState` besides its `Project`, whatever its real size. The 3,832 B in use is 6 % of that. So up to 64 KB of growth changes neither `AXI_RESIDENT` nor the 64 KB of AXI kept spare.
 - **Copies.** `UiState` is neither `Clone` nor `Copy`. The firmware holds it as `&'static mut` and never moves it. The host builds it with `UiState::new()` (`by_value`) under `Box::new`, on a host thread stack of several MB. The one by-value copy in the shells is `*ui.orbit()` (the 144 B `OrbitUi`) in both `card_work` closures, which § 3 removes.

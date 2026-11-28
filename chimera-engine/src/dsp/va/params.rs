@@ -19,18 +19,18 @@ pub enum VaMode {
     Ring = 2,
     Xor = 3,
     Bits = 4,
-    /// OSC 2 frequency-modulates OSC 1 linearly, through zero (#601).
+    /// OSC 2 frequency-modulates OSC 1 linearly, through zero (private #601).
     Fm = 5,
     /// OSC 2 scales OSC 1, unipolar to BLEND 85, then on into ring at 127
-    /// (#603, #675, ADR 0176).
+    /// (private #603, private #675, ADR 0176).
     Am = 6,
-    /// The larger of the two oscillators, its kinks rounded (#605).
+    /// The larger of the two oscillators, its kinks rounded (private #605).
     Max = 7,
-    /// Each oscillator loops back on its own frequency (#613).
+    /// Each oscillator loops back on its own frequency (private #613).
     LoopFm = 8,
-    /// OSC 2's read reverses at OSC 1's wraps: mirrored sync (#604).
+    /// OSC 2's read reverses at OSC 1's wraps: mirrored sync (private #604).
     SoftSync = 9,
-    /// OSC 2 phase-modulates OSC 1, a CZ-like phase distortion (#602).
+    /// OSC 2 phase-modulates OSC 1, a CZ-like phase distortion (private #602).
     Phase = 10,
 }
 
@@ -247,7 +247,7 @@ pub static VA_SPECS: [ParamSpec; 14] = [
     uni(5, "STAB", "STAB", 1.0).glyph(FocusGlyph::Stability),
     coarse(6, "CRSE1", "CR1"),
     fine(7, "FINE1", "FN1"),
-    // SHAPE draws the wave it makes at its oscillator's WAVE (#980).
+    // SHAPE draws the wave it makes at its oscillator's WAVE (private #980).
     uni(8, "SHAPE1", "SHAPE1", 0.0)
         .short("SH1")
         .glyph(FocusGlyph::Va(VaGlyph::Wave(VaOsc::One))),

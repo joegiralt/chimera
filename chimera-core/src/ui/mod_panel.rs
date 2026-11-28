@@ -72,7 +72,7 @@ static B_ENV: ModPanel = ModPanel {
         TYPE,
     ],
 };
-/// FREE and SYNC (RISE reads RATE until #44 gives SYNC a clock).
+/// FREE and SYNC (RISE reads RATE until private #44 gives SYNC a clock).
 static B_LFO: ModPanel = ModPanel {
     slots: [
         MODE,

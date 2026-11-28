@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! #695 (owner 2026-11-22): CLEAN LP4 fully open (CUTOFF 20 kHz) is
+//! private #695 (owner 2026-11-22): CLEAN LP4 fully open (CUTOFF 20 kHz) is
 //! bypassed, its LEVEL kept. Over the top third of an octave the cascade
 //! opens toward Nyquist and the dry comes in, so a sweep to the top or
 //! away from it never steps (`clean::OpenTop`).
@@ -183,7 +183,7 @@ fn rms_of_diff(a: &[f32], b: &[f32]) -> f32 {
     (a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum::<f32>() / a.len() as f32).sqrt()
 }
 
-/// FB and a FREQ tap move LP4 fully open (#1135's review, I1): each
+/// FB and a FREQ tap move LP4 fully open (private #1135's review, I1): each
 /// sample's `g` after them is lifted and weighed, so modulation reaches
 /// the top. 0.4 (7b94ccd17), a plain LP4 at 20 kHz, moved it by `BASE`
 /// (RMS of modulated − unmodulated). The tap reads 1.1-1.3× it; FB up to
@@ -219,7 +219,7 @@ fn d2(y: &[f32]) -> f32 {
         .fold(0.0f32, f32::max)
 }
 
-/// A 1 kHz sine at RES 0 and 0.9, 8 kHz to the top and back (#1135's
+/// A 1 kHz sine at RES 0 and 0.9, 8 kHz to the top and back (private #1135's
 /// review, minor 4): a jump in one block and a sweep over 64 never ring
 /// near Nyquist, where a fold or fuzz after would alias it down. Fully
 /// open is the input, so its own second difference (0.0043) is the
@@ -286,7 +286,7 @@ fn q_tapped_sweep(q: f32) -> Vec<f32> {
 }
 
 /// A Q tap's RES through the band's lower edge never steps the gain
-/// (#1135's re-review): the trim is the ramp's on both sides of `lo`.
+/// (private #1135's re-review): the trim is the ramp's on both sides of `lo`.
 /// RES ½ tapped up 0.4 is `k` 0.1, whose trim took 3.6 dB off a block
 /// as CUTOFF crossed `lo`; now its steepest block is the untapped
 /// sweep's, 0.0003 dB.

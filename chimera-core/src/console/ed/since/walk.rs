@@ -55,7 +55,7 @@ pub(super) fn values_but(
 }
 
 /// Each listed value of `c`'s schema, answered where `say(block, moved)`;
-/// the delay's note read at the answer's fold `delay` (#1059).
+/// the delay's note read at the answer's fold `delay` (private #1059).
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.walk"))]
 fn walk(
     ui: &UiState,

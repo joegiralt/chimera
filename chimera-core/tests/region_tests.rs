@@ -326,7 +326,7 @@ fn focus_with(look: Look) -> RegionData {
 }
 
 /// The focused slot turning dimmed (or absent) alone redraws the focus
-/// band: a look can change without a `matrix_rev` bump (#123).
+/// band: a look can change without a `matrix_rev` bump (private #123).
 #[test]
 fn region_data_focus_looks_differ() {
     assert_eq!(focus_with(Look::Dimmed), focus_with(Look::Dimmed));
@@ -334,7 +334,7 @@ fn region_data_focus_looks_differ() {
     assert_ne!(focus_with(Look::Live), focus_with(Look::Absent));
 }
 
-/// Mod matrix (#161): the grid under the header, the one-line readout under
+/// Mod matrix (private #161): the grid under the header, the one-line readout under
 /// it, tiling the screen.
 #[test]
 fn matrix_regions_tile_grid_then_readout() {
@@ -372,7 +372,7 @@ fn matrix_keys_carry_rev_amount_and_scroll() {
     let grid = |sx, rev| RegionData::grid(1, 0, sx).keyed(rev, 0);
     assert_ne!(grid(0, 3), grid(1, 3));
     assert_ne!(grid(0, 3), grid(0, 4));
-    // A column going inert (ALG B set to ALG A) redraws both (#188).
+    // A column going inert (ALG B set to ALG A) redraws both (private #188).
     assert_ne!(
         route(500, 3),
         RegionData::route(1, 0, 2, 500).keyed(3, 0b10)

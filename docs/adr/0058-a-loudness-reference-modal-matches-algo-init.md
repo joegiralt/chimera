@@ -3,7 +3,7 @@
 - **Status:** Superseded by [0063](0063-levels-at-the-factory-median.md)
 - **Deciders:** owner; firmware (Modal 2, task 16)
 - **Relates to:** ADR 0050 (the output trim and the −1 dBFS limiter),
-  ADR 0056 (Modal's four models, `BOW_OUT`, #231)
+  ADR 0056 (Modal's four models, `BOW_OUT`, private #231)
 
 ## Context
 On hardware the owner hears the physical models as much quieter than FM.
@@ -55,7 +55,7 @@ Nothing tied one engine's level to another's:
   never steps under a sounding note.
   - It comes after BANK's `tanh·2`, SYMP's tanh and the voice's drive,
     filter and folder. None of them is driven harder than before. In
-    particular the bank's saturation (#231) is unchanged.
+    particular the bank's saturation (private #231) is unchanged.
   - The engine still judges its own silence before the gain, so voice
     lifetimes don't change.
 - **`BOW_OUT` stays in the bow.** It sets the bow's level into the voice's
@@ -118,7 +118,7 @@ Nothing tied one engine's level to another's:
 - **Some DC now shows.** Each model's DC keeps its ratio to the note, but
   its absolute level rises with the gain. At the DAC it now crosses the
   sweep's −46 dBFS in a few cases:
-  - BOWED BRIGHT high: the bow's own drift below 10 Hz (#248);
+  - BOWED BRIGHT high: the bow's own drift below 10 Hz (private #248);
   - SYMP at COUPLE or HALO 1, or PITCH +12: the halo drifts below the
     blocker's 10 Hz;
   - BANK at STRUCTURE 1: the bank's output has no blocker.
@@ -133,7 +133,7 @@ Nothing tied one engine's level to another's:
 
   So at velocity 64 STRING sits 4 dB under the reference, and at 127
   it sits 2 dB over. A velocity policy is left to its own ADR.
-- **When #231 re-stages the bank's tanh, BANK's loudness will move.**
+- **When private #231 re-stages the bank's tanh, BANK's loudness will move.**
   Its gain must then be re-measured. This test fails until it is.
 - The reference sits at ALGO INIT, 7 dB over the factory median. The
   Modal INITs now read HOT against the median too.
@@ -142,6 +142,6 @@ Nothing tied one engine's level to another's:
 - `chimera-core/tests/param_sweep_test.rs` and `tests/common/sweep.rs`
   (the level measure, `level`; the loudness test; the report's tables).
 - ADR 0049 (Algo INIT and carrier power), ADR 0050 (trim and limiter),
-  ADR 0056 (`BOW_OUT`, the bank's tanh, #231).
+  ADR 0056 (`BOW_OUT`, the bank's tanh, private #231).
 - `chimera-core/src/dsp/filter.rs` (`saturate`), `dsp/voice.rs` (the
   VCA), `dsp/modal/mod.rs` (`out_gain`).

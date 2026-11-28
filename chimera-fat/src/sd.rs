@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Is a card in the slot? Asked before an acquire, so an empty slot costs
-//! a few CMD0s, not the acquire deadline (#186). Pure: the shell sends
+//! a few CMD0s, not the acquire deadline (private #186). Pure: the shell sends
 //! `CMD0` with CS low and hands over the `NCR_BYTES` it clocks back.
 
 use crate::sd_addr::CmdArg;
@@ -61,7 +61,7 @@ pub fn presence(mut try_cmd0: impl FnMut() -> Option<u8>) -> Option<u8> {
 
 /// Is a card in the slot, and how did it answer at boot? The first ask
 /// after reset waits, up to `BOOT_WINDOW`, for idle; every later one asks
-/// once, any R1 a card (#186), so a re-read of an empty slot never stalls
+/// once, any R1 a card (private #186), so a re-read of an empty slot never stalls
 /// the UI.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Presence {

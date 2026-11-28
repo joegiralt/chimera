@@ -143,16 +143,16 @@ SETTINGS has its own visual language, on purpose (owner, 2026-10-01: "it's obvio
   - with no card the list is just NO CARD.
 
   SEQ on an entry runs `ReplaceGuard::check` on `ProjectSource::File`. Pristine or Saved loads at once. Modified shows the prompt. The load goes through `UiState::load_project` with the shell's publish closure, so the SYSTEM write follows the publish. `+ CREATE NEW` is `ProjectSource::New`, through the same guard.
-- **SAVE PROJECT AS:** `new_project_id` on the mounted card, then NAMING, then `save_project`. A name that already exists on the card asks KEEP BOTH / OVERWRITE THAT ONE. OVERWRITE needs a typed confirmation (#257); this plan adds `Confirmed<OverwriteTarget>`.
+- **SAVE PROJECT AS:** `new_project_id` on the mounted card, then NAMING, then `save_project`. A name that already exists on the card asks KEEP BOTH / OVERWRITE THAT ONE. OVERWRITE needs a typed confirmation (private #257); this plan adds `Confirmed<OverwriteTarget>`.
 - **MANAGE PROJECTS:**
   - **LOAD FROM:** as LOAD.
   - **SAVE TO:** the active project over the chosen slot, behind the OVERWRITE confirmation.
   - **RENAME:** NAMING. A rename of the loaded project renames it in RAM and marks it Modified. A rename of another project rewrites that file's header name in place, behind a confirm.
   - **CLEAR:** the slot's file becomes a fresh NEW project, behind a confirm. Clearing the loaded project's slot is a guarded replace to NEW plus a save.
-  - **DELETE:** behind a typed `Confirmed<DeleteTarget>` (#257). The loaded project can't be deleted. Deleting the project SYSTEM names clears SYSTEM's last project (projects-core).
+  - **DELETE:** behind a typed `Confirmed<DeleteTarget>` (private #257). The loaded project can't be deleted. Deleting the project SYSTEM names clears SYSTEM's last project (projects-core).
   - **PROTECT:** later; it needs a write-protect bit in the project file header.
-- **Card events:** every card operation returns its `CardEvent`, and the list re-lists after any operation (#257).
-- **After a card swap,** SAVE (MENU hold) refuses with CARD CHANGED and offers SAVE PROJECT AS on the card now in the slot (#257).
+- **Card events:** every card operation returns its `CardEvent`, and the list re-lists after any operation (private #257).
+- **After a card swap,** SAVE (MENU hold) refuses with CARD CHANGED and offers SAVE PROJECT AS on the card now in the slot (private #257).
 
 ## The PART branch
 
@@ -165,13 +165,13 @@ It acts on the active Part, which is the last B*n*. The header shows `PART n`, t
   A row that doesn't apply is dimmed. A save-over that leaves other Parts Stale asks P4 ALSO USES SLOT 03: UPDATE P4 / LEAVE.
 - **CLEAR** is a guarded replace to `PartFrom::Init(engine)`.
 - **RENAME** edits the Sound's name, which marks the Part edited.
-- This retires the legacy browser's bypasses: its Load answering REPLACE itself (#258), and its Save calling `save_part_to` directly (#257). The browser becomes the Sound rung; its own SEQ save goes, and saving is SETTINGS › PART.
+- This retires the legacy browser's bypasses: its Load answering REPLACE itself (private #258), and its Save calling `save_part_to` directly (private #257). The browser becomes the Sound rung; its own SEQ save goes, and saving is SETTINGS › PART.
 
 ## State and storage
 
 - **Global settings** live in SYSTEM (ADR 0045): THEME and the last project today; later SYNC, PORT, ROUTING and LED options.
 - **Per-Part settings** (channel, output pair) stay in the project's Part mix, as now. MIDI › CHANNELS and AUDIO ROUTING › OUTPUTS are mirrors of the same fields; editing in either place edits the one value.
-- **`project_status` is cached** on a revision counter that `Project`'s `&mut` accessors bump (#257). The project CRC costs about 1.7 ms on the chip, so the footer and the `*` must not recompute it per frame.
+- **`project_status` is cached** on a revision counter that `Project`'s `&mut` accessors bump (private #257). The project CRC costs about 1.7 ms on the chip, so the footer and the `*` must not recompute it per frame.
 - **Controls:** press timestamps and edge latching in both shells' control ticks. `chimera-stm32/src/controls.rs` keeps only debounced levels today, so a press during a card operation is lost. Taps act on release and holds at `HOLD_MS`. One `HoldGate` serves MENU, SEQ and, later, ORBIT's hold B*n*.
 
 ## Tests
@@ -185,10 +185,10 @@ It acts on the active Part, which is the last B*n*. The header shows `PART n`, t
   - tap versus hold at `HOLD_MS ± 1` frame;
   - no press lost during a blocking card operation, simulated by a stalled tick.
 - **Branch tests:** each PROJECT and PART command against `MemStore` (the projects-core suites cover the store); each prompt's three answers; CARD CHANGED after a swap, then SAVE AS.
-- **Screens:** the screen atlas (`screen_atlas_test`, PR #261) learns to walk the SETTINGS tree: every built row, every leaf, the prompts, NAMING and the footer, regenerated into `docs/screens` with its README. Pinned goldens cover the top list, LOAD, a prompt and NAMING.
+- **Screens:** the screen atlas (`screen_atlas_test`, private PR #261) learns to walk the SETTINGS tree: every built row, every leaf, the prompts, NAMING and the footer, regenerated into `docs/screens` with its README. Pinned goldens cover the top list, LOAD, a prompt and NAMING.
 - **Desktop QA:** load, save as, quick save, manage and clear, all on `DirStore`, and a relaunch.
 - **The single ship flash:** this plan's chip checks plus projects-core's checklist (its `## Measured`). ADRs 0043, 0044, 0046 and 0066 move to Accepted there.
 
 ## Out of scope (filed as issues when the plan starts)
 
-ORBIT's branch and the ORBIT entry; SYSEX DUMP; MIDI SYNC and PORT CONFIG values; AUDIO ROUTING's per-pair STEREO/MONO and LEVEL and the PRE/POST send choice (#259); SYSTEM STORAGE, FORMAT CARD and USB CONFIG; PROTECT; tags and the library (plan 3); the Digitakt's PERSONALIZE options beyond THEME.
+ORBIT's branch and the ORBIT entry; SYSEX DUMP; MIDI SYNC and PORT CONFIG values; AUDIO ROUTING's per-pair STEREO/MONO and LEVEL and the PRE/POST send choice (private #259); SYSTEM STORAGE, FORMAT CARD and USB CONFIG; PROTECT; tags and the library (plan 3); the Digitakt's PERSONALIZE options beyond THEME.

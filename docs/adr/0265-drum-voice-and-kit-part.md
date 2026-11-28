@@ -4,7 +4,7 @@
 - **Deciders:** owner (2026-10-05, 10-12, 10-26, 11-10 rulings and ship list, 11-11 audition marks, 11-12 flash and "strict type-driven development"), firmware
 
 ## Context
-0.4's DRUM engine (#214, #215; spec `docs/superpowers/specs/2026-11-10-drum-engine-design.md`) makes a Part play a 12-pad kit in the Analog Rytm's shape with the Machinedrum's machine structures (ADR 0114: the manual's descriptions only, our algorithms and names). The owner fixed the shape on 2026-11-10: compact pads as on the Rytm, not a full Sound per pad; pads hold only DRUM machines; the Rytm's choke pairs as groups A–D, CUT within a pad, STACK across pads; C0–B0 the kit, C1 up the pad at its pitch. 28 machines ship in 0.4 by ear; slice 1 builds 12 of them on four kernels.
+0.4's DRUM engine (private #214, private #215; spec `docs/superpowers/specs/2026-11-10-drum-engine-design.md`) makes a Part play a 12-pad kit in the Analog Rytm's shape with the Machinedrum's machine structures (ADR 0114: the manual's descriptions only, our algorithms and names). The owner fixed the shape on 2026-11-10: compact pads as on the Rytm, not a full Sound per pad; pads hold only DRUM machines; the Rytm's choke pairs as groups A–D, CUT within a pad, STACK across pads; C0–B0 the kit, C1 up the pad at its pitch. 28 machines ship in 0.4 by ear; slice 1 builds 12 of them on four kernels.
 
 Where the kit lives decides RAM and the card format. `ParamSnapshot` is copied per Sound: a Part's live Sound, its glide target, the library's copies. A kit inside it would grow every snapshot by ~200 B (12 pads × ~17 B in slice 1, more once each pad has its sample, mix, filter and amp), times every Part and every copy, for the five Parts that are not DRUM.
 

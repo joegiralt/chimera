@@ -1,11 +1,11 @@
 # 0160. Run VA MODE PHASE as OSC 2 offsetting OSC 1's phase
 
 - **Status:** Proposed
-- **Deciders:** owner (the VA MODEs plan, 2026-10-19, issue #602; ruling R15, a modulator's step is one step of the output), firmware
+- **Deciders:** owner (the VA MODEs plan, 2026-10-19, private issue #602; ruling R15, a modulator's step is one step of the output), firmware
 - **Amends:** [0118](0118-build-va-as-two-variable-wave-oscillators-an-operator-a-sub-and-stability.md) points 1 (PHASE joins the operators), 3 (PHASE's alias gate) and 10 (PHASE's bill); builds on [0158](0158-va-oscillators-read-a-modulated-phase-beside-a-clean-clock.md), [0159](0159-va-fm-runs-osc-1-through-zero.md) and [0163](0163-the-va-mod-oscillators-live-in-bank-2.md)
 
 ## Context
-Issue #602 asks for phase distortion in the manner of Casio's CZ: OSC 2 warps OSC 1's phase and the result brightens like a filter sweep with no filter. Lazzarini et al. (DAFx-09) show phase distortion is phase modulation at index 2π(½ − d) for a distortion depth `d`, so PHASE needs no waveshaper of its own: ADR 0158's `MOD` render with `k = (0, 1)` moves OSC 1's read by the modulator's difference.
+Private issue #602 asks for phase distortion in the manner of Casio's CZ: OSC 2 warps OSC 1's phase and the result brightens like a filter sweep with no filter. Lazzarini et al. (DAFx-09) show phase distortion is phase modulation at index 2π(½ − d) for a distortion depth `d`, so PHASE needs no waveshaper of its own: ADR 0158's `MOD` render with `k = (0, 1)` moves OSC 1's read by the modulator's difference.
 
 A saw or pulse OSC 2 (VA's default WAVE2 is a saw) steps. A step of the modulator is a jump of the read: up to `2D` cycles at one instant. Fed to the `MOD` read as a rate, the jump is a motion one or two samples long (OSC 2's own 2-point BLEP spreads its step over two samples): the read visits phases the continuous signal never has, the carrier's edges inside the jump are each corrected at times taken from the jump's rate, and wrapping that rate to the nearest cycle can read its direction wrong. Measured, a saw modulator aliased −4.8 to −36 dB, often worse than no correction at all.
 

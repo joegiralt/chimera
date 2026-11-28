@@ -149,7 +149,7 @@ fn feedback_adds_harmonics_to_a_sine() {
     assert!(harmonics(FEEDBACK_CYCLES[4]) > 10.0 * harmonics(0.0));
 }
 
-/// #990 (ADR 0299): every tenth of FDBK, through the TX81Z's step 3, adds
+/// private #990 (ADR 0299): every tenth of FDBK, through the TX81Z's step 3, adds
 /// harmonics to the tenth before it (past 3.8 the sum over harmonics 2-8
 /// flattens: the energy moves above the eighth); the first tenth is grit,
 /// far under what step 1 was; and a whole step swings what the TX81Z's does, bit
@@ -938,7 +938,7 @@ fn silent_but(first: OpBlock) -> [OpBlock; OPS] {
     ops
 }
 
-/// #33 N4: a plan with a delayed link skips silent operators, as the
+/// private #33 N4: a plan with a delayed link skips silent operators, as the
 /// forward path and `AlgoEngine::cost` do, and still matches the model bit
 /// for bit, including an operator that goes silent while a delayed link
 /// reads it (its last output reaches that link on the first sample only).

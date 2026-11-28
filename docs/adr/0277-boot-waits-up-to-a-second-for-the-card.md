@@ -9,7 +9,7 @@ card (chimera-releases#16); the bootloader's SD Card Access, seconds
 later, always found it.
 
 What the code shows. ADR 0045 asks whether a card is in the slot before
-each acquire (#186): CMD0 with CS low, `PRESENCE_TRIES` (3) times, about
+each acquire (private #186): CMD0 with CS low, `PRESENCE_TRIES` (3) times, about
 0.3 ms a try, and no R1 is NO CARD. At boot that was the only chance:
 each mount ran the check twice (a re-init's wake clocks between), so the
 card got about 2 ms of CMD0s in one burst, and nothing asked again until
@@ -26,7 +26,7 @@ SD spec's 1 ms power-up (Physical Layer Simplified Specification
 barrel power, a card with a long internal start, a card that answers
 0x00 for a while) is unproven. This decision fixes boot's patience and the
 0x00-as-ready path, and records what the card did; the tester's
-`boot_card` readings decide whether #16 is fixed.
+`boot_card` readings decide whether private #16 is fixed.
 
 ## Decision
 - The first acquire after reset waits for the card to go idle: wake
@@ -37,8 +37,8 @@ barrel power, a card with a long internal start, a card that answers
   (`chimera_fat::sd::Presence`, host-tested; `SdSpi::start_op` is the
   shell).
 - A card that answered but never went idle in the window is still a card
-  (#186): the acquire tries it.
-- Every later acquire asks one burst, any R1 a card, as #186: an
+  (private #186): the acquire tries it.
+- Every later acquire asks one burst, any R1 a card, as private #186: an
   empty-slot re-read stays fast.
 - What boot found is a `BootCard`, its time measured from the first CMD0:
   `Ready` (idle), `Busy` (answered, never idle), `Absent` (no answer), or

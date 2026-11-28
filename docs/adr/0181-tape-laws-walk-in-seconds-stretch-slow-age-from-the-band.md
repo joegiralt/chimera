@@ -1,7 +1,7 @@
 # 0181. TAPE's laws: WALK in seconds of source on a cubic, STRETCH's slow speeds exponential, AGE's corner from the source's band
 
 - **Status:** Proposed
-- **Deciders:** owner (#698), firmware
+- **Deciders:** owner (private #698), firmware
 
 ## Context
 Musical findings 7(b), 10 and 14. WALK was linear in windows a second: 62 ms/s a detent on a 4 s source and 390 ms/s on a 25 s bed, about six detents of gentle drift. STRETCH SPEED was linear from −1× to +2× with 1× at +½, so the musical slow stretches (0.1–0.5×) got 8 detents. AGE's tone corner fell from an absolute 20 kHz, so on an 8 kHz TRON source it met the band edge at AGE 0.77, after the dropouts had begun.
@@ -20,5 +20,5 @@ Musical findings 7(b), 10 and 14. WALK was linear in windows a second: 62 ms/s a
 - The STRETCH listening script uses `HALF_SPEED` for its 0.5× takes.
 
 ## Sources
-- Musical findings 7, 10, 14; #698. Akai S950 Operator's Manual p. 32 (TIMESTRETCH).
+- Musical findings 7, 10, 14; private #698. Akai S950 Operator's Manual p. 32 (TIMESTRETCH).
 - `chimera-engine/src/dsp/tape_engine/{mod,stretch,age}.rs`.

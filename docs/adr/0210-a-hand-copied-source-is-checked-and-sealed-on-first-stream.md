@@ -8,7 +8,7 @@ A source's seal is the FAT read-only attribute (`ATTR_READ_ONLY`, 0x01)
 on its directory entry (ADR 0087, ADR 0106): `put` sets it once the file
 read back whole and its samples hashed to its name. A streamed load reads
 only a source's heads, so it trusts the seal and refused an unsealed file
-as corrupt (#761 m10, #770).
+as corrupt (private #761 m10, private #770).
 
 0.2.0 testers install the factory set by copying `factory-v1.zip`'s
 CHIMERA folder over the bootloader's SD card access. Whether the host
@@ -74,7 +74,7 @@ same bytes) rather than Replace it.
 - A damaged unsealed file is still refused, never sealed. The check is
   the samples' CRC and the records' framing, not the file trailer's CRC:
   what the seal promises (ADR 0106), the samples hashing to the name.
-- Amends #761 m10's refusal: unsealed is now "not yet checked", not
+- Amends private #761 m10's refusal: unsealed is now "not yet checked", not
   "corrupt".
 
 ## Sources

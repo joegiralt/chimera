@@ -36,4 +36,4 @@ The first detent of a waking turn is lost, as 0127 did for the whole touch;
 a button no longer needs a second press.
 
 ## Sources
-Forum feedback 2026-10-16; issue #560.
+Forum feedback 2026-10-16; private issue #560.

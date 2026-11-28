@@ -63,9 +63,11 @@ types, and reverb) and a master compressor.
 Design decisions are in `docs/adr/` (`docs/adr/README.md` is the index).
 The specs and implementation plans behind them are in `docs/superpowers/`.
 
-Issue numbers in the code and the ADRs (`#123`, "private issue #123")
-point to the private tracker, `joegiralt/chimera-private`. Public bug
-reports go to chimera-releases (see Contributing).
+Issues live in this repository's tracker, cited as `chimera#123` or by
+URL. Older numbers in the code and the ADRs, written `private #123` (or
+"private issue #123"), are from the private tracker used before
+2026-11-28; `docs/private-issues.md` maps those carried over to their
+public issues (ADR 0346).
 
 Chimera is written by AI agents directed by one engineer, who owns the
 design, the specs and the testing. `CLAUDE.md` holds the rules the agents
@@ -138,6 +140,11 @@ any later version. See `LICENSE`. Code from others keeps its own notice;
 This repository is read-only for now. It takes no outside pull requests
 until a contributor licence agreement is in place, before 1.0.
 
-Bug reports, questions and discussion go to
-[chimera-releases' issues](https://github.com/joegiralt/chimera-releases/issues).
+A bug goes to the repository its fix would land in. Bugs in the firmware
+code go to [this repository's issues](https://github.com/joegiralt/chimera/issues),
+labelled `preenfm3` or `blackbox` for one machine, or neither for the
+shared engine. Bugs in the editor, the site, the user guide and the
+downloads go to [chimera-releases' issues](https://github.com/joegiralt/chimera-releases/issues).
+If you are not sure, file a PreenFM3 problem in chimera-releases: an
+issue that turns out to be in the code is moved here.
 `CONTRIBUTING.md` has the details.

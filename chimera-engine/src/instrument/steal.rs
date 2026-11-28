@@ -41,7 +41,7 @@ impl Instrument {
         let t0 = crate::probe::now();
         // Each kit's bill read once: the Part's bill, its glide and its
         // hits' all from the same kit, with each ringing hit's struck
-        // sound, whose filter it runs whatever the kit says now (#977).
+        // sound, whose filter it runs whatever the kit says now (private #977).
         let kits = self.ringing_kits();
         // Each hit's live follow (`AdmitDoor::follows`, bank 2's); none
         // with the door closed.
@@ -61,7 +61,7 @@ impl Instrument {
         let costs: [PartBill; MAX_PARTS] =
             core::array::from_fn(|p| shared.parts[p].voice_cost(kits[p]));
         // Which Parts ramp ALGO's pitch, and its bill, once a publish
-        // (#164, `part_sound::ramps_in`, bank 2's).
+        // (private #164, `part_sound::ramps_in`, bank 2's).
         let ramps = Self::part_door(|d| d.ramps(shared)).unwrap_or(part_sound::Ramps::NONE);
         self.ramps = ramps.parts;
         // A new note is judged with its Part's glide on it (ADR 0117).
@@ -117,7 +117,7 @@ impl Instrument {
                     Some(b) => HitKernel::Sounding(b),
                     None => HitKernel::Ended,
                 });
-                // A hit's live follow (#962), as a knob's glide: admission's.
+                // A hit's live follow (private #962), as a knob's glide: admission's.
                 let follow = follows[v];
                 self.alloc
                     .recost_with_glide(vi, own + held, glides[p] + follow);
@@ -141,7 +141,7 @@ impl Instrument {
     }
 
     /// Each Part's kit bill with each ringing hit's runs folded in
-    /// (`AdmitDoor::ringing_kits`, bank 2's, #977); the kits as published
+    /// (`AdmitDoor::ringing_kits`, bank 2's, private #977); the kits as published
     /// with the door closed.
     fn ringing_kits(&self) -> [KitBill; MAX_PARTS] {
         Self::admission(|d| d.ringing_kits(self))

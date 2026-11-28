@@ -204,7 +204,7 @@ pub const CLEAR_Y: i32 = 282;
 pub const INFO_Y: i32 = 300;
 /// The pool meter's top, under its percentage.
 pub const METER_Y: i32 = 306;
-/// A row's cost, right-aligned clear of the widest engine tag (#640).
+/// A row's cost, right-aligned clear of the widest engine tag (private #640).
 const COST_RIGHT: i32 = TAG_RIGHT - TAG_ROOM - 3;
 /// Where a row's name starts, and its clearance from the cost or tag.
 const NAME_X: i32 = 52;
@@ -941,7 +941,7 @@ mod tests {
     use crate::params::EngineType;
     use crate::ui::{components, draw, theme};
 
-    /// #640: every engine tag fits its room, and a row's cost stops clear
+    /// private #640: every engine tag fits its room, and a row's cost stops clear
     /// of the widest (`0.3KMODAL` had no gap).
     #[test]
     fn a_cost_stops_clear_of_every_tag() {

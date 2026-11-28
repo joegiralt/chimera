@@ -989,7 +989,7 @@ fn steal_glide_glides() {
 
 #[test]
 fn bills_follow_the_mode() {
-    // AM 630 with its product corrected (#660, ADR 0321); MIX 510 and FM
+    // AM 630 with its product corrected (private #660, ADR 0321); MIX 510 and FM
     // 590 from the 0.4 unit's top voices (ADR 0343).
     let bills = [510, 550, 540, 550, 540, 590, 630, 550, 480, 610, 590];
     assert!(VaEngine::mode_cost(VaMode::Sync) > VaEngine::mode_cost(VaMode::Mix));
@@ -1083,7 +1083,7 @@ fn mode_scrolled_every_block_settles() {
     ]);
 }
 
-/// #670: scrolls that land SYNC at a swap on a free-running slave (they
+/// private #670: scrolls that land SYNC at a swap on a free-running slave (they
 /// read 338%, 175% and 257% of the click rule): the slave starts on the
 /// master's synced phase, so its first reset never jumps under the duck.
 #[test]

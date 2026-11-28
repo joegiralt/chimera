@@ -85,7 +85,7 @@ impl<'u> Rig<'u> {
     pub fn bar_to(&mut self, i: usize) {
         let row = |r: &Rig| r.ui.location().settings().unwrap().row() as usize;
         // A lap of the longest list at most: a page with no row `i` (none
-        // at all, #902) fails here rather than spinning.
+        // at all, private #902) fails here rather than spinning.
         let mut lap = 0..=u8::MAX as usize;
         while row(self) != i {
             assert!(

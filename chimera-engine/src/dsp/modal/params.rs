@@ -291,7 +291,7 @@ pub fn damp_from_v1_decay(decay: f32) -> f32 {
 /// are written: DECAY → DAMP, STIFF or INHARM → STRUCTURE, FDBK dropped.
 /// The string models' BRIGHT flips to the new direction. BANK's BURST is
 /// its EXCITE, the old strike's length. Bowed never read BRIGHT, DAMP or
-/// POS: it loads its old bow, now in tune (#240, ADR 0064), whatever the
+/// POS: it loads its old bow, now in tune (private #240, ADR 0064), whatever the
 /// file held.
 pub fn translate_v1(old: &crate::storage::Retired, blk: &mut dyn Block) {
     const DECAY: ParamId = ParamId(2);
@@ -351,7 +351,7 @@ const fn macro_(id: u8, label: &'static str, default: f32) -> ParamSpec {
     s
 }
 
-/// Read when a note starts: a turn is heard on the next one (#419).
+/// Read when a note starts: a turn is heard on the next one (private #419).
 const fn note_on(id: u8, label: &'static str, default: f32) -> ParamSpec {
     unit(id, label, default, Smoothing::NoteOn)
 }

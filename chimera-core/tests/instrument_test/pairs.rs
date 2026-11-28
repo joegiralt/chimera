@@ -96,7 +96,7 @@ fn the_master_comp_ducks_pair_2_with_pair_1() {
     assert!(gr > 15.0, "{gr}");
 }
 
-/// #183: Sympathetic tails ringing when the Part switches to String fade
+/// private #183: Sympathetic tails ringing when the Part switches to String fade
 /// out on their own model (exclusive-state § 3) and cost Sympathetic until
 /// the fade ends, so String notes played mid-fade are admitted against
 /// that, not against String's price.
@@ -329,7 +329,7 @@ fn the_sounding_set_follows_note_on_and_off() {
 
 /// A sounding Part's OUT moved from pair 2 to pair 3 crossfades over
 /// `GATE_BLOCKS` (20 ms), as the stage gates do, never a cut that clicks
-/// (#250): a few blocks in, both pairs carry it; after, pair 3 alone, at
+/// (private #250): a few blocks in, both pairs carry it; after, pair 3 alone, at
 /// the level it had on pair 2.
 #[test]
 fn an_out_change_crossfades_between_pairs() {

@@ -551,7 +551,7 @@ impl<const N: usize> NoteDrain<'_, N> {
         }
     }
 
-    /// `drain` with `h`, the program-change hold (#515, ADR 0224): while a
+    /// `drain` with `h`, the program-change hold (private #515, ADR 0224): while a
     /// change waits, its channel's events wait in the hold (bank 2's), and
     /// this block plays only what the hold sorted into its `ready` rings;
     /// the rest of a queue waits for the next block's sort. Only builds

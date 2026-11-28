@@ -2,13 +2,13 @@
 
 - **Status:** Approved 2026-10-11
 - **Date:** 2026-10-11
-- **Issues:** #317 (factory library, FACTORY tab), #302 (importer, TX81Z slice), #243 (formant operators, placeholders), #476 (TAPE coming soon)
+- **Issues:** private #317 (factory library, FACTORY tab), private #302 (importer, TX81Z slice), private #243 (formant operators, placeholders), private #476 (TAPE coming soon)
 - **Builds on:** ADR 0119 and `2026-10-09-sound-library-design.md` (the card library); `2026-10-04-patch-importer-design.md` and ADR 0088 (Proposed, branch `importer-spec`: the TX81Z parser, map and guards); ADR 0109 (−11 LUFS reference); `tools/factory-tapes/recipes.toml` (the text recipe model)
 - **Read against:** `origin/main` d5e59a86; facts from (private notes)
 
 ## Owner decisions on the open questions (2026-10-11)
 
-1. **The TX81Z ports stay private until #410 (counsel) is answered.** They are built and kept locally, outside the repo and outside the public card set. The public alpha set is the non-port Sounds (9 VA, 2 FM vocal, 4 MODAL: **15 Sounds**) plus the 4 demo projects. The importer and the private pipeline are still built now, so the 16 ports are ready the day #410 clears.
+1. **The TX81Z ports stay private until private #410 (counsel) is answered.** They are built and kept locally, outside the repo and outside the public card set. The public alpha set is the non-port Sounds (9 VA, 2 FM vocal, 4 MODAL: **15 Sounds**) plus the 4 demo projects. The importer and the private pipeline are still built now, so the 16 ports are ready the day private #410 clears.
 2. **Bank origin:** the Yamaha TX81Z factory banks, the voices that come with the instrument ("all the TX81Z patches that come with it"). No third-party bank is used.
 3. **Demo project ids:** `P0000001`–`P0000009` are reserved for demos, and a project save allocates from `P0000010` up (§ 5).
 4. **Tester install:** over USB with the console tool (`tools/chimera-usb.py`), or by copying the files onto the card in the stock bootloader's SD-card-access mode (tested working 2026-10-11). The release zip mirrors the card's layout so the copy is a drag and drop (§ 3).
@@ -19,7 +19,7 @@
 1. **A showcase factory library for the alpha.** It shows off the engines, sounds musical and organic, and is never samey. Each Sound has its own character and one sentence saying what it demonstrates.
 2. **All of it lives on the SD card, at zero flash cost.** About 26 KB of flash is free; NEW's 8 built-in ALGO Sounds stay as they are.
 3. **No new DSP** (alpha sound freeze). TAPE is COMING SOON, so the showcase is VA, ALGO (FM), MODAL and effects only.
-4. **The set:** 9 VA, 2 FM vocal Sounds, formant placeholders (#243), 4 MODAL, and 4 effects demo projects in public; 16 modernised TX81Z ports kept private until #410 (answer 1 above).
+4. **The set:** 9 VA, 2 FM vocal Sounds, formant placeholders (private #243), 4 MODAL, and 4 effects demo projects in public; 16 modernised TX81Z ports kept private until private #410 (answer 1 above).
 5. **Every Sound is alive through designed modulation**: envelopes, LFOs, velocity, NOTE, STABILITY. Short sounds get a low-pass-gate action (factory-library method).
 6. **Claude does QA** (levels, clicks, aliasing); then the owner listens on a page of renders; only then does anything go on the unit (QA before UAT).
 
@@ -45,7 +45,7 @@
 
 **Cost.** Card Sounds: 0 B of flash for the text. Code: the record, the peek and one line of drawing, estimated under 0.5 KB. RAM: one description slot, the selected FACTORY row's (a `FactoryId` and its `Note`, 52 B), and the page's one set stamp; rows keep no description, so FACTORY costs about 80 B of AXI, not 48 per-row notes (those, 984 B, put the orbit build 736 B under ADR 0087's margin beside the formant ops). Each is reported in a line (flash rule).
 
-## 2. The FACTORY tab (#317)
+## 2. The FACTORY tab (private #317)
 
 **Ids.** `S9000001`–`S9099999` stay the TAPE set's (tapes-v1 already uses `S9000001`–`S9000032`). The showcase takes `S9100001`–`S9199999`. Each Source states its id, so ids never shift when Sounds are added. Types: `LibId` splits into `UserId` and `FactoryId`. The library writer (`save_library_sound`, `save_ab` onto a library pair) takes `UserId` only, so a save can't name a factory file; that is a compile-time guard. Only the console's `put` writes factory ids (the install), and `rm` already refuses them (`ERR rm: factory`).
 
@@ -103,7 +103,7 @@ trim = "-1.0"                     # dB on the output level, written by `fmt --le
 | `factory-sounds` | Parses, checks (unique ids and names, id ranges, description width and characters, routes) and builds the public set into `target/factory-sounds/public/CHIMERA/{SOUNDS,PROJECTS}/` (`S91xxxxx.A`, `P000000n.A`) plus `manifest.json` (id, name, CRC, size). **Refuses any Source with a `from` line** |
 | `factory-sounds --private` | Also reads `$CHIMERA_TX_PORTS/*.toml` (each must have `from` and `edits`), and builds the ports into `target/factory-sounds/private/CHIMERA/SOUNDS/`. Never into `public/` |
 | `factory-sounds fmt [--level] [--private]` | Canonical text. `--level` writes each `trim` (§ 4) |
-| `factory-sounds qa [--wav] [--private] [--baseline <dir>]` | Renders every Sound and demo project, measures, writes `report.txt`, and writes `listening.html` with every Sound that passes (a failing one is named in `report.txt` and kept off) and the placeholders, all into the ledger folder (§ 4). With `--baseline`, each APPROVED Sound's renders are compared, as written, against the WAVs of the same names in `<dir>` before they are overwritten: a residual over −40 dB (new − old against the old render's RMS) flags it `AUDIO CHANGED BY ENGINE UPDATE: re-listen` on the page and in `report.txt` (worst render and residual). The badge stays APPROVED; a missing baseline WAV is noted, not flagged. A `causes.txt` beside the WAVs (from a bisect: `S<id> #485 <dB> #489 <dB>`) adds a line per cause, TIMBRE CHANGED (#485) or LFO MOTION CHANGED (#489, naming the Sound's FREE LFOs), and a Sound with a cause at −11 dB or under (it still nulls: coherent drift, not timbre) is listed first |
+| `factory-sounds qa [--wav] [--private] [--baseline <dir>]` | Renders every Sound and demo project, measures, writes `report.txt`, and writes `listening.html` with every Sound that passes (a failing one is named in `report.txt` and kept off) and the placeholders, all into the ledger folder (§ 4). With `--baseline`, each APPROVED Sound's renders are compared, as written, against the WAVs of the same names in `<dir>` before they are overwritten: a residual over −40 dB (new − old against the old render's RMS) flags it `AUDIO CHANGED BY ENGINE UPDATE: re-listen` on the page and in `report.txt` (worst render and residual). The badge stays APPROVED; a missing baseline WAV is noted, not flagged. A `causes.txt` beside the WAVs (from a bisect: `S<id> #485 <dB> #489 <dB>`) adds a line per cause, TIMBRE CHANGED (private #485) or LFO MOTION CHANGED (private #489, naming the Sound's FREE LFOs), and a Sound with a cause at −11 dB or under (it still nulls: coherent drift, not timbre) is listed first |
 | `put-factory-sounds [dir]` | `chimera-usb.py put --over` for each file under `dir/CHIMERA/` (default the public build): Sounds into `/CHIMERA/SOUNDS/`, demo projects into `/CHIMERA/PROJECTS/`. The owner's unit takes `private` too, for UAT |
 
 Stamp: `Build` carries the version and the commit the Sources were built from; the golden test passes a fixed stamp. The release gets `factory-v1.zip`: the **public** build only, laid out as `CHIMERA/SOUNDS/…` and `CHIMERA/PROJECTS/…`, plus the manifest. A tester installs it either with `put-factory-sounds` over USB, or by copying the `CHIMERA` folder onto the card in the stock bootloader's SD-card-access mode. `just release` refuses a zip holding any id in the port range `S9100010`–`S9100025`.
@@ -171,12 +171,12 @@ part.2 = "GAMELAN, POLY, CH 2"
 | P0000004 | CHORUS DELAY | CHORUS I+II, delay 3/16 | TAPE DRIFT, GLIDE BASS (MONO), FIFTH SLIDE (MONO) | CHORUS I, II and I+II; delay feedback |
 
 - **Keys.** `try` is the "What to try" line (required; the release notes and the listening page show it). `hear.<BLOCK>.<PARAM> = "QUAD, HALL"` adds a QA render setting per value over the project's own FX, so QA plays what `try` invites; each value must be one the `try` line names as the unit shows it (`I+II` for JUNO_BOTH). A Part not named stays NEW's, on its own channel, so a named Part on that channel fails. `qa` refuses a demo set in which any reverb TYPE, CHORUS mode or the delay goes unheard (an effect is heard when some Part's own send into it is 0.1 or more, its return is above 0 and it is on). Each setting's takes are gated finite, clicks, and limiter ≤ 3 dB, and listed under DEMO PROJECTS on the page. `held = "<reason>"` (an issue, say) keeps a demo checked but out of the build, the manifest and the renders; the page lists it HELD with its reason, and an effect only held demos play is reported `pending: <effect> (held: P0000001)`, not a failure.
-- **Public Sounds only.** A demo project never holds a port, so the demos ship in the public set (the build refuses a `part.n` naming a private Sound). They may be recast with ports after #410.
+- **Public Sounds only.** A demo project never holds a port, so the demos ship in the public set (the build refuses a `part.n` naming a private Sound). They may be recast with ports after private #410.
 - **Players find them** at the top of SETTINGS › LOAD PROJECT, where they list first. Their names are their content. The release notes give the "What to try" column.
 - **Ids.** `P0000001`–`P0000009` are reserved. `ProjectId`'s save allocation becomes `max(top, 9) + 1` (one line), so a new user project never takes a demo id. A player may save over a demo (it is an ordinary project); `put-factory-sounds` restores it.
 - **Sends.** With the `sound-sends` branch (sends on the Sound's OUT block), a Source sets its own sends, and a Sound loaded from FACTORY arrives with them. Without it, the demo project's Part sends carry them. Either way the project holds the FX settings.
 
-## 6. The TX81Z importer, local only (#302)
+## 6. The TX81Z importer, local only (private #302)
 
 **Scope:** the TX81Z slice of the importer spec. That is § 5.2's VMEM/VCED/ACED parser (`no_std`, in `chimera-engine/src/import/`, where the crate split puts the spec's `chimera-core/src/import/`) and § 6's TX81Z rows (map in `chimera-desktop/src/import/`), without DX7, PreenFM3, or the ymfm A/B (the ports are mutated, and the owner judges them by ear). The one change from that spec: it **emits text Sources**, not card files.
 
@@ -195,10 +195,10 @@ part.2 = "GAMELAN, POLY, CH 2"
 - mod wheel, breath, foot controller, aftertouch, pitch-bend range, portamento and poly/mono: dropped, because Chimera has no such sources and mono and glide belong to the Part.
 
 **What may be committed** (ADR 0114 § 6, ADR 0032, the factory-library method, importer spec § 9, owner decision 1):
-- **Never:** bank files, verbatim conversions, Yamaha voice names, **and port Sources, mutated or not, until #410 clears.** `.gitignore` gains `*.syx`, `*.SYX`, `*.bnk`, `*.mix`, `*.wav` and `/tools/factory-sounds/private/` (a local fallback folder for anyone who keeps ports in the tree).
+- **Never:** bank files, verbatim conversions, Yamaha voice names, **and port Sources, mutated or not, until private #410 clears.** `.gitignore` gains `*.syx`, `*.SYX`, `*.bnk`, `*.mix`, `*.wav` and `/tools/factory-sounds/private/` (a local fallback folder for anyone who keeps ports in the tree).
 - **The guard:** a test, `no_private_ports_in_index`, runs `git ls-files -z` (tracked **and staged** files) and fails on any tracked bank file, any path under `tools/factory-sounds/private/`, and any `.toml` file with a `from = "tx81z` line (only `.toml`, so docs and tests that quote the rule don't trip it). The fuzz seeds under `chimera-desktop/fuzz/seeds/` are the one allowed `*.wav` path. It runs in `just test`, so `just check` (required before every commit, ADR 0013) fails the moment a port Source is staged. The public build's refusal of `from` (§ 3) is the second wall; the release's id check is the third.
 - **Edits verified:** `factory-sounds --private` re-imports each voice from its bank (`$CHIMERA_TX_BANKS`) and fails if a port changes nothing in the categories its `edits` names.
-- **Rights:** our edits sit on top of voice parameter data that isn't ours. ADR 0114's rule allows facts from a manual (the ratio tables), and ADR 0032 bars GPL code; neither rules on patch data, which is why the ports wait for #410. When #410 clears, a new ADR superseding 0134's port rule moves the ports into the repo and the public set; their ids are already reserved. *(2026-10-14: the owner ruled no #410 gate for inspired-by ports; ADR 0138 moved all 16 into the public set.)*
+- **Rights:** our edits sit on top of voice parameter data that isn't ours. ADR 0114's rule allows facts from a manual (the ratio tables), and ADR 0032 bars GPL code; neither rules on patch data, which is why the ports wait for private #410. When private #410 clears, a new ADR superseding 0134's port rule moves the ports into the repo and the public set; their ids are already reserved. *(2026-10-14: the owner ruled no private #410 gate for inspired-by ports; ADR 0138 moved all 16 into the public set.)*
 
 ## 7. The patch list
 
@@ -220,7 +220,7 @@ The ids run in browse order. Names are at most 12 characters. Descriptions are d
 
 Coverage: WAVE (02), BLEND (05, 07, 09), SHAPE (02, 04), filter (all), STABILITY (01, 02, 03, 06), velocity (03, 04, 05, 08, 09), LFO (01, 02, 04, 07, 09), ENV (02, 03, 05, 06, 08).
 
-**FM, 16 TX81Z ports, `S9100010`–`S9100025`: private until #410.** Their ids are reserved; their Sources live in `$CHIMERA_TX_PORTS`. Each starts from a port and changes character by its `edits`.
+**FM, 16 TX81Z ports, `S9100010`–`S9100025`: private until private #410.** Their ids are reserved; their Sources live in `$CHIMERA_TX_PORTS`. Each starts from a port and changes character by its `edits`.
 
 | Id | Name | Kind | Description | Edits (category: change) |
 |---|---|---|---|---|
@@ -292,15 +292,15 @@ Which TX81Z voice each starts from is chosen at the porting step, by the nearest
 9. **MODAL 4**, then **the 4 demo projects**.
 10. **QA pass**, then **the owner's listening page**, then fixes. Then put the set on the unit for UAT.
 11. **Release:** `factory-v1.zip` (public set only) and install notes (USB console, or bootloader SD-card-access copy) in the public releases repo, with `put-factory-sounds` for the unit.
-12. **After #243:** (formant placeholders retired 2026-10-13; nothing to fill.)
+12. **After private #243:** (formant placeholders retired 2026-10-13; nothing to fill.)
 
 **ADRs:**
 - **0133**, "Factory Sounds list in a read-only FACTORY tab and carry a one-line description": the `Note` record `0x001D`; the factory id blocks (TAPE `S9000001`–`S9099999`, showcase `S9100001`–`S9199999`); `UserId`/`FactoryId`; the FACTORY tab; the reserved demo project ids `P0000001`–`P0000009`. It amends 0119.
-- **0134**, "Factory Sounds are text Sources built and checked on the host": the Source format, the tool, the QA gates, and the TX81Z-derivative rule (ports are private, out of git and out of the public set until #410; Yamaha factory banks only). It relates to 0088.
+- **0134**, "Factory Sounds are text Sources built and checked on the host": the Source format, the tool, the QA gates, and the TX81Z-derivative rule (ports are private, out of git and out of the public set until private #410; Yamaha factory banks only). It relates to 0088.
 
 ## 10. Risks
 
-- **Licensing.** The 16 ports are derivatives of voice data that isn't ours, so they stay private until #410 (owner decision 1). The public alpha has 15 showcase Sounds and 4 demo projects. The residual risk is a port leaking into git or a release; three checks stop it (§ 6).
-- **Dependencies on branches in flight:** `sound-sends` (sends in the Sound), `tape-coming-soon` (#476), `formant-ops` (#243) and `importer-spec` (ADR 0088). Each task above names the one it waits on; none blocks tasks 2–5.
+- **Licensing.** The 16 ports are derivatives of voice data that isn't ours, so they stay private until private #410 (owner decision 1). The public alpha has 15 showcase Sounds and 4 demo projects. The residual risk is a port leaking into git or a release; three checks stop it (§ 6).
+- **Dependencies on branches in flight:** `sound-sends` (sends in the Sound), `tape-coming-soon` (private #476), `formant-ops` (private #243) and `importer-spec` (ADR 0088). Each task above names the one it waits on; none blocks tasks 2–5.
 - **"Never samey" is a judgement.** The samey check only flags pairs; the owner's ear decides. Plan for at least two listening rounds.
 - **Tester install:** USB console or bootloader SD-card copy (owner decision 4). The bootloader path writes the card from a computer, so the zip's layout must be exact; the release notes say where the `CHIMERA` folder goes.

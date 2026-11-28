@@ -104,7 +104,7 @@ const _: () = {
 
 /// Steady per-sample bills over `OLD_LP24`, as the unit reads them
 /// (2026-10-19, rev V, ROUTING bench, run 2, `/VOICE` slope): REV2 78, EXP
-/// 136. The host count was 15 and 40 (#642).
+/// 136. The host count was 15 and 40 (private #642).
 const COST_REV2: u32 = 78;
 const COST_EXP: u32 = 136;
 
@@ -285,7 +285,7 @@ pub fn k2040_k(res: f32) -> f32 {
     res * (4.0 / 0.95)
 }
 
-/// FB's headroom guard on the 2040 (#393): its loop can top full scale
+/// FB's headroom guard on the 2040 (private #393): its loop can top full scale
 /// pre-VCA under full FB at high RES (+5 dB over FB 0 in the demo), so the
 /// output leans into `sat_2040`'s knee by FB's depth `d`, 0 none: the
 /// output's at most ±1 at full FB, and the curve is continuous in `d`.
@@ -318,7 +318,7 @@ pub struct K2040 {
     /// One `Option` for the three, as DIRTY's: 8 B under three (ADR 0101's
     /// 2,112 B voice chain).
     last: Option<Ends>,
-    /// FB's signal (#393).
+    /// FB's signal (private #393).
     fbp: f32,
 }
 
@@ -567,7 +567,7 @@ impl K2040 {
     }
 
     /// `g` and `k` ramp to this block's values, reached on the last sample
-    /// (#53) within an ulp or so, by adding as LEVEL's ramp does, each
+    /// (private #53) within an ulp or so, by adding as LEVEL's ramp does, each
     /// sample's through the taps if any (`TapShape`); `G` and `D` divide
     /// exactly every sample (B1).
     #[inline(always)]

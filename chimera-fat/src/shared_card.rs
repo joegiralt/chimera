@@ -135,7 +135,7 @@ impl<D: Medium> SharedCard<D> {
                 asked = true;
             }
             // Waited a turn's length: the streams' next give is the UI's
-            // (#569).
+            // (private #569).
             if !turn && now.elapsed_since(start) >= UI_TURN_MS {
                 self.bus.ask_turn();
                 turn = true;
@@ -228,13 +228,13 @@ impl<D: Medium> Medium for SharedCard<D> {
     }
 
     /// Not `mounted`'s: the UI clears it once another card's stream rows
-    /// are gone (#610). `set_fault`'s `Release` publishes that.
+    /// are gone (private #610). `set_fault`'s `Release` publishes that.
     fn clear_read_fault(&self) {
         self.bus.set_fault(CardFault::Clear);
     }
 
     /// Before the mount's caller sees the volume: no read of the old
-    /// card's rows lands on this one (#1083).
+    /// card's rows lands on this one (private #1083).
     fn moved(&self) {
         let _ = self.bus.raise_moved();
     }

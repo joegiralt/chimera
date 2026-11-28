@@ -1,7 +1,7 @@
 # 0180. TAPE's machines are musical from the first turn: ONE's hit, LOOP's LENGTH, TRON's wear and strip, ONE's START and RETRIG
 
 - **Status:** Proposed
-- **Deciders:** owner (#698), firmware
+- **Deciders:** owner (private #698), firmware
 - **Amends:** [0178](0178-tape-model-lists-one-loop-and-ping-and-deck-holds-the-glyphs-knobs.md) (a MODEL change writes the wear on TRON; ONE's model page)
 
 ## Context
@@ -27,5 +27,5 @@ Musical findings 4, 7, 11 and 12. ONE's hits went through ENV 1's MED attack (10
 - Goldens of ONE's model page and TRON's pages are re-recorded on purpose.
 
 ## Sources
-- Musical findings 4, 7(a), 11, 12; #698. MPC 2000XL manual (Mute group, Velocity → Start); Digitakt II manual § Sample (STRT under modulation).
+- Musical findings 4, 7(a), 11, 12; private #698. MPC 2000XL manual (Mute group, Velocity → Start); Digitakt II manual § Sample (STRT under modulation).
 - `chimera-engine/src/dsp/tape_engine/{machine,params,tron,mod}.rs`, `chimera-core/src/ui/part_page.rs`, `chimera-engine/src/instrument.rs`.

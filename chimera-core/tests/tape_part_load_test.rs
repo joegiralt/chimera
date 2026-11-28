@@ -330,7 +330,7 @@ mod streamed {
         );
     }
 
-    /// #765: a source pass 1 left out for room loads whole in pass 2 once
+    /// private #765: a source pass 1 left out for room loads whole in pass 2 once
     /// another's read misses and leaves it the room: never left absent.
     #[test]
     fn a_source_that_now_fits_loads_whole() {
@@ -369,7 +369,7 @@ mod streamed {
         );
     }
 
-    /// #765: heads with no room in the gap leave their source absent as
+    /// private #765: heads with no room in the gap leave their source absent as
     /// didn't fit (POOL FULL), not SOURCE MISSING.
     #[test]
     fn heads_with_no_room_read_pool_full() {
@@ -407,7 +407,7 @@ mod streamed {
         );
     }
 
-    /// #600: pass 1's plan costs a too-big source a Part streams at its
+    /// private #600: pass 1's plan costs a too-big source a Part streams at its
     /// heads, before the slots and the sources no Part plays: a source
     /// nothing plays can't take the room the heads need.
     #[test]
@@ -499,7 +499,7 @@ mod streamed {
         assert!(p.pool().streamed(r));
     }
 
-    /// m10 (#761): an unsealed file whose samples don't hash to its name
+    /// m10 (private #761): an unsealed file whose samples don't hash to its name
     /// doesn't stream, though its heads read clean: its ref stays,
     /// absent, with no stream row, and it stays unsealed.
     #[test]

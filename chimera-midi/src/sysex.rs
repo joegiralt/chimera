@@ -3,7 +3,7 @@
 
 //! Universal Device Inquiry: the request and Chimera's identity reply;
 //! the MIDI Tuning Standard's retunes (`mts`); Chimera's own messages:
-//! the parameter dump's request and end (#984).
+//! the parameter dump's request and end (private #984).
 
 use crate::out::Writer;
 use crate::stream::SysEx;
@@ -26,7 +26,7 @@ pub fn request(s: SysEx<'_>, own: U7) -> Option<Request> {
 /// (`7D`, non-commercial) and family, "CH".
 pub const CHIMERA: [u8; 3] = [0x7D, 0x43, 0x48];
 
-/// A parameter dump request (#984, ADR 0301): Chimera's own message 1.
+/// A parameter dump request (private #984, ADR 0301): Chimera's own message 1.
 const DUMP_REQUEST: u8 = 0x01;
 /// A dump's end: message 2.
 const DUMP_END: u8 = 0x02;

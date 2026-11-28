@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Spec § Principles: `f32` only in the render path. The chip has no
-//! double-precision FPU, so `f64` becomes software float (#26), and libm's
+//! double-precision FPU, so `f64` becomes software float (private #26), and libm's
 //! `f32` trig calls soft-double internally.
 //!
 //! Best-effort beyond the literal `f64`/`libm` substrings: an unsuffixed

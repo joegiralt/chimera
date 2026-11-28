@@ -1,10 +1,10 @@
 # 0224. A program change loads a pool slot into every Part on its channel
 
 - **Status:** Accepted (2026-11-09)
-- **Deciders:** owner (MIDI I/O spec decisions 1, 2C, 6 and 7, 2026-10-15/16, #515), firmware
+- **Deciders:** owner (MIDI I/O spec decisions 1, 2C, 6 and 7, 2026-10-15/16, private #515), firmware
 
 ## Context
-Program changes were parsed and dropped (`PipeStats::programs_dropped`). A sequencer changes Sounds by program change on each pattern, usually just ahead of the pattern's first notes. The design is `docs/superpowers/specs/2026-10-15-midi-io-design.md` § 2 (branch `midi-io`), with the owner's answers in #515: bank 0 is the pool and bank 1 the INITs (1); an edited Part loads and keeps its edits as a recall copy, Elektron style (2C); every Part sharing the channel loads (6); the channel's notes wait up to 40 ms for the load (7). Bank 1 is frozen (ADR 0198).
+Program changes were parsed and dropped (`PipeStats::programs_dropped`). A sequencer changes Sounds by program change on each pattern, usually just ahead of the pattern's first notes. The design is `docs/superpowers/specs/2026-10-15-midi-io-design.md` § 2 (branch `midi-io`), with the owner's answers in private #515: bank 0 is the pool and bank 1 the INITs (1); an edited Part loads and keeps its edits as a recall copy, Elektron style (2C); every Part sharing the channel loads (6); the channel's notes wait up to 40 ms for the load (7). Bank 1 is frozen (ADR 0198).
 
 ## Decision
 - **What a program addresses.** Bank 0, program *n*: pool slot *n* + 1 (128 slots, one bank). Bank 1: the INIT of the engine whose disk code is *n* (ALGO 0, MODAL 1, TAPE 2, VA 3), not browser order. Banks 2 to 127, an empty slot and a code with no engine do nothing. LIBRARY and FACTORY are not addressed: their order on the card shifts as files are added.
@@ -30,6 +30,6 @@ Program changes were parsed and dropped (`PipeStats::programs_dropped`). A seque
 - Program change out, LIBRARY and FACTORY by program, and a per-Part receive switch are not done.
 
 ## Sources
-- #515 and its comments; `docs/superpowers/specs/2026-10-15-midi-io-design.md` § 2 (branch `midi-io`).
+- private #515 and its comments; `docs/superpowers/specs/2026-10-15-midi-io-design.md` § 2 (branch `midi-io`).
 - Elektron Digitakt manual, MIDI CONFIG › SYNC › PROG CH RECEIVE; the Octatrack's unsaved-part reload.
 - MIDI 1.0 Detailed Specification: bank select (CC 0, CC 32) applies to the following program changes.

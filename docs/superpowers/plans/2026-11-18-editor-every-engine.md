@@ -43,7 +43,7 @@
 - [ ] Code: per-engine `in_schema`, slot walk over `EdBlock`s, `Shown`, `Described` per engine.
 
 ### Task 6: the editor speaks protocol 3 (no new screens)
-- [ ] Elm tests: the `param` line with its scale parses and the old line is refused; `Gesture` uses the described scale (the guess is deleted); a choice is sent as `#n`, so GATE EXT is settable; `Unit.Engine` is the five engines; the stale `since` answer is dropped (#1002).
+- [ ] Elm tests: the `param` line with its scale parses and the old line is refused; `Gesture` uses the described scale (the guess is deleted); a choice is sent as `#n`, so GATE EXT is settable; `Unit.Engine` is the five engines; the stale `since` answer is dropped (private #1002).
 - [ ] The e2e (`sim.mjs`) runs each engine's describe/set/get against the simulator.
 
 ### Task 7: ADR 0285, budgets, full check

@@ -169,7 +169,7 @@ struct FakeCard {
     /// A UI waits on the bus all the while: wants are served as `pick`
     /// hands them out, and the UI has the bus whenever it doesn't.
     ui_waiting: bool,
-    /// The UI's turns (#569): every `.0` blocks the card serves nothing
+    /// The UI's turns (private #569): every `.0` blocks the card serves nothing
     /// for `.1` blocks.
     turns: Option<(u32, u32)>,
     claimed: Vec<(usize, u32)>,
@@ -427,7 +427,7 @@ fn empties_with_ui_turns(hold_ms: u32) -> u32 {
     rep.empties
 }
 
-/// #569: a UI turn of 40 ms (a cluster's write on a slow card), and even
+/// private #569: a UI turn of 40 ms (a cluster's write on a slow card), and even
 /// of 100 ms, leaves every stream on time; the ring's spare slot runs out
 /// near a 200 ms hold, the breaking point this pins.
 #[test]

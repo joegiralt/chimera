@@ -159,7 +159,7 @@ pub fn kit_or_voices_note(
 pub const RULE_OFF: &str = "NO VOICE RULE \u{b7} NEEDS UPDATE";
 
 /// What the focus band says on an operator's CRSE, FINE or DETUN: the
-/// ratio they come to (#986). Bank 2's (`notes::ratio`): closed, nothing.
+/// ratio they come to (private #986). Bank 2's (`notes::ratio`): closed, nothing.
 pub fn ratio_note(addr: ParamAddr, sound: &Sound) -> Option<crate::project::Line> {
     let BlockRef::AlgoOp(op) = addr.block else {
         return None;
@@ -179,7 +179,7 @@ pub fn ratio_note(addr: ParamAddr, sound: &Sound) -> Option<crate::project::Line
 /// What the focus band says in its hint's place about a TAPE cell: why
 /// it is dimmed (`tape_note`), a streamed LOOP's XFADE past the 100 ms
 /// its loop head holds, or, for SOURCE (`addr` none), what to do about a
-/// source the machine can't play (#709). Bank 2's (`walk::band_note_in`):
+/// source the machine can't play (private #709). Bank 2's (`walk::band_note_in`):
 /// closed, nothing.
 pub fn band_note(addr: Option<ParamAddr>, sound: &Sound, src: SourceState) -> Option<&'static str> {
     crate::bank2::ui_door(|u| u.band_note(addr, sound, src)).flatten()
@@ -214,7 +214,7 @@ pub fn dimmed(addr: ParamAddr, sound: &Sound) -> bool {
         (BlockRef::Filter, FilterParams::KIND) => FilterKind::BUILT.len() == 1,
         // A single-mode kind shows its mode fixed (spec § 7).
         (BlockRef::Filter, FilterParams::MODE) => sound.params.filter.kind().modes().len() == 1,
-        // MORPH blends ALG A into ALG B: one algorithm, nothing to blend (#188).
+        // MORPH blends ALG A into ALG B: one algorithm, nothing to blend (private #188).
         (BlockRef::Algo, AlgoParams::MORPH) => {
             let (a, b) = sound.params.algo.algs();
             a == b

@@ -1,4 +1,4 @@
-# PR #844 USB MIDI: independent final review
+# private PR #844 USB MIDI: independent final review
 
 Base 6808f323 → head 8399e05c, read at (private notes). Read-only: nothing was built or run. Paths are relative to the worktree.
 

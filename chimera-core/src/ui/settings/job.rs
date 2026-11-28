@@ -299,7 +299,7 @@ impl UiState {
         }
         // A CLEAR inside this save saves NEW over its own file next: that
         // file is no name this save may take, or OVERWRITE THAT ONE would
-        // void the clear (#291).
+        // void the clear (private #291).
         let own = save
             .then
             .as_ref()

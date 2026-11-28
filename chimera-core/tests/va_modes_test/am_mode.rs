@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- AM (#603) ----
+// ---- AM (private #603) ----
 
 fn am(amount: f32) -> VaParams {
     VaParams {
@@ -150,7 +150,7 @@ fn am_level_matches_mix() {
 /// passes −45 dB, AM does (the product of two band-limited waves adds lines
 /// at |f1 ± f2|). Past it AM runs into RING's product and is held to RING's
 /// own figure at BLEND 1, `max(−45, RING + 0.5)` (ADR 0176). The
-/// product's steps and slope kinks are corrected (#660, ADR 0321).
+/// product's steps and slope kinks are corrected (private #660, ADR 0321).
 #[test]
 fn am_alias_gate() {
     let mut fails = Vec::new();
@@ -192,7 +192,7 @@ fn am_alias_gate() {
                         println!("{at}: AM {a:.1} / MIX {m:.1} dB");
                         // saw × saw at the fifth read −43.5 dB before the
                         // product's steps and slope kinks were corrected
-                        // (#660, ADR 0321): no exception
+                        // (private #660, ADR 0321): no exception
                         -45.0
                     };
                     if m <= -45.0 {
@@ -211,7 +211,7 @@ fn am_alias_gate() {
     assert!(fails.is_empty(), "{fails:#?}");
 }
 
-/// Today's AM (main before #675) at BLEND `x'`, saws, SUB 0.3, C2, recorded:
+/// Today's AM (main before private #675) at BLEND `x'`, saws, SUB 0.3, C2, recorded:
 /// (CRSE2, FINE2, x', Σy² over 128 blocks, y[4096..4112]).
 #[rustfmt::skip]
 const AM_TODAY: [(i8, f32, f32, f64, [f32; 16]); 12] = [
@@ -230,7 +230,7 @@ const AM_TODAY: [(i8, f32, f32, f64, [f32; 16]); 12] = [
 ];
 
 /// At BLEND ≤ 85 AM is today's AM rescaled: BLEND `x'·AM_KNEE` renders
-/// today's BLEND `x'`, one sample late (the product's corrector, #660),
+/// today's BLEND `x'`, one sample late (the product's corrector, private #660),
 /// the same away from the waves' steps and within the steps' corrections
 /// over the whole.
 #[test]
@@ -308,7 +308,7 @@ fn am_crossover_is_continuous() {
 
 /// At BLEND 1 AM is RING's product at BLEND 1: the same wave within level
 /// (correlation, saws, the fifth), AM one sample late and its product's
-/// steps corrected (#660), where RING's are not: RING's coincident edges
+/// steps corrected (private #660), where RING's are not: RING's coincident edges
 /// dip (its −37 dB of alias), AM's don't, so the two agree to 1 %.
 #[test]
 fn am_top_is_ring() {

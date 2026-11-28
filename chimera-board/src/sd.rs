@@ -3,7 +3,7 @@
 
 //! SD card in SPI mode on SPI2, polled (spec § Card): SCK PA9, MISO PB14,
 //! MOSI PB15, CS PE12. Every transaction checks the operation's deadline.
-//! An acquire first asks whether a card is there (#186), so an empty slot
+//! An acquire first asks whether a card is there (private #186), so an empty slot
 //! fails in about a millisecond instead of at `SD_ACQUIRE_MS`; boot's first
 //! acquire waits up to `BOOT_WINDOW` for it (ADR 0277).
 
@@ -170,7 +170,7 @@ impl SdSpi {
         self.deadline.is_over()
     }
 
-    /// #186: a burst of CMD0s with CS low (`presence`): the best R1 within
+    /// private #186: a burst of CMD0s with CS low (`presence`): the best R1 within
     /// NCR, idle first. About 0.3 ms a try at the init clock.
     fn card_r1(&mut self) -> Option<u8> {
         presence(|| {

@@ -297,7 +297,7 @@ class Tool(unittest.TestCase):
         self.assertGreaterEqual(tool.CARD_WAIT_S, 30)
 
     def test_an_ok_with_words_ends_the_answer_and_prints(self):
-        # #1065: protocol 4's queued acts and `ed since` end on `OK <words>`.
+        # private #1065: protocol 4's queued acts and `ed since` end on `OK <words>`.
         answers = {
             b"ed set MIDI.SYNC INT\n": b"OK queued\n",
             b"ed since 0\n": b"chg 3 MIDI.SYNC 0\nOK 6 more\n",
@@ -332,7 +332,7 @@ class Tool(unittest.TestCase):
         return tool.target({"CHIMERA_SYSFS": root})
 
     def test_the_default_port_is_the_consoles_by_usb_id(self):
-        # #314: /dev/ttyACM0 is another CDC device's; never guess it.
+        # private #314: /dev/ttyACM0 is another CDC device's; never guess it.
         with tempfile.TemporaryDirectory() as root:
             self.tty_sysfs(root, (("1-3", "1a86", "7523", "ttyACM0"), ("1-2", "0483", "5740", "ttyACM3")))
             self.assertEqual(self.pick(root), tool.Tty("tty", "/dev/ttyACM3"))
@@ -1240,7 +1240,7 @@ class Bank2(unittest.TestCase):
         self.assertEqual(r.stdout, b"audio overruns 0 -> 0 blocks +40\nOK bank2 open 0.2.0 02e440e2\n")
 
     def test_an_install_that_opens_waits_for_the_restart(self):
-        # #1064: the unit restarts once its install opens the door; the
+        # private #1064: the unit restarts once its install opens the door; the
         # tool says so and returns once the console answers again.
         answers = self.status(bytes(8), "empty")
         answers[b"bank2 install"] = b"OK bank2 open 0.2.0 02e440e2\n"
@@ -1422,7 +1422,7 @@ class Bank2(unittest.TestCase):
     FLASHED = subprocess.CompletedProcess([], 74, "Claiming USB DFU Interface...\nFile downloaded successfully\n", "")
 
     def test_a_claim_taken_for_a_moment_is_tried_again(self):
-        # fwupd's DFU plugin claims a new 0483:df11 as it probes it (#1153)
+        # fwupd's DFU plugin claims a new 0483:df11 as it probes it (private #1153)
         rc, flashes, err = self.flash_with([self.BUSY, self.BUSY, self.FLASHED])
         self.assertEqual(rc, 0, err)
         self.assertEqual(len(flashes), 3)
@@ -1674,7 +1674,7 @@ class Update(unittest.TestCase):
         self.assertEqual(u.data, self.bk2)
 
     def test_an_install_after_the_flash_waits_for_the_restart(self):
-        # #1064: the firmware restarts once its install opens the door (USB's
+        # private #1064: the firmware restarts once its install opens the door (USB's
         # MIDI and audio are a boot's layout): status is read after it.
         answers = {
             b"bank2": b"bank2 empty\nOK\n",
@@ -1825,7 +1825,7 @@ class Update(unittest.TestCase):
             rc, out, err = self.update(u, [k, b])
         self.assertEqual((rc, u.requests), (1, []))
 
-    # #1012: through `update` on a tty, the console's port as udev makes it.
+    # private #1012: through `update` on a tty, the console's port as udev makes it.
 
     def tty_update(self, u, after, before=(tool.UnitPort("/dev/ttyACM0", "S1"),), hook=lambda t: None):
         """`update` on /dev/ttyACM0 with CHIMERA_USB unset: `unit_ports`

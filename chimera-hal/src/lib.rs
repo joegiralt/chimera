@@ -270,7 +270,7 @@ impl Debounce {
 
 /// The switches down at the controls' first read (the key held at power-on
 /// that picked the bootloader's slot), one bit each: each reads up, press
-/// and release alike, until it is released once (#1000).
+/// and release alike, until it is released once (private #1000).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StartHold(u32);
 

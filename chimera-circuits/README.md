@@ -56,7 +56,7 @@ dB (±1) at RES 64 / 114, as on the unit.
 
 - **Kept models:** these have no place in the engine yet, so they render
   through the filter-alone harness. That makes them research, not a page
-  source. Playing them in the engine is #731.
+  source. Playing them in the engine is private #731.
 - **Shipped KINDs:** use `chimera-utils unitab render SOUND OUTDIR`, which
   renders through the full engine. Compare any two files with
   `chimera-utils unitab cmp A B`.

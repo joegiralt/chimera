@@ -9,7 +9,7 @@
 //! Mode II: triangle LFO at 0.863 Hz, depth ~2.3ms
 //! Mode I+II: both lines; each side averages its two taps
 //!
-//! FLANGER and PHASER are the slot's other TYPEs (#794), wet only as the
+//! FLANGER and PHASER are the slot's other TYPEs (private #794), wet only as the
 //! chorus is: the mixer's dry beside the return makes the notches.
 //! FLANGER: each line a short delay swept by one triangle, the right side
 //! on the inverted one, its tap fed back into its own line (the feedback
@@ -280,7 +280,7 @@ impl BbdLine {
 
     /// The (normal, inverted) taps at the LFO's phase. The centre moves
     /// out past `depth` when the swing would reach the line's 1-sample
-    /// floor (II above DEPTH 0.71, #62), so neither tap ever flattens.
+    /// floor (II above DEPTH 0.71, private #62), so neither tap ever flattens.
     #[inline(always)]
     fn taps(&self, base: f32, depth: f32) -> (f32, f32) {
         let tri = tri(self.lfo_phase);
@@ -510,7 +510,7 @@ mod kern {
         let inc_n = turns(lowest * crate::dsp::filter::coef::exp2_poly(params.rate * 5.0));
         let on = |j: usize| w[j].0 > 0.0 || w[j].1 > 0.0;
         let steady = w.iter().all(|w| w.0 == w.1) && dp.0 == dp.1;
-        // Idle (#793): both lines all +0 and the send +0, so every tap
+        // Idle (private #793): both lines all +0 and the send +0, so every tap
         // reads +0 (each a sum of +0 × a weight in [0, 1]), and a steady
         // block returns it × a finite MIX, +0: `SILENT`, bit for bit. Only
         // the heads move.
@@ -674,7 +674,7 @@ mod kern {
 mod tests {
     use super::*;
 
-    /// #62: II's swing at DEPTH 1 (2.3 ms × 2) passes the 3.6 ms centre,
+    /// private #62: II's swing at DEPTH 1 (2.3 ms × 2) passes the 3.6 ms centre,
     /// so the inverted tap must not flatten against the line's 1-sample
     /// floor: the two taps stay mirror images, their delays' sum fixed.
     #[test]

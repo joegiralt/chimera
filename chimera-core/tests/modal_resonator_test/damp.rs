@@ -175,7 +175,7 @@ fn period_mean(out: &[f32], hz: f32, t: f64) -> f64 {
     sum / len
 }
 
-/// #248: a held bow does not drift below 10 Hz. Its attack settles the
+/// private #248: a held bow does not drift below 10 Hz. Its attack settles the
 /// string's static deflection at the loop's rate (12 periods); once
 /// settled, from 1 s, every 0.1 s of the engine's output, over whole
 /// periods, holds a mean at least 45 dB under its RMS (the one-loop bow's

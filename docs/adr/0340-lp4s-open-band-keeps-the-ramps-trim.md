@@ -1,7 +1,7 @@
 # 0340. LP4's open band keeps the ramp's trim
 
 - **Status:** Accepted (2026-11-24)
-- **Deciders:** firmware (the re-review of #1135; the owner's rule: filter sweeps are never steppy); amends ADR 0338
+- **Deciders:** firmware (the re-review of private #1135; the owner's rule: filter sweeps are never steppy); amends ADR 0338
 
 ## Context
 ADR 0338's band trimmed each sample at the tapped, damped `k` (`trim(ki)`). Under the band's lower edge `lo`, the moving loop trims at the ramp's `k`, as CLEAN always has: taps never move the trim. So a Q tap holding RES up stepped the gain wherever CUTOFF crossed `lo`.
@@ -25,4 +25,4 @@ The re-review also found the band's place `u` dividing by `top − lo` on every 
 - **Flash.** Bank 1 −80 B on every set (`process` builds no `TapShape` for LP4): ORBIT 912280. Bank 2 +128 B on default, +96 on ORBIT and bank2-gate, in `clean::open`'s S4 group; S0–S3 keeps its 64 B on ORBIT. Lines in `tools/bank1-budget.txt` and `tools/bank2-budget.txt`, measured on the merge with origin/0.4 0db4e3d41.
 
 ## Sources
-private issue #695, #1135 (the re-review); ADR 0327, 0338.
+private issue #695, private #1135 (the re-review); ADR 0327, 0338.

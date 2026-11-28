@@ -1,11 +1,11 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! #1158: a streamed note the CPU fits only by crediting a live victim,
+//! private #1158: a streamed note the CPU fits only by crediting a live victim,
 //! which the card then puts behind a dying voice's fade instead, never
 //! books past the budget: the fit is judged on the voice it books.
 
-// TAPE as bank 1 builds it, as in tape_stream_test (#811).
+// TAPE as bank 1 builds it, as in tape_stream_test (private #811).
 #![cfg(not(feature = "bank2"))]
 
 mod common;

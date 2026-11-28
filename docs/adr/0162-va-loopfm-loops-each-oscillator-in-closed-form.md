@@ -1,11 +1,11 @@
 # 0162. Run VA MODE LOOPFM as each oscillator's closed-form loopback FM
 
 - **Status:** Proposed
-- **Deciders:** owner (the VA MODEs plan, 2026-10-19, issue #613), firmware
+- **Deciders:** owner (the VA MODEs plan, 2026-10-19, private issue #613), firmware
 - **Amends:** [0118](0118-build-va-as-two-variable-wave-oscillators-an-operator-a-sub-and-stability.md) points 1 (LOOPFM joins the operators), 3 (its alias gate) and 10 (its bill)
 
 ## Context
-Issue #613 asks for one VA MODE where turning BLEND mixes OSC 1 and OSC 2 while each loops back on its own frequency (loopback FM: an oscillator whose real part modulates its own instantaneous frequency by a coefficient `B`, −1 < `B` < 1). Smyth (DAFx-26, paper 36, CC-BY 4.0) gives two forms: a sample-by-sample rotation with a unit delay in the loop (eq. 11), and a closed form, `z(n) = (b0 + e^(jω0 nT)) / (1 + b0·e^(jω0 nT))`, with `b0 = (√(1 − B²) − 1)/B` (eq. 26) and the sounding frequency `ω0 = ωc·√(1 − B²)` (eq. 12). The closed form has no delay and is a function of the sounding frequency, so the note stays in tune as `B` moves. The shape runs from a cosine at `B = 0` to a sharp, pulse-like wave as `|B|` nears 1. The open question was what WAVE and SHAPE mean when the oscillator core is a sinusoid in loopback form.
+Private issue #613 asks for one VA MODE where turning BLEND mixes OSC 1 and OSC 2 while each loops back on its own frequency (loopback FM: an oscillator whose real part modulates its own instantaneous frequency by a coefficient `B`, −1 < `B` < 1). Smyth (DAFx-26, paper 36, CC-BY 4.0) gives two forms: a sample-by-sample rotation with a unit delay in the loop (eq. 11), and a closed form, `z(n) = (b0 + e^(jω0 nT)) / (1 + b0·e^(jω0 nT))`, with `b0 = (√(1 − B²) − 1)/B` (eq. 26) and the sounding frequency `ω0 = ωc·√(1 − B²)` (eq. 12). The closed form has no delay and is a function of the sounding frequency, so the note stays in tune as `B` moves. The shape runs from a cosine at `B = 0` to a sharp, pulse-like wave as `|B|` nears 1. The open question was what WAVE and SHAPE mean when the oscillator core is a sinusoid in loopback form.
 
 ## Decision
 1. **The MODE.** LOOPFM is `VaMode::LoopFm`, ident `LOOPFM` (shown `LOOPFM`, the owner's name), appended; disk code 8 (after MAX, 7). Nothing is renumbered.
@@ -23,7 +23,7 @@ Issue #613 asks for one VA MODE where turning BLEND mixes OSC 1 and OSC 2 while 
 
 ## Alternatives considered
 - **The recursion (eq. 11).** A unit delay in the loop detunes the note with `B`; the closed form is exact and cheaper (no state).
-- **Cross-loop** (OSC 1 modulating OSC 2's frequency and back). It has no closed form and would drift out of tune; out of scope (#613).
+- **Cross-loop** (OSC 1 modulating OSC 2's frequency and back). It has no closed form and would drift out of tune; out of scope (private #613).
 - **WAVE as an offset to `B`.** BLEND 0 would loop at WAVE ≠ 0; a scale keeps BLEND 0 a clean sine and WAVE 0 a clean sine at any BLEND.
 - **WAVE as the carrier's shape.** The closed form is defined on a sinusoid; shaping it needs a second core and its BLEPs.
 - **Capping `B` instead of `b0`.** `b0` is what sets the harmonic decay, so capping it gives the −45 dB bound directly, at the cost of a tiny loss of loop at the top notes.
@@ -35,7 +35,7 @@ Issue #613 asks for one VA MODE where turning BLEND mixes OSC 1 and OSC 2 while 
 - A pitch above about F6 loses loop depth (`b0` capped), never aliasing.
 - The scope word may read in the value font beside the glyph (`LOOPFM`); no other page changes.
 - Flash: `just firmware-orbit`, bank 1 free 51,724 B before, 48,156 B after (−3,568 B: two `render_loop` instances, the closed form, the `b0` mapping and cap, the scope and the layout fallback). Above the owner's ~1.5 KB rule: the controller decides whether LOOPFM goes behind the bank-2 door.
-- WAVE's glyph still draws the oscillator shape under LOOPFM, although WAVE is the loop depth there: follow-up #667.
+- WAVE's glyph still draws the oscillator shape under LOOPFM, although WAVE is the loop depth there: follow-up private #667.
 - The bench gains a `LOOPFM` row (BLEND 1, WAVE default); its unit reading is pending.
 
 ## Sources

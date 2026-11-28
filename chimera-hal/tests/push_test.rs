@@ -60,7 +60,7 @@ fn a_push_settles_after_three_ticks_and_ignores_a_bounce() {
 }
 
 /// A switch down at the first read (the key held at power-on that picked
-/// the bootloader's MIXER slot) reads up until it is released once (#1000).
+/// the bootloader's MIXER slot) reads up until it is released once (private #1000).
 #[test]
 fn a_switch_held_from_the_first_read_waits_for_its_release() {
     let (mut d, mut s, mut first) = (Debounce::new(), StartHold::NONE, true);

@@ -5,7 +5,7 @@
 **Phase:** Desktop-first core instrument (decided 2026-09-24). Sub-project 1 of 3:
 instrument audio core → MIDI input → patch persistence. Fixed chains (per
 `ChainType`) stay; composable chains, the chain editor, the web builder and
-all DSP quality work (e.g. #10) come later.
+all DSP quality work (e.g. private #10) come later.
 **Builds on:** `engine-pivot` (PR #9) — `Engines`, `ParamAddr`, per-block specs.
 **ADR:** [0013 Hardware parity](../../adr/0013-hardware-parity-budgets.md).
 
@@ -216,4 +216,4 @@ the STM32 writes each pair to its CS4344 later (port sub-project).
 - STM32 port of `Instrument`, `AudioShared`, DMA output to 3 DACs.
 - Measuring engine CPU costs on hardware (estimates until then).
 - Glide/legato, voice priority settings, per-part voice limits.
-- Composable chains, chain editor, web builder, DSP quality (#10).
+- Composable chains, chain editor, web builder, DSP quality (private #10).

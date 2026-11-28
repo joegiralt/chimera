@@ -1223,7 +1223,7 @@ fn the_install_and_the_door_decide_the_answer() {
 }
 
 /// USB took its layout at boot, door closed: console alone. Only an install
-/// that opens the door restarts, so the boot lays MIDI and audio out (#1064).
+/// that opens the door restarts, so the boot lays MIDI and audio out (private #1064).
 #[test]
 fn only_an_install_that_opens_the_door_restarts() {
     let opened = Bank2Answer::Open {
@@ -1244,7 +1244,7 @@ fn only_an_install_that_opens_the_door_restarts() {
 }
 
 /// Before anything is written: card work pending is busy, unsaved
-/// changes (the install's restart would lose them) refuse (#1064).
+/// changes (the install's restart would lose them) refuse (private #1064).
 #[test]
 fn an_install_waits_for_card_work_and_refuses_unsaved_changes() {
     use chimera_core::console::install_guard;
@@ -1256,7 +1256,7 @@ fn an_install_waits_for_card_work_and_refuses_unsaved_changes() {
 
 /// Which restart a console answer ends in, over every input: `dfu` first,
 /// then `sweep`'s request, each only once its answer is out; an install
-/// that opened the door even if its answer stalled (#1064).
+/// that opened the door even if its answer stalled (private #1064).
 #[test]
 fn the_restart_table() {
     use chimera_core::console::{RestartKind, restart_after};
@@ -1392,7 +1392,7 @@ mod hands {
 
 /// The card IRQ's u32 cycles wrap every 8.9 s of its time at 480 MHz:
 /// folded every UI pass into 64 bits, a 10-minute gap at 2 % reads 2 %
-/// (#596 review), not the wrapped remainder.
+/// (private #596 review), not the wrapped remainder.
 #[test]
 fn irq_cycles_fold_past_the_wrap() {
     use chimera_core::stream::stats::IrqCycles;

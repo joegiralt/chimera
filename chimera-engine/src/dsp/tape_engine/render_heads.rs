@@ -72,7 +72,7 @@ impl TapeDeck {
         if scrub {
             // A turn mirrored the frame: the next pass is in the new one.
             // A flip is LOOP's; latched before the turn, the turn's block
-            // wrapped as one and dropped the finger (#383).
+            // wrapped as one and dropped the finger (private #383).
             self.next_rev = self.mirror();
         }
         if self.runup && self.next_rev == self.mirror() {

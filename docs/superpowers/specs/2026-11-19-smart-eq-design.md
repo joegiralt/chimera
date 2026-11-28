@@ -1,4 +1,4 @@
-# SMART EQ: unmask Parts by role (#396)
+# SMART EQ: unmask Parts by role (private #396)
 
 Date: 2026-11-19. Branch `smart-eq` from origin/0.4 (b136ef37). ADR 0296
 records each decision as built, with its measurements; this is the design

@@ -349,7 +349,7 @@ fn mix_plus_and_minus_are_no_orbit_key() {
     assert_eq!(keys[0], Some(OrbitKey::Plus));
 }
 
-/// #289: a frame stalled past HOLD_MS across a release and a re-press
+/// private #289: a frame stalled past HOLD_MS across a release and a re-press
 /// keeps the old press's tap; the new press's hold fires the frame after.
 #[test]
 fn a_stalled_release_and_repress_keeps_the_tap() {
@@ -365,7 +365,7 @@ fn a_stalled_release_and_repress_keeps_the_tap() {
     assert_eq!(g.step(release(800), Ms(800), false), None);
 }
 
-/// #289: a MIX + MENU chord pressed and let go inside one frame is still
+/// private #289: a MIX + MENU chord pressed and let go inside one frame is still
 /// MIX's: MENU's tap is muted, not SETTINGS.
 #[test]
 fn a_sub_frame_mix_menu_chord_is_muted() {
@@ -391,7 +391,7 @@ fn a_sub_frame_mix_menu_chord_is_muted() {
     assert_eq!(p.menu, Some(Press::Tap));
 }
 
-/// #289 (review): MIX held from an earlier frame and let go after MENU's
+/// private #289 (review): MIX held from an earlier frame and let go after MENU's
 /// press in the next is a chord: MENU's release opens nothing. A MENU
 /// pressed after MIX let go is a plain tap.
 #[test]

@@ -4,7 +4,7 @@
 - **Deciders:** owner (2026-11-19, tester request chimera-releases#15, the design's recommendation A), firmware
 
 ## Context
-A tester sequences six Parts from Bitwig. Without leaving the mixer they need to see which Part received a note and which is making sound, and to tell a silent patch from a routing problem. They asked, first, for a live audio bar beside each LEVEL bar, before the shared FX, and a separate note mark (design: (private notes), #15).
+A tester sequences six Parts from Bitwig. Without leaving the mixer they need to see which Part received a note and which is making sound, and to tell a silent patch from a routing problem. They asked, first, for a live audio bar beside each LEVEL bar, before the shared FX, and a separate note mark (design: (private notes), private #15).
 
 What the code had (origin/0.4 b136ef37):
 - PRT's viz band (`viz::parts_overview`) draws each Part's LEVEL bar from the set value and its pan dot.
@@ -56,7 +56,7 @@ Release builds, `CHIMERA_STAMP_CLEAN=1`, against ADR 0292's commit, each set bui
 Bank 1's growth is the audio's stub (the watch test and the door call), `UiState::update`'s frame stub, the band's paint call and the meters' state's key read; on bench-orbit and bench-tape the UI's code links in bank 1 with no UI door. The peak pass is sized (`#[optimize(size)]`, 296 B: unrolled it was 1.5 KB); the dB is `log2f`, bank 1's already, not `log10f`. bench-algo's D2 had no room for `UiState`'s 128 B more: its bench text gives 64 B more (`BENCH_TEXT_LEN` 5,504 → 5,440). ORBIT bank 1 has 17,952 B free after it.
 
 ## Sources
-- Design: (private notes) § #15.
+- Design: (private notes) § private #15.
 - Tester request: chimera-releases#15.
 - Code: `chimera-engine/src/part_peaks/`, `chimera-core/src/ui/part_meter.rs`, `instrument::Instrument::render`'s Part stage, `meter::ClipMeter` (the pattern), `played.rs`.
 - Octatrack MKII manual, MIXER page (live input meters beside the level controls).

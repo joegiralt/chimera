@@ -3,9 +3,9 @@
 
 //! The card interrupt's decisions (slice 1 § 7.2), pure so the board only
 //! runs them: the earliest Wanted slot it can read, claimed, with its
-//! file's registry row held for the read (#597), else the bus goes back;
+//! file's registry row held for the read (private #597), else the bus goes back;
 //! and what a failed read does next, a chunk that won't de-frame blamed on
-//! the card once and on its file after (#609).
+//! the card once and on its file after (private #609).
 
 use core::sync::atomic::{AtomicU32, Ordering};
 
@@ -230,7 +230,7 @@ pub fn serve_step<'r>(
     }
 }
 
-/// Who a chunk that failed is blamed on (#609): one that won't de-frame,
+/// Who a chunk that failed is blamed on (private #609): one that won't de-frame,
 /// or one whose read fails the protocol past its retry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Blame {
@@ -306,7 +306,7 @@ pub enum Attempt {
 /// A first CRC16 mismatch or error token is read again (C1). Past that,
 /// a failure blamed on the card faults it, so the UI re-inits it; one
 /// blamed on the chunk or its file (it failed again after that re-init)
-/// is passed over, no fault (#609). A frame error is never read again.
+/// is passed over, no fault (private #609). A frame error is never read again.
 pub fn on_error(err: ReadError) -> ErrorStep {
     match err {
         ReadError::Again(_) => ErrorStep::Retry,
@@ -333,7 +333,7 @@ pub fn read_failed(err: ReadError, bus: &CardBus, stats: &StreamStats) -> ErrorS
 /// `Rot` can blame on a chunk (a card that stays busy, a recurring DMA
 /// error, the watchdog's ask): at `FAULT` the card faults, so the UI
 /// re-inits it and SOURCE says so, never a retry every UI pass for good
-/// (m1, #761). A fill that lands starts it over.
+/// (m1, private #761). A fill that lands starts it over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Strikes(u8);
 
@@ -363,7 +363,7 @@ impl Default for Strikes {
 
 /// How many verdicts `Rot` keeps: room for every voice's file condemned
 /// with suspects to spare, so a full table seldom drops a verdict (m7,
-/// #761), which would send its file through fault and re-init again.
+/// private #761), which would send its file through fault and re-init again.
 const MARKS: usize = 16;
 
 /// Rotted chunks that condemn their whole file: real rot (a short copy, a
@@ -408,7 +408,7 @@ struct Entry {
 }
 
 /// The chunks that didn't de-frame, or whose reads failed past their
-/// retry (#609), by where they lie. A first failure is suspected, so the
+/// retry (private #609), by where they lie. A first failure is suspected, so the
 /// card faults and re-inits (it may have sent the wrong blocks, or
 /// hiccuped); the same chunk failing again
 /// after that is the file's, rotted, never read again; two rotted condemn

@@ -373,7 +373,7 @@ impl Pool {
             // hole closed under an acked gate that moved it, its table row
             // emptied two blocks ago and no voice held it since, so the
             // audio holds nothing of its row; an owed row's pool row was
-            // never published. A card read in flight holds it (#597): left,
+            // never published. A card read in flight holds it (private #597): left,
             // and freed on a later pass.
             let freed = match streams.filter(|_| cfg!(feature = "tape")) {
                 Some(reg) => unsafe { reg.clear(s) },

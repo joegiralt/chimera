@@ -1,11 +1,11 @@
 # 0169. Draw STABILITY as a spirit level, VA's and the filter's alike
 
 - **Status:** Proposed
-- **Deciders:** owner (2026-10-17 picked the spirit level from the mockups, #593; 2026-10-20 asked for it with the filter's STABILITY)
+- **Deciders:** owner (2026-10-17 picked the spirit level from the mockups, private #593; 2026-10-20 asked for it with the filter's STABILITY)
 
 ## Context
 
-VA's oscillator STABILITY (ADR 0118) and the 2040's and LADDER's STABILITY (ADR 0168) are one idea, "how far the voices wander", and both showed the arc. #593 asks for a spirit level: a vial with two centre marks, the bubble between them at full stability and wandering further as stability drops. Glyphs here key on quantised set values with no frame term, so an idle page never redraws (ADR 0177's rule).
+VA's oscillator STABILITY (ADR 0118) and the 2040's and LADDER's STABILITY (ADR 0168) are one idea, "how far the voices wander", and both showed the arc. private #593 asks for a spirit level: a vial with two centre marks, the bubble between them at full stability and wandering further as stability drops. Glyphs here key on quantised set values with no frame term, so an idle page never redraws (ADR 0177's rule).
 
 ## Decision
 
@@ -26,4 +26,4 @@ VA's and the filter's STABILITY focus bands draw the vial. Bank 1 grows 232 B (O
 
 ## Sources
 
-#593; the mockups' STABILITY glyphs page; ADR 0118, 0168, 0177; owner request 2026-10-20.
+private #593; the mockups' STABILITY glyphs page; ADR 0118, 0168, 0177; owner request 2026-10-20.

@@ -63,7 +63,7 @@ pub enum RegionData {
         names: u16,
     },
     /// The focus band: which slot, its animated value, and any pending
-    /// prime-status message (issue #21) shown in the value's place.
+    /// prime-status message (private issue #21) shown in the value's place.
     Focus {
         page: PageKey,
         slot: u8,
@@ -103,7 +103,7 @@ pub enum RegionData {
         /// Fingerprint of outside data the viz shows (live output).
         live: u32,
         /// A pending prime-status message drawn on the viz — BigViz pages
-        /// only, which have no focus band to carry it (issue #21).
+        /// only, which have no focus band to carry it (private issue #21).
         status: Option<PrimeStatus>,
         /// What an ORBIT viz draws of the scene and the runner
         /// (`orbit::draw::viz_key`).

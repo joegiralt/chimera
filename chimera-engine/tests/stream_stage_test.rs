@@ -3,8 +3,8 @@
 
 //! Where a streamed source's heads go (slice 1 § 5.6): from START − 1,
 //! made even; to just past the chunk boundary after `HEAD_MS` of reach
-//! (#583); the loop's from XFADE before it, holding XFADE + `HEAD_MS`
-//! (#584).
+//! (private #583); the loop's from XFADE before it, holding XFADE + `HEAD_MS`
+//! (private #584).
 
 use chimera_engine::dsp::tape_engine::heads::{Bounds, Sizing, window_end, window_start};
 use chimera_engine::dsp::tape_engine::params::TapeEngineParams;
@@ -156,7 +156,7 @@ fn what_needs_ram_has_no_heads() {
     }
 }
 
-/// TRON streams as ONE does (#698): one START head. A MODE off PLAY can't
+/// TRON streams as ONE does (private #698): one START head. A MODE off PLAY can't
 /// be held (`TapeEngineParams`' doctest).
 #[test]
 fn tron_streams_on_one_start_head() {

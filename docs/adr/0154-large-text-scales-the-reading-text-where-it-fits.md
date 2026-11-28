@@ -44,7 +44,7 @@ at the larger size, and the header and the map have no room to grow.
   `UNIT_GAP` apart, as the focus value sets them (ADR 0146), and only then
   falls back to NORMAL whole. `draw::text_fit` draws a text against its
   slot (`draw::Slot`).
-- **A list column is one face** (owner's ruling in the #638 review): at
+- **A list column is one face** (owner's ruling in the private #638 review): at
   LARGE every whole-width SETTINGS row and every browser name is in the
   large face; a word too long for its room is cut with an ellipsis (`…`,
   three 1 px dots, `draw::text_cut`), never set smaller. In the browser
@@ -88,7 +88,7 @@ at the larger size, and the header and the map have no room to grow.
 - **helvB12 for values:** a 12 px cap against helvB10's 11 is barely
   visible. helvB14 fits the row once the bar and mod line move up.
 - **Falling back per row in a list:** built first; a column of mixed
-  sizes read worse than an ellipsis (#638 review).
+  sizes read worse than an ellipsis (private #638 review).
 - **Falling back whole for a wide value:** `3.54 kHz` read small beside
   large neighbours; the number large with a small unit matches the focus
   value.

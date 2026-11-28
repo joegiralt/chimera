@@ -276,7 +276,7 @@ impl Console {
             Some(Err(Refusal::TooLong))
         } else {
             let mut words = Words { rest: used };
-            // An echoing tty's copy of an answer is no request (#315).
+            // An echoing tty's copy of an answer is no request (private #315).
             words
                 .next()
                 .filter(|w| !w.eq_ignore_ascii_case(b"OK") && !w.eq_ignore_ascii_case(b"ERR"))

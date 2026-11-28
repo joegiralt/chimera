@@ -4,8 +4,8 @@
 - **Deciders:** owner; firmware
 
 ## Context
-ORBIT (#216) needs keys, scales, chords, snapping and names, and
-microtuning (#217) will need pitch too. None of it is DSP or UI, and all
+ORBIT (private #216) needs keys, scales, chords, snapping and names, and
+microtuning (private #217) will need pitch too. None of it is DSP or UI, and all
 of it is easy to get subtly wrong with bare integers: a pitch class of 13,
 a scale without its root, a chord named for tones it doesn't hold. A first
 cut named every chord by its nearest `Quality` and kept only root and
@@ -48,7 +48,7 @@ quality, so C E A became C6 (C E G A) and snapped to a G nobody played.
   root on. Degrees stack every other note of the set and wrap on sets
   smaller than seven, so a pentatonic degree stacks three of its own
   notes, and a two-note set stacks one.
-- **Tuning is separate.** Microtuning (#217) adds a `Tuning` type that
+- **Tuning is separate.** Microtuning (private #217) adds a `Tuning` type that
   maps notes to frequency. Pitch classes, scales and chords stay 12-tone
   and don't change for it.
 

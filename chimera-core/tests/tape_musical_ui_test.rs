@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! TAPE's musical UI fixes (#698): START and END turn in time and MIX
+//! TAPE's musical UI fixes (private #698): START and END turn in time and MIX
 //! snaps them to onsets (finding 6), a streamed source shows its
 //! polyphony (1), refuses machines on MODEL where the player is (5), and
 //! says when XFADE is capped (14); WOW dims at TAPE 0 (14) and LOOP's and
@@ -111,7 +111,7 @@ fn streamed_source_shows_its_polyphony() {
         notes: None,
     };
     assert_eq!(band(h48.streaming(false)), "48K · 1.0 S · 3 STREAMS");
-    // 16 kHz fits 11 at ROOT, but there are eight stream rings (#706, ADR 0341).
+    // 16 kHz fits 11 at ROOT, but there are eight stream rings (private #706, ADR 0341).
     let h16 = SourceState::Held {
         rate: SourceRate::new(16_000).unwrap(),
         frames: 24_000,
@@ -122,10 +122,10 @@ fn streamed_source_shows_its_polyphony() {
     assert_eq!(band(h16.streaming(false)), "16K · 1.5 S · 8 STREAMS");
 }
 
-/// A mapped CC is refused what a turn is (review of #761, m3): on a
+/// A mapped CC is refused what a turn is (review of private #761, m3): on a
 /// streamed source, DIRECTION onto PING-PONG or MODEL onto SCRUB writes
 /// nothing, so a key never plays into silence; FORWARD streams, written.
-/// Mapped CCs apply only with `midi-map` (#507).
+/// Mapped CCs apply only with `midi-map` (private #507).
 #[cfg(feature = "midi-map")]
 #[test]
 fn a_cc_is_refused_what_a_turn_is() {
@@ -248,7 +248,7 @@ fn fade_steps_aside_for_amp_release() {
     for m in [Way::One, Way::Tron] {
         assert!(!view::dimmed(tape(P::DRAG), &sound_on(m)), "{m:?}");
     }
-    // Below HOLD, ONE's band says AMP releases it (#706); at HOLD, nothing.
+    // Below HOLD, ONE's band says AMP releases it (private #706); at HOLD, nothing.
     let src = SourceState::None;
     let mut one = sound_on(Way::One);
     one.params.tape.drag = 0.5;
@@ -404,7 +404,7 @@ fn mix_turn_snaps_start_to_the_next_onset() {
         let v = view::view(&chimera_core::ui::block_registry::TAPE_SRC, i, &ctx);
         assert_eq!(v.hint(&ctx), view::ONSET_HINT, "{}", v.label());
         // With no source held, MIX + turn is the plain snap: no onset to
-        // name (review of #761, m4).
+        // name (review of private #761, m4).
         let v = view::view(&chimera_core::ui::block_registry::TAPE_SRC, i, &none);
         assert_ne!(v.hint(&none), view::ONSET_HINT, "{}", v.label());
     }

@@ -16,7 +16,7 @@
 - No heap allocation and no blocking in the audio callback; the library adds nothing to the audio side.
 - Card I/O stays off the audio path. It runs only in `UiState::card_work` and in the console's answer, on the UI loop, behind BUSY.
 - Writes only under `/CHIMERA/SOUNDS`, to `S#######.A|B`. The library makes `SOUNDS` only on the first save, never at mount.
-- Stock PreenFM3 files are never opened or written (#405): `chimera-fat/tests/stock_files_test.rs` stays green.
+- Stock PreenFM3 files are never opened or written (private #405): `chimera-fat/tests/stock_files_test.rs` stays green.
 - No `unsafe` without `// SAFETY:`. No whole `Sound` on a job's stack; `just stack-check` passes at the end of Tasks 4, 5 and 9.
 - `0x001C` is `RecordTag::Build`, not critical, written second, after `Engine`.
 - **`Build` is skipped in every context of every file kind.** It never refuses a file.
@@ -568,7 +568,7 @@ git commit -m "Load a library Sound through the pool in one step"
     - LIBRARY: EDIT on a Sound row runs `ReplaceGuard::check(.., LibraryPart { part, file })`, queuing `Job::LibraryLoad` or opening `Ask::LoadLibrary`; EDIT on a paging row queues `LibraryList(Below(last))` / `LibraryList(Above(first))`; MIX + EDIT opens NAMING;
     - MIX + MINUS acts in PROJECT only.
   - `pub type LibraryAsk = Asked<LibraryPart, LibraryAnswer>;` and `Ask::LoadLibrary(LibraryAsk)`.
-    - REPLACE confirms through `Asked::input` → `Pending::confirm(p, Said<LibraryPart>)` (#258), never `anyway`.
+    - REPLACE confirms through `Asked::input` → `Pending::confirm(p, Said<LibraryPart>)` (private #258), never `anyway`.
     - `save_first` becomes generic: `fn save_first<R: Target, A: Guarded<Confirms = R>>(&mut self, ask: Asked<R, A>, save: fn(&Offer) -> Option<PartAction>, again: impl Fn(Asked<R, A>) -> Ask, then: fn(&mut UiState, Confirmed<R>))`. Parts pass `UiState::replace`; the library passes a fn that queues `Job::LibraryLoad`.
   - `NamingFor::SaveToLibrary(PartId)`: `title()` is `SOUND NAME`, `crumb()` is `SAVE TO LIB`, pre-filled with the Part's Sound name.
   - The PART list's sixth row: `crumb("SAVE TO LIBRARY", "SAVE TO LIB", Kind::Act(Act::SaveToLibrary))`.

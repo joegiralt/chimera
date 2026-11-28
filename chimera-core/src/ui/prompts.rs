@@ -139,7 +139,7 @@ impl UiState {
     }
 
     /// The prompt dropped unanswered: what SAVE PART FIRST left Stale,
-    /// waiting on the kit's question, goes with it (#1060). Inlined: a
+    /// waiting on the kit's question, goes with it (private #1060). Inlined: a
     /// store beside each drop's `closed`, not a call of its own.
     #[inline(always)]
     pub(crate) fn dropped(&mut self) {

@@ -77,7 +77,7 @@ fn too_big_play_one_streams_with_start_head() {
         Some(b.0.sref),
         "the Part plays it"
     );
-    // Streamed, the band gives its polyphony at ROOT (#698).
+    // Streamed, the band gives its polyphony at ROOT (private #698).
     assert_eq!(rig.band(), "BED · 24K · 7 STREAMS");
 }
 
@@ -312,7 +312,7 @@ fn reheading_after_start_turn() {
     assert_eq!(pending, Cost::default(), "the old heads' hole closed");
 }
 
-/// #598: a note holding a streamed source reads its old heads every block,
+/// private #598: a note holding a streamed source reads its old heads every block,
 /// never cut, while the turn's new heads go in beside them under a free
 /// id on the same stream file, so a note struck now finds them at once
 /// rather than waiting for the held note to end. Once it lets go, the old
@@ -422,7 +422,7 @@ fn reheading_goes_beside_a_held_note() {
 }
 
 /// One source a note holds doesn't stop another's heads moving: both
-/// re-stage, the held one beside its note (#598).
+/// re-stage, the held one beside its note (private #598).
 #[test]
 fn a_held_source_doesnt_stop_anothers_reheading() {
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -485,7 +485,7 @@ fn a_held_source_doesnt_stop_anothers_reheading() {
     stop.store(true, Ordering::Relaxed);
     audio.join().unwrap();
     assert_heads(&rig, &b, after.as_slice());
-    // A's held note keeps its old heads; A's new ones went in beside (#598).
+    // A's held note keeps its old heads; A's new ones went in beside (private #598).
     assert_ne!(after_a, before);
     assert_heads(&rig, &a, after_a.as_slice());
     assert!(rig.registry().get(ia).is_some(), "A's held row stays");

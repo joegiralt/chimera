@@ -174,7 +174,7 @@ fn answers(f: &mut Fake, mut n: u32) -> (Vec<Vec<String>>, u32, usize) {
 
 /// `ed since <n>`'s PART section (the first answer's lines before any
 /// other section's header; a paged follow-up's from its `part` header
-/// only, as PART leads every answer it is in: #1059), its number and its
+/// only, as PART leads every answer it is in: private #1059), its number and its
 /// largest answer's bytes.
 fn since(f: &mut Fake, n: u32) -> (Vec<String>, u32, usize) {
     let (all, m, bytes) = answers(f, n);

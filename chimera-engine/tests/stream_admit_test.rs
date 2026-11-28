@@ -121,7 +121,7 @@ fn six_tron_notes_fit() {
 }
 
 /// Released notes go first, the oldest; then, all held at full level, the
-/// youngest past its attack (m5, #761: the oldest is the chord's root).
+/// youngest past its attack (m5, private #761: the oldest is the chord's root).
 #[test]
 fn ninth_steals_oldest_released_then_youngest_settled_held() {
     let b = Bill::new(38_000);
@@ -219,7 +219,7 @@ fn the_callers_re_ask_loop_steals_two_oldest_released_first() {
     assert_eq!(stolen, [v(2), v(1)]);
 }
 
-/// #698: over budget a held chord gives up its quietest note, the most
+/// private #698: over budget a held chord gives up its quietest note, the most
 /// decayed, not its oldest (the root it was built on); released notes still
 /// go first, the oldest of them.
 #[test]
@@ -253,7 +253,7 @@ fn the_quietest_held_note_goes_first() {
     );
 }
 
-/// #698: a 24 kHz source fits 7 notes at ROOT with the wheel at rest and
+/// private #698: a 24 kHz source fits 7 notes at ROOT with the wheel at rest and
 /// TAPE 0 (no bend, no wow billed), 11 at 16 kHz.
 #[test]
 fn notes_at_root_fit_the_budget() {
@@ -263,7 +263,7 @@ fn notes_at_root_fit_the_budget() {
     assert_eq!(notes_at_root(hz(48_000), false), 3);
 }
 
-/// #706: a chord struck over a few ms keeps its notes: one in its attack
+/// private #706: a chord struck over a few ms keeps its notes: one in its attack
 /// (its VCA still rising, `ATTACK_BLOCKS`) ranks loud, so the next note
 /// takes the quietest decayed one, or the oldest, never the note struck
 /// a moment ago.
@@ -280,7 +280,7 @@ fn a_note_in_its_attack_is_not_the_quietest() {
     );
 }
 
-/// m5 (#761, ADR 0183): an organ chord at full sustain, every note at the
+/// m5 (private #761, ADR 0183): an organ chord at full sustain, every note at the
 /// same level, gives up its youngest note past its attack, never its root.
 #[test]
 fn equal_levels_steal_the_youngest_settled_note_not_the_root() {
@@ -296,7 +296,7 @@ fn equal_levels_steal_the_youngest_settled_note_not_the_root() {
     );
 }
 
-/// m5 (#761): a slow-attack pad played as a gapped arpeggio. Its newest
+/// m5 (private #761): a slow-attack pad played as a gapped arpeggio. Its newest
 /// notes, struck 200 and 100 blocks ago, still swell (their gain has risen
 /// every block), so they rank loud however quiet they are; the old note,
 /// settled at its sustain, goes.
@@ -388,7 +388,7 @@ fn a_card_steal_keeps_to_the_stealable_voices() {
     );
 }
 
-/// #764: a mid-note raise counts a dying voice's bill until it is freed;
+/// private #764: a mid-note raise counts a dying voice's bill until it is freed;
 /// it steals released voices only, the oldest first, never a dying or a
 /// held one, while the live voices leave no room; and none if even all
 /// of them wouldn't.

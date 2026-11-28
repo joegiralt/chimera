@@ -4,7 +4,7 @@
 - **Deciders:** owner (2026-09-30, 2026-10-12), firmware (counts completed 2026-10-13, Task 15)
 
 ## Context
-#243 asks for FS1R-style formant synthesis in the Algo engine: voiced bands (FRMT) and unvoiced noise bands (NOIS) that sit in an algorithm beside table operators and modulate and are modulated like them. The design is `docs/superpowers/specs/2026-09-30-formant-operators-design.md`.
+private #243 asks for FS1R-style formant synthesis in the Algo engine: voiced bands (FRMT) and unvoiced noise bands (NOIS) that sit in an algorithm beside table operators and modulate and are modulated like them. The design is `docs/superpowers/specs/2026-09-30-formant-operators-design.md`.
 
 The hard part is cost. ADR 0026 promises four voices for every Sound that can be built, under its heavy-route worst case. A formant operator costs 4.3 times a table operator with no link into it (260 cycles a sample against `COST_OP`'s 60) and 7.5 times with one (450), so its cost depends on whether anything modulates it. The counted terms (below) can't hold even two linked formants at four voices, and at three voices they hold one linked formant or three unlinked ones.
 
@@ -57,7 +57,7 @@ Counted on the `bench-algo` ELF by ADR 0056's method (`tools/loop_count.py`; the
 - **Recost's reach is billed** (`HighNote::PART_COST` 70, `HighNote::VOICE_COST` 7): the reach above is per-block work, so a formant Part's first voice pays the Part's (as `Knobs::COST`) and each formant voice its own, at admission (`Instrument::high_note`) and in every recost alike (`HighNote::bill`; `a_formant_part_bills_its_reach_once_and_each_voice`). Counted by ADR 0056's method on the bench-algo ELF (2026-10-13), each function out of line there, at its worst trip counts:
   - **Per Part**, once a block: `HighNote::of` 483 instructions and 9 divides (`SpanReach::of`'s six FRMTs at 50 and a divide each, the 48 B clear, the tail's three divides); then the route scans, bounded together a destination at a time: a destination costs at most 109 across both `algo_routed` scans (83 where it is the scanned param with eight zero amounts, 8 where not) and `pitch_reach`'s two finds (9–13 each), so 16 destinations 1,744; `pitch_reach`'s two swings over 8 sources at 23, 368; prologues and glue about 100. About 2,700 instructions and 9 divides: 4,445 cycles a block, **70** a sample rounded up (the earlier "about 78" took each scan at its own worst).
   - **Per voice**: `HighNote::extra` 206 instructions and 7 divides at six FRMTs (`fast_exp2` and a span count each), about 215 with recost's glue: 430 cycles a block, **7** a sample rounded up.
-- **The moving term is billed always** (`COST_FRMT_MOVE`, as Modal bills its pitch, #437): the laws are only *taken* on a block whose inputs changed (`LawKey`), but the pitch wheel or a glide steal can change them any block with no route to see, so admission can't know a held block from a moving one.
+- **The moving term is billed always** (`COST_FRMT_MOVE`, as Modal bills its pitch, private #437): the laws are only *taken* on a block whose inputs changed (`LawKey`), but the pitch wheel or a glide steal can change them any block with no route to see, so admission can't know a held block from a moving one.
 - `AlgoEngine::cost` bills a FRMT `frmt_cost(skirt, linked)`, its lanes and its moving term, and a NOIS `nois_cost(linked)`. `COST_FEEDBACK` is billed for table and FRMT operators with FDBK, never for NOIS.
 
 ### Per-algorithm link billing
@@ -141,4 +141,4 @@ The audio interrupt's per-block publishes are fixed work, not billed to voices; 
 ## Sources
 - `docs/superpowers/specs/2026-09-30-formant-operators-design.md` §§ 1, 3, 9.
 - US5610354 (expired); FSVR's prose docs (GPL-3, behaviour only, ADR 0032); Peterson & Barney (1952).
-- ADR 0026, 0031, 0045, 0056, 0087, 0112, 0117, 0124; #243, #437.
+- ADR 0026, 0031, 0045, 0056, 0087, 0112, 0117, 0124; private #243, private #437.

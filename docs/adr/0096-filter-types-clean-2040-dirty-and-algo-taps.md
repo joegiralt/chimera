@@ -12,7 +12,7 @@ Today's SVF falls short of that in several ways:
 - LP6 ignores resonance.
 - The SVF never self-oscillates.
 - It divides twice a sample.
-- It reads its top octave low (#57).
+- It reads its top octave low (private #57).
 
 The owner also wants ALGO's OP 5 and OP 6 as audio-rate modulation sources. The matrix is full (8 rows) and runs at block rate.
 
@@ -128,4 +128,4 @@ The owner also wants ALGO's OP 5 and OP 6 as audio-rate modulation sources. The 
 - Zavalishin, *The Art of VA Filter Design* 2.1.2.
 - stmlib `dsp/filter.h` (MIT).
 - Chamberlin (1985); Dattorro (1997); Lazzarini and Timoney (2021).
-- Issues #57, #126, #128, #165, #177.
+- Private issues #57, private #126, private #128, private #165, private #177.

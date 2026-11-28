@@ -204,7 +204,7 @@ git commit -m "Filter probes and today's LP24 count"
   - Expect the steady loop to have **0 `vdiv`** and ≤ 56 instructions, and the moving loop 2 `vdiv` and ≤ 56 + 6.
   - Record both in § Measured.
 - [ ] **Step 6: Re-record the audio goldens.**
-  - Run `GOLDEN_RECORD=1 CARGO_INCREMENTAL=0 cargo test -p chimera-core --test golden_test -- --nocapture`. Only rows with a filter in their chain change; the reason is "ACCURATE tan, exact divides (#57)".
+  - Run `GOLDEN_RECORD=1 CARGO_INCREMENTAL=0 cargo test -p chimera-core --test golden_test -- --nocapture`. Only rows with a filter in their chain change; the reason is "ACCURATE tan, exact divides (private #57)".
   - Also re-record `filter_test::every_mode_renders_as_recorded`.
 - [ ] **Step 7: Verify and commit.** Run `CARGO_INCREMENTAL=0 just check`; expect PASS.
 
@@ -284,7 +284,7 @@ git commit -m "CLEAN self-oscillates from RES 0.95, trimmed per mode into one ba
   - `FilterKind::mode_label(self, m: FilterMode) -> &'static str`.
   - `FilterKind::mode_labels(self) -> &'static [&'static str]`, in `modes()` order. CLEAN's is `["LP1","LP2","LP4","BP2","BP4","HP4","NOTCH1","NOTCH2"]`.
   - `kind_change` falls back to `default_mode()`, not `modes()[0]`.
-  - **Removed:** `SVF_MODES`, `SVF_MODE_NAMES`, `SVF_MODE_NAMES_BY_ID` and `FilterMode::label` (#165).
+  - **Removed:** `SVF_MODES`, `SVF_MODE_NAMES`, `SVF_MODE_NAMES_BY_ID` and `FilterMode::label` (private #165).
   - **MODE's spec.** `ParamSpec::choice(7, "MODE", ValFmt::Names(FilterKind::Svf.mode_labels()), 7.0, 2.0)`: the static default 2.0 is LP4's index in CLEAN's order. The FLT view passes `ValFmt::Names(kind.mode_labels())` for MODE, so the labels and step count follow the type. Every reader of MODE's default goes through `kind.default_mode()`.
   - **The modes.** LP1 = `lp + bp` of one stage. NOTCH1 = `lp + 0.25·hp`. Disk codes and idents are unchanged ("LP6", "NOTCH" and so on).
   - **`Response`** gains `Lp1 { reso }`, `Notch2x` (a peak or dip at FREQ, a notch at 2 × FREQ, −12 dB treble) and `DoubleNotch` (the notches at 0.414 × and 2.414 × FREQ). `Response::of(kind, mode)` takes the kind.
@@ -1203,7 +1203,7 @@ git commit -m "Filter screens per type, the LEVEL LED, tap rows and X cells in t
 - [ ] **Step 2: Bills.** The 2040's moving path bills **+45** cycles a sample (Task 8 review F2: 170/180 with the block against steady 125/135); its steady bills are 30 (REV2) and 40 (EXP) since Task 8's fix round. Recompute each bill by the Global Constraints rule. If one differs from Task 15's, change the constant and its doc comment, and run `cost_test`.
 - [ ] **Step 3: Flash.** Run `rust-size` on the default release build. Write one line in § Measured: `text` before (Task 0's base) and after, and the delta (the spec expects about 2.5 KB).
 - [ ] **Step 4: Bench rows (unit).**
-  - Add bench rows `SVF` (now CLEAN LP4), `CLEAN MOVE`, `2040`, `DIRTY`, `TAP FREQ` and `TAP VCA` to the bench screen (#177).
+  - Add bench rows `SVF` (now CLEAN LP4), `CLEAN MOVE`, `2040`, `DIRTY`, `TAP FREQ` and `TAP VCA` to the bench screen (private #177).
   - **Ask the owner's permission to flash.** With it: run `just flash-bench`, wait about 4 minutes, run `just usb bench`, and record each row.
   - Without it: record "held, ship time".
 - [ ] **Step 5: Verify and commit.** Run `CARGO_INCREMENTAL=0 just check`.
@@ -1224,10 +1224,10 @@ git commit -m "Filter counts against budget; bench rows for the types and taps"
   - Flag any pair more than 6 dB from CLEAN LP4 at RES 0.
 - [ ] **Step 2: Full check.** Run `CARGO_INCREMENTAL=0 just check`; expect PASS.
 - [ ] **Step 3: Issues.**
-  - Comment on #57 that the filter now uses ACCURATE `tan` and that the Modal resonators' approximation remains.
-  - Comment on #126 that it was redirected to the SSM2040 and is done.
-  - Comment on #128 with the three types.
-  - Do not close #57.
+  - Comment on private #57 that the filter now uses ACCURATE `tan` and that the Modal resonators' approximation remains.
+  - Comment on private #126 that it was redirected to the SSM2040 and is done.
+  - Comment on private #128 with the three types.
+  - Do not close private #57.
 - [ ] **Step 4: PR notes** (not pushed).
   - Draft the PR body in § Measured: every re-recorded golden with its reason, the flash line, the bills, and the old-patch changes: LP1, NOTCH1 and NOTCH2 sound different; the top octave moves; DRIVE above 0.75 is up to 1.94 dB quieter; translated DRIVE gets the clipper's grit.
   - ADR 0096 stays Proposed until the owner accepts it.
@@ -1259,7 +1259,7 @@ git commit -m "Filter types: QA levels, PR notes"
 | 2040 LEVEL feeds OTAs, no clipper; LED from OTA error | T8 |
 | CLEAN core: TPT SVF, `sat_c1`, `k₂`; the `k` law and self-oscillation; stability; one onset | T2, T3 |
 | Per-mode trims at onset | T3 |
-| ACCURATE `tan` clamped at 0.497 (#57 for the filter) | T2 |
+| ACCURATE `tan` clamped at 0.497 (private #57 for the filter) | T2 |
 | Steady vs moving: exact per-sample divides | T2 (CLEAN), T5 (NOTCH2), T8 (2040) |
 | LP1 = `lp + bp`; NOTCH1 = `lp + ¼·hp`; NOTCH2 | T4, T5 |
 | 2040 model, L, α, OUT_2040, bass loss, bounds | T8 |
@@ -1279,7 +1279,7 @@ git commit -m "Filter types: QA levels, PR notes"
 | Flash line | T18 |
 | Tests 1–12 | 1: T4, T8, T9 · 2: T3, T8, T9 · 3: T3–T9, T12, T14 · 4: T2, T3, T8, T9 · 5: T10 · 6: T5 · 7: T8 · 8: T3, T5, T8–T10 · 9: T13, T14 · 10: T15, T18 · 11: T4, T8–T13 · 12: T7, T17 |
 | Desktop QA before the owner's ear | T19 |
-| Bench rows at ship time (#177) | T18 (unit) |
+| Bench rows at ship time (private #177) | T18 (unit) |
 
 ### Ambiguities resolved here
 
@@ -1352,7 +1352,7 @@ The moving, LEVEL and tap terms are deltas, not over `OLD_LP24`, and don't chang
 - DRIVE ramps on the steady loop (a multiply), so a DRIVE move alone never divides.
 - Flash: `text` 707,984 → 708,552 (+568 B), default release build.
 
-**Re-recorded goldens (Task 2, "ACCURATE tan, exact divides (#57)"):** every `golden_test` row (all 24: each case runs the voice's filter; the voice and instrument harnesses share the table), `filter_test::every_mode_renders_as_recorded` (all 8 modes), and `codec_compat_test::FIXTURE_RENDERS` (all 10 fixtures, which render through the same voice). `factory_level_test::KNOWN` gains a dB allowance for the six factory Sounds that matched the old norm to 1e-5: each moves 0.0003–0.09 dB.
+**Re-recorded goldens (Task 2, "ACCURATE tan, exact divides (private #57)"):** every `golden_test` row (all 24: each case runs the voice's filter; the voice and instrument harnesses share the table), `filter_test::every_mode_renders_as_recorded` (all 8 modes), and `codec_compat_test::FIXTURE_RENDERS` (all 10 fixtures, which render through the same voice). `factory_level_test::KNOWN` gains a dB allowance for the six factory Sounds that matched the old norm to 1e-5: each moves 0.0003–0.09 dB.
 - **STRING's `out_gain` 5.95 → 5.7** (ADR 0063's peak rule): the brighter 20 kHz took its eight-note v127 chord from 2.8 to 3.2 dB of gain reduction, over the rule's 3; 5.7 puts it back at 2.8 (C4 now 5.7 dB under the reference, was 5.4). Re-recorded again for it: `golden_test` `modal_init`, `modal_lfo_cutoff`, `algo_to_modal_switch`; `instrument_test` `two_parts_two_pairs` (both tables); `codec_compat_test` `init_modal.snd`.
 - **`live_param_test::test_filter_resonance_mid_note`** read a triangle's absent 4th harmonic at 1 kHz, where only a snapped RES's step put energy; it now reads C4's 3rd and 5th either side of the cutoff and wants 2× (it gets 5×).
 
@@ -1374,7 +1374,7 @@ The moving, LEVEL and tap terms are deltas, not over `OLD_LP24`, and don't chang
 - **Probes:** steady 47 instructions (Task 2: 46), 0 `vdiv`, 80 / 145 cycles; moving 67 (63), 2 `vdiv`, 135 / 200. The trim is ramped end to end across a block with `k`. **`CLEAN_MOVE_COST` = 55** (was 50). The voice-end fade (fix round 1) runs once per voice end, outside the filter's loops: no per-sample bill.
 - **Flash:** `text` 708,552 → 709,240 (+688 B), default release build; fix round 1 below.
 - **Re-recorded goldens ("CLEAN's k law and trims, ADR 0096"):** all 24 `golden_test` rows (RES 0's `k` moved from 2.01 to 2); `filter_test::every_mode_renders_as_recorded` (7 of 8, not LP6) and `full_resonance_rings_at_its_level`'s four levels; `instrument_test` `GOLDENS` and `PRE_LIMITER` (5 each); `codec_compat_test::FIXTURE_RENDERS` (all 10); `factory_level_test::KNOWN` factory 4 0.001 → 0.07 dB and SQR BASS 0.56 → 0.74 (the law: +0.70 dB at its cutoff). STRING's 8-note v127 chord still takes 2.8 dB of gain reduction (ADR 0063's cap 3).
-- **Voice end (fix round 1):** a voice whose engine ends while its filter still rings (a state above −80 dB) fades that block to 0 instead of cutting; the next note starts the filter from rest (`Clean::reset`). Re-recorded for the fade: `golden_test` `factory_5` and `codec_compat_test` `factory_5.snd` (SQR BASS ends on a −65 dB filter tail). The ring after note-off itself is #374.
+- **Voice end (fix round 1):** a voice whose engine ends while its filter still rings (a state above −80 dB) fades that block to 0 instead of cutting; the next note starts the filter from rest (`Clean::reset`). Re-recorded for the fade: `golden_test` `factory_5` and `codec_compat_test` `factory_5.snd` (SQR BASS ends on a −65 dB filter tail). The ring after note-off itself is private #374.
 
 ### Task 4: CLEAN's modes, LP1 and NOTCH1 (2026-10-05)
 
@@ -1522,12 +1522,12 @@ The moving, LEVEL and tap terms are deltas, not over `OLD_LP24`, and don't chang
 - **Bills** (Global Constraints rule, against `OLD_LP24` 95), all as Task 15 set them, so no constant moves: CLEAN steady 0 (every mode under 95); `CLEAN_MOVE_COST` 75 (LP4 150 − 75; NOTCH2 90 − 35 = 55); 2040 steady REV2 15, EXP 40; `K2040_MOVE_COST` 60 (REV2 170 − 110; EXP 190 − 135 = 55); DIRTY 0 (70); `FILTER_LEVEL_COST` 35 (fading 20.00 + 3.25 → 40 with the block, 35 alone as Task 15 counted it); `TAP_SHAPE_COST` 80; `TAP_VCA_COST` 30; `TAP_FOLD_COST` 45; `FOLD_RAMP_COST` 35 (80 − 45); `TAP_CAPTURE_COST` 15. The brief's 2040 figures (moving +45, steady 30/40) predate Task 8b and Task 15; the measured ones stand.
 - **`loop_count.py`** (Task 7 review): a count-up register's stride now comes from its compare's immediate, a sample index (`K`) at `#I` ≤ 64, else a byte offset (`K/4`), so an index stepped by 4 reads 4, not 1; a compare against a register is unknown. A count-down's counter is the last `subs` round, so `TapShape::apply` (a `subs` on `exp2_poly`'s exponent bits mid-loop) reads 2 × unrolled, 48 a sample, instead of unknown.
 - **Flash:** `text` 707,984 (4adacaea) → 742,936 (+34,952 B, against the spec's ≈ 2.5 KB: the taps' per-sample arrays, the panels, the UI), default release build; 171,476 B free. bench,orbit 39,672 free (Task 17: 33,204): the new rows cost 3.8 KB, and `one_op` out of line saved 10.3 KB (each row's closure held its own copy of the snapshot).
-- **Bench rows (unit, #177):** `SVF` (CLEAN LP4), `NOTCH2` (the old SVF row's mode), `CLEAN MOVE` (FREQ stepped 100 Hz a block), `2040` (EXP), `DIRTY`, `TAP FREQ` and `TAP VCA` (OP5 at 64) on the ROUTING screens, now 43 rows over 5 pages. **Held, ship time** (no flash in this task).
+- **Bench rows (unit, private #177):** `SVF` (CLEAN LP4), `NOTCH2` (the old SVF row's mode), `CLEAN MOVE` (FREQ stepped 100 Hz a block), `2040` (EXP), `DIRTY`, `TAP FREQ` and `TAP VCA` (OP5 at 64) on the ROUTING screens, now 43 rows over 5 pages. **Held, ship time** (no flash in this task).
 - **Re-recorded goldens:** `flt_mod_dirty` (header DIRTY MOD) and `mod_matrix_algo_taps` (the X cell reads `OP 5 → FREQ Q VCA FOLD` / `NOT A TAP DESTINATION`).
 
 ### Task 19: QA levels and the PR notes (2026-10-07, at a044ef08, release host build)
 
-- **Sweeps.** `param_sweep_test` (fast) passes: 14 tests. `sweep_thorough` (`--release -- --ignored`): 245 parameters, 7,757 cases (every filter TYPE, MODE, VOICE, LEVEL and RES, on every Sound they apply to), 0 unexpected findings. Its 3 findings are #374 (RES 1 on MODAL BANK and STRING INIT holds the voice: no VCA after the filter), now named as a known defect (`Defect::FilterRingHolds`) and pinned by the ignored `defect_self_oscillation_holds_a_modal_voice`, so the sweep reads clean until #374 is decided. Before this task #374 failed `sweep_thorough` outright. CPU: 0 cases billed over budget unshed.
+- **Sweeps.** `param_sweep_test` (fast) passes: 14 tests. `sweep_thorough` (`--release -- --ignored`): 245 parameters, 7,757 cases (every filter TYPE, MODE, VOICE, LEVEL and RES, on every Sound they apply to), 0 unexpected findings. Its 3 findings are private #374 (RES 1 on MODAL BANK and STRING INIT holds the voice: no VCA after the filter), now named as a known defect (`Defect::FilterRingHolds`) and pinned by the ignored `defect_self_oscillation_holds_a_modal_voice`, so the sweep reads clean until private #374 is decided. Before this task private #374 failed `sweep_thorough` outright. CPU: 0 cases billed over budget unshed.
 - **Taps on ALGO** (`filter_qa_test::taps_on_algo`, ignored): OP5 and OP6 into FREQ, Q, VCA and FOLD, on all four types (2040 both VOICEs), MORPH PAD at RES 0.6. That is 96 runs at +100 %, −100 % and a 0 → +100 % jump mid-note: all finite, under the ceiling and freed; the jump never clicks (the sweep's click rule). Each route moves the output: FREQ −6.6 to −19.5 dB of difference, Q −18.7 to −27.2, VCA 0.0, FOLD −41 to −48 (MORPH PAD at FOLD 0 barely reaches the fold).
 - **Per-pair levels** (`filter_qa_test::per_pair_levels`, ignored). A held saw, C3, FREQ 1 kHz, LEVEL ½, 0.3–1.5 s on Part 1's bus, then 4.5 s of release. RMS is the bus's; peak is DAC pair 1 after the limiter. ⚑ marks a pair more than 6 dB from CLEAN LP4 at RES 0. Every pair is finite and under the ceiling, and every voice is freed 1.43 s after note-off (RR 5).
 
@@ -1582,7 +1582,7 @@ The moving, LEVEL and tap terms are deltas, not over `OLD_LP24`, and don't chang
   - DIRTY sits about 5 dB under CLEAN at RES 0: its ½ output (spec § 4). This is within the 6 dB line, so not flagged.
   - Owner's call: whether the 2040's passband loss at mid RES wants make-up gain. It is authentic to the chip.
 - **`just check`** (`CARGO_INCREMENTAL=0`, step by step): steps 1–16 and 18–19 exit 0. Clippy (17) first failed on this task's new test (a collapsible `if`, `f32::clamp`), was fixed, and then exited 0, with fmt and stack-check 0 again.
-- **NaNs and clicks:** none outside the sweep's named allowances. The only filter allowance is #53's CUTOFF ten-octave jump at 20 Hz, 1 case.
+- **NaNs and clicks:** none outside the sweep's named allowances. The only filter allowance is private #53's CUTOFF ten-octave jump at 20 Hz, 1 case.
 - **Demo for the owner's ear:** (private notes) holds 20 takes, the short-sound set (bass hit, chord stab, short and long sine, hats) through CLEAN LP4, 2040 REV2, 2040 EXP and DIRTY LP2, at RES ½. They are 48 kHz 16-bit, encoded with `flac -8 --ogg`, and listed in `manifest.json`. Render them with `FILTER_QA_WAV=dir cargo test --release -p chimera-core --test filter_qa_test demo_render`. No slow-opening-filter harness exists, so that take is skipped.
 
 #### PR notes (draft, not pushed)
@@ -1592,10 +1592,10 @@ The moving, LEVEL and tap terms are deltas, not over `OLD_LP24`, and don't chang
 - **ADRs for the owner to accept:** 0096 (filter types), 0101 (voice chain 2,112 B), 0102 (a record may hold 640 B), all Proposed. 0086 (Proposed) gains the X-cell and route-knob hint rows.
 - **Old patches** (no compat promise: they load safely):
   - LP1, NOTCH1 and NOTCH2 sound different (LP6 → resonant LP1; NOTCH → NOTCH1; PHASER → NOTCH2).
-  - The top octave moves: ACCURATE `tan`, clamped at 0.497 (#57).
+  - The top octave moves: ACCURATE `tan`, clamped at 0.497 (private #57).
   - DRIVE above 0.75 is up to 1.94 dB quieter, and translated DRIVE gets the clipper's grit (DRIVE → LEVEL on load).
 - **Re-recorded audio goldens:**
-  - "ACCURATE tan, exact divides (#57)": all 24 `golden_test` rows, `filter_test::every_mode_renders_as_recorded` (all 8) and `codec_compat_test::FIXTURE_RENDERS` (all 10). `factory_level_test::KNOWN` takes 0.0003–0.09 dB. STRING's `out_gain` goes 5.95 → 5.7, which re-records `modal_init`, `modal_lfo_cutoff`, `algo_to_modal_switch` and `instrument_test` `two_parts_two_pairs`.
+  - "ACCURATE tan, exact divides (private #57)": all 24 `golden_test` rows, `filter_test::every_mode_renders_as_recorded` (all 8) and `codec_compat_test::FIXTURE_RENDERS` (all 10). `factory_level_test::KNOWN` takes 0.0003–0.09 dB. STRING's `out_gain` goes 5.95 → 5.7, which re-records `modal_init`, `modal_lfo_cutoff`, `algo_to_modal_switch` and `instrument_test` `two_parts_two_pairs`.
   - "CLEAN's k law and trims": all 24 `golden_test`, 7 of 8 `every_mode`, `full_resonance_rings_at_its_level`, `instrument_test` `GOLDENS` and `PRE_LIMITER`, and all 10 `FIXTURE_RENDERS`.
   - "The voice-end fade": `factory_5` and `factory_5.snd`.
   - "LP1 and NOTCH1": `every_mode` LP6 and NOTCH. "NOTCH2": `every_mode` PHASER.
@@ -1614,8 +1614,8 @@ The moving, LEVEL and tap terms are deltas, not over `OLD_LP24`, and don't chang
   - `FILTER_LEVEL_COST` 35.
   - Taps: `TAP_SHAPE_COST` 80, `TAP_VCA_COST` 30, `TAP_FOLD_COST` 45 and `FOLD_RAMP_COST` 35.
   - ALGO INIT plays 8 voices, 6 with one FREQ tap, 5 with all four.
-- **Unit (held for the owner):** Task 18 Step 4, the plan's only (unit) step: the bench rows (`just flash-bench`, `just usb bench`: SVF, NOTCH2, CLEAN MOVE, 2040, DIRTY, TAP FREQ, TAP VCA; #177). Then UAT by ear on the demo set, and a look at the FLT screens and the LEVEL LED on the panel.
+- **Unit (held for the owner):** Task 18 Step 4, the plan's only (unit) step: the bench rows (`just flash-bench`, `just usb bench`: SVF, NOTCH2, CLEAN MOVE, 2040, DIRTY, TAP FREQ, TAP VCA; private #177). Then UAT by ear on the demo set, and a look at the FLT screens and the LEVEL LED on the panel.
 - **Merge notes:**
   - TAPE (tape-spec branch) must add its arm to `FilterKind::default_for` → CLEAN; VA → 2040 when it lands.
   - Both branches spend bench,orbit flash: re-check their combined free space after the merge (this branch 39.7 KB free; escalate under ~40 KB).
-- **Known, not fixed here:** #374 (a self-oscillating filter holds its MODAL voice); #57 stays open for the Modal resonators' `fast_tan`.
+- **Known, not fixed here:** private #374 (a self-oscillating filter holds its MODAL voice); private #57 stays open for the Modal resonators' `fast_tan`.

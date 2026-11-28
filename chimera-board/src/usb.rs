@@ -175,7 +175,7 @@ pub struct DfuAsked(());
 pub struct SweepAsked(());
 
 /// `bank2 install` opened the door and its `OK` is out: the boot it
-/// restarts into lays USB out with MIDI and audio (#1064). Only
+/// restarts into lays USB out with MIDI and audio (private #1064). Only
 /// `Usb::service` makes one.
 #[must_use]
 pub struct Bank2Opened(());

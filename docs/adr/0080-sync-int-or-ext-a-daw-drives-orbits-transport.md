@@ -10,7 +10,7 @@ B6's `transport` and the DAW's `ext_playing`, both needed to sound. A DAW's
 Stop left ORBIT waiting on B6 *and* a Start, so after a Stop the DAW's own
 Start played nothing until someone pressed B6. There was also no way to
 ignore a clock: a DAW sending clock for something else moved ORBIT too.
-SETTINGS › MIDI CONFIG › SYNC was a `Later` row (#264) for this.
+SETTINGS › MIDI CONFIG › SYNC was a `Later` row (private #264) for this.
 
 ## Decision
 - **SYNC has two values, INT and EXT** (`SyncMode`), on its own leaf under

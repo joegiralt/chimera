@@ -1,7 +1,7 @@
 # 0297. `ed get` prints a stored value that reads back as itself, and the mirror draws a still
 
 - **Status:** Accepted (2026-11-20); superseded in part by [0301](0301-small-0-4-tickets-the-page-kept-the-parameter-dump-eds-text-both-ways.md) (the whole part held at `u32`'s top, NaN and infinity printed as numbers, `ed set`'s float parse)
-- **Deciders:** firmware, the editor (#1035, found by `chimera-screen`'s `a_render_is_the_desktop_simulators`)
+- **Deciders:** firmware, the editor (private #1035, found by `chimera-screen`'s `a_render_is_the_desktop_simulators`)
 
 ## Context
 `chimera-screen`'s mirror (the editor's glyphs, ADR 0285's reader) is fed the stored values `ed get` and `ed since` print and must draw what the unit draws. Its test against the simulator failed once a new parameter moved its random Sounds (it had passed on one seed by luck). Two causes:
@@ -36,6 +36,6 @@ Core's float `Display` would print exactly, but it is 20 KB of bank 1 that `ed` 
 Release builds, `CHIMERA_STAMP_CLEAN=1`, 9c197f842 against this change, every budgeted set built in both trees. Bank 1: +0 B on every set (orbit 900,300 B, 17,204 B free; all thirteen unchanged). Bank 2 used: +768 B on default, orbit and bank2-gate, all in S4 (`ed`'s group), each line raised by exactly that; S0-S3 on ORBIT stays at 7,776 B free. `still_for_test` is test-support's: in no firmware build.
 
 ## Sources
-- #1035; `chimera-screen/tests/screen.rs`.
+- private #1035; `chimera-screen/tests/screen.rs`.
 - Code: `chimera-core/src/console/ed/exact.rs`, `value.rs` (`line`), `ui/mod.rs` (`still_for_test`, `update`'s display LFOs), `chimera-screen/src/lib.rs` (`Mirror::show`).
 - ADR 0285 (the editor's protocol), ADR 0290 (`ed since`).

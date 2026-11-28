@@ -82,7 +82,7 @@ pub fn load_kind(h: &SourceHead, free: Cost, p: &TapeEngineParams) -> LoadKind {
 
 /// A project load's streamed pass: how many it streamed, and the sources
 /// left out for room that now fit whole, another's read having missed:
-/// the loader reads those whole after it (#765).
+/// the loader reads those whole after it (private #765).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StreamedPass {
     pub n: u8,
@@ -100,7 +100,7 @@ pub struct LoadDoor {
     ask: fn(LoadAsk<'_>),
 }
 
-/// What a source's heads cost the arena, in granules (#600): never 0,
+/// What a source's heads cost the arena, in granules (private #600): never 0,
 /// and any that fits the arena fits the word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HeadsCost(core::num::NonZeroU16);
@@ -132,13 +132,13 @@ pub enum LoadAsk<'a> {
         ids: SourceSet,
         out: &'a mut StreamedPass,
     },
-    /// The stream rows follow card `v` (#1083: `Project::follow_card`).
+    /// The stream rows follow card `v` (private #1083: `Project::follow_card`).
     Follow {
         p: &'a mut Project,
         v: VolumeId,
         out: &'a mut bool,
     },
-    /// #600: pass 1's Part Sound `stage`: if TAPE and the first on its
+    /// private #600: pass 1's Part Sound `stage`: if TAPE and the first on its
     /// source (one of `refs`), its heads' cost into `heads`, bytes (0:
     /// it can't stream).
     PartHeads {
@@ -146,7 +146,7 @@ pub enum LoadAsk<'a> {
         refs: &'a [SourceRef],
         heads: &'a mut [Option<HeadsCost>],
     },
-    /// #600: the plan takes the heads of each Part source (`part_used`)
+    /// private #600: the plan takes the heads of each Part source (`part_used`)
     /// not taken whole or missing (`taken`) out of `left`.
     PlanHeads {
         part_used: u32,
@@ -238,7 +238,7 @@ impl LoadDoor {
 pub enum NotFound {
     /// The file's runs don't hold its samples: `SOURCE MISSING`.
     File,
-    /// Its heads don't fit the gap: `POOL FULL` (#765).
+    /// Its heads don't fit the gap: `POOL FULL` (private #765).
     NoRoom,
 }
 
@@ -254,7 +254,7 @@ pub enum StreamFail {
     /// Missing, damaged framing, or a card fault.
     Read(SourceReadError),
     /// A re-head's source sounds and its heads couldn't go in beside it
-    /// (nothing free, or the pool refused): it waits (#588, #598).
+    /// (nothing free, or the pool refused): it waits (private #588, private #598).
     Sounding,
 }
 
@@ -281,7 +281,7 @@ pub struct StreamLoad {
     /// that mounted another volume, `lose_streams`) refuses the commit, so
     /// no row names the old card's blocks.
     epoch: Option<CardEpoch>,
-    /// The volume its first pass read: a pass on another refuses (#1083),
+    /// The volume its first pass read: a pass on another refuses (private #1083),
     /// whether or not any row followed the card.
     on: Option<VolumeId>,
 }

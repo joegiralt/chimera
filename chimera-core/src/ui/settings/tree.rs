@@ -115,7 +115,7 @@ static PROJECT: [Row; 5] = [
 ];
 
 /// The active Part's list: its crumb is `PART n`. LIVE SNAP snaps to
-/// ORBIT's chord: none without it (#323).
+/// ORBIT's chord: none without it (private #323).
 pub static PART: [Row; 6 + cfg!(feature = "orbit") as usize + cfg!(feature = "midi-map") as usize] = [
     row("RENAME", Kind::Act(Act::PartRename)),
     row("CLEAR", Kind::Act(Act::PartClear)),
@@ -214,7 +214,7 @@ static PERSONALIZE: [Row; 6] = [
 ];
 
 /// A row per DEMO page, by its short name: debug builds and tests, in
-/// any profile (#354).
+/// any profile (private #354).
 #[cfg(any(debug_assertions, feature = "test-support"))]
 static DEMO: [Row; super::leaves::DEMO_LEAVES.len()] = {
     use super::leaves::DEMO_LEAVES;
@@ -418,7 +418,7 @@ pub fn screen_path(s: Screen) -> &'static [u8] {
 
 #[cfg(test)]
 mod live_snap_tests {
-    /// #323: LIVE SNAP is PART's only with ORBIT, whose chord it snaps to.
+    /// private #323: LIVE SNAP is PART's only with ORBIT, whose chord it snaps to.
     #[test]
     fn live_snap_only_with_orbit() {
         let has = super::PART.iter().any(|r| r.label == "LIVE SNAP");

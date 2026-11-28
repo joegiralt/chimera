@@ -11,7 +11,7 @@ a node's pages were never on screen. ADR 0081 made SEQ go to the previous
 sub-page and EDIT to the next, wrapping from the last to the first; with
 the pages stacked, the D-pad's left and right moved up and down a list you
 couldn't see. The owner approved a mockup of a sub-page row
-("Sub-page row (#579)", `chainRow()` in the drive-spike mockups) and asked
+("Sub-page row (private #579)", `chainRow()` in the drive-spike mockups) and asked
 for it to be built and made switchable in THEME.
 
 ## Decision
@@ -80,7 +80,7 @@ in ROW than in STACK. Any later map change has two drawings to keep.
 
 ## Sources
 - `chainRow()` in (private notes);
-  rendered page "Sub-page row (#579)", an unpublished page
+  rendered page "Sub-page row (private #579)", an unpublished page
 - ADR 0016 (visual direction), ADR 0081 (one D-pad), ADR 0126 (THEME's
   INVERT, which took the sixth cell), ADR 0127 (SCREENSAVER's own leaf,
   the precedent for CHAIN MAP's)

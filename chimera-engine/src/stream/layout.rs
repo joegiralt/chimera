@@ -99,7 +99,7 @@ pub struct ChunkBlocks {
 }
 
 /// One `.SRC` where it lies: its stem (its content's CRC) and its first
-/// block (#609). A copy of the same content elsewhere, or on another card,
+/// block (private #609). A copy of the same content elsewhere, or on another card,
 /// is another key; a source id isn't one, as ids are reused once drained.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileKey {
@@ -114,7 +114,7 @@ impl FileKey {
 }
 
 /// A chunk of one file by its first raw block: the same bytes at the same
-/// place, what a frame error blames (#609).
+/// place, what a frame error blames (private #609).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileChunk {
     file: FileKey,

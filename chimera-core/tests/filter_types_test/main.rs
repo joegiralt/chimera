@@ -36,7 +36,7 @@ mod voices;
 const SR: u32 = 48_000;
 const FS: f32 = SR as f32;
 
-/// The filter's `tan` before CLEAN (#57), the baseline `tan_accurate`
+/// The filter's `tan` before CLEAN (private #57), the baseline `tan_accurate`
 /// must beat: a 5th-order Taylor series.
 fn fast_tan(x: f32) -> f32 {
     let x2 = x * x;

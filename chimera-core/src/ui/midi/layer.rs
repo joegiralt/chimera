@@ -173,7 +173,7 @@ pub struct Layers {
     tick: u16,
     read: [Option<Read>; MAX_PARTS],
     /// A bit a Part whose last read found its map: only such a map gone
-    /// since was removed (#905); a name the card never held stays.
+    /// since was removed (private #905); a name the card never held stays.
     found: u8,
     /// Moves when every map should be read again: another card, a `put`.
     saves: u8,

@@ -48,7 +48,7 @@ pub const MAX_WAV_BYTES: u64 = 512 << 20;
 /// same file.
 const SEED: u64 = 0x7A9E;
 
-/// A plain source's rate (#279's S950 choices; the descriptor takes
+/// A plain source's rate (private #279's S950 choices; the descriptor takes
 /// 4 000–48 000 Hz).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rate {

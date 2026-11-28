@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! #515 (design decision 7): a program change holds its channel's notes in
+//! private #515 (design decision 7): a program change holds its channel's notes in
 //! the audio's drain till the UI has applied it, or 40 ms, so a sequencer's
 //! downbeat plays the new Sound. One test at a time (`ONE`): `PROGRAM_IN`
 //! and `PROGRAM_PENDING` are the process's.
@@ -47,7 +47,7 @@ fn notes<const N: usize>(d: &mut NoteDrain<'_, N>) -> Vec<(u8, u8, bool)> {
     out
 }
 
-/// Review of #891: a source's Ready ring full, what is left in its queue
+/// Review of private #891: a source's Ready ring full, what is left in its queue
 /// waits for the next block's sort; played straight, a held note's
 /// Note-Off overtook its Note-On and the note stuck.
 /// A hold of the test's own.
@@ -80,7 +80,7 @@ fn a_full_ready_ring_never_lets_a_held_channel_through() {
     assert_eq!(got.iter().filter(|e| e.0 == 2).count(), 30, "nothing lost");
 }
 
-/// Review of #891: a full hold whose oldest event's source has no Ready
+/// Review of private #891: a full hold whose oldest event's source has no Ready
 /// room left drops nothing: the newer source waits in its queue.
 #[test]
 fn a_full_hold_drops_nothing() {

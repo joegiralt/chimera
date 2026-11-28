@@ -507,7 +507,7 @@ impl Mirror {
         }
         self.ui.focus_for_test(slot);
         // A still: the display's own motion at rest, so the picture is
-        // this Sound's on this page, whatever was drawn before (#1035).
+        // this Sound's on this page, whatever was drawn before (private #1035).
         self.ui.still_for_test();
         Some(())
     }

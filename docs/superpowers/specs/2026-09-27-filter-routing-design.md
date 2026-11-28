@@ -1,10 +1,10 @@
 # Filter Page and Modulation Routing — Design
 
-Nothing is hardwired. Every connection from a modulator to the sound is a mod-matrix route, and the defaults are routes the matrix shows and the user can edit. Every voice runs a fixed pool of six modulators: ENV 1–3, each of TYPE A (a Cascadia-style AHDSR) or B (a Cascadia-style function generator), and LFO 1–3, each CLASSIC (today's LFO) or FUNC (Envelope B cycling). The VCA is a matrix destination. CUTOFF's matrix routes are in octaves. The filter page's ENV, LFO and KEY knobs are shortcuts that edit the routes ENV 1 → CUTOFF, LFO 1 → CUTOFF and NOTE → CUTOFF. KIND, the page's first knob, picks a filter model and lays out the other five knobs as that synth's panel. The chain's FLD block becomes FLD / VCA (AMP) and ends every Part's chain. This is the routing and panel half of #128; the per-model DSP is the other half. Epic #120.
+Nothing is hardwired. Every connection from a modulator to the sound is a mod-matrix route, and the defaults are routes the matrix shows and the user can edit. Every voice runs a fixed pool of six modulators: ENV 1–3, each of TYPE A (a Cascadia-style AHDSR) or B (a Cascadia-style function generator), and LFO 1–3, each CLASSIC (today's LFO) or FUNC (Envelope B cycling). The VCA is a matrix destination. CUTOFF's matrix routes are in octaves. The filter page's ENV, LFO and KEY knobs are shortcuts that edit the routes ENV 1 → CUTOFF, LFO 1 → CUTOFF and NOTE → CUTOFF. KIND, the page's first knob, picks a filter model and lays out the other five knobs as that synth's panel. The chain's FLD block becomes FLD / VCA (AMP) and ends every Part's chain. This is the routing and panel half of private #128; the per-model DSP is the other half. Private epic #120.
 
 ## Roadmap position
 
-This comes before the filter models (#123–#127). It builds the modulator pool, the matrix's new sources and destinations, the FLD / VCA block and the KIND machinery with the one model that exists, the SVF. Each model issue then adds its `FilterKind` variant, its panel row, its modes and its cost. It closes #121 and the routing part of #122, and closes #112's filter and envelope items (FM is retired; the ENV and KEY knobs become route views; ENV 2 and 3 get readers).
+This comes before the filter models (private #123–#127). It builds the modulator pool, the matrix's new sources and destinations, the FLD / VCA block and the KIND machinery with the one model that exists, the SVF. Each model issue then adds its `FilterKind` variant, its panel row, its modes and its cost. It closes private #121 and the routing part of private #122, and closes private #112's filter and envelope items (FM is retired; the ENV and KEY knobs become route views; ENV 2 and 3 get readers).
 
 ## Intent
 
@@ -29,7 +29,7 @@ This comes before the filter models (#123–#127). It builds the modulator pool,
 | Claim | Evidence |
 |---|---|
 | One 2-pole SVF, saturation in the feedback loop, 8 modes | `dsp/filter.rs`: `FilterMode` `Lp1`…`Phazor`; `SvfFilter::process` |
-| The filter reads cutoff, resonance, drive and mode only | `filter.rs:55-59`; nothing reads `fm_amount`, `env_amount`, `key_track` (`params.rs:34-36`, #112) |
+| The filter reads cutoff, resonance, drive and mode only | `filter.rs:55-59`; nothing reads `fm_amount`, `env_amount`, `key_track` (`params.rs:34-36`, private #112) |
 | MODE is on no page; every Sound is on LP4 | `FilterParams.mode: u8`, default 2, no `ParamSpec` (`params.rs:13,25`); `FILTER` binds CUTOFF, RES, DRIVE, FM, ENV, KEY (`block_registry.rs:94`) |
 | The cutoff is computed once per block | `filter.rs:61-62`: one `fast_tan` per `process` call |
 | Three `EnvParams`, only `envelopes[0]` runs | `ParamSnapshot.envelopes: [EnvParams; 3]` (`params.rs:375`); `Voice` holds one `amp_env` (`voice.rs:32`) |
@@ -99,7 +99,7 @@ These record the owner's decisions of 2026-09-27, made precise. They replace the
 |---|---|---|---|
 | ENV (AD, AHR, CYCLE) | rise time, 2 ms – 5 s | fall time, 2 ms – 5 s | curvature: log · linear · exp |
 | LFO FREE | RATE, 0.05 – 800 Hz | PHASE, 0° – 360° | TILT: saw · triangle · ramp |
-| LFO SYNC | clock ÷8 … ×8 with #44; RATE until then | PHASE | TILT |
+| LFO SYNC | clock ÷8 … ×8 with private #44; RATE until then | PHASE | TILT |
 | LFO LFV | RATE, 0.05 – 800 Hz | DELTA, 0 – 1 | SLEW, 0 – 1 |
 | BURST (AD, AHR, CYCLE) | pulse RATE, 0.05 Hz – 1 kHz | LENGTH, 10 ms – 20 s | TILT of the burst and its pulses |
 
@@ -110,7 +110,7 @@ These record the owner's decisions of 2026-09-27, made precise. They replace the
   - **SHAPE** bends both segments. With `s = 2·SHAPE − 1` and `w = 2^(4·s)`, the segment's linear position `x` gives rising `L = f(x)`, falling `L = 1 − f(1 − x)`, `f(x) = x / (x + (1 − x)·w)`. Centre is linear (and skips the divide); below centre logarithmic (fast start, slow finish), above exponential (slow start, fast finish), as the manual's drawings. At the ends a segment has covered 94 % or 6 % of its swing at half its time. A change of direction remaps `x` so `L` doesn't move: `f⁻¹(y) = w·y / (1 − y + w·y)`.
 - **LFO mode,** output −1..1.
   - **FREE:** phase φ runs at RATE; the output is the tilted wave at `frac(φ + PHASE)`. With `r = TILT position`, `u = φ/r` for φ < r, `(1 − φ)/(1 − r)` after (r = 0: `1 − φ`; r = 1: `φ`), out = `2u − 1`. Bottom is the saw (instant rise, linear fall), middle the triangle, top the ramp (linear rise, instant fall), as the manual's p. 88. The phase runs free across notes.
-  - **SYNC:** the Cascadia multiplies or divides a clock at GATE/SYNC. Until the Tempo epic (private issue #44) gives Chimera a clock, RISE reads as RATE (as FREE) and SYNC resets φ at each note-on, so the wave starts at PHASE. With #44, RISE becomes the clock ratio (÷8 … ÷2, ×1, ×2 … ×8, the manual's default set) and SYNC follows the clock.
+  - **SYNC:** the Cascadia multiplies or divides a clock at GATE/SYNC. Until the Tempo epic (private issue #44) gives Chimera a clock, RISE reads as RATE (as FREE) and SYNC resets φ at each note-on, so the wave starts at PHASE. With private #44, RISE becomes the clock ratio (÷8 … ÷2, ×1, ×2 … ×8, the manual's default set) and SYNC follows the clock.
   - **LFV** (low-frequency vacillator): each cycle at RATE picks a target `t_k = clamp(t_{k−1} + DELTA · r_k, −1, 1)`, `r_k` uniform in −1..1 from the slot's PRNG, and the output moves linearly from `t_{k−1}` to `t_k` across the cycle. SLEW rounds it with a one-pole low-pass of time constant SLEW × one cycle. DELTA 1 is a fairly random walk around 0; DELTA near 0 a slow drunken walk. This covers random and S&H behaviour.
 - **BURST mode,** output 0..1: pulses at RATE inside a burst envelope LENGTH long.
   - The burst envelope: with `p = TILT position`, it rises over p·LENGTH and falls over (1 − p)·LENGTH. Bottom: pulses shrink across the burst; top: they grow; middle: the loudest pulse is at the midpoint.
@@ -231,7 +231,7 @@ These record the owner's decisions of 2026-09-27, made precise. They replace the
 - The Moog panel follows the Minimoog's filter section: cutoff, emphasis, amount of contour, keyboard control; DRIVE stands for driving the filter from the mixer.
 - **Prophet's KEYBD** is a stepped view of NOTE → CUTOFF: OFF, HALF or FULL at amounts 0, 64 and 127, and otherwise its percentage; one detent moves to the next step in that direction. HALF is 64/127, 0.504 octaves per octave.
 - **SVF extras:** DRIVE and LFO sit on SVF's FLT › MODE sub-page.
-- **ACCENT** (TB-303) is a new filter parameter, defined with the 303 model in #127.
+- **ACCENT** (TB-303) is a new filter parameter, defined with the 303 model in private #127.
 
 ### 7. MODE follows KIND
 
@@ -242,7 +242,7 @@ These record the owner's decisions of 2026-09-27, made precise. They replace the
 | MS-20 | LP12, HP12 |
 | TB-303 | LP18 |
 
-- The SVF's default is LP24, today's mode, so it is listed first; the others keep #122's order.
+- The SVF's default is LP24, today's mode, so it is listed first; the others keep private #122's order.
 - A single-mode kind shows its mode fixed and dimmed (for example "LP18"); turning it does nothing.
 - Changing KIND keeps MODE if the new kind has it; otherwise MODE becomes the new kind's default. This is the only thing a KIND change moves.
 - `mode ∈ kind.modes()` always holds: `FilterParams` enforces it on every write of KIND or MODE.
@@ -282,7 +282,7 @@ pub struct FuncParams { pub mode: FuncMode, pub form: FuncForm, pub rise: f32, p
 - `FilterParams` gains `kind: FilterKind`; `mode` becomes `FilterMode`. Both are private, set through `set_kind` and `set_mode`, which keep `mode ∈ kind.modes()`. `fm_amount`, `env_amount` and `key_track` are deleted: the knobs are route views.
 - `OutParams` gains `vca: f32` (the VCA destination's stored 0) and `vca_vel: f32`.
 - `ModState` and `MatrixState` gain `present: [u8; MAX_MOD_DESTS]`. `ModState::routes_into(addr) -> u8` returns the column's present bits (0 if no column).
-- `BlockRef::AmpEnv`, `FilterEnv`, `AuxEnv` become `BlockRef::Env(EnvSlot)`; `BlockRef::Lfo` becomes `BlockRef::Lfo(LfoSlot)`, like `AlgoOp(Op)`. Matrix tags: E1, E2, E3, LF1, LF2, LF3, VEL, NTE (≤ 3 characters, #15).
+- `BlockRef::AmpEnv`, `FilterEnv`, `AuxEnv` become `BlockRef::Env(EnvSlot)`; `BlockRef::Lfo` becomes `BlockRef::Lfo(LfoSlot)`, like `AlgoOp(Op)`. Matrix tags: E1, E2, E3, LF1, LF2, LF3, VEL, NTE (≤ 3 characters, private #15).
 - `Envelope` becomes the ENV-slot modulator: it runs A or B from `EnvParams`, exposes `output()` (raw contour), `is_idle()` and `holds(key_down)`, `tick()` per sample and `advance(n)` per block. `Lfo` runs CLASSIC or FUNC; B's state machine is one `FuncGen` shared by both.
 - `Voice` holds `envs: [Envelope; 3]`, `lfos: [Lfo; 3]`, the previous block's `fc` and VCA-source values (for the ramps), the gate ramp's level and the glide `d` per slot.
 
@@ -303,7 +303,7 @@ No id is reused (ADR 0009). The first version's ENV SRC (Filter 9) and LFO SRC (
 | Env n | A, D, R | 0, 1, 3 | position, exponential by SPEED (was seconds) | 0..1 | A 0.189, D and R 0.559 (10 ms, 300 ms at MED) | no |
 | Env n | S | 2 | continuous | 0..1 | 0.7 | no |
 | Env n | LEVEL | 4 | hidden destination; peak = `clamp(Σ, 0, 1)` when routed, else 1 | 0..1 | 1 | yes |
-| Env n | VEL | 5 | unread, off the page (#112) | | | no |
+| Env n | VEL | 5 | unread, off the page (private #112) | | | no |
 | Env n | H | 6 (new) | position, exponential by SPEED | 0..1 | 0 (0.001 ms) | no |
 | Env n | TYPE | 7 (new) | enum, `EnvType` | A, B | A (ENV 3: B) | no |
 | Env n | SPEED | 8 (new) | enum, `EnvSpeed` | FAST, MED, SLOW | MED | no |
@@ -321,7 +321,7 @@ No id is reused (ADR 0009). The first version's ENV SRC (Filter 9) and LFO SRC (
 | Out | VCA | 2 (new) | continuous, hidden | 0..1 | 0 | yes (the VCA destination) |
 | Out | VEL | 3 (new) | continuous | 0..1 | 1 | no |
 
-- ACCENT takes the next free Filter id when #127 lands.
+- ACCENT takes the next free Filter id when private #127 lands.
 - Of the envelope and LFO parameters, only ENV n LEVEL, TIME, RISE, FALL and SHAPE are modulatable (`voice_reads` true for exactly those, read per block). A FUNC LFO's sliders, and every other envelope or LFO parameter, stay non-modulatable: opening them is a separate decision.
 - MODE's `ParamSpec` names all ten modes, for storage; the UI steps through `kind.modes()` only.
 
@@ -408,7 +408,7 @@ A fading voice (ADR 0027) keeps its last cutoff and routes, as it keeps `played`
 - `FilterKind::cost(Svf, _)` is 0 until measured: today's SVF runs inside the chain `CHAIN_COST` (10, from the FLOOR row) was measured over. The bench's SVF row (1 OP at PHASER, its costliest mode, minus the 1 OP row) settles it.
 - Each model issue commits its own kind's cost from its own bench row, the way ADR 0026 bills engines.
 - The FX diet leaves about 158 cycles per voice for the modulation modes on the costliest patch. The defaults take 8 (Algo, Modal) or 16 (VA); the worst case, 87, would cost a heavy patch voices, as ADR 0026 intends.
-- A change that raises a Sound's cost (a KIND, a route into VCA, a slot's TYPE or SHAPE) can cut held notes (ADR 0026, #31).
+- A change that raises a Sound's cost (a KIND, a route into VCA, a slot's TYPE or SHAPE) can cut held notes (ADR 0026, private #31).
 - **RAM per voice (D2):** `played` grows by about 210 B (three `EnvParams` from 24 to about 56 B, `LfoParams` from one of 20 B to three of about 40 B, Filter and Out about 12 B); the modulator state by about 260 B (six slots of about 48 B, which covers B's phase, LFV's targets and slew, the burst position, the PRNG and the glide, against 28 B today); the ramps by about 60 B. About 530 B a voice, 3.2 KB for six: `Instrument` from 246,728 to about 250,000 B of 286,720, under the existing `const` assert. The VCA buffer is on the audio stack (256 B, DTCM).
 - **RAM elsewhere (AXI):** each `ParamSnapshot` grows about 210 B and each `ModState` 16 B, in the SoundPool (32), the Performance's Sounds and the `AudioShared` triple buffer (3 × 6 Parts): about 12 KB against about 105 KB free (`AXI_RESIDENT` 419,044 of 524,288).
 
@@ -460,7 +460,7 @@ Sounds live in RAM and the factory bank is code, so nothing on disk migrates. Ev
 - **`fast_exp2`:** exact at −12..12; within 0.1 cent on a 1/1000 grid.
 - **Clicks:** a CUTOFF sweep (ENV 1 attack 1 ms and 50 ms, route ±100 %, RES 0.5) has a largest second difference at most 1.5× that of the same render with the cutoff held at each block's mean.
 - **Envelope A:** at each SPEED, the slider ends give the manual's times within one sample, and a full-swing stage takes its slider's time; HOLD OFF ignores H, AHDSR holds 1 for H, GATE EXT plays the full envelope from a one-sample gate; the per-sample step has no divide; `advance(64)` matches 64 ticks within 1e-6 across every stage boundary; release during attack and a note-on during release don't move the level; LEVEL with no route peaks at 1 and with VEL → LEVEL peaks at the velocity; TIME +100 % makes every stage 32 × shorter.
-- **Envelope B:** ENV AD ignores key-up, AHR holds while held, CYCLE's period is RISE + FALL; SHAPE bottom, centre and top give log, linear and exp; LFO FREE's TILT bottom, centre and top give saw, triangle and ramp, and FALL offsets the phase 0°–360°; SYNC resets φ at each note-on (until #44); LFV stays within ±1, never steps by more than DELTA per cycle, and SLEW smooths it; BURST AD gives one burst LENGTH long, AHR sustains while held, CYCLE repeats while held; TILT bottom, centre and top put the loudest pulse at the start, middle and end; per-block B rates clamp at 93.75 Hz; RISE, FALL and SHAPE routes move their sliders and are inert on type A; a FUNC LFO matches B's LFO mode.
+- **Envelope B:** ENV AD ignores key-up, AHR holds while held, CYCLE's period is RISE + FALL; SHAPE bottom, centre and top give log, linear and exp; LFO FREE's TILT bottom, centre and top give saw, triangle and ramp, and FALL offsets the phase 0°–360°; SYNC resets φ at each note-on (until private #44); LFV stays within ±1, never steps by more than DELTA per cycle, and SLEW smooths it; BURST AD gives one burst LENGTH long, AHR sustains while held, CYCLE repeats while held; TILT bottom, centre and top put the loudest pulse at the start, middle and end; per-block B rates clamp at 93.75 Hz; RISE, FALL and SHAPE routes move their sliders and are inert on type A; a FUNC LFO matches B's LFO mode.
 - **TYPE, MODE and FORM changes:** every change between A, B ENV, B LFO, B BURST, CLASSIC and FUNC, mid-note, with the key down and up: the level never steps by more than the glide allows (no step at all into A or B ENV).
 - **LFO 1 CLASSIC** is bit-identical to today's LFO over 1,000 blocks.
 - **Matrix:** eight sources, in order; a route from each moves its destination; a two-source `ModState` still maps 0 → ENV1 and 1 → LFO1; presence bits survive `sync_from_matrix`; a present route at 0 adds nothing.
@@ -477,10 +477,10 @@ Sounds live in RAM and the factory bank is code, so nothing on disk migrates. Ev
   - the fold comes before the VCA: with FOLD on, halving ENV 2's amount halves the output exactly.
 - **Defaults:** `Sound::init` for Algo and Modal has exactly the three CUTOFF routes at 0; for VA, those and ENV 2 → VCA at 127.
 - **Kinds and modes (pure, over every built kind):** `modes()` non-empty; `mode ∈ kind.modes()` after every `set_kind` and `set_mode`; a single-mode kind can't be moved off its mode; `applies()` matches the panel; a KIND change leaves the `ModState` byte-identical.
-- **Shortcut:** the 303's DECAY edits ENV 1's DECAY and dims when ENV 1 is B (with #127).
+- **Shortcut:** the 303's DECAY edits ENV 1's DECAY and dims when ENV 1 is B (with private #127).
 - **Cost:** `Voice::cost` includes `ModRouting::cost` and `FilterKind::cost`; the allocator's voice count for each factory Sound is recomputed with 8 added, and `cost_test` pins the new counts.
 - **RAM:** the existing `const` asserts hold (`[Voice; MAX_VOICES]`, `Instrument`, `AXI_RESIDENT`).
-- **UI:** new screen goldens: FLT (SVF), FLT › MODE (SVF), AMP (VEL dimmed and live), ENV pages at A and at each B MODE and FORM, SPD with one B slot dimmed, LFO pages at CLASSIC and FUNC, the matrix with eight rows; the Algo and Modal maps with AMP. The dimmed readout gets its golden with the first single-mode kind (#123).
+- **UI:** new screen goldens: FLT (SVF), FLT › MODE (SVF), AMP (VEL dimmed and live), ENV pages at A and at each B MODE and FORM, SPD with one B slot dimmed, LFO pages at CLASSIC and FUNC, the matrix with eight rows; the Algo and Modal maps with AMP. The dimmed readout gets its golden with the first single-mode kind (private #123).
 - **Goldens:** the 8 factory goldens bit-identical; the two `*_lfo_cutoff` re-recorded; all other audio goldens unchanged.
 - **Bench:** a MODS row (1 OP, ENV 2 type B in ENV mode with SHAPE off centre → VCA, ENV 1 → CUTOFF, every source routed somewhere, all three LFOs FUNC) and an SVF row (1 OP, PHASER), each minus the 1 OP row.
 
@@ -489,7 +489,7 @@ Sounds live in RAM and the factory bank is code, so nothing on disk migrates. Ev
 - **New: every connection is a matrix route.** The six-slot modulator pool; the eight sources in that order; route presence; the VCA destination (sum and clamp, per sample, the per-engine rule with no route, the lifetime rule and its fade); CUTOFF in octaves (supersedes ADR 0010's linear law for CUTOFF only); the default routes; filter knobs as route views; KIND never edits the matrix. It supersedes in part ADR 0022's note that no engine puts the amp envelope on the VCA. The VA spec's ADR 0033 then points here instead of superseding that note itself.
 - **New: Envelope A, Envelope B and the LFO types.** Cascadia provenance (manual v1.2: the behaviour and ranges, not code); A's SPEED ranges, HOLD POSITION and fixed RC shape; B's MODE, FORM and slider mappings; the ENV n LEVEL, TIME, RISE, FALL, SHAPE destinations; FUNC; the TYPE-change rules.
 - **New: KIND lays out the panel.** Per-kind panels as `const` data; route knobs as views; shortcuts; MODE follows KIND. ParamIds per the table; ids 3–5 retired (ADR 0009).
-- The model choice, topologies and oversampling policy are #128's other ADR.
+- The model choice, topologies and oversampling policy are private #128's other ADR.
 
 ## The VA spec
 
@@ -497,7 +497,7 @@ Sounds live in RAM and the factory bank is code, so nothing on disk migrates. Ev
 
 ## Out of scope
 
-- Each filter model's DSP (topology, references, cost targets, KIND crossfade): #123–#127, specified under #128 before it is built.
+- Each filter model's DSP (topology, references, cost targets, KIND crossfade): private #123–#127, specified under private #128 before it is built.
 - Velocity-scaled filter depth (route amounts are not modulatable). VEL → ENV 1 LEVEL scales ENV 1 itself, which gives it for any route from ENV 1.
 - Modulating envelope or LFO parameters beyond ENV n LEVEL, TIME, RISE, FALL and SHAPE, or route amounts.
 - The Cascadia's stage outputs (EOA, EOH, EOF) as matrix sources.
@@ -535,7 +535,7 @@ The owner's decisions didn't settle these; each is a default until the owner say
 4. **Default routes:** ENV 1, LFO 1 and NOTE → CUTOFF at 0 on every engine; ENV 2 → VCA at 127 on VA only.
 5. **Route presence** is a bit per cell, apart from the amount, so a route at 0 and a deleted route differ; MIX+MINUS on a matrix cell deletes a route; a route knob shows "—" for a deleted one, and turning it creates the route (and the CUTOFF column if there's room).
 6. **CUTOFF routes are in octaves:** 127 = 10 octaves; NOTE = (note − 60)/120, so NOTE at 127 is one octave per octave; the Prophet's HALF is 64 (0.504).
-7. **ENV slots output without velocity;** velocity reaches the sound through VEL (a source), AMP's VEL and ENV n LEVEL. `EnvParams.vel_sens` stays unread and off the pages (#112).
+7. **ENV slots output without velocity;** velocity reaches the sound through VEL (a source), AMP's VEL and ENV n LEVEL. `EnvParams.vel_sens` stays unread and off the pages (private #112).
 8. **Default TYPEs:** ENV 1 A, ENV 2 A, ENV 3 B (MODE ENV, FORM AD); LFOs CLASSIC (FUNC's default FORM FREE). Any ENV slot can be A or B.
 9. **Slider law:** every time or rate slider is a position 0..1 with `q = q_min · (q_max/q_min)^p`; a matrix route adds to the position, so time and rate routes act in octaves.
 10. **Type A's shape** is a fixed RC curve: attack aims at 1.3 and stops at 1; decay and release aim 0.01 past their end (S, 0). The time constants make a full swing take exactly the slider's time. Per sample it is one multiply-add, divide-free.
@@ -546,7 +546,7 @@ The owner's decisions didn't settle these; each is a default until the owner say
 15. **LFO FREE tilt:** the rise fraction is the SHAPE position; bottom saw (instant rise), centre triangle, top ramp (instant fall).
 16. **LFV:** a clamped random walk of per-cycle targets `t_k = clamp(t_{k−1} + DELTA · r_k, −1, 1)`, linear between targets, then a one-pole slew of SLEW × one cycle.
 17. **BURST:** the burst envelope is a triangle peaking at TILT × LENGTH; pulses are square at TILT's ends and sine at its centre under AD and AHR, the tilting saw under CYCLE. CYCLE repeats while the key is held and finishes the running burst at key-up.
-18. **FREE, LFV and BURST phases are not reset by a note-on** (the Cascadia resets them on its gate by default); SYNC resets at each note-on until #44 gives it a clock. This keeps FREE and SYNC different before #44.
+18. **FREE, LFV and BURST phases are not reset by a note-on** (the Cascadia resets them on its gate by default); SYNC resets at each note-on until private #44 gives it a clock. This keeps FREE and SYNC different before private #44.
 19. **Per-block B rates clamp at 93.75 Hz** (block rate ÷ 8); on the VCA, per sample, the full ranges run.
 20. **TYPE, MODE and FORM changes:** into A or B ENV the new shape enters at the current level; into anything else the difference glides to 0 over 256 samples.
 21. **LFO pages:** TYPE in the last cell, as on the ENV pages. CLASSIC: RATE · SHAPE · SYNC / PHASE · DEPTH · TYPE; OFFSET leaves the page and stops being applied (redundant with the destination's knob; no Sound sets it). FUNC: B's page with MODE locked to LFO; DEPTH not applied (the route amount is the depth).

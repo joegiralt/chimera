@@ -124,7 +124,7 @@ pub const CASES: &[ScreenCase] = &[
         feed(ui, Input::turn(EncoderId::D, 30)); // RES
     }),
     // The same with its LEVEL cell mid-turn: the UI hears no held note
-    // until #37, so the band has no playhead to show.
+    // until private #37, so the band has no playhead to show.
     ("algo_op_page_3_turned", |ui| {
         use chimera_core::ui::block_registry::ALGO_OP_PAGES;
         init_part(ui, PartId::ALL[0]);
@@ -164,7 +164,7 @@ pub const CASES: &[ScreenCase] = &[
         on_flt(ui, FilterKind::K2040, false);
         feed(ui, Input::turn(EncoderId::A, 0)); // KIND focused, unmoved
     }),
-    // Modulation draws a ghost beside the set curve (#575): ENV AMT +40 on
+    // Modulation draws a ghost beside the set curve (private #575): ENV AMT +40 on
     // the 2040, an LFO on CLEAN's FREQ.
     // ENV AMT on FLT › MOD, then back round to FLT (EDIT wraps).
     ("flt_2040_env_amt", |ui| {
@@ -206,7 +206,7 @@ pub const CASES: &[ScreenCase] = &[
         feed(ui, Input::turn(EncoderId::F, -70)); // FREQ
         feed(ui, Input::turn(EncoderId::C, 90)); // Q: the pass band falls
     }),
-    // #574: the resonance peak at its real height, a 2040 at RES 0.3 and a
+    // private #574: the resonance peak at its real height, a 2040 at RES 0.3 and a
     // LADDER at RES 0 (no peak).
     ("flt_2040_res_30", |ui| {
         on_flt(ui, FilterKind::K2040, false);
@@ -933,7 +933,7 @@ pub const CASES: &[ScreenCase] = &[
         feed(ui, Input::turn(EncoderId::B, -8)); // ALG B = T1 = ALG A
         feed(ui, Input::turn(EncoderId::C, 1)); // MORPH focused, dimmed
     }),
-    // ENV1 → MORPH primed while it was live; then ALG B = ALG A (#188).
+    // ENV1 → MORPH primed while it was live; then ALG B = ALG A (private #188).
     ("mod_matrix_morph_inert", |ui| {
         init_part(ui, PartId::ALL[0]);
         feed(ui, Input::turn(EncoderId::C, 1));

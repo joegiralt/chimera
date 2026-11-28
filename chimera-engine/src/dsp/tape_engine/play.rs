@@ -61,7 +61,7 @@ impl TapeDeck {
     }
 
     /// ONE's START as the note's first block plays it, its
-    /// routes on (VEL, NOTE, an LFO: #698) differs from the stored one its
+    /// routes on (VEL, NOTE, an LFO: private #698) differs from the stored one its
     /// note-on latched: the head starts there instead, before a sample has
     /// played. START latches there, kept on its own side of END: a route
     /// never flips a hit to reverse, nor asks a streamed one to read back
@@ -151,7 +151,7 @@ impl TapeDeck {
         sample_rate: u32,
         port: &mut StreamPort<'_, '_>,
     ) {
-        // Admission paid for faster (a knob, a glide, a re-snap: #595):
+        // Admission paid for faster (a knob, a glide, a re-snap: private #595):
         // the cursor plans for it from here.
         debug_assert!(self.fed(), "a stream's block off a stream");
         let rate = self.stream().map_or(SourceRate::MIN, |s| s.rate);
@@ -171,7 +171,7 @@ impl TapeDeck {
         let h = self.heads[0].pos;
         // The next wrap's reads: off the RAM heads (POSITION, LENGTH, DRIFT
         // or a route moved the loop), the cursor prefetches them a pass
-        // ahead into the slots the pass's end frees (#698).
+        // ahead into the slots the pass's end frees (private #698).
         let next = self.lp().then(|| self.next_reads());
         let off_heads = next.is_some() && !self.lands(&row);
         self.cursor

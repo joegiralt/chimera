@@ -171,7 +171,7 @@ impl Instrument {
 
     /// Voice `v`'s port this call, capped at what it is paid, only while
     /// admission bills the voice; a note never admitted reads nothing. Its
-    /// deck finds its own source's file (#594).
+    /// deck finds its own source's file (private #594).
     pub(super) fn port_of(&self, v: usize) -> Port {
         let st = &self.streaming[v];
         match st.billed() {

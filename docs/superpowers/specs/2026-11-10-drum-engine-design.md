@@ -1,9 +1,9 @@
 # DRUM engine and KIT Part (0.4): design
 
-Status: proposal for the owner, 2026-11-10. Nothing is built. Mockups: (private notes). Issues: #214 (DRUM), #215 (KIT).
+Status: proposal for the owner, 2026-11-10. Nothing is built. Mockups: (private notes). Issues: private #214 (DRUM), private #215 (KIT).
 
 ## Goal
-A drum Part in the Analog Rytm's shape with the Machinedrum's machines: every pad is a synthesis machine and a short one-shot sample, each with its own level, joined by a combine stage, then our filter, FX slot and VCA/LPG. Every machine is built from parts Chimera already has (ALGO operators, VA oscillators and NOISE, MODAL's exciter and bank, the filters, TAPE's head). Machines take the Machinedrum's structure and knob set per drum type, from the manual's descriptions only (ADR 0114, #214 2026-10-12): no firmware, ROM, tables or sample data, and our own names.
+A drum Part in the Analog Rytm's shape with the Machinedrum's machines: every pad is a synthesis machine and a short one-shot sample, each with its own level, joined by a combine stage, then our filter, FX slot and VCA/LPG. Every machine is built from parts Chimera already has (ALGO operators, VA oscillators and NOISE, MODAL's exciter and bank, the filters, TAPE's head). Machines take the Machinedrum's structure and knob set per drum type, from the manual's descriptions only (ADR 0114, private #214 2026-10-12): no firmware, ROM, tables or sample data, and our own names.
 
 ## Owner rulings this builds on
 - 2026-10-05: DRUM is machines with a knob set each, made from existing engines; single-shot PCM from TAPE's one-shot reader (now WALK, FORWARD; ADR 0203).
@@ -122,7 +122,7 @@ That leaves ~43 KB in bank 1, just over the ~40 KB line where flash gets escalat
 **CPU** (estimate, cycles a sample a voice, against 7,500 at 75 %): machine 120 (TONE) to 300 (membrane); head 70; combine 10–40; the shared chain as billed today (~300 with CLEAN and the gate). A drum voice ~500–700, under an ALGO voice, so eight drum voices fit beside the bus. Billed per Sound by ADR 0249's rule once measured.
 
 ## Provenance
-Machinedrum: manual descriptions only; MDX's text docs for parameter ranges as interface data (#214 2026-10-12); no firmware, no disassembly, no emulator recordings without the owner's own unit. Rytm: its manual for the architecture and the MIDI scheme. Hortator (GPL): ideas only, no code, tables or constants. Membrane mode ratios are textbook physics (Bessel zeros).
+Machinedrum: manual descriptions only; MDX's text docs for parameter ranges as interface data (private #214 2026-10-12); no firmware, no disassembly, no emulator recordings without the owner's own unit. Rytm: its manual for the architecture and the MIDI scheme. Hortator (GPL): ideas only, no code, tables or constants. Membrane mode ratios are textbook physics (Bessel zeros).
 
 ## Questions only the owner can answer
 1. Seven chain nodes (KIT · MCH · SMP · MIX · FLT · AMP · MOD), or MIX folded under SMP for six?
@@ -132,7 +132,7 @@ Machinedrum: manual descriptions only; MDX's text docs for parameter ranges as i
 5. Per-pad OUTPUT (individual outs, as the Rytm)?
 6. The 0.4 ship list (16 machines marked yes); which family matters most?
 7. Kit allowance 48 KiB and 16 kHz import by default? ADPCM worth ~2 KB flash?
-8. May a pad hold a non-DRUM Sound (#215's first idea), or is every pad the DRUM shape (2026-10-26)?
+8. May a pad hold a non-DRUM Sound (private #215's first idea), or is every pad the DRUM shape (2026-10-26)?
 9. Choke defaults from the Rytm's pairs (RIM/CLAP, toms, hats, CYMBAL/BELL as A–D), CUT within a pad?
 10. RESERVE on non-DRUM Parts: PIT's F cell?
 11. The envelope follower (2026-10-13) as a DRUM source for ducking: 0.4 or later?
@@ -152,7 +152,7 @@ Research step (the manual's machine chapter; DAFx drum papers on the reading lis
 8. **Pads hold only DRUM Sounds** for now. No ALGO or MODAL Sound on a pad.
 9. **Choke defaults:** the Rytm's pairs as groups A–D (RIM/CLAP, the two toms, the two hats, CYMBAL/COWBELL). CUT within a pad, STACK across pads.
 10. **RESERVE** lives in PIT's empty F cell on non-DRUM Parts.
-11. **Envelope follower:** belongs to #224 (cross-Part modulation: a Part's output level as another's mod source), not to DRUM.
+11. **Envelope follower:** belongs to private #224 (cross-Part modulation: a Part's output level as another's mod source), not to DRUM.
 
 ## Ship list, owner by ear, 2026-11-10
 
@@ -167,7 +167,7 @@ Before porting, fix the prototype issues the measurements flagged: FM KICK's ste
 3. **Kit macros.** Kit-wide knobs that scale every pad's DECAY, shift every pad's TUNE and set an overall DRIVE, for live performance; routable like any mod destination.
 4. **WOOD and hand percussion.** A WOOD material on the BODY kernel (rim, sidestick, clave, woodblock), filling the gap TONE RIM left, and hand drums (conga, bongo, timbale) as BODY TOM plus an articulation knob (OPEN, SLAP, MUTE).
 5. **Tambourine and jingles.** The shared METAL bank with SHAKER's particles.
-6. **Pads modulate other pads.** One pad's envelope, level or LFO as a mod source on another pad of the same kit (a kick ducking the hats, an envelope opening a filter), after the Machinedrum's control machines and track LFOs aimed at other tracks. It shares its mechanism with #224 (cross-Part modulation, which also holds the envelope follower).
+6. **Pads modulate other pads.** One pad's envelope, level or LFO as a mod source on another pad of the same kit (a kick ducking the hats, an envelope opening a filter), after the Machinedrum's control machines and track LFOs aimed at other tracks. It shares its mechanism with private #224 (cross-Part modulation, which also holds the envelope follower).
 
 Not in 0.4: MIDI-sending pads (7) and the listening drummer (8).
 
@@ -216,7 +216,7 @@ Sources: `(private notes) physical modelling models.md` (round 1) and `Physical 
 5. **SCRAPE** (DAFx-21 scraping model; its tanh-limited trajectory is the main realism factor). **BRUSH** is a SCRAPE preset: there is no physical brush model in the literature.
 6. **Experimental:** a Puckette-style delay-network drum as a character machine, host prototype first.
 
-**Ranked down for DRUM:** PIPE (a struck bottle or udu is a pinged resonance, which FILTER PING already is; PIPE's value is sustained blowing in MODAL, #421) and HARMONIC as a drum source (overlaps TONE, METAL and BODY at more cost; a ratio-table module is for melodic bells).
+**Ranked down for DRUM:** PIPE (a struck bottle or udu is a pinged resonance, which FILTER PING already is; PIPE's value is sustained blowing in MODAL, private #421) and HARMONIC as a drum source (overlaps TONE, METAL and BODY at more cost; a ratio-table module is for melodic bells).
 
 **Licences:** use the papers' equations; avoid the code of jaxdiffmodal (GPL-3.0), the Russo bowed-string repo (no licence), SDT (GPLv3) and the Schmalfuß snare repo (unchecked). Patent search still owed before release.
 

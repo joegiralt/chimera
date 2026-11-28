@@ -6,7 +6,7 @@ use super::*;
 /// The spec's shape, billed high: the defaults `BASE`; ENV 2 (A) on the
 /// VCA `BASE + CLAMP + ENV_A`; the worst case, three BURST B slots (the
 /// costliest B mode) and the seven other sources (WHEEL and PRESSURE
-/// among them, #514), `BASE + CLAMP + 3·(ENV_B + BURST) + 7·OTHER`.
+/// among them, private #514), `BASE + CLAMP + 3·(ENV_B + BURST) + 7·OTHER`.
 #[test]
 fn mod_routing_bills_the_spec_shape() {
     use ModRouting as M;

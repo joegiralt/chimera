@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The CEM3320 from its own circuit, not from the 2040, wired as the
-//! Oberheim OB-8's 4-pole (#720, branch `cem3320-lab`, 19c87c8e).
+//! Oberheim OB-8's 4-pole (private #720, branch `cem3320-lab`, 19c87c8e).
 //!
 //! The cell is Curtis's ganged log/antilog multiplier (US 4,004,141 fig. 3,
 //! the data sheet's "current-in, current-out" cell): each stage's input pin

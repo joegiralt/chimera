@@ -1,7 +1,7 @@
 # 0287. A pulse machine bills its sweep head while its pulses tick, its plateau after
 
 - **Status:** Accepted (2026-11-19)
-- **Deciders:** firmware (#991)
+- **Deciders:** firmware (private #991)
 
 ## Context
 TONE COWBELL and PLAIN IMPULSE play VA's pulse. `Pulse::sweep` renders a block as one square run when the block's pitch is steady and the width is not floored, and a sample at a time (`VarOsc::tick_pulses`) otherwise: while BUMP or SWEEP still moves the pitch, or while IMPULSE's WIDTH floors at its pitch. That per-sample path costs two to three times the run. ADR 0274 billed by machine alone, so one constant had to cover both: ADR 0275 set COWBELL at its BUMP 127 sweep head's window (1,500, bill 1,567) and left its worst block (about 2,000 over idle, `peak_pct` 32 % against the 12 % idle) above the bill, with a time-aware bill named as the fix. A COWBELL at INIT's BUMP 0 reads 600–700, so it was billed more than twice what it costs.
@@ -34,8 +34,8 @@ This supersedes in part ADR 0274 (one bill per machine, a Part's bill its costli
 ## Consequences
 - Bills change admission, not sound: every audio golden is bit-identical (the drum nulls and goldens pass unchanged).
 - INIT DRUM's COWBELL (BUMP 0) frees about 880 cycles a sample of booking; a bumped COWBELL is booked about 550 more for its first ~110 ms; a floored IMPULSE 1,540 to 2,310 more than it was. INIT DRUM's Part bill (`whole`) rises from 1,567 to its IMPULSE's worst, 2,887 (no DRUM admission reads it). Voices, by `drum_bill_test` on rev V's budget: INIT DRUM's twelve pads a block apart with `master-tape` now play the COWBELL (one refusal, the CYMBAL, where two were refused); without the tape, the roll and the twelve pads play as before.
-- **The unit must re-read IMPULSE** (#1026), one hit per `stats` now that `peak_pct` restarts at each read (#995): SWEEP 64 at its tuned pitch; floored (PITCH 127, WIDTH 127, TONAL on it, an octave up); floored with SWEEP 127. Then set `ImpulseSwept`, `ImpulseFloored` and `ImpulseFlooredSwept` by the formula. COWBELL at BUMP 127 and BUMP 0 for confirmation.
-- Bank 1 grows +1,840 to +1,944 B a set against origin/0.4 d47a92d5 (default +1,880, ORBIT +1,896; ORBIT's bank 1 898,008 B, 19,496 B free, just under the ~20 KB the 0.4 DRUM allowance keeps): `recost`'s per-hit `pace` with the floor's head (`exp2f` once a block a pulse hit), `DrumHit::bill` and `DrumHit::kernel_params` built for size once for the strike and the bill (ADR 0267; `strike` held its copy inlined), the kit's bill by `KernelBill::worst`, now stored only when a publish changes the pads. Each line raised by its measured delta under ADR 0251's allowance, #995's `read_peak` in the same measure. ORBIT's bank 2 +32 B.
+- **The unit must re-read IMPULSE** (private #1026), one hit per `stats` now that `peak_pct` restarts at each read (private #995): SWEEP 64 at its tuned pitch; floored (PITCH 127, WIDTH 127, TONAL on it, an octave up); floored with SWEEP 127. Then set `ImpulseSwept`, `ImpulseFloored` and `ImpulseFlooredSwept` by the formula. COWBELL at BUMP 127 and BUMP 0 for confirmation.
+- Bank 1 grows +1,840 to +1,944 B a set against origin/0.4 d47a92d5 (default +1,880, ORBIT +1,896; ORBIT's bank 1 898,008 B, 19,496 B free, just under the ~20 KB the 0.4 DRUM allowance keeps): `recost`'s per-hit `pace` with the floor's head (`exp2f` once a block a pulse hit), `DrumHit::bill` and `DrumHit::kernel_params` built for size once for the strike and the bill (ADR 0267; `strike` held its copy inlined), the kit's bill by `KernelBill::worst`, now stored only when a publish changes the pads. Each line raised by its measured delta under ADR 0251's allowance, private #995's `read_peak` in the same measure. ORBIT's bank 2 +32 B.
 
 ## Sources
 - private issue #991; ADR 0273, 0274, 0275.

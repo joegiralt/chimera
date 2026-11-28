@@ -4,7 +4,7 @@
 - **Deciders:** owner (the type, its params, "with tanh", no make-up gain, 2026-10-07), firmware (the saturator's form after the SPICE A/B); owner (that saturator ruled, 2026-10-07)
 
 ## Context
-ADR 0096 built CLEAN, the 2040 and DIRTY and left the Moog kind (#123) for later; the routing spec kept KIND code 1 for it. The owner wants a Moog transistor ladder beside the 2040: same params as the other types (FREQ, RES, LEVEL, MODE, the fixed columns), no VOICE, Xpander-style modes, LEVEL as drive, the bass loss kept.
+ADR 0096 built CLEAN, the 2040 and DIRTY and left the Moog kind (private #123) for later; the routing spec kept KIND code 1 for it. The owner wants a Moog transistor ladder beside the 2040: same params as the other types (FREQ, RES, LEVEL, MODE, the fixed columns), no VOICE, Xpander-style modes, LEVEL as drive, the bass loss kept.
 
 The research (ledger `nonlinear-filter-papers.md`) weighed three published models:
 - **Huovilainen (DAFx-04):** five tanh on forward-Euler stages; needs 2× oversampling, a half-sample delay in the feedback and a tuning table the paper doesn't give. About twice the budget at 2×.
@@ -78,4 +78,4 @@ Oyama (DAFx-26, paper 29, CC-BY 4.0) benchmarks Moog models against an ngspice B
 - H. Oyama, "Quantifying Nonlinear Behavior in Digital Moog Ladder Filters: Cross-Implementation Comparison and Common-Core Ablation", DAFx-26, paper 29, CC-BY 4.0. https://www.dafx.de/paper-archive/2026/papers/DAFx26_paper_29.pdf
 - Oyama's testbench, https://github.com/oyama/ladder-filter-testbench (MIT, commit 7e3e3464): the ngspice netlist and the metrics, run host-side from a private directory, never vendored.
 - Ledger (private notes) (2026-10-07); report (private notes).
-- ADRs 0096, 0101; spec `docs/superpowers/specs/2026-10-05-filter-types-design.md` § 4a; issue #123.
+- ADRs 0096, 0101; spec `docs/superpowers/specs/2026-10-05-filter-types-design.md` § 4a; private issue #123.

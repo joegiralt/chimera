@@ -5,7 +5,7 @@ use super::{Kind, Lin, Pair, Ramps, Run, SAW_ANCHOR, Shaped, TRI_ANCHOR, Wave, W
 use crate::dsp::{Unit, clampf};
 
 /// Where the sub flips at SHAPE constants `sh`: the saw's main edge,
-/// `1 − s²/8` (#485). At SHAPE 0 it is the wrap, 1 exactly; above it the
+/// `1 − s²/8` (private #485). At SHAPE 0 it is the wrap, 1 exactly; above it the
 /// edge comes before the wrap, and a sub flipped at the wrap left a notch
 /// between the two steps every cycle.
 #[inline(always)]

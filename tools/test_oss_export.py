@@ -146,6 +146,148 @@ class Scan(unittest.TestCase):
         self.assertIn("sysex dump", rules("dump.bin", b"\xf0\x43\x00\x01\xf7"))
 
 
+def marked(text, path):
+    return oss.rewrite(text.encode(), path).decode()
+
+
+class Refs(unittest.TestCase):
+    """Bare private references read `private #nnn` in prose (ADR 0346)."""
+
+    def test_doc_prose_is_marked(self):
+        doc = "Fixed (#123); see #45, #678 and #1064.\n#1038: a line that opens on one.\n"
+        want = (
+            "Fixed (private #123); see private #45, private #678 and private #1064.\n"
+            "private #1038: a line that opens on one.\n"
+        )
+        self.assertEqual(marked(doc, "docs/adr/x.md"), want)
+
+    def test_code_comments_are_marked(self):
+        cases = {
+            "a.rs": ("let x = 1; // since #123\n/// (#1064)\n//! #45's fix\n/* #99 */\n", "// since private #123"),
+            "a.py": ("x = 1  # since #123\n", "# since private #123"),
+            "Cargo.toml": ('x = ["a"]  # since #123\n', "# since private #123"),
+            "Justfile": ("# The chart (#983)\nchart:\n    echo hi  # #12 here\n", "(private #983)"),
+            "tools/bank1-budget.txt": ("default 900  # ADR 0198 +12 #842's echo\n", "+12 private #842's"),
+            "a.sh": ("echo hi # #77\n", "# private #77"),
+        }
+        for path, (text, want) in cases.items():
+            self.assertIn(want, marked(text, path), path)
+        got = marked(cases["a.rs"][0], "a.rs")
+        for want in ("/// (private #1064)", "//! private #45's", "/* private #99 */"):
+            self.assertIn(want, got)
+
+    def test_a_range_marks_its_start(self):
+        self.assertEqual(marked("models (#601–#605, #130-#136)\n", "a.md"), "models (private #601–#605, private #130-#136)\n")
+
+    def test_code_strings_stay(self):
+        rust = 'let a = "#99"; asm!("vcvt {r}, #15"); let b = r#"#123"#; let c = \'"\'; // #12\n#[ignore = "#748"]\n'
+        self.assertEqual(
+            marked(rust, "a.rs"),
+            'let a = "#99"; asm!("vcvt {r}, #15"); let b = r#"#123"#; let c = \'"\'; // private #12\n#[ignore = "#748"]\n',
+        )
+        py = 'x = "#12"  # #34\ny = """\n#56 in a docstring\n"""\n'
+        self.assertEqual(marked(py, "a.py"), 'x = "#12"  # private #34\ny = """\n#56 in a docstring\n"""\n')
+        self.assertEqual(marked('from = "tx81z 1a2b3c4d #12"\n', "a.toml"), 'from = "tx81z 1a2b3c4d #12"\n')
+
+    def test_hex_colours_stay(self):
+        for text in ("color: #333 and fill #999\n", "a #0000 run\n", "background: #123\n"):
+            self.assertEqual(marked(text, "a.md"), text)
+        self.assertEqual(marked('svg(&mut s, "#333"); // grey\n', "a.rs"), 'svg(&mut s, "#333"); // grey\n')
+
+    def test_rust_attributes_stay(self):
+        rust = "#![no_std]\n#[cfg(test)]\n#[derive(Clone)]\nmod tests {}\n"
+        self.assertEqual(marked(rust, "a.rs"), rust)
+        self.assertEqual(marked("The tests are #[ignore]d.\n", "a.md"), "The tests are #[ignore]d.\n")
+
+    def test_markdown_headings_keep_their_markers(self):
+        doc = "# SEM lab notes (#720)\n## 12 voices\n###### #45\n### Fix (#33, #1038)\n"
+        want = "# SEM lab notes (private #720)\n## 12 voices\n###### private #45\n### Fix (private #33, private #1038)\n"
+        self.assertEqual(marked(doc, "a.md"), want)
+
+    def test_the_word_before_takes_the_mark(self):
+        doc = (
+            "GitHub issue #16 asked; Issue #162 is closed; Issues #257, #258.\n"
+            "PR #1113 and pull request #45; epic #720; # SEM notes (epic #720)\n"
+            "the tissue #12 test; reissue #13.\n"
+        )
+        want = (
+            "GitHub private issue #16 asked; Private issue #162 is closed; Private issues #257, private #258.\n"
+            "private PR #1113 and private pull request #45; private epic #720; # SEM notes (private epic #720)\n"
+            "the tissue private #12 test; reissue private #13.\n"
+        )
+        self.assertEqual(marked(doc, "a.md"), want)
+        self.assertEqual(marked("// issue #12 and PR #34\n", "a.rs"), "// private issue #12 and private PR #34\n")
+        self.assertEqual(marked(want, "a.md"), want)
+
+    def test_format_strings_stay(self):
+        for text in ("prints `{:#04x}` and {:#04} and %#08x\n", "{:#010b}\n"):
+            self.assertEqual(marked(text, "a.md"), text)
+        rust = 'format!("{:#04x}", n); // {:#04x}\n'
+        self.assertEqual(marked(rust, "a.rs"), rust)
+
+    def test_urls_stay(self):
+        doc = (
+            "See https://example.com/page#123 and <https://example.org/x#45>,\n"
+            "[the part](#12-the-part) and [doc](../a.md#3456).\n"
+        )
+        self.assertEqual(marked(doc, "a.md"), doc)
+        self.assertEqual(marked("// https://example.com/#123\n", "a.rs"), "// https://example.com/#123\n")
+
+    def test_marked_and_public_references_stay(self):
+        doc = (
+            "private #123, private issue #45, private PR #1113, chimera#12, "
+            "joegiralt/chimera-releases#41, &#123; and a/#12.\n"
+        )
+        self.assertEqual(marked(doc, "a.md"), doc)
+
+    def test_code_in_docs_stays(self):
+        doc = "Run `ed set ENV1.HOLD #99` now.\n\n```rust\n// #123\nlet a = 1;\n```\n\n   ~~~\n#45\n   ~~~\nAfter #67.\n"
+        want = doc.replace("After #67", "After private #67")
+        self.assertEqual(marked(doc, "a.md"), want)
+
+    def test_numbers_that_are_not_issues_stay(self):
+        for text in (
+            "# from: tx81z 4a271c8a #16\n",
+            "# from: dx7 1a2b3c4d #12\n",
+        ):
+            self.assertEqual(marked(text, "tools/factory-sounds/fm.toml"), text)
+        self.assertEqual(marked("the patch sheet #37 and DAFx-26 #49.\n", "a.md"), "the patch sheet #37 and DAFx-26 #49.\n")
+        preset = next(p for p in sorted(oss.REF_PRESETS) if p.endswith(".md"))
+        self.assertEqual(marked("#10 and #14 miss; #476 found it.\n", preset), "#10 and #14 miss; private #476 found it.\n")
+
+    def test_the_mapping_table_and_third_party_code_stay(self):
+        gh = "https://github.com/joegiralt/" + "chimera"
+        table = f"| #12 | [chimera#3]({gh}/issues/3) | x |\n"
+        self.assertEqual(marked(table, oss.MAPPING), table)
+        for path in ("vendor/rubato/src/lib.rs", "chimera-desktop/tests/fixtures/a.txt", "a/fixtures/b.md"):
+            self.assertEqual(marked("// see issue #142\n", path), "// see issue #142\n", path)
+
+    def test_other_files_stay(self):
+        for path in ("a.json", "a.html", "a.css", "a.elm", "a.txt", ""):
+            self.assertEqual(marked("#123 and #45\n", path), "#123 and #45\n", path)
+
+    def test_marking_is_idempotent_and_counted(self):
+        doc = "Fixed (#123), and (#45).\n"
+        count = [0]
+        once = oss.rewrite(doc.encode(), "a.md", count)
+        self.assertEqual(count, [2])
+        self.assertEqual(oss.rewrite(once, "a.md", count), once)
+        self.assertEqual(count, [2])
+
+    def test_refs_reports_what_is_left(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            (root / "a.md").write_text("Fixed (#123).\n# Title (#45)\n")
+            got = oss.refs(root)
+            self.assertEqual(got[oss.REF_LEFT], [2, 1])
+            self.assertEqual(got["private #nnn references"], [0, 0])
+            (root / "a.md").write_bytes(oss.rewrite((root / "a.md").read_bytes(), "a.md"))
+            got = oss.refs(root)
+            self.assertEqual(got[oss.REF_LEFT], [0, 0])
+            self.assertEqual(got["private #nnn references"], [2, 1])
+            self.assertEqual(got["bare #nnn references (unmarked, any context)"], [0, 0])
+
+
 class Head(unittest.TestCase):
     """The tree HEAD would publish: exported and scanned clean."""
 
@@ -165,14 +307,24 @@ class Head(unittest.TestCase):
         self.assertFalse(oss.dropped("chimera-editor/x", ["editor/"]))
 
     def test_public_edits(self):
-        (old, new), = oss.EDITS["CLAUDE.md"]
-        got = oss.rewrite(f"go in the {old}; by URL".encode(), "CLAUDE.md")
-        self.assertEqual(got, f"go in the {new}; by URL".encode())
-        self.assertIn(b"joegiralt/chimera-private", got)
+        path = "docs/adr/0085-the-master-reverb-picks-a-type.md"
+        (old, new), = oss.EDITS[path]
+        got = oss.rewrite(f"made {old} Then".encode(), path)
+        self.assertEqual(got, f"made {new} Then".encode())
         # The public repo exports itself: the edit is already made.
-        self.assertEqual(oss.rewrite(got, "CLAUDE.md"), got)
+        self.assertEqual(oss.rewrite(got, path), got)
         with self.assertRaises(SystemExit):
-            oss.rewrite(b"nothing to edit", "CLAUDE.md")
+            oss.rewrite(b"nothing to edit", path)
+
+    def test_claude_md_goes_out_as_it_is(self):
+        # Its tracker lines say the public repo's rules already: no edit.
+        self.assertNotIn("CLAUDE.md", oss.EDITS)
+        text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        got = oss.rewrite(text.encode(), "CLAUDE.md").decode()
+        lines = [l for l in text.splitlines() if "joegiralt/chimera" in l or "chimera#N" in l]
+        self.assertTrue(lines)
+        for line in lines:
+            self.assertIn(line, got)
 
     def test_tracker_links_become_plain_text(self):
         # Built at run time, so the export leaves this file's input alone.

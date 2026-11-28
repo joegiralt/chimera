@@ -138,7 +138,7 @@ fn va_is_pitched() {
 /// of release rendered after `ON_BLOCKS` blocks of note-on, in
 /// `window_blocks`-block chunks. Longer than the fixed `OFF_BLOCKS` the other
 /// sanity cases use — Modal bypasses the amp envelope and rings on its own
-/// decay/damping (#10), so it needs enough tail to actually reach silence.
+/// decay/damping (private #10), so it needs enough tail to actually reach silence.
 fn modal_tail_windows(params: &ParamSnapshot, off_blocks: usize, window_blocks: usize) -> Vec<f32> {
     use chimera_core::modulation::ModState;
     use chimera_core::{MidiNote, Velocity};
@@ -168,7 +168,7 @@ fn modal_tail_windows(params: &ParamSnapshot, off_blocks: usize, window_blocks: 
 }
 
 /// Modal deliberately bypasses the amp envelope: a struck/plucked resonator
-/// rings until its own decay/damping kills it, not a synth-voice gate (#10).
+/// rings until its own decay/damping kills it, not a synth-voice gate (private #10).
 /// Physics-correct replacement for the old "silent within TAIL_BLOCKS" check:
 /// the tail's windowed RMS trends down over the release (several-window
 /// averages, not a strict per-block decrease), and a patch with a faster
@@ -253,7 +253,7 @@ fn algo_plays_a4_within_a_cent() {
 }
 
 /// ADR 0011: every Algo golden case passes the gate before it is recorded.
-/// `AlgoToModalSwitch` ends on Modal, whose tail is #10's known-broken
+/// `AlgoToModalSwitch` ends on Modal, whose tail is private #10's known-broken
 /// output, so only the tail check is exempt for it.
 #[test]
 fn every_algo_case_is_finite_bounded_audible_and_ends() {

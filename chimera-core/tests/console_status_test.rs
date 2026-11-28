@@ -44,7 +44,7 @@ fn status_reports_sram4() {
     assert_eq!(line(&status(&ui), "sram4"), "FAIL");
 }
 
-/// #768: rings on SRAM4 that failed its self-test, or that no test
+/// private #768: rings on SRAM4 that failed its self-test, or that no test
 /// passed, lend no stream rows.
 #[test]
 fn only_a_passed_sram4_lends_streams() {

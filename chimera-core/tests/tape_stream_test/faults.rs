@@ -153,7 +153,7 @@ fn frame_error_counts() {
     assert_eq!(pl.st.card.bus.fault(), CardFault::Read);
 }
 
-/// #609 (I1): a LOOP bed over a cluster of 9 rotted chunks, for several
+/// private #609 (I1): a LOOP bed over a cluster of 9 rotted chunks, for several
 /// laps. The card is blamed for the first two failures (each a fault and a
 /// re-init); their second failures condemn the file, and from then on no
 /// lap faults or reads a bad chunk again: the voice drops out over them
@@ -223,7 +223,7 @@ fn a_rotted_cluster_in_a_loop_faults_twice_then_never() {
     }
 }
 
-/// M1 (#761): a LOOP bed over a bad sector, whose every read answers an
+/// M1 (private #761): a LOOP bed over a bad sector, whose every read answers an
 /// error token, for several laps. The card faults once for it (the token
 /// read again, then the fault and the UI's re-init and mount); its next
 /// failure, after the re-init, is the chunk's: passed over, so no later
@@ -280,7 +280,7 @@ fn a_bad_sector_in_a_loop_faults_once_then_never() {
     }
 }
 
-/// #609: a rotted record faults the card the first time it fails to
+/// private #609: a rotted record faults the card the first time it fails to
 /// de-frame (the card may have sent the wrong blocks); once the re-init
 /// clears that, the same chunk failing again is the file's: no second
 /// fault, counted, passed over. Only the voice reading it drops out over

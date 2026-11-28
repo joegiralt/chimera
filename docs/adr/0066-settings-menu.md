@@ -28,7 +28,7 @@ settings world of the synth. The spec is
   version and build, chip revision and clock, last reset cause, and the
   card as last seen (its label or serial, or NO CARD), with no card I/O
   of its own. DIAGNOSTICS is AUDIO LOAD (the stats ABOUT's hidden AUD
-  page held), TEST TONE (#295) and INPUT TEST (#296), later, and in
+  page held), TEST TONE (private #295) and INPUT TEST (private #296), later, and in
   debug builds DEMO, a List with a leaf per storyboard page.
 - **Keys inside SETTINGS:** MENU tap backs one level, and at the top
   closes to where MENU was pressed. EDIT opens lists, leaves and screens, and runs actions; SEQ runs
@@ -40,7 +40,7 @@ settings world of the synth. The spec is
   and a key legend). A leaf page uses the cell grid but keeps the
   breadcrumb and footer, never the chain map.
 - **SETTINGS › ORBIT acts on the playing scene** (amended 2026-10-02:
-  SETTINGS › ORBIT, #262). Its crumb is `SCENE n`, as PART's is
+  SETTINGS › ORBIT, private #262). Its crumb is `SCENE n`, as PART's is
   `PART n`, short enough that SAVE TO keeps it at the breadcrumb's width.
   CLEAR and RELOAD are refused while a switch waits (`SWITCH PENDING`), as
   SEQ's save is. CLEAR asks
@@ -49,14 +49,14 @@ settings world of the synth. The spec is
   (`OVER SCENE n`, or `SCENE n` when neutral), saving as SCN's SAVE does.
   RELOAD FROM PROJ asks `RELOAD SCENE n?` and lands the slot again,
   dropping edits and drift since the save; it is dimmed with nothing to
-  drop. RENAME is later (#298). Without the `orbit` feature the row stays
-  later (#262): its kind is a `const` chosen by the feature, and
+  drop. RENAME is later (private #298). Without the `orbit` feature the row stays
+  later (private #262): its kind is a `const` chosen by the feature, and
   `Screen::SceneSaveTo` doesn't exist.
 - **MENU hold is a quick save**, at `HOLD_MS`, from anywhere: over the
   project's own file, or SAVE PROJECT AS for a project with no file.
 - **A prompt for every `NeedsConfirm`.** Encoder 1 picks, SEQ confirms,
   MENU cancels.
-- **Typed confirmations (#257):** `Confirmed<OverwriteTarget>`,
+- **Typed confirmations (private #257):** `Confirmed<OverwriteTarget>`,
   `Confirmed<DeleteTarget>` and `SaveTo` carry the proof that the user
   was asked. Each is made from a `Said`, which only a prompt's confirming
   pill holds: REPLACE, RELOAD and LOAD ANYWAY, and DELETE, CLEAR, SAVE
@@ -101,7 +101,7 @@ settings world of the synth. The spec is
     after SENDS; other Parts by MIX+B*n*.** The FX have no key or
     SETTINGS row of their own.
   - **RENAME of a project that isn't loaded is dimmed `LOAD TO RENAME`**
-    until `Store` gains a streaming copy (#273). That needs a new ADR
+    until `Store` gains a streaming copy (private #273). That needs a new ADR
     superseding the relevant part of ADR 0045, which is Accepted and
     never amended.
   - **Each engine has a home node.** A new or INIT Modal Part lands on
@@ -120,7 +120,7 @@ settings world of the synth. The spec is
   the Sound rung, and saving is SETTINGS > PART.
 - The UX spec is the owner's file and is amended by hand.
 - `project::guard` takes a UI type, `ui::settings::replace::said::Said`,
-  on purpose: only a prompt's confirming pill may confirm a replace (#258),
+  on purpose: only a prompt's confirming pill may confirm a replace (private #258),
   a delete or an overwrite, and Rust can't scope a constructor to a
   sibling module, so the token lives in an import-free leaf of the UI.
 - ADRs 0043, 0044, 0046 and 0066 move to Accepted at the single ship
@@ -129,7 +129,7 @@ settings world of the synth. The spec is
 ## Sources
 - `docs/superpowers/specs/2026-10-01-settings-menu-design.md`;
   `docs/superpowers/plans/2026-10-01-settings-navigation.md`.
-- Issues #257, #258, #259, #273.
+- Private issues #257, private #258, private #259, private #273.
 - ADRs 0044, 0045, 0057.
 - Elektron Digitakt II manual, OS 1.17, section 14 (Settings).
 - `chimera-core/src/ui/settings/`; `chimera-core/tests/settings_tree_test.rs`.

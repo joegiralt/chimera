@@ -285,7 +285,7 @@ fn unkept(a: SideState, b: SideState) -> Side {
 }
 
 /// The side a save writes, `unkept`, and its generation: the newest present
-/// side's + 1, or a fresh pair's (`Generation::fresh`, #455).
+/// side's + 1, or a fresh pair's (`Generation::fresh`, private #455).
 ///
 /// `NeedsNewerFirmware` when `pick` refuses a side as needing newer
 /// firmware, whether its header was read or not: a load would never get

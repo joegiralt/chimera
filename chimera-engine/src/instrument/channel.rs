@@ -183,14 +183,14 @@ impl Instrument {
         }
     }
 
-    /// A Part's new Sound (its `loads` moved, #14): its held voices fade
+    /// A Part's new Sound (its `loads` moved, private #14): its held voices fade
     /// (`part_sound::fade_replaced_in`, bank 2's). Called before a block's
     /// notes and its render, so a note after the load plays the new Sound.
     pub(super) fn fade_replaced(&mut self, shared: &AudioShared) {
         let _ = Self::part_door(|d| d.fade_replaced(self, shared));
     }
 
-    /// `f` on `AdmitDoor`'s entries for a Part's Sound (#14, #164):
+    /// `f` on `AdmitDoor`'s entries for a Part's Sound (private #14, private #164):
     /// bank 2's through the door (`None` while it is closed), else the
     /// host's own table. A firmware built without bank 2 has none.
     #[inline(always)]

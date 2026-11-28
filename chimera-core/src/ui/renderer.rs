@@ -84,7 +84,7 @@ pub struct Frame<'a> {
     pub parts: &'a Parts,
     pub active_part: PartId,
     /// The last MIX+PLUS outcome or MIDI learn's word, shown in the focus
-    /// band in place of the value readout (issue #21).
+    /// band in place of the value readout (private issue #21).
     pub prime_status: Option<PrimeStatus>,
     /// MIDI MAP's pointing hint (ADR 0288): over every hint the page
     /// would show, and in a BigViz status line's place.
@@ -219,7 +219,7 @@ pub struct Renderer {
     /// the short way across 11 and 0 (`animation::nearest`).
     pub orbit_cursor: AnimatedValue,
     /// The params a glyph reads that its page has no cell for, each
-    /// eased in a lane of its own (#284), bank 2's (`notes::Lanes`).
+    /// eased in a lane of its own (private #284), bank 2's (`notes::Lanes`).
     pub lanes: crate::ui::notes::Lanes,
 }
 
@@ -422,7 +422,7 @@ impl Renderer {
                     }
                 }
             }
-            // LOOPFM: WAVE is the oscillator's loop depth (#667).
+            // LOOPFM: WAVE is the oscillator's loop depth (private #667).
             Reads::Va(VaGlyph::Wave(osc)) => {
                 let [wave, shape] = self.eased_set(f, osc.params());
                 let [blend] = self.eased_set(f, [VA_MIX_PARAMS[1]]);
@@ -556,7 +556,7 @@ impl Renderer {
     }
 
     /// `at`'s value in its lane off the page, `stored` until it has one
-    /// or with bank 2 closed (#284).
+    /// or with bank 2 closed (private #284).
     #[inline(never)]
     fn off_page(&self, at: ParamAddr, stored: f32) -> f32 {
         let mut out = stored;

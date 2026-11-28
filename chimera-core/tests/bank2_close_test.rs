@@ -169,7 +169,7 @@ fn an_algo_note_stealing_a_fading_tape_voice_still_sounds() {
 /// ORBIT playing when bank 2's door is about to close for a write: the
 /// gate stops it while its code is still there, every note it holds let go
 /// and the transport down, and says quiet only then; shut, nothing starts;
-/// opened again, it waits stopped (nothing stale resumes) until B6 (#784).
+/// opened again, it waits stopped (nothing stale resumes) until B6 (private #784).
 #[test]
 fn closing_bank_two_stops_orbit_and_lets_its_notes_go() {
     use common::orbit::OrbitRig;

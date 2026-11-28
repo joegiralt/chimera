@@ -355,14 +355,14 @@ fn flow_of(src: SpanSrc) -> Flow {
 /// `DROP_FADE`, the quiet's over `QUIET_FADE`); `None` reading freely.
 fn hush(bus: &CardBus) -> Option<i16> {
     match (bus.fault(), bus.quiet()) {
-        // Another card mounted (#1083): as a fault, its rows about to go.
+        // Another card mounted (private #1083): as a fault, its rows about to go.
         (CardFault::Read | CardFault::Moved, _) => Some(DROP_STEP),
         (CardFault::Clear, Quiet::Asked | Quiet::Held) => Some(QUIET_STEP),
         (CardFault::Clear, Quiet::Off) => None,
     }
 }
 
-/// A LOOP wrap known a pass ahead (#698): this pass's reads end at `last`
+/// A LOOP wrap known a pass ahead (private #698): this pass's reads end at `last`
 /// (the read at `fade` starts the fade), and the next pass's fade and
 /// first block read `from..=to`. The cursor wants no chunk past this
 /// pass's end, and the next pass's start chunks in the slots that frees,
@@ -376,7 +376,7 @@ pub struct Wrap {
 }
 
 /// What a note streams: its source, whose registry row the card reads,
-/// and its file's frames, both latched at its start (#594).
+/// and its file's frames, both latched at its start (private #594).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Streamed {
     pub id: SourceId,
@@ -535,7 +535,7 @@ impl Cursor {
         }
     }
 
-    /// The note may read faster from here (a glide, #585): never slower.
+    /// The note may read faster from here (a glide, private #585): never slower.
     pub fn raise(&mut self, inc_max: Inc) {
         if inc_max > self.inc {
             self.inc = inc_max;
@@ -563,8 +563,8 @@ impl Cursor {
                 self.gain.step = self.gain.step.min(-step);
             }
             // Released: on from the head if it holds this block and the
-            // fade ahead of it, rising over `DROP_FADE` (#608); else cold,
-            // so a head about to end never counts an underrun (#1083).
+            // fade ahead of it, rising over `DROP_FADE` (private #608); else cold,
+            // so a head about to end never counts an underrun (private #1083).
             (None, true) => {
                 let file = self.file();
                 let holds = |s: Span| s.holds(i0) && s.last >= SpanEnd::At(look);

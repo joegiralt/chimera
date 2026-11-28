@@ -329,7 +329,7 @@ pub const TAP_SHAPE_COST: crate::hw::Cost = crate::hw::Cost(115);
 pub const TAP_VCA_COST: crate::hw::Cost = crate::hw::Cost(30);
 /// A tapped FOLD's per-sample loop over its moving one (`fold::run`). The
 /// unit reads 146 against a billed 140 (2026-10-19, rev V, ROUTING bench,
-/// run 2, `/VOICE` slope): 51. The host count was 45 (#642). On top of
+/// run 2, `/VOICE` slope): 51. The host count was 45 (private #642). On top of
 /// FOLD's `cost` and `ramp_cost`, which an FX tap under FOLD always bills;
 /// under any other type the tap is inert and unbilled.
 pub const TAP_FOLD_COST: crate::hw::Cost = crate::hw::Cost(51);

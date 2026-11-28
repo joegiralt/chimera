@@ -1,10 +1,10 @@
 # 0212. Move ALGO's block and its kernel to bank 2
 
 - **Status:** Proposed
-- **Deciders:** owner (0.3 efficiency pass, #793: "the sound must not change"), firmware
+- **Deciders:** owner (0.3 efficiency pass, private #793: "the sound must not change"), firmware
 
 ## Context
-The 0.3 efficiency audit of ALGO's voice (#793) found savings that leave the output bit-identical: a held envelope skipped on a silent operator, each operator's pitch taken once, no 1.5 KB clear a block, a kernel loop with no PM. Each one is an edit to code in bank 1, and bank 1 is frozen (0198): the default build sat 16 B over its line. The prototypes grew bank 1 by up to 2,136 B through inlining churn alone. ALGO's per-block path was all bank 1's: `EngineSlot::render` with `AlgoEngine::render` inlined (22.5 KB) and `Kernel::render_ops` (15.4 KB), with no door on it.
+The 0.3 efficiency audit of ALGO's voice (private #793) found savings that leave the output bit-identical: a held envelope skipped on a silent operator, each operator's pitch taken once, no 1.5 KB clear a block, a kernel loop with no PM. Each one is an edit to code in bank 1, and bank 1 is frozen (0198): the default build sat 16 B over its line. The prototypes grew bank 1 by up to 2,136 B through inlining churn alone. ALGO's per-block path was all bank 1's: `EngineSlot::render` with `AlgoEngine::render` inlined (22.5 KB) and `Kernel::render_ops` (15.4 KB), with no door on it.
 
 ALGO is the default engine: INIT and every built-in Sound play it.
 
@@ -40,12 +40,12 @@ ALGO is the default engine: INIT and every built-in Sound play it.
   | `filter-probes` | 849,800 | 813,632 | −36,168 | 370,336 | 406,816 | +36,480 |
 
   Each line in `tools/bank1-budget.txt` comes down to its measured size, so the freed room stays bank 2's. Merged over main at 5ec76841 (after 0213 and 0214), with the rest of the 0.3 ALGO passes in, the lines come down again from main's: `default` 865,904 → 829,264 (−36,640), `orbit` 882,780 → 846,100, `bench-algo` 883,648 → 844,648, every set by 36.5 to 39.0 KB.
-- The efficiency work on ALGO (#793) now edits bank 2 only. Its inlining churn no longer touches the frozen bank.
+- The efficiency work on ALGO (private #793) now edits bank 2 only. Its inlining churn no longer touches the frozen bank.
 - A closed bank 2 silences the default engine. A unit whose `.bk2` is missing plays only what bank 1 still holds until it is updated. ABOUT says so. A header warning on ALGO Parts is a UI change for its own PR (private issue #803).
 - The bench's kernel rows (`bench-algo`) already ran from bank 2 (0194). They now time kernel code that is itself in bank 2, as the shipping build runs it.
 - The stack check charges `kern::render` as an address-taken function. Every set stays under its stack.
 
 ## Sources
-- #793; (private notes) (the audit, its #8).
+- private #793; (private notes) (the audit, its #8).
 - ADR 0137 and 0141 (the door, closed labels), 0142 and 0174 (bank 2's cost), 0194 (bank 2 required), 0198 (the freeze), 0208 (ORBIT's move, the pattern).
 - `chimera-engine/src/dsp/algo/engine.rs` (`AlgoDoor`, `kern`), `chimera-stm32/build.rs`, `chimera-engine/tests/algo_door_test.rs`.

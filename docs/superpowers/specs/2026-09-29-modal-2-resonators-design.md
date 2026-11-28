@@ -1,21 +1,21 @@
 # Modal 2, step A: the resonators
 
-Sub-project 2 of Modal 2 (#41). Builds on exclusive state (sub-project 1, PR #213). Step B is the blended bow / blow / strike exciter; step C is the RES / EXC / model pages' visuals and animation.
+Sub-project 2 of Modal 2 (private #41). Builds on exclusive state (sub-project 1, private PR #213). Step B is the blended bow / blow / strike exciter; step C is the RES / EXC / model pages' visuals and animation.
 
 (amended 2026-09-30, owner) Step A now also gives the exciters their own node, EXC, first in the chain. It shows the exciter each model already has; step B grows it into the blended mixer. See the amended § 1, § 2 BOWED and § 3.
 
-(amended 2026-09-30, owner: #240) Step A also rebuilds Bowed as a real bowed string: two delay lines meeting at the bow, after Smith's digital-waveguide model. It plays at its note, POS is the bow's position and BRIGHT is heard. See the amended § 1 Bowed row, § 2 BOWED, § 3 and the tests.
+(amended 2026-09-30, owner: private #240) Step A also rebuilds Bowed as a real bowed string: two delay lines meeting at the bow, after Smith's digital-waveguide model. It plays at its note, POS is the bow's position and BRIGHT is heard. See the amended § 1 Bowed row, § 2 BOWED, § 3 and the tests.
 
 ## Why
 
-The owner's bench report (#191): only the bank answers its knobs; String and Bowed sound alike and barely respond. The survey behind this spec found why:
+The owner's bench report (private #191): only the bank answers its knobs; String and Bowed sound alike and barely respond. The survey behind this spec found why:
 
 - Bowed reads none of its page's parameters; the bank reads 5 of 12; INHARM is dead on String.
 - FDBK sets the string's loop gain above 1 for any value over about 0.012. The string grows until a ±1.5 clamp and can latch DC. There is no DC blocker anywhere in the chain.
-- BODY is a comb inside the loop that transposes the string an octave up (#10).
-- The ensemble's LFO turns once every 90–290 s and reads the neighbouring sample, so it is inaudible (#50).
-- Strings tune in whole samples (#163), and note-off scales the buffers at once, which clicks (#51).
-- Bowed notes below about C2 free their voice before the first period sounds (#206).
+- BODY is a comb inside the loop that transposes the string an octave up (private #10).
+- The ensemble's LFO turns once every 90–290 s and reads the neighbouring sample, so it is inaudible (private #50).
+- Strings tune in whole samples (private #163), and note-off scales the buffers at once, which clicks (private #51).
+- Bowed notes below about C2 free their voice before the first period sounds (private #206).
 - Every Modal knob is read at note-on only; nothing in the matrix can move one.
 
 ## Decisions (owner, 2026-09-29)
@@ -61,7 +61,7 @@ EXC shows the exciter each model already has. Its header is named after the exci
 | BANK | Mode stretch, harmonic to bell (today's INHARM) | High-mode damping (today's BRIGHT) | Ring time, thud to about 20 s (today's DECAY) | Strike point; nulls the modes it lands on |
 | STRING | Stiffness: real dispersion, nylon to piano wire | Loop low-pass, gut to steel | Short pluck to near-endless sustain | Pluck point |
 | SYMP | Steps a chord table for the 7 halo strings | Main string and halo | Main string and halo | Main string's pluck point |
-| BOWED | dimmed | ~~The bridge's reflection low-pass~~ The bridge-to-body low-pass on the output, clearly heard (amended 2026-09-30, owner: #240; controller ruling) | The ring after the bow lifts (amended 2026-09-30, owner) | Bow position: where the bow splits the string, bridge to middle; the pitch holds (amended 2026-09-30, owner: #240) |
+| BOWED | dimmed | ~~The bridge's reflection low-pass~~ The bridge-to-body low-pass on the output, clearly heard (amended 2026-09-30, owner: private #240; controller ruling) | The ring after the bow lifts (amended 2026-09-30, owner) | Bow position: where the bow splits the string, bridge to middle; the pitch holds (amended 2026-09-30, owner: private #240) |
 
 - **MODEL** is a named enum: BANK, STRING, SYMP, BOWED. A change is a switch (exclusive-state spec § 3): the Part's voices fade and rebuild, and the new model plays from the next note.
 - **STRUCTURE, BRIGHT, DAMP, POS** are modulatable. They are read every block from the modulated values and eased between blocks; none snaps. POS on STRING and SYMP takes effect at the next pluck, because the pluck comb shapes the excitation.
@@ -98,10 +98,10 @@ A control the current model ignores is dimmed through `view::dimmed` (`ui/view.r
 
 ### String
 
-- **Fractional tuning (#163):** a first-order allpass carries the fraction of a sample; the delay length carries the whole part. The cost is fixed, not per note.
+- **Fractional tuning (private #163):** a first-order allpass carries the fraction of a sample; the delay length carries the whole part. The cost is fixed, not per note.
 - **Dispersion:** STRUCTURE drives a short allpass chain inside the loop. Its phase delay is taken off the integer delay, so pitch stays put as stiffness rises. It replaces STIFF's two-sample mix.
-- **BODY (#10):** a small fixed resonant body filter on the output, outside the loop. It colours without transposing.
-- **Release (#51):** note-off ramps the loop's damping over about 5 ms. Nothing scales a buffer at once.
+- **BODY (private #10):** a small fixed resonant body filter on the output, outside the loop. It colours without transposing.
+- **Release (private #51):** note-off ramps the loop's damping over about 5 ms. Nothing scales a buffer at once.
 - **Ensemble:** 2 or 3 extra read heads on the same delay line, linearly interpolated, with a real LFO (0.1–6 Hz) and up to about ±15 cents of detune. It mixes on the output. No new buffers.
 
 ### SYMP
@@ -119,8 +119,8 @@ A control the current model ignores is dimmed through `view::dimmed` (`ui/view.r
 
 ### BOWED
 
-- It gets the DC blocker on its output, and a low note sounds from its first block and is not freed while bowed (#206).
-- ~~Unchanged sound.~~ ~~A one-loop stick-slip with POS as an output comb.~~ (amended 2026-09-30, owner: #240) The one-loop bow inverted its wave on every pass, so it played an octave low (C3 at 65 Hz), BRIGHT moved it under 0.5 dB, and reading a second tap moved its pitch. Bowed becomes a real bowed string:
+- It gets the DC blocker on its output, and a low note sounds from its first block and is not freed while bowed (private #206).
+- ~~Unchanged sound.~~ ~~A one-loop stick-slip with POS as an output comb.~~ (amended 2026-09-30, owner: private #240) The one-loop bow inverted its wave on every pass, so it played an octave low (C3 at 65 Hz), BRIGHT moved it under 0.5 dB, and reading a second tap moved its pitch. Bowed becomes a real bowed string:
   - **The model.** The bow splits the string into two delay lines, bow to bridge and bow to nut, each a round trip. They meet at the bow junction, where a friction curve (the bow table) sets how much of the bow's velocity the string takes. Each end reflects inverted, so a wave comes back upright once a period. This is J. O. Smith's digital-waveguide bowed string (CCRMA, *Physical Audio Signal Processing*); the implementation is Chimera's own, and no STK code, constant or table is used.
   - **Pitch.** The two lines, the ~~bridge filter's one sample~~ two ends' filters' samples (amended 2026-09-30, controller ruling) and the tuning allpass's fraction make one period, so C3 plays 130.8 Hz. The fraction goes through the existing allpass and `split`. G1 to C7 plays within ~~±2 cents~~ ±5 cents (amended 2026-09-30, controller ruling: a bow's stick-slip moves its pitch a few cents, as a real one's does; STRING and SYMP keep ±2).
   - **Memory.** The two lines share the string's existing ring: one ring holds the bridge line's cells and then the nut line's, spliced at the bow. D2 does not grow.
@@ -156,7 +156,7 @@ A control the current model ignores is dimmed through `view::dimmed` (`ui/view.r
   - An old patch's EXCITE keeps its value; it now shows on EXC.
   - COLOR, FORCE and SPEED load at their defaults: 0.8, 0.5 and 0.5, the old hidden values. So an old Bowed patch bows as before.
   - On BANK, BURST is set to the patch's EXCITE, so an old strike keeps its length.
-  - ~~Old Bowed patches stored BRIGHT, DAMP and POS but never read them. They load as the old sound: BRIGHT 1, POS 0, and DAMP at the old lifted-bow ring of 0.12 s.~~ (amended 2026-09-30, owner: #240) The old Bowed sound was the bug, so old Bowed patches load as an in-tune bowed string instead: POS 0.15 (the bow about an eighth of the string from the bridge), BRIGHT 0.5 (a moderately lossy bridge), DAMP at a 0.5 s ring after the lift, and FORCE and SPEED at their defaults of 0.5.
+  - ~~Old Bowed patches stored BRIGHT, DAMP and POS but never read them. They load as the old sound: BRIGHT 1, POS 0, and DAMP at the old lifted-bow ring of 0.12 s.~~ (amended 2026-09-30, owner: private #240) The old Bowed sound was the bug, so old Bowed patches load as an in-tune bowed string instead: POS 0.15 (the bow about an eighth of the string from the bridge), BRIGHT 0.5 (a moderately lossy bridge), DAMP at a 0.5 s ring after the lift, and FORCE and SPEED at their defaults of 0.5.
 - **Pages:**
   - (amended 2026-09-30, owner) The Modal chain is `EXC · RES · FLT · AMP · MOD`, and EXC's cells follow MODEL.
   - MODEL shows names.
@@ -178,41 +178,41 @@ Each is written to fail on today's code where today's code is wrong.
 | `release_does_not_click` | Note-off on every model passes the click detector. |
 | `chord_change_glides` | STRUCTURE across a chord boundary on SYMP: no click, and the halo reaches the new tuning within 25 ms. |
 | `ensemble_is_audible` | ENS on vs off: measurable spectral spread and amplitude movement at the LFO rate. |
-| `bowed_low_notes_sound` | Bowed G1: audible within the first block and not freed (#206). |
+| `bowed_low_notes_sound` | Bowed G1: audible within the first block and not freed (private #206). |
 | `a_soft_bowed_note_sounds` (amended 2026-09-30, owner) | A velocity-20 Bowed note sounds. Today's bow fails it. |
 | `bowed_damp_is_the_ring_after_the_lift` (amended 2026-09-30, owner) | After note-off Bowed decays at DAMP's T60; while bowed, DAMP changes nothing. |
-| ~~`bowed_pos_and_bright_keep_pitch`~~ (amended 2026-09-30, owner: #240) | Replaced by `bowed_pos_moves_the_tone_not_the_pitch` and `bowed_bright_is_heard`. |
-| ~~`a_v1_bowed_patch_bows_as_before`~~ `a_v1_bowed_patch_bows_in_tune` (amended 2026-09-30, owner: #240) | A v1 Bowed patch plays at its note, at about its old level, and its held note and release are pinned bit for bit, re-recorded deliberately: the old sound was the bug. |
-| `bowed_is_in_tune` (amended 2026-09-30, owner: #240) | Bowed from G1 to C7, within ~~±2 cents~~ ±5 cents (amended 2026-09-30, controller ruling), with the fundamental at the note and not an octave low. Today's bow fails it. |
-| `bowed_pos_moves_the_tone_not_the_pitch` (amended 2026-09-30, owner: #240) | POS from 0 to 1 keeps the fundamental within ~~2~~ 5 cents (amended 2026-09-30, controller ruling) of the note, and moves the harmonics the bow point nulls. |
-| `bowed_bright_is_heard` (amended 2026-09-30, owner: #240) | BRIGHT 0 against 1 moves the upper harmonics by 3 dB or more. Today's bow moves them under 0.5 dB. |
-| `a_bowed_pos_sweep_does_not_click` (amended 2026-09-30, owner: #240) | A square LFO sweeping POS end to end steps no further than the bow's own corner, and the pitch holds. |
-| `bowed_is_stable_and_in_tune_at_every_corner` (amended 2026-09-30, owner: #240) | FORCE, SPEED, BRIGHT and POS at their ends, G1 to the top note: bounded, no growth, no DC, and each sounding corner at its note. |
+| ~~`bowed_pos_and_bright_keep_pitch`~~ (amended 2026-09-30, owner: private #240) | Replaced by `bowed_pos_moves_the_tone_not_the_pitch` and `bowed_bright_is_heard`. |
+| ~~`a_v1_bowed_patch_bows_as_before`~~ `a_v1_bowed_patch_bows_in_tune` (amended 2026-09-30, owner: private #240) | A v1 Bowed patch plays at its note, at about its old level, and its held note and release are pinned bit for bit, re-recorded deliberately: the old sound was the bug. |
+| `bowed_is_in_tune` (amended 2026-09-30, owner: private #240) | Bowed from G1 to C7, within ~~±2 cents~~ ±5 cents (amended 2026-09-30, controller ruling), with the fundamental at the note and not an octave low. Today's bow fails it. |
+| `bowed_pos_moves_the_tone_not_the_pitch` (amended 2026-09-30, owner: private #240) | POS from 0 to 1 keeps the fundamental within ~~2~~ 5 cents (amended 2026-09-30, controller ruling) of the note, and moves the harmonics the bow point nulls. |
+| `bowed_bright_is_heard` (amended 2026-09-30, owner: private #240) | BRIGHT 0 against 1 moves the upper harmonics by 3 dB or more. Today's bow moves them under 0.5 dB. |
+| `a_bowed_pos_sweep_does_not_click` (amended 2026-09-30, owner: private #240) | A square LFO sweeping POS end to end steps no further than the bow's own corner, and the pitch holds. |
+| `bowed_is_stable_and_in_tune_at_every_corner` (amended 2026-09-30, owner: private #240) | FORCE, SPEED, BRIGHT and POS at their ends, G1 to the top note: bounded, no growth, no DC, and each sounding corner at its note. |
 | `bowed_plays_clean_across_the_instrument` (amended 2026-09-30, controller ruling) | 7 notes × velocity 20, 127 × FORCE 0.1, 0.5, 1 × SPEED 0.1, 1 × POS by quarters, 3 s: no f0/2, f0/3 or 2f0/3 at −20 dB, in tune, over 0.5–1.5 s and 2–3 s, in 97 % of cases or more; every case at the defaults. |
 | `speed_moves_the_bows_tone_not_only_its_level` (amended 2026-09-30, controller ruling) | SPEED 0.25 against 1 moves the harmonics' shares of the spectrum, not only the level. |
 | `bowed_damp_rings_at_every_note` (amended 2026-09-30, controller ruling) | At C4 and C6, DAMP 1's tail after the lift is 10 dB or more above DAMP 0.5's. |
 | `old_modal_patches_translate` | `init_modal.snd` and a v1 patch per model decode to the mapped values. (amended 2026-09-30, owner) This includes EXC's defaults, BURST from EXCITE on BANK, and Bowed's neutral macros. |
 | cost and memory tests | New `COST_*` values; `Instrument` still fits D2. |
 
-- The Modal goldens (`modal_init`, `modal_lfo_cutoff`, `modal_sympathetic`, `algo_to_modal_switch`) and the `init_modal.snd` render hash are re-recorded once, deliberately. Their `KNOWN_BROKEN` #10 entries go.
+- The Modal goldens (`modal_init`, `modal_lfo_cutoff`, `modal_sympathetic`, `algo_to_modal_switch`) and the `init_modal.snd` render hash are re-recorded once, deliberately. Their `KNOWN_BROKEN` private #10 entries go.
 - **Listening:** the reel's Modal clips are re-rendered on the desktop as each model lands, so the owner hears each change without a flash.
 - (amended 2026-09-30, owner) The EXC node moves no audio golden: the defaults reproduce today's sound. Only the Modal screen goldens are re-recorded.
-- (amended 2026-09-30, owner: #240) The two-delay bow re-records the v1 Bowed pins and the Bowed demo clips, deliberately. No other audio golden moves.
+- (amended 2026-09-30, owner: private #240) The two-delay bow re-records the v1 Bowed pins and the Bowed demo clips, deliberately. No other audio golden moves.
 - **Ship:** one hardware flash with a bench row per model.
 
 ## Provenance
 
 - **From Rings, under the MIT notice (ADR 0032):** the SYMP chord table and the dispersion approach. The SVF bank's filter and mode-tuning math was already Rings-derived and stays so.
-- **Ours:** `LoopGain`, the DC blocker placement, the fractional tuning, the body filter, the ensemble, the release ramp and the macro mapping. (amended 2026-09-30, owner) Also ours: the bow's velocity scaling. ~~Its position comb and its loop low-pass.~~ (amended 2026-09-30, owner: #240) Also ours: the bow table's curve, the one-ring splice that holds both lines, the split's glide and the bridge filter's mapping.
-- (amended 2026-09-30, owner: #240) **From the published literature:** the two-delay bowed string, after J. O. Smith, *Physical Audio Signal Processing* (CCRMA, Stanford), "Bowed Strings", and McIntyre, Schumacher and Woodhouse (JASA, 1983). No STK code, constant or table is used, so THIRD_PARTY.md does not change.
+- **Ours:** `LoopGain`, the DC blocker placement, the fractional tuning, the body filter, the ensemble, the release ramp and the macro mapping. (amended 2026-09-30, owner) Also ours: the bow's velocity scaling. ~~Its position comb and its loop low-pass.~~ (amended 2026-09-30, owner: private #240) Also ours: the bow table's curve, the one-ring splice that holds both lines, the split's glide and the bridge filter's mapping.
+- (amended 2026-09-30, owner: private #240) **From the published literature:** the two-delay bowed string, after J. O. Smith, *Physical Audio Signal Processing* (CCRMA, Stanford), "Bowed Strings", and McIntyre, Schumacher and Woodhouse (JASA, 1983). No STK code, constant or table is used, so THIRD_PARTY.md does not change.
 - A new ADR records the macros, the FDBK removal, the provenance split and the Modal macros becoming modulatable (a partial supersession of ADR 0010's "Modal settings are read at note-on").
 
 ## Closes
 
-#191, #10, #50, #51, #163, #206, and #240 (amended 2026-09-30, owner).
+private #191, private #10, private #50, private #51, private #163, private #206, and private #240 (amended 2026-09-30, owner).
 
 ## Out of scope
 
 - The bow / blow / strike exciter and Bowed's move into it (step B). (amended 2026-09-30, owner) Step B grows EXC into the blended bow / blow / strike mixer.
 - The RES / EXC / model pages' visuals and animation (step C).
-- POLY / VOICES (#207); the SVF bank's internals; the Sympathetic pool.
+- POLY / VOICES (private #207); the SVF bank's internals; the Sympathetic pool.

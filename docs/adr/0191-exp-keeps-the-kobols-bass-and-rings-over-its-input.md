@@ -25,7 +25,7 @@ ADR 0096 chose the authentic bass loss for both voices. These measurements show 
 - **Feeding a share of the input into the loop sum**, `u = x·(1 + c·k) − k·y₄` (the comparison's suggestion). It is linearly the same as the make-up. But it drives stage 1 up to 2.2× harder, so the ring squelched under a full-scale input even with a linear loop (−3 dB against the make-up's +5.5).
 - **A high-pass in the feedback path**, as compensated ladders do. It is in the loop, so it moves the self-oscillation pitch by tens of cents, and it is not flat in frequency.
 - **`L = ∞`** (REV2's linear law). It measures within 1 dB of ½. ½ keeps EXP's 3080 element as the owner ruled it (ADR 0096), with a softer squelch.
-- **Cell offsets for the ring's H2** (the #711 lab model gives −46 dBc). Not done: this is a sound-character change of its own, so it is left for a follow-up. EXP's ring stays odd-symmetric.
+- **Cell offsets for the ring's H2** (the private #711 lab model gives −46 dBc). Not done: this is a sound-character change of its own, so it is left for a follow-up. EXP's ring stays odd-symmetric.
 
 ## Consequences
 - EXP is louder at high RES, by up to +6.9 dB. Its peaks, its bass and its self-oscillation all rise. The worst output bound goes from 1.0 to 2.19 (the grid reads 2.07). A Sound that used EXP at high RES is louder. No legacy-compatibility promise applies here (no users yet).

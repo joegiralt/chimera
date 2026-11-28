@@ -14,8 +14,21 @@ You are free to fork it and change it under the GPL (`LICENSE`).
 
 ## Bugs and questions
 
-Open an issue in
-[chimera-releases](https://github.com/joegiralt/chimera-releases/issues).
+Open an issue in the repository the fix would land in:
+
+- the firmware code (the engine and each machine's port):
+  [joegiralt/chimera](https://github.com/joegiralt/chimera/issues),
+  labelled `preenfm3` or `blackbox` for one machine, or neither for the
+  shared engine;
+- the PreenFM3's editor, site, user guide and downloads:
+  [chimera-releases](https://github.com/joegiralt/chimera-releases/issues).
+
+If you are not sure, file a PreenFM3 problem in chimera-releases: an
+issue that turns out to be in the code is moved to joegiralt/chimera.
+
+Cite an issue as `chimera#123` or by URL. A `private #123` in the code is
+from the private tracker used before 2026-11-28 (`docs/private-issues.md`).
+
 A bug report helps most with:
 
 - the firmware version, from SETTINGS › SYSTEM › ABOUT;

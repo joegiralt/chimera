@@ -3,7 +3,7 @@
 
 //! SETTINGS › PART and the Sound rung (settings spec § The PART branch):
 //! each action from `part_actions`, each prompt's answers, and no replace
-//! without REPLACE (#257, #258).
+//! without REPLACE (private #257, private #258).
 
 mod screen;
 
@@ -442,7 +442,7 @@ fn sound_rung_mix_minus_clears_an_unused_slot_after_confirm() {
     assert!(ui.project().pool().get(S3).is_some());
 }
 
-/// #258: the browser's load never replaces without REPLACE.
+/// private #258: the browser's load never replaces without REPLACE.
 #[test]
 fn sound_rung_load_never_replaces_without_an_answer() {
     let mut ui = UiState::new();
@@ -482,7 +482,7 @@ fn sound_rung_load_never_replaces_without_an_answer() {
     );
 }
 
-/// SETTINGS › PART › MIDI MAP (#247, spec § 8).
+/// SETTINGS › PART › MIDI MAP (private #247, spec § 8).
 #[cfg(feature = "midi-map")]
 mod midi_map {
     use super::*;
@@ -688,7 +688,7 @@ mod midi_map {
     }
 }
 
-/// MIDI MAP's rows follow A; B to F edit the row (#561, spec § 8.2).
+/// MIDI MAP's rows follow A; B to F edit the row (private #561, spec § 8.2).
 #[cfg(feature = "midi-map")]
 mod midi_map_bar {
     use super::*;

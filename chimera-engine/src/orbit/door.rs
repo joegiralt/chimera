@@ -218,7 +218,7 @@ impl OrbitRunner {
 
     /// A gate build's `bank2 erase`, while the door is still open: ORBIT
     /// stops, every note it holds let go, and stays stopped (keys, clocks
-    /// and blocks pass it by) until `reopen` (#784). Asked through the
+    /// and blocks pass it by) until `reopen` (private #784). Asked through the
     /// block's own entry, so the door table keeps its size. True once
     /// shut; closed already, nothing of it sounds.
     #[cfg(feature = "bank2-gate")]

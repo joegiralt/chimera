@@ -5,7 +5,7 @@
 - **Amends:** [0118](0118-build-va-as-two-variable-wave-oscillators-an-operator-a-sub-and-stability.md) point 10 (the bills), [0159](0159-va-fm-runs-osc-1-through-zero.md), [0161](0161-va-soft-sync-reverses-osc-2-at-osc-1s-wraps.md), [0162](0162-va-loopfm-loops-each-oscillator-in-closed-form.md), [0160](0160-va-phase-offsets-osc-1s-phase-by-osc-2.md) point 8 (their bills)
 
 ## Context
-Each VA MODE was billed on its own branch, on the base it had then. `VaEngine::render`'s block work grew with every MODE, the oscillators moved behind the bank-2 door (ADR 0163) and SOFT SYNC's OSC 2 moved with them. The six MODEs merged (FM #658, AM #664, MAX #673, LOOPFM #678, SOFT SYNC #680, PHASE #689) and the committed bills no longer matched one count: SYNC, RING and BITS counted 550, 540, 540 against 540, 530, 530 committed.
+Each VA MODE was billed on its own branch, on the base it had then. `VaEngine::render`'s block work grew with every MODE, the oscillators moved behind the bank-2 door (ADR 0163) and SOFT SYNC's OSC 2 moved with them. The six MODEs merged (FM private #658, AM private #664, MAX private #673, LOOPFM private #678, SOFT SYNC private #680, PHASE private #689) and the committed bills no longer matched one count: SYNC, RING and BITS counted 550, 540, 540 against 540, 530, 530 committed.
 
 ## Decision
 One recount of every MODE on `origin/main` (eb421021), by ADR 0118 point 9's method (`tools/loop_count.py`'s arithmetic, `bills2.py` with a role for each door instance and the MAX kink), rounded up to 10:

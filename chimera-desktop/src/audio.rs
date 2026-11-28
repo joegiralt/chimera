@@ -121,7 +121,7 @@ impl DesktopAudio {
         let audio = Arc::clone(&shared);
 
         let sources = SOURCE_TABLE.reader().expect("the source reader, once");
-        // The engine runs at the unit's rate whatever the device's (#239):
+        // The engine runs at the unit's rate whatever the device's (private #239):
         // MODAL's blocker, BODY and release, its pitch floor, the delays'
         // ranges, all as the firmware hears them.
         let mut engine = Engine::new(SAMPLE_RATE, orbit, sources);
@@ -612,7 +612,7 @@ impl Resample {
 
 #[cfg(test)]
 mod tests {
-    /// #239: at the unit's rate the frames pass as they are; to 44.1 kHz
+    /// private #239: at the unit's rate the frames pass as they are; to 44.1 kHz
     /// a 1 kHz tone stays 1 kHz, its level kept.
     #[test]
     fn the_engine_rate_reaches_any_device_rate() {

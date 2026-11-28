@@ -1,10 +1,10 @@
-# First LPG lab's research (#720, lpg-lab, superseded)
+# First LPG lab's research (private #720, lpg-lab, superseded)
 
 > The sources here stand. The "What we build" summary at the end is the
 > first lab's behavioural model, which the owner rejected (made-up parts;
 > `notes.md` lists what it got wrong). It is not in this crate.
 
-## LPG research (#720): Buchla 292 / Serge / Make Noise, vactrol models
+## LPG research (private #720): Buchla 292 / Serge / Make Noise, vactrol models
 
 2026-10-20. Papers, datasheets and manuals only; no code read (Surge's LPG
 is GPL-3.0 and stays unread, as the FX-in-filter spec already says). The lab

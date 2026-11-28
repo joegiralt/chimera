@@ -116,12 +116,12 @@ struct Log {
     recovery: Result<(), StoreError>,
     recovers: u32,
     /// A streamed source's row, watched: whether it was still in the
-    /// registry when the fault cleared (#610: the card IRQ reads again
+    /// registry when the fault cleared (private #610: the card IRQ reads again
     /// from then on, so another card's rows must be gone first).
     watch: Option<(&'static StreamRegistry, SourceId)>,
     live_at_clear: Option<bool>,
     /// The last volume a mount found: another one raises `Moved`, as
-    /// `FatStore`'s mount does (#1083).
+    /// `FatStore`'s mount does (private #1083).
     last: Option<VolumeId>,
 }
 

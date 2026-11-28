@@ -1,6 +1,6 @@
 > **History only.** The CURTIS lab (branch `curtis-lab`, cec352e9) voiced the CEM3320 on the 2040 REV2's structure with a resonance limiter. The owner rejected that model, and it is not in the crate; only its stimuli (`cem3320_ob8::stimuli::{bassline, stab, pad}`) came over. The chip-level model that replaced it is `research.md`. `dl/` names the ledger's downloads (service manuals, data sheet), which are not in the repo.
 
-# CURTIS (CEM3320, OB-8 / OB-Xa 4-pole) vs 2040 REV2 and LADDER: lab notes (#720)
+# CURTIS (CEM3320, OB-8 / OB-Xa 4-pole) vs 2040 REV2 and LADDER: lab notes (private #720)
 
 This is desktop only. Nothing went to the unit or firmware, and there is no PR. The sources and derivations are in `research.md`. The lab code is on branch `curtis-lab` (worktree (private notes), committed locally, not pushed): `chimera-utils/src/curtis.rs`, commands `chimera-utils curtis-ab | curtis-drive | curtis-cost`, env `CURTIS_OUT`. The branch carries the `circuit-2040` lab commits for their stimuli and helpers.
 
@@ -95,7 +95,7 @@ Yes. CURTIS 1× vs the same model at 8×: LSD 0.01–0.26 dB on every job (worst
 - **KIND CURTIS** with the standard cells:
   - FREQ, RES and LEVEL. LEVEL is the drive into stage 1. Its LED lights as stage 1 nears the ±6 V swing (as on the 2040, about LEVEL 0.75 on a full-scale input).
   - Keytrack, FM, the character slot and FB, as every TYPE.
-- **MODE:** LP4 only. The OB-Xa/OB-8 12 dB mode is a separate 3320 state-variable filter. That is SEM's ground, and SEM is the next TYPE in #720, so the OB 2-pole sound lives there. LADDER-style Xpander taps (LP2/BP/HP from y₀…y₄) would cost nothing extra if wanted later, but no OB has them.
+- **MODE:** LP4 only. The OB-Xa/OB-8 12 dB mode is a separate 3320 state-variable filter. That is SEM's ground, and SEM is the next TYPE in private #720, so the OB 2-pole sound lives there. LADDER-style Xpander taps (LP2/BP/HP from y₀…y₄) would cost nothing extra if wanted later, but no OB has them.
 - **No VOICE.** The Prophet-5 rev 3 uses the same chip, but with its resonance tapped after a ×3.4 output buffer (Electric Druid). That would be a constants-only VOICE if ever wanted. It is not proposed ("no more filters").
 - **RES taper:**
   - For the A/B it is the house law to the onset, then +1 % to RES 1.
@@ -104,11 +104,11 @@ Yes. CURTIS 1× vs the same model at 8×: LSD 0.01–0.26 dB on every job (worst
 
 ## STABILITY and FB
 
-- **STABILITY (#714)** applies unchanged. CURTIS reads `g` and `k` through `mods.spread`, as the 2040 and LADDER do.
+- **STABILITY (private #714)** applies unchanged. CURTIS reads `g` and `k` through `mods.spread`, as the 2040 and LADDER do.
   - It is also authentic: the OB-Xa manual calibrates each voice's filter by ear against a reference voice (initial frequency and V/oct trimmers, no resonance trim on the 4-pole).
   - The 3320 is temperature compensated, apart from 1/V_T. Its I_REF ±25 % and A_IO 0.7–1.3 give voice-to-voice cutoff spread.
   - Use the 2040's spread and drift depths. Drift could go lower, since the 3320 is compensated (the Prophet's R479 is not).
-- **FB (#393, ADR 0190)** applies as on the 2040: output → `g` per sample through `fed`.
+- **FB (private #393, ADR 0190)** applies as on the 2040: output → `g` per sample through `fed`.
   - The OTA limiter bounds the loop's own feedback, so FB's headroom guard has less to do. Keep it anyway: FB can still push the stages to the swing.
 
 ## Cost

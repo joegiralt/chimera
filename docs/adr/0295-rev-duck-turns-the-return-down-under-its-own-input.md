@@ -4,7 +4,7 @@
 - **Deciders:** owner (2026-11-19, tester request chimera-releases#12, the design's recommendation A), firmware
 
 ## Context
-A tester wants a big reverb on FM plucks without smearing the attack. They asked for a duck AMOUNT and RELEASE on REV: the reverb's own input turns down only the wet return while it is strong, and the tail comes back in the gaps; AMOUNT 0 keeps today's behaviour. They cite FabFilter Pro-R 2 (design: (private notes), #12).
+A tester wants a big reverb on FM plucks without smearing the attack. They asked for a duck AMOUNT and RELEASE on REV: the reverb's own input turns down only the wet return while it is strong, and the tail comes back in the gaps; AMOUNT 0 keeps today's behaviour. They cite FabFilter Pro-R 2 (design: (private notes), private #12).
 
 What the code had (origin/0.4 b136ef37):
 - `FxBus::process`: the reverb plays the summed reverb send (the Parts' REVERB sends, and the delay's REV SEND added before it) into its own wet buffer, added to the return. The wet signal is isolated exactly where a duck goes.
@@ -58,7 +58,7 @@ Bank 1's growth on ORBIT (+824): `REVERB_SPECS`' two specs (+144 B), `EFX_DUCK` 
 Null: with AMOUNT 0 (every existing project's), `reverb_dispatch_test`'s goldens, the other reverb suites' and `golden_test` are unchanged; `reverb_duck_test` and `rev::duck`'s tests hold the duck.
 
 ## Sources
-- Design: (private notes) § #12.
+- Design: (private notes) § private #12.
 - Tester request: chimera-releases#12.
 - Code: `chimera-engine/src/dsp/rev/duck.rs`, `rev/mod.rs` (`Reverb::process`), `dsp/reverb.rs` (`ReverbParams`, `REVERB_SPECS`), `block_registry::EFX_DUCK`.
 - TC Electronic 2290 manual, dynamic delay (the ducked effect return); FabFilter Pro-R 2 manual, Ducking.

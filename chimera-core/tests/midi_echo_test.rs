@@ -463,7 +463,7 @@ fn shared_channel_lowest_part_echoes() {
 }
 
 /// A lower Part's binding its engine doesn't read silences nothing: the
-/// higher Part's echo is the only one on the control (#820).
+/// higher Part's echo is the only one on the control (private #820).
 #[test]
 fn a_dead_lower_binding_leaves_the_echo() {
     use chimera_core::dsp::modal::ModalParams;
@@ -483,7 +483,7 @@ fn a_dead_lower_binding_leaves_the_echo() {
 }
 
 /// A lower Part's 14-bit pair on CC 20 (and 52) is the same control as a
-/// plain CC 20 or 52: the higher Part's never echoes on it (#820).
+/// plain CC 20 or 52: the higher Part's never echoes on it (private #820).
 #[test]
 fn a_lower_pair_silences_its_halves() {
     let mut r = Rig::new();
@@ -502,7 +502,7 @@ fn a_lower_pair_silences_its_halves() {
 }
 
 /// The quiet after a heard message ends at `QUIET_MS` to the pass, the ms
-/// clock wrapping inside it (#820).
+/// clock wrapping inside it (private #820).
 #[test]
 fn quiet_ends_on_time_across_the_wrap() {
     use chimera_core::ui::midi::echo::QUIET_MS;
@@ -740,7 +740,7 @@ fn usb_gets_dins_echo() {
     assert_eq!(usb.take_dropped(), 0);
 }
 
-/// A USB copy lost to a host that never reads (#842): once USB's poll has
+/// A USB copy lost to a host that never reads (private #842): once USB's poll has
 /// flushed what went stale, the active Part's values go out again, so the
 /// host ends on the latest.
 #[test]
@@ -764,7 +764,7 @@ fn lost_usb_echo_resends_the_active_part() {
     assert!(d.is_empty(), "DIN heard it already: USB's alone");
 }
 
-/// The ring drained but its loss not yet taken (#842): USB's poll will
+/// The ring drained but its loss not yet taken (private #842): USB's poll will
 /// drop what waits, so nothing is sent again until it has.
 #[test]
 fn a_lost_echo_waits_for_its_loss_to_be_taken() {
@@ -835,7 +835,7 @@ fn a_lost_echo_resends_what_the_poll_held() {
 
 /// DIN OUT back into DIN IN (a DAW's thru, a soft thru, a merger): a
 /// relative binding's echo heard back as turns never walks its param
-/// (#817), in every encoding; the same byte from the hand, after the
+/// (private #817), in every encoding; the same byte from the hand, after the
 /// echo's quiet, turns.
 #[test]
 fn relative_echo_heard_back_never_walks() {
@@ -867,7 +867,7 @@ fn relative_echo_heard_back_never_walks() {
 }
 
 /// The param moves between its echo and the echo's return: the stale
-/// byte is still the echo, never a turn (#817).
+/// byte is still the echo, never a turn (private #817).
 #[test]
 fn relative_echo_back_after_a_move_is_no_turn() {
     for enc in ByteEncoding::ALL {

@@ -1,7 +1,7 @@
 # 0049. Algo INIT is audibly routed; MORPH dims when A = B
 
 - **Status:** Proposed
-- **Deciders:** owner (#188, #189, 2026-09-29), firmware
+- **Deciders:** owner (private #188, private #189, 2026-09-29), firmware
 - Supersedes part of 0024: the output scale is the carrier power, not the
   carrier count.
 - **Note (ADR 0063):** INIT's operators release at RR 5, a T60 of about
@@ -10,14 +10,14 @@
 ## Context
 INIT was `AlgoParams::single(W1)`: operator 1 alone at LEVEL 99. Operator 1
 is a carrier in all 32 algorithms, so every algorithm played the same sine
-(spectral centroid 1.00 × f0 across all 32, #189). Only the volume moved.
+(spectral centroid 1.00 × f0 across all 32, private #189). Only the volume moved.
 ADR 0024's output scale, `1 / sqrt(max(1, Σ c))` with `c` each carrier's
 blended weight, counted silent carriers too, so switching ALGO jumped the
 level by up to 7.8 dB.
 
 MORPH blends ALG A into ALG B. INIT and six of the eight factory Sounds have
 ALG A = ALG B, where MORPH is the identity. Yet the knob drew as live, and
-ENV 2 → MORPH could be routed to no effect (#188).
+ENV 2 → MORPH could be routed to no effect (private #188).
 
 ## Decision
 - **INIT routes four operators.** Operator 1 is at LEVEL 99, operators 2–4
@@ -71,7 +71,7 @@ ENV 2 → MORPH could be routed to no effect (#188).
     1 / √2). DRIVE 0.3 is trimmed to 0.29950 to take out LEVEL 95's
     +0.01 dB, so the clipper's input is unchanged.
   - Seven of the eight then render as before, to about 1e-7.
-  - MORPH PAD is accepted by ear (#192). Its LFO sweeps MORPH over 0–80,
+  - MORPH PAD is accepted by ear (private #192). Its LFO sweeps MORPH over 0–80,
     and the old scale followed that sweep: six carriers at A1, one at A17.
     The new scale holds at 1 (carrier power 0.23), which is exactly the
     MORPH-tracking loudness this ADR removes. Its volume matches at the
@@ -109,12 +109,12 @@ ENV 2 → MORPH could be routed to no effect (#188).
 
 ## Consequences
 - INIT peaks past full scale: about 1.27 at MORPH B, where four carriers
-  sit in phase at one ratio, and 1.55 through REV 0.5 (#193). #190's gain
+  sit in phase at one ratio, and 1.55 through REV 0.5 (private #193). private #190's gain
   staging, a voice-sum trim and a final limiter, is meant to cover it. The
   reverb goldens play a lone sine meanwhile.
 - The stored LEVELs of TX EPIANO, TX BELL, SAW LEAD and SQR BASS change,
   so the LEVEL page shows new numbers. Their sound is unchanged. MORPH PAD
-  moves −1.91..+1.32 dB over its sweep (#192). A carrier LEVEL at a stored 0
+  moves −1.91..+1.32 dB over its sweep (private #192). A carrier LEVEL at a stored 0
   but raised by a route takes no share of the scale.
 - INIT's loudness still varies 3.7 dB across algorithms. Its carriers are
   coherent at ratio 1, and the power norm assumes uncorrelated ones.
@@ -122,7 +122,7 @@ ENV 2 → MORPH could be routed to no effect (#188).
   pitch gate reads the period, not zero crossings.
 
 ## Sources
-#188, #189, #190, #192, #193; ADR 0024, 0040.
+private #188, private #189, private #190, private #192, private #193; ADR 0024, 0040.
 `chimera-core/src/dsp/algo/{params,morph,engine}.rs`,
 `chimera-core/src/factory.rs`, `chimera-core/src/ui/{view,mod_grid}.rs`.
 Tests: `algo_engine_test.rs` (`init_algorithms_differ`,

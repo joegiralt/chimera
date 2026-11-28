@@ -116,7 +116,7 @@ crate::in_place::field_list!(LibState => LibState {
 
 impl LibState {
     /// SAVE PART FIRST's Stale Parts question dropped with the prompt it
-    /// waited on (#1060).
+    /// waited on (private #1060).
     #[inline(always)]
     pub(super) fn drop_after(&mut self) {
         self.after = None;
@@ -551,7 +551,7 @@ impl UiState {
         };
         if let Err(f) = self.project.library_needs(read.source) {
             // Too big whole on a TAPE Sound: it lands with its source
-            // absent, which SOURCE then streams (#600). Bank 2's.
+            // absent, which SOURCE then streams (private #600). Bank 2's.
             if let Some(need) = read.source
                 && self.lib_streams(card, store, vol, need)
             {
@@ -585,7 +585,7 @@ impl UiState {
         }
     }
 
-    /// #600's hand-off (`notes::Ask::LibStream`), bank 2's: out of line,
+    /// private #600's hand-off (`notes::Ask::LibStream`), bank 2's: out of line,
     /// one copy whatever the store.
     #[inline(never)]
     fn lib_streams(

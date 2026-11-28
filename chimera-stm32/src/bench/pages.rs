@@ -79,7 +79,7 @@ pub(super) fn algo_pages(
 
 /// Where ALGO's 6 OP and 1 OP rows at eight voices spend their cycles:
 /// each row's PCs as `PC COUNT`, the busiest first, until the report is
-/// full (#793). `tools` maps them to functions on the ELF.
+/// full (private #793). `tools` maps them to functions on the ELF.
 #[cfg(feature = "pc-sample")]
 pub(super) fn pc_page(rig: &mut Rig<'_>, rec: &mut Recorder<'_>) {
     #[unsafe(link_section = ".bank2.rodata.bench")]
@@ -163,7 +163,7 @@ pub(super) fn algo_page(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Clock
     rec.flush();
 }
 
-/// The WARM rows, which measure only (#150): `WARM_ROWS` at 1 and 8
+/// The WARM rows, which measure only (private #150): `WARM_ROWS` at 1 and 8
 /// voices, each voice's block rendered twice through `warm_twice`, the
 /// second from a copy of the voice. Each line reads the first render's and
 /// the second's cycles a sample a voice: the first with the voice's state
@@ -324,7 +324,7 @@ pub(super) fn routing_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: C
     }
     // The bus as the FX screen's MIX times it (every send at 0.5, the
     // effects at MIX 0 on it), and with no send: the mix and the output
-    // stage alone (#793).
+    // stage alone (private #793).
     let (mix, dry) = (rig.time_bus(FX[0].1), rig.time_bus_dry());
     rec.clear();
     rec.heading("BUS");

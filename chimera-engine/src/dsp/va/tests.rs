@@ -192,7 +192,7 @@ fn stab_one_resets_a_restored_engine() {
 /// jitter, SUB, a SHAPE and a MODE change under way. The constant is
 /// main's before NOISE (ADR 0197): LEVEL 0 must leave every bit as it was.
 /// Re-pinned when SYNC's slave started on the master's phase at the
-/// swap (#670), and for AM's corrected product (#660, ADR 0321).
+/// swap (private #670), and for AM's corrected product (private #660, ADR 0321).
 #[test]
 fn noise_off_is_bit_identical() {
     let mut h = 0xcbf2_9ce4_8422_2325u64;

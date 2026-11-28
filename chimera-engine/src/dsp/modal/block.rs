@@ -88,7 +88,7 @@ impl ModalEngine {
         if first {
             self.macros = to;
             // A route moved the pitch off the note-on's: plucked again at
-            // the routed length, before any retune (#233).
+            // the routed length, before any retune (private #233).
             if self.ratio() != self.tuned {
                 let f = self.pitched(self.frequency) * sample_rate as f32;
                 match &mut self.model {
@@ -162,7 +162,7 @@ impl ModalEngine {
                     b.slope_to = friction_slope(params.force);
                 }
                 render_bowed(b, output, &m, (f0, w0, params.speed * BOW_SPEED));
-                // Never freed while bowed, however low its note (#206).
+                // Never freed while bowed, however low its note (private #206).
                 b.force > 0.0
             }
             ModelSlot::Sympathetic(v) => {

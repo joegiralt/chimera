@@ -11,7 +11,7 @@ LTO and one codegen unit, set by environment variables on a git-archive
 copy, because thin LTO moves by hundreds of bytes from noise. The shipped
 build and the measured one were different builds.
 
-The on-unit bench on #336 compared the two: `.text` drops from 812,108 B
+The on-unit bench on private #336 compared the two: `.text` drops from 812,108 B
 to 771,036 B (−41,072 B, about 5 %) with fat LTO, and every audio row of
 the bench is within ±1 % of thin LTO's.
 
