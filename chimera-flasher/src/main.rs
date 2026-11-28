@@ -17,8 +17,11 @@ use core::panic::PanicInfo;
 use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicBool, Ordering};
 
+use embedded_hal::delay::DelayNs;
+use embedded_sdmmc::Block;
+
 use chimera_fat::h7_spi::Mbr;
-use chimera_flasher::sd::{SdCard, SpiBus};
+use chimera_flasher::sd::{Sd, SpiBus};
 use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, run};
 use chimera_image::bank1::{
     AbortWhy, BANK1_BASE, BANK1_END, BackupReg, Bank1Mark, Bank1Sector, Bank1Word,
@@ -55,8 +58,12 @@ static HEADER: [u8; 32] = BLOB_HEADER;
 /// Set once `Writing` is marked: a fault then can't go back.
 static WRITING: AtomicBool = AtomicBool::new(false);
 
-/// Card blocks between the card and flash: 8 blocks.
-static mut BUFFER: [u8; 4096] = [0; 4096];
+/// Card blocks between the card and flash: 8 of them.
+static mut BUFFER: [Block; 8] = [const {
+    Block {
+        contents: [0; Block::LEN],
+    }
+}; 8];
 
 unsafe extern "C" {
     static mut __sbss: u32;
@@ -89,7 +96,10 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
     // SAFETY: the one write, before anything reads it.
     unsafe { BAR = plan.bar };
     let mut clock = Dwt;
-    let card = SdCard::new(Spi2::new(plan.spi_kernel_hz), plan.cpu_hz);
+    let card = Sd::new(
+        Spi2::new(plan.spi_kernel_hz),
+        Delay(plan.cpu_hz / 1_000_000),
+    );
     #[cfg(feature = "gate")]
     let mut card = gate::Faulty::armed(card, &plan);
     #[cfg(not(feature = "gate"))]
@@ -192,6 +202,19 @@ impl Clock for Dwt {
 
     fn kick(&mut self) {
         regs::write(iwdg::KR, iwdg::REFRESH);
+    }
+}
+
+/// `embedded_sdmmc`'s waits, on the cycle counter, kicking.
+struct Delay(u32);
+
+impl DelayNs for Delay {
+    fn delay_ns(&mut self, ns: u32) {
+        let start = Dwt.now();
+        let span = ns.div_ceil(1_000).saturating_mul(self.0);
+        while Dwt.now().wrapping_sub(start) < span {
+            Dwt.kick();
+        }
     }
 }
 
@@ -325,7 +348,7 @@ impl Flash for BankOne {
     fn poll(&mut self) -> FlashPoll {
         let status = regs::read(flash::SR1);
         if status & SR_ERRORS != 0 {
-            FlashPoll::Errors(status & SR_ERRORS)
+            FlashPoll::Failed
         } else if busy(status) {
             FlashPoll::Busy
         } else {
@@ -447,10 +470,10 @@ impl Bar for Panel {
 /// or every read does. The run and the plan know nothing of it.
 #[cfg(feature = "gate")]
 mod gate {
-    use chimera_fat::sd_proto::BLOCK_BYTES;
-    use chimera_flasher::{Card, CardError, Clock};
+    use chimera_flasher::{Card, CardError};
     use chimera_image::bank1::GateCardFail;
     use chimera_image::flasher::Plan;
+    use embedded_sdmmc::Block;
 
     use super::{BackupReg, backup, backup_write, regs};
 
@@ -475,17 +498,12 @@ mod gate {
     }
 
     impl<C: Card> Card for Faulty<C> {
-        fn init(&mut self, clock: &mut dyn Clock) -> Result<(), CardError> {
-            self.card.init(clock)
+        fn init(&mut self) -> Result<(), CardError> {
+            self.card.init()
         }
 
-        fn read(
-            &mut self,
-            lba: u32,
-            count: u32,
-            clock: &mut dyn Clock,
-            sink: &mut dyn FnMut(&[u8; BLOCK_BYTES]) -> bool,
-        ) -> Result<(), CardError> {
+        fn read(&mut self, lba: u32, blocks: &mut [Block]) -> Result<(), CardError> {
+            let count = blocks.len() as u32;
             if self.lba.is_some_and(|at| (lba..lba + count).contains(&at)) {
                 self.hits += 1;
                 let fails = match self.how {
@@ -494,10 +512,10 @@ mod gate {
                     GateCardFail::Always => self.hits >= 2,
                 };
                 if fails {
-                    return Err(CardError::Range);
+                    return Err(CardError);
                 }
             }
-            self.card.read(lba, count, clock, sink)
+            self.card.read(lba, blocks)
         }
     }
 }

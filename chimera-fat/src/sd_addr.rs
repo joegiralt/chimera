@@ -44,10 +44,6 @@ impl CmdArg {
     pub const ZERO: CmdArg = CmdArg(0);
     /// CMD8: 2.7-3.6 V, check pattern 0xAA.
     pub const IF_COND: CmdArg = CmdArg(0x1AA);
-    /// ACMD41: the host takes high capacity (HCS).
-    pub const HCS: CmdArg = CmdArg(1 << 30);
-    /// CMD16: 512-byte blocks.
-    pub const BLOCK_LEN: CmdArg = CmdArg(512);
 
     pub const fn get(self) -> u32 {
         self.0

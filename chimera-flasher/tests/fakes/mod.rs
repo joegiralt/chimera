@@ -15,35 +15,48 @@ use chimera_hal::units::{BlockCount, Lba};
 use chimera_image::bank1::{BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, SECTOR_LEN};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{BarSpec, Mode, Plan, Run};
+use embedded_sdmmc::Block;
 
 pub const CPU_HZ: u32 = 1_000_000;
 
+/// Shared fake time, and the watchdog's kicks in it: the clock kicks, and
+/// so does the card, as the real driver's byte waits do.
 #[derive(Clone, Default)]
-pub struct Time(Rc<Cell<u64>>);
+pub struct Time {
+    now: Rc<Cell<u64>>,
+    last_kick: Rc<Cell<u64>>,
+    worst_gap: Rc<Cell<u64>>,
+}
 
 impl Time {
     pub fn now(&self) -> u64 {
-        self.0.get()
+        self.now.get()
     }
 
     pub fn pass(&self, micros: u64) {
-        self.0.set(self.0.get() + micros);
+        self.now.set(self.now.get() + micros);
+    }
+
+    pub fn kick(&self) {
+        let now = self.now();
+        let gap = now - self.last_kick.get();
+        self.worst_gap.set(self.worst_gap.get().max(gap));
+        self.last_kick.set(now);
+    }
+
+    /// The longest stretch without a kick.
+    pub fn worst_gap(&self) -> u64 {
+        self.worst_gap.get()
     }
 }
 
 pub struct FakeClock {
     pub time: Time,
-    pub last_kick: u64,
-    pub worst_gap: u64,
 }
 
 impl FakeClock {
     pub fn new(time: &Time) -> Self {
-        FakeClock {
-            time: time.clone(),
-            last_kick: 0,
-            worst_gap: 0,
-        }
+        FakeClock { time: time.clone() }
     }
 }
 
@@ -54,9 +67,7 @@ impl Clock for FakeClock {
     }
 
     fn kick(&mut self) {
-        let now = self.time.now();
-        self.worst_gap = self.worst_gap.max(now - self.last_kick);
-        self.last_kick = now;
+        self.time.kick();
     }
 }
 
@@ -116,57 +127,47 @@ impl FakeCard {
 }
 
 impl Card for FakeCard {
-    fn init(&mut self, _clock: &mut dyn Clock) -> Result<(), CardError> {
+    fn init(&mut self) -> Result<(), CardError> {
         self.time.pass(20_000);
         self.inits += 1;
         self.wedged = false;
         if self.init_fails {
-            Err(CardError::Init)
+            Err(CardError)
         } else {
             Ok(())
         }
     }
 
-    fn read(
-        &mut self,
-        lba: u32,
-        count: u32,
-        clock: &mut dyn Clock,
-        sink: &mut dyn FnMut(&[u8; 512]) -> bool,
-    ) -> Result<(), CardError> {
+    fn read(&mut self, lba: u32, blocks: &mut [Block]) -> Result<(), CardError> {
         self.reads += 1;
         if self.wedge_at == Some(self.reads) {
             self.wedged = true;
         }
         if self.wedged {
             self.time.pass(100_000);
-            return Err(CardError::Timeout);
+            return Err(CardError);
         }
-        for block in lba..lba + count {
+        for (block, into) in (lba..).zip(blocks.iter_mut()) {
             self.time.pass(BLOCK_US);
-            clock.kick();
+            self.time.kick();
             if let Some(bad) = self
                 .bad
                 .iter_mut()
                 .find(|(at, left)| *at == block && *left > 0)
             {
                 bad.1 = bad.1.saturating_sub(1);
-                return Err(CardError::Crc);
+                return Err(CardError);
             }
             if let Some(late) = self.late.iter_mut().find(|(at, _)| *at == block) {
                 if self.late_seen.contains(&block) && late.1 > 0 {
                     late.1 = late.1.saturating_sub(1);
-                    return Err(CardError::Crc);
+                    return Err(CardError);
                 }
                 self.late_seen.push(block);
             }
             let at = block as usize * 512;
-            let data: &[u8; 512] = self.disk[at..at + 512]
-                .try_into()
-                .map_err(|_| CardError::Range)?;
-            if !sink(data) {
-                break;
-            }
+            into.contents
+                .copy_from_slice(self.disk.get(at..at + 512).ok_or(CardError)?);
         }
         Ok(())
     }
@@ -305,7 +306,7 @@ impl Flash for FakeFlash {
 
     fn poll(&mut self) -> FlashPoll {
         if self.frozen() {
-            return FlashPoll::Errors(1);
+            return FlashPoll::Failed;
         }
         let now = self.time.now();
         match self.running {
@@ -327,7 +328,7 @@ impl Flash for FakeFlash {
                     None => false,
                 };
                 if failed {
-                    return FlashPoll::Errors(1 << 23);
+                    return FlashPoll::Failed;
                 }
                 let at = sector.offset() as usize;
                 self.mem[at..at + SECTOR_LEN as usize].fill(0xFF);
@@ -336,7 +337,7 @@ impl Flash for FakeFlash {
             Running::Program { offset, data, .. } => {
                 self.running = Running::Idle;
                 if Self::take(&mut self.program_fails, offset) {
-                    return FlashPoll::Errors(1 << 22);
+                    return FlashPoll::Failed;
                 }
                 let at = offset as usize;
                 self.mem[at..at + 32].copy_from_slice(&data);

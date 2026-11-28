@@ -8,6 +8,7 @@ mod fakes;
 use chimera_flasher::{Io, Outcome, run};
 use chimera_image::bank1::{AbortWhy, Bank1Mark, Bank1Sector};
 use chimera_image::flasher::{Mode, Plan, Run};
+use embedded_sdmmc::Block;
 use fakes::{
     FakeBar, FakeCard, FakeClock, FakeFlash, FakeMarks, Op, Time, crc, image, plan, runs_for,
 };
@@ -51,7 +52,7 @@ impl Rig {
     }
 
     fn go(&mut self, plan: &Plan) -> Outcome {
-        let mut buffer = [0u8; 4096];
+        let mut buffer: [Block; 8] = core::array::from_fn(|_| Block::new());
         run(
             plan,
             Io {
@@ -130,9 +131,9 @@ fn the_watchdog_is_kicked_within_50_ms_on_every_path() {
         let plan = rig.plan(Mode::Install);
         assert_eq!(rig.go(&plan), Outcome::Done);
         assert!(
-            rig.clock.worst_gap <= 50_000,
+            rig.time.worst_gap() <= 50_000,
             "{pieces} runs: {} us between kicks",
-            rig.clock.worst_gap
+            rig.time.worst_gap()
         );
     }
 }
@@ -339,6 +340,6 @@ fn the_gates_pull_holds_three_seconds_where_asked() {
             (3_000_000..3_100_000).contains(&extra),
             "{at:?}: {extra} us"
         );
-        assert!(held.clock.worst_gap <= 50_000);
+        assert!(held.time.worst_gap() <= 50_000);
     }
 }

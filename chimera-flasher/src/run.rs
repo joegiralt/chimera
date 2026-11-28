@@ -15,48 +15,35 @@
 //! A partial image is never bootable: until the vector word, bootloader
 //! 1.09 finds 0xFF where it loads SP and the reset vector.
 
-use chimera_fat::sd_proto::BLOCK_BYTES;
 use chimera_image::bank1::{
     AbortWhy, Bank1Mark, Bank1Sector, Bank1Word, ImageLen, VECTOR_WORD, WORD_LEN, vectors_valid,
 };
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{Mode, Plan, PullAt};
 use chimera_image::regs::{ERASE_TIMEOUT_MS, WORD_TIMEOUT_MS};
+use embedded_sdmmc::Block;
 
 use crate::clock::{Clock, Deadline, hold};
 
-/// Why a card read failed.
+/// A card that didn't answer, or answered wrong: every caller treats them
+/// alike.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CardError {
-    Init,
-    Command,
-    Timeout,
-    Token,
-    Crc,
-    Stop,
-    Range,
-}
+pub struct CardError;
 
 /// The card, as device blocks.
 pub trait Card {
-    fn init(&mut self, clock: &mut dyn Clock) -> Result<(), CardError>;
-    /// `count` blocks from device block `lba`, each handed to `sink` in
-    /// order; `sink` returns `false` to stop early.
-    fn read(
-        &mut self,
-        lba: u32,
-        count: u32,
-        clock: &mut dyn Clock,
-        sink: &mut dyn FnMut(&[u8; BLOCK_BYTES]) -> bool,
-    ) -> Result<(), CardError>;
+    /// From the wake clocks and CMD0, as at power-on.
+    fn init(&mut self) -> Result<(), CardError>;
+    /// `blocks.len()` blocks from device block `lba`.
+    fn read(&mut self, lba: u32, blocks: &mut [Block]) -> Result<(), CardError>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FlashPoll {
     Busy,
     Done,
-    /// The status register's error bits.
-    Errors(u32),
+    /// An error bit in the status register.
+    Failed,
 }
 
 /// Bank 1's flash controller: an op is started, polled to its end, then
@@ -99,9 +86,9 @@ pub struct Io<'a> {
     pub bar: &'a mut dyn Bar,
     pub marks: &'a mut dyn Marks,
     pub clock: &'a mut dyn Clock,
-    /// Card blocks land here before they are programmed: a whole number
-    /// of blocks, dividing a sector.
-    pub buffer: &'a mut [u8],
+    /// Card blocks land here before they are programmed: at least one,
+    /// dividing a sector.
+    pub buffer: &'a mut [Block],
 }
 
 /// Tries a sector gets: its erase, its write and its read-back.
@@ -112,7 +99,7 @@ const PULL_MS: u32 = 3_000;
 const DRY_END: u16 = 100;
 const ERASE_END: u16 = 300;
 const WRITE_END: u16 = 950;
-const BLOCK: u32 = BLOCK_BYTES as u32;
+const BLOCK: u32 = Block::LEN_U32;
 
 /// The whole image's CRC read back from flash matched the plan's: the only
 /// way to the vector word (`seal_vectors`).
@@ -131,7 +118,7 @@ struct Runner<'p, 'a> {
 
 /// The run. The shell resets after anything but `Failed`.
 pub fn run(plan: &Plan, io: Io<'_>) -> Outcome {
-    let chunk = (io.buffer.len() / BLOCK_BYTES) as u32;
+    let chunk = io.buffer.len() as u32;
     let mut runner = Runner { plan, io, chunk };
     let head = match runner.dry() {
         Ok(head) => head,
@@ -161,11 +148,15 @@ pub fn run(plan: &Plan, io: Io<'_>) -> Outcome {
     }
 }
 
-/// The bytes of the 32 at `offset` that are image, the rest 0xFF.
-fn padded(chunk: &[u8], offset: u32, len: ImageLen) -> [u8; 32] {
+/// The image's flash word at `offset`, from the buffer filled from block
+/// `first`: the bytes past the image's end 0xFF.
+fn padded(buffer: &[Block], first: u32, offset: u32, len: ImageLen) -> [u8; 32] {
+    let into = offset - first * BLOCK;
+    let block = &buffer[(into / BLOCK) as usize].contents;
+    let at = (into % BLOCK) as usize;
     let mut word = [0xFF; 32];
     let keep = (len.get().saturating_sub(offset) as usize).min(32);
-    word[..keep].copy_from_slice(&chunk[..keep]);
+    word[..keep].copy_from_slice(&block[at..at + keep]);
     word
 }
 
@@ -184,12 +175,6 @@ impl Runner<'_, '_> {
     /// File blocks `first..first + count` (at most a buffer's) into the
     /// buffer, run by run.
     fn fill(&mut self, first: u32, count: u32) -> Result<(), CardError> {
-        let Io {
-            card,
-            clock,
-            buffer,
-            ..
-        } = &mut self.io;
         let mut landed = 0usize;
         let mut run_start = 0u32;
         for run in self.plan.runs() {
@@ -197,25 +182,18 @@ impl Runner<'_, '_> {
             let from = (first + landed as u32).max(run_start);
             let to = (first + count).min(run_end);
             if from < to {
-                let mut sink = |data: &[u8; BLOCK_BYTES]| {
-                    let at = landed * BLOCK_BYTES;
-                    buffer[at..at + BLOCK_BYTES].copy_from_slice(data);
-                    landed += 1;
-                    true
-                };
-                card.read(
-                    run.lba.get() + (from - run_start),
-                    to - from,
-                    *clock,
-                    &mut sink,
-                )?;
+                let into = &mut self.io.buffer[landed..landed + (to - from) as usize];
+                self.io
+                    .card
+                    .read(run.lba.get() + (from - run_start), into)?;
+                landed += into.len();
             }
             run_start = run_end;
         }
         if landed as u32 == count {
             Ok(())
         } else {
-            Err(CardError::Range)
+            Err(CardError)
         }
     }
 
@@ -223,10 +201,7 @@ impl Runner<'_, '_> {
     fn dry(&mut self) -> Result<[u8; 32], AbortWhy> {
         let len = self.plan.len;
         self.io.bar.progress(0);
-        self.io
-            .card
-            .init(self.io.clock)
-            .map_err(|_| AbortWhy::CardInit)?;
+        self.io.card.init().map_err(|_| AbortWhy::CardInit)?;
         let mut crc = Crc32::new();
         let mut head = [0xFF; 32];
         let total = len.blocks();
@@ -234,11 +209,14 @@ impl Runner<'_, '_> {
         while first < total {
             let count = self.chunk.min(total - first);
             self.fill(first, count).map_err(|_| AbortWhy::CardRead)?;
-            let start = first * BLOCK;
-            let keep = (len.get() - start).min(count * BLOCK) as usize;
-            crc.update(&self.io.buffer[..keep]);
+            let mut left = len.get() - first * BLOCK;
+            for block in &self.io.buffer[..count as usize] {
+                let keep = left.min(BLOCK);
+                crc.update(&block.contents[..keep as usize]);
+                left -= keep;
+            }
             if first == 0 {
-                head = padded(self.io.buffer, 0, len);
+                head = padded(self.io.buffer, 0, 0, len);
             }
             first += count;
             self.progress(0, DRY_END, first, total);
@@ -261,7 +239,7 @@ impl Runner<'_, '_> {
                 FlashPoll::Busy if end.over(self.io.clock) => break Err(SectorFail),
                 FlashPoll::Busy => {}
                 FlashPoll::Done => break Ok(()),
-                FlashPoll::Errors(_) => break Err(SectorFail),
+                FlashPoll::Failed => break Err(SectorFail),
             }
         };
         self.io.flash.finish();
@@ -321,7 +299,7 @@ impl Runner<'_, '_> {
                 // A card that timed out may stay wedged until it starts
                 // over from CMD0: it gets that before every retry. An init
                 // that fails shows as the retry's own read failing.
-                let _ = self.io.card.init(self.io.clock);
+                let _ = self.io.card.init();
                 self.erase_retried(sector)?;
             }
             if sector == Bank1Sector::S4 {
@@ -353,8 +331,7 @@ impl Runner<'_, '_> {
                 let Some(word) = Bank1Word::at(offset) else {
                     return Err(SectorFail);
                 };
-                let at = (offset - start) as usize;
-                let data = padded(&self.io.buffer[at..at + 32], offset, len);
+                let data = padded(self.io.buffer, block, offset, len);
                 if word.is_vectors() {
                     card_crc.update(&[0xFF; 32]);
                 } else {
