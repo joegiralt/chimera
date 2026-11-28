@@ -43,7 +43,7 @@ fn every_source_is_a_row_on_screen() {
         );
     }
     assert!(cell_origin(0, R - 1, R).1 + cell_h(R) <= GRID_BOTTOM);
-    // The cursor stops on the last row: OP6's on ALGO (Task 13).
+    // The cursor stops on the last row: OP6's, on ALGO.
     feed(&mut ui, Input::turn(EncoderId::A, 10));
     assert_eq!(ui.matrix_state.rows(), 13);
     assert_eq!(ui.matrix_state.sel_row, 12);

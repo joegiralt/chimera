@@ -134,7 +134,7 @@ fn repatch_with_every_target_occupied_changes_nothing() {
             s.mod_state.set_fixed(m.index(), FixedCol::Q, 7);
         }
     }
-    // The taps' cells too (Task 13).
+    // The taps' cells too: OP5's and OP6's.
     for op in chimera_core::taps::TapOp::ALL {
         s.params.taps.set(op, FixedCol::Freq, 7);
         s.params.taps.set(op, FixedCol::Q, 7);
@@ -228,8 +228,7 @@ fn mix_minus_on_a_route_view_deletes_its_route() {
     );
 }
 
-/// Priming a permanent column's param reports ALREADY ROUTED (Task 11
-/// review).
+/// Priming a permanent column's param reports ALREADY ROUTED.
 #[test]
 fn mix_plus_on_a_fixed_param_reports_already_routed() {
     let mut ui = on_flt(EngineType::Algo);
