@@ -386,7 +386,7 @@ Where the implementation differs from §§ 5–6, and why:
 | G5, fragmented `/CHIMERA.BIN` | not reachable on this card: 40 one-cluster holes made with tuning files, the `.bin` put over them, and `bank1 dry` ran (`dry ok`). On the unit's 14.8 GB FAT32 card the 902,688 B image spans about 28 clusters, under the 32-run limit, and `put` frees the old file's run first. The refusal is host-tested (`self_update_test`, `Fragmented`); the filler files were removed. |
 | Restore | self-update down to 0.4.0 de07edf9 (93 s), `MIDI.PRGIN` OFF |
 
-After the hang the owner power-cycled the unit, and the card did not answer (`NO CARD`) until it was reseated: the bootloader's SD-card access showed a garbled CSD. After the reseat, the boot reinstalled the staged `.bk2` and the card read normally.
+After the hang, quick off/on power cycles left the card wedged: the firmware saw `NO CARD`, and even the stock bootloader's SD-card access read a garbled CSD (a 2.15 TB device holding no filesystem). The card was not reseated. What cleared it was a longer power-off: the unit left off for a while, then switched on. Then the boot reinstalled the staged `.bk2` and the card read normally. After any pull or power cycle, the unit stays off for about 30 s.
 | Power pulls G6, G7 | the owner's; steps in `~/dev/chimera-selfupdate-ledger/g6-g7-owner-steps.md` |
 
 Two bugs found on the unit, both fixed:
