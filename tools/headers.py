@@ -61,6 +61,7 @@ UPSTREAM = {
         "Copyright 2014 Melissa O'Neill (PCG64, Apache-2.0 or MIT; notices below)",
     ],
     "chimera-engine/src/dsp/rev/room.rs": REVERB,
+    "chimera-engine/src/dsp/rev/room/tables.rs": REVERB,
     "chimera-engine/src/dsp/rev/bloom.rs": REVERB,
     "chimera-engine/src/dsp/rev/loop_engine.rs": REVERB,
     "chimera-hal/src/panel.rs": ["Copyright (c) 2017 martnak (the ILI9341 init list, martnak/STM32-ILI9341, MIT, via PreenFM3; notice below)"],

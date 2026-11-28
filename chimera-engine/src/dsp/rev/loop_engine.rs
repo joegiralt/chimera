@@ -27,20 +27,25 @@
 #![allow(clippy::needless_range_loop)]
 
 use core::f32::consts::LOG2_10;
-#[cfg(any(test, feature = "test-support"))]
-use core::ops::Range;
 
 use crate::dsp::clampf;
 use crate::dsp::halfband::HALF;
 use crate::dsp::reverb::EngineKnobs;
-use crate::dsp::ring::{FULL_SCALE, RING_LEN};
+use crate::dsp::ring::FULL_SCALE;
 
 use super::arena::ReverbArena;
 pub use super::parts::XFADE;
 use super::parts::{
-    Lines, XFADE_INV, ap_f32, ap_norm, ease_k, lg2, one_pole, pair_in, pow2, prime_ms, segment,
-    wrap,
+    Lines, XFADE_INV, ap_f32, ap_norm, ease_k, lg2, one_pole, pair_in, pow2, segment, wrap,
 };
+
+mod hall;
+mod inspect;
+mod layout;
+
+pub use hall::Hall;
+pub use layout::{Layout, Lens};
+use layout::{MAX_ACCESS, MAX_F_ACCESS};
 
 /// `$body` once per literal, `$k` that literal as a `const`: `ring.rs`'s.
 macro_rules! unroll {
@@ -197,34 +202,6 @@ pub struct Tap {
     pub sign: Sign,
 }
 
-const fn tap(stage: usize, at: f32) -> Tap {
-    // A line after an odd number of stage allpasses carries their sign:
-    // flipping it keeps every tap in phase with the model the fits ran on.
-    Tap {
-        lp: 0,
-        stage,
-        at: Frac::new(at),
-        sign: if stage.is_multiple_of(2) {
-            Sign::Plus
-        } else {
-            Sign::Minus
-        },
-    }
-}
-
-/// A LOOP TYPE's lines at their longest, ring samples: the stage delays at
-/// SIZE 1, the diffuser at SPREAD's top.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Lens<const L: usize, const S: usize> {
-    /// PRE-DLY's longest.
-    pub pre: usize,
-    /// The diffuser's allpasses (`DIF_F32`'s f32, the rest normalised i16).
-    pub diffuser: [usize; DIFF],
-    /// Each loop's stage delays, then its stage allpasses.
-    pub delay: [[usize; S]; L],
-    pub ap: [[usize; S]; L],
-}
-
 /// Where each line writes, from the shared heads: line j owns its length
 /// and 2 slots more (a pair's second read, and the guard), so a read d
 /// back, 2 ≤ d ≤ len + 1, is what it wrote d samples ago. The i16 lines
@@ -239,284 +216,6 @@ pub struct Heads<const L: usize, const S: usize> {
     /// The i16 slots, even: the f32 region follows.
     slots: usize,
     fslots: usize,
-}
-
-const fn place<const L: usize, const S: usize>(n: &Lens<L, S>) -> Heads<L, S> {
-    let mut o = n.pre + 2;
-    let pre = o - 1;
-    let mut diffuser = [0; DIFF];
-    let mut j = 0;
-    while j < NI {
-        o += n.diffuser[DIF_I[j]] + 2;
-        diffuser[DIF_I[j]] = o - 1;
-        j += 1;
-    }
-    let (mut delay, mut ap) = ([[0; S]; L], [[0; S]; L]);
-    let mut l = 0;
-    while l < L {
-        let mut s = 0;
-        while s < S {
-            o += n.delay[l][s] + 2;
-            delay[l][s] = o - 1;
-            s += 1;
-        }
-        l += 1;
-    }
-    let slots = o + o % 2;
-    let mut f = 0;
-    j = 0;
-    while j < NF {
-        f += n.diffuser[DIF_F[j]] + 2;
-        diffuser[DIF_F[j]] = f - 1;
-        j += 1;
-    }
-    l = 0;
-    while l < L {
-        let mut s = 0;
-        while s < S {
-            f += n.ap[l][s] + 2;
-            ap[l][s] = f - 1;
-            s += 1;
-        }
-        l += 1;
-    }
-    Heads {
-        pre,
-        diffuser,
-        delay,
-        ap,
-        slots,
-        fslots: f,
-    }
-}
-
-/// A LOOP TYPE's graph: its lines, taps, smeared allpasses and send.
-pub trait Layout<const L: usize, const S: usize> {
-    const LENS: Lens<L, S>;
-    /// Each side's taps, by rank: the first `TAPS_FIXED` always play,
-    /// DENSITY fades the rest in, in order.
-    const TAPS: [[Tap; TAPS]; 2];
-    /// The two smeared stage allpasses, (loop, stage).
-    const SMEARED: [(usize, usize); 2];
-    /// The send into each loop's first delay.
-    const INJECT: [f32; L];
-    /// SMEAR's cap, a share of the loop (ADR 0121).
-    const SMEAR_CAP: f32;
-
-    const HEADS: Heads<L, S> = place(&Self::LENS);
-    /// The i16 lines' slots, and the f32 lines' f32s above them.
-    const SLOTS: usize = Self::HEADS.slots;
-    const FSLOTS: usize = Self::HEADS.fslots;
-    /// The longest stage allpass, ring samples.
-    const AP_MAX: f32 = {
-        let (mut m, mut l) = (0, 0);
-        while l < L {
-            let mut s = 0;
-            while s < S {
-                if Self::LENS.ap[l][s] > m {
-                    m = Self::LENS.ap[l][s];
-                }
-                s += 1;
-            }
-            l += 1;
-        }
-        m as f32
-    };
-    /// Loop 0's stage allpasses, and 1/its stage delays at SIZE 1: SIZE's
-    /// k from its round trip.
-    const AP0: f32 = {
-        let (mut a, mut s) = (0, 0);
-        while s < S {
-            a += Self::LENS.ap[0][s];
-            s += 1;
-        }
-        a as f32
-    };
-    const INV_D0: f32 = {
-        let (mut d, mut s) = (0, 0);
-        while s < S {
-            d += Self::LENS.delay[0][s];
-            s += 1;
-        }
-        1.0 / d as f32
-    };
-    /// Every i16 access's offset from the head that no length moves: the
-    /// writes (`Access`). The reads are filled in each block.
-    const OFFSETS: [usize; MAX_ACCESS] = fixed_offsets(&Self::HEADS);
-    /// The f32 accesses (`FAccess`): the f32 diffuser allpasses' writes,
-    /// the stage allpasses' writes and fixed reads; the diffuser's reads
-    /// are filled in each block.
-    const F_OFFSETS: [usize; MAX_F_ACCESS] = {
-        let mut o = [0; MAX_F_ACCESS];
-        let mut j = 0;
-        while j < NF {
-            o[FAccess::<L, S>::W_DF + j] = Self::HEADS.diffuser[DIF_F[j]];
-            j += 1;
-        }
-        let mut l = 0;
-        while l < L {
-            let mut s = 0;
-            while s < S {
-                let j = l * S + s;
-                o[FAccess::<L, S>::W_AP + j] = Self::HEADS.ap[l][s];
-                o[FAccess::<L, S>::R_AP + j] = Self::HEADS.ap[l][s] - Self::LENS.ap[l][s];
-                s += 1;
-            }
-            l += 1;
-        }
-        o
-    };
-    /// The i16 and f32 accesses, every one in its segment.
-    const ACCESS: usize = 3 + 3 * NI + 3 * L * S + 2 * TAPS + 2 * TC;
-    const F_ACCESS: usize = 3 * NF + 2 * L * S;
-    /// The smeared reads, `M − 2D` at the deepest D (twice the cap of the
-    /// longest loop), stay 2 or more behind their write: `pair_in`'s
-    /// contract.
-    const SMEAR_FITS: bool = {
-        let (mut m, mut ok) = (0, true);
-        while m < 2 {
-            let (l, st) = Self::SMEARED[m];
-            let (mut trip, mut s) = (0, 0);
-            while s < S {
-                trip += Self::LENS.delay[l][s] + Self::LENS.ap[l][s];
-                s += 1;
-            }
-            let d = Self::LENS.ap[l][st] as f32 - 2.0 * Self::SMEAR_CAP * trip as f32;
-            ok &= d >= 2.0 && Self::LENS.ap[l][st] < Self::FSLOTS;
-            m += 1;
-        }
-        ok
-    };
-    /// Every tap reads a stage line that exists, and the taps one
-    /// crossfade moves (one stage line a loop, both sides) fit `TC`.
-    const TAPS_FIT: bool = {
-        let mut ok = true;
-        let mut j = 0;
-        while j < 2 * TAPS {
-            let t = Self::TAPS[j / TAPS][j % TAPS];
-            ok &= t.lp < L && t.stage < S;
-            j += 1;
-        }
-        let mut line = 0;
-        while line < L * S {
-            let (mut n, mut j) = (0, 0);
-            while j < 2 * TAPS {
-                let t = Self::TAPS[j / TAPS][j % TAPS];
-                n += (t.lp * S + t.stage == line) as usize;
-                j += 1;
-            }
-            ok &= L * n <= TC;
-            line += 1;
-        }
-        ok
-    };
-    const FITS: () = assert!(
-        Self::SLOTS + 2 * Self::FSLOTS <= RING_LEN
-            && Self::SLOTS < u16::MAX as usize
-            && Self::FSLOTS < u16::MAX as usize
-            && Self::ACCESS == MAX_ACCESS
-            && Self::F_ACCESS == MAX_F_ACCESS
-            && Self::SMEAR_FITS
-            && Self::TAPS_FIT
-    );
-
-    /// The i16 regions a level-plan test reads, from the head: PRE, then
-    /// the diffuser and the stage delays. A head's own slot is the next
-    /// written, so it still holds what the line above wrote a lap ago:
-    /// PRE's is left out.
-    #[cfg(any(test, feature = "test-support"))]
-    fn regions() -> [Range<usize>; 2] {
-        let h = Self::HEADS;
-        [0..h.pre, h.pre + 1..h.delay[L - 1][S - 1]]
-    }
-}
-
-/// HALL's i16 and f32 accesses: 4 stages in all.
-const MAX_ACCESS: usize = 45;
-const MAX_F_ACCESS: usize = 20;
-
-/// `Layout::OFFSETS`: the writes at their heads; the rest 0.
-const fn fixed_offsets<const L: usize, const S: usize>(h: &Heads<L, S>) -> [usize; MAX_ACCESS] {
-    let mut o = [0; MAX_ACCESS];
-    o[Access::<L, S>::W_PRE] = h.pre;
-    let mut j = 0;
-    while j < NI {
-        o[Access::<L, S>::W_DIF + j] = h.diffuser[DIF_I[j]];
-        j += 1;
-    }
-    let mut l = 0;
-    while l < L {
-        let mut s = 0;
-        while s < S {
-            o[Access::<L, S>::W_D + l * S + s] = h.delay[l][s];
-            s += 1;
-        }
-        l += 1;
-    }
-    o
-}
-
-/// HALL: one loop, four stages (§ LOOP engine's table), SIZE's k from
-/// 0.111 to 1 (the round trip 120 → 600 ms); its plate zone is in the
-/// knobs (`reverb::plate_pull`).
-pub type Hall = LoopEngine<1, 4>;
-
-const HALL_LENS: Lens<1, 4> = Lens {
-    pre: (125.0 * PER_MS) as usize,
-    diffuser: {
-        let mut d = [0; DIFF];
-        let mut j = 0;
-        while j < DIFF {
-            d[j] = (DIFFUSER_MS[j] * PER_MS * Spread::HI + 0.5) as usize;
-            j += 1;
-        }
-        d
-    },
-    delay: [[
-        prime_ms(113.0),
-        prime_ms(157.0),
-        prime_ms(124.0),
-        prime_ms(146.0),
-    ]],
-    ap: [[
-        prime_ms(11.0),
-        prime_ms(17.0),
-        prime_ms(13.0),
-        prime_ms(19.0),
-    ]],
-};
-
-impl Layout<1, 4> for Hall {
-    const LENS: Lens<1, 4> = HALL_LENS;
-    /// Our own places (ADR 0095 § HALL, as built), searched with the
-    /// presets' knobs held: L on S1, S2, S3, S1, S2, S3, S4, S4; R on S2,
-    /// S3, S4, S2, S3, S4, S1, S1.
-    const TAPS: [[Tap; TAPS]; 2] = [
-        [
-            tap(0, 0.62),
-            tap(1, 0.55),
-            tap(2, 0.30),
-            tap(0, 0.17),
-            tap(1, 0.24),
-            tap(2, 0.48),
-            tap(3, 0.06),
-            tap(3, 0.82),
-        ],
-        [
-            tap(1, 0.02),
-            tap(2, 0.90),
-            tap(3, 0.93),
-            tap(1, 0.48),
-            tap(2, 0.57),
-            tap(3, 0.26),
-            tap(0, 0.43),
-            tap(0, 0.60),
-        ],
-    ];
-    /// Stages 1's and 3's.
-    const SMEARED: [(usize, usize); 2] = [(0, 0), (0, 2)];
-    const INJECT: [f32; 1] = [0.5];
-    const SMEAR_CAP: f32 = crate::dsp::reverb::HALL.smear_cap;
 }
 
 /// The new engines' stage gain cap (§ Shared machinery).
@@ -766,67 +465,6 @@ where
         }
     }
 
-    /// The SMEAR offsets the next block reads its two smeared allpasses
-    /// short by, (start, end) in ring samples: `D·(1 + x)`, each held to
-    /// twice its loop's cap.
-    pub fn set_smear(&mut self, s: [(f32, f32); 2]) {
-        self.smear = s;
-    }
-
-    /// Step `step` ring samples a crossfade from now on: the slap a 5 ms
-    /// step avoids, for the no-slap test to hear.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn coarse_steps(&mut self, step: u16) {
-        self.coarse = step;
-    }
-
-    /// The eased values' targets as cached: TONE's and the damper's
-    /// coefficients, and each stage's gain (tests: a stale cache).
-    #[cfg(any(test, feature = "test-support"))]
-    #[allow(clippy::type_complexity)]
-    pub fn targets(&self) -> (f32, f32, [[f32; S]; L]) {
-        (self.t_ta, self.t_da, self.t_g)
-    }
-
-    /// The i16 lines' shared write head: a line's slot i of `regions`
-    /// sits at (head + i) mod `SLOTS` (tests).
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn head(&self) -> usize {
-        self.h as usize
-    }
-
-    /// The SMEAR offsets the last block read by, as held.
-    pub fn smear(&self) -> [(f32, f32); 2] {
-        self.smear
-    }
-
-    /// The stage delays, landed.
-    pub fn delays(&self) -> [[u16; S]; L] {
-        self.at
-    }
-
-    /// The diffuser's allpasses, landed.
-    pub fn diffuser(&self) -> [u16; DIFF] {
-        self.dif_at
-    }
-
-    /// Each side's tap offsets as they play now, ring samples behind
-    /// their lines' writes (tests).
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn tap_offsets(&self) -> [[usize; TAPS]; 2] {
-        core::array::from_fn(|sd| {
-            core::array::from_fn(|q| {
-                let t = Self::TAPS[sd][q];
-                tap_off(t.at, self.at[t.lp][t.stage])
-            })
-        })
-    }
-
-    /// Each tap's weight this block: its sign, ×¾, × DENSITY's fade.
-    pub fn tap_weights(&self) -> [[f32; TAPS]; 2] {
-        Self::weights_at(TapCount(self.taps))
-    }
-
     /// The tap weights at `count`, scaled so the return's power holds
     /// with DENSITY: the taps read near-uncorrelated lines, so √(3/Σw²)
     /// keeps the 3 fixed taps' level at every count.
@@ -836,30 +474,6 @@ where
         core::array::from_fn(|sd| {
             core::array::from_fn(|q| Self::TAPS[sd][q].sign.f32() * TAP_W * norm * count.weight(q))
         })
-    }
-
-    /// DENSITY's taps a side as they play (eased).
-    pub fn taps(&self) -> f32 {
-        self.taps
-    }
-
-    /// PRE-DLY, landed.
-    pub fn predelay(&self) -> u16 {
-        self.pre_at
-    }
-
-    /// The crossfade running: the stage delays from and to, and PRE-DLY's.
-    #[allow(clippy::type_complexity)]
-    pub fn crossfade(&self) -> Option<([[u16; S]; L], [[u16; S]; L], (u16, u16))> {
-        (self.left > 0).then_some((self.at, self.to, (self.pre_at, self.pre_to)))
-    }
-
-    /// Whether a length still moves toward the knobs.
-    pub fn moving(&self) -> bool {
-        self.left > 0
-            || self.at != self.goal
-            || self.dif_at != self.dif_goal
-            || self.pre_at != self.pre_goal
     }
 
     /// The next crossfade toward the goals: in each loop, the stage delay
@@ -929,29 +543,6 @@ where
             self.schedule();
         }
         self.left > 0
-    }
-
-    /// `run` with its i16 lines as `lines`' floats (unquantised), and the
-    /// re-entry clips off unless `clipped`: the level plan's references.
-    #[cfg(any(test, feature = "test-support"))]
-    #[allow(clippy::too_many_arguments)]
-    pub fn run_reference(
-        &mut self,
-        arena: &mut ReverbArena,
-        lines: Option<&mut [f32]>,
-        clipped: bool,
-        u: &[f32; HALF],
-        k: &EngineKnobs,
-        l: &mut [f32; HALF],
-        r: &mut [f32; HALF],
-    ) {
-        let (lo, f, _) = arena.split(Self::SLOTS, Self::FSLOTS);
-        match (lines, clipped) {
-            (Some(x), true) => self.block::<[f32], true>(x, f, u, k, l, r),
-            (Some(x), false) => self.block::<[f32], false>(x, f, u, k, l, r),
-            (None, true) => self.block::<[i16], true>(lo, f, u, k, l, r),
-            (None, false) => self.block::<[i16], false>(lo, f, u, k, l, r),
-        }
     }
 
     /// Each access's offset from the head this block (`OFFSETS`, and the
