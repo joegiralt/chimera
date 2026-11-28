@@ -7,6 +7,11 @@
 
 pub mod tuning;
 
+mod labels;
+mod snap;
+
+pub use snap::{SnapTo, snap, snap_reach_up};
+
 use core::fmt::{self, Display, Formatter, Write};
 use core::hash::{Hash, Hasher};
 use core::mem::size_of;
@@ -846,48 +851,6 @@ pub struct ChordLabel {
     exact: bool,
 }
 
-impl ChordLabel {
-    const fn new(root: PitchClass, quality: Quality, bass: PitchClass, exact: bool) -> Self {
-        ChordLabel {
-            root,
-            quality,
-            bass,
-            exact,
-        }
-    }
-
-    pub const fn root(self) -> PitchClass {
-        self.root
-    }
-
-    pub const fn quality(self) -> Quality {
-        self.quality
-    }
-
-    /// Shown after a slash when it isn't the root.
-    pub const fn bass(self) -> PitchClass {
-        self.bass
-    }
-
-    pub const fn is_exact(self) -> bool {
-        self.exact
-    }
-}
-
-impl Display for ChordLabel {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.root)?;
-        write_ascii(f, &self.quality.def().name)?;
-        if self.bass != self.root {
-            write!(f, "/{}", self.bass)?;
-        }
-        if !self.exact {
-            f.write_char('?')?;
-        }
-        Ok(())
-    }
-}
-
 /// A stacked degree as a roman numeral: the degree of the label's root,
 /// its quality and a figured-bass inversion; or the stacked degree and
 /// "?" when no quality matches exactly.
@@ -896,83 +859,6 @@ pub struct DegreeLabel {
     degree: Degree,
     /// The quality and the bass's place among its tones, 0..=3.
     shape: Option<(Quality, u8)>,
-}
-
-impl Display for DegreeLabel {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        let minor = matches!(self.shape, Some((q, _)) if q.is_minor());
-        NUMERALS[self.degree.0 as usize]
-            .iter()
-            .take_while(|&&b| b != b' ')
-            .try_for_each(|&b| {
-                f.write_char(if minor { b.to_ascii_lowercase() } else { b } as char)
-            })?;
-        let Some((q, inversion)) = self.shape else {
-            return f.write_char('?');
-        };
-        let figure = match (q.def().mask.count_ones(), inversion) {
-            (4, 0) if q.is_seventh() => "7",
-            (3, 1) => "6",
-            (3, 2) => "64",
-            (4, 1) => "65",
-            (4, 2) => "43",
-            (4, 3) => "42",
-            _ => "",
-        };
-        write_ascii(f, &q.def().pre)?;
-        f.write_str(figure)?;
-        write_ascii(f, &q.def().post)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum SnapTo {
-    Scale(Key),
-    Chord(Chord),
-}
-
-impl SnapTo {
-    const fn mask(self) -> u16 {
-        match self {
-            SnapTo::Scale(s) => s.mask(),
-            SnapTo::Chord(c) => c.tones.0,
-        }
-    }
-
-    pub const fn contains(self, pc: PitchClass) -> bool {
-        self.mask() & pc.bit() != 0
-    }
-}
-
-/// The nearest note in `to`, staying inside 0..=127; a tie goes down.
-/// A chord snaps to exactly its tones.
-pub const fn snap(note: Note, to: SnapTo) -> Note {
-    snap_in(note, to.mask())
-}
-
-/// The most semitones `snap` moves `note` up, to any set: it looks down
-/// first, so the nearest class above is at most 5 away, unless the one
-/// below would fall under note 0.
-pub const fn snap_reach_up(note: Note) -> u8 {
-    if note.0 < 6 { 11 } else { 5 }
-}
-
-/// `snap` to the pitch classes in `set` (non-empty).
-const fn snap_in(note: Note, set: u16) -> Note {
-    let n = note.0 as i16;
-    let mut d = 0;
-    // Every set holds a pitch class, so one side hits within 11.
-    while d < 12 {
-        let (a, b) = (n - d, n + d);
-        if a >= 0 && set & (1 << (a % 12)) != 0 {
-            return Note(a as u8);
-        }
-        if b <= 127 && set & (1 << (b % 12)) != 0 {
-            return Note(b as u8);
-        }
-        d += 1;
-    }
-    note
 }
 
 /// Flash held by every table above.
@@ -1020,22 +906,4 @@ const _: () = {
 };
 
 #[cfg(test)]
-mod snap_tests {
-    use super::*;
-
-    /// Every non-empty set, every note: `snap` moves up at most
-    /// `snap_reach_up`.
-    #[test]
-    fn snap_moves_up_at_most_its_reach() {
-        for set in 1..1u16 << 12 {
-            for n in 0..=127u8 {
-                let to = snap_in(Note(n), set).0;
-                let up = to.saturating_sub(n);
-                assert!(up <= snap_reach_up(Note(n)), "{n} to {to} in {set:#05x}");
-            }
-        }
-        // Both bounds are reached.
-        assert_eq!(snap_in(Note(60), 1 << 5).0, 65);
-        assert_eq!(snap_in(Note(0), 1 << 11).0, 11);
-    }
-}
+mod snap_tests;
