@@ -44,8 +44,9 @@ pub fn page_label(def: &BlockDef, models: impl Into<Models>) -> &'static str {
 }
 
 /// The row's word for each page on a node with sub-pages: the word a
-/// musician reads, in full where it fits (ADR 0145). STACK and the crumbs
-/// keep `short`. MDL2 and TAPE's model page are named at draw time.
+/// musician reads, in full where it fits (ADR 0145; ALGO's operators are
+/// `OPn`, ADR 0319). STACK and the crumbs keep `short`. MDL2 and TAPE's
+/// model page are named at draw time.
 pub static ROW_WORDS: [(&BlockDef, &str); 70] = [
     (&reg::ALGO_ALG, "ALGORITHM"),
     (&reg::PITCH, "PITCH"),
@@ -63,12 +64,12 @@ pub static ROW_WORDS: [(&BlockDef, &str); 70] = [
     (&reg::ALGO_RATE_SCALE, "RATE SCALE"),
     (&reg::ALGO_FEEDBACK, "FEEDBACK"),
     (&reg::ALGO_FORMANT, "FORMANT"),
-    (&reg::ALGO_OP_PAGES[0], "OPERATOR 1"),
-    (&reg::ALGO_OP_PAGES[1], "OPERATOR 2"),
-    (&reg::ALGO_OP_PAGES[2], "OPERATOR 3"),
-    (&reg::ALGO_OP_PAGES[3], "OPERATOR 4"),
-    (&reg::ALGO_OP_PAGES[4], "OPERATOR 5"),
-    (&reg::ALGO_OP_PAGES[5], "OPERATOR 6"),
+    (&reg::ALGO_OP_PAGES[0], "OP1"),
+    (&reg::ALGO_OP_PAGES[1], "OP2"),
+    (&reg::ALGO_OP_PAGES[2], "OP3"),
+    (&reg::ALGO_OP_PAGES[3], "OP4"),
+    (&reg::ALGO_OP_PAGES[4], "OP5"),
+    (&reg::ALGO_OP_PAGES[5], "OP6"),
     (&reg::FILTER, "FILTER"),
     (&reg::FILTER_MOD, "MODULATION"),
     (&reg::FILTER_FX, "FX"),

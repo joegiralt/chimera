@@ -767,3 +767,16 @@ fn fdbks_band_hints_the_whole_step_turn() {
     feed(&mut ui, Input::turn(EncoderId::D, -1));
     assert!(ui.focus_hint_for_test().iter().all(|g| g.0 != "MIX+TURN"));
 }
+
+/// ADR 0319: the row tabs read OP1 to OP6; the header keeps OPERATOR 1.
+#[test]
+fn the_op_pages_read_op_on_the_row_and_in_full_in_the_header() {
+    use chimera_core::ui::block_registry::ALGO_OP_PAGES;
+    for (idx, def) in ALGO_OP_PAGES.iter().enumerate() {
+        let row = dungeon_map::ROW_WORDS.iter().find(|w| w.0.id == def.id);
+        assert_eq!(row.unwrap().1, format!("OP{}", idx + 1));
+        let mut ui = ui();
+        to_osc_sub(&mut ui, def);
+        assert_eq!(ui.page_title().as_str(), format!("OPERATOR {}", idx + 1));
+    }
+}
