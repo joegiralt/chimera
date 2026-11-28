@@ -79,11 +79,11 @@ pub trait Bar {
     fn failed(&mut self);
 }
 
-/// RTC_BKP15R and 16R, and BKP17R's breadcrumbs.
+/// RTC_BKP15R and 16R (the mark and its CRC), and BKP17R's breadcrumbs.
 pub trait Marks {
-    fn set(&mut self, mark: Bank1Mark, crc: u32);
-    /// Where the run is (`Step`), for a gate reading a reset's cause.
-    fn step(&mut self, _step: u8) {}
+    fn set(&mut self, mark: Bank1Mark);
+    /// Where the run is, for a gate reading a reset's cause.
+    fn step(&mut self, _step: Step) {}
 }
 
 /// The run's breadcrumbs, in order.
@@ -129,6 +129,10 @@ const ERASE_END: u16 = 300;
 const WRITE_END: u16 = 950;
 const BLOCK: u32 = BLOCK_BYTES as u32;
 
+/// The whole image's CRC read back from flash matched the plan's: the only
+/// way to the vector word (`seal_vectors`).
+struct Verified(());
+
 /// A write-phase failure: the sector is tried again, or the run fails.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct SectorFail;
@@ -154,22 +158,22 @@ pub fn run(plan: &Plan, io: Io<'_>) -> Outcome {
     let head = match runner.dry() {
         Ok(head) => head,
         Err(why) => {
-            runner.io.marks.set(Bank1Mark::Aborted(why), 0);
+            runner.io.marks.set(Bank1Mark::Aborted(why));
             return Outcome::Aborted(why);
         }
     };
     if plan.mode == Mode::Dry {
-        runner.io.marks.set(Bank1Mark::Dry, plan.crc);
+        runner.io.marks.set(Bank1Mark::Dry(plan.crc));
         return Outcome::Dry;
     }
     if !runner.io.flash.unlock() {
-        runner.io.marks.set(Bank1Mark::Aborted(AbortWhy::Flash), 0);
+        runner.io.marks.set(Bank1Mark::Aborted(AbortWhy::Flash));
         return Outcome::Aborted(AbortWhy::Flash);
     }
-    runner.io.marks.set(Bank1Mark::Writing, plan.crc);
+    runner.io.marks.set(Bank1Mark::Writing);
     match runner.write(&head) {
         Ok(()) => {
-            runner.io.marks.set(Bank1Mark::Done, plan.crc);
+            runner.io.marks.set(Bank1Mark::Done(plan.crc));
             Outcome::Done
         }
         Err(SectorFail) => {
@@ -220,7 +224,7 @@ impl Runner<'_, '_> {
         let mut landed = 0usize;
         let mut run_start = 0u32;
         for run in self.plan.runs() {
-            let run_end = run_start + run.blocks;
+            let run_end = run_start + run.blocks.get();
             let from = (first + landed as u32).max(run_start);
             let to = (first + count).min(run_end);
             if from < to {
@@ -230,7 +234,12 @@ impl Runner<'_, '_> {
                     landed += 1;
                     true
                 };
-                card.read(run.lba + (from - run_start), to - from, *clock, &mut sink)?;
+                card.read(
+                    run.lba.get() + (from - run_start),
+                    to - from,
+                    *clock,
+                    &mut sink,
+                )?;
             }
             run_start = run_end;
         }
@@ -245,12 +254,12 @@ impl Runner<'_, '_> {
     fn dry(&mut self) -> Result<[u8; 32], AbortWhy> {
         let len = self.plan.len;
         self.io.bar.progress(0);
-        self.io.marks.step(Step::CardInit as u8);
+        self.io.marks.step(Step::CardInit);
         self.io
             .card
             .init(self.io.clock)
             .map_err(|_| AbortWhy::CardInit)?;
-        self.io.marks.step(Step::CardReady as u8);
+        self.io.marks.step(Step::CardReady);
         let mut crc = Crc32::new();
         let mut head = [0xFF; 32];
         let total = len.blocks();
@@ -268,7 +277,7 @@ impl Runner<'_, '_> {
             first += count;
             self.progress(0, DRY_END, first, total);
         }
-        self.io.marks.step(Step::DryRead as u8);
+        self.io.marks.step(Step::DryRead);
         if crc.finish() != self.plan.crc {
             return Err(AbortWhy::Crc);
         }
@@ -307,15 +316,30 @@ impl Runner<'_, '_> {
         }
     }
 
+    /// Any word but the vector table's, which only `seal_vectors` writes.
     fn program(&mut self, word: Bank1Word, data: &[u8; 32]) -> Result<(), SectorFail> {
+        if word.is_vectors() {
+            return Err(SectorFail);
+        }
         self.io.flash.start_program(word, data);
         self.op(WORD_TIMEOUT_MS)
+    }
+
+    /// The vector word, last, once the image is `Verified`; read back.
+    fn seal_vectors(&mut self, _: Verified, head: &[u8; 32]) -> Result<(), SectorFail> {
+        self.io.flash.start_program(VECTOR_WORD, head);
+        self.op(WORD_TIMEOUT_MS)?;
+        if self.io.flash.read(VECTOR_WORD) == Some(*head) {
+            Ok(())
+        } else {
+            Err(SectorFail)
+        }
     }
 
     fn write(&mut self, head: &[u8; 32]) -> Result<(), SectorFail> {
         let len = self.plan.len;
         let sectors = len.sectors().count() as u32;
-        self.io.marks.step(Step::Erasing as u8);
+        self.io.marks.step(Step::Erasing);
         for (done, sector) in len.sectors().enumerate() {
             self.erase_retried(sector)?;
             if sector == Bank1Sector::S1 {
@@ -323,7 +347,7 @@ impl Runner<'_, '_> {
             }
             self.progress(DRY_END, ERASE_END, done as u32 + 1, sectors);
         }
-        self.io.marks.step(Step::Writing as u8);
+        self.io.marks.step(Step::Writing);
         for (done, sector) in len.sectors().enumerate() {
             let mut tries = 1;
             while self.write_sector(sector).is_err() {
@@ -342,13 +366,10 @@ impl Runner<'_, '_> {
             }
             self.progress(ERASE_END, WRITE_END, done as u32 + 1, sectors);
         }
-        self.whole_crc(head)?;
-        self.io.marks.step(Step::Vectors as u8);
+        let verified = self.whole_crc(head)?;
+        self.io.marks.step(Step::Vectors);
         self.pull(PullAt::Vectors);
-        self.program(VECTOR_WORD, head)?;
-        if self.io.flash.read(VECTOR_WORD) != Some(*head) {
-            return Err(SectorFail);
-        }
+        self.seal_vectors(verified, head)?;
         self.io.bar.progress(1000);
         Ok(())
     }
@@ -396,7 +417,7 @@ impl Runner<'_, '_> {
 
     /// The image's CRC from flash, its first word taken as `head`: the
     /// plan's, or the vector word is never written.
-    fn whole_crc(&mut self, head: &[u8; 32]) -> Result<(), SectorFail> {
+    fn whole_crc(&mut self, head: &[u8; 32]) -> Result<Verified, SectorFail> {
         let len = self.plan.len.get();
         let mut crc = Crc32::new();
         crc.update(head);
@@ -408,7 +429,7 @@ impl Runner<'_, '_> {
             self.io.clock.kick();
         }
         if crc.finish() == self.plan.crc {
-            Ok(())
+            Ok(Verified(()))
         } else {
             Err(SectorFail)
         }

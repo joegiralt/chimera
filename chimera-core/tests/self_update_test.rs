@@ -120,7 +120,7 @@ fn a_whole_paired_image_checks_into_its_runs() {
     let checked = bank1_check(&mut store, &arg(&bin), installed(), never).unwrap();
     assert_eq!(checked.pairing, Pairing::Installed);
     assert_eq!(checked.len.get(), 912_288);
-    let blocks: u32 = checked.runs().iter().map(|run| run.blocks).sum();
+    let blocks: u32 = checked.runs().iter().map(|run| run.blocks.get()).sum();
     assert_eq!(blocks, 912_288u32.div_ceil(512));
 }
 
@@ -284,8 +284,8 @@ fn status_names_the_capability_the_unit_and_the_last_run() {
         text
     };
     assert_eq!(lines(0), "selfupdate 1\nunit 0034002b3138510a37363337\n");
-    assert!(lines(Bank1Mark::Done.word()).ends_with("bank1 last ok 1a2b3c4d\n"));
-    assert!(lines(Bank1Mark::Dry.word()).ends_with("bank1 last dry ok 1a2b3c4d\n"));
+    assert!(lines(Bank1Mark::Done(0).word()).ends_with("bank1 last ok 1a2b3c4d\n"));
+    assert!(lines(Bank1Mark::Dry(0).word()).ends_with("bank1 last dry ok 1a2b3c4d\n"));
     assert!(lines(Bank1Mark::Writing.word()).ends_with("bank1 last interrupted\n"));
     assert!(
         lines(Bank1Mark::Aborted(AbortWhy::CardRead).word())

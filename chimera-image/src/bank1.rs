@@ -197,40 +197,51 @@ impl AbortWhy {
     }
 }
 
-/// What the flasher left in RTC_BKP15R (its CRC, where it has one, in
-/// BKP16R).
+/// What the flasher left in RTC_BKP15R, with the image's CRC where the
+/// outcome has one (in BKP16R).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bank1Mark {
     /// Set before the first erase: read at a boot, the write was cut.
     Writing,
-    Done,
-    /// `bank1 dry`'s run: everything up to the first erase.
-    Dry,
+    /// Bank 1 holds the image of this CRC.
+    Done(u32),
+    /// `bank1 dry`'s run read the image of this CRC, up to the first erase.
+    Dry(u32),
     Aborted(AbortWhy),
 }
 
 const MARK_TAG: u32 = 0xB1A1_0000;
 
 impl Bank1Mark {
+    /// BKP15R's word.
     pub const fn word(self) -> u32 {
         MARK_TAG
             | match self {
                 Bank1Mark::Writing => 0x100,
-                Bank1Mark::Done => 0x200,
-                Bank1Mark::Dry => 0x300,
+                Bank1Mark::Done(_) => 0x200,
+                Bank1Mark::Dry(_) => 0x300,
                 Bank1Mark::Aborted(why) => 0x400 | why as u32,
             }
     }
 
-    /// `None` for anything another writer or a cold boot left.
-    pub fn from_word(word: u32) -> Option<Self> {
+    /// BKP16R's word: the CRC, or 0.
+    pub const fn crc(self) -> u32 {
+        match self {
+            Bank1Mark::Done(crc) | Bank1Mark::Dry(crc) => crc,
+            Bank1Mark::Writing | Bank1Mark::Aborted(_) => 0,
+        }
+    }
+
+    /// The mark the two words hold; `None` for anything another writer or
+    /// a cold boot left.
+    pub fn read(word: u32, crc: u32) -> Option<Self> {
         if word & 0xFFFF_0000 != MARK_TAG {
             return None;
         }
         match (word >> 8) & 0xFF {
             1 if word & 0xFF == 0 => Some(Bank1Mark::Writing),
-            2 if word & 0xFF == 0 => Some(Bank1Mark::Done),
-            3 if word & 0xFF == 0 => Some(Bank1Mark::Dry),
+            2 if word & 0xFF == 0 => Some(Bank1Mark::Done(crc)),
+            3 if word & 0xFF == 0 => Some(Bank1Mark::Dry(crc)),
             4 => AbortWhy::ALL
                 .into_iter()
                 .find(|why| *why as u32 == word & 0xFF)

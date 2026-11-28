@@ -15,7 +15,7 @@
 use core::fmt::{self, Write};
 
 use chimera_hal::store::{BANK1_IMAGE, RunsError, Store, StoreError, VolumeId};
-use chimera_hal::units::FileBlock;
+use chimera_hal::units::{BlockCount, FileBlock};
 use chimera_image::bank1::{Bank1Mark, IMAGE_MAX, ImageLen, vectors_valid};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{MAX_RUNS, Run};
@@ -94,7 +94,7 @@ impl Bank1Verb {
 fn gate_verb(verb: &[u8], mut words: Words<'_>) -> Option<Bank1Verb> {
     use chimera_image::flasher::{CardFail, PullAt};
     let what = words.next()?;
-    let is = |s: &[u8]| what.eq_ignore_ascii_case(s);
+    let is = |word: &[u8]| what.eq_ignore_ascii_case(word);
     let got = if verb.eq_ignore_ascii_case(b"pull") {
         Bank1Verb::Pull(match () {
             () if is(b"erased") => PullAt::Erased,
@@ -345,7 +345,7 @@ pub fn check<S: Store + ?Sized>(
     if arg.ask == Bank1Ask::Install && !arg.same && flash_crc(len) == crc {
         return Err(NotRun::Already);
     }
-    let mut runs = [Run::default(); MAX_RUNS];
+    let mut runs = [Run::EMPTY; MAX_RUNS];
     let mut run_count = 0;
     let mut block = 0;
     while block < len.blocks() {
@@ -356,13 +356,11 @@ pub fn check<S: Store + ?Sized>(
         let slot = runs
             .get_mut(run_count)
             .ok_or(Bank1Refusal::Fragmented(run_count as u32 + 1))?;
-        let blocks = left.get().min(len.blocks() - block);
-        *slot = Run {
-            lba: lba.get(),
-            blocks,
-        };
+        let blocks = BlockCount::new(left.get().min(len.blocks() - block))
+            .ok_or(Bank1Refusal::Card(StoreError::Corrupt))?;
+        *slot = Run { lba, blocks };
         run_count += 1;
-        block += blocks;
+        block += blocks.get();
     }
     Ok(Checked {
         len,
@@ -444,10 +442,10 @@ pub fn write_status(state: &SelfUpdateState, out: &mut dyn Write) -> fmt::Result
     out.write_str("selfupdate 1\n")?;
     let [first, second, third] = state.uid;
     writeln!(out, "unit {first:08x}{second:08x}{third:08x}")?;
-    match Bank1Mark::from_word(state.mark) {
+    match Bank1Mark::read(state.mark, state.crc) {
         None => Ok(()),
-        Some(Bank1Mark::Done) => writeln!(out, "bank1 last ok {:08x}", state.crc),
-        Some(Bank1Mark::Dry) => writeln!(out, "bank1 last dry ok {:08x}", state.crc),
+        Some(Bank1Mark::Done(crc)) => writeln!(out, "bank1 last ok {crc:08x}"),
+        Some(Bank1Mark::Dry(crc)) => writeln!(out, "bank1 last dry ok {crc:08x}"),
         Some(Bank1Mark::Aborted(why)) => writeln!(out, "bank1 last aborted {}", why.word()),
         Some(Bank1Mark::Writing) => out.write_str("bank1 last interrupted\n"),
     }?;

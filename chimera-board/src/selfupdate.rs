@@ -270,6 +270,11 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
     // and every register written is a fixed one of RM0433's map, written
     // to stop what it drives. Nothing returns to the firmware.
     unsafe {
+        // The last run's outcome goes: a run that ends with no mark (a
+        // lock-up, a reset before the flasher's first write) then reads as
+        // none, never as the run before it.
+        backup_write(MARK, 0);
+        backup_write(MARK_CRC, 0);
         backup_write(STEP, 1);
         quiesce();
         backup_write(STEP, 2);
@@ -373,14 +378,23 @@ fn step(at: u32) {
 /// into the RTC's domain, and a reset right after one loses it.
 const BACKUP_POLLS: u32 = 100_000;
 
-/// Backup register `index` written and read back until it holds.
+/// Backup register `index` written and read back until it holds, the
+/// watchdog fed while it waits.
 fn backup_write(index: usize, value: u32) {
-    // SAFETY: one of this module's backup registers (`backup`).
+    // SAFETY: one of this module's backup registers (`backup`), and IWDG1's
+    // key register written its refresh key.
     unsafe {
         write_volatile(backup(index), value);
-        let _ = (0..BACKUP_POLLS).any(|_| read_volatile(backup(index)) == value);
+        let _ = (0..BACKUP_POLLS).any(|_| {
+            write_volatile(IWDG_KR as *mut u32, IWDG_REFRESH);
+            read_volatile(backup(index)) == value
+        });
     }
 }
+
+/// IWDG1's key register and its refresh key (RM0433 § 47).
+const IWDG_KR: u32 = 0x5800_4800;
+const IWDG_REFRESH: u32 = 0xAAAA;
 
 /// A reset with the soft intent set: the old firmware, untouched.
 fn soft_reset() -> ! {

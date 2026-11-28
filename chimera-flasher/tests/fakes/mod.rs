@@ -11,6 +11,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use chimera_flasher::{Bar, Card, CardError, Clock, Flash, FlashPoll, Marks};
+use chimera_hal::units::{BlockCount, Lba};
 use chimera_image::bank1::{BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, SECTOR_LEN};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{BarSpec, Mode, Plan, Run};
@@ -82,16 +83,16 @@ impl FakeCard {
     pub fn holding(time: &Time, file: &[u8], runs: &[Run]) -> Self {
         let end = runs
             .iter()
-            .map(|run| run.lba + run.blocks)
+            .map(|run| run.lba.get() + run.blocks.get())
             .max()
             .unwrap_or(0);
         let mut disk = vec![0x5A; end as usize * 512];
         let mut block = 0usize;
         for run in runs {
-            for index in 0..run.blocks as usize {
+            for index in 0..run.blocks.get() as usize {
                 let from = (block * 512).min(file.len());
                 let to = ((block + 1) * 512).min(file.len());
-                let at = (run.lba as usize + index) * 512;
+                let at = (run.lba.get() as usize + index) * 512;
                 disk[at..at + (to - from)].copy_from_slice(&file[from..to]);
                 block += 1;
             }
@@ -365,12 +366,12 @@ impl Bar for FakeBar {
 
 #[derive(Default)]
 pub struct FakeMarks {
-    pub all: Vec<(Bank1Mark, u32)>,
+    pub all: Vec<Bank1Mark>,
 }
 
 impl Marks for FakeMarks {
-    fn set(&mut self, mark: Bank1Mark, crc: u32) {
-        self.all.push((mark, crc));
+    fn set(&mut self, mark: Bank1Mark) {
+        self.all.push(mark);
     }
 }
 
@@ -405,7 +406,10 @@ pub fn runs_for(len: usize, pieces: u32) -> Vec<Run> {
     let mut lba = 2048;
     while left > 0 {
         let count = each.min(left);
-        runs.push(Run { lba, blocks: count });
+        runs.push(Run {
+            lba: Lba::new(lba),
+            blocks: BlockCount::new(count).expect("a run of blocks"),
+        });
         left -= count;
         lba += count + 97;
     }

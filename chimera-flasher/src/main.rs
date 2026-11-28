@@ -19,8 +19,8 @@ use core::sync::atomic::{AtomicBool, Ordering};
 
 use chimera_fat::h7_spi::Mbr;
 use chimera_flasher::sd::{SdCard, SpiBus};
-use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, run};
-use chimera_image::bank1::{AbortWhy, Bank1Mark, Bank1Sector, Bank1Word};
+use chimera_flasher::{Bar, Clock, Flash, FlashPoll, Io, Marks, Outcome, Step, run};
+use chimera_image::bank1::{AbortWhy, BANK1_BASE, BANK1_END, Bank1Mark, Bank1Sector, Bank1Word};
 use chimera_image::flasher::{BLOB_HEADER, BarSpec, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, Plan};
 use chimera_image::regs::{
     CCR_CLEAR, CR_LOCK, CR_PG, CR_SER, CR_START, KEYS, SR_DBECCERR, SR_ERRORS, busy, erase_cr1,
@@ -89,7 +89,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
     // bytes; `decode` checks every one.
     let bytes = unsafe { read_volatile(ITCM_PLAN as *const [u8; PLAN_LEN]) };
     let Ok(plan) = Plan::decode(&bytes) else {
-        backup_mark(Bank1Mark::Aborted(AbortWhy::Plan), 0);
+        backup_mark(Bank1Mark::Aborted(AbortWhy::Plan));
         reset();
     };
     backup_write(rtc::BKP17R, STEP_PLANNED);
@@ -126,7 +126,7 @@ unsafe extern "C" fn fault() -> ! {
     if WRITING.load(Ordering::Relaxed) {
         halt();
     }
-    backup_mark(Bank1Mark::Aborted(AbortWhy::Fault), 0);
+    backup_mark(Bank1Mark::Aborted(AbortWhy::Fault));
     reset();
 }
 
@@ -166,8 +166,8 @@ fn reset() -> ! {
     }
 }
 
-fn backup_mark(mark: Bank1Mark, crc: u32) {
-    backup_write(rtc::BKP16R, crc);
+fn backup_mark(mark: Bank1Mark) {
+    backup_write(rtc::BKP16R, mark.crc());
     backup_write(rtc::BKP15R, mark.word());
     backup_write(rtc::BKP17R, STEP_MARKED);
 }
@@ -202,15 +202,15 @@ impl Clock for Dwt {
 struct Backup;
 
 impl Marks for Backup {
-    fn step(&mut self, step: u8) {
-        backup_write(rtc::BKP17R, 0x20 | u32::from(step));
+    fn step(&mut self, step: Step) {
+        backup_write(rtc::BKP17R, 0x20 | step as u32);
     }
 
-    fn set(&mut self, mark: Bank1Mark, crc: u32) {
+    fn set(&mut self, mark: Bank1Mark) {
         if mark == Bank1Mark::Writing {
             WRITING.store(true, Ordering::Relaxed);
         }
-        backup_mark(mark, crc);
+        backup_mark(mark);
     }
 }
 
@@ -319,6 +319,9 @@ impl Flash for BankOne {
     }
 
     fn start_program(&mut self, word: Bank1Word, data: &[u8; 32]) {
+        // `Bank1Word` is in S1..S7 by construction; asserted again where the
+        // bytes go out (a panic before `Writing` resets, after it halts).
+        assert!(word.get() >= BANK1_BASE && word.get() + 32 <= BANK1_END);
         regs::write(flash::CCR1, CCR_CLEAR);
         regs::write(flash::CR1, program_cr(regs::read(flash::CR1)));
         for (index, quad) in data.as_chunks::<4>().0.iter().enumerate() {

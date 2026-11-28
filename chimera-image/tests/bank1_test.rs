@@ -3,6 +3,7 @@
 
 //! Bank 1's self-update types and the flasher's plan (ADR 0344).
 
+use chimera_hal::units::{BlockCount, Lba};
 use chimera_image::bank1::{
     AbortWhy, BANK1_BASE, BANK1_MAX, Bank1Mark, Bank1Sector, Bank1Word, ImageLen, VECTOR_WORD,
     vectors_valid,
@@ -71,17 +72,26 @@ fn vectors_are_checked_as_the_bootloader_would_want() {
 fn marks_round_trip_and_strangers_read_none() {
     let all = [
         Bank1Mark::Writing,
-        Bank1Mark::Done,
-        Bank1Mark::Dry,
+        Bank1Mark::Done(0x1A2B_3C4D),
+        Bank1Mark::Dry(7),
         Bank1Mark::Aborted(AbortWhy::Plan),
         Bank1Mark::Aborted(AbortWhy::Fault),
     ];
     for mark in all {
-        assert_eq!(Bank1Mark::from_word(mark.word()), Some(mark));
+        assert_eq!(Bank1Mark::read(mark.word(), mark.crc()), Some(mark));
     }
-    assert_eq!(Bank1Mark::from_word(0), None);
-    assert_eq!(Bank1Mark::from_word(0xB1A1_0499), None);
-    assert_eq!(Bank1Mark::from_word(0xB1A1_0101), None);
+    assert_eq!(Bank1Mark::Writing.crc(), 0, "a mark without a CRC has none");
+    assert_eq!(Bank1Mark::read(0, 0), None);
+    assert_eq!(Bank1Mark::read(0xB1A1_0499, 0), None);
+    assert_eq!(Bank1Mark::read(0xB1A1_0101, 0), None);
+}
+
+/// A run of `blocks` (at least one: `BlockCount` holds no empty run).
+fn run(lba: u32, blocks: u32) -> Run {
+    Run {
+        lba: Lba::new(lba),
+        blocks: BlockCount::new(blocks).expect("a run of blocks"),
+    }
 }
 
 fn plan(runs: &[Run]) -> Option<Plan> {
@@ -106,31 +116,22 @@ fn plan(runs: &[Run]) -> Option<Plan> {
 
 #[test]
 fn a_plan_covers_exactly_the_files_blocks() {
-    let two = [
-        Run {
-            lba: 100,
-            blocks: 2,
-        },
-        Run {
-            lba: 900,
-            blocks: 1,
-        },
-    ];
+    let two = [run(100, 2), run(900, 1)];
     let covered = plan(&two).unwrap();
     assert_eq!(covered.lba(0), Some(100));
     assert_eq!(covered.lba(1), Some(101));
     assert_eq!(covered.lba(2), Some(900));
     assert_eq!(covered.lba(3), None);
-    assert!(plan(&[Run { lba: 1, blocks: 2 }]).is_none());
-    assert!(plan(&[Run { lba: 1, blocks: 4 }]).is_none());
+    assert!(plan(&[run(1, 2)]).is_none());
+    assert!(plan(&[run(1, 4)]).is_none());
     assert!(plan(&[]).is_none());
-    assert!(plan(&[Run { lba: 1, blocks: 3 }, Run { lba: 9, blocks: 0 }]).is_none());
-    assert!(plan(&[Run { lba: 1, blocks: 1 }; 33]).is_none());
+    assert!(plan(&[run(1, 3), run(9, 1)]).is_none());
+    assert!(plan(&[run(1, 1); 33]).is_none());
 }
 
 #[test]
 fn a_plan_round_trips_and_any_flipped_byte_refuses() {
-    let mut original = plan(&[Run { lba: 7, blocks: 3 }]).unwrap();
+    let mut original = plan(&[run(7, 3)]).unwrap();
     original.card_fail = CardFail::Once;
     original.pull = PullAt::Mid;
     let bytes = original.encode();

@@ -5,6 +5,8 @@
 //! the blob's header, and the plan, as bytes both sides build from this
 //! one definition. Little-endian throughout.
 
+use chimera_hal::units::{BlockCount, Lba};
+
 use crate::bank1::ImageLen;
 use crate::crc::Crc32;
 
@@ -84,10 +86,18 @@ pub fn blob_ok(blob: &[u8]) -> bool {
 pub const MAX_RUNS: usize = 32;
 
 /// One run of the file's card blocks: its first device block and length.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Run {
-    pub lba: u32,
-    pub blocks: u32,
+    pub lba: Lba,
+    pub blocks: BlockCount,
+}
+
+impl Run {
+    /// A plan's unused slots.
+    pub const EMPTY: Run = Run {
+        lba: Lba::new(0),
+        blocks: BlockCount::ONE,
+    };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,7 +191,7 @@ impl Plan {
         bar: BarSpec,
         file_runs: &[Run],
     ) -> Option<Plan> {
-        let mut runs = [Run::default(); MAX_RUNS];
+        let mut runs = [Run::EMPTY; MAX_RUNS];
         runs.get_mut(..file_runs.len())?.copy_from_slice(file_runs);
         let plan = Plan {
             mode,
@@ -203,9 +213,10 @@ impl Plan {
     }
 
     fn runs_cover(&self) -> bool {
-        let total = self.runs().iter().try_fold(0u32, |sum, run| {
-            (run.blocks > 0).then(|| sum.checked_add(run.blocks))?
-        });
+        let total = self
+            .runs()
+            .iter()
+            .try_fold(0u32, |sum, run| sum.checked_add(run.blocks.get()));
         self.run_count > 0 && total == Some(self.len.blocks())
     }
 
@@ -213,10 +224,10 @@ impl Plan {
     pub fn lba(&self, block: u32) -> Option<u32> {
         let mut left = block;
         for run in self.runs() {
-            if left < run.blocks {
-                return run.lba.checked_add(left);
+            if left < run.blocks.get() {
+                return run.lba.get().checked_add(left);
             }
-            left -= run.blocks;
+            left -= run.blocks.get();
         }
         None
     }
@@ -264,8 +275,8 @@ impl Plan {
         };
         for (index, run) in self.runs.iter().enumerate() {
             let at = RUNS_AT + 8 * index;
-            bytes[at..at + 4].copy_from_slice(&run.lba.to_le_bytes());
-            bytes[at + 4..at + 8].copy_from_slice(&run.blocks.to_le_bytes());
+            bytes[at..at + 4].copy_from_slice(&run.lba.get().to_le_bytes());
+            bytes[at + 4..at + 8].copy_from_slice(&run.blocks.get().to_le_bytes());
         }
         let mut crc = Crc32::new();
         crc.update(&bytes[..PLAN_CRC_AT]);
@@ -310,12 +321,12 @@ impl Plan {
         }
         let half =
             |index: usize| u16::from_le_bytes([bytes[0x20 + 2 * index], bytes[0x21 + 2 * index]]);
-        let mut runs = [Run::default(); MAX_RUNS];
+        let mut runs = [Run::EMPTY; MAX_RUNS];
         for (index, run) in runs.iter_mut().enumerate() {
             let at = RUNS_AT + 8 * index;
             *run = Run {
-                lba: u32_at(bytes, at),
-                blocks: u32_at(bytes, at + 4),
+                lba: Lba::new(u32_at(bytes, at)),
+                blocks: BlockCount::new(u32_at(bytes, at + 4)).ok_or(PlanFail::Runs)?,
             };
         }
         let plan = Plan {

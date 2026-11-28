@@ -70,7 +70,7 @@ impl Rig {
     }
 
     fn marks(&self) -> Vec<Bank1Mark> {
-        self.marks.all.iter().map(|(mark, _)| *mark).collect()
+        self.marks.all.clone()
     }
 }
 
@@ -90,8 +90,10 @@ fn a_clean_run_writes_the_image_with_the_vector_word_last() {
         1
     );
     assert_eq!(rig.flash.ops[0], Op::Erase(Bank1Sector::S1));
-    assert_eq!(rig.marks(), [Bank1Mark::Writing, Bank1Mark::Done]);
-    assert_eq!(rig.marks.all[1].1, crc(&rig.new));
+    assert_eq!(
+        rig.marks(),
+        [Bank1Mark::Writing, Bank1Mark::Done(crc(&rig.new))]
+    );
     assert_eq!(rig.bar.last, 1000);
     assert!(!rig.bar.went_back);
 }
@@ -121,7 +123,7 @@ fn a_dry_run_reads_everything_and_writes_nothing() {
     assert!(rig.flash.ops.is_empty());
     assert!(!rig.flash.unlocked);
     assert!(rig.holds(&rig.old.clone()));
-    assert_eq!(rig.marks.all, [(Bank1Mark::Dry, crc(&rig.new))]);
+    assert_eq!(rig.marks.all, [Bank1Mark::Dry(crc(&rig.new))]);
 }
 
 #[test]
@@ -136,7 +138,7 @@ fn every_dry_failure_aborts_before_any_erase() {
         (|_, plan| plan.crc ^= 1, AbortWhy::Crc),
         (
             |rig, plan| {
-                let at = rig.runs[0].lba as usize * 512;
+                let at = rig.runs[0].lba.get() as usize * 512;
                 rig.card.disk[at..at + 8].fill(0xFF);
                 let mut spoilt = rig.new.clone();
                 spoilt[..8].fill(0xFF);
@@ -190,7 +192,10 @@ fn a_card_wedged_mid_write_is_initialised_again_before_the_retry() {
     let plan = rig.plan(Mode::Install);
     assert_eq!(rig.go(&plan), Outcome::Done);
     assert!(rig.holds(&rig.new.clone()));
-    assert_eq!(rig.card.inits, 2, "once for the dry run, once before the retry");
+    assert_eq!(
+        rig.card.inits, 2,
+        "once for the dry run, once before the retry"
+    );
 }
 
 #[test]
