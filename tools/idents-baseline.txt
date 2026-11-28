@@ -758,7 +758,11 @@ chimera-core/tests/routing_test.rs 25
 chimera-core/tests/sanity_test.rs 10
 chimera-core/tests/saver_test.rs 28
 chimera-core/tests/scope_test.rs 7
-chimera-core/tests/screen/cases.rs 20
+chimera-core/tests/screen/cases/large.rs 2
+chimera-core/tests/screen/cases/library.rs 6
+chimera-core/tests/screen/cases/orbit.rs 2
+chimera-core/tests/screen/cases/settings.rs 4
+chimera-core/tests/screen/cases/tape.rs 6
 chimera-core/tests/screen/fb.rs 9
 chimera-core/tests/screen/fixtures.rs 16
 chimera-core/tests/screen/input.rs 13
