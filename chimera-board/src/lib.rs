@@ -9,6 +9,12 @@
 // The firmware never prints (chimera#3).
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 #![no_std]
+// The M7's stack (chimera#3, thresholds in clippy.toml): no big local
+// array, no big value copied into a call; tests run on the host.
+#![cfg_attr(
+    not(test),
+    deny(clippy::large_stack_arrays, clippy::large_types_passed_by_value)
+)]
 
 pub mod bank2;
 mod bring_up;

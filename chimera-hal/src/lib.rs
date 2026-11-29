@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #![no_std]
+// The M7's stack (chimera#3, thresholds in clippy.toml): no big local
+// array, no big value copied into a call; tests run on the host.
+#![cfg_attr(
+    not(test),
+    deny(clippy::large_stack_arrays, clippy::large_types_passed_by_value)
+)]
 
 use embedded_graphics_core::draw_target::DrawTarget;
 use embedded_graphics_core::pixelcolor::Rgb565;

@@ -5,6 +5,12 @@
 //! core (`blocks`, `fat`, `dir`, `fsinfo`, `fs`), the card deadline and
 //! presence check, the lost-cluster sweep, and the `Store` over them.
 #![no_std]
+// The M7's stack (chimera#3, thresholds in clippy.toml): no big local
+// array, no big value copied into a call; tests run on the host.
+#![cfg_attr(
+    not(test),
+    deny(clippy::large_stack_arrays, clippy::large_types_passed_by_value)
+)]
 
 pub mod blocks;
 pub mod deadline;

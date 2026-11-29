@@ -11,6 +11,18 @@ disallowed-methods = [
 # holds it. Indices get names (`idx`, `voice_idx`, `row`).
 allowed-idents-below-min-chars = ["x", "y"]
 
+# `large_stack_arrays` (and `large_const_arrays`, which shares the knob):
+# 16 KB, half the 32 KB of DTCM stack the firmware's build.rs guarantees,
+# denied in the crates the firmware links (their non-test code); `just
+# stack-check` holds the built frames.
+array-size-threshold = 16384
+
+# `large_types_passed_by_value` (the same crates): 432 bytes, the largest value the tree
+# passed when the lint came in (a scene's and a source file's records,
+# chimera#3); passing those by reference changes the image, so the limit
+# starts there and any larger value fails.
+pass-by-value-size-limit = 432
+
 # `multiple_crate_versions` (denied in the firmware crates): duplicates the
 # firmware's dependencies bring and Chimera can't remove without bumping
 # them, which moves the image. cortex-m 0.7 pins bare-metal 0.2 and

@@ -793,6 +793,10 @@ impl Default for TapeDelay {
 }
 
 impl TapeDelay {
+    #[expect(
+        clippy::large_stack_arrays,
+        reason = "host and tests only: the firmware builds it in place (`init_in_place`)"
+    )]
     pub fn new() -> Self {
         Self {
             buffer: [0; MAX_DELAY_SAMPLES],
