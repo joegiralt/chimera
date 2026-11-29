@@ -27,8 +27,8 @@ def recipes():
 
 
 def check_body():
-    """`check`'s lines with each `just check-<part>` it runs expanded in
-    place, as it runs them."""
+    """`check`'s lines with each argument-free `just <recipe>` it runs
+    expanded in place, as it runs them."""
     r = recipes()
 
     def expand(name):

@@ -111,7 +111,7 @@ _editor-wasm crate out:
     name="$(basename "$out")"
     mkdir -p "$(dirname "$out")"
     cp "target-wasm/wasm32-unknown-unknown/wasm/$(echo {{crate}} | tr - _).wasm" "$out"
-    size() { echo "$name $1: $(($(wc -c < "$out"))) bytes, $(gzip -9c "$out" | wc -c) gzipped"; }
+    size() { echo "$name $1: $(($(wc -c < "$out"))) bytes, $(($(gzip -9c "$out" | wc -c))) gzipped"; }
     size built
     bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
     "$bin/llvm-strip" "$out"
@@ -449,7 +449,7 @@ check-itcm elf:
 check-no-gate bin:
     #!/usr/bin/env bash
     set -euo pipefail
-    n=$(grep -a -c -e BANK2-GATE-BUILD -e SLOT-GATE-BUILD -e 'PULL NOW' "{{bin}}") || [ $? -eq 1 ]
+    n=$(LC_ALL=C grep -a -c -e BANK2-GATE-BUILD -e SLOT-GATE-BUILD -e 'PULL NOW' "{{bin}}") || [ $? -eq 1 ]
     if [ "${n:-0}" != 0 ]; then echo "{{bin}} is a bank2-gate build: never ship it" >&2; exit 1; fi
 
 # Stock bootloader SD flash erases sectors 1..size/128K+1: a .bin of 917,504 B
@@ -496,7 +496,7 @@ check-slots elf bk2:
         read -r name to <<< "$gap"
         from=$(sym "$name"); to=$((to))
         [ -n "$from" ] || { echo "{{elf}}: $name missing: not the 1 MB bank2.x layout (ADR 0272)" >&2; exit 1; }
-        n=$(head -c $((to - 0x08100000)) {{bk2}} | tail -c $((to - from)) | tr -d '\377' | wc -c)
+        n=$(($(head -c $((to - 0x08100000)) {{bk2}} | tail -c $((to - from)) | LC_ALL=C tr -d '\377' | wc -c)))
         if [ "$n" != 0 ]; then echo "{{bk2}}: $n B not 0xFF from $name to $(printf %#x $to): lld's fill did not hold" >&2; exit 1; fi
     done
     # The stubs are data to the ELF (objdump shows .word): their code bytes
@@ -549,8 +549,8 @@ release version *flags:
     {{utils}} bank2-seal --check "$out/CHIMERA.BIN" "$out/CHIMERA.BK2"
     for b in "$out/CHIMERA.BIN" "$out/CHIMERA.BK2"; do just check-bin-paths "$b"; done
     # No .bk2 under a .bin name: only the .bk2 starts CHIMERA2.
-    if head -c 8 "$out/CHIMERA.BIN" | grep -qa CHIMERA2; then echo "CHIMERA.BIN is a .bk2" >&2; exit 1; fi
-    head -c 8 "$out/CHIMERA.BK2" | grep -qa CHIMERA2 || { echo "CHIMERA.BK2 is not a .bk2" >&2; exit 1; }
+    if head -c 8 "$out/CHIMERA.BIN" | LC_ALL=C grep -qa CHIMERA2; then echo "CHIMERA.BIN is a .bk2" >&2; exit 1; fi
+    head -c 8 "$out/CHIMERA.BK2" | LC_ALL=C grep -qa CHIMERA2 || { echo "CHIMERA.BK2 is not a .bk2" >&2; exit 1; }
     # The factory set: the card's CHIMERA folder as a tester copies it, one
     # root: the public build's Sounds and demo projects, TAPE's Sounds and
     # the sources they play in TAPES, the engine maps in MAPS (fresh from the param
@@ -670,15 +670,9 @@ check-host $CHIMERA_STAMP_CLEAN="1":
     cargo test -p chimera-core --test all_pages_walk_test -- --ignored
     # WALK's kept glyph styles (ADR 0209): host only, never in firmware.
     cargo test -p chimera-core --features walk-styles --test tape_walk_glyph_test
-    # TAPE's UI with bank 2 closed, through the host's own door (ADR 0175).
-    cargo test -p chimera-core --features bank2 --test tape_closed_ui_test
+    # bank 2's doors through the host's own (`--features bank2`).
+    just test-bank2
     cargo test -p chimera-core --features bank2-gate --test console_parse_test --test console_answer_test --test bank2_status_test --test bank2_close_test
-    # TAPE's, the reverb's, VA FM's and solos' (and the solos fuzzed against their pairs), the LFO raster's, FUZZ's, FB's, SEM's, GRAIN's, the VCA gate's, ALGO's and the streamed loads' bank-1 sides through the host's own door.
-    cargo test -p chimera-engine --features bank2,test-support --test tape_proxy_test --test reverb_proxy_test --test va_proxy_test --test va_solo_door_test --test va_solo_fuzz_test --test lfo_proxy_test --test fuzz_proxy_test --test fed_proxy_test --test sem_proxy_test --test stream_door_test --test glyph_door_test --test grain_proxy_test --test gate_proxy_test --test depth_proxy_test --test algo_door_test --test modal_door_test --test midi_door_test
-    # ORBIT's runner and pages through the host's own door: open it plays as before the move, closed nothing (ADR 0208); a closed door keeps each Part's map record for its saves (private #815).
-    cargo test -p chimera-core --features bank2 --test orbit_door_test --test part_eq_door_test --test part_peaks_door_test --test stereo_door_test --test comp_key_door_test --test randomize_door_test --test drum_groups_door_test --test part_voices_door_test --test feel_door_test --test algo_pages_door_test --test midi_ui_door_test --test midi_map_door_test --test midi_boot_door_test --test ed_door_test --test mpe_closed_door_test --test bindings_codec_test --test replace_guard_test --test controller_page_test --test library_ui_test --test exclusive_state_test
-    # A DRUM Part's kit in the library and its status through the host's own door, open and closed (ADR 0305).
-    cargo test -p chimera-core --features bank2 --test kit_library_test --test kit_library_closed_test
     just test-fat-tools
     # TAPE's load tests under the firmware's own feature set.
     just test-firmware-features
@@ -691,6 +685,19 @@ check-host $CHIMERA_STAMP_CLEAN="1":
     # Every host crate at once, features unified as a workspace build sees
     # them (bank 2's proxies in); the firmware crates build only for the target.
     cargo check --workspace --exclude chimera-stm32 --exclude chimera-board --exclude chimera-bootloader
+
+# The host tests through bank 2's own host door (`--features bank2`), the
+# lines a Mach-O host refused (chimera#4); `just test-bank2 --no-run` builds
+# them only (CI's macOS job).
+test-bank2 *flags:
+    # TAPE's UI with bank 2 closed, through the host's own door (ADR 0175).
+    cargo test -p chimera-core --features bank2 --test tape_closed_ui_test {{flags}}
+    # TAPE's, the reverb's, VA FM's and solos' (and the solos fuzzed against their pairs), the LFO raster's, FUZZ's, FB's, SEM's, GRAIN's, the VCA gate's, ALGO's and the streamed loads' bank-1 sides through the host's own door.
+    cargo test -p chimera-engine --features bank2,test-support --test tape_proxy_test --test reverb_proxy_test --test va_proxy_test --test va_solo_door_test --test va_solo_fuzz_test --test lfo_proxy_test --test fuzz_proxy_test --test fed_proxy_test --test sem_proxy_test --test stream_door_test --test glyph_door_test --test grain_proxy_test --test gate_proxy_test --test depth_proxy_test --test algo_door_test --test modal_door_test --test midi_door_test {{flags}}
+    # ORBIT's runner and pages through the host's own door: open it plays as before the move, closed nothing (ADR 0208); a closed door keeps each Part's map record for its saves (private #815).
+    cargo test -p chimera-core --features bank2 --test orbit_door_test --test part_eq_door_test --test part_peaks_door_test --test stereo_door_test --test comp_key_door_test --test randomize_door_test --test drum_groups_door_test --test part_voices_door_test --test feel_door_test --test algo_pages_door_test --test midi_ui_door_test --test midi_map_door_test --test midi_boot_door_test --test ed_door_test --test mpe_closed_door_test --test bindings_codec_test --test replace_guard_test --test controller_page_test --test library_ui_test --test exclusive_state_test {{flags}}
+    # A DRUM Part's kit in the library and its status through the host's own door, open and closed (ADR 0305).
+    cargo test -p chimera-core --features bank2 --test kit_library_test --test kit_library_closed_test {{flags}}
 
 # The shipping firmware sets in release, each held to its bank budgets,
 # ITCM and door placement; the jump stub and chimera-theory on the target.

@@ -5,16 +5,14 @@
 # pull requests run the tools' tests and scans, fmt, the host tests, loom,
 # clippy, the shipping firmware with its bank budgets and ORBIT's stack
 # check, and the macOS host build; the bench builds, their clippy, the
-# release binaries, the stack check over every set, the fuzz targets and
-# the single-letter names' ratchet (`just idents`, ADR 0342) run nightly
-# and on demand; the
-# tools job checks both ratchet lists against the pull request's base on
-# every push. No secrets: it builds and tests only. rust-cache keeps the
-# registry and the dependencies' builds, not the workspace's own, and only
-# from main; the nightly jobs restore but never save, so the cache stays
-# inside GitHub's 10 GB. The source lives in the
-# private repo at tools/oss-root/.github/workflows/ci.yml; `just oss-export`
-# puts it here.
+# release binaries, the stack check over every set, the fuzz targets and the
+# single-letter names' ratchet (`just idents`, ADR 0342) run nightly and on
+# demand; the tools job checks both ratchet lists against the pull request's
+# base on every push. No secrets: it builds and tests only. rust-cache keeps
+# the registry and the dependencies' builds, not the workspace's own, and
+# only from main; the nightly jobs restore but never save, so the cache
+# stays inside GitHub's 10 GB. The source lives in the private repo at
+# tools/oss-root/.github/workflows/ci.yml; `just oss-export` puts it here.
 
 name: CI
 
@@ -153,9 +151,10 @@ jobs:
       # cached); every other set's nightly in check-release.
       - run: just stack-check orbit
 
-  # macOS (chimera#4): the host crates with bank 2 (Mach-O refuses an ELF
-  # section name), and the ORBIT firmware split, sealed and placement-checked
-  # under BSD awk, wc and dd.
+  # macOS (chimera#4): the host crates and check-host's bank-2 tests built
+  # (Mach-O refuses an ELF section name), and the ORBIT firmware split,
+  # sealed and placement-checked under macOS's awk, wc, dd and tr. The
+  # recipes' bash is the image's Homebrew one (4.4 or later: README).
   macos:
     name: macOS host build and firmware split
     runs-on: macos-15
@@ -170,7 +169,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: bash --version | head -1 && command -v bash
       - run: cargo build -p chimera-core -p chimera-engine --features bank2
+      - run: just test-bank2 --no-run
       - run: cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release --features orbit
       - run: mkdir -p target/macos && just bank2-split target/thumbv7em-none-eabihf/release/chimera-stm32 target/macos/chimera-orbit
 
