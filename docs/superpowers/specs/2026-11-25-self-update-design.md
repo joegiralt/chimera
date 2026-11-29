@@ -23,7 +23,7 @@ Today the editor `put`s `CHIMERA.BK2` to the card over the console. Then it rebo
 These facts come from the repo and the research report:
 
 - **The bootloader validates nothing.** Without a held button, 1.09 loads MSP from 0x08020000 and branches to word 1 (`bootloader.cpp:304-310`, research Q1). If the vector table is erased, it faults into its own `while(1)` HardFault handler, and the screen stays black until power is cycled. That is inferred from the source, not tried on a unit. MENU held at power-on stays in the bootloader menu: button 1 is FLASH, which writes a root `*.bin` chosen with −/+ to 0x08020000; 2 is DFU; 3 is SD card access (USB mass storage).
-- **The card is SPI2, polled,** at 25 MHz from PLL2P's 100 MHz (`chimera-board/src/sd.rs`, `clocks.rs`). TAPE streaming already reads it raw: `Store::runs` turns a file into at most `MAX_RUNS` = 32 device-block runs (`Extents`, `chimera-hal/src/store.rs`). `sd_proto` (CMD17/CMD18 frames, CRC7/16, the token scan, the multi-block `Walk`), `sd_addr` (SDSC/SDHC addressing) and `h7_spi` (SPI2 register sequences) are pure and host-tested, and `card_dma.rs` runs them under DMA.
+- **The card is SPI2, polled,** at 25 MHz from PLL2P's 100 MHz (`chimera-board/src/sd.rs`, `clocks.rs`). TAPE streaming already reads it raw: `Store::runs` turns a file into at most `MAX_RUNS` = 32 device-block runs (`Extents`, `chimera-hal/src/store.rs`). `sd_proto` (CMD17/CMD18 frames, CRC7/16, the token scan, the multi-block `Walk`), `sd_addr` (SDSC/SDHC addressing) and `h7_spi` (SPI2 register sequences) are pure and host-tested, and `card_dma.rs` runs them under DMA. (The flasher, as built, reads through `embedded_sdmmc` instead: § 13.)
 - **Bank 2's installer** (`chimera-image::install`, `regs.rs`, `chimera-board/src/bank2.rs`) already erases and programs flash from the card. It uses 32-byte flash words at ×32, an `ERASE_TIMEOUT_MS` of 6 s and a `WORD_TIMEOUT_MS` of 5 ms, writes a commit word last and reads back before it trusts the result. Bank 1's registers (KEYR1/CR1/SR1/CCR1) have the same bits at offset −0x100.
 - **The IWDG** times out after 100 ms (`WATCHDOG_TIMEOUT_MS`) and is kicked by the controls tick. Once interrupts are off, whatever runs has to kick it itself.
 - **The seal** (`BANK2_SEAL`, 8 bytes, a linker-placed static in bank 1) pairs a `.bin` with its `.bk2`. The host checks that the `.bk2`'s seal appears in the `.bin` exactly once (`chimera-utils bank2-seal --check`).
@@ -44,7 +44,7 @@ The new bank 1 boots, finds its bank 2 stale, and installs the staged `.bk2` (th
 
 | Option | For | Against | Verdict |
 |---|---|---|---|
-| **A. ITCM flasher, streams the `.bin` from the card by a plan of runs (chosen)** | Self-contained by its own link. RAM is free once the instrument stops. A raw reader already exists (pure `sd_proto`). The dry run proves the reader before any erase. | A second link in the build. The flasher needs its own card init. | Chosen |
+| **A. ITCM flasher, streams the `.bin` from the card by a plan of runs (chosen)** | Self-contained by its own link. RAM is free once the instrument stops. A raw reader already exists (pure `sd_proto`; as built, `embedded_sdmmc`, § 13). The dry run proves the reader before any erase. | A second link in the build. The flasher needs its own card init. | Chosen |
 | B. Flasher runs in place from bank 2 (read-while-write across banks, RM0433 § 4) | No copy, no ITCM map | Bank 2 code calls into bank 1 freely (`memcpy`, `core::fmt`, the panic handler, outlined fragments, ADR 0251 § outliner): proving that none of it is reached while bank 1 is erased would need a new post-link check, and its failure mode is a fault mid-write. Its fault handlers would also have to live outside bank 1. | Rejected: a separate link proves isolation for free |
 | C. Hold the whole `.bin` in RAM, then write it | No card reader in the flasher | 912 KB needs AXI + D2 + SRAM4 + DTCM (about 992 KB) while the FAT reader filling them still runs out of the same RAM. As bank 1 grows to 917,504 B the margin is gone. A failure while filling can't return safely either. | Rejected: fragile, no margin |
 | D. Stage the `.bin` in bank 2 and copy it across | No card reads during the window | The `.bk2` fills bank 2 exactly (0272). Staging there erases the door and the flasher with it. | Rejected: no room |
@@ -109,7 +109,7 @@ The size and CRC on the command line make it "install exactly this image". A lef
 
 The answer is a `RestartKind::Bank1` in `restart_after`. It is taken only once the answer is `sent`, as `dfu`'s is, so a stalled answer keeps the unit up for the host to ask again. The handoff (§ 5.4) runs in place of a reset.
 
-**Gate verbs** (cargo feature `bank1-gate`, never shipped), after `bank2-gate`'s:
+**Gate verbs** (cargo feature `bank2-gate`, never shipped), after `bank2 erase`/`pull`:
 - `bank1 dry <size> <crc>`: everything up to and including the flasher's dry run, then a reset back into the same firmware. Bank 1 is never erased.
 - `bank1 install --same <size> <crc>`: skips the "already installed" check, so the running image can be rewritten onto itself.
 - `bank1 pull <point>`: the next install holds 3 s for a hand on the power. The points are `erased` (sector 1 erased), `mid` (sector 4 written) and `vectors` (just before the vector word).
@@ -151,10 +151,10 @@ All of this runs from bank 2 flash. Bank 1 is still intact, so calling bank-1 he
 ### 5.5 The flasher image
 
 - **Crate `chimera-flasher`**, `no_std`, two parts:
-  - `lib.rs`: the pure core (§ 5.6), generic over four traits: `Card` (`read_run(lba, count, sink)`, `init()`), `Flash` (`erase(Bank1Sector)`, `program(Bank1Word, &[u8; 32])`, `read(Bank1Word) -> Result<[u8; 32], Ecc>`), `Bar` (`progress(per_mille)`, `failed()`) and `Kick`. It is host-tested.
-  - `main.rs`: the register shell. It runs SPI2 polled (`h7_spi`'s ops without the DMA ones), FLASH bank 1, IWDG KR, SPI1 + DC GPIO for the bar, RTC BKP15R and `AIRCR.SYSRESETREQ`.
+  - `lib.rs`: the pure core (§ 5.6), generic over five traits: `Card` (`init()`, `read(Lba, &mut [Block])`), `Flash` (`unlock`, `start_erase(Bank1Sector)`, `start_program(Bank1Word, &FlashWordBytes)`, `poll`, `finish`, `read(Bank1Word) -> Option<FlashWordBytes>`), `Bar` (`progress(PerMille)`, `failed()`), `Marks` and `Clock`; `screen` (the bar and the failure, over a `Paint`) and `sd` (`embedded_sdmmc` over a `SpiBus`). All host-tested.
+  - `main.rs`: the register shell. It runs SPI2 polled (8-bit frames, mode 3, set by the flasher), FLASH bank 1, IWDG KR, SPI1 + DC GPIO for the screen, RTC BKP15R/16R (17R in a gate build) and `AIRCR.SYSRESETREQ`.
 
-  It depends only on `chimera-image` (the types, CRC-32, flash register values) and `chimera-fat` (`sd_proto`, `sd_addr`, `h7_spi`), all pure. It is built `opt-level = "z"`, `panic = "abort"`, and its panic handler is the fault path.
+  It depends on `chimera-image` (the types, CRC-32, flash register values), `chimera-hal` (units, `Extents`), `chimera-fat` (`h7_spi`'s dividers), `embedded-hal` and `embedded-sdmmc`. It is built `opt-level = "z"`, `panic = "abort"`, and its panic handler is the fault path.
 - **Its own link** (`chimera-flasher/memory.x`): one region, `ITCM_FLASHER` 0x0400–0xE000. The vector table comes first (1 KB aligned at 0x0400, so VTOR is legal), then `.text`, `.rodata`, `.data` and `.bss` (the reset handler zeroes `.bss`; `.data` travels in the image, there being no separate load address). A reference to anything outside fails the link, so the "isolated from bank 1" proof comes for free.
 - **ITCM at update time:**
 
@@ -276,7 +276,7 @@ The design's own claims are that the bootloader is never touched, that the softw
 | Where | Bytes | Against |
 |---|---|---|
 | **Bank 2: the flasher blob** | ≤ 12 KB, asserted (§ 12, § 13 for the built size); estimated 4–6 KB (card init + CMD18 walk ~1.5 KB, flash ops ~0.6 KB, CRC-32 bitwise ~0.1 KB, core + retries ~1 KB, bar ~0.15 KB, vectors and fault ~0.3 KB, header) | ORBIT bank 2 681,152 B used of 1 MB (`tools/bank2-budget.txt`): ~365 KB free, almost all in S4–S7 |
-| **Bank 2: `SelfUpdateDoor`** (verify, pairing, plan, handoff, `bank1` parse and answers, status lines, gate verbs behind `bank1-gate`) | ~4 KB, S4 group | the same |
+| **Bank 2: `SelfUpdateDoor`** (verify, pairing, plan, handoff, `bank1` parse and answers, status lines, gate verbs behind `bank2-gate`) | ~4 KB, S4 group | the same |
 | **Bank 1: stubs and the update path** (0198 point 2) | estimated ≤ 600 B: the `bank1` verb and its closed-door answer (~150), `put`'s root `CHIMERA.BIN` target and its `vectors_valid` check (~250), `RestartKind::Bank1` calling the door (~60), BKP15R's read at boot (~80), the door field | ORBIT bank 1 912,280 B: 5,224 B free. Every set's line rises by its measured growth, citing ADR 0344 |
 | **RAM while the instrument runs** | 0 B static; ≤ 1 KB of UI stack during the verify | AXI 2,400 B above margin on ORBIT, ITCM 2,048 B, D2 3,040 B (ADR 0341): all untouched |
 | **RAM at update time** | ITCM only: ≤ 12 KB blob, 4 KB buffer in its `.bss`, the plan and the stack above it: under 0x10000 − 0x400 = 63 KB | the instrument has stopped; its ITCM state is dead |
@@ -326,7 +326,7 @@ All of it runs under `flock ~/dev/.unit-lock`. Nothing writes 0x08000000. The ow
 
 | Gate | What | Who |
 |---|---|---|
-| G1 dry | `bank1-gate` build by DFU, then `put` its own `.bin`; `bank1 dry`. Expect a reset into the same firmware, `bank1 last dry ok <crc>`, audio back, a project loads. Repeat ×5, with a TAPE stream playing during the command (the quiesce mid-CMD18). | Claude |
+| G1 dry | `bank2-gate` build by DFU, then `put` its own `.bin`; `bank1 dry`. Expect a reset into the same firmware, `bank1 last dry ok <crc>`, audio back, a project loads. Repeat ×5, with a TAPE stream playing during the command (the quiesce mid-CMD18). | Claude |
 | G2 same | `bank1 install --same`: bank 1 rewritten with its own bytes. Boot, `status`, `bank1 last ok`, `bank2 open` unchanged, a full e2e pass (memory "Unit end-to-end test"). Time it. | Claude |
 | G3 up | rc1 → rc2 with a changed bank 2: put both, `bank1 install`. Expect the boot's `.bk2` install, `bank2 open <rc2>`, `bank1 last ok`. Record audio across it (MOTU 6–7): silence, no pop beyond a reset's. | Claude |
 | G4 down | rc2 → rc1 by the same route (both carry a flasher). | Claude |
@@ -386,7 +386,7 @@ Where the implementation differs from §§ 5–6, and why:
 | `bank1 dry` ×3 | `bank1 last dry ok`, each 5.3 s from the command to the console back; bank 1 untouched |
 | `bank1 install --same` | answered in 2.2 s, console back 15 s later; `bank1 last ok` |
 | Self-update down to the 0.4.0 release | 91 s end to end; `build 0.4.0 de07edf9`, `bank2 open … seal=11fb160bf6afa16a` |
-| G1 with a TAPE stream playing (TAPE GATE, BED7 25 s streamed, WALK; card IRQ busy) ×3 | each `bank1 dry` mid-stream: back in 6.3 s, `bank1 last dry ok 20b61e7d`; the flasher's own card init recovers the bus a stream left mid-CMD18 |
+| G1 with a TAPE stream playing (TAPE GATE, BED7 25 s streamed, WALK; card IRQ busy) ×3 | each `bank1 dry` mid-stream: back in 6.3 s, `bank1 last dry ok 20b61e7d`; the flasher's own card init (the hand-written driver, before § 13) recovers the bus a stream left mid-CMD18 |
 | G5, door closed | not reached: the gate's `bank2 erase` empties S0 while the door is open, and the UI loop's next call into bank 2 hangs (the interrupts still feed the watchdog). The verb is a power-pull aid; it needs the power cycle after it. Bank 1 is untouched and the boot reinstalls the staged `.bk2`. The refusal itself is host-tested (`console_answer_test::bank1_with_the_door_closed_refuses_and_status_says_nothing_of_it`). |
 | G5, fragmented `/CHIMERA.BIN` | not reachable on this card: 40 one-cluster holes made with tuning files, the `.bin` put over them, and `bank1 dry` ran (`dry ok`). On the unit's 14.8 GB FAT32 card the 902,688 B image spans about 28 clusters, under the 32-run limit, and `put` frees the old file's run first. The refusal is host-tested (`self_update_test::a_file_in_more_than_32_runs_is_refused`); the filler files were removed. |
 | Restore | self-update down to 0.4.0 de07edf9 (93 s), `MIDI.PRGIN` OFF |
@@ -398,13 +398,13 @@ Two bugs found on the unit, both fixed:
 - **The backup registers' base** was RTC + 0x100 (another family's layout), so no mark reached `status`. It is now RTC + 0x50, named through the PAC in the board.
 - **A reset right after a backup write lost the write.** Every mark and step is now read back until it holds.
 
-## 13. As reviewed (2026-11-29, ADR 0347)
+## 13. As reviewed (2026-11-29, ADR 0344 revised)
 
 Two reviews of the carried PR (chimera#21) changed the build. Where §§ 5–8 and § 12 differ from it, this section holds:
 
-- **The card is `embedded_sdmmc`'s,** the driver the firmware already reads it with, over a `SpiDevice` on the polled byte bus and a delay that kicks. The hand-written driver, its commands in `sd_proto`/`sd_addr` and its tests are gone. G1 is to be run again on the unit for the new driver.
+- **The card is `embedded_sdmmc`'s,** the driver the firmware already reads it with, with the firmware's acquire options (CRC on, 3 retries, so a lost card ends red in seconds), over a `SpiDevice` on the polled byte bus and a delay that kicks. SPI2's frame (8 bits) and mode (3) are set by the flasher, not inherited. A byte-level fake card holds the path on the host (`chimera-flasher/tests/sd_test.rs`). The hand-written driver, its commands in `sd_proto`/`sd_addr` and its tests are gone. G1 is to be run again on the unit for the new driver.
 - **A failed write blanks DON'T POWER OFF** before the bar turns red (`chimera_flasher::screen`, pure over a `Paint`; the bands `BAR` and `WARN` are constants; the plan carries the background).
-- **The tail is retried:** a whole-image CRC mismatch, an ECC error in it or a vector word that fails writes S1 again and checks again, three tries in all.
+- **The tail is retried:** a whole-image CRC mismatch, an ECC error in it or a vector word that fails writes S1 again and checks again, three tries in all; a vector word left programmed wrong after the last try is erased once more, so `Failed` leaves erased vectors.
 - **A late op is waited out:** past its bound, as long again before FLASH_CR1 is written; still busy, the run fails with nothing more started.
 - **INSTALLING** names the staged image's version, none when the image pairs with bank 2 in flash.
 - **No breadcrumbs:** BKP17R holds only a gate build's `card-fail` arming, read by that build's flasher, which wraps its card; the run and the plan carry nothing gate-only. A refused install drops the gate's armings.
@@ -416,8 +416,9 @@ Two reviews of the carried PR (chimera#21) changed the build. Where §§ 5–8 a
 
   | Set | Bank 1 | Bank 2 used | Blob |
   |---|---|---|---|
-  | default | 896,904 → 898,184 (+1,280) | 647,328 → 663,008 (+15,680) | 10,552 B |
-  | orbit | 912,160 → 913,488 (+1,328) | 680,544 → 696,160 (+15,616) | 10,552 B |
-  | bank2-gate | 901,680 → 902,592 (+912) | 647,296 → 663,648 (+16,352) | 10,696 B |
+  | default | 896,904 → 898,176 (+1,272) | 647,328 → 663,296 (+15,968) | 10,672 B |
+  | orbit | 912,160 → 913,480 (+1,320) | 680,544 → 696,448 (+15,904) | 10,672 B |
+  | bank2-gate | 901,680 → 902,576 (+896) | 647,296 → 663,904 (+16,608) | 10,808 B |
 
   As carried, before the review: bank 1 898,136 / 913,224 / 902,736, bank 2 664,416 / 697,600 / 665,088, blob 10,204 B. The blob's ceiling is 12,288 B.
+- **The flasher's stack** (0xE12C–0x10000, ~7.9 KB, above the plan) has no depth check: the blob links as the raw image, so `just stack-check` has no ELF of it. Its frames are small (embedded-sdmmc's included); an overflow would reach `.bss` (`WRITING`), and a write-phase fault would then reset instead of halting, into the same black-screen recovery.
