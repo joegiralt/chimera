@@ -376,44 +376,44 @@ check-door-placed elf:
     #!/usr/bin/env bash
     set -euo pipefail
     syms=$(rust-nm -C {{elf}})
-    orbit=()
-    if grep -q 'chimera_engine::orbit::door::' <<< "$syms"; then orbit=('chimera_engine::orbit::door::' 'ui::orbit::raster::' 'ui::orbit::draw::cell_text$' 'ui::orbit::draw::viz_key$'); fi
-    nrpn=()
+    # One list, never empty when expanded: stock macOS bash 3.2 calls an
+    # empty array unbound under `set -u`.
+    pats=()
+    if grep -q 'chimera_engine::orbit::door::' <<< "$syms"; then pats+=('chimera_engine::orbit::door::' 'ui::orbit::raster::' 'ui::orbit::draw::cell_text$' 'ui::orbit::draw::viz_key$'); fi
     # A text symbol: a gate on any symbol also trips on rodata alone.
-    if grep -qE ' [tT] .*chimera_engine::nrpn::' <<< "$syms"; then nrpn=('chimera_engine::nrpn::'); fi
+    if grep -qE ' [tT] .*chimera_engine::nrpn::' <<< "$syms"; then pats+=('chimera_engine::nrpn::'); fi
     # USB audio's stream (ADR 0248), where `usb-audio` links it (every
     # shipping build, ADR 0256): whatever of it the inliner leaves out of
     # USB MIDI's door poll.
-    if grep -qE ' [tT] .*(usb_audio::door::|chimera_midi::uac::)' <<< "$syms"; then nrpn+=('(usb_audio::door::|chimera_midi::uac::)'); fi
-    pipe=()
+    if grep -qE ' [tT] .*(usb_audio::door::|chimera_midi::uac::)' <<< "$syms"; then pats+=('(usb_audio::door::|chimera_midi::uac::)'); fi
     # The pipe's layers inline into `DinPipe::feed`; any left out of line
     # are checked too.
     if grep -q 'midi_in::DinPipe' <<< "$syms"; then
-        pipe=('midi_in::DinPipe>::door_feed$' 'midi_in::DinPipe>::door_idle$' 'midi_in::DinPipe>::')
+        pats+=('midi_in::DinPipe>::door_feed$' 'midi_in::DinPipe>::door_idle$' 'midi_in::DinPipe>::')
         for p in 'midi_in::Counted' 'chimera_midi::stream::' 'chimera_midi::ctl::' 'chimera_midi::sense::' 'chimera_midi::sysex::'; do
-            if grep -qE " [tT] .*$p" <<< "$syms"; then pipe+=("$p"); fi
+            if grep -qE " [tT] .*$p" <<< "$syms"; then pats+=("$p"); fi
         done
     fi
     # The MIDI UI's door entries always link; whatever of `ui::midi` the
     # inliner leaves out of them is checked too, and MIDI MAP's entries
     # (`hear_in`, `map_in`) where `midi-map` links them.
-    midi_ui=('ui::UiState>::hand_in$')
+    pats+=('ui::UiState>::hand_in$')
     for p in 'ui::midi::' 'ui::pointing::' 'ui::UiState>::hear_in$' 'ui::UiState>::map_in$' 'ui::UiState>::focus_note$' 'ui::UiState>::out_in$' 'chimera_midi::take::' 'chimera_midi::law::' 'chimera_midi::rel::' 'chimera_midi::learn::' 'chimera_midi::out::'; do
-        if grep -qE " [tT] .*$p" <<< "$syms"; then midi_ui+=("$p"); fi
+        if grep -qE " [tT] .*$p" <<< "$syms"; then pats+=("$p"); fi
     done
     # DRUM's voice groups (ADR 0280): the door's entry always links, the
     # count where the inliner leaves it out of them.
-    midi_ui+=('ui::kit_groups::')
-    if grep -qE ' [tT] .*drum::groups::' <<< "$syms"; then midi_ui+=('drum::groups::'); fi
+    pats+=('ui::kit_groups::')
+    if grep -qE ' [tT] .*drum::groups::' <<< "$syms"; then pats+=('drum::groups::'); fi
     # MAX VOICES and RESERVE (ADR 0281): the door's entry; and what the
     # linker script pins beside it, where it has a symbol of its own (the
     # toast check's instance, the rule when not inlined).
-    midi_ui+=('ui::part_voices::')
+    pats+=('ui::part_voices::')
     # SMART EQ's band (ADR 0296): the door's entry.
-    midi_ui+=('ui::smart_eq::')
-    if grep -qE ' [tT] .*ToastTimer>::shows' <<< "$syms"; then midi_ui+=('ToastTimer>::shows'); fi
-    if grep -qE ' [tT] .*Shares>::refusal' <<< "$syms"; then midi_ui+=('Shares>::refusal'); fi
-    for pat in "${orbit[@]}" "${nrpn[@]}" "${pipe[@]}" "${midi_ui[@]}" 'midi_map::codec::' 'va::osc::door::' 'va::osc::solo::' 'part_eq::dsp::' 'va::lbfm::render_loop' 'VaEngine>::render_loopfm' 'chimera_engine::lfo_glyph::draw::' 'voice_fx::fuzz::Fuzz' 'voice_fx::look::render' 'filter::clean::Clean>::fed$' 'filter::dirty::Dirty>::fed$' 'filter::ladder::Ladder>::fed$' 'filter::k2040::K2040>::fed::' 'filter::sem::kern::' 'ui::jog::Jog>::pass' 'va::noise::kern::' 'dsp::delay::grain::' 'dsp::delay::tape::' 'dsp::chorus::kern::' 'dsp::grain::core::' 'voice::gate::kern::' 'voice::depth::kern::' 'dsp::modal::kern::' 'dsp::modal::bowed::render_bowed$' 'StringVoice>::render$' 'StringVoice>::colour$' 'algo::engine::kern::' 'algo::kernel::Kernel>::render_ops::' 'ui::pit_tuner::calc::' 'ui::walk::machine_edit_in' 'ui::walk::tape_note_in' 'ui::walk::tape_held_in' 'ui::walk::tape_fmt_in' 'ui::walk::law_text_in' 'ui::walk::delay_note_in' 'ui::walk::readout_word_in' 'ui::walk::tape_writes_in' 'ui::walk::band_note_in' 'stretch::grain::Grains>::on' 'randomize::kern::' 'console::ed::' 'ui::notes::' 'part_peaks::kern::' 'ui::part_meter::' 'rev::duck::run' 'comp_key::kern::' 'Instrument>::clear_avail_in$' 'Instrument>::admit_sym_in$' 'Instrument>::strike_ready_in$' 'Instrument>::ringing_kits_in$' 'Instrument>::follows_in$'; do
+    pats+=('ui::smart_eq::')
+    if grep -qE ' [tT] .*ToastTimer>::shows' <<< "$syms"; then pats+=('ToastTimer>::shows'); fi
+    if grep -qE ' [tT] .*Shares>::refusal' <<< "$syms"; then pats+=('Shares>::refusal'); fi
+    for pat in "${pats[@]}" 'midi_map::codec::' 'va::osc::door::' 'va::osc::solo::' 'part_eq::dsp::' 'va::lbfm::render_loop' 'VaEngine>::render_loopfm' 'chimera_engine::lfo_glyph::draw::' 'voice_fx::fuzz::Fuzz' 'voice_fx::look::render' 'filter::clean::Clean>::fed$' 'filter::dirty::Dirty>::fed$' 'filter::ladder::Ladder>::fed$' 'filter::k2040::K2040>::fed::' 'filter::sem::kern::' 'ui::jog::Jog>::pass' 'va::noise::kern::' 'dsp::delay::grain::' 'dsp::delay::tape::' 'dsp::chorus::kern::' 'dsp::grain::core::' 'voice::gate::kern::' 'voice::depth::kern::' 'dsp::modal::kern::' 'dsp::modal::bowed::render_bowed$' 'StringVoice>::render$' 'StringVoice>::colour$' 'algo::engine::kern::' 'algo::kernel::Kernel>::render_ops::' 'ui::pit_tuner::calc::' 'ui::walk::machine_edit_in' 'ui::walk::tape_note_in' 'ui::walk::tape_held_in' 'ui::walk::tape_fmt_in' 'ui::walk::law_text_in' 'ui::walk::delay_note_in' 'ui::walk::readout_word_in' 'ui::walk::tape_writes_in' 'ui::walk::band_note_in' 'stretch::grain::Grains>::on' 'randomize::kern::' 'console::ed::' 'ui::notes::' 'part_peaks::kern::' 'ui::part_meter::' 'rev::duck::run' 'comp_key::kern::' 'Instrument>::clear_avail_in$' 'Instrument>::admit_sym_in$' 'Instrument>::strike_ready_in$' 'Instrument>::ringing_kits_in$' 'Instrument>::follows_in$'; do
         grep -E " [tT] .*$pat" <<< "$syms" | awk -v pat="$pat" '{{awk_hex}} { n++; a = hex($1); o = (a - hex("08100000")) % hex("40000"); if (a < hex("08100000") || a >= hex("08200000")) { print "not in bank 2: " $0 > "/dev/stderr"; bad = 1 } else if (a - hex("08100000") >= hex("80000") && (o < hex("400") || o >= hex("3FFE0"))) { print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print pat ": nothing linked" > "/dev/stderr"; exit bad || !n }'
     done
     # ed is pinned to the S4 group (ADR 0272), not anywhere in bank 2.

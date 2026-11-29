@@ -92,8 +92,6 @@ cargo install cargo-binutils just
 
 On Linux the desktop simulator needs ALSA's development files
 (`libasound2-dev` and `pkg-config`). The FAT tests need `dosfstools`.
-On macOS the recipes need Homebrew's bash (`brew install bash`): the
-system's bash 3.2 is too old for them (an empty array under `set -u`).
 
 | Task | Command |
 |---|---|
