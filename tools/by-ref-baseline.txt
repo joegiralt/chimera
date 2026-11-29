@@ -6,6 +6,7 @@
 chimera-board/src/bank2.rs 1
 chimera-core/src/console/put/incoming.rs 1
 chimera-core/src/ui/midi/echo.rs 1
+chimera-core/src/ui/page.rs 1
 chimera-core/src/ui/settings/prompt.rs 1
 chimera-core/src/ui/settings/view.rs 1
 chimera-core/src/ui/settings/view/strip.rs 1

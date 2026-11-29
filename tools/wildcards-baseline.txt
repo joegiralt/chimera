@@ -42,7 +42,6 @@ chimera-core/src/ui/orbit/cells.rs 2
 chimera-core/src/ui/orbit/draw.rs 1
 chimera-core/src/ui/orbit/draw/focus_band.rs 3
 chimera-core/src/ui/orbit_input.rs 1
-chimera-core/src/ui/page.rs 1
 chimera-core/src/ui/page_state.rs 1
 chimera-core/src/ui/param_out.rs 1
 chimera-core/src/ui/part_page.rs 1
