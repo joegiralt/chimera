@@ -51,7 +51,7 @@ const ONE: u64 = 1 << 32;
 /// past 2³² frames saturates.
 #[inline]
 fn q32(frames: f32) -> u64 {
-    (frames.max(0.0) * 4_294_967_296.0) as u64
+    (frames.max(0.0) * crate::dsp::TWO_POW_32) as u64
 }
 
 /// The fastest a head reads, frames a sample: four octaves up.
@@ -104,7 +104,7 @@ pub struct Frames(f32);
 
 impl Frames {
     pub const fn new(v: f32) -> Self {
-        Self(clampf(v, 0.0, 4_294_967_040.0))
+        Self(clampf(v, 0.0, crate::dsp::BELOW_TWO_POW_32))
     }
 
     pub const fn get(self) -> f32 {
@@ -155,12 +155,12 @@ impl Speed {
     pub const UNITY: Self = Self(ONE as i64);
 
     pub fn of(ratio: f32) -> Self {
-        Self((clampf(ratio, -MAX_SPEED, MAX_SPEED) * 4_294_967_296.0) as i64)
+        Self((clampf(ratio, -MAX_SPEED, MAX_SPEED) * crate::dsp::TWO_POW_32) as i64)
     }
 
     /// As a ratio, to `f32`'s precision.
     pub fn ratio(self) -> f32 {
-        self.0 as f32 * (1.0 / 4_294_967_296.0)
+        self.0 as f32 * (1.0 / crate::dsp::TWO_POW_32)
     }
 
     /// The same pace the other way.

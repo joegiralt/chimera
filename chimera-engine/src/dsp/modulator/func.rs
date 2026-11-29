@@ -116,7 +116,7 @@ impl BCoefs {
 }
 
 /// One turn of φ as a `u32`.
-const TURN: f32 = 4_294_967_296.0;
+const TURN: f32 = crate::dsp::TWO_POW_32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Seg {

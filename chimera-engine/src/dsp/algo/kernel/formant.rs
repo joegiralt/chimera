@@ -156,7 +156,7 @@ impl Grain {
 /// Periods since the newest lane's start at clock `ph`.
 #[inline(always)]
 fn clock(ph: u32) -> f32 {
-    ph as f32 * (1.0 / 4_294_967_296.0)
+    ph as f32 * (1.0 / crate::dsp::TWO_POW_32)
 }
 
 /// `window(x, S)` on (0, 1): `4x(1 − x)` squared `S + 1` times,

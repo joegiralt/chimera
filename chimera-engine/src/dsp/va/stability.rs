@@ -86,7 +86,7 @@ pub fn depth(stability: f32) -> Depth {
 }
 
 /// A raw 32-bit word's full scale, 2³¹: a word over it is −1..1.
-pub(super) const WORD: f32 = 2_147_483_648.0;
+pub(super) const WORD: f32 = crate::dsp::TWO_POW_31;
 
 /// splitmix32's finaliser on a golden step: every input bit reaches
 /// every output bit, so neighbouring (Part, slot)s draw apart.

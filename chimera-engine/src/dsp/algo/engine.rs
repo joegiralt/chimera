@@ -531,12 +531,12 @@ impl AlgoEngine {
                 };
             }
             let (lo, xfade_from, xfade_to) = mips[i];
-            let to = (opc[i] * 4_294_967_296.0) as u32;
+            let to = (opc[i] * crate::dsp::TWO_POW_32) as u32;
             // A silent operator takes no start: it plays nothing to ramp.
             let sounds = self.gain[i] != 0.0f32 || gain_to != 0.0f32;
             let inc = match from.filter(|_| sounds) {
                 Some(c) => {
-                    let at = (op_cycles(c, p, live, i) * 4_294_967_296.0) as u32;
+                    let at = (op_cycles(c, p, live, i) * crate::dsp::TWO_POW_32) as u32;
                     dinc[i] = ((i64::from(to) - i64::from(at)) / BLOCK_SIZE as i64) as i32;
                     at
                 }

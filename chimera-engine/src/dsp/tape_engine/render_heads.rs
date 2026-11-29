@@ -84,8 +84,8 @@ impl TapeDeck {
                 .df
                 .0
                 .wrapping_add(sc.ddf.0.wrapping_mul(BLOCK_SIZE as i64));
-            let finger =
-                sc.df.0.unsigned_abs().max(end.unsigned_abs()) as f32 * (1.0 / 4_294_967_296.0);
+            let finger = sc.df.0.unsigned_abs().max(end.unsigned_abs()) as f32
+                * (1.0 / crate::dsp::TWO_POW_32);
             let speed = from.max(to).max(finger);
             // Hysteresis: stop under STILL, start over twice it.
             sc.stopped = if sc.stopped && !first {
@@ -193,7 +193,7 @@ impl TapeDeck {
             let lead = toward(lead, target);
             let aim = toward(aim, lead);
             let gap = (aim.0 as i64).wrapping_sub(finger.0 as i64) as f32;
-            let most = (INC_MAX - from.max(to)) * 4_294_967_296.0;
+            let most = (INC_MAX - from.max(to)) * crate::dsp::TWO_POW_32;
             (
                 lead,
                 aim,

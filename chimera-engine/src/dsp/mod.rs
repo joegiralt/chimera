@@ -231,6 +231,8 @@ pub use self::algo::math::log2 as fast_log2;
 
 /// `x` held to `[lo, hi]` without a panic path.
 pub use self::algo::math::clampf;
+/// The `u32` ↔ `f32` scales, exact.
+pub use self::algo::math::{BELOW_TWO_POW_32, TWO_POW_31, TWO_POW_32};
 
 /// dB a doubling of level: 20·log10(2). The one constant the compressor,
 /// the reverb's duck and PRT's meters convert by.

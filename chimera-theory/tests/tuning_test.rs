@@ -251,6 +251,10 @@ fn the_description_is_the_first_line_not_a_comment() {
 
 /// `decimal`'s edges as they read today.
 #[test]
+#[expect(
+    clippy::lossy_float_literal,
+    reason = "123456789 rounds in f32: the case checks `decimal` rounds the same"
+)]
 fn decimal_edges() {
     use chimera_theory::tuning::decimal;
     let cases: &[(&str, Option<f32>)] = &[

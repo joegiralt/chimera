@@ -325,7 +325,7 @@ impl Lcg {
 
     pub fn next(&mut self) -> f32 {
         self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        (self.0 as i32) as f32 / 2_147_483_648.0
+        (self.0 as i32) as f32 / crate::dsp::TWO_POW_31
     }
 
     /// 0..1.

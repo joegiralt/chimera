@@ -28,7 +28,7 @@ impl Pos {
     /// `x` frames; a negative `x` wraps below 0.
     pub fn from_f32(x: f32) -> Pos {
         let whole = libm::floorf(x);
-        let frac = ((x - whole) * 4_294_967_296.0) as u64;
+        let frac = ((x - whole) * crate::dsp::TWO_POW_32) as u64;
         Pos(((whole as i32 as i64 as u64) << 32).wrapping_add(frac))
     }
 

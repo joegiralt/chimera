@@ -5,6 +5,16 @@
 
 use core::f32::consts::LN_2;
 
+/// 2³¹, 2³² and the largest `f32` below 2³²: the scales between a `u32`
+/// phase or word and an `f32`. Each is exact; `lossy_float_literal` reads
+/// the decimal digits, which `f32` prints shorter.
+#[expect(clippy::lossy_float_literal, reason = "2³¹ is exact in f32")]
+pub const TWO_POW_31: f32 = 2_147_483_648.0;
+#[expect(clippy::lossy_float_literal, reason = "2³² is exact in f32")]
+pub const TWO_POW_32: f32 = 4_294_967_296.0;
+#[expect(clippy::lossy_float_literal, reason = "2³² − 256 is exact in f32")]
+pub const BELOW_TWO_POW_32: f32 = 4_294_967_040.0;
+
 /// `x` held to `[lo, hi]` as `x.max(lo).min(hi)`: equal to `f32::clamp` for
 /// non-NaN input but never panics, so no bound check (and no float
 /// formatting) links in. A NaN `x` comes out as `lo` (`max`/`min` return

@@ -59,6 +59,7 @@ dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
 too_many_lines = "deny"
+lossy_float_literal = "deny"
 mem_forget = "deny"
 exit = "deny"
 
