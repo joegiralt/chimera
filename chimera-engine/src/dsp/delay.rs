@@ -786,6 +786,7 @@ impl Eased {
     }
 }
 
+#[cfg(not(target_os = "none"))]
 impl Default for TapeDelay {
     fn default() -> Self {
         Self::new()
@@ -793,6 +794,7 @@ impl Default for TapeDelay {
 }
 
 impl TapeDelay {
+    #[cfg(not(target_os = "none"))]
     #[expect(
         clippy::large_stack_arrays,
         reason = "host and tests only: the firmware builds it in place (`init_in_place`)"

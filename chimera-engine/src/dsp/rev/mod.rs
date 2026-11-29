@@ -156,6 +156,7 @@ const QUAD_WANDERS: [Wander; STAGES] = {
 };
 
 impl Reverb {
+    #[cfg(not(target_os = "none"))]
     pub fn new() -> Self {
         Self {
             arena: ReverbArena::new(),
@@ -836,6 +837,7 @@ fn ramp(out: &mut Stereo, g0: f32, step: f32) {
     }
 }
 
+#[cfg(not(target_os = "none"))]
 impl Default for Reverb {
     fn default() -> Self {
         Self::new()

@@ -83,7 +83,7 @@ impl UiState {
 
     #[expect(
         clippy::too_many_lines,
-        reason = "one arm per control and page: the input table; a split is a move-only change of its own"
+        reason = "one arm per control and page: the input table; splitting it is chimera#30"
     )]
     fn input(&mut self, controls: &impl Controls) {
         let pushes = self.step_pushes(controls);

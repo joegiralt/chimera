@@ -40,7 +40,7 @@ type Setting = (&'static str, &'static [u8], &'static str);
 
 #[expect(
     clippy::too_many_lines,
-    reason = "a host tool's table of settings, one row each"
+    reason = "a host tool's table of settings, one row each; splitting it is chimera#30"
 )]
 fn settings(id: Id) -> Vec<Setting> {
     use Id::*;

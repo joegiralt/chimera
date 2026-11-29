@@ -64,7 +64,7 @@ struct G<'a, 'b> {
 impl G<'_, '_> {
     #[expect(
         clippy::too_many_arguments,
-        reason = "its inputs belong to different owners: a struct would be built only to make this call"
+        reason = "one render file as the list writes it: name, partials, Sound, notes, automation, sweep and caption"
     )]
     fn file(
         &mut self,
@@ -94,7 +94,7 @@ fn sweep_json(what: &str, from: f32, to: f32, secs: f32) -> Value {
 
 #[expect(
     clippy::too_many_lines,
-    reason = "a host tool's list of renders, one call each"
+    reason = "a host tool's list of renders, one call each; splitting it is chimera#30"
 )]
 pub fn all(out: &mut Out) -> Result<Value, String> {
     let n64 = Partials::P64;

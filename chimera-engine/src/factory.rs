@@ -155,7 +155,7 @@ mod authored {
     /// The Sounds as authored: what the blob must decode to.
     #[expect(
         clippy::too_many_lines,
-        reason = "the factory Sounds as authored, one arm each: a table, not logic"
+        reason = "the factory Sounds as authored, one arm each: a table, not logic; splitting it is chimera#30"
     )]
     pub fn authored_sound(i: usize) -> Option<Sound> {
         // A silent operator, as the factory Sounds were written: RR 8, before

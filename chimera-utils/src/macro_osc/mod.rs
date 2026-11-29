@@ -234,7 +234,7 @@ const PHRASES: [Phrase; 4] = [
 /// `ctl(t)` the controls at the note's time `t`.
 #[expect(
     clippy::too_many_arguments,
-    reason = "its inputs belong to different owners: a struct would be built only to make this call"
+    reason = "one note as the renders describe it: kind, seed, pitch, time, length, envelope, controls and the buffer"
 )]
 fn note(
     kind: Kind,

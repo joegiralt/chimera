@@ -29,7 +29,7 @@
 //! `proxy` (ADR 0137). The params, sources and UI helpers stay either way.
 #![cfg_attr(
     not(feature = "tape"),
-    allow(
+    expect(
         dead_code,
         unused_imports,
         reason = "TAPE's engine builds only with tape"

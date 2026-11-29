@@ -51,7 +51,7 @@ pub struct AdmitDoor {
     bill: fn(&Instrument, PartId, &AudioShared, &GateView<'_>, BillAt) -> Option<Paid>,
     #[expect(
         clippy::type_complexity,
-        reason = "a door's or test probe's signature, spelled once where it is used"
+        reason = "a door's entry: its type is the call's signature, spelled once in the door"
     )]
     pick: fn(
         &mut Instrument,

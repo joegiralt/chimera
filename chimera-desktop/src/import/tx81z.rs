@@ -193,7 +193,7 @@ pub fn headroom(out: f32, am: f32, ls: f32) -> Headroom {
 /// The voice as a Source's text, and what it loses.
 #[expect(
     clippy::too_many_lines,
-    reason = "one line of text per voice field, in the Source's order"
+    reason = "one line of text per voice field, in the Source's order; splitting it is chimera#30"
 )]
 pub fn to_text(v: &Voice, from: &str) -> (String, Vec<Loss>) {
     let mut losses = Vec::new();

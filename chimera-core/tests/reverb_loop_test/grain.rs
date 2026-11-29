@@ -23,7 +23,7 @@ const MV08: [f32; 7] = [0.615, 0.708, 0.91, 0.0, 0.085, 0.402, 0.796];
 /// (l, r).
 #[expect(
     clippy::type_complexity,
-    reason = "a door's or test probe's signature, spelled once where it is used"
+    reason = "a test helper's two renders, read once by each test"
 )]
 fn with_and_without_grain(
     p: &ReverbParams,

@@ -256,7 +256,6 @@ enum Word {
 }
 
 /// `w`'s text in `WORDS`; checked, never failing (`WORDS` is UTF-8).
-/// Matches, not `unwrap_or_default`: a core instance would be bank 1's.
 #[inline(always)]
 #[expect(
     clippy::manual_unwrap_or_default,

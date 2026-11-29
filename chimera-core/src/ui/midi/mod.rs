@@ -15,7 +15,7 @@
 // Without `midi-map` the door's `hear` is `ui::cc::deaf`: none of this runs.
 #![cfg_attr(
     not(feature = "midi-map"),
-    allow(dead_code, reason = "the MIDI MAP page builds only with midi-map")
+    expect(dead_code, reason = "the MIDI MAP page builds only with midi-map")
 )]
 
 pub mod control;

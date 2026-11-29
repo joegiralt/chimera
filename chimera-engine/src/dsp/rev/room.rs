@@ -26,7 +26,7 @@
 
 // Indexed loops over a segment read as the graph does, several arrays at
 // once.
-#![allow(
+#![expect(
     clippy::needless_range_loop,
     reason = "one index walks several arrays in step"
 )]
@@ -479,7 +479,7 @@ impl Room {
 
     #[expect(
         clippy::too_many_lines,
-        reason = "the room's block, its stages in signal order over shared locals (ADR 0108's hot path); a split is a move-only change of its own"
+        reason = "the room's block, its stages in signal order over shared locals (ADR 0108's hot path); splitting it is chimera#30"
     )]
     fn block<Ln: Lines + ?Sized, const CLIP: bool>(
         &mut self,

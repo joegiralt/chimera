@@ -231,8 +231,15 @@ pub use self::algo::math::log2 as fast_log2;
 
 /// `x` held to `[lo, hi]` without a panic path.
 pub use self::algo::math::clampf;
-/// The `u32` ↔ `f32` scales, exact.
-pub use self::algo::math::{BELOW_TWO_POW_32, TWO_POW_31, TWO_POW_32};
+/// 2³¹, 2³² and the largest `f32` below 2³²: the scales between a `u32`
+/// phase or word and an `f32`. Each is exact; `lossy_float_literal` reads
+/// the decimal digits, which `f32` prints shorter.
+#[expect(clippy::lossy_float_literal, reason = "2³¹ is exact in f32")]
+pub const TWO_POW_31: f32 = 2_147_483_648.0;
+#[expect(clippy::lossy_float_literal, reason = "2³² is exact in f32")]
+pub const TWO_POW_32: f32 = 4_294_967_296.0;
+#[expect(clippy::lossy_float_literal, reason = "2³² − 256 is exact in f32")]
+pub const BELOW_TWO_POW_32: f32 = 4_294_967_040.0;
 
 /// dB a doubling of level: 20·log10(2). The one constant the compressor,
 /// the reverb's duck and PRT's meters convert by.

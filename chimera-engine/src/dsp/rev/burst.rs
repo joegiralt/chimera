@@ -19,12 +19,6 @@
 //! Laid out for the chip's 24 kHz ring: at another bus rate every time
 //! scales with it, as QUAD's lengths do. Values are in LSBs.
 
-// Indexed loops over the taps read as the spec's sums do.
-#![allow(
-    clippy::needless_range_loop,
-    reason = "one index walks several arrays in step"
-)]
-
 use core::f32::consts::{LOG2_10, LOG2_E, TAU};
 
 use crate::dsp::algo::math::{exp2, inv_sqrt};

@@ -19,7 +19,7 @@
 
 // Indexed loops over a segment read as the graph does, several arrays at
 // once.
-#![allow(
+#![expect(
     clippy::needless_range_loop,
     reason = "one index walks several arrays in step"
 )]
@@ -375,7 +375,7 @@ impl Bloom {
     /// The crossfade running: the cascade from and to, and PRE-DLY's.
     #[expect(
         clippy::type_complexity,
-        reason = "a door's or test probe's signature, spelled once where it is used"
+        reason = "a test probe's raw state, read once by the reverb tests"
     )]
     pub fn crossfade(&self) -> Option<([u16; 15], [u16; 15], (u16, u16))> {
         (self.left > 0).then_some((self.at, self.to, (self.pre_at, self.pre_to)))

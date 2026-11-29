@@ -348,7 +348,7 @@ fn listing<S: Store>(
 /// Task 4 pins them in the FAT stores' own tests, not here.
 #[expect(
     clippy::too_many_lines,
-    reason = "the Store contract's cases, one after another: each store runs them all"
+    reason = "the Store contract's cases, one after another: each store runs them all; splitting it is chimera#30"
 )]
 pub fn store_suite<S: Store>(
     make: &mut dyn FnMut() -> S,

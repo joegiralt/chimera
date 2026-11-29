@@ -99,7 +99,7 @@ pub struct OrbitUiDoor {
     cell_text: fn(OrbitCell, &OrbitFrame, RingIdx) -> FmtBuf,
     #[expect(
         clippy::type_complexity,
-        reason = "a door's or test probe's signature, spelled once where it is used"
+        reason = "a door's entry: its type is the call's signature, spelled once in the door"
     )]
     focus:
         fn(&BlockDef, usize, &SlotCtx, &OrbitFrame, bool, &dyn Fn(usize) -> f32) -> Option<Focus>,

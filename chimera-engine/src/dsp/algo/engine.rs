@@ -643,7 +643,7 @@ impl AlgoEngine {
     /// in bank 1.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+        reason = "`op_cycles`' and `mip_of`'s inputs passed through: it exists to keep that work out of line"
     )]
     #[inline(never)]
     fn mip_target(

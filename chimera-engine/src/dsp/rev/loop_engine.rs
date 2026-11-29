@@ -23,12 +23,6 @@
 //! stage delays truncate (a rounding loop at DAMP's 14 kHz held 3 LSB). Laid out for the chip's
 //! 24 kHz ring, as BURST is. Values are in LSBs.
 
-// Indexed loops over loops and stages read as the spec's graph does.
-#![allow(
-    clippy::needless_range_loop,
-    reason = "one index walks several arrays in step"
-)]
-
 use core::f32::consts::LOG2_10;
 
 use crate::dsp::clampf;

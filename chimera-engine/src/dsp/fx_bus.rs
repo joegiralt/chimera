@@ -105,6 +105,7 @@ crate::in_place::field_list!(FxBus => FxBus { chorus, delay, reverb, tape, comp,
 #[cfg(not(feature = "master-tape"))]
 crate::in_place::field_list!(FxBus => FxBus { chorus, delay, reverb, comp, limiter, master_out, rev_send });
 
+#[cfg(not(target_os = "none"))]
 impl Default for FxBus {
     fn default() -> Self {
         Self::new()
@@ -131,6 +132,7 @@ impl FxBus {
     #[cfg(feature = "master-tape")]
     pub const COST: Cost = Self::COST_TAPE;
 
+    #[cfg(not(target_os = "none"))]
     pub fn new() -> Self {
         Self {
             chorus: JunoChorus::new(),

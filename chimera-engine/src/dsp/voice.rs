@@ -396,7 +396,7 @@ impl Voice {
 
     #[expect(
         clippy::too_many_lines,
-        reason = "a voice's block, its stages in signal order over shared locals (hot path); a split is a move-only change of its own"
+        reason = "a voice's block, its stages in signal order over shared locals (hot path); splitting it is chimera#30"
     )]
     fn render_mono(
         &mut self,

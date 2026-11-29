@@ -14,7 +14,7 @@
 // Without `midi-map` the door never reads a map: none of this runs.
 #![cfg_attr(
     not(feature = "midi-map"),
-    allow(
+    expect(
         dead_code,
         unused_imports,
         reason = "the MIDI MAP page builds only with midi-map"

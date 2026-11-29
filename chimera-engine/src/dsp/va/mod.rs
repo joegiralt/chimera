@@ -214,7 +214,10 @@ enum Osc2Run {
 /// block is on its anchor (`VarOsc::on_anchor`, ADR 0283), else, or with
 /// the door closed, the pair's runs as ever (`pair`).
 #[inline(always)]
-#[expect(clippy::too_many_arguments, reason = "AM's path plays from bank 2")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the oscillator's block inputs, as `pair`'s runs and the door's saw take them"
+)]
 fn plain(
     o: &mut VarOsc,
     run: SoloRun,

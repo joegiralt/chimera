@@ -283,7 +283,7 @@ fn root(b: &Built) -> u8 {
 #[ignore]
 #[expect(
     clippy::too_many_lines,
-    reason = "a listening script: one render after another"
+    reason = "a listening script: one render after another; splitting it is chimera#30"
 )]
 fn listen() {
     let dir = PathBuf::from(std::env::var("PROBE_OUT").expect("PROBE_OUT"));

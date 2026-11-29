@@ -18,7 +18,7 @@
 // Without `tuning` no file is read: the reader's side is dead code.
 #![cfg_attr(
     not(feature = "tuning"),
-    allow(dead_code, reason = "only the tuning build walks it")
+    expect(dead_code, reason = "only the tuning build walks it")
 )]
 
 use core::ops::ControlFlow;

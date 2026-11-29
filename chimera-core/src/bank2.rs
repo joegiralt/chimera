@@ -233,7 +233,7 @@ pub struct UiDoor {
     strip_key: fn(&Overview, TapeMachine, &TapeEngineParams, Heads) -> u32,
     #[expect(
         clippy::type_complexity,
-        reason = "a door's or test probe's signature, spelled once where it is used"
+        reason = "a door's entry: its type is the call's signature, spelled once in the door"
     )]
     strip: fn(&mut dyn Paint, &Overview, TapeMachine, &TapeEngineParams, Heads, (i32, i32)),
     source_turn: fn(&mut SourceCell, &mut Project, PartId, i8),
