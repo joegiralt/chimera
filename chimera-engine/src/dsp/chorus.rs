@@ -5,7 +5,7 @@
 //! triangle LFO and two read taps, the normal one on the left and one on
 //! the inverted LFO on the right. The mono sum does not cancel.
 //!
-//! Mode I:  triangle LFO at 0.513 Hz, depth ~1.7ms
+//! Mode I:  triangle LFO at 0.513 Hz, depth ~1.7ms (at unity RATE, DEPTH)
 //! Mode II: triangle LFO at 0.863 Hz, depth ~2.3ms
 //! Mode I+II: both lines; each side averages its two taps
 //!
@@ -98,9 +98,10 @@ impl DiskCode for ChorusMode {
 pub struct ChorusParams {
     /// Mode: 0=off, 1=Juno I, 2=Juno II, 3=Both, 4=flanger, 5=phaser
     pub mode: u8,
-    /// Rate multiplier (0.5..2.0, centered at 1.0)
+    /// Rate, 0..1: the Juno rates × `0.5 + 1.5·rate` (0.5× to 2.0×,
+    /// 1.25× at the default 0.5, unity at 1/3)
     pub rate: f32,
-    /// Depth multiplier (0.5..2.0, centered at 1.0)
+    /// Depth, 0..1: the Juno depths × `0.5 + 1.5·depth`, as RATE
     pub depth: f32,
     /// Dry/wet mix (0..1)
     pub mix: f32,

@@ -28,9 +28,9 @@ pub fn pan_gains(pan: f32) -> (f32, f32) {
 }
 
 /// Each Part's last pan and its `pan_gains`, and its mix gains eased
-/// (never snap). `pan_gains` is two libm `sinf`, soft-float f64 on this FPU
-/// and most of what mixing cost, so the audio thread pays it only when a
-/// pan moves.
+/// (never snap). `pan_gains` is two libm `sinf`, f64 inside, and was
+/// most of what mixing cost, so the audio thread pays it only when a pan
+/// moves.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MixState {
     pans: [Option<(u32, (f32, f32))>; MAX_PARTS],

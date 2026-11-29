@@ -110,7 +110,7 @@ fn the_model_bills_every_bench_row_high() {
 /// each ROUTING row billed at or above its reading. Every row is 1 OP (A1)
 /// but A16+17. SVF HOT, LP24 HOT and Task 18's filter rows (SVF, CLEAN MOVE,
 /// 2040, DIRTY, TAP FREQ, TAP VCA) are bench-only until read. The rows mirror
-/// `ROUTING`'s builders in chimera-stm32/src/bench.rs (`on_vca`,
+/// `ROUTING`'s builders in chimera-stm32/src/bench/routing.rs (`on_vca`,
 /// `b_on_vca`, `slide`, `mods`, `one_op`, `one_dest`, `a_level`): change
 /// one, change the other.
 #[test]
