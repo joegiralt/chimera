@@ -122,7 +122,8 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
         },
     );
     match outcome {
-        Outcome::Failed => halt(),
+        // The run painted the failure already.
+        Outcome::Failed => kick_until_power_off(),
         Outcome::Done | Outcome::Dry | Outcome::Aborted(_) => reset(),
     }
 }
@@ -156,6 +157,10 @@ fn halt() -> ! {
     if let Some(colours) = unsafe { COLOURS } {
         Screen::new(Panel, colours).failed();
     }
+    kick_until_power_off()
+}
+
+fn kick_until_power_off() -> ! {
     loop {
         Dwt.kick();
     }
@@ -200,20 +205,21 @@ impl Clock for Dwt {
     }
 }
 
-/// `embedded_sdmmc`'s waits, on the cycle counter, kicking: its cycles a
-/// microsecond.
-struct Delay(u32);
+/// `embedded_sdmmc`'s waits, on the cycle counter at the core clock,
+/// kicking.
+struct Delay(Hz);
 
 impl Delay {
     fn at(cpu: Hz) -> Self {
-        Delay(cpu.get() / 1_000_000)
+        Delay(cpu)
     }
 }
 
 impl DelayNs for Delay {
     fn delay_ns(&mut self, ns: u32) {
         let start = Dwt.now();
-        let span = Cycles::new(ns.div_ceil(1_000).saturating_mul(self.0));
+        let per_us = self.0.get() / 1_000_000;
+        let span = Cycles::new(ns.div_ceil(1_000).saturating_mul(per_us));
         while Dwt.now().since(start) < span {
             Dwt.kick();
         }
@@ -260,7 +266,10 @@ impl Spi2 {
     }
 
     /// SPE off (suspending a started transfer first), DMA requests off,
-    /// MBR set, master with its pins held, then on and started.
+    /// MBR set, 8-bit frames in the card's mode (the firmware's `SD_MODE`:
+    /// CPOL 1, CPHA 1, MSB first, full duplex, software CS), master with
+    /// its pins held, then on and started. Nothing is taken from what the
+    /// firmware left set.
     fn configure(&mut self, mbr: Mbr) {
         let base = spi::SPI2;
         if regs::read(base + spi::CR1) & spi::CSTART != 0 {
@@ -270,9 +279,13 @@ impl Spi2 {
         regs::write(base + spi::IFCR, spi::IFCR_ALL);
         regs::write(base + spi::CR1, spi::SSI);
         regs::modify(base + spi::CFG1, |value| {
-            (value & !(spi::RXDMAEN | spi::TXDMAEN | spi::MBR_MASK)) | (u32::from(mbr.bits()) << 28)
+            let cleared = value & !(spi::RXDMAEN | spi::TXDMAEN | spi::MBR_MASK | spi::DSIZE_MASK);
+            cleared | (u32::from(mbr.bits()) << 28) | spi::DSIZE_8
         });
-        regs::modify(base + spi::CFG2, |value| value | spi::AFCNTR | spi::MASTER);
+        regs::modify(base + spi::CFG2, |value| {
+            let cleared = value & !(spi::LSBFRST | spi::COMM_MASK);
+            cleared | spi::AFCNTR | spi::MASTER | spi::SSM | spi::CPOL | spi::CPHA
+        });
         regs::modify(base + spi::CR2, |value| value & !0xFFFF);
         regs::write(base + spi::CR1, spi::SSI | spi::SPE);
         regs::modify(base + spi::CR1, |value| value | spi::CSTART);

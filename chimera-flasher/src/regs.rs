@@ -73,6 +73,15 @@ pub mod spi {
     pub const TXDMAEN: u32 = 1 << 15;
     pub const MBR_MASK: u32 = 7 << 28;
     pub const MASTER: u32 = 1 << 22;
+    /// CFG1.DSIZE: frame bits − 1.
+    pub const DSIZE_MASK: u32 = 0x1F;
+    pub const DSIZE_8: u32 = 7;
+    /// CFG2: full duplex (COMM 00), MSB first, software CS, mode 3.
+    pub const COMM_MASK: u32 = 3 << 17;
+    pub const LSBFRST: u32 = 1 << 23;
+    pub const CPHA: u32 = 1 << 24;
+    pub const CPOL: u32 = 1 << 25;
+    pub const SSM: u32 = 1 << 26;
     pub const AFCNTR: u32 = 1 << 31;
     pub const RXP: u32 = 1 << 0;
     pub const TXP: u32 = 1 << 1;
