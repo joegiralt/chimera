@@ -194,7 +194,7 @@ fn mapped(fb: &Fb, p: &Palette) -> Vec<u16> {
 #[test]
 fn default_theme_leaves_every_golden_bit_identical() {
     let p = palette(&ThemeSettings::NEUTRAL);
-    for (name, _) in CASES {
+    for (name, _) in cases() {
         let fb = render(name);
         assert_eq!(mapped(&fb, &p), fb.px, "{name}");
     }
