@@ -167,6 +167,24 @@ fn every_param_line_says_its_specs_kind() {
     println!("{} param lines, {stepped} stepped", params(&texts).len());
 }
 
+/// Described numbers are the stored bits, as `ed get`'s values are
+/// (chimera#7): seven places put TAPE XFADE's 1/256 step 107 ulps high, so
+/// 128 of the editor's steps passed its 0.5 top.
+#[test]
+fn a_described_step_is_its_bits() {
+    let mut fake = Fake::new();
+    let xfade: Vec<_> = params(&page_texts(&mut fake, EngineType::Tape))
+        .into_iter()
+        .filter(|line| line[1] == "TAPE_ENG.XFADE")
+        .collect();
+    assert!(!xfade.is_empty());
+    for line in xfade {
+        let [max, step]: [f32; 2] = [&line[6], &line[7]].map(|text| text.parse().unwrap());
+        assert_eq!(step, 1.0 / 256.0, "{line:?}");
+        assert_eq!(step * 128.0, max, "{line:?}");
+    }
+}
+
 #[test]
 fn every_param_line_says_its_scale() {
     let mut oct = 0;
