@@ -45,6 +45,10 @@ impl VarOsc {
     }
 
     /// `run`'s body: its setup, then its per-sample loop.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the oscillator pair's setup and per-sample loop over shared locals (hot path); a split is a move-only change of its own"
+    )]
     #[inline(always)]
     #[expect(
         clippy::too_many_arguments,

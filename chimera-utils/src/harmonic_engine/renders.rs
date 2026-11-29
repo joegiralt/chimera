@@ -92,6 +92,10 @@ fn sweep_json(what: &str, from: f32, to: f32, secs: f32) -> Value {
     json!({"control": what, "from": from, "to": to, "seconds": secs})
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "a host tool's list of renders, one call each"
+)]
 pub fn all(out: &mut Out) -> Result<Value, String> {
     let n64 = Partials::P64;
     let mut groups = serde_json::Map::new();

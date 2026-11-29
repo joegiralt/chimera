@@ -281,6 +281,10 @@ fn root(b: &Built) -> u8 {
 
 #[test]
 #[ignore]
+#[expect(
+    clippy::too_many_lines,
+    reason = "a listening script: one render after another"
+)]
 fn listen() {
     let dir = PathBuf::from(std::env::var("PROBE_OUT").expect("PROBE_OUT"));
     std::fs::create_dir_all(&dir).unwrap();

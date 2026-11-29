@@ -38,6 +38,10 @@ use std::time::Instant;
 /// A setting: its name, the six knobs (0..127) and what to listen for.
 type Setting = (&'static str, &'static [u8], &'static str);
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "a host tool's table of settings, one row each"
+)]
 fn settings(id: Id) -> Vec<Setting> {
     use Id::*;
     match id {

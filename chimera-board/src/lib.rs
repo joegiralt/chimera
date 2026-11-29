@@ -323,6 +323,10 @@ pub mod bench_screen {
 }
 
 #[cfg(not(feature = "sd-probe"))]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the boot, step by step, then the UI loop; a split is a move-only change of its own"
+)]
 pub fn synth(board: Board, shell: Shell) -> ! {
     use chimera_core::boot::BootStage;
     use chimera_core::storage::{Card, SystemSync};

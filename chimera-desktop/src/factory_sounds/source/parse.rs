@@ -60,6 +60,10 @@ pub fn parse(text: &str, file: &str) -> Result<Vec<Source>, String> {
 
 const HEAD: [&str; 7] = ["id", "name", "engine", "note", "demo", "plays", "home"];
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one arm per Source key, in the format's order"
+)]
 pub(super) fn sound(
     file: &str,
     header: usize,

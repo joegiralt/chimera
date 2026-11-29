@@ -11,6 +11,12 @@ disallowed-methods = [
 # holds it. Indices get names (`idx`, `voice_idx`, `row`).
 allowed-idents-below-min-chars = ["x", "y"]
 
+# The per-function partner to the file-size rule (ADR 0342): 200 lines. The
+# tree's longest were 587 (a host tool's render list) and 386 (the UI's
+# input match) when the lint came in (chimera#3); each function past 200
+# carries an `#[expect]` saying why, so splitting one makes it fail.
+too-many-lines-threshold = 200
+
 # `large_stack_arrays` (and `large_const_arrays`, which shares the knob):
 # 16 KB, half the 32 KB of DTCM stack the firmware's build.rs guarantees,
 # denied in the crates the firmware links (their non-test code); `just

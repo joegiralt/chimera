@@ -394,6 +394,10 @@ impl Voice {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "a voice's block, its stages in signal order over shared locals (hot path); a split is a move-only change of its own"
+    )]
     fn render_mono(
         &mut self,
         output: &mut [f32; BLOCK_SIZE],

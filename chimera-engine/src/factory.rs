@@ -153,6 +153,10 @@ mod authored {
     }
 
     /// The Sounds as authored: what the blob must decode to.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the factory Sounds as authored, one arm each: a table, not logic"
+    )]
     pub fn authored_sound(i: usize) -> Option<Sound> {
         // A silent operator, as the factory Sounds were written: RR 8, before
         // INIT's moved to 5 (ADR 0063).

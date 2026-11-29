@@ -477,6 +477,10 @@ impl Room {
         o
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the room's block, its stages in signal order over shared locals (ADR 0108's hot path); a split is a move-only change of its own"
+    )]
     fn block<Ln: Lines + ?Sized, const CLIP: bool>(
         &mut self,
         lines: &mut Ln,
