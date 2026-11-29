@@ -63,6 +63,10 @@ pub struct KitView {
 
 const _: () = assert!(core::mem::size_of::<KitView>() == 10_200);
 
+#[expect(
+    clippy::unnecessary_safety_comment,
+    reason = "the SAFETY text is the unsafe link_section's"
+)]
 // SAFETY: `.itcm` is the board's NOLOAD ITCM (chimera-stm32's build.rs,
 // ADR 0266), CPU-only and never DMA's; it holds garbage at boot, which
 // every atomic here accepts as a value. On the desktop and in the tests

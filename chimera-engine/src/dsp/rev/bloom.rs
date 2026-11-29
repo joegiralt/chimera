@@ -599,7 +599,7 @@ impl Bloom {
                                 unsafe { (lines.rd(sw[S] + t - di), lines.rd(sw[S] + t - di - 1)) };
                             x0 + fr * (x1 - x0)
                         } else {
-                            // SAFETY (`pair_in`): the write slot is below
+                            // SAFETY: `pair_in`'s contract: the write slot is below
                             // `SLOTS` (as `rd`'s); `sm` is clamped to [0,
                             // 2·cap·trip] above, and `FITS` keeps `d` in
                             // 2..`SLOTS`.

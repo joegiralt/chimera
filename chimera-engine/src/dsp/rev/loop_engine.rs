@@ -782,15 +782,15 @@ where
                                 } else {
                                     rd!(A::<L, S>::R_D_TO + j)
                                 };
-                                // SAFETY (`pair_in`): the write slot is below
+                                // `pair_in`'s contract: the write slot is below
                                 // `fslots` (as `fget`'s); `sm` is clamped to
                                 // [0, 2·cap·trip] above, and `SMEAR_FITS`
                                 // keeps `nom − sm` in 2..`fslots`.
                                 let z = if (LO, ST) == Self::SMEARED[0] {
-                                    // SAFETY: as above (pair_in).
+                                    // SAFETY: `pair_in`'s contract holds, as above.
                                     unsafe { pair_in(&*f, fslots, fb[F::<L, S>::W_AP + j] + t, nom[0] - sm[0]) }
                                 } else if (LO, ST) == Self::SMEARED[1] {
-                                    // SAFETY: as above (pair_in).
+                                    // SAFETY: `pair_in`'s contract holds, as above.
                                     unsafe { pair_in(&*f, fslots, fb[F::<L, S>::W_AP + j] + t, nom[1] - sm[1]) }
                                 } else {
                                     fget!(F::<L, S>::R_AP + j)

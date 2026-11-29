@@ -38,6 +38,10 @@ use chimera_engine::stream::bench::{Asked, BENCH};
 
 use super::dma;
 
+#[expect(
+    clippy::unnecessary_safety_comment,
+    reason = "the SAFETY text is the unsafe link_section's"
+)]
 // SAFETY: ".ram_d2.voices" is real RAM_D2 SRAM (linker-defined) and NOLOAD,
 // so this static holds garbage at boot; sound because the type is
 // `MaybeUninit` and `init` writes it in place via `Instrument::init_in_place`

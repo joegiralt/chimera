@@ -393,7 +393,7 @@ impl GateView<'_> {
         if held == 0 || self.arena.is_null() || base + held > ARENA_BYTES {
             return None;
         }
-        // SAFETY (the `SourceReader` argument, ADR 0087): `arena` is the
+        // SAFETY: the `SourceReader` argument (ADR 0087): `arena` is the
         // `&'static mut [u8; ARENA_BYTES]` `ArenaWriter::new` attached
         // (once), and `[base, base+held)` is inside it. The UI writes a
         // live row's bytes only after it reads an ack for an epoch whose

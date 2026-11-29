@@ -578,31 +578,35 @@ impl Room {
                 line((hf, FSLOTS), (W_AP + J, F_OFFSETS[W_AP + J], d), [(R_AP + J, d)], &mut fb, &mut len);
             });
             let len = len;
-            // SAFETY (each): `line` above set every base, and each `t` <
-            // `len` of the blend, the send and A's or C's output is set
-            // before its loop reads it.
+            // Each `t` < `len` of the blend, the send and A's or C's output
+            // is set before its loop reads it.
             macro_rules! bi {
                 ($k:expr) => {
+                    // SAFETY: `line` above set every base, and `k` < `len`.
                     unsafe { b.get($k) }
                 };
             }
             macro_rules! fbi {
                 ($k:expr) => {
+                    // SAFETY: `line` above set every base, and `k` < `len`.
                     unsafe { fb.get($k) }
                 };
             }
             macro_rules! wvi {
                 ($t:expr) => {
+                    // SAFETY: `line` above set every base, and `t` < `len`.
                     unsafe { wv.get($t) }
                 };
             }
             macro_rules! dvi {
                 ($t:expr) => {
+                    // SAFETY: `line` above set every base, and `t` < `len`.
                     unsafe { dv.get($t) }
                 };
             }
             macro_rules! ovi {
                 ($t:expr) => {
+                    // SAFETY: `line` above set every base, and `t` < `len`.
                     unsafe { ov.get($t) }
                 };
             }
@@ -686,7 +690,7 @@ impl Room {
                             rd!(from, t)
                         };
                         let z = if ST == SMEARED[LO] {
-                            // SAFETY (`pair_in`): the write slot is below
+                            // `pair_in`'s contract: the write slot is below
                             // `FSLOTS` (as `rd`'s); `sm` is clamped to [0,
                             // 2·cap·trip] above, and `FITS` keeps `nom − sm`
                             // in 2..`FSLOTS`.
@@ -701,6 +705,7 @@ impl Room {
                                 };
                                 x0 + fr * (x1 - x0)
                             } else {
+                                // SAFETY: `pair_in`'s contract holds, as above.
                                 unsafe { pair_in(&*f, FSLOTS, wa + t, nom[LO] - sm_) }
                             }
                         } else {
