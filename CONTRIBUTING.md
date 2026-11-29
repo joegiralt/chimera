@@ -47,7 +47,8 @@ These hold for every change, and the checks enforce most of them.
   `#[allow]`. The lints too big to clean at once (unwraps, casts, `let
   _`, wildcard arms and more) are per-file ratchets like the names':
   `tools/lint_ratchet.py`, its baselines in `tools/*-baseline.txt`, never
-  silenced (`LINTS_LOWER=1 just idents` lowers them).
+  silenced (`LINTS_LOWER=1 just clippy-main` lowers them; chimera#30
+  burns them down).
 - No heap allocation in the audio callback. The audio thread never
   blocks and never allocates.
 - No libc.
@@ -106,9 +107,9 @@ These hold for every change, and the checks enforce most of them.
 - `just check` passes: tests, clippy with `-D warnings`, `cargo fmt`,
   the header and export scans, the file-size, name and lint ratchets, and the
   firmware builds. CI runs it a part a job: the file-size check with the
-  tools' tests on every push and pull request, the name and lint
-  ratchets (`just idents`) nightly with the bench and release builds, so run
-  `just idents` yourself before a pull request.
+  tools' tests and the lint ratchets with clippy on every push and pull
+  request, the name ratchet (`just idents`) nightly with the bench and
+  release builds, so run `just idents` yourself before a pull request.
 
 ### Splitting a big file
 
