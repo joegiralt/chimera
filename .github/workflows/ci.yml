@@ -5,9 +5,9 @@
 # pull requests run the tools' tests and scans, fmt, the host tests, loom,
 # clippy and the shipping firmware with its bank budgets; the bench builds,
 # their clippy, the release binaries, the stack check and the single-letter
-# names' ratchet (`just idents`, ADR 0342) run nightly and on demand; the
-# tools job checks both ratchet lists against the pull request's base on
-# every push. No secrets: it builds and tests only. rust-cache keeps the
+# names' ratchet with the lint ratchets (`just idents`, ADR 0342)
+# run nightly and on demand; the tools job checks the ratchet lists
+# against the pull request's base on every push. No secrets: it builds and tests only. rust-cache keeps the
 # registry and the dependencies' builds, not the workspace's own, and only
 # from main; the nightly jobs restore but never save, so the cache stays
 # inside GitHub's 10 GB. The source lives in the
@@ -65,6 +65,8 @@ jobs:
         run: just check-tools
       - name: Single-letter names' baseline against its base, and no bypass
         run: python3 -I tools/idents.py --static
+      - name: Lint ratchets' baselines against their base, and no bypass
+        run: python3 -I tools/lint_ratchet.py --static
       - name: Headers
         run: python3 -I tools/headers.py --check
       - name: Export and scan

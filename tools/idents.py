@@ -184,16 +184,16 @@ def code_only(text):
     return "".join(out)
 
 
-def bypasses(sources):
+def bypasses(sources, silences=SILENCES):
     """`path:line` of each `allow`/`expect` in `sources` ({path: text}) that
-    silences the lint: by name, by `clippy::restriction` or by `warnings`;
+    names one of `silences` (the lint, `clippy::restriction` or `warnings`);
     comments and literals never count."""
     found = []
     for path, source in sorted(sources.items()):
         text = code_only(source)
         for hit in LINT_LIST.finditer(text):
             items, _ = lint_list(text, hit.end() - 1)
-            if SILENCES & set(items):
+            if silences & set(items):
                 found.append(f"{path}:{text.count(chr(10), 0, hit.start()) + 1}")
     return found
 

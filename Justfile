@@ -876,6 +876,8 @@ clippy-bench:
 # the lint's flag never re-checks `clippy`'s; tools/idents.py drops one-line
 # closures' parameters and holds each file to tools/idents-baseline.txt, a
 # ratchet that only goes down (`IDENTS_LOWER=1 just idents` lowers it).
+# The same runs warn the lint ratchets' lints: tools/lint_ratchet.py holds
+# their per-file baselines the same way (`LINTS_LOWER=1`, chimera#3).
 idents:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -884,17 +886,20 @@ idents:
     # has passed: IDENTS_LOWER never rewrites the baseline from part of them.
     mkdir -p "$CARGO_TARGET_DIR"; out=$(mktemp -d "$CARGO_TARGET_DIR/json.XXXXXX"); trap 'rm -rf "$out"' EXIT
     lint=(-q --message-format=json-diagnostic-short)
-    flag=(-- -W clippy::min_ident_chars)
-    # The lint's records only (the host crates' whole JSON is ~800 MB); a
+    # The ratchets' lints ride the same runs (tools/lint_ratchet.py --flags).
+    flag=(-- -W clippy::min_ident_chars $(python3 -I tools/lint_ratchet.py --flags host))
+    fw=(-- -W clippy::min_ident_chars $(python3 -I tools/lint_ratchet.py --flags firmware))
+    # The lints' records only (the host crates' whole JSON is ~800 MB); a
     # failed cargo still fails the pipe.
-    keep() { grep -F '"clippy::min_ident_chars"' || [ $? -eq 1 ]; }
+    keep() { grep -F '"code":"clippy::' || [ $? -eq 1 ]; }
     cargo clippy "${lint[@]}" -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits -p chimera-screen --features chimera-hal/testkit --all-targets "${flag[@]}" | keep > "$out/host.json"
     cargo clippy "${lint[@]}" -p chimera-core --features bank2,test-support --all-targets "${flag[@]}" | keep > "$out/core-bank2.json"
     cargo clippy "${lint[@]}" -p chimera-engine --features bank2,test-support --all-targets "${flag[@]}" | keep > "$out/engine-bank2.json"
-    cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit "${flag[@]}" | keep > "$out/orbit.json"
-    cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features {{bench_all}},master-tape "${flag[@]}" | keep > "$out/bench.json"
-    cargo clippy "${lint[@]}" -p chimera-bootloader --target thumbv7em-none-eabihf "${flag[@]}" | keep > "$out/bootloader.json"
+    cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit "${fw[@]}" | keep > "$out/orbit.json"
+    cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features {{bench_all}},master-tape "${fw[@]}" | keep > "$out/bench.json"
+    cargo clippy "${lint[@]}" -p chimera-bootloader --target thumbv7em-none-eabihf "${fw[@]}" | keep > "$out/bootloader.json"
     python3 -I tools/idents.py "$out"/*.json
+    python3 -I tools/lint_ratchet.py "$out"/orbit.json "$out"/bench.json "$out"/bootloader.json --host "$out"/host.json "$out"/core-bank2.json "$out"/engine-bank2.json
 
 # File size limits (ADR 0342): .rs files over 1,000 lines warned, over 2,000
 # failed unless on tools/file-size-allowlist.txt, a ratchet that only goes
