@@ -14,7 +14,7 @@ use chimera_hal::Ms;
 
 use chimera_desktop::store::DirStore;
 use std::io::{ErrorKind, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
 pub const ADDR: &str = "127.0.0.1:7341";
@@ -41,22 +41,10 @@ fn wall_ms() -> Ms {
     Ms(EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u32)
 }
 
-/// A loopback socket address, or why not: the console can `rm`, `put`
-/// and `dfu`, so it is never on the LAN.
-pub fn loopback(addr: &str) -> Result<SocketAddr, String> {
-    let a: SocketAddr = addr.parse().map_err(|e| format!("{addr}: {e}"))?;
-    if a.ip().is_loopback() {
-        Ok(a)
-    } else {
-        Err(format!(
-            "{addr} is not loopback; the console can rm, put and dfu"
-        ))
-    }
-}
-
 /// The console on `addr` (loopback only), or why not.
 pub fn bind(addr: &str) -> Result<SocketConsole, String> {
-    SocketConsole::bind(loopback(addr)?).map_err(|e| format!("{addr}: {e}"))
+    let at = chimera_core::console::loopback(addr).map_err(|err| format!("{addr}: {err}"))?;
+    SocketConsole::bind(at).map_err(|e| format!("{addr}: {e}"))
 }
 
 /// The console on `addr`, or off, and why said.
@@ -690,16 +678,13 @@ mod tests {
 
     #[test]
     fn only_a_loopback_address_takes_the_console() {
-        assert!(loopback("127.0.0.1:7341").is_ok());
-        assert!(loopback("[::1]:7341").is_ok());
-        // The console can rm, put and dfu: never on the LAN.
-        assert!(loopback("0.0.0.0:7341").is_err());
-        assert!(loopback("203.0.113.5:7341").is_err());
+        // The console writes and removes files: never on the LAN.
+        assert!(bind_or_off("0.0.0.0:0").is_none());
         assert!(
-            loopback("localhost:7341").is_err(),
+            bind_or_off("localhost:0").is_none(),
             "a name is not an address"
         );
-        assert!(bind_or_off("0.0.0.0:0").is_none());
+        assert!(bind_or_off("127.0.0.1:0").is_some());
     }
 
     #[test]
