@@ -34,8 +34,8 @@ def check_body():
     def expand(name):
         out = []
         for l in r[name]:
-            m = re.fullmatch(r"\s*just (check-[a-z]+)", l)
-            out += expand(m.group(1)) if m else [l]
+            m = re.fullmatch(r"\s*just ([a-z][\w-]*)", l)
+            out += expand(m.group(1)) if m and m.group(1) in r else [l]
         return out
 
     return expand("check")
@@ -231,6 +231,7 @@ class TargetDir(unittest.TestCase):
 class Fuzz(unittest.TestCase):
     def test_check_compiles_every_fuzz_crate(self):
         # private #505: a target that no longer compiles fails `check`, not the next fuzz run.
+        # Every `*/fuzz/` crate, so a new one is in without an edit here.
         body = "\n".join(check_body())
-        for crate in sorted(p.parent.relative_to(ROOT) for p in ROOT.glob("*/fuzz/Cargo.toml")):
-            self.assertIn("cargo check --manifest-path %s/Cargo.toml --bins" % crate, body)
+        self.assertTrue(list(ROOT.glob("*/fuzz/Cargo.toml")))
+        self.assertIn('for dir in */fuzz/; do cargo check --manifest-path "$dir/Cargo.toml" --bins || exit 1; done', body)

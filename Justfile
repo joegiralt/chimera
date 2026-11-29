@@ -679,9 +679,7 @@ check-host $CHIMERA_STAMP_CLEAN="1":
     cargo test -p chimera-desktop
     cargo build -p chimera-desktop --no-default-features
     # The fuzz targets compile, so none rots unnoticed (private #505).
-    cargo check --manifest-path chimera-core/fuzz/Cargo.toml --bins
-    cargo check --manifest-path chimera-desktop/fuzz/Cargo.toml --bins
-    cargo check --manifest-path chimera-midi/fuzz/Cargo.toml --bins
+    for dir in */fuzz/; do cargo check --manifest-path "$dir/Cargo.toml" --bins || exit 1; done
     # Every host crate at once, features unified as a workspace build sees
     # them (bank 2's proxies in); the firmware crates build only for the target.
     cargo check --workspace --exclude chimera-stm32 --exclude chimera-board --exclude chimera-bootloader
@@ -771,10 +769,10 @@ tear-matrix:
 # under different hash seeds, all alike. Checked for the default,
 # no-default, orbit, bank2-gate, every bench set (`bench_sets`) and sd-probe feature
 # sets (sd-probe has no interrupts: frames only); `just stack-check orbit`
-# checks one set, `--features orbit` (CI's every push).
+# checks only `--features orbit` (CI's every push).
 # Needs the llvm-tools rustup component; a missing llvm-objdump or an
 # unreadable ELF fails the recipe instead of passing silently.
-stack-check set="all":
+stack-check *features:
     #!/usr/bin/env bash
     set -euo pipefail
     bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
@@ -785,7 +783,7 @@ stack-check set="all":
     sets=("" "--no-default-features" "--features orbit" "--features bank2-gate")
     for f in {{bench_sets}}; do sets+=("--no-default-features --features $f"); done
     sets+=("--no-default-features --features sd-probe")
-    if [ "{{set}}" != all ]; then sets=("--features {{set}}"); fi
+    if [ -n "{{features}}" ]; then sets=("--features {{features}}"); fi
     for features in "${sets[@]}"; do
         cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf $features
         test -r "$elf"
@@ -1083,9 +1081,9 @@ fuzz secs="300":
     cp chimera-core/tests/fixtures/v1/project.prj chimera-core/fuzz/corpus/decode_project/
     cp chimera-core/tests/fixtures/v1/orbit.prj chimera-core/fuzz/seeds/decode_project/*.prj chimera-core/fuzz/corpus/decode_project/
     cp chimera-desktop/fuzz/seeds/read_wav/*.wav chimera-desktop/fuzz/corpus/read_wav/
-    for crate in chimera-core chimera-desktop chimera-midi; do
-        for target in $(cd "$crate/fuzz" && cargo fuzz list); do
-            (cd "$crate/fuzz" && cargo fuzz run "$target" -- -max_total_time={{secs}})
+    for dir in */fuzz/; do
+        for target in $(cd "$dir" && cargo fuzz list); do
+            (cd "$dir" && cargo fuzz run "$target" -- -max_total_time={{secs}})
         done
     done
 
