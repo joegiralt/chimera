@@ -139,6 +139,7 @@ macro_rules! in_place_enum {
                 }
 
                 $(
+                    #[expect(clippy::mem_forget, reason = "defuses the abort guard: its drop runs only on an unwind")]
                     /// If `init` unwinds, the process aborts.
                     ///
                     /// # Safety
