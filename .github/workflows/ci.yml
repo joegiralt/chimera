@@ -3,11 +3,11 @@
 
 # CI for the public repo (ADR 0339): `just check`, a part a job. Pushes and
 # pull requests run the tools' tests and scans, fmt, the host tests, loom,
-# clippy, the shipping firmware with its bank budgets and ORBIT's stack
-# check, and the macOS host build; the bench builds, their clippy, the
-# release binaries, the stack check over every set, the fuzz targets and the
-# single-letter names' ratchet with the lint ratchets (`just idents`, ADR
-# 0342, ADR 0348) run nightly and on demand; the tools job checks the
+# clippy with the lint ratchets' counts (ADR 0348), the shipping firmware
+# with its bank budgets and ORBIT's stack check, and the macOS host build;
+# the bench builds, their clippy, the release binaries, the stack check over
+# every set, the fuzz targets and the single-letter names' ratchet (`just
+# idents`, ADR 0342) run nightly and on demand; the tools job checks the
 # ratchet lists against the pull request's base on every push. No secrets:
 # it builds and tests only. rust-cache keeps the registry and the
 # dependencies' builds, not the workspace's own, and only from main; the
@@ -119,6 +119,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # the lint ratchets compare their lists with the base
       - name: Disk room
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - name: System packages
