@@ -14,36 +14,55 @@ fn mem_store_passes_suite() {
     );
 }
 
-#[test]
-fn messages() {
+/// The error after `e` in a walk of every variant, `None` after the last.
+/// No wildcard: a new variant fails to compile here until the walk takes it.
+fn after(error: StoreError) -> Option<StoreError> {
     let id = VolumeId {
         serial: 0,
         label: [b' '; 11],
     };
+    Some(match error {
+        StoreError::NoCard => StoreError::Unsupported(Unsupported::Exfat),
+        StoreError::Unsupported(Unsupported::Exfat) => {
+            StoreError::Unsupported(Unsupported::NoPartitionTable)
+        }
+        StoreError::Unsupported(Unsupported::NoPartitionTable) => {
+            StoreError::Unsupported(Unsupported::NotFat(0x83))
+        }
+        StoreError::Unsupported(Unsupported::NotFat(_)) => {
+            StoreError::Unsupported(Unsupported::BadBootSector)
+        }
+        StoreError::Unsupported(Unsupported::BadBootSector) => {
+            StoreError::Unsupported(Unsupported::FatNotMirrored)
+        }
+        StoreError::Unsupported(Unsupported::FatNotMirrored) => StoreError::NotFound,
+        StoreError::NotFound => StoreError::Full,
+        StoreError::Full => StoreError::Timeout,
+        StoreError::Timeout => StoreError::VolumeChanged(id),
+        StoreError::VolumeChanged(_) => StoreError::Corrupt,
+        StoreError::Corrupt => StoreError::ReadOnly,
+        StoreError::ReadOnly => StoreError::Io,
+        StoreError::Io => StoreError::Busy,
+        StoreError::Busy => StoreError::Streaming,
+        StoreError::Streaming => return None,
+    })
+}
+
+#[test]
+fn messages() {
     assert_eq!(
         StoreError::Unsupported(Unsupported::Exfat).message(),
         "CARD IS EXFAT: FORMAT FAT32"
     );
-    let all = [
-        StoreError::NoCard,
-        StoreError::Unsupported(Unsupported::Exfat),
-        StoreError::Unsupported(Unsupported::NoPartitionTable),
-        StoreError::Unsupported(Unsupported::NotFat(0x83)),
-        StoreError::Unsupported(Unsupported::BadBootSector),
-        StoreError::Unsupported(Unsupported::FatNotMirrored),
-        StoreError::NotFound,
-        StoreError::Full,
-        StoreError::Timeout,
-        StoreError::VolumeChanged(id),
-        StoreError::Corrupt,
-        StoreError::Io,
-    ];
-    for e in all {
-        let m = e.message();
+    let all: Vec<StoreError> =
+        core::iter::successors(Some(StoreError::NoCard), |&error| after(error)).collect();
+    assert_eq!(all.len(), 15);
+    for error in all {
+        let m = error.message();
         assert!(!m.is_empty());
         assert!(
             m.bytes()
-                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b" :/".contains(&b)),
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b" :/-".contains(&b)),
             "{m}"
         );
     }
