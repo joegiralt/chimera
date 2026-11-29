@@ -41,8 +41,8 @@ fn fill(n: Steps) -> Fill {
 }
 
 /// Each ring's steps per bar.
-fn ring_steps(n: [u8; RINGS]) -> [Steps; RINGS] {
-    n.map(|k| Steps::new(k).unwrap())
+fn ring_steps(counts: [u8; RINGS]) -> [Steps; RINGS] {
+    counts.map(|count| Steps::new(count).unwrap())
 }
 
 /// NEW with ring `i` playing every one of `steps[i]` steps, gate `gate` %,
