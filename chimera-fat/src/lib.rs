@@ -6,10 +6,15 @@
 //! presence check, the lost-cluster sweep, and the `Store` over them.
 #![no_std]
 // The M7's stack (chimera#3, thresholds in clippy.toml): no big local
-// array, no big value copied into a call; tests run on the host.
+// array, no big value copied into a call, no small one behind a pointer;
+// tests run on the host.
 #![cfg_attr(
     not(test),
-    deny(clippy::large_stack_arrays, clippy::large_types_passed_by_value)
+    deny(
+        clippy::large_stack_arrays,
+        clippy::large_types_passed_by_value,
+        clippy::trivially_copy_pass_by_ref
+    )
 )]
 
 pub mod blocks;

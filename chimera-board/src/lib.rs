@@ -6,14 +6,16 @@
 //! audio interrupt in the fast one and hands this crate its two audio steps
 //! as plain function pointers (`Shell`), so nothing here is instantiated
 //! there.
-// The firmware never prints (chimera#3).
+// No printing (chimera#3): `no_std` has no `println!` today; this guards
+// a future std build.
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 #![no_std]
 // The M7's stack (chimera#3, thresholds in clippy.toml): no big local
-// array, no big value copied into a call; tests run on the host.
-#![cfg_attr(
-    not(test),
-    deny(clippy::large_stack_arrays, clippy::large_types_passed_by_value)
+// array, no big value copied into a call, no small one behind a pointer.
+#![deny(
+    clippy::large_stack_arrays,
+    clippy::large_types_passed_by_value,
+    clippy::trivially_copy_pass_by_ref
 )]
 
 pub mod bank2;
@@ -325,7 +327,7 @@ pub mod bench_screen {
 #[cfg(not(feature = "sd-probe"))]
 #[expect(
     clippy::too_many_lines,
-    reason = "the boot, step by step, then the UI loop; a split is a move-only change of its own"
+    reason = "the boot, step by step, then the UI loop; splitting it is chimera#30"
 )]
 pub fn synth(board: Board, shell: Shell) -> ! {
     use chimera_core::boot::BootStage;

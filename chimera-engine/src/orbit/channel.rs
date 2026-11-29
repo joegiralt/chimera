@@ -333,8 +333,8 @@ impl Outbox {
         notes: RingMask::EMPTY,
     };
 
-    fn is_empty(&self) -> bool {
-        *self == Outbox::EMPTY
+    fn is_empty(self) -> bool {
+        self == Outbox::EMPTY
     }
 }
 

@@ -239,19 +239,19 @@ impl Ask {
         match self {
             Ask::ReplacePart(a, to) => {
                 let part = a.source().part;
-                panel(&Replace { part, to: *to }, a.choice(), f)
+                panel(&Replace { part, to: *to }, *a.choice(), f)
             }
             Ask::ReloadPart(a, slot) => {
                 let part = a.source().part;
-                panel(&Reload { part, slot: *slot }, a.choice(), f)
+                panel(&Reload { part, slot: *slot }, *a.choice(), f)
             }
             Ask::LoadLibrary(LibraryAsk::Sound(a)) => {
                 let part = a.source().part;
-                panel(&LoadLibrary { part }, a.choice(), f)
+                panel(&LoadLibrary { part }, *a.choice(), f)
             }
             Ask::LoadLibrary(LibraryAsk::Kit(n, c)) => {
                 let part = n.source().part();
-                panel(&KitUnsaved { part }, c, f)
+                panel(&KitUnsaved { part }, *c, f)
             }
             Ask::UpdateStale {
                 first,
@@ -265,10 +265,10 @@ impl Ask {
                     more: *more,
                     slot: *slot,
                 },
-                choice,
+                *choice,
                 f,
             ),
-            Ask::ClearSlot(slot, c) => panel(&ClearSlot { slot: *slot }, c, f),
+            Ask::ClearSlot(slot, c) => panel(&ClearSlot { slot: *slot }, *c, f),
             Ask::LoadProject {
                 ask, to, current, ..
             } => panel(
@@ -276,7 +276,7 @@ impl Ask {
                     to: *to,
                     current: *current,
                 },
-                ask.choice(),
+                *ask.choice(),
                 f,
             ),
             Ask::NameExists {
@@ -288,38 +288,38 @@ impl Ask {
                     id: entry.id,
                     name: entry.name.unwrap_or(save.name),
                 },
-                choice,
+                *choice,
                 f,
             ),
-            Ask::CardChanged(_, c) => panel(&CardChanged, c, f),
-            Ask::Delete(e, c) => panel(&Delete { name: subject(e) }, c, f),
-            Ask::Clear(e, c) => panel(&Clear { name: subject(e) }, c, f),
-            Ask::SaveOver(e, c) => panel(&SaveOver { name: subject(e) }, c, f),
+            Ask::CardChanged(_, c) => panel(&CardChanged, *c, f),
+            Ask::Delete(e, c) => panel(&Delete { name: subject(e) }, *c, f),
+            Ask::Clear(e, c) => panel(&Clear { name: subject(e) }, *c, f),
+            Ask::SaveOver(e, c) => panel(&SaveOver { name: subject(e) }, *c, f),
             Ask::SaveSceneOver(a, c) => panel(
                 &SaveSceneOver {
                     scene: a.slot().index(),
                 },
-                c,
+                *c,
                 f,
             ),
             Ask::ClearScene(a, c) => panel(
                 &ClearScene {
                     scene: a.slot().index(),
                 },
-                c,
+                *c,
                 f,
             ),
             Ask::ReloadScene(a, c) => panel(
                 &ReloadScene {
                     scene: a.slot().index(),
                 },
-                c,
+                *c,
                 f,
             ),
-            Ask::EnterDfu(c) => panel(&EnterDfu, c, f),
-            Ask::PurgeSources(unused, c) => panel(&PurgeSources { unused: *unused }, c, f),
+            Ask::EnterDfu(c) => panel(&EnterDfu, *c, f),
+            Ask::PurgeSources(unused, c) => panel(&PurgeSources { unused: *unused }, *c, f),
             #[cfg(feature = "midi-map")]
-            Ask::MapDelete(d, c) => panel(d, c, f),
+            Ask::MapDelete(d, c) => panel(d, *c, f),
         }
     }
 

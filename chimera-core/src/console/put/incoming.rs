@@ -126,7 +126,7 @@ impl<'p, P: Out> Incoming<'p, P> {
         let last = quads.len().saturating_sub(1);
         let mut len = 0;
         for (i, q) in quads.iter().enumerate() {
-            let (bytes, k) = quad(q, i == last).ok_or(PutFail::BadData)?;
+            let (bytes, k) = quad(*q, i == last).ok_or(PutFail::BadData)?;
             self.out[len..len + k].copy_from_slice(&bytes[..k]);
             len += k;
         }
@@ -171,7 +171,7 @@ static B64: [u8; 256] = {
 };
 
 /// One base64 quad: its bytes and how many. Padding only in the last.
-fn quad(q: &[u8; 4], last: bool) -> Option<([u8; 3], usize)> {
+fn quad(q: [u8; 4], last: bool) -> Option<([u8; 3], usize)> {
     let pad = match q {
         [_, _, b'=', b'='] => 2,
         [_, _, _, b'='] => 1,

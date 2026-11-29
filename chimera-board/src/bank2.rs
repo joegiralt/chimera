@@ -490,7 +490,7 @@ pub fn boot_install(
             return Some(Bank2Status::SlotForeign(s));
         }
     };
-    let (_, now) = write_staged(&mut bank2, &mut staged, display, &h, &seal, &plan);
+    let (_, now) = write_staged(&mut bank2, &mut staged, display, &h, &seal, plan);
     marker.bank2_mark(0);
     Some(now)
 }
@@ -532,7 +532,7 @@ fn write_staged(
     display: &mut impl chimera_hal::ChimeraDisplay,
     h: &chimera_image::Header,
     seal: &chimera_image::Seal,
-    plan: &SlotPlan,
+    plan: SlotPlan,
 ) -> (
     Result<chimera_image::Header, chimera_image::InstallFail>,
     Bank2Status,
@@ -545,7 +545,7 @@ fn write_staged(
             d: display,
             at: chimera_image::Phase::Erasing,
         };
-        chimera_image::install_with(flash, staged, seal, &mut buf, &mut shown, plan)
+        chimera_image::install_with(flash, staged, seal, &mut buf, &mut shown, &plan)
     };
     #[cfg(feature = "bank2-gate")]
     let r = gate::install(flash, staged, display, seal, &mut buf, plan);
@@ -829,7 +829,7 @@ pub fn run_install(
             return refuse(Bank2Refusal::SlotForeign(s));
         }
     };
-    let (r, now) = write_staged(&mut bank2, &mut staged, display, &h, &seal, &plan);
+    let (r, now) = write_staged(&mut bank2, &mut staged, display, &h, &seal, plan);
     crate::dfu::set_bank2_mark(rtc, 0);
     ui.set_bank2(now);
     let after = audio();

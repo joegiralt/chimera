@@ -4,14 +4,16 @@
 //! Chimera bootloader — minimal jump to firmware at 0x08020000, an
 //! alternative to the stock PreenFM3 bootloader that the unit keeps today.
 
-// The firmware never prints (chimera#3).
+// No printing (chimera#3): `no_std` has no `println!` today; this guards
+// a future std build.
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 #![no_std]
 // The M7's stack (chimera#3, thresholds in clippy.toml): no big local
-// array, no big value copied into a call; tests run on the host.
-#![cfg_attr(
-    not(test),
-    deny(clippy::large_stack_arrays, clippy::large_types_passed_by_value)
+// array, no big value copied into a call, no small one behind a pointer.
+#![deny(
+    clippy::large_stack_arrays,
+    clippy::large_types_passed_by_value,
+    clippy::trivially_copy_pass_by_ref
 )]
 #![no_main]
 // A dependency linked twice is flash spent twice (chimera#3; clippy.toml

@@ -180,7 +180,7 @@ impl OrbitBand {
     }
 
     /// Bits for a region key.
-    pub(super) fn key(&self) -> [u8; 3] {
+    pub(super) fn key(self) -> [u8; 3] {
         [self.scene.get(), self.saved.bits(), self.edited as u8]
     }
 }

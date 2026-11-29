@@ -212,7 +212,7 @@ impl EchoPlan {
                 let mut w = Writer::after(&mut b, run);
                 let sent = bind_at(&part.sound.map, layer, j).and_then(|e| {
                     let v = value(project, ls, p, &e)?;
-                    render(&mut w, part.mix.channel, &e.input, v).then_some(v)
+                    render(&mut w, part.mix.channel, e.input, v).then_some(v)
                 });
                 let (n, r) = (w.len(), w.running());
                 if let (Some(m), Some(level)) = (b.get(..n), sent) {
@@ -270,7 +270,7 @@ impl EchoPlan {
                     };
                     let mut b = [0u8; MSG_MAX];
                     let mut w = Writer::after(&mut b, run);
-                    let ok = render(&mut w, ch, &e.input, v);
+                    let ok = render(&mut w, ch, e.input, v);
                     let (n, r) = (w.len(), w.running());
                     if !ok {
                         continue;
@@ -367,9 +367,9 @@ pub fn level(input: &Input, p: Place) -> Option<u16> {
 /// `v` (`level`'s) on `input`'s control and encoding, on channel `ch`:
 /// a CC, a 14-bit pair MSB then LSB, an NRPN 99, 98, 6 and 38 (a button's
 /// 6 alone). Whole or not at all.
-fn render(w: &mut Writer, ch: MidiChannel, input: &Input, v: u16) -> bool {
+fn render(w: &mut Writer, ch: MidiChannel, input: Input, v: u16) -> bool {
     let u7 = || U7::new(v.min(127) as u8);
-    match *input {
+    match input {
         Input::Cc(c, _) => match (FreeCc::new(c.get()), u7()) {
             (Some(cc), Some(x)) => w.cc(ch, cc, x),
             _ => false,
