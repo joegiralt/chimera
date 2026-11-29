@@ -133,13 +133,13 @@ fn an_empty_registry_shows_the_fixed_columns() {
 #[test]
 fn adjust_amount_is_a_no_op_past_num_dests() {
     use chimera_core::ui::mod_grid::{FIXED_COLS, MatrixState};
-    let mut m = MatrixState::new();
-    m.rebuild_sources(&["ENV", "LFO"]);
-    m.num_dests = 0;
-    m.sel_col = FIXED_COLS + 1; // stale: no destination at this column
-    m.adjust_amount(50);
+    let mut matrix = MatrixState::new();
+    matrix.rebuild_sources(&["ENV", "LFO"]);
+    matrix.num_dests = 0;
+    matrix.sel_col = FIXED_COLS + 1; // stale: no destination at this column
+    matrix.adjust_amount(50);
     assert_eq!(
-        m.amounts[0][1], 0,
+        matrix.amounts[0][1], 0,
         "no destination at this column -- must not write"
     );
 }

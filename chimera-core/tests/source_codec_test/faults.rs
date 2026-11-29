@@ -146,40 +146,43 @@ fn pool_source_rules() {
 /// planned as missing: a Part's source cut short pushes no Sound out.
 #[test]
 fn a_torn_part_source_pushes_no_sound_out() {
-    let (mut p, _) = full_dense_slots(48);
-    let sounds = p.pool().sound_count();
-    let left = ARENA_BYTES as u32 - p.pool().used().bytes();
+    let (mut project, _) = full_dense_slots(48);
+    let sounds = project.pool().sound_count();
+    let left = ARENA_BYTES as u32 - project.pool().used().bytes();
     let (torn, torn_data) = source(36, 2 * (left + 3_000) / 3, "TORN");
-    let mut s = MemStore::new(1);
-    put_raw(&mut s, &torn, &torn_data);
-    let vol = s.mount().unwrap();
+    let mut store = MemStore::new(1);
+    put_raw(&mut store, &torn, &torn_data);
+    let vol = store.mount().unwrap();
     let mut whole = Bytes(Vec::new());
-    s.read(vol, source_file(torn.sref), &mut whole).unwrap();
+    store.read(vol, source_file(torn.sref), &mut whole).unwrap();
     let cut = whole.0.len() / 2;
-    s.write(vol, source_file(torn.sref), &mut |w| w.put(&whole.0[..cut]))
+    store
+        .write(vol, source_file(torn.sref), &mut |writer| {
+            writer.put(&whole.0[..cut])
+        })
         .unwrap();
-    p.source_absent(torn.sref).unwrap();
-    p.edit_part(PartId::ALL[0]).sound.source = Some(torn.sref.into());
-    let (q, note) = round_trip(&mut s, &mut p);
+    project.source_absent(torn.sref).unwrap();
+    project.edit_part(PartId::ALL[0]).sound.source = Some(torn.sref.into());
+    let (loaded, note) = round_trip(&mut store, &mut project);
     assert_eq!(note, Some(ProjectNote::SourcesMissing(1)));
-    assert_eq!(q.pool().sound_count(), sounds, "every Sound");
-    let id = q.pool().find_source(torn.sref).expect("the ref kept");
-    assert!(q.pool().source(id).unwrap().absent());
+    assert_eq!(loaded.pool().sound_count(), sounds, "every Sound");
+    let id = loaded.pool().find_source(torn.sref).expect("the ref kept");
+    assert!(loaded.pool().source(id).unwrap().absent());
 }
 
 /// A listed file of a whole file's length that fails its check (other
 /// bytes) reads as missing, and the note counts it.
 #[test]
 fn a_damaged_source_is_named_missing() {
-    let (mut p, _) = Project::boxed();
-    let (h, data) = source(37, 1_000, "DAMAGED");
+    let (mut project, _) = Project::boxed();
+    let (head, data) = source(37, 1_000, "DAMAGED");
     let mut flipped = data.clone();
     flipped[10] ^= 1;
-    let mut s = MemStore::new(1);
-    put_raw(&mut s, &h, &flipped);
-    p.source_absent(h.sref).unwrap();
-    let (q, note) = round_trip(&mut s, &mut p);
+    let mut store = MemStore::new(1);
+    put_raw(&mut store, &head, &flipped);
+    project.source_absent(head.sref).unwrap();
+    let (loaded, note) = round_trip(&mut store, &mut project);
     assert_eq!(note, Some(ProjectNote::SourcesMissing(1)));
-    let id = q.pool().find_source(h.sref).expect("the ref kept");
-    assert!(q.pool().source(id).unwrap().absent());
+    let id = loaded.pool().find_source(head.sref).expect("the ref kept");
+    assert!(loaded.pool().source(id).unwrap().absent());
 }

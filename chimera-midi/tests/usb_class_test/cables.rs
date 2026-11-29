@@ -67,13 +67,13 @@ fn every_cable_has_its_jack_and_name() {
 /// B, served whole.
 #[test]
 fn part_cables_fit_beside_both_streams() {
-    let l = StaticLayout {
+    let layout = StaticLayout {
         cables: CABLES,
         ..FULL
     };
-    let want = bytes(&l);
+    let want = bytes(&layout);
     assert_eq!(want.len(), 417);
     assert!(want.len() <= usb_config::BUF);
-    let a = static_session(want.clone(), &[get_config(0x03FF)]);
-    assert_eq!(a[0].sent, want);
+    let answers = static_session(want.clone(), &[get_config(0x03FF)]);
+    assert_eq!(answers[0].sent, want);
 }

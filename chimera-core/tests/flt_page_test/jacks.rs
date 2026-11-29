@@ -247,24 +247,25 @@ fn mix_plus_on_a_fixed_param_reports_already_routed() {
 #[test]
 fn a_tap_jack_off_algo_is_its_default() {
     use chimera_core::taps::TapOp;
-    for (slot, d) in [
+    for (slot, default) in [
         (JackSlot::Fm3, Jack::Mod(ModSource::Lfo1)),
         (JackSlot::Qm, Jack::Mod(ModSource::Env3)),
     ] {
-        assert_eq!(slot.default(), d);
-        let t = Jack::Tap(TapOp::Op6);
-        assert_eq!(t.effective(EngineType::Modal, d), d);
-        assert_eq!(t.effective(EngineType::Algo, d), t);
+        assert_eq!(slot.default(), default);
+        let tap = Jack::Tap(TapOp::Op6);
+        assert_eq!(tap.effective(EngineType::Modal, default), default);
+        assert_eq!(tap.effective(EngineType::Algo, default), tap);
         assert_eq!(
-            Jack::Mod(ModSource::Vel).effective(EngineType::Modal, d),
+            Jack::Mod(ModSource::Vel).effective(EngineType::Modal, default),
             Jack::Mod(ModSource::Vel)
         );
     }
-    let mut s = Sound::plain_init(EngineType::Modal);
-    assert!(s.params.filter.set_fm3_src(Jack::Tap(TapOp::Op5)));
-    s.mod_state
+    let mut sound = Sound::plain_init(EngineType::Modal);
+    assert!(sound.params.filter.set_fm3_src(Jack::Tap(TapOp::Op5)));
+    sound
+        .mod_state
         .set_fixed(ModSource::Lfo1.index(), FixedCol::Freq, 21);
-    assert_eq!(jack_amount(&s, JackSlot::Fm3), 21);
+    assert_eq!(jack_amount(&sound, JackSlot::Fm3), 21);
     assert_eq!(TapOp::Op5.op_index(), 4);
     assert_eq!(TapOp::Op6.op_index(), 5);
     assert_eq!((TapOp::Op5.tag(), TapOp::Op6.tag()), ("OP5", "OP6"));
@@ -274,10 +275,10 @@ fn a_tap_jack_off_algo_is_its_default() {
 #[test]
 fn the_jacks_are_not_swept() {
     let reg = common::sweep::registry(false);
-    assert!(!reg.iter().any(|p| p.block == BlockRef::Filter
-        && (p.spec.id == FilterParams::FM3_IN || p.spec.id == FilterParams::QM_IN)));
+    assert!(!reg.iter().any(|param| param.block == BlockRef::Filter
+        && (param.spec.id == FilterParams::FM3_IN || param.spec.id == FilterParams::QM_IN)));
     assert!(
         reg.iter()
-            .any(|p| p.block == BlockRef::Filter && p.spec.id == FilterParams::VOICE)
+            .any(|param| param.block == BlockRef::Filter && param.spec.id == FilterParams::VOICE)
     );
 }

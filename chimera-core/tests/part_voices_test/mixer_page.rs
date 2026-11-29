@@ -291,15 +291,18 @@ fn the_cells_steps_saturate_and_end() {
 #[test]
 fn the_cells_names_follow_their_codes() {
     use chimera_core::part::{MAX_VOICES_NAMES, RESERVE_NAMES};
-    for c in 0..VoiceCount::VALUES {
-        let m = MaxVoices::from_code(c).unwrap();
-        let want = match m {
+    for code in 0..VoiceCount::VALUES {
+        let max = MaxVoices::from_code(code).unwrap();
+        let want = match max {
             MaxVoices::Auto => "AUTO".to_string(),
-            MaxVoices::Cap(k) => k.count().get().to_string(),
+            MaxVoices::Cap(cap) => cap.count().get().to_string(),
         };
-        assert_eq!(MAX_VOICES_NAMES[usize::from(c)], want);
-        let r = Reserve::from_code(c).unwrap();
-        assert_eq!(RESERVE_NAMES[usize::from(c)], r.count().get().to_string());
+        assert_eq!(MAX_VOICES_NAMES[usize::from(code)], want);
+        let reserve = Reserve::from_code(code).unwrap();
+        assert_eq!(
+            RESERVE_NAMES[usize::from(code)],
+            reserve.count().get().to_string()
+        );
     }
     assert_eq!(MAX_VOICES_NAMES.len(), usize::from(VoiceCount::VALUES));
 }

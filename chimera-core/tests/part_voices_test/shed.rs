@@ -48,9 +48,9 @@ fn a_guarded_parts_tail_sheds_first() {
 /// free voice.
 #[test]
 fn a_shed_voice_leaves_the_cap() {
-    let mut a = limited(&[capped(0, 2)]);
-    on(&mut a, 0, 60);
-    on(&mut a, 0, 61);
-    a.kill(VoiceIdx::ALL[0]);
-    assert_eq!(voice(on(&mut a, 0, 62)), 2);
+    let mut alloc = limited(&[capped(0, 2)]);
+    on(&mut alloc, 0, 60);
+    on(&mut alloc, 0, 61);
+    alloc.kill(VoiceIdx::ALL[0]);
+    assert_eq!(voice(on(&mut alloc, 0, 62)), 2);
 }

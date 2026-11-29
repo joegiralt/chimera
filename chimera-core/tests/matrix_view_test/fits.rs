@@ -286,17 +286,17 @@ fn row_labels_fit_left_of_the_grid() {
 fn every_destination_header_fits_and_is_unique_in_its_block() {
     use chimera_core::addr::{BlockRef, ParamAddr};
     use chimera_core::ui::mod_grid::{HEADER_MAX_W, fit_header};
-    for b in BlockRef::ALL {
+    for block in BlockRef::ALL {
         let mut seen = Vec::new();
-        for spec in b.specs() {
-            if !ParamAddr::new(b, spec.id).modulatable() {
+        for spec in block.specs() {
+            if !ParamAddr::new(block, spec.id).modulatable() {
                 continue;
             }
             let full = spec.short.unwrap_or(spec.label);
-            let w = draw::text_width(&theme::FONT_LABEL, full, 0);
-            assert!(w <= HEADER_MAX_W, "{b:?} {full} is {w}px");
-            assert_eq!(fit_header(spec), full, "{b:?} {full}: not clipped");
-            assert!(!seen.contains(&full), "{b:?}: two {full} columns");
+            let width = draw::text_width(&theme::FONT_LABEL, full, 0);
+            assert!(width <= HEADER_MAX_W, "{block:?} {full} is {width}px");
+            assert_eq!(fit_header(spec), full, "{block:?} {full}: not clipped");
+            assert!(!seen.contains(&full), "{block:?}: two {full} columns");
             seen.push(full);
         }
     }
