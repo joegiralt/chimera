@@ -123,8 +123,7 @@ fn a_plan_holds_all_of_the_files_blocks() {
 
 #[test]
 fn a_plan_round_trips_and_any_flipped_byte_refuses() {
-    let mut original = plan(&[(7, 3), (40, 1)]).unwrap();
-    original.pull = PullAt::Mid;
+    let original = plan(&[(7, 3), (40, 1)]).unwrap().with_pull(PullAt::Mid);
     let colours = BarColours {
         track: PanelRgb565(0x0841),
         fill: PanelRgb565(0x07E0),

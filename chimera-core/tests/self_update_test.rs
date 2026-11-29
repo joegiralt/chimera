@@ -17,7 +17,7 @@ use chimera_hal::store::{
     Unsupported, VolumeId,
 };
 use chimera_hal::testkit::MemStore;
-use chimera_hal::units::{BlockCount, Hz, Lba};
+use chimera_hal::units::{BlockCount, Bytes, Hz, Lba};
 use chimera_image::bank1::{AbortWhy, Bank1Mark, ImageCrc, ImageLen};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::Mode;
@@ -82,7 +82,7 @@ fn card(files: &[(chimera_hal::store::FileName, Vec<u8>)]) -> MemStore {
 fn arg(bytes: &[u8]) -> Bank1Arg {
     Bank1Arg {
         ask: Mode::Install,
-        size: bytes.len() as u32,
+        size: Bytes::new(bytes.len() as u32),
         crc: ImageCrc::new(crc(bytes)),
         same: false,
     }
@@ -116,7 +116,7 @@ fn the_verbs_parse_and_anything_else_is_usage() {
     let run = |ask, size, crc| {
         Some(Bank1Verb::Run(Bank1Arg {
             ask,
-            size,
+            size: Bytes::new(size),
             crc: ImageCrc::new(crc),
             same: false,
         }))
@@ -190,12 +190,12 @@ fn every_refusal_comes_in_order_with_nothing_written() {
 
     let mut store = card(&[(BANK1_IMAGE, bin.clone())]);
     let mut short = arg(&bin);
-    short.size -= 1;
+    short.size = Bytes::new(short.size.get() - 1);
     assert_eq!(
         refused(&mut store, short),
         Bank1Refusal::Size {
-            have: 4_000,
-            want: 3_999
+            have: Bytes::new(4_000),
+            want: Bytes::new(3_999)
         }
     );
     let mut wrong = arg(&bin);
@@ -280,7 +280,7 @@ fn answers_read_as_the_editor_expects() {
     );
     let install = Bank1Arg {
         ask: Mode::Install,
-        size: 912_288,
+        size: Bytes::new(912_288),
         crc: ImageCrc::new(0x1A2B_3C4D),
         same: false,
     };
@@ -328,8 +328,8 @@ fn every_refusal_fits_the_answer_whole_with_its_newline() {
         Bank1Refusal::Usage,
         Bank1Refusal::Card(StoreError::Unsupported(Unsupported::NoPartitionTable)),
         Bank1Refusal::Size {
-            have: u32::MAX,
-            want: u32::MAX,
+            have: Bytes::new(u32::MAX),
+            want: Bytes::new(u32::MAX),
         },
         Bank1Refusal::Fragmented(u32::MAX),
     ];

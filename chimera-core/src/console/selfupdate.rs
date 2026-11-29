@@ -15,7 +15,7 @@
 use core::fmt::{self, Write};
 
 use chimera_hal::store::{BANK1_IMAGE, Extents, RunsError, Store, StoreError, VolumeId};
-use chimera_hal::units::Hz;
+use chimera_hal::units::{Bytes, Hz};
 use chimera_image::bank1::{Bank1Mark, ImageCrc, ImageLen, StagedHead, vectors_valid};
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{Mode, Plan};
@@ -41,7 +41,7 @@ const _: () = assert!(REFUSED.len() + USAGE.len() < super::BANK1_ANSWER_MAX);
 pub struct Bank1Arg {
     /// The flasher's mode: `dry` stops before its first erase.
     pub ask: Mode,
-    pub size: u32,
+    pub size: Bytes,
     pub crc: ImageCrc,
     /// Install even when bank 1 already holds this image (the gate's
     /// reinstall of the running build).
@@ -108,7 +108,7 @@ impl Bank1Arg {
         if same {
             next = words.next()?;
         }
-        let size = number(next, 10, 10)?;
+        let size = Bytes::new(number(next, 10, 10)?);
         let crc = ImageCrc::new(number(words.next()?, 16, 8)?);
         words.next().is_none().then_some(Bank1Arg {
             ask,
@@ -131,8 +131,8 @@ pub enum Bank1Refusal {
     Nothing,
     Card(StoreError),
     Size {
-        have: u32,
-        want: u32,
+        have: Bytes,
+        want: Bytes,
     },
     Crc {
         have: ImageCrc,
@@ -247,9 +247,9 @@ pub fn check<S: Store + ?Sized>(
     })?;
     let have = file.len.get();
     let len = ImageLen::new(have)
-        .filter(|_| have == arg.size)
+        .filter(|_| file.len == arg.size)
         .ok_or(Bank1Refusal::Size {
-            have,
+            have: file.len,
             want: arg.size,
         })?;
     let staged = staged_head(store, vol);
@@ -331,7 +331,9 @@ pub fn write_refusal(refusal: &Bank1Refusal, out: &mut dyn Write) -> fmt::Result
         Bank1Refusal::Unsaved => out.write_str("unsaved changes, save first"),
         Bank1Refusal::Nothing => out.write_str("nothing staged"),
         Bank1Refusal::Card(error) => out.write_str(error.message()),
-        Bank1Refusal::Size { have, want } => write!(out, "size {have} not {want}"),
+        Bank1Refusal::Size { have, want } => {
+            write!(out, "size {} not {}", have.get(), want.get())
+        }
         Bank1Refusal::Crc { have, want } => write!(out, "crc {have:08x} not {want:08x}"),
         Bank1Refusal::Vectors => out.write_str("not a firmware"),
         Bank1Refusal::Unpaired => out.write_str("no bank 2 for it, put its .bk2"),
@@ -354,7 +356,8 @@ pub fn write_ready(arg: &Bank1Arg, out: &mut dyn Write) -> fmt::Result {
     writeln!(
         out,
         "OK bank1 {did} {} {:08x}, restarting",
-        arg.size, arg.crc
+        arg.size.get(),
+        arg.crc
     )
 }
 

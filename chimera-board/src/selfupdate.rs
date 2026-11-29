@@ -81,29 +81,23 @@ mod gate {
     static PULL: AtomicU8 = AtomicU8::new(0);
     static CARD_FAIL: AtomicU8 = AtomicU8::new(0);
 
+    /// The plan's code for `at`; 0 (`PullAt::None`) is disarmed.
     pub(super) fn arm_pull(at: PullAt) {
-        PULL.store(at as u8 + 1, Ordering::Relaxed);
+        PULL.store(at.code(), Ordering::Relaxed);
     }
 
     pub(super) fn arm_card_fail(how: GateCardFail) {
-        CARD_FAIL.store(how as u8, Ordering::Relaxed);
+        CARD_FAIL.store(how.word() as u8, Ordering::Relaxed);
     }
 
     /// The armed hold, spent by this install's plan; a refused install
     /// drops both armings, so neither outlives the install it was for.
     pub(super) fn spend(mut out: Bank1Answer) -> Bank1Answer {
-        let pull = PULL.swap(0, Ordering::Relaxed);
-        match out.plan.as_mut() {
-            Some(plan) => {
-                plan.pull = match pull {
-                    1 => PullAt::None,
-                    2 => PullAt::Erased,
-                    3 => PullAt::Mid,
-                    4 => PullAt::Vectors,
-                    _ => plan.pull,
-                }
-            }
-            None => CARD_FAIL.store(0, Ordering::Relaxed),
+        let pull = PullAt::from_code(PULL.swap(0, Ordering::Relaxed));
+        match (out.plan, pull) {
+            (Some(plan), Some(pull)) => out.plan = Some(plan.with_pull(pull)),
+            (Some(_), None) => {}
+            (None, _) => CARD_FAIL.store(0, Ordering::Relaxed),
         }
         out
     }

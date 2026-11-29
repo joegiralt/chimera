@@ -99,7 +99,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
     // SAFETY: the one write, before anything reads it.
     unsafe { COLOURS = Some(colours) };
     let mut clock = Dwt;
-    let card = Sd::new(Spi2::new(plan.spi_kernel), Delay::at(plan.cpu));
+    let card = Sd::new(Spi2::new(plan.spi_kernel()), Delay::at(plan.cpu()));
     #[cfg(feature = "gate")]
     let mut card = gate::Faulty::armed(card, &plan);
     #[cfg(not(feature = "gate"))]
@@ -456,7 +456,7 @@ impl Paint for Panel {
 #[cfg(feature = "gate")]
 mod gate {
     use chimera_flasher::{Card, CardError};
-    use chimera_hal::units::{FileBlock, Lba};
+    use chimera_hal::units::Lba;
     use chimera_image::bank1::GateCardFail;
     use chimera_image::flasher::Plan;
     use embedded_sdmmc::Block;
@@ -477,10 +477,7 @@ mod gate {
             Faulty {
                 card,
                 how,
-                lba: plan
-                    .ext()
-                    .locate(FileBlock::new(GateCardFail::BLOCK))
-                    .map(|(lba, _)| lba),
+                lba: plan.ext().locate(GateCardFail::BLOCK).map(|(lba, _)| lba),
                 hits: 0,
             }
         }

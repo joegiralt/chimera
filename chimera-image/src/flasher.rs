@@ -100,6 +100,28 @@ pub enum PullAt {
     Vectors,
 }
 
+impl PullAt {
+    /// Its one byte, in the plan and the gate's arming alike.
+    pub const fn code(self) -> u8 {
+        match self {
+            PullAt::None => 0,
+            PullAt::Erased => 1,
+            PullAt::Mid => 2,
+            PullAt::Vectors => 3,
+        }
+    }
+
+    pub const fn from_code(code: u8) -> Option<PullAt> {
+        match code {
+            0 => Some(PullAt::None),
+            1 => Some(PullAt::Erased),
+            2 => Some(PullAt::Mid),
+            3 => Some(PullAt::Vectors),
+            _ => None,
+        }
+    }
+}
+
 /// A rectangle of the panel, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Band {
@@ -146,17 +168,16 @@ pub struct BarColours {
 }
 
 /// What the checks found for the flasher: the image, where it lies on the
-/// card, and the clocks it runs at.
+/// card, and the clocks it runs at. Read-only once made: `new` checked the
+/// runs against `len`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Plan {
-    pub mode: Mode,
-    pub pull: PullAt,
-    pub len: ImageLen,
-    pub crc: ImageCrc,
-    /// The core clock the cycle counter runs at.
-    pub cpu: Hz,
-    /// SPI2's kernel clock, its dividers' input.
-    pub spi_kernel: Hz,
+    mode: Mode,
+    pull: PullAt,
+    len: ImageLen,
+    crc: ImageCrc,
+    cpu: Hz,
+    spi_kernel: Hz,
     ext: Extents,
 }
 
@@ -191,6 +212,37 @@ impl Plan {
         })
     }
 
+    /// The gate's hold for a hand on the power, at `pull`.
+    pub fn with_pull(self, pull: PullAt) -> Plan {
+        Plan { pull, ..self }
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    pub fn pull(&self) -> PullAt {
+        self.pull
+    }
+
+    pub fn len(&self) -> ImageLen {
+        self.len
+    }
+
+    pub fn crc(&self) -> ImageCrc {
+        self.crc
+    }
+
+    /// The core clock the cycle counter runs at.
+    pub fn cpu(&self) -> Hz {
+        self.cpu
+    }
+
+    /// SPI2's kernel clock, its dividers' input.
+    pub fn spi_kernel(&self) -> Hz {
+        self.spi_kernel
+    }
+
     /// The file's runs on the card.
     pub fn ext(&self) -> &Extents {
         &self.ext
@@ -204,12 +256,7 @@ impl Plan {
             Mode::Install => 0,
             Mode::Dry => 1,
         };
-        bytes[0x09] = match self.pull {
-            PullAt::None => 0,
-            PullAt::Erased => 1,
-            PullAt::Mid => 2,
-            PullAt::Vectors => 3,
-        };
+        bytes[0x09] = self.pull.code();
         let runs = self.ext.kept();
         let words = [
             self.len.get(),
@@ -248,13 +295,7 @@ impl Plan {
             1 => Mode::Dry,
             _ => return None,
         };
-        let pull = match bytes[0x09] {
-            0 => PullAt::None,
-            1 => PullAt::Erased,
-            2 => PullAt::Mid,
-            3 => PullAt::Vectors,
-            _ => return None,
-        };
+        let pull = PullAt::from_code(bytes[0x09])?;
         let run_count = u32_at(bytes, 0x1C) as usize;
         if run_count == 0 || run_count > MAX_RUNS {
             return None;
@@ -271,18 +312,15 @@ impl Plan {
                 bytes[0x21 + 2 * index],
             ]))
         };
-        let plan = Plan {
+        let plan = Plan::new(
             mode,
-            pull,
-            ..Plan::new(
-                mode,
-                ImageLen::new(u32_at(bytes, 0x0C))?,
-                ImageCrc::new(u32_at(bytes, 0x10)),
-                Hz::new(u32_at(bytes, 0x14)),
-                Hz::new(u32_at(bytes, 0x18)),
-                runs.finish().ok()?,
-            )?
-        };
+            ImageLen::new(u32_at(bytes, 0x0C))?,
+            ImageCrc::new(u32_at(bytes, 0x10)),
+            Hz::new(u32_at(bytes, 0x14)),
+            Hz::new(u32_at(bytes, 0x18)),
+            runs.finish().ok()?,
+        )?
+        .with_pull(pull);
         let colours = BarColours {
             track: half(0),
             fill: half(1),

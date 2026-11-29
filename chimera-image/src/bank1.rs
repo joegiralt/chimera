@@ -6,7 +6,7 @@
 //! image's length; the vector-table check; and the outcome the flasher
 //! leaves in RTC_BKP15R for the next boot.
 
-use chimera_hal::units::BlockCount;
+use chimera_hal::units::{BlockCount, FileBlock};
 
 use crate::Version;
 use crate::crc::Crc32;
@@ -251,7 +251,7 @@ pub enum GateCardFail {
 
 impl GateCardFail {
     /// The file block it fails: sector 3's first.
-    pub const BLOCK: u32 = 2 * SECTOR_LEN / 512;
+    pub const BLOCK: FileBlock = FileBlock::new(2 * SECTOR_LEN / 512);
 
     pub const fn word(self) -> u32 {
         self as u32

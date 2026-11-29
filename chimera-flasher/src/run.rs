@@ -177,8 +177,8 @@ pub fn run(plan: &Plan, io: Io<'_>) -> Outcome {
             return Outcome::Aborted(why);
         }
     };
-    if plan.mode == Mode::Dry {
-        runner.io.marks.set(Bank1Mark::Dry(plan.crc));
+    if plan.mode() == Mode::Dry {
+        runner.io.marks.set(Bank1Mark::Dry(plan.crc()));
         return Outcome::Dry;
     }
     if !runner.io.flash.unlock() {
@@ -188,7 +188,7 @@ pub fn run(plan: &Plan, io: Io<'_>) -> Outcome {
     runner.io.marks.set(Bank1Mark::Writing);
     match runner.write(&head) {
         Ok(()) => {
-            runner.io.marks.set(Bank1Mark::Done(plan.crc));
+            runner.io.marks.set(Bank1Mark::Done(plan.crc()));
             Outcome::Done
         }
         Err(WriteFail::Retry | WriteFail::Stuck) => {
@@ -216,8 +216,8 @@ impl Runner<'_, '_> {
     }
 
     fn pull(&mut self, at: PullAt) {
-        if self.plan.pull == at {
-            hold(self.io.clock, self.plan.cpu, PULL);
+        if self.plan.pull() == at {
+            hold(self.io.clock, self.plan.cpu(), PULL);
         }
     }
 
@@ -253,7 +253,7 @@ impl Runner<'_, '_> {
 
     /// The whole image read raw: its CRC and its checked vector word.
     fn dry(&mut self) -> Result<VectorWord, AbortWhy> {
-        let len = self.plan.len;
+        let len = self.plan.len();
         self.io.bar.progress(PerMille::ZERO);
         self.io.card.init().map_err(|_| AbortWhy::CardInit)?;
         let mut crc = Crc32::new();
@@ -273,7 +273,7 @@ impl Runner<'_, '_> {
             let read = first.get() + count.get();
             self.progress(PerMille::ZERO, DRY_END, read, total);
         }
-        if ImageCrc::of(&crc) != self.plan.crc {
+        if ImageCrc::of(&crc) != self.plan.crc() {
             return Err(AbortWhy::Crc);
         }
         VectorWord::new(head).ok_or(AbortWhy::Vectors)
@@ -284,7 +284,7 @@ impl Runner<'_, '_> {
     /// written: a register write under BSY could start the retry over the
     /// op still running, and its end read as the retry's.
     fn op(&mut self, wait: Millis) -> Result<(), WriteFail> {
-        let end = Deadline::after(self.io.clock, self.plan.cpu, wait);
+        let end = Deadline::after(self.io.clock, self.plan.cpu(), wait);
         let got = loop {
             match self.io.flash.poll() {
                 FlashPoll::Busy if end.over(self.io.clock) => break Err(WriteFail::Retry),
@@ -294,7 +294,7 @@ impl Runner<'_, '_> {
             }
         };
         if got.is_err() && self.io.flash.poll() == FlashPoll::Busy {
-            let settle = Deadline::after(self.io.clock, self.plan.cpu, wait);
+            let settle = Deadline::after(self.io.clock, self.plan.cpu(), wait);
             while self.io.flash.poll() == FlashPoll::Busy {
                 if settle.over(self.io.clock) {
                     return Err(WriteFail::Stuck);
@@ -364,7 +364,7 @@ impl Runner<'_, '_> {
     }
 
     fn write(&mut self, head: &VectorWord) -> Result<(), WriteFail> {
-        let len = self.plan.len;
+        let len = self.plan.len();
         let sectors = len.sectors().count() as u32;
         for (done, sector) in len.sectors().enumerate() {
             self.erase_retried(sector)?;
@@ -413,7 +413,7 @@ impl Runner<'_, '_> {
     /// One sector from the card, chunk by chunk, the vector word skipped
     /// (left erased); then read back against the card's bytes.
     fn write_sector(&mut self, sector: Bank1Sector) -> Result<(), WriteFail> {
-        let len = self.plan.len;
+        let len = self.plan.len();
         let bytes = len.within(sector);
         let mut card_crc = Crc32::new();
         let first = FileBlock::new(bytes.start / BLOCK);
@@ -451,7 +451,7 @@ impl Runner<'_, '_> {
     /// The image's CRC from flash, its first word taken as `head`: the
     /// plan's, or the vector word is never written.
     fn whole_crc(&mut self, head: &VectorWord) -> Result<Verified, WriteFail> {
-        let len = self.plan.len.get();
+        let len = self.plan.len().get();
         let mut crc = Crc32::new();
         crc.update(head.bytes());
         for offset in (FLASH_WORD..len).step_by(WORD) {
@@ -461,7 +461,7 @@ impl Runner<'_, '_> {
             crc.update(&data[..keep]);
             self.io.clock.kick();
         }
-        if ImageCrc::of(&crc) == self.plan.crc {
+        if ImageCrc::of(&crc) == self.plan.crc() {
             Ok(Verified(()))
         } else {
             Err(WriteFail::Retry)

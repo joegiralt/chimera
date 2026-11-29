@@ -158,7 +158,7 @@ fn every_dry_failure_aborts_before_any_erase() {
             AbortWhy::CardRead,
         ),
         (
-            |_, plan| plan.crc = ImageCrc::new(plan.crc.get() ^ 1),
+            |_, plan| *plan = with_crc(plan, ImageCrc::new(plan.crc().get() ^ 1)),
             AbortWhy::Crc,
         ),
         (
@@ -167,7 +167,7 @@ fn every_dry_failure_aborts_before_any_erase() {
                 rig.card.disk[at..at + 8].fill(0xFF);
                 let mut spoilt = rig.new.clone();
                 spoilt[..8].fill(0xFF);
-                plan.crc = crc(&spoilt);
+                *plan = with_crc(plan, crc(&spoilt));
             },
             AbortWhy::Vectors,
         ),
@@ -264,6 +264,19 @@ fn odd_lengths_pad_with_ff_and_span_their_sectors() {
             .count();
         assert_eq!(erases, len.div_ceil(131_072), "{len}");
     }
+}
+
+/// `plan` with another CRC: the host's, wrong.
+fn with_crc(plan: &Plan, crc: ImageCrc) -> Plan {
+    Plan::new(
+        plan.mode(),
+        plan.len(),
+        crc,
+        plan.cpu(),
+        plan.spi_kernel(),
+        *plan.ext(),
+    )
+    .expect("the same runs")
 }
 
 fn count(ops: &[Op], op: Op) -> usize {
@@ -482,8 +495,7 @@ fn the_gates_pull_holds_three_seconds_where_asked() {
         let plan = plain.plan(Mode::Install);
         assert_eq!(plain.go(&plan), Outcome::Done);
         let mut held = Rig::new(LEN, 1);
-        let mut plan = held.plan(Mode::Install);
-        plan.pull = at;
+        let plan = held.plan(Mode::Install).with_pull(at);
         assert_eq!(held.go(&plan), Outcome::Done);
         let extra = held.time.now() - plain.time.now();
         assert!(
