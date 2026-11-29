@@ -61,10 +61,15 @@ class Judge(unittest.TestCase):
         hints = [spec.hint for spec in lint_ratchet.RATCHETS.values()]
         self.assertEqual(len(set(hints)), len(hints))
 
-    def test_a_new_path_on_a_list_fails_against_the_base(self):
-        errors = lint_ratchet.ratchet.compare({"a.rs": 5}, {"b.rs": 5}, {}, False, "panics baseline", "a new file starts at zero")
-        self.assertTrue(any("b.rs is new on the list" in error for error in errors))
-        self.assertEqual(lint_ratchet.ratchet.compare({"a.rs": 5}, {"b.rs": 5}, {"b.rs": "a.rs"}, False, "panics baseline"), [])
+    def test_a_move_only_split_carries_its_counts(self):
+        base = {"big.rs": 5, "other.rs": 2}
+        split = {"big.rs": 3, "big/part.rs": 2, "other.rs": 2}
+        self.assertEqual(lint_ratchet.ratchet.compare(base, split, {}, True, "panics baseline"), [])
+
+    def test_a_new_path_without_a_matching_drop_fails(self):
+        errors = lint_ratchet.ratchet.compare({"a.rs": 5}, {"a.rs": 5, "b.rs": 1}, {}, True, "panics baseline")
+        self.assertTrue(any("needs a matching drop" in error for error in errors))
+        self.assertTrue(any("total rose" in error for error in errors))
 
 
 class Tee(unittest.TestCase):

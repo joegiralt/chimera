@@ -130,5 +130,7 @@ These hold for every change, and the checks enforce most of them.
    checks and the door placement catch most moves between banks, and the
    goldens catch a change in behaviour. Lower the file's line in
    `tools/file-size-allowlist.txt` (`FILE_SIZE_LOWER=1 just file-size`),
-   and split its line in `tools/idents-baseline.txt` between the old
-   and new files, the total unchanged. Each symbol keeps its flash bank.
+   and split its line in `tools/idents-baseline.txt`, and in each lint
+   baseline that lists it (`tools/*-baseline.txt`, ADR 0348), between
+   the old and new files, each total unchanged. Each symbol keeps its
+   flash bank.

@@ -21,12 +21,13 @@ among them. RATCHETS names each list, tools/<name>-baseline.txt, its
 lints and the runs that feed it.
 
 A place two of a ratchet's lints flag (`x as u8`) counts once. Each list
-holds like idents': no file gains one, a file not listed has none (a new
-path on a list fails unless `git diff -M` sees it renamed from a listed
-one), a file that lost some lowers its line (`LINTS_LOWER=1 just
-clippy-main` lowers and drops, never raises), and the list is held to its
-merge-base copy (tools/ratchet.py). `#[allow]` or `#[expect]` of a
-ratchet's lint in any .rs file fails: fix the code instead.
+holds like idents': no file gains one, a file not listed has none, a file
+that lost some lowers its line (`LINTS_LOWER=1 just clippy-main` lowers
+and drops, never raises), and the list is held to its merge-base copy
+(tools/ratchet.py): no line or total rises, and a new path (a split's new
+file) needs a matching drop elsewhere, so a move-only split carries its
+counts by hand. `#[allow]` or `#[expect]` of a ratchet's lint in any .rs
+file fails: fix the code instead.
 
 `LINTS_RECOUNT=1` writes every list as the code counts, raising lines:
 only for a change of the rule itself (a lint added to a ratchet), decided
@@ -145,8 +146,7 @@ def static_errors(allowed, check_base):
     errors = [f"{place}: silences a ratchet's lint: fix the code instead (chimera#3)"
               for place in idents.bypasses(idents.tracked_sources(), EVERY | GROUPS)]
     for name in RATCHETS if check_base else ():
-        loosened, note = ratchet.against_base(f"tools/{name}-baseline.txt", allowed[name], ratchet.load, False, f"{name} baseline",
-                                              "a new file starts at zero")
+        loosened, note = ratchet.against_base(f"tools/{name}-baseline.txt", allowed[name], ratchet.load, True, f"{name} baseline")
         errors += loosened
         if note:
             print(note)

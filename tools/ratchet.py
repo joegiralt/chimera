@@ -70,7 +70,7 @@ def follow(allowed, moved):
     return {new_of.get(path, path): line for path, line in allowed.items()}
 
 
-def compare(base, head, moved, allow_new, what, new_hint="split the file instead"):
+def compare(base, head, moved, allow_new, what):
     """Why `head` loosens `base` ({path: line} each), a line a problem: a
     line rose, the total rose, or a new path came without a matching drop.
     A renamed path (`moved`, new to old) carries its old line. With
@@ -83,7 +83,7 @@ def compare(base, head, moved, allow_new, what, new_hint="split the file instead
         if before is None:
             fresh += line
             if not allow_new:
-                errors.append(f"{what}: {path} is new on the list (base has none): {new_hint}")
+                errors.append(f"{what}: {path} is new on the list (base has none): split the file instead")
         elif line > before:
             errors.append(f"{what}: {path} rose from {before} to {line} since the merge base")
     new_of = {old: new for new, old in moved.items()}
@@ -96,7 +96,7 @@ def compare(base, head, moved, allow_new, what, new_hint="split the file instead
     return errors
 
 
-def against_base(relative, head, load, allow_new, what, new_hint="split the file instead"):
+def against_base(relative, head, load, allow_new, what):
     """`compare` of the list file `relative` (as `load` reads it) at the
     merge base with `head`; ([], note) when there is no base to compare."""
     base = merge_base()
@@ -108,7 +108,7 @@ def against_base(relative, head, load, allow_new, what, new_hint="split the file
     text = text_at(base, relative)
     if text is None:
         return [], f"{what}: not at the merge base (a new list), nothing to compare"
-    return compare(load(text), head, renames(base), allow_new, what, new_hint), None
+    return compare(load(text), head, renames(base), allow_new, what), None
 
 
 def findings(messages, codes, skip=None):
