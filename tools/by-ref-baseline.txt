@@ -1,0 +1,14 @@
+# The by-ref (trivially_copy_pass_by_ref; the firmware runs) that predate the
+# rule (chimera#3), a count per file: a ratchet that only goes down.
+# `just idents` fails if a file gains one, if a file not listed has any,
+# or if a count fell and its line was not lowered (`LINTS_LOWER=1 just
+# idents` lowers and drops).
+chimera-board/src/bank2.rs 1
+chimera-core/src/console/put/incoming.rs 1
+chimera-core/src/ui/midi/echo.rs 1
+chimera-core/src/ui/settings/prompt.rs 1
+chimera-core/src/ui/settings/view.rs 1
+chimera-core/src/ui/settings/view/strip.rs 1
+chimera-engine/src/midi_in/channels.rs 2
+chimera-engine/src/orbit/channel.rs 1
+chimera-engine/src/project/codec/kit.rs 2

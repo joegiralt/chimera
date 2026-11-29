@@ -1,0 +1,47 @@
+# The same-arms (match_same_arms; the both runs) that predate the
+# rule (chimera#3), a count per file: a ratchet that only goes down.
+# `just idents` fails if a file gains one, if a file not listed has any,
+# or if a count fell and its line was not lowered (`LINTS_LOWER=1 just
+# idents` lowers and drops).
+chimera-board/src/lib.rs 2
+chimera-core/src/console/ed/addr.rs 5
+chimera-core/src/console/ed/edits.rs 2
+chimera-core/src/console/ed/schema.rs 4
+chimera-core/src/ui/components/gauge.rs 3
+chimera-core/src/ui/draw.rs 4
+chimera-core/src/ui/lfo_glyph.rs 2
+chimera-core/src/ui/midi/layer.rs 2
+chimera-core/src/ui/midi/learn.rs 2
+chimera-core/src/ui/nav/steps.rs 2
+chimera-core/src/ui/orbit/cells.rs 2
+chimera-core/src/ui/theme.rs 2
+chimera-core/src/ui/viz/filter_plot.rs 4
+chimera-core/tests/clean_open_test.rs 2
+chimera-core/tests/common/mod.rs 2
+chimera-core/tests/region_tests.rs 3
+chimera-core/tests/voice_fx_qa_test.rs 2
+chimera-core/tests/voice_fx_slot_test.rs 2
+chimera-desktop/tests/sound_bill_test.rs 2
+chimera-engine/src/addr.rs 2
+chimera-engine/src/block.rs 3
+chimera-engine/src/dsp/algo/env.rs 2
+chimera-engine/src/dsp/drum/types/machine.rs 15
+chimera-engine/src/dsp/filter/dirty.rs 2
+chimera-engine/src/dsp/knobs.rs 2
+chimera-engine/src/dsp/lfo.rs 2
+chimera-engine/src/dsp/modal/block.rs 3
+chimera-engine/src/dsp/modal/params.rs 4
+chimera-engine/src/dsp/rev/mod.rs 2
+chimera-engine/src/dsp/tape_engine/heads.rs 2
+chimera-engine/src/dsp/tape_engine/state.rs 2
+chimera-engine/src/dsp/va/osc/anchor.rs 2
+chimera-engine/src/dsp/va/render.rs 2
+chimera-engine/src/project/codec/check.rs 7
+chimera-engine/src/project/streamed.rs 2
+chimera-engine/src/project/streamed/load.rs 2
+chimera-engine/src/storage/block_codec.rs 2
+chimera-engine/src/storage/sound.rs 5
+chimera-engine/tests/smart_eq_dsp_test/cuts.rs 2
+chimera-fat/src/mark.rs 2
+chimera-midi/src/stream.rs 2
+chimera-utils/tests/ed_bridge_test.rs 2
