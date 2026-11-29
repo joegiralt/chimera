@@ -115,7 +115,7 @@ const SLOT: crate::bank2::DoorSlot<SoloDoor> =
     unsafe { crate::bank2::DoorSlot::new(crate::bank2::VA_SOLO_DOOR_ADDR) };
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.door.va_solo")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.va_solo"))]
 #[used]
 static SOLO_DOOR: SoloDoor = SoloDoor::OWN;
 

@@ -201,12 +201,12 @@ impl Bank2Door {
 }
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.header")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.header"))]
 #[used]
 static HEADER: [u8; 256] = chimera_image::UNSEALED_HEADER;
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.door")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door"))]
 #[used]
 static DOOR: Bank2Door = Bank2Door {
     magic: DOOR_MAGIC,
@@ -236,14 +236,14 @@ static DOOR: Bank2Door = Bank2Door {
 };
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.text.probe")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.text.probe"))]
 #[inline(never)]
 fn probe(x: u32) -> u32 {
     x.wrapping_add(PROBE_ADDS)
 }
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.rodata.table")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.rodata.table"))]
 static TABLE: [u8; TABLE_LEN] = {
     let mut t = [0u8; TABLE_LEN];
     let mut i = 0;

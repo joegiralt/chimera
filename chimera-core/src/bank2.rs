@@ -666,7 +666,7 @@ pub(crate) mod feel {
 const UI_SLOT: DoorSlot<UiDoor> = unsafe { DoorSlot::new(UI_DOOR_ADDR) };
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.door.ui")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.ui"))]
 #[used]
 static UI_DOOR: UiDoor = UiDoor::OWN;
 
@@ -743,7 +743,7 @@ impl EdDoor {
 const ED_SLOT: DoorSlot<EdDoor> = unsafe { DoorSlot::new(ED_DOOR_ADDR) };
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.door.ed")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.ed"))]
 #[used]
 static ED_DOOR: EdDoor = EdDoor::OWN;
 

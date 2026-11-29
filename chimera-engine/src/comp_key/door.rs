@@ -59,7 +59,7 @@ const SLOT: crate::bank2::DoorSlot<KeyDoor> =
 #[cfg(feature = "bank2")]
 // SAFETY: the section is `bank2.x`'s own slot for this table, which it
 // keeps and places at `COMP_KEY_DOOR_ADDR`; nothing else is linked there.
-#[unsafe(link_section = ".bank2.door.comp_key")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.comp_key"))]
 #[used]
 static KEY_DOOR: KeyDoor = KeyDoor::OWN;
 

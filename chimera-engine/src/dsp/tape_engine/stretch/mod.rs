@@ -33,7 +33,10 @@ pub enum Note {
 
 /// `Note`'s idle image, CLASSIC's: in bank 2 with the code that copies it
 /// (an anonymous constant would land in bank 1).
-#[cfg_attr(feature = "bank2", unsafe(link_section = ".bank2.rodata.stretch_note"))]
+#[cfg_attr(
+    all(feature = "bank2", target_os = "none"),
+    unsafe(link_section = ".bank2.rodata.stretch_note")
+)]
 pub static IDLE: Note = Note::Classic(classic::Stretch::IDLE);
 
 impl Note {

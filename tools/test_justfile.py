@@ -112,8 +112,8 @@ class Bank2Split(unittest.TestCase):
 
     def test_check_door_placed_bound(self):
         body = "\n".join(recipes()["check-door-placed"])
-        self.assertIn("0x08200000", body)
-        self.assertNotIn("0x08180000", body)
+        self.assertIn('hex("08200000")', body)
+        self.assertNotIn('hex("08180000")', body)
 
 
 class Bank2Code(unittest.TestCase):

@@ -95,7 +95,7 @@ const SLOT: crate::bank2::DoorSlot<StereoDoor> =
     unsafe { crate::bank2::DoorSlot::new(crate::bank2::STEREO_DOOR_ADDR) };
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.door.stereo")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.stereo"))]
 #[used]
 static STEREO_DOOR: StereoDoor = StereoDoor::OWN;
 

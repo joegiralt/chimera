@@ -17,6 +17,9 @@ bench_all := "bench-algo,bench-routing,bench-memory,bench-stress,bench-orbit"
 # Where cargo builds: the checks read the ELF from there, not a fixed
 # target/ (private #379).
 target_dir := env_var_or_default("CARGO_TARGET_DIR", "target")
+# nm's hex addresses as numbers in any awk (macOS's and mawk have neither
+# gawk's hex reader nor hex constants): `hex($1)`, `hex("08100000")`.
+awk_hex := 'function hex(digits,  n, i) { n = 0; digits = tolower(digits); for (i = 1; i <= length(digits); i++) n = n * 16 + index("0123456789abcdef", substr(digits, i, 1)) - 1; return n }'
 
 # Build desktop simulator
 desktop:
@@ -108,7 +111,7 @@ _editor-wasm crate out:
     name="$(basename "$out")"
     mkdir -p "$(dirname "$out")"
     cp "target-wasm/wasm32-unknown-unknown/wasm/$(echo {{crate}} | tr - _).wasm" "$out"
-    size() { echo "$name $1: $(stat -c %s "$out") bytes, $(gzip -9c "$out" | wc -c) gzipped"; }
+    size() { echo "$name $1: $(($(wc -c < "$out"))) bytes, $(gzip -9c "$out" | wc -c) gzipped"; }
     size built
     bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
     "$bin/llvm-strip" "$out"
@@ -411,31 +414,31 @@ check-door-placed elf:
     if grep -qE ' [tT] .*ToastTimer>::shows' <<< "$syms"; then midi_ui+=('ToastTimer>::shows'); fi
     if grep -qE ' [tT] .*Shares>::refusal' <<< "$syms"; then midi_ui+=('Shares>::refusal'); fi
     for pat in "${orbit[@]}" "${nrpn[@]}" "${pipe[@]}" "${midi_ui[@]}" 'midi_map::codec::' 'va::osc::door::' 'va::osc::solo::' 'part_eq::dsp::' 'va::lbfm::render_loop' 'VaEngine>::render_loopfm' 'chimera_engine::lfo_glyph::draw::' 'voice_fx::fuzz::Fuzz' 'voice_fx::look::render' 'filter::clean::Clean>::fed$' 'filter::dirty::Dirty>::fed$' 'filter::ladder::Ladder>::fed$' 'filter::k2040::K2040>::fed::' 'filter::sem::kern::' 'ui::jog::Jog>::pass' 'va::noise::kern::' 'dsp::delay::grain::' 'dsp::delay::tape::' 'dsp::chorus::kern::' 'dsp::grain::core::' 'voice::gate::kern::' 'voice::depth::kern::' 'dsp::modal::kern::' 'dsp::modal::bowed::render_bowed$' 'StringVoice>::render$' 'StringVoice>::colour$' 'algo::engine::kern::' 'algo::kernel::Kernel>::render_ops::' 'ui::pit_tuner::calc::' 'ui::walk::machine_edit_in' 'ui::walk::tape_note_in' 'ui::walk::tape_held_in' 'ui::walk::tape_fmt_in' 'ui::walk::law_text_in' 'ui::walk::delay_note_in' 'ui::walk::readout_word_in' 'ui::walk::tape_writes_in' 'ui::walk::band_note_in' 'stretch::grain::Grains>::on' 'randomize::kern::' 'console::ed::' 'ui::notes::' 'part_peaks::kern::' 'ui::part_meter::' 'rev::duck::run' 'comp_key::kern::' 'Instrument>::clear_avail_in$' 'Instrument>::admit_sym_in$' 'Instrument>::strike_ready_in$' 'Instrument>::ringing_kits_in$' 'Instrument>::follows_in$'; do
-        grep -E " [tT] .*$pat" <<< "$syms" | awk -v pat="$pat" '{ n++; a = strtonum("0x" $1); o = (a - 0x08100000) % 0x40000; if (a < 0x08100000 || a >= 0x08200000) { print "not in bank 2: " $0 > "/dev/stderr"; bad = 1 } else if (a - 0x08100000 >= 0x80000 && (o < 0x400 || o >= 0x3FFE0)) { print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print pat ": nothing linked" > "/dev/stderr"; exit bad || !n }'
+        grep -E " [tT] .*$pat" <<< "$syms" | awk -v pat="$pat" '{{awk_hex}} { n++; a = hex($1); o = (a - hex("08100000")) % hex("40000"); if (a < hex("08100000") || a >= hex("08200000")) { print "not in bank 2: " $0 > "/dev/stderr"; bad = 1 } else if (a - hex("08100000") >= hex("80000") && (o < hex("400") || o >= hex("3FFE0"))) { print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print pat ": nothing linked" > "/dev/stderr"; exit bad || !n }'
     done
     # ed is pinned to the S4 group (ADR 0272), not anywhere in bank 2.
-    grep -E ' [tT] .*console::ed::' <<< "$syms" | awk '{ a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "ed outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    grep -E ' [tT] .*console::ed::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "ed outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So is MIDI MAP's pointing, where `midi-map` links it (ADR 0288).
-    awk '/ [tT] .*ui::pointing::/ { a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "pointing outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
+    awk '{{awk_hex}} / [tT] .*ui::pointing::/ { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "pointing outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
     # So are VA's solos and their table (ADR 0283).
-    grep -E ' [tT] .*va::osc::solo::' <<< "$syms" | awk '{ a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "VA solo outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    grep -E ' [tT] .*va::osc::solo::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "VA solo outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So is the Parts' EQ's block (ADR 0284).
-    grep -E ' [tT] .*part_eq::dsp::' <<< "$syms" | awk '{ a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "part EQ outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    grep -E ' [tT] .*part_eq::dsp::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "part EQ outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So are 0.4's tester cells' words (ADR 0292), PRT's meters (ADR 0293)
     # and the reverb's duck (ADR 0295).
-    grep -E ' [tT] .*(ui::notes::|part_peaks::kern::|ui::part_meter::|rev::duck::)' <<< "$syms" | awk '{ a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "tester work outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    grep -E ' [tT] .*(ui::notes::|part_peaks::kern::|ui::part_meter::|rev::duck::)' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "tester work outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So is batch E's SYMP pacing and DRUM bills (ADR 0320).
-    grep -E ' [tT] .*Instrument>::(clear_avail_in|admit_sym_in|strike_ready_in|follows_in|ringing_kits_in)$' <<< "$syms" | awk '{ n++; a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "sym_admit outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "sym_admit: nothing linked" > "/dev/stderr"; exit bad || !n }'
+    grep -E ' [tT] .*Instrument>::(clear_avail_in|admit_sym_in|strike_ready_in|follows_in|ringing_kits_in)$' <<< "$syms" | awk '{{awk_hex}} { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "sym_admit outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "sym_admit: nothing linked" > "/dev/stderr"; exit bad || !n }'
     # So is the compressor's KEY (ADR 0303).
-    grep -E ' [tT] .*comp_key::kern::' <<< "$syms" | awk '{ n++; a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "comp KEY outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "comp KEY: nothing linked" > "/dev/stderr"; exit bad || !n }'
+    grep -E ' [tT] .*comp_key::kern::' <<< "$syms" | awk '{{awk_hex}} { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "comp KEY outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "comp KEY: nothing linked" > "/dev/stderr"; exit bad || !n }'
     # So is the delay's tempo sync, engine and UI (ADR 0302).
-    grep -E ' [tT] .*(dsp::delay::sync::|ui::delay_sync::)' <<< "$syms" | awk '{ n++; a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "delay sync outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "delay sync: nothing linked" > "/dev/stderr"; exit bad || !n }'
+    grep -E ' [tT] .*(dsp::delay::sync::|ui::delay_sync::)' <<< "$syms" | awk '{{awk_hex}} { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "delay sync outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "delay sync: nothing linked" > "/dev/stderr"; exit bad || !n }'
     # And no solo code of theirs sits in bank 1: the quiet pulse's or its runs' (ADR 0283).
     # (awk alone: when all of it is inlined into `solo::play` there is none, and grep would fail.)
-    awk '/ [tT] .*PulseQuiet/ { a = strtonum("0x" $1); if (a < 0x08100000 || a >= 0x08200000) { print "VA solo code in bank 1: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
+    awk '{{awk_hex}} / [tT] .*PulseQuiet/ { a = hex($1); if (a < hex("08100000") || a >= hex("08200000")) { print "VA solo code in bank 1: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
     # Nor any of batch E's SYMP pacing or DRUM fold out of line in bank 1:
     # they inline into admission's door entries (ADR 0320).
-    awk '/ [tT] .*(DrumEngine>::runs$|DrumEngine>::follow_state$|SymPool>::pre_clear$|KsString>::clear_some$|Voice>::sym_pre_clear$|Voice>::drum_runs$|Voice>::sym_strike_adds$|Voice>::drum_follow_extra$)/ { a = strtonum("0x" $1); if (a < 0x08100000 || a >= 0x08200000) { print "pacing or fold code in bank 1: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
+    awk '{{awk_hex}} / [tT] .*(DrumEngine>::runs$|DrumEngine>::follow_state$|SymPool>::pre_clear$|KsString>::clear_some$|Voice>::sym_pre_clear$|Voice>::drum_runs$|Voice>::sym_strike_adds$|Voice>::drum_follow_extra$)/ { a = hex($1); if (a < hex("08100000") || a >= hex("08200000")) { print "pacing or fold code in bank 1: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
 
 # ITCM's state (ADR 0266, 0286): CPU-only, never a DMA's. Only the
 # residents tools/itcm-residents.txt lists lie in `[__sitcm, __eitcm)`, and
@@ -455,7 +458,7 @@ check-no-gate bin:
 check-bin-size bin:
     #!/usr/bin/env bash
     set -euo pipefail
-    n=$(stat -c %s "{{bin}}")
+    n=$(($(wc -c < "{{bin}}")))
     if [ "$n" -ge 917504 ]; then echo "{{bin}} is $n B: the stock bootloader's SD flash would erase itself at 917,504 B or more" >&2; exit 1; fi
     echo "{{bin}}: $n B, $((917504 - n)) B under the SD-flash limit"
 
@@ -488,7 +491,7 @@ check-slots elf bk2:
     set -euo pipefail
     {{utils}} check-slots {{bk2}}
     syms=$(rust-nm -C {{elf}})
-    sym() { awk -v s="$1" '$3 == s { print strtonum("0x" $1) }' <<< "$syms"; }
+    sym() { awk -v s="$1" '{{awk_hex}} $3 == s { print hex($1) }' <<< "$syms"; }
     for gap in "__bank2_lo_end 0x08180000" "__bank2_s4_end 0x081BFFE0" "__bank2_s6_end 0x081FFFE0"; do
         read -r name to <<< "$gap"
         from=$(sym "$name"); to=$((to))
@@ -507,8 +510,8 @@ check-slots elf bk2:
             | awk '/^ *[0-9a-f]+:/ { sub(/^ *[0-9a-f]+:[ \t]*/, ""); sub(/[ \t]*@.*/, ""); gsub(/\t/, " "); printf "%s; ", $0 }')
         if [ "$ops" != "$want" ]; then echo "{{bk2}}: the stub at +$off decodes to: $ops" >&2; exit 1; fi
     done
-    awk '{ a = strtonum("0x" $1); o = (a - 0x08100000) % 0x40000; name = $3; for (i = 4; i <= NF; i++) name = name " " $i }
-        a >= 0x08180000 && a < 0x08200000 && (o < 0x400 || o >= 0x3FFE0) && name !~ /^(__slot_(mixer|edit)|__bank2_.*|\$.*|.*::SLOT_(MIXER|EDIT)(_END)?)$/ {
+    awk '{{awk_hex}} { a = hex($1); o = (a - hex("08100000")) % hex("40000"); name = $3; for (i = 4; i <= NF; i++) name = name " " $i }
+        a >= hex("08180000") && a < hex("08200000") && (o < hex("400") || o >= hex("3FFE0")) && name !~ /^(__slot_(mixer|edit)|__bank2_.*|\$.*|.*::SLOT_(MIXER|EDIT)(_END)?)$/ {
             print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 }
         END { exit bad }' <<< "$syms"
     echo "{{bk2}}: slots, fill and stubs ok"
@@ -783,7 +786,7 @@ stack-check:
             exit 1
         fi
         if [[ "$features" != *sd-probe* ]]; then
-            addr() { "$nm" "$elf" | awk -v s="$1" '$3 == s { print strtonum("0x" $1) }'; }
+            addr() { "$nm" "$elf" | awk -v s="$1" '{{awk_hex}} $3 == s { print hex($1) }'; }
             echo "stack-depth (features: ${features:-default})"
             # Three hash seeds, one answer (private #582): the walk's order never moves it.
             stack=$(( $(addr _stack_start) - $(addr _stack_end) ))
@@ -1041,7 +1044,7 @@ backup-bootloader:
     trap 'rm -f "$out"; exit 1' ERR INT TERM  # a failed or interrupted read leaves no partial backup
     python3 tools/chimera-usb.py to-dfu
     dfu-util -a0 -d 0483:df11 -s 0x08000000:131072 -U "$out"
-    test "$(stat -c %s "$out")" -eq 131072
+    test "$(($(wc -c < "$out")))" -eq 131072
     trap - ERR INT TERM
     cd ~/chimera-backups && sha256sum "$(basename "$out")" > "$(basename "$out").sha256"
     echo "$out"

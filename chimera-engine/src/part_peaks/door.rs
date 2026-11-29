@@ -57,7 +57,7 @@ const SLOT: crate::bank2::DoorSlot<PeakDoor> =
     unsafe { crate::bank2::DoorSlot::new(crate::bank2::PART_PEAKS_DOOR_ADDR) };
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.door.part_peaks")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.part_peaks"))]
 #[used]
 static PEAK_DOOR: PeakDoor = PeakDoor::OWN;
 

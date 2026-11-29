@@ -148,6 +148,27 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: just check-firmware
 
+  # macOS (chimera#4): the host crates with bank 2 (Mach-O refuses an ELF
+  # section name), and the ORBIT firmware split, sealed and placement-checked
+  # under BSD awk, wc and dd.
+  macos:
+    name: macOS host build and firmware split
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rust
+        run: rustup toolchain install  # rust-toolchain.toml: the pinned nightly, its components and target
+      - uses: taiki-e/install-action@645d1ab48b3cb8591684a8b730b2ccf4cb3f9568 # v2.87.33
+        with:
+          tool: just@1.51.0,cargo-binutils@0.4.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo build -p chimera-core -p chimera-engine --features bank2
+      - run: cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release --features orbit
+      - run: mkdir -p target/macos && just bank2-split target/thumbv7em-none-eabihf/release/chimera-stm32 target/macos/chimera-orbit
+
   # The slow sets: nightly and on demand only.
   heavy:
     name: Nightly ${{ matrix.part }}
