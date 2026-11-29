@@ -3,8 +3,6 @@
 
 use super::*;
 
-// ── The rig ────────────────────────────────────────────────────────────
-
 pub struct Bench {
     pub patch: Patch,
     pub perf: Box<Performance>,
@@ -97,14 +95,14 @@ impl Bench {
             .get(p.spec.id)
     }
 
-    pub fn note(&mut self, note: u8, vel: Option<u8>) {
+    pub fn note(&mut self, note: MidiNote, vel: Option<Velocity>) {
         let kind = match vel {
-            Some(v) => NoteKind::On(Velocity::new(v).unwrap()),
+            Some(v) => NoteKind::On(v),
             None => NoteKind::Off,
         };
         let ev = NoteEvent {
             channel: CH,
-            note: MidiNote::new(note).unwrap(),
+            note,
             kind,
         };
         self.inst.handle(ev, &self.shared);

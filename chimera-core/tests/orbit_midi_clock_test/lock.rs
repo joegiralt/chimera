@@ -5,8 +5,8 @@ use super::*;
 
 #[test]
 fn start_waits_for_the_downbeat() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 120);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
     r.play(true);
     r.run(40);
     assert!(r.view().running, "B6 under the internal clock plays");
@@ -59,8 +59,8 @@ fn ramp(bars: u64, start: u64, seed: u32) -> (Vec<f64>, Vec<u64>) {
 }
 
 /// The sample `(bar, k)` of an `n`-step ring falls on, by the ticks' times.
-fn when(times: &[f64], bar: u32, k: u8, n: u8) -> f64 {
-    let x = (bar as f64 + k as f64 / n as f64) * 96.0;
+fn when(times: &[f64], bar: u32, k: u8, n: Steps) -> f64 {
+    let x = (bar as f64 + k as f64 / n.get() as f64) * 96.0;
     let j = x.floor() as usize;
     let f = x - j as f64;
     if f == 0.0 {
@@ -75,8 +75,8 @@ fn clock_locks_to_midi() {
     const BARS: u64 = 4;
     let counts: Vec<u8> = (1..=32).collect();
     for (run, group) in counts.chunks(RINGS).enumerate() {
-        let steps: [u8; RINGS] = core::array::from_fn(|i| group[i % group.len()]);
-        let mut r = rig(steps, 50, 120);
+        let steps = ring_steps(core::array::from_fn(|i| group[i % group.len()]));
+        let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
         r.play(true);
         r.block();
         r.rt(0, RealTime::Start);
@@ -106,7 +106,7 @@ fn clock_locks_to_midi() {
             }
         }
         let n = each_once(&fired, steps);
-        for (i, &s) in steps.iter().enumerate() {
+        for (i, s) in steps.map(Steps::get).into_iter().enumerate() {
             assert!(
                 n[i] as u64 >= (BARS - 1) * s as u64,
                 "run {run}: ring {} fired {} of {s}-step bars",
@@ -125,7 +125,7 @@ fn clock_locks_to_midi() {
         // third of a block; dated at the drain, a step is 0.6 late.
         let mut between = Vec::new();
         for &(i, bar, k, b) in &fired {
-            let n = steps[i] as u64;
+            let n = steps[i].get() as u64;
             let x = (bar as u64 * n + k as u64) * 96;
             let at = b as f64 * B as f64;
             if x.is_multiple_of(n) {
@@ -163,8 +163,8 @@ fn clock_locks_to_midi() {
 
 #[test]
 fn max_tempo_32_steps_fits_events() {
-    let steps = [32; RINGS];
-    let mut r = rig(steps, 100, 120);
+    let steps = ring_steps([32; RINGS]);
+    let mut r = rig(steps, Pct::clamped(100), Bpm::clamped(120));
     r.play(true);
     r.block();
     r.rt(0, RealTime::Start);

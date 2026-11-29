@@ -134,17 +134,17 @@ fn duplex_alt_settings_reach_the_class() {
     let a = static_session(
         bytes(&DUPLEX),
         &[
-            set_interface(3, 1),
-            set_interface(5, 1),
-            get_interface(3),
-            get_interface(5),
-            set_interface(5, 2),
-            set_interface(3, 2),
-            get_interface(5),
-            set_interface(5, 0),
-            get_interface(5),
-            set_interface(4, 0),
-            set_interface(2, 0),
+            set_interface(Iface::Capture, 1),
+            set_interface(Iface::Playback, 1),
+            get_interface(Iface::Capture),
+            get_interface(Iface::Playback),
+            set_interface(Iface::Playback, 2),
+            set_interface(Iface::Capture, 2),
+            get_interface(Iface::Playback),
+            set_interface(Iface::Playback, 0),
+            get_interface(Iface::Playback),
+            set_interface(Iface::MidiStreaming, 0),
+            set_interface(Iface::AudioControl, 0),
         ],
     );
     assert!(!a[0].stalled && !a[1].stalled);

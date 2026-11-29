@@ -222,3 +222,53 @@ fn custom_edit_returns_with_scale_named() {
         "named: CUSTOM all the same"
     );
 }
+
+/// EDIT on ORB always opens CUSTOM (ADR 0084): with SCALE named the
+/// circle shows its notes and SCALE stays named until a note is toggled;
+/// the first toggle makes it CUSTOM from those notes, the toggle applied.
+#[test]
+fn edit_opens_custom_on_a_named_scale() {
+    let mut ui = Box::new(crate::screen::stack_ui());
+    let chords = |ui: &UiState| ui.project().orbit().live().chords;
+    let page = |ui: &UiState| ui.page_def().id;
+    hold(&mut ui, Seq);
+    assert_eq!(chords(&ui).scale, ScaleKind::Minor);
+
+    // Down to CUSTOM and back, nothing toggled: SCALE stays MINOR.
+    tap(&mut ui, Edit);
+    assert_eq!(page(&ui), ORBIT_CUSTOM.id);
+    assert_eq!(chords(&ui).set(), Scale::MINOR, "the circle shows MINOR");
+    feed(&mut ui, Input::turn(A, 1));
+    tap(&mut ui, Edit);
+    assert_eq!(page(&ui), ORBIT_ORB.id);
+    assert_eq!(chords(&ui).scale, ScaleKind::Minor);
+    // SEQ is up: back to ORB too.
+    tap(&mut ui, Edit);
+    assert_eq!(page(&ui), ORBIT_CUSTOM.id);
+    tap(&mut ui, Seq);
+    assert_eq!(page(&ui), ORBIT_ORB.id);
+    assert_eq!(chords(&ui).scale, ScaleKind::Minor);
+
+    // A note already out, turned left: no toggle, still MINOR.
+    tap(&mut ui, Edit);
+    assert_eq!(ui.orbit().cursor, 1);
+    feed(&mut ui, Input::turn(B, -1));
+    assert_eq!(chords(&ui).scale, ScaleKind::Minor);
+
+    // The first toggle: CUSTOM, MINOR's other eleven kept, the minor
+    // second in; on `live` and its slot alike.
+    feed(&mut ui, Input::turn(B, 1));
+    let want = Scale::MINOR.toggle(Interval::ALL[1]);
+    assert_eq!(chords(&ui).scale, ScaleKind::Custom);
+    assert_eq!(chords(&ui).custom, want);
+    let slot = ui.project().orbit().current();
+    assert_eq!(ui.project().orbit().scene(slot).chords.custom, want);
+    assert_eq!(page(&ui), ORBIT_CUSTOM.id);
+    tap(&mut ui, Edit);
+    assert_eq!(page(&ui), ORBIT_ORB.id);
+
+    // The screen: `orbit_custom_named` in `screen_golden_test`.
+    let ui = screen::ui_for("orbit_custom_named");
+    assert_eq!(page(&ui), ORBIT_CUSTOM.id);
+    assert_eq!(chords(&ui).scale, ScaleKind::Minor);
+}

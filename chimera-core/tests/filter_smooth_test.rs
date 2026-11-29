@@ -23,6 +23,7 @@ use chimera_core::params::{EngineType, FilterParams};
 use chimera_core::part::PartParams;
 use chimera_core::preset::Sound;
 use chimera_core::ui::filter_panel::keybd_step;
+use chimera_core::{MidiNote, Velocity};
 use chimera_hal::encoder_accel;
 use common::sweep::{Bench, Patch, Tape};
 use common::turn::{FAST_DETENT_MS, MS_PER_BLOCK, fast_turn, slow_turn, ticks};
@@ -59,7 +60,7 @@ fn saw(kind: FilterKind, cutoff: f32, res: f32) -> Sound {
 fn play(s: Sound, note: u8, ticks: &[i8], edit: impl Fn(&mut Sound, i8)) -> Vec<FilterParams> {
     let mut b = Bench::new(Patch::AlgoInit, PartParams::default(), FxParams::OFF);
     b.edit_sound(|x| *x = s);
-    b.note(note, Some(100));
+    b.note(MidiNote::new(note).unwrap(), Some(Velocity::DEFAULT));
     let mut t = Tape::default();
     ticks
         .iter()

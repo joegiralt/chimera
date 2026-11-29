@@ -149,15 +149,15 @@ fn audio_alt_settings_reach_the_class() {
     let a = session(
         Layout::Audio,
         &[
-            get_interface(3),
-            set_interface(3, 1),
-            get_interface(3),
-            set_interface(3, 2),
-            get_interface(3),
-            set_interface(3, 0),
-            get_interface(3),
-            set_interface(4, 0),
-            set_interface(2, 0),
+            get_interface(Iface::Capture),
+            set_interface(Iface::Capture, 1),
+            get_interface(Iface::Capture),
+            set_interface(Iface::Capture, 2),
+            get_interface(Iface::Capture),
+            set_interface(Iface::Capture, 0),
+            get_interface(Iface::Capture),
+            set_interface(Iface::MidiStreaming, 0),
+            set_interface(Iface::AudioControl, 0),
         ],
     );
     let read = |i: usize| (a[i].sent.clone(), a[i].stalled);
@@ -176,17 +176,20 @@ fn device_strings_and_bos_reach_the_host() {
     for layout in [Layout::Midi, Layout::Audio] {
         let whole = |kind, index| {
             let (d, stalled) = ask(layout, kind, index);
-            assert!(!stalled && !d.is_empty(), "descriptor {kind}:{index}");
+            assert!(!stalled && !d.is_empty(), "descriptor {kind:?}:{index}");
             d
         };
-        assert_eq!(whole(1, 0).len(), 18);
+        assert_eq!(whole(DescriptorKind::Device, 0).len(), 18);
         // Languages, manufacturer, product, serial, the jacks' names.
         for i in 0..4 + cable_count(layout == Layout::Audio) {
-            let d = whole(3, i);
+            let d = whole(DescriptorKind::String, i);
             assert_eq!(usize::from(d[0]), d.len(), "string {i}");
         }
-        assert_eq!(whole(3, 4), b"\x10\x03C\0h\0i\0m\0e\0r\0a\0");
-        let b = whole(0x0F, 0);
+        assert_eq!(
+            whole(DescriptorKind::String, 4),
+            b"\x10\x03C\0h\0i\0m\0e\0r\0a\0"
+        );
+        let b = whole(DescriptorKind::Bos, 0);
         assert_eq!(usize::from(u16::from_le_bytes([b[2], b[3]])), b.len());
     }
 }
@@ -200,11 +203,46 @@ fn device_class_follows_the_layout() {
         (Layout::Midi, 0xEF, Some(0x0021)),
         (Layout::Audio, 0xEF, Some(0x0030)),
     ] {
-        let (d, stalled) = ask(layout, 1, 0);
+        let (d, stalled) = ask(layout, DescriptorKind::Device, 0);
         assert!(!stalled);
         assert_eq!(d[4], class);
         if let Some(r) = release {
             assert_eq!(le16(&d, 12), r);
         }
     }
+}
+
+/// The shipping layout with playback: 332 B, past the 256-B buffer,
+/// served whole through usb-device's own poll and cut to each wLength
+/// (Linux asks 9 first, Windows 255).
+#[test]
+fn duplex_layout_reaches_the_host_past_the_control_buffer() {
+    let want = bytes(&DUPLEX);
+    assert_eq!(want.len(), 332);
+    assert!(want.len() > CONTROL_BUF);
+    assert_eq!(usize::from(le16(&want, 2)), want.len());
+    let lens = [9u16, 255, 331, 332, 512, 0x03FF];
+    let answers = static_session(
+        want.clone(),
+        &lens.iter().map(|&len| get_config(len)).collect::<Vec<_>>(),
+    );
+    for (len, answer) in lens.iter().zip(&answers) {
+        assert!(!answer.stalled, "wLength {len}");
+        assert_eq!(
+            answer.sent,
+            want[..usize::from(*len).min(want.len())],
+            "wLength {len}"
+        );
+    }
+}
+
+/// The full layout: 375 B, served whole.
+#[test]
+fn full_layout_reaches_the_host_past_the_control_buffer() {
+    let want = bytes(&FULL);
+    assert_eq!(want.len(), 375);
+    let answers = static_session(want.clone(), &[get_config(9), get_config(0x03FF)]);
+    assert!(!answers[0].stalled && !answers[1].stalled);
+    assert_eq!(answers[0].sent, want[..9]);
+    assert_eq!(answers[1].sent, want);
 }

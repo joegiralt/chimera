@@ -42,7 +42,7 @@ fn every_cable_has_its_jack_and_name() {
         let answers = session(
             layout,
             &ins.iter()
-                .map(|&(_, i)| get_descriptor(3, i))
+                .map(|&(_, i)| get_descriptor(DescriptorKind::String, i))
                 .collect::<Vec<_>>(),
         );
         let names: Vec<String> = answers
@@ -61,4 +61,19 @@ fn every_cable_has_its_jack_and_name() {
             .collect();
         assert_eq!(names, want, "{}", n);
     }
+}
+
+/// Every Part cable (ADR 0243) beside both streams fits the static: 417
+/// B, served whole.
+#[test]
+fn part_cables_fit_beside_both_streams() {
+    let layout = StaticLayout {
+        cables: CABLES,
+        ..FULL
+    };
+    let want = bytes(&layout);
+    assert_eq!(want.len(), 417);
+    assert!(want.len() <= usb_config::BUF);
+    let answers = static_session(want.clone(), &[get_config(0x03FF)]);
+    assert_eq!(answers[0].sent, want);
 }

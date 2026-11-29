@@ -198,3 +198,94 @@ fn read_source_checks_the_ref() {
     assert!(r.is_err(), "out too short");
     assert_eq!(FileKind::Source as u8, 6);
 }
+
+/// An unsealed file that verifies (a write cut at its seal, or a host copy
+/// that dropped the read-only attribute) is sealed as it is: Present,
+/// never deleted and written again.
+#[test]
+fn a_whole_unsealed_source_is_sealed_not_rewritten() {
+    let (head, data) = source(32, 1_000, "COPY");
+    let mut store = MemStore::new(1);
+    put_raw(&mut store, &head, &data);
+    let vol = store.mount().unwrap();
+    // Unsealed: a raw write goes through.
+    store
+        .write(vol, source_file(head.sref), &mut |writer| writer.put(b"x"))
+        .unwrap();
+    put_raw(&mut store, &head, &data);
+    let wrote = Card::new()
+        .run(&mut store, |card, ready| {
+            write_source(card, ready, &head, &data)
+        })
+        .unwrap()
+        .result;
+    assert_eq!(wrote, Ok(Wrote::Present));
+    let raw = store.write(vol, source_file(head.sref), &mut |writer| writer.put(b"x"));
+    assert_eq!(raw, Err(StoreError::ReadOnly), "sealed now");
+}
+
+/// A `PoolSource` that finds no free source slot in pass 2 is lost from
+/// the project, so the load is lossy and counts it. (Pass 2 drains the
+/// old sources first, so a load proper never gets here.)
+#[test]
+fn a_ref_with_no_slot_is_lossy() {
+    let (mut project, _) = Project::boxed();
+    for crc in 0..32 {
+        project
+            .source_store(sref(0x100 + crc, 64), &[1; 40])
+            .unwrap();
+    }
+    let mut decoder = ProjectDecoder::new_for_test(&mut project);
+    let fx = Event::Record(ReadTag::Known(RecordTag::Fx), &[]);
+    assert_eq!(decoder.apply(fx), Ok(()));
+    let bytes = sref(0x999, 64).to_bytes();
+    let event = Event::Record(ReadTag::Known(RecordTag::PoolSource), &bytes);
+    assert_eq!(decoder.apply(event), Ok(()));
+    assert!(decoder.lossy(), "a save would drop the ref");
+}
+
+/// Pass 1 plans only the refs `/CHIMERA/TAPES` lists: a Part's source
+/// missing from the card takes no room, so no Sound gives way to it.
+#[test]
+fn a_missing_part_source_pushes_no_sound_out() {
+    let (mut project, _) = full_dense_slots(48);
+    let sounds = project.pool().sound_count();
+    let left = ARENA_BYTES as u32 - project.pool().used().bytes();
+    // Would take the room left and 3 KB more.
+    let (gone, _) = source(33, 2 * (left + 3_000) / 3, "GONE");
+    project.source_absent(gone.sref).unwrap();
+    project.edit_part(PartId::ALL[0]).sound.source = Some(gone.sref.into());
+    let mut store = MemStore::new(1);
+    let (loaded, note) = round_trip(&mut store, &mut project);
+    assert_eq!(
+        note,
+        Some(ProjectNote::SourcesMissing(1)),
+        "nothing didn't fit"
+    );
+    assert_eq!(loaded.pool().sound_count(), sounds);
+    let id = loaded.pool().find_source(gone.sref).expect("the ref kept");
+    assert!(loaded.pool().source(id).unwrap().absent());
+    assert!(loaded.meta().saved_crc().is_some());
+}
+
+/// A source whose cost is exactly the room the slots leave is taken.
+#[test]
+fn a_source_that_fits_exactly_loads() {
+    let (mut project, _) = full_dense_slots(8);
+    let left = ARENA_BYTES as u32 - project.pool().used().bytes();
+    let pairs = (left - 16 - DESC_LEN as u32) / 3;
+    let (head, data) = source(34, 2 * pairs, "EXACT");
+    let cost = Cost::of(16 + DESC_LEN + data.len()).bytes();
+    assert_eq!(cost, left, "fills the arena to the byte");
+    let mut store = MemStore::new(1);
+    put_source(&mut store, &head, &data);
+    project.source_absent(head.sref).unwrap();
+    let (loaded, note) = round_trip(&mut store, &mut project);
+    let tok = &mut loaded.pool().table().reader().expect("one reader");
+    assert_eq!(note, None);
+    assert_eq!(
+        arena_bytes(&loaded, tok, head.sref),
+        Some(held(&head, &data))
+    );
+    assert_eq!(loaded.pool().free(), Cost::default());
+}

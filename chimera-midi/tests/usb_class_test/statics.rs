@@ -39,6 +39,6 @@ fn shipping_layout_served_from_the_static_cuts_to_wlength() {
         );
     }
     // Any other descriptor still falls to usb-device.
-    let r = static_session(bytes(&l), &[get_descriptor(1, 0)]);
+    let r = static_session(bytes(&l), &[get_descriptor(DescriptorKind::Device, 0)]);
     assert_eq!(r[0].sent.len(), 18);
 }

@@ -17,6 +17,7 @@ use chimera_core::part::PartParams;
 use chimera_core::preset::Sound;
 use chimera_core::randomize::kern::roll;
 use chimera_core::randomize::{Amount, Randomize, Seed};
+use chimera_core::{MidiNote, Velocity};
 use common::sweep::{BPS, Bench, Patch, Tape};
 
 const ENGINES: [EngineType; 4] = [
@@ -278,7 +279,7 @@ fn held_rms(s: Sound) -> (f32, bool) {
     let mut b = Bench::new(Patch::AlgoInit, PartParams::default(), FxParams::OFF);
     b.edit_sound(|x| *x = s);
     let mut t = Tape::default();
-    b.note(60, Some(100));
+    b.note(MidiNote::new(60).unwrap(), Some(Velocity::DEFAULT));
     for _ in 0..BPS {
         b.render(&mut t);
     }

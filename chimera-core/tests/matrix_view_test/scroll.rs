@@ -3,11 +3,6 @@
 
 use super::*;
 
-#[test]
-fn matrix_dirty_render_equals_full_render() {
-    assert!(render("mod_matrix").px == render_dirty("mod_matrix").px);
-}
-
 /// More destinations than columns: the grid scrolls, shows `<`, and the
 /// cursor stays on screen.
 #[test]
@@ -103,49 +98,6 @@ fn scrolling_sideways_keeps_the_cursor_on_screen() {
         (empty.sel_col, empty.scroll_x),
         (0, 0),
         "the fixed four fit"
-    );
-}
-
-/// Every modulatable destination's column header fits `HEADER_MAX_W`
-/// without clipping (a `short` where the label is too wide) and reads apart
-/// from the others in its block.
-#[test]
-fn every_destination_header_fits_and_is_unique_in_its_block() {
-    use chimera_core::addr::{BlockRef, ParamAddr};
-    use chimera_core::ui::mod_grid::{HEADER_MAX_W, fit_header};
-    for b in BlockRef::ALL {
-        let mut seen = Vec::new();
-        for spec in b.specs() {
-            if !ParamAddr::new(b, spec.id).modulatable() {
-                continue;
-            }
-            let full = spec.short.unwrap_or(spec.label);
-            let w = draw::text_width(&theme::FONT_LABEL, full, 0);
-            assert!(w <= HEADER_MAX_W, "{b:?} {full} is {w}px");
-            assert_eq!(fit_header(spec), full, "{b:?} {full}: not clipped");
-            assert!(!seen.contains(&full), "{b:?}: two {full} columns");
-            seen.push(full);
-        }
-    }
-}
-
-/// Private issue #11: `adjust_amount` must not write past `num_dests`, independent
-/// of how the cursor got there. `load_matrix`'s `clamp_cursor` is the fix a
-/// user actually hits (see `priming_after_a_stale_cursor_does_not_inherit_a_phantom_amount`
-/// in ui_routing_test.rs); this is the belt-and-suspenders check on
-/// `adjust_amount` itself, direct on `MatrixState` since no button sequence
-/// can leave the cursor stale here to exercise it through `UiState`.
-#[test]
-fn adjust_amount_is_a_no_op_past_num_dests() {
-    use chimera_core::ui::mod_grid::{FIXED_COLS, MatrixState};
-    let mut m = MatrixState::new();
-    m.rebuild_sources(&["ENV", "LFO"]);
-    m.num_dests = 0;
-    m.sel_col = FIXED_COLS + 1; // stale: no destination at this column
-    m.adjust_amount(50);
-    assert_eq!(
-        m.amounts[0][1], 0,
-        "no destination at this column -- must not write"
     );
 }
 

@@ -7,8 +7,8 @@ use super::*;
 /// right after its own Stop; B6 still stops it locally.
 #[test]
 fn ext_start_plays_without_b6_after_a_stop() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 120);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
     assert_eq!(r.sync, SyncMode::Ext, "EXT is the default");
     for round in 0..2 {
         r.rt(0, RealTime::Start);
@@ -57,8 +57,8 @@ fn ext_start_plays_without_b6_after_a_stop() {
 /// stops and stays stopped, never restarted from bar 0.
 #[test]
 fn b6_and_daw_stop_in_one_block_stop() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 120);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
     r.rt(0, RealTime::Start);
     let mut feed = clock_from(&r, 4 * 96, 120.0);
     for _ in 0..200 {
@@ -85,8 +85,8 @@ fn b6_and_daw_stop_in_one_block_stop() {
 /// playing one stops.
 #[test]
 fn b6_and_daw_start_in_one_block_toggle_the_transport_before() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 120);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
     r.rt(0, RealTime::Start);
     r.ui.play_stop();
     let mut feed = clock_from(&r, 4 * 96, 120.0);
@@ -117,9 +117,9 @@ fn b6_and_daw_start_in_one_block_toggle_the_transport_before() {
 /// for the DAW's next Start (ADR 0080).
 #[test]
 fn a_load_drops_a_pending_daw_start() {
-    let steps = [4, 3, 5, 7, 16];
+    let steps = ring_steps([4, 3, 5, 7, 16]);
     for rt in [RealTime::Start, RealTime::Continue, RealTime::Stop] {
-        let mut r = rig(steps, 50, 120);
+        let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
         let mut feed = clock_from(&r, 4 * 96, 120.0);
         r.rt(0, rt);
         r.load();
@@ -140,8 +140,8 @@ fn a_load_drops_a_pending_daw_start() {
 /// SYNC EXT: Continue plays on from where Stop left ORBIT, not bar 0.
 #[test]
 fn ext_continue_resumes() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 120);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
     let mut fired = Fired::new();
     play_ticks(&mut r, steps, 1, &mut fired);
     // Half a bar more, then Stop.
@@ -168,7 +168,7 @@ fn ext_continue_resumes() {
     }
     // Every step once from bar 0, through the Stop and on.
     let n = each_once(&fired, steps);
-    for (i, &k) in steps.iter().enumerate() {
+    for (i, k) in steps.map(Steps::get).into_iter().enumerate() {
         assert!(n[i] >= 3 * k as usize, "ring {}: {} ons", i + 1, n[i]);
     }
     assert!(r.stuck_notes().is_empty(), "{:?}", r.stuck_notes());
@@ -178,8 +178,8 @@ fn ext_continue_resumes() {
 /// new mode's clock takes over from where ORBIT is.
 #[test]
 fn switching_sync_while_playing() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 90);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(90));
     let mut fired = Fired::new();
     play_ticks(&mut r, steps, 1, &mut fired);
     let mut feed = clock_from(&r, 2000, 140.0);

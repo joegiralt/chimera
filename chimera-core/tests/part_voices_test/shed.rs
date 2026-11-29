@@ -3,10 +3,6 @@
 
 use super::*;
 
-// ---------------------------------------------------------------------------
-// Shed
-// ---------------------------------------------------------------------------
-
 /// Part 1's older held notes, Part 0's newer ones on RESERVE 4: a shed
 /// takes Part 1's newest held note before any guarded one (today's order
 /// would take Part 0's newest first), and a guarded voice only once none
@@ -46,4 +42,15 @@ fn a_guarded_parts_tail_sheds_first() {
     a.release(VoiceIdx::ALL[0]);
     on(&mut a, 1, 70);
     assert_eq!(a.shed_one(|_| true), VoiceIdx::new(0));
+}
+
+/// A dying voice no longer counts: under the cap again, the note takes a
+/// free voice.
+#[test]
+fn a_shed_voice_leaves_the_cap() {
+    let mut alloc = limited(&[capped(0, 2)]);
+    on(&mut alloc, 0, 60);
+    on(&mut alloc, 0, 61);
+    alloc.kill(VoiceIdx::ALL[0]);
+    assert_eq!(voice(on(&mut alloc, 0, 62)), 2);
 }

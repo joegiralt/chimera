@@ -56,11 +56,6 @@ fn sent(ui: &mut UiState, act: impl FnOnce(&mut UiState)) -> chimera_core::orbit
     b
 }
 
-/// The selected ring, as an index.
-fn sel(ui: &UiState) -> chimera_core::orbit::RingIdx {
-    ui.location().orbit().unwrap().ring()
-}
-
 /// The selected ring as the project holds it.
 fn sel_ring(ui: &UiState) -> chimera_core::orbit::scene::SceneRing {
     let r = ui.location().orbit().unwrap().ring();

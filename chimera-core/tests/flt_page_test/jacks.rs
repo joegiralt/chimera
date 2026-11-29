@@ -3,6 +3,13 @@
 
 use super::*;
 
+/// `back_to_flt`, then down to FLT › JACK (MOD, FX, JACK).
+fn to_jacks(ui: &mut UiState) {
+    back_to_flt(ui, true);
+    feed(ui, Input::press(ButtonId::Edit));
+    feed(ui, Input::press(ButtonId::Edit));
+}
+
 fn fixed(s: &Sound, src: ModSource, c: FixedCol) -> Option<i8> {
     (s.mod_state.fixed_present(c) & 1 << src.index() != 0)
         .then(|| s.mod_state.fixed_amount(src.index(), c))
@@ -127,7 +134,7 @@ fn repatch_with_every_target_occupied_changes_nothing() {
             s.mod_state.set_fixed(m.index(), FixedCol::Q, 7);
         }
     }
-    // The taps' cells too (Task 13).
+    // The taps' cells too: OP5's and OP6's.
     for op in chimera_core::taps::TapOp::ALL {
         s.params.taps.set(op, FixedCol::Freq, 7);
         s.params.taps.set(op, FixedCol::Q, 7);
@@ -221,8 +228,7 @@ fn mix_minus_on_a_route_view_deletes_its_route() {
     );
 }
 
-/// Priming a permanent column's param reports ALREADY ROUTED (Task 11
-/// review).
+/// Priming a permanent column's param reports ALREADY ROUTED.
 #[test]
 fn mix_plus_on_a_fixed_param_reports_already_routed() {
     let mut ui = on_flt(EngineType::Algo);
@@ -235,4 +241,44 @@ fn mix_plus_on_a_fixed_param_reports_already_routed() {
             "{enc:?}"
         );
     }
+}
+
+/// A jack on OP 5 or OP 6 off ALGO acts as its default (L-new-2).
+#[test]
+fn a_tap_jack_off_algo_is_its_default() {
+    use chimera_core::taps::TapOp;
+    for (slot, default) in [
+        (JackSlot::Fm3, Jack::Mod(ModSource::Lfo1)),
+        (JackSlot::Qm, Jack::Mod(ModSource::Env3)),
+    ] {
+        assert_eq!(slot.default(), default);
+        let tap = Jack::Tap(TapOp::Op6);
+        assert_eq!(tap.effective(EngineType::Modal, default), default);
+        assert_eq!(tap.effective(EngineType::Algo, default), tap);
+        assert_eq!(
+            Jack::Mod(ModSource::Vel).effective(EngineType::Modal, default),
+            Jack::Mod(ModSource::Vel)
+        );
+    }
+    let mut sound = Sound::plain_init(EngineType::Modal);
+    assert!(sound.params.filter.set_fm3_src(Jack::Tap(TapOp::Op5)));
+    sound
+        .mod_state
+        .set_fixed(ModSource::Lfo1.index(), FixedCol::Freq, 21);
+    assert_eq!(jack_amount(&sound, JackSlot::Fm3), 21);
+    assert_eq!(TapOp::Op5.op_index(), 4);
+    assert_eq!(TapOp::Op6.op_index(), 5);
+    assert_eq!((TapOp::Op5.tag(), TapOp::Op6.tag()), ("OP5", "OP6"));
+}
+
+/// The jacks are patching, not sound: not in the sweep.
+#[test]
+fn the_jacks_are_not_swept() {
+    let reg = common::sweep::registry(false);
+    assert!(!reg.iter().any(|param| param.block == BlockRef::Filter
+        && (param.spec.id == FilterParams::FM3_IN || param.spec.id == FilterParams::QM_IN)));
+    assert!(
+        reg.iter()
+            .any(|param| param.block == BlockRef::Filter && param.spec.id == FilterParams::VOICE)
+    );
 }
