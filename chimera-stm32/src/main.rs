@@ -5,6 +5,9 @@
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 #![no_std]
 #![no_main]
+// A dependency linked twice is flash spent twice (chimera#3; clippy.toml
+// lists the ones Chimera can't remove).
+#![deny(clippy::multiple_crate_versions)]
 
 #[cfg(all(feature = "bench", feature = "sd-probe"))]
 compile_error!("bench and sd-probe both take over after boot: pick one");

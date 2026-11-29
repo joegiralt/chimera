@@ -10,3 +10,11 @@ disallowed-methods = [
 # for screen coordinates and DSP samples, a scope clippy can't see, so review
 # holds it. Indices get names (`idx`, `voice_idx`, `row`).
 allowed-idents-below-min-chars = ["x", "y"]
+
+# `multiple_crate_versions` (denied in the firmware crates): duplicates the
+# firmware's dependencies bring and Chimera can't remove without bumping
+# them, which moves the image. cortex-m 0.7 pins bare-metal 0.2 and
+# embedded-hal 0.2 (and its nb 0.1); usb-device 0.3 pins heapless 0.8 and
+# usbd-serial 0.2 embedded-io 0.6, where embedded-sdmmc 0.10 has 0.9 and
+# 0.7; syn 2 and 3 are proc macros' (bitbybit, thiserror), never linked.
+allowed-duplicate-crates = ["bare-metal", "embedded-hal", "embedded-io", "heapless", "nb", "syn"]
