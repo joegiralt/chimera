@@ -15,3 +15,6 @@ rustfft = "6.4"
 [dev-dependencies]
 chimera-core = { path = "../chimera-core" }
 chimera-hal = { path = "../chimera-hal" }
+
+[lints]
+workspace = true

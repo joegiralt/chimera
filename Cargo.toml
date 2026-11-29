@@ -37,6 +37,13 @@ default-members = [
 rubato = { path = "vendor/rubato" }
 windowfunctions = { path = "vendor/windowfunctions" }
 
+# Every member's lints, one table (`lints.workspace = true` in each crate;
+# a crate can't add to it, so loom's cfg, which core, engine and hal test
+# under (ADR 0087), is known to all). The Justfile's `-D warnings` makes
+# each warning fail `just clippy`.
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)"] }
+
 [workspace.package]
 version = "0.4.0"
 edition = "2024"

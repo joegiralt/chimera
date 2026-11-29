@@ -15,3 +15,6 @@ panic-halt = "1.0"
 name = "chimera-bootloader"
 path = "src/main.rs"
 test = false
+
+[lints]
+workspace = true

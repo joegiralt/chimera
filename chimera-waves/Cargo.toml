@@ -13,3 +13,6 @@ emit = []
 
 [dev-dependencies]
 chimera-waves = { path = ".", features = ["emit"] }
+
+[lints]
+workspace = true

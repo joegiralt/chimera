@@ -76,3 +76,6 @@ synopsys-usb-otg = { version = "=0.4.0", features = ["hs"], optional = true }
 
 [lib]
 test = false
+
+[lints]
+workspace = true
