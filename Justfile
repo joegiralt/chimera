@@ -655,7 +655,8 @@ check-tools $CHIMERA_STAMP_CLEAN="1":
     just file-size
 
 # The host tests: every crate's, each feature set's, the doors', the
-# dosfstools cross-checks, the desktop and the fuzz crates compiled.
+# dosfstools cross-checks, the firmware's features', the desktop and the
+# fuzz crates compiled.
 check-host $CHIMERA_STAMP_CLEAN="1":
     cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
     cargo test -p chimera-core -p chimera-engine --features master-tape
@@ -679,6 +680,8 @@ check-host $CHIMERA_STAMP_CLEAN="1":
     # A DRUM Part's kit in the library and its status through the host's own door, open and closed (ADR 0305).
     cargo test -p chimera-core --features bank2 --test kit_library_test --test kit_library_closed_test
     just test-fat-tools
+    # TAPE's load tests under the firmware's own feature set.
+    just test-firmware-features
     cargo test -p chimera-desktop
     cargo build -p chimera-desktop --no-default-features
     # The fuzz targets compile, so none rots unnoticed (private #505).
@@ -760,10 +763,11 @@ tear-matrix:
 # interrupt reaches no small-profile code (ADR 0108); each run three times
 # under different hash seeds, all alike. Checked for the default,
 # no-default, orbit, bank2-gate, every bench set (`bench_sets`) and sd-probe feature
-# sets (sd-probe has no interrupts: frames only).
+# sets (sd-probe has no interrupts: frames only); `just stack-check orbit`
+# checks one set, `--features orbit` (CI's every push).
 # Needs the llvm-tools rustup component; a missing llvm-objdump or an
 # unreadable ELF fails the recipe instead of passing silently.
-stack-check:
+stack-check set="all":
     #!/usr/bin/env bash
     set -euo pipefail
     bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
@@ -774,6 +778,7 @@ stack-check:
     sets=("" "--no-default-features" "--features orbit" "--features bank2-gate")
     for f in {{bench_sets}}; do sets+=("--no-default-features --features $f"); done
     sets+=("--no-default-features --features sd-probe")
+    if [ "{{set}}" != all ]; then sets=("--features {{set}}"); fi
     for features in "${sets[@]}"; do
         cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf $features
         test -r "$elf"
@@ -1055,22 +1060,27 @@ flash-sd-probe:
     just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-sd-probe
     dfu-util -a0 -d 0x0483:0xdf11 -D target/chimera-sd-probe.bin -s 0x8020000:leave
 
-# Coverage-guided fuzz of the Sound and project decoders, the library peek, seeded with the
-# v1 fixtures and NEW, so ORBIT's records are in the corpus from the start
-# (and both map records, 0x001E and 0x001F, in the Sound seeds),
-# and of the TAPE importer's WAV reader, seeded with small WAVs; the TX81Z
-# bank parser and map first, from an empty corpus (never a real bank)
-# (needs nightly and cargo-fuzz)
-fuzz:
-    cd chimera-desktop/fuzz && cargo +nightly fuzz run parse_tx -- -max_total_time=300
-    mkdir -p chimera-core/fuzz/corpus/decode_sound chimera-core/fuzz/corpus/decode_project
+# Coverage-guided fuzz, every target of every fuzz crate (`cargo fuzz list`)
+# for `secs` each: the Sound and project decoders and the library peek,
+# seeded with the v1 fixtures and NEW, so ORBIT's records are in the corpus
+# from the start (and both map records, 0x001E and 0x001F, in the Sound
+# seeds); the TAPE importer's WAV reader, seeded with small WAVs; the TX81Z
+# bank parser and map, and the MIDI byte parser with its controller layer,
+# from an empty corpus (never a real bank). Needs cargo-fuzz; the toolchain is
+# rust-toolchain.toml's (a nightly).
+fuzz secs="300":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p chimera-core/fuzz/corpus/decode_sound chimera-core/fuzz/corpus/decode_project chimera-desktop/fuzz/corpus/read_wav
     cp chimera-core/tests/fixtures/v1/*.snd chimera-core/fuzz/seeds/decode_sound/*.snd chimera-core/fuzz/corpus/decode_sound/
     cp chimera-core/tests/fixtures/v1/project.prj chimera-core/fuzz/corpus/decode_project/
     cp chimera-core/tests/fixtures/v1/orbit.prj chimera-core/fuzz/seeds/decode_project/*.prj chimera-core/fuzz/corpus/decode_project/
-    cd chimera-core/fuzz && for t in decode_sound decode_project peek_library; do cargo +nightly fuzz run $t -- -max_total_time=300; done
-    mkdir -p chimera-desktop/fuzz/corpus/read_wav
     cp chimera-desktop/fuzz/seeds/read_wav/*.wav chimera-desktop/fuzz/corpus/read_wav/
-    cd chimera-desktop/fuzz && cargo +nightly fuzz run read_wav -- -max_total_time=300
+    for crate in chimera-core chimera-desktop chimera-midi; do
+        for target in $(cd "$crate/fuzz" && cargo fuzz list); do
+            (cd "$crate/fuzz" && cargo fuzz run "$target" -- -max_total_time={{secs}})
+        done
+    done
 
 # chimera-utils (ADR 0098): Chimera's DSP against external references, on
 # the host, built in the `utils` profile. Paths from the environment
