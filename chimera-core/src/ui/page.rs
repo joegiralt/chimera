@@ -87,22 +87,20 @@ impl PageId {
         self.table().get(idx).copied()
     }
 
-    /// The page's encoder bindings: a DEMO page's borrowed params.
-    #[cfg(any(debug_assertions, feature = "test-support"))]
+    /// The page's encoder bindings: a DEMO page's borrowed params, none
+    /// on any other leaf.
     fn table(&self) -> &'static [ParamAddr] {
         match *self {
+            #[cfg(any(debug_assertions, feature = "test-support"))]
             PageId::Demo(id) if id == reg::DEMO_WAVES.id => &demo::DEMO_WAVES,
+            #[cfg(any(debug_assertions, feature = "test-support"))]
             PageId::Demo(id) if id == reg::DEMO_SHAPES.id => &demo::DEMO_SHAPES,
+            #[cfg(any(debug_assertions, feature = "test-support"))]
             PageId::Demo(id) if id == reg::DEMO_MOTION.id => &demo::DEMO_MOTION,
+            #[cfg(any(debug_assertions, feature = "test-support"))]
             PageId::Demo(id) if id == reg::DEMO_FM.id => &demo::DEMO_FM,
             _ => &[],
         }
-    }
-
-    /// No DEMO pages in this build: a leaf binds nothing.
-    #[cfg(not(any(debug_assertions, feature = "test-support")))]
-    fn table(&self) -> &'static [ParamAddr] {
-        &[]
     }
 
     /// Read 6 normalized (0..1) encoder values from params for this page.

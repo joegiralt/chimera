@@ -215,8 +215,8 @@ impl Cell {
         let default = init
             .and_then(|s| init_value(s, addr))
             .unwrap_or(spec.default);
-        // Exact, as `ed get` prints (private #1035): the editor's kit steps
-        // and clamps on these bits.
+        // Exact, as `ed get` prints (private #1035): the editor steps and
+        // clamps on these bits.
         for v in [spec.min, spec.max, spec.step, default] {
             w.write_char(' ')?;
             super::exact::stored(w, v)?;

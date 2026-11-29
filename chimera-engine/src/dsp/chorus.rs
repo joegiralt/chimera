@@ -5,7 +5,8 @@
 //! triangle LFO and two read taps, the normal one on the left and one on
 //! the inverted LFO on the right. The mono sum does not cancel.
 //!
-//! Mode I:  triangle LFO at 0.513 Hz, depth ~1.7ms (at unity RATE, DEPTH)
+//! At unity RATE and DEPTH:
+//! Mode I:  triangle LFO at 0.513 Hz, depth ~1.7ms
 //! Mode II: triangle LFO at 0.863 Hz, depth ~2.3ms
 //! Mode I+II: both lines; each side averages its two taps
 //!

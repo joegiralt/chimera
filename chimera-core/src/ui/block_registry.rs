@@ -69,22 +69,23 @@ const FIXED: [&ChainDef2; 27 + cfg!(feature = "usb-audio") as usize] = [
     &crate::ui::orbit::ORBIT_CHAIN,
 ];
 
-/// DEMO's leaves where the tree has them: debug builds and tests.
+/// `ALL_CHAINS`' tail: DEMO's leaves where the tree has them, debug
+/// builds and tests.
 #[cfg(any(debug_assertions, feature = "test-support"))]
-const DEMO_LEAVES: &[OnePage] = &super::settings::leaves::DEMO_LEAVES;
+const DEMO_TAIL: &[OnePage] = &super::settings::leaves::DEMO_LEAVES;
 #[cfg(not(any(debug_assertions, feature = "test-support")))]
-const DEMO_LEAVES: &[OnePage] = &[];
+const DEMO_TAIL: &[OnePage] = &[];
 
 /// Every chain, for whole-registry checks (unique ids, the focus table):
 /// `FIXED`, then DEMO's leaves.
-pub static ALL_CHAINS: [&ChainDef2; FIXED.len() + DEMO_LEAVES.len()] = {
-    let mut a = [FIXED[0]; FIXED.len() + DEMO_LEAVES.len()];
+pub static ALL_CHAINS: [&ChainDef2; FIXED.len() + DEMO_TAIL.len()] = {
+    let mut a = [FIXED[0]; FIXED.len() + DEMO_TAIL.len()];
     let mut i = 0;
     while i < a.len() {
         a[i] = if i < FIXED.len() {
             FIXED[i]
         } else {
-            DEMO_LEAVES[i - FIXED.len()].chain()
+            DEMO_TAIL[i - FIXED.len()].chain()
         };
         i += 1;
     }

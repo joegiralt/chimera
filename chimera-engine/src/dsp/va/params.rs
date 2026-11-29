@@ -294,7 +294,8 @@ impl Block for VaParams {
     }
 
     fn write(&mut self, id: ParamId, v: f32) {
-        // A modulated CRSE is stepped; NaN rounds to 0 (`as` saturates).
+        // A modulated CRSE is stepped; NaN casts to 0, and `as` saturates the
+        // far ends before the clamp.
         let semis = || (libm::roundf(v) as i8).clamp(-24, 24);
         match id {
             Self::WAVE1 => self.wave[0] = v,

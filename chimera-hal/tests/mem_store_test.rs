@@ -14,7 +14,7 @@ fn mem_store_passes_suite() {
     );
 }
 
-/// The error after `e` in a walk of every variant, `None` after the last.
+/// The error after `error` in a walk of every variant, `None` after the last.
 /// No wildcard: a new variant fails to compile here until the walk takes it.
 fn after(error: StoreError) -> Option<StoreError> {
     let id = VolumeId {
