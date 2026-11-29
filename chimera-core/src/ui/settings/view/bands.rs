@@ -216,7 +216,7 @@ impl Bands<'_> {
             return self.draw_part(d, b);
         }
         if let Some(b) = &self.orbit {
-            return self.draw_orbit(d, *b);
+            return self.draw_orbit(d, b);
         }
         let rows = self.rows();
         debug_assert!(rows.len() <= MAX_ROWS);

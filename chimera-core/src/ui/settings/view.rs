@@ -464,7 +464,11 @@ impl Bands<'_> {
     }
 
     /// ORBIT's rows or SAVE TO PROJ's.
-    fn draw_orbit<D: DrawTarget<Color = Rgb565>>(&self, d: &mut D, b: OrbitBand) {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "bank 1 is frozen: by value grows it 8-32 B (chimera#30)"
+    )]
+    fn draw_orbit<D: DrawTarget<Color = Rgb565>>(&self, d: &mut D, b: &OrbitBand) {
         let bar = self.at.row() as usize;
         #[cfg(feature = "orbit")]
         if self.at.screen() == Some(Screen::SceneSaveTo) {
