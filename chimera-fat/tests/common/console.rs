@@ -4,7 +4,7 @@
 //! The console's `put` as the shells drive it: a fake unit and host,
 //! base64 lines, and a plain TAPE source's file.
 // Each test binary uses its own part of this module.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use chimera_core::bank2::Seal;
 use chimera_core::console::{

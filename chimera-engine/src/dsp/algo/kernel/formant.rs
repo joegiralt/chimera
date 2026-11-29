@@ -121,7 +121,10 @@ impl Grain {
     /// One sample of this lane into `y`, its start `older` periods before
     /// the newest's, `t` periods since the newest's. Delayed within its
     /// slack, never advanced: no grain is cut at any PM depth.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     #[inline(always)]
     fn moving<const S: u8>(
         &mut self,
@@ -153,7 +156,7 @@ impl Grain {
 /// Periods since the newest lane's start at clock `ph`.
 #[inline(always)]
 fn clock(ph: u32) -> f32 {
-    ph as f32 * (1.0 / 4_294_967_296.0)
+    ph as f32 * (1.0 / crate::dsp::TWO_POW_32)
 }
 
 /// `window(x, S)` on (0, 1): `4x(1 − x)` squared `S + 1` times,
@@ -343,7 +346,10 @@ pub(super) fn run_formant<const S: u8>(
 /// no PM each lane's delay is fixed for its grain, so its window position
 /// `x` only rises through the span, and `bell0` opens and closes it with
 /// no test. A closed lane runs at `x` 0: silent.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+)]
 #[inline(always)]
 fn still_span<const S: u8>(
     x: &mut FormantLane,
@@ -395,7 +401,10 @@ fn still_span<const S: u8>(
         if g.live {
             g.c = g.c.wrapping_add(n);
             // Not `<`: a NaN read keeps the lane live, as the per-sample path does.
-            #[allow(clippy::neg_cmp_op_on_partial_ord)]
+            #[expect(
+                clippy::neg_cmp_op_on_partial_ord,
+                reason = "`!(x >= 1)` is true for a NaN too: a NaN ends the grain"
+            )]
             {
                 g.live = !((last - q) * i >= 1.0);
             }

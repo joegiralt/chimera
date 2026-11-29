@@ -47,7 +47,10 @@ CC |NRPN |PRESSURE|OFF|ON|- |CHORUS |DELAY |REVERB |REEL |MASTER |RING |MIX + PL
 
 /// A word's place in `WORDS`.
 // The heads and tails are reached by offset from their kind's word.
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "words the table holds for its rows, not each spelled in code"
+)]
 #[derive(Clone, Copy)]
 #[repr(u8)]
 enum W {

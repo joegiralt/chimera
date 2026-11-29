@@ -123,7 +123,7 @@ impl Age {
         self.g = g1;
         let dg = (g1 - g0) * (1.0 / BLOCK_SIZE as f32);
         // Uniform on ±2³¹ has an RMS of 2³¹/√3.
-        let h = age * HISS_RMS * (1.732_050_8 / 2_147_483_648.0);
+        let h = age * HISS_RMS * (1.732_050_8 / crate::dsp::TWO_POW_31);
         let (mut y, mut g, mut rng) = (self.y, g0, self.rng);
         // Four a turn: the loop's own count and branch, a quarter each.
         for q in x.as_chunks_mut::<4>().0 {
@@ -156,7 +156,7 @@ impl Age {
         }
         // A block's chance: the mean rate over the block rate, in 2⁻³².
         let chance = over / DROPOUT_EVERY_S * (BLOCK_SIZE as f32 / SAMPLE_RATE as f32);
-        if xorshift32(&mut self.rng) >= (chance * 4_294_967_296.0) as u32 {
+        if xorshift32(&mut self.rng) >= (chance * crate::dsp::TWO_POW_32) as u32 {
             return;
         }
         let r = xorshift32(&mut self.rng) >> 16;

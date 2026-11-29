@@ -33,8 +33,6 @@ after reading its diff, so every later commit is still held.
 """
 
 import importlib.util
-import json
-import os
 import pathlib
 import re
 import subprocess
@@ -184,16 +182,16 @@ def code_only(text):
     return "".join(out)
 
 
-def bypasses(sources):
+def bypasses(sources, silences=SILENCES):
     """`path:line` of each `allow`/`expect` in `sources` ({path: text}) that
-    silences the lint: by name, by `clippy::restriction` or by `warnings`;
+    names one of `silences` (the lint, `clippy::restriction` or `warnings`);
     comments and literals never count."""
     found = []
     for path, source in sorted(sources.items()):
         text = code_only(source)
         for hit in LINT_LIST.finditer(text):
             items, _ = lint_list(text, hit.end() - 1)
-            if SILENCES & set(items):
+            if silences & set(items):
                 found.append(f"{path}:{text.count(chr(10), 0, hit.start()) + 1}")
     return found
 
@@ -209,46 +207,10 @@ def tracked_sources():
 def findings(messages):
     """{(path, line, column)} of each flagged name in clippy's JSON lines,
     one-line closure parameters left out, each place once."""
-    places = set()
-    for raw in messages:
-        raw = raw.strip()
-        if not raw.startswith("{"):
-            continue
-        record = json.loads(raw)
-        message = record.get("message") if record.get("reason") == "compiler-message" else None
-        if not message or (message.get("code") or {}).get("code") != LINT:
-            continue
-        for span in message["spans"]:
-            if not span["is_primary"] or os.path.isabs(span["file_name"]):
-                continue
-            text = span["text"][0]
-            if one_line_closure_param(text["text"], text["highlight_start"]):
-                continue
-            places.add((os.path.normpath(span["file_name"]), span["line_start"], span["column_start"]))
-    return places
+    return ratchet.findings(messages, {LINT}, lambda text: one_line_closure_param(text["text"], text["highlight_start"]))
 
 
-def per_file(places):
-    counts = {}
-    for path, _, _ in places:
-        counts[path] = counts.get(path, 0) + 1
-    return counts
-
-
-def load(text):
-    """{path: count} from the baseline: `<path> <count>` a line, `#` comments."""
-    allowed = {}
-    for number, raw in enumerate(text.splitlines(), 1):
-        line = raw.partition("#")[0].strip()
-        if not line:
-            continue
-        fields = line.split()
-        if len(fields) != 2 or not fields[1].isdigit():
-            raise ValueError(f"line {number}: want `<path> <count>`: {raw!r}")
-        if fields[0] in allowed:
-            raise ValueError(f"line {number}: {fields[0]} twice")
-        allowed[fields[0]] = int(fields[1])
-    return allowed
+per_file, load, lowered = ratchet.per_file, ratchet.load, ratchet.lowered
 
 
 def dump(allowed):
@@ -257,22 +219,7 @@ def dump(allowed):
 
 def judge(counts, allowed):
     """Why `counts` breaks the ratchet `allowed`, a line a file."""
-    errors = []
-    for path in sorted(set(counts) | set(allowed)):
-        count, limit = counts.get(path, 0), allowed.get(path, 0)
-        if count > limit:
-            errors.append(f"{path}: {count} single-letter names, {limit} allowed: name what it holds (ADR 0342)")
-        elif count < limit:
-            errors.append(f"{path}: {count} single-letter names, under its baseline line of {limit}: lower it")
-    return errors
-
-
-def lowered(counts, allowed, moved=None):
-    """`allowed` lowered to `counts`, files at zero dropped; never raised. A
-    renamed file (`moved`, new path to old) carries its line."""
-    allowed = ratchet.follow(allowed, moved or {})
-    kept = {path: min(limit, counts.get(path, 0)) for path, limit in allowed.items()}
-    return {path: count for path, count in kept.items() if count}
+    return ratchet.judge(counts, allowed, "single-letter names", "name what it holds (ADR 0342)")
 
 
 def by_crate(counts):

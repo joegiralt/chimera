@@ -37,6 +37,32 @@ default-members = [
 rubato = { path = "vendor/rubato" }
 windowfunctions = { path = "vendor/windowfunctions" }
 
+# Every member's lints, one table (`lints.workspace = true` in each crate;
+# a crate can't add to it, so loom's cfg, which core, engine and hal test
+# under (ADR 0087), is known to all). The Justfile's `-D warnings` makes
+# each warning fail `just clippy`.
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)"] }
+
+# Denied outright (chimera#3); an exception is an `#[expect(…, reason)]`,
+# so it fails once stale. Thresholds are in clippy.toml. The crates the
+# firmware links add their own (stack, print, duplicate crates); the lints
+# whose cleaning is bigger than that ride per-file ratchets instead
+# (tools/lint_ratchet.py).
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+unnecessary_safety_comment = "deny"
+unnecessary_safety_doc = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+too_many_lines = "deny"
+lossy_float_literal = "deny"
+mem_forget = "deny"
+exit = "deny"
+
 [workspace.package]
 version = "0.4.0"
 edition = "2024"

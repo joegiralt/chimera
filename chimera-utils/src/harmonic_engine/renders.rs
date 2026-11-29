@@ -62,7 +62,10 @@ struct G<'a, 'b> {
 }
 
 impl G<'_, '_> {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one render file as the list writes it: name, partials, Sound, notes, automation, sweep and caption"
+    )]
     fn file(
         &mut self,
         name: &str,
@@ -89,6 +92,10 @@ fn sweep_json(what: &str, from: f32, to: f32, secs: f32) -> Value {
     json!({"control": what, "from": from, "to": to, "seconds": secs})
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "a host tool's list of renders, one call each; splitting it is chimera#30"
+)]
 pub fn all(out: &mut Out) -> Result<Value, String> {
     let n64 = Partials::P64;
     let mut groups = serde_json::Map::new();

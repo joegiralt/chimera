@@ -294,7 +294,10 @@ pub fn run(
 /// The block's samples: TAPE's head too while `tape` (its crossfade), each
 /// return weighted by GRAIN's `share`; the line written with the dry and
 /// both feedbacks so weighted.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+)]
 #[inline(always)]
 fn span(
     d: &mut TapeDelay,

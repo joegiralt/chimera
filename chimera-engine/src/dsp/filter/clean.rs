@@ -834,7 +834,10 @@ mod fed {
         /// signal; one loop for every mode, `m` read a sample (FB's bill
         /// covers it), the trim ramped across `t`.
         #[inline(never)]
-        #[allow(clippy::too_many_arguments)]
+        #[expect(
+            clippy::too_many_arguments,
+            reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+        )]
         pub(in crate::dsp::filter) fn fed(
             &mut self,
             m: u8,

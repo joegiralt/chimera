@@ -24,7 +24,10 @@ impl VarOsc {
     /// A plain instance ignores `m` and `k`. The engine's `MOD` instances
     /// are `door`'s (ADR 0163); this one plays them on a host.
     #[inline(never)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     pub fn render<
         const N: usize,
         const REC: bool,
@@ -47,7 +50,10 @@ impl VarOsc {
     /// `render`'s body, inlined into its caller: a `MOD` instance's runs
     /// are `door::run`'s, so with `bank2` they link with the door.
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     pub(super) fn render_in<
         const N: usize,
         const REC: bool,

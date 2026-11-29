@@ -9,6 +9,10 @@ use std::path::PathBuf;
 include!("../chimera-engine/src/itcm_geometry.rs");
 include!("../chimera-engine/src/s4_tables.rs");
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the linker script and its asserts, written in one pass; splitting it is chimera#30"
+)]
 fn main() {
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
 

@@ -23,9 +23,6 @@
 //! stage delays truncate (a rounding loop at DAMP's 14 kHz held 3 LSB). Laid out for the chip's
 //! 24 kHz ring, as BURST is. Values are in LSBs.
 
-// Indexed loops over loops and stages read as the spec's graph does.
-#![allow(clippy::needless_range_loop)]
-
 use core::f32::consts::LOG2_10;
 
 use crate::dsp::clampf;
@@ -630,7 +627,10 @@ where
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     fn block_xf<Ln: Lines + ?Sized, const CLIP: bool, const MOVING: bool>(
         &mut self,
         lines: &mut Ln,
@@ -782,15 +782,15 @@ where
                                 } else {
                                     rd!(A::<L, S>::R_D_TO + j)
                                 };
-                                // SAFETY (`pair_in`): the write slot is below
+                                // `pair_in`'s contract: the write slot is below
                                 // `fslots` (as `fget`'s); `sm` is clamped to
                                 // [0, 2·cap·trip] above, and `SMEAR_FITS`
                                 // keeps `nom − sm` in 2..`fslots`.
                                 let z = if (LO, ST) == Self::SMEARED[0] {
-                                    // SAFETY: as above (pair_in).
+                                    // SAFETY: `pair_in`'s contract holds, as above.
                                     unsafe { pair_in(&*f, fslots, fb[F::<L, S>::W_AP + j] + t, nom[0] - sm[0]) }
                                 } else if (LO, ST) == Self::SMEARED[1] {
-                                    // SAFETY: as above (pair_in).
+                                    // SAFETY: `pair_in`'s contract holds, as above.
                                     unsafe { pair_in(&*f, fslots, fb[F::<L, S>::W_AP + j] + t, nom[1] - sm[1]) }
                                 } else {
                                     fget!(F::<L, S>::R_AP + j)

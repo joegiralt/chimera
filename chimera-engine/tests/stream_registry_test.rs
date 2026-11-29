@@ -157,9 +157,11 @@ fn a_held_row_is_not_freed() {
     assert!(!unsafe { r.clear(id(3)) }, "held: left");
     assert_eq!(frames(&r, 3), Some(5_000));
     assert!(r.streams(f.file()));
+    // SAFETY: as above.
     assert!(unsafe { r.clear(id(4)) }, "another row frees");
     assert_eq!(r.insert(id(3), file(7_000)), Err(RowRefused::Taken));
     drop(held);
+    // SAFETY: as above, and the hold is gone.
     assert!(unsafe { r.clear(id(3)) });
     assert_eq!(frames(&r, 3), None);
 }

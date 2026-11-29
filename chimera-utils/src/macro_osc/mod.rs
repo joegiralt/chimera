@@ -232,7 +232,10 @@ const PHRASES: [Phrase; 4] = [
 
 /// One note of `kind` into `out` at `at` seconds, at its render gain:
 /// `ctl(t)` the controls at the note's time `t`.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one note as the renders describe it: kind, seed, pitch, time, length, envelope, controls and the buffer"
+)]
 fn note(
     kind: Kind,
     seed: u32,

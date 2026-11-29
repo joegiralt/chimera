@@ -129,7 +129,10 @@ pub fn draw_rows<D: DrawTarget<Color = Rgb565>>(
     draw_col::<VISIBLE_ROWS, _>(d, &c, LIST_TOP, len, bar, first, Bar::Keyed, row);
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a draw call: the target, the place, the size and the style, as the other draw helpers take them"
+)]
 pub(super) fn draw_col<const N: usize, D: DrawTarget<Color = Rgb565>>(
     d: &mut D,
     c: &Col,

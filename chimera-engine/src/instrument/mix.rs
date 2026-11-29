@@ -144,7 +144,10 @@ const _: () = assert!(BLOCK_SIZE.is_multiple_of(SEND_STEP) && BLOCK_SIZE.is_mult
 /// order (the return last), and stored once: the same additions in the
 /// same order as adding each Part into zeroed buffers, a fraction of the
 /// loads and stores.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+)]
 pub fn mix_parts(
     buses: &[[f32; BLOCK_SIZE]; MAX_PARTS],
     written: &[bool; MAX_PARTS],
@@ -177,7 +180,10 @@ pub type Sides = [Option<[f32; BLOCK_SIZE]>; MAX_PARTS];
 
 /// `mix_parts` with each Part's side (`Sides`); a Part without one mixes
 /// bit for bit as `mix_parts` does.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+)]
 pub(super) fn mix_sided(
     (buses, sides): (&[[f32; BLOCK_SIZE]; MAX_PARTS], &Sides),
     written: &[bool; MAX_PARTS],

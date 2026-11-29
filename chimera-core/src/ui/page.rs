@@ -89,8 +89,8 @@ impl PageId {
 
     /// The page's encoder bindings: a DEMO page's borrowed params, none
     /// on any other leaf.
-    fn table(&self) -> &'static [ParamAddr] {
-        match *self {
+    fn table(self) -> &'static [ParamAddr] {
+        match self {
             #[cfg(any(debug_assertions, feature = "test-support"))]
             PageId::Demo(id) if id == reg::DEMO_WAVES.id => &demo::DEMO_WAVES,
             #[cfg(any(debug_assertions, feature = "test-support"))]

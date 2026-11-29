@@ -445,7 +445,6 @@ impl AmKinks {
     /// `c0`; OSC 1's step `ea` and OSC 2's `eb` at this sample, `(t, Σ)`.
     /// The previous sample out, corrected.
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
     pub fn step(
         &mut self,
         (a, b, c): (f32, f32, f32),

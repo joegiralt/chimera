@@ -464,7 +464,10 @@ where
 /// The full-screen browser for Part `part` (0-based), on a screen the
 /// caller has cleared to `theme::BG`; its gesture hints with `hints`
 /// (THEME's HINTS). A `refusal` reads in their place, in `ALERT`.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a draw call: the target, the place, the size and the style, as the other draw helpers take them"
+)]
 pub fn draw<D>(
     d: &mut D,
     project: &Project,
@@ -496,7 +499,10 @@ pub fn draw<D>(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a draw call: the target, the place, the size and the style, as the other draw helpers take them"
+)]
 fn project_body<D>(
     d: &mut D,
     project: &Project,
@@ -583,7 +589,10 @@ fn fitting(pool: &Pool, e: &crate::project::LibEntry) -> Option<Cost> {
     (pool.first_free().is_some() && pool.fits(c)).then_some(c)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a draw call: the target, the place, the size and the style, as the other draw helpers take them"
+)]
 fn library_body<D>(
     d: &mut D,
     pool: &Pool,

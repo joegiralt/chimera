@@ -232,9 +232,11 @@ impl LoadGate {
         link: &LoadLink,
         inst: &mut Instrument,
         shared: &AudioShared,
-        #[cfg_attr(not(feature = "bank2-gate"), allow(unused_variables))] orbit: Option<
-            &mut OrbitRunner,
-        >,
+        #[cfg_attr(
+            not(feature = "bank2-gate"),
+            expect(unused_variables, reason = "only the gate's TAPE shut reads ORBIT")
+        )]
+        orbit: Option<&mut OrbitRunner>,
     ) -> bool {
         #[cfg(feature = "bank2-gate")]
         if link.tape_shut.load(Ordering::Acquire) {

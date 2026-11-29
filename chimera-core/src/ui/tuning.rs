@@ -18,7 +18,10 @@
 
 // Without `tuning` no card file is read: the reader is dead code, its
 // imports unused.
-#![cfg_attr(not(feature = "tuning"), allow(dead_code, unused_imports))]
+#![cfg_attr(
+    not(feature = "tuning"),
+    expect(dead_code, unused_imports, reason = "only the tuning build shows it")
+)]
 use core::fmt::Write;
 use core::sync::atomic::{AtomicU8, Ordering};
 

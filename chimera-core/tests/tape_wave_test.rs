@@ -415,8 +415,8 @@ fn level_change_block_is_alias_free() {
         for n in 0..3 * ramp {
             let c0 = if n == 0 { cyc(0) } else { cyc(n - 1) };
             let c1 = cyc(n);
-            let mut d = (c0 * 4_294_967_296.0) as u32;
-            let dd = (((c1 - c0) * 4_294_967_296.0) as i64 / B as i64) as u32;
+            let mut d = (c0 * chimera_core::dsp::TWO_POW_32) as u32;
+            let dd = (((c1 - c0) * chimera_core::dsp::TWO_POW_32) as i64 / B as i64) as u32;
             for i in 0..B {
                 let x = ph as f64 / 4_294_967_296.0 * core::f64::consts::TAU;
                 // The moving harmonics' weight: the old level's before the

@@ -504,7 +504,7 @@ mod kern {
         let rate = 0.5 + params.rate * 1.5;
         let ms = sample_rate as f32 / 1000.0;
         let base = 3.6 * ms;
-        let turns = |hz: f32| (hz / sample_rate as f32 * 4_294_967_296.0) as u32;
+        let turns = |hz: f32| (hz / sample_rate as f32 * crate::dsp::TWO_POW_32) as u32;
         let (inc_i, inc_ii) = (turns(0.513 * rate), turns(0.863 * rate));
         // FLANGER's LFO 1/16 to 2 Hz, PHASER's 1/8 to 4 Hz, five octaves
         // over RATE (classic pedals' ranges).
@@ -683,7 +683,7 @@ mod tests {
     fn mode_ii_at_full_depth_never_clamps_its_inverted_tap() {
         let (sr, ms) = (48_000.0f32, 48.0f32);
         let (base, depth) = (3.6 * ms, 2.3 * 2.0 * ms);
-        let inc = (0.863 * 2.0 / sr * 4_294_967_296.0) as u32;
+        let inc = (0.863 * 2.0 / sr * crate::dsp::TWO_POW_32) as u32;
         let mut line = BbdLine::new();
         let mut sum = None;
         for n in 0..30_000u32 {

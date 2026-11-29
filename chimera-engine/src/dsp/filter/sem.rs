@@ -71,14 +71,14 @@ const KD: f32 = 0.154;
 /// The trim at 1 kHz and the cutoff's droop above it (C18, A12's lag).
 const DROOP: f32 = 1.9e-6;
 /// The integrators' leak, 2/(gm·r_o·A_div·g_f).
-#[allow(clippy::excessive_precision)] // the lab's digits
+#[expect(clippy::excessive_precision, reason = "the lab's digits")]
 const LEAK: f32 = 8.081_521_5e-3;
 /// C18's lead and A12's lag, each a damping per Hz: ω·R138·C18 and the
 /// noise gain over the 301A's GBW.
 const C18_HZ: f32 = 6.283_185_3e-6;
 const LAG_HZ: f32 = 1.080_808_1e-6;
 /// C22 in series with R157: ω·R157·C22 per Hz.
-#[allow(clippy::excessive_precision)] // the lab's digits
+#[expect(clippy::excessive_precision, reason = "the lab's digits")]
 const WT_HZ: f32 = 6.842_388_8e-2;
 /// PS16, 50 K with 100 Ω of track at each end (the lab's assumption), into
 /// R157 33 K; R139 100 K.

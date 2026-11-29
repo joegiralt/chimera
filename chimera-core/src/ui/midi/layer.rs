@@ -12,7 +12,14 @@
 //! is.
 
 // Without `midi-map` the door never reads a map: none of this runs.
-#![cfg_attr(not(feature = "midi-map"), allow(dead_code, unused_imports))]
+#![cfg_attr(
+    not(feature = "midi-map"),
+    expect(
+        dead_code,
+        unused_imports,
+        reason = "the MIDI MAP page builds only with midi-map"
+    )
+)]
 
 use chimera_hal::store::{Store, StoreError, VolumeId};
 

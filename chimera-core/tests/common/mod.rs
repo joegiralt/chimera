@@ -7,7 +7,11 @@
 //!
 //! Harness: fresh `Voice` per case (RNG seeds are per instance), 48 kHz,
 //! note 60 vel 100 on, ON_BLOCKS blocks, note off, OFF_BLOCKS blocks.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    unused_imports,
+    reason = "each test binary uses only some of these"
+)]
 
 pub mod codec_util;
 pub mod console_fake;
@@ -28,7 +32,6 @@ pub mod sweep;
 pub mod tape;
 pub mod turn;
 
-#[allow(unused_imports)] // each test binary uses some of these
 pub use inst_rig::InstRig;
 pub use rig::Rig;
 
@@ -650,7 +653,6 @@ pub fn at_model_level(mut out: Vec<f32>, mode: ResonatorMode) -> Vec<f32> {
     out
 }
 
-#[allow(unused_imports)] // each test binary uses some of these
 pub use chimera_core::scope::peak;
 
 /// xorshift64: the same draws every run. `chimera-fat`'s test copy can't be

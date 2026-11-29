@@ -110,10 +110,16 @@ fn counts() -> [u32; 8] {
 }
 
 /// The unit's FZ: x86's flush-to-zero and denormals-are-zero, for `f`.
+#[cfg_attr(
+    target_arch = "x86_64",
+    expect(
+        deprecated,
+        reason = "_mm_getcsr/_mm_setcsr: the one way to set FTZ and DAZ for the test"
+    )
+)]
 fn flushed<R>(f: impl FnOnce() -> R) -> R {
     #[cfg(target_arch = "x86_64")]
     {
-        #[allow(deprecated)]
         use std::arch::x86_64::{_mm_getcsr, _mm_setcsr};
         /// Puts the thread's MXCSR back, a panic in `f` too.
         struct Restore(u32);
@@ -121,22 +127,15 @@ fn flushed<R>(f: impl FnOnce() -> R) -> R {
             fn drop(&mut self) {
                 // SAFETY: writes back the value this thread's MXCSR held
                 // before `flushed` set FTZ and DAZ.
-                #[allow(deprecated)]
-                unsafe {
-                    _mm_setcsr(self.0)
-                };
+                unsafe { _mm_setcsr(self.0) };
             }
         }
         // SAFETY: reading MXCSR has no effect.
-        #[allow(deprecated)]
         let _restore = Restore(unsafe { _mm_getcsr() });
         // SAFETY: sets only MXCSR's FTZ (bit 15) and DAZ (bit 6) on this
         // thread, until `_restore` drops; no float code here depends on
         // denormals.
-        #[allow(deprecated)]
-        unsafe {
-            _mm_setcsr(_restore.0 | 0x8040)
-        };
+        unsafe { _mm_setcsr(_restore.0 | 0x8040) };
         f()
     }
     #[cfg(not(target_arch = "x86_64"))]

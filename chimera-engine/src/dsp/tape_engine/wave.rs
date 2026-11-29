@@ -285,8 +285,8 @@ impl Wave {
             dp: p1.wrapping_sub(p0),
             last: u32::from(self.count) - 1,
             span,
-            d0: (c0 * 4_294_967_296.0) as u32,
-            dd: (((c1 - c0) * 4_294_967_296.0) as i64 / BLOCK_SIZE as i64) as u32,
+            d0: (c0 * crate::dsp::TWO_POW_32) as u32,
+            dd: (((c1 - c0) * crate::dsp::TWO_POW_32) as i64 / BLOCK_SIZE as i64) as u32,
         };
         // Read at the stored length, looked up once a block.
         let at = |l: u32| (stored_log2(l), level_offset(top, l));

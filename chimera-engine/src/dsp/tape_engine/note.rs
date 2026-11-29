@@ -41,7 +41,7 @@ impl TapeDeck {
         self.slide = Glide::new(1.0, 1.0);
         self.inc.hold();
         // This note's wow rate, ±`WOW_SPREAD`: one draw, the phase runs on.
-        let d = xorshift32(&mut self.rng) as i32 as f32 * (WOW_SPREAD / 2_147_483_648.0);
+        let d = xorshift32(&mut self.rng) as i32 as f32 * (WOW_SPREAD / crate::dsp::TWO_POW_31);
         self.tap.set_wow_rate(WOW_RATE * (1.0 + d));
         self.mac = Macros::of(p);
         self.first = true;

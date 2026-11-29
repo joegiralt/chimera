@@ -400,7 +400,7 @@ fn cem3320_reference_swing_and_distortion() {
     assert!((10.0..=14.0).contains(&(mx - mn)));
     close("swing V p-p", mx - mn, 11.37, 0.02);
     close("swing low V", mn, -5.10, 0.02);
-    #[allow(clippy::approx_constant)] // the ledger's +6.28 V, not τ
+    #[expect(clippy::approx_constant, reason = "the ledger's +6.28 V, not τ")]
     close("swing high V", mx, 6.28, 0.02);
     // THD 3 dB under clip: data sheet passband 0.1 % typ / 0.3 max,
     // bandreject 0.3 / 1, mostly H2. Ledger (f_p, passband %, bandreject %,

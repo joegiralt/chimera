@@ -107,7 +107,10 @@ impl UiState {
     /// queues, so no card write may sit in that gap (ADR 0046).
     // The card, SYSTEM and the audio each take their own: no struct
     // groups them.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "its inputs belong to different owners: a struct would be built only to make this call"
+    )]
     pub fn load_project<S: Store, R>(
         &mut self,
         card: &mut Card,

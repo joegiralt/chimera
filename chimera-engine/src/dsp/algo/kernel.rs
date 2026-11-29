@@ -470,7 +470,10 @@ impl Kernel {
     /// `tick` adds them, then `run_noise`. Out of line, so its row stays
     /// off the callers' frames.
     #[inline(never)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     fn noise_op(
         &mut self,
         blk: &KernelBlock,
@@ -496,7 +499,10 @@ impl Kernel {
     /// at the latched SKIRT. Out of line, so its row stays off the
     /// callers' frames; four span variants and one moving loop.
     #[inline(never)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     fn formant_op(
         &mut self,
         blk: &KernelBlock,

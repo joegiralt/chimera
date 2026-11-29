@@ -38,6 +38,10 @@ use chimera_engine::stream::bench::{Asked, BENCH};
 
 use super::dma;
 
+#[expect(
+    clippy::unnecessary_safety_comment,
+    reason = "the SAFETY text is the unsafe link_section's"
+)]
 // SAFETY: ".ram_d2.voices" is real RAM_D2 SRAM (linker-defined) and NOLOAD,
 // so this static holds garbage at boot; sound because the type is
 // `MaybeUninit` and `init` writes it in place via `Instrument::init_in_place`
@@ -86,7 +90,10 @@ pub unsafe fn slots() -> (
     unsafe { (&mut *addr_of_mut!(INSTRUMENT), &mut *addr_of_mut!(FX)) }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "its inputs belong to different owners: a struct would be built only to make this call"
+)]
 pub fn init(
     budget: SampleBudget,
     net: Option<LoadNet>,
@@ -399,6 +406,6 @@ fn bench_listen(streams: &mut AudioSide<'static>, out: &mut [DacSample; BLOCK_SI
     BENCH.fill_listen(&streams.turn(), &mut words);
     for (o, w) in out.iter_mut().zip(words) {
         // A full-scale word is 2^31: the DAC's own −1..1.
-        *o = chimera_engine::audio_out::to_dac(w as f32 / 2_147_483_648.0);
+        *o = chimera_engine::audio_out::to_dac(w as f32 / chimera_engine::dsp::TWO_POW_31);
     }
 }

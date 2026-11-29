@@ -7,7 +7,11 @@
 //! `SCREEN_DUMP=<dir>` writes every rendered case to `<dir>/<case>.ppm`
 //! for eyeballing against the mockups (`magick x.ppm x.png`).
 
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    unused_imports,
+    reason = "each test binary uses only some of these"
+)]
 
 use chimera_core::clock_plan::SiliconRev;
 use chimera_core::dsp::filter::{FilterKind, FilterMode};
@@ -61,7 +65,6 @@ mod shell;
 mod shots;
 // The children's items at their old paths; a binary that uses none of
 // one child's items would otherwise warn.
-#[allow(unused_imports)]
 pub use self::{
     cases::*, fb::*, fixtures::*, input::*, nav::*, nodes::*, rig::*, shell::*, shots::*,
 };

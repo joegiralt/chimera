@@ -367,6 +367,14 @@ pub fn level(input: &Input, p: Place) -> Option<u16> {
 /// `v` (`level`'s) on `input`'s control and encoding, on channel `ch`:
 /// a CC, a 14-bit pair MSB then LSB, an NRPN 99, 98, 6 and 38 (a button's
 /// 6 alone). Whole or not at all.
+#[expect(
+    clippy::allow_attributes,
+    reason = "`Input` is 4 B, and flagged, only without `sysex-map`; the shipping builds' 6 B goes by reference"
+)]
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "bank 1 is frozen: by value grows it 8 B (chimera#30)"
+)]
 fn render(w: &mut Writer, ch: MidiChannel, input: &Input, v: u16) -> bool {
     let u7 = || U7::new(v.min(127) as u8);
     match *input {

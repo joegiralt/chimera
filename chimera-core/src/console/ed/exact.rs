@@ -361,6 +361,10 @@ mod tests {
     /// private #1039: a value that is no number says so, and one past `u32`
     /// prints whole: nothing is held at a top that hides it.
     #[test]
+    #[expect(
+        clippy::lossy_float_literal,
+        reason = "2³² and 2³² − 256, exact in f32, written as the text they print"
+    )]
     fn nothing_prints_as_another_number() {
         assert_eq!(text(f32::NAN), "nan");
         assert_eq!(text(-f32::NAN), "nan");

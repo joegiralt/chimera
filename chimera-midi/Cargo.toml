@@ -13,3 +13,6 @@ usb-device = { version = "0.3.2", features = ["control-buffer-256"] }
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
 usbd-serial = "0.2.2"
+
+[lints]
+workspace = true

@@ -266,7 +266,10 @@ fn job_rename(
 /// holds it, else, a save under a new name, the Part's map (`now`) copied.
 /// The Parts on `n` after, a bit a Part.
 #[cfg(feature = "midi-map")]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "its inputs belong to different owners: a struct would be built only to make this call"
+)]
 fn job_save(
     s: &mut dyn Store,
     r: &Ready,

@@ -124,7 +124,7 @@ fn noise(frames: u32) -> Vec<f32> {
             r ^= r << 13;
             r ^= r >> 17;
             r ^= r << 5;
-            (r as i32 as f32) / 2_147_483_648.0 * 0.5
+            (r as i32 as f32) / chimera_core::dsp::TWO_POW_31 * 0.5
         })
         .collect()
 }

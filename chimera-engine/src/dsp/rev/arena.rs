@@ -15,6 +15,11 @@ pub struct ReverbArena {
 const _: () = assert!(RING_LEN.is_multiple_of(2));
 
 impl ReverbArena {
+    #[cfg(not(target_os = "none"))]
+    #[expect(
+        clippy::large_stack_arrays,
+        reason = "host and tests only: the firmware builds the reverb in place"
+    )]
     pub const fn new() -> Self {
         Self {
             lines: [0; RING_LEN],
@@ -64,6 +69,7 @@ impl ReverbArena {
     }
 }
 
+#[cfg(not(target_os = "none"))]
 impl Default for ReverbArena {
     fn default() -> Self {
         Self::new()

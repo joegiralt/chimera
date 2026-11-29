@@ -854,25 +854,36 @@ test-fat-tools:
 # and the single-letter names' ratchet
 clippy: clippy-main clippy-bench idents
 
-# Clippy on the host crates and the shipping firmware sets
+# Clippy on the host crates and the shipping firmware sets (CI runs it on
+# every pull request), the jump stub among them. Each run also force-warns
+# the lint ratchets' lints; tools/lint_ratchet.py keeps their records and
+# holds each file to its baseline (ADR 0348; `LINTS_LOWER=1` lowers them).
 clippy-main:
-    cargo clippy -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit --all-targets -- -D warnings
-    cargo clippy -p chimera-core -p chimera-engine --features master-tape --all-targets -- -D warnings
-    cargo clippy -p chimera-screen --all-targets -- -D warnings
-    cargo clippy -p chimera-tape-wasm --all-targets -- -D warnings
-    cargo clippy -p chimera-core -p chimera-engine --no-default-features --all-targets -- -D warnings
-    cargo clippy -p chimera-desktop --no-default-features --all-targets -- -D warnings
-    cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf -- -D warnings
-    cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features -- -D warnings
-    cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit -- -D warnings
-    cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features bank2-gate -- -D warnings
-    cargo clippy -p chimera-core --features bank2-gate --all-targets -- -D warnings
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
+    run=0
+    # host|firmware, then cargo clippy's arguments.
+    lint() { side=$1; shift; run=$((run + 1)); cargo clippy --message-format=json-diagnostic-rendered-ansi "$@" -- -D warnings $(python3 -I tools/lint_ratchet.py --flags "$side") | python3 -I tools/lint_ratchet.py --tee "$out/$side-$run.json"; }
+    lint host -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit --all-targets
+    lint host -p chimera-core -p chimera-engine --features master-tape --all-targets
+    lint host -p chimera-screen --all-targets
+    lint host -p chimera-tape-wasm --all-targets
+    lint host -p chimera-core -p chimera-engine --no-default-features --all-targets
+    lint host -p chimera-desktop --no-default-features --all-targets
+    lint firmware -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf
+    lint firmware -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features
+    lint firmware -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit
+    lint firmware -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features bank2-gate
+    lint host -p chimera-core --features bank2-gate --all-targets
     # bank2's tests, the door's proxies among them (private #811, private #1018).
-    cargo clippy -p chimera-core --features bank2,test-support --all-targets -- -D warnings
-    cargo clippy -p chimera-engine --features bank2,test-support --all-targets -- -D warnings
-    cargo clippy -p chimera-core --features walk-styles --test tape_walk_glyph_test -- -D warnings
+    lint host -p chimera-core --features bank2,test-support --all-targets
+    lint host -p chimera-engine --features bank2,test-support --all-targets
+    lint host -p chimera-core --features walk-styles --test tape_walk_glyph_test
+    lint firmware -p chimera-bootloader --target thumbv7em-none-eabihf
+    python3 -I tools/lint_ratchet.py "$out"/firmware-*.json --host "$out"/host-*.json
 
-# Clippy on every bench area, the SD probe, usb-console alone and the jump stub
+# Clippy on every bench area, the SD probe and usb-console alone
 clippy-bench:
     for f in {{bench_sets}}; do cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features "$f" -- -D warnings || exit 1; done
     # Every bench area at once: too big to link, but no area's code is dead.
@@ -881,7 +892,6 @@ clippy-bench:
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features sd-probe -- -D warnings
     # usb-console alone: `stats` answers from no reader
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features usb-console -- -D warnings
-    cargo clippy -p chimera-bootloader --target thumbv7em-none-eabihf -- -D warnings
 
 # No single-letter names (ADR 0342): clippy's `min_ident_chars` (`i` and `j`
 # allowed in clippy.toml) over the host crates, bank 2's proxies, the ORBIT

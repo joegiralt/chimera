@@ -59,7 +59,6 @@ impl Room {
     /// The cached targets: TONE's and the damper's coefficients, and each
     /// stage's gain (tests: a stale cache).
     #[cfg(any(test, feature = "test-support"))]
-    #[allow(clippy::type_complexity)]
     pub fn targets(&self) -> (f32, f32, (f32, f32), [[f32; 2]; 4]) {
         (self.t_ta, self.t_da, self.t_cs, self.t_g)
     }
@@ -91,7 +90,6 @@ impl Room {
     }
 
     /// The taps' reads, landed and crossfading to, [side][j].
-    #[allow(clippy::type_complexity)]
     pub fn taps(&self) -> ([[u16; 8]; 2], [[u16; 8]; 2]) {
         (taps_at(&self.at), taps_at(&self.to))
     }
@@ -102,8 +100,7 @@ impl Room {
     }
 
     /// The crossfade running: the stage delays from and to, and PRE-DLY's.
-    #[allow(clippy::type_complexity)]
-    pub fn crossfade(&self) -> Option<([[u16; 2]; 4], [[u16; 2]; 4], (u16, u16))> {
+    pub fn crossfade(&self) -> crate::dsp::rev::Fade<[[u16; 2]; 4]> {
         (self.left > 0).then_some((self.at, self.to, (self.pre_at, self.pre_to)))
     }
 
@@ -116,7 +113,10 @@ impl Room {
     /// (unquantised), and the re-entry clips off unless `clipped`: the level
     /// plan's references.
     #[cfg(any(test, feature = "test-support"))]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a reference model: one argument per parameter of the model it checks"
+    )]
     pub fn run_reference(
         &mut self,
         arena: &mut ReverbArena,

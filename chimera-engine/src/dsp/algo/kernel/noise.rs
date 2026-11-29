@@ -38,7 +38,7 @@ impl Noise {
         r ^= r >> 17;
         r ^= r << 5;
         self.rng = r;
-        let x = self.g * (r as i32 as f32 * (1.0 / 2_147_483_648.0));
+        let x = self.g * (r as i32 as f32 * (1.0 / crate::dsp::TWO_POW_31));
         self.y1 += x - self.c * self.y1;
         self.y2 += self.c * (self.y1 - self.y2);
         let y = (self.alpha * clampf(self.y2, -NOISE_CLAMP, NOISE_CLAMP) + self.beta)

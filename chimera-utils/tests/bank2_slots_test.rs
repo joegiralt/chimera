@@ -3,7 +3,7 @@
 
 //! check-slots on synthetic 1 MB images.
 
-#[allow(dead_code)]
+#[expect(dead_code, reason = "the tool's module, each test uses some of it")]
 #[path = "../src/bank2.rs"]
 mod bank2;
 

@@ -44,7 +44,6 @@ mod sounds;
 use super::{rms, scope_writer};
 // The children's items at their old paths; a binary that uses none of
 // one child's items would otherwise warn.
-#[allow(unused_imports)]
 pub use self::{bench::*, judges::*, levels::*, listing::*, loudness::*, script::*, sounds::*};
 
 /// Blocks per second at 48 kHz.

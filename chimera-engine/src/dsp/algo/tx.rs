@@ -7,7 +7,10 @@ use super::math::clampf;
 use crate::dsp::algo::math::exp2;
 
 // 3.14 and 6.28 are TX81Z ratios, not approximations of pi and tau.
-#[allow(clippy::approx_constant)]
+#[expect(
+    clippy::approx_constant,
+    reason = "the TX81Z's ratio table: 3.14 and 6.28 are its entries, not π"
+)]
 pub static COARSE: [f32; 64] = [
     0.50, 0.71, 0.78, 0.87, 1.00, 1.41, 1.57, 1.73, 2.00, 2.82, 3.00, 3.14, 3.46, 4.00, 4.24, 4.71,
     5.00, 5.19, 5.65, 6.00, 6.28, 6.92, 7.00, 7.07, 7.85, 8.00, 8.48, 8.65, 9.00, 9.42, 9.89,

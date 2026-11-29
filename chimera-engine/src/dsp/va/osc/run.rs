@@ -15,7 +15,10 @@ impl VarOsc {
     /// The run of samples `i0..i1` on the pair `A`, `B`: a plain
     /// instance (`MOD`'s are `door::run`).
     #[inline(never)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     pub(super) fn run<
         A: Kind,
         B: Kind,
@@ -42,8 +45,15 @@ impl VarOsc {
     }
 
     /// `run`'s body: its setup, then its per-sample loop.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the oscillator pair's setup and per-sample loop over shared locals (hot path); splitting it is chimera#30"
+    )]
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     pub(super) fn run_in<
         A: Kind,
         B: Kind,
@@ -434,7 +444,10 @@ impl VarOsc {
     /// the sample's own, `v`, divided here: a divide a crossing, none a
     /// sample.
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     pub(super) fn cross<K: Kind, const MOD: bool, const PH: bool>(
         &mut self,
         e: usize,
@@ -469,7 +482,10 @@ impl VarOsc {
     /// summed into `rep` instead, `[Σ s·t, Σ s]`, and marked at the sample's
     /// end (`door::osc2_steps`).
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     fn correct<K: Kind, const MOD: bool, const PH: bool>(
         &mut self,
         e: usize,

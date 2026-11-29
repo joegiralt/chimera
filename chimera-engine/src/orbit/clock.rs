@@ -24,7 +24,7 @@ impl Phase {
 
     /// As a fraction of the bar, 0..1.
     pub fn turns(self) -> f32 {
-        self.0 as f32 / 4_294_967_296.0
+        self.0 as f32 / crate::dsp::TWO_POW_32
     }
 }
 

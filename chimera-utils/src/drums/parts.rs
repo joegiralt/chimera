@@ -278,7 +278,10 @@ impl Bank {
 /// does not, and the decays reach them): for the bench's sake.
 pub fn flush_denormals() {
     #[cfg(target_arch = "x86_64")]
-    #[allow(deprecated)]
+    #[expect(
+        deprecated,
+        reason = "_mm_setcsr: the one way to set FTZ and DAZ for the render"
+    )]
     // SAFETY: sets MXCSR's FTZ and DAZ bits on this thread only; no memory
     // touched.
     unsafe {
@@ -293,7 +296,7 @@ pub struct Lcg(pub u32);
 impl Lcg {
     pub fn next(&mut self) -> f32 {
         self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        (self.0 as i32) as f32 / 2_147_483_648.0
+        (self.0 as i32) as f32 / chimera_core::dsp::TWO_POW_31
     }
 
     /// 0..1.
@@ -341,8 +344,8 @@ impl FmOps {
         fm: Option<&Blk>,
     ) {
         use chimera_core::dsp::algo::kernel::PM_CYCLES;
-        const TURN: f32 = 1.0 / 4_294_967_296.0;
-        let to: [f32; 3] = hz.map(|h| h.clamp(0.0, 20_000.0) / FS * 4_294_967_296.0);
+        const TURN: f32 = 1.0 / chimera_core::dsp::TWO_POW_32;
+        let to: [f32; 3] = hz.map(|h| h.clamp(0.0, 20_000.0) / FS * chimera_core::dsp::TWO_POW_32);
         if self.inc[0] < 0.0 {
             self.inc = to;
         }

@@ -10,3 +10,36 @@ disallowed-methods = [
 # for screen coordinates and DSP samples, a scope clippy can't see, so review
 # holds it. Indices get names (`idx`, `voice_idx`, `row`).
 allowed-idents-below-min-chars = ["x", "y"]
+
+# The per-function partner to the file-size rule (ADR 0342): 200 lines. The
+# tree's longest were 587 (a host tool's render list) and 386 (the UI's
+# input match) when the lint came in (chimera#3); each function past 200
+# carries an `#[expect]` saying why, so splitting one makes it fail.
+too-many-lines-threshold = 200
+
+# `large_stack_arrays` (and `large_const_arrays`, which shares the knob):
+# 16 KB (clippy's default, written here to say why), half the 32 KB of
+# DTCM stack the firmware's build.rs guarantees,
+# denied in the crates the firmware links (their non-test code); `just
+# stack-check` holds the built frames.
+array-size-threshold = 16384
+
+# `large_types_passed_by_value` (the same crates): 432 bytes, the largest value the tree
+# passed when the lint came in (a scene's and a source file's records,
+# chimera#3); passing those by reference changes the image, so the limit
+# starts there and any larger value fails.
+pass-by-value-size-limit = 432
+
+# `multiple_crate_versions` (denied in the firmware crates): duplicates the
+# firmware's dependencies bring and Chimera can't remove without bumping
+# them, which moves the image. cortex-m 0.7 pins bare-metal 0.2 and
+# embedded-hal 0.2 (and its nb 0.1); usb-device 0.3 pins heapless 0.8 and
+# usbd-serial 0.2 embedded-io 0.6, where embedded-sdmmc 0.10 has 0.9 and
+# 0.7; syn 2 and 3 are proc macros' (bitbybit, thiserror), never linked.
+allowed-duplicate-crates = ["bare-metal", "embedded-hal", "embedded-io", "heapless", "nb", "syn"]
+
+# `trivially_copy_pass_by_ref` (denied in the crates the firmware links):
+# 4 bytes, the M7's pointer, so the host's 8-byte pointers flag the same
+# code the firmware target does. A `Copy` value that size or smaller goes
+# by value, no pointer hop.
+trivial-copy-size-limit = 4

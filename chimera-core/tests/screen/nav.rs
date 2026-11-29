@@ -88,13 +88,11 @@ pub fn midi_view(f: f64) -> chimera_core::orbit::runner::OrbitView {
 
 /// Part `p` on INIT Algo, where NEW has a factory Sound: for the tests
 /// whose subject is an INIT Part, not NEW's.
-#[allow(dead_code)]
 pub fn init_part(ui: &mut UiState, p: PartId) {
     init_part_engine(ui, p, EngineType::Algo);
 }
 
 /// Part `p` on INIT `engine`.
-#[allow(dead_code)]
 pub fn init_part_engine(ui: &mut UiState, p: PartId, engine: EngineType) {
     let src = PartSource {
         part: p,

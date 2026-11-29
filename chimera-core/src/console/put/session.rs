@@ -24,7 +24,10 @@ use crate::storage::{SourceCheck, Stem, Wrote, source_name, source_target, verif
 /// `dir`, the old file deleted, `READY`, the data written as it comes, then
 /// `judge`d. Any failure past `READY` leaves no file and drains the host
 /// before the `ERR`.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "its inputs belong to different owners: a struct would be built only to make this call"
+)]
 #[inline(never)]
 pub(super) fn whole_session<F: Files, P: Out>(
     s: &mut F,

@@ -57,6 +57,10 @@ const SLOT: crate::bank2::DoorSlot<KeyDoor> =
     unsafe { crate::bank2::DoorSlot::new(crate::bank2::COMP_KEY_DOOR_ADDR) };
 
 #[cfg(feature = "bank2")]
+#[expect(
+    clippy::unnecessary_safety_comment,
+    reason = "the SAFETY text is the unsafe link_section's"
+)]
 // SAFETY: the section is `bank2.x`'s own slot for this table, which it
 // keeps and places at `COMP_KEY_DOOR_ADDR`; nothing else is linked there.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.comp_key"))]

@@ -44,7 +44,6 @@ pub fn res_grid() -> Vec<f64> {
 /// A model's steady response (dB, per harmonic under FMAX) at each (res,
 /// fc), on `tab` (a table at `f0`, harmonic amplitudes `ain`) at peak
 /// `amp`: `[res][fc][harmonic]`.
-#[allow(clippy::too_many_arguments)]
 pub fn response_table(
     model: Render,
     tab: &[f64],

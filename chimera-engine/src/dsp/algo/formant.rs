@@ -138,7 +138,7 @@ pub fn delay_phase(g: f32, m: u32) -> u32 {
 /// scale. Held under 2³² first (an `h·shift` of 2²¹ cycles, far past any
 /// FC over f0), so the cast is in range.
 pub fn delay_scale(h: f32, shift: f32) -> u32 {
-    clampf(h * shift * 2048.0 + 0.5, 0.0, 4_294_967_040.0) as u32
+    clampf(h * shift * 2048.0 + 0.5, 0.0, crate::dsp::BELOW_TWO_POW_32) as u32
 }
 
 /// What drives a formant's carrier phase this block (spec § 3): the links'
@@ -356,7 +356,7 @@ pub fn cycles_to_phase(x: f32) -> u32 {
     // |x| < 2²³: the truncation is exact, and so is `x − i`, in (−1, 1).
     let f = x - (x as i32) as f32;
     // |f·2³¹| ≤ 2³¹ − 128 < 2³¹: in i32's range.
-    ((f * 2_147_483_648.0) as i32 as u32).wrapping_shl(1)
+    ((f * crate::dsp::TWO_POW_31) as i32 as u32).wrapping_shl(1)
 }
 
 static RHO: [[f32; 49]; 4] = [

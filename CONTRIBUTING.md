@@ -40,7 +40,15 @@ A bug report helps most with:
 
 These hold for every change, and the checks enforce most of them.
 
-- No `unsafe` without a `// SAFETY:` comment saying why it is sound.
+- No `unsafe` without a `// SAFETY:` comment saying why it is sound,
+  next to the block (`clippy::undocumented_unsafe_blocks`).
+- The lints live in the root Cargo.toml's `[workspace.lints]` (ADR
+  0348). An exception is `#[expect(lint, reason = "why")]`, never a bare
+  `#[allow]`. The lints too big to clean at once (unwraps, casts, `let
+  _`, wildcard arms and more) are per-file ratchets like the names':
+  `tools/lint_ratchet.py`, its baselines in `tools/*-baseline.txt`, never
+  silenced (`LINTS_LOWER=1 just clippy-main` lowers them; chimera#30
+  burns them down).
 - No heap allocation in the audio callback. The audio thread never
   blocks and never allocates.
 - No libc.
@@ -97,11 +105,11 @@ These hold for every change, and the checks enforce most of them.
 - Bank 1 of the firmware is frozen: new features go to bank 2, and
   `just check` holds each build to its budget.
 - `just check` passes: tests, clippy with `-D warnings`, `cargo fmt`,
-  the header and export scans, the file-size and name ratchets, and the
+  the header and export scans, the file-size, name and lint ratchets, and the
   firmware builds. CI runs it a part a job: the file-size check with the
-  tools' tests on every push and pull request, the name ratchet
-  (`just idents`) nightly with the bench and release builds, so run
-  `just idents` yourself before a pull request.
+  tools' tests and the lint ratchets with clippy on every push and pull
+  request, the name ratchet (`just idents`) nightly with the bench and
+  release builds, so run `just idents` yourself before a pull request.
 
 ### Splitting a big file
 
@@ -122,5 +130,7 @@ These hold for every change, and the checks enforce most of them.
    checks and the door placement catch most moves between banks, and the
    goldens catch a change in behaviour. Lower the file's line in
    `tools/file-size-allowlist.txt` (`FILE_SIZE_LOWER=1 just file-size`),
-   and split its line in `tools/idents-baseline.txt` between the old
-   and new files, the total unchanged. Each symbol keeps its flash bank.
+   and split its line in `tools/idents-baseline.txt`, and in each lint
+   baseline that lists it (`tools/*-baseline.txt`, ADR 0348), between
+   the old and new files, each total unchanged. Each symbol keeps its
+   flash bank.

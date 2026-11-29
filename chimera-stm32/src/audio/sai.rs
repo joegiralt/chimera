@@ -56,8 +56,7 @@ pub fn data_register(pair: DacPair) -> u32 {
 fn configure(ch: &pac::sai1::CH, role: Role, mckdiv: u8, new_sai: bool) {
     ch.cr1.modify(|_, w| w.saien().clear_bit());
     while ch.cr1.read().saien().bit_is_set() {}
-    // SAFETY: MCKDIV is a 6-bit field and `pll3_for` gives 4 or 2 (clock_plan
-    // tests); every other field is set through its enumerated variants.
+    // Every field but MCKDIV is set through its enumerated variants.
     ch.cr1.write(|w| {
         let w = match role {
             Role::Master => w.mode().master_tx().syncen().asynchronous(),
@@ -81,6 +80,8 @@ fn configure(ch: &pac::sai1::CH, role: Role, mckdiv: u8, new_sai: bool) {
             .master_clock()
             .dmaen()
             .enabled();
+        // SAFETY: MCKDIV is a 6-bit field and `pll3_for` gives 4 or 2
+        // (clock_plan tests).
         unsafe { w.mckdiv().bits(mckdiv) }
     });
     if role == Role::Master && new_sai {
@@ -89,9 +90,9 @@ fn configure(ch: &pac::sai1::CH, role: Role, mckdiv: u8, new_sai: bool) {
         ch.cr1.modify(|r, w| unsafe { w.bits(r.bits() | MCKEN) });
     }
     ch.cr2.write(|w| w.fth().quarter1().fflush().set_bit());
-    // SAFETY: FRL 63 (64-bit frame), FSALL 31 (FS half the frame), NBSLOT 1
-    // (two slots) and SLOTEN 0b11 are within their RM0433 field widths.
     ch.frcr.write(|w| {
+        // SAFETY: FRL 63 (64-bit frame) and FSALL 31 (FS half the frame)
+        // are within their RM0433 field widths.
         unsafe { w.frl().bits(63).fsall().bits(31) }
             .fsdef()
             .set_bit()
@@ -101,6 +102,8 @@ fn configure(ch: &pac::sai1::CH, role: Role, mckdiv: u8, new_sai: bool) {
             .before_first()
     });
     ch.slotr.write(|w| {
+        // SAFETY: NBSLOT 1 (two slots) and SLOTEN 0b11 are within their
+        // RM0433 field widths.
         unsafe { w.nbslot().bits(1).sloten().bits(0b11) }
             .slotsz()
             .bit32()

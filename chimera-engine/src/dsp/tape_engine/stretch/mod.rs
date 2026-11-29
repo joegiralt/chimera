@@ -25,7 +25,10 @@ use super::{Macros, Probe};
 
 /// A STRETCH note: its TYPE's state.
 #[derive(Clone, Copy, Debug)]
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one stretch per note, built in place: boxing needs a heap"
+)]
 pub enum Note {
     Classic(classic::Stretch),
     Grain(grain::Grains),

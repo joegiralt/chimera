@@ -15,3 +15,6 @@ crate-type = ["cdylib", "rlib"]
 chimera-core = { path = "../chimera-core", features = ["test-support"] }
 chimera-hal = { path = "../chimera-hal" }
 embedded-graphics-core = "0.4"
+
+[lints]
+workspace = true

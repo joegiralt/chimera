@@ -16,7 +16,7 @@ pub struct Range {
 
 impl Range {
     /// The quantity at position `p` (clamped to 0..1): one `fast_exp2`.
-    #[allow(clippy::manual_clamp)] // max/min, not clamp: NaN clamps too
+    #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
     pub fn at(self, p: f32) -> f32 {
         self.min * fast_exp2(p.max(0.0).min(1.0) * self.oct)
     }
@@ -148,7 +148,7 @@ pub fn curve_inv(y: f32, w: f32) -> f32 {
 }
 
 /// SHAPE's position to `w = 2^(4·(2·SHAPE − 1))`; exactly 1 at the centre.
-#[allow(clippy::manual_clamp)] // max/min, not clamp: NaN clamps too
+#[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
 pub fn shape_w(shape: f32) -> f32 {
     fast_exp2(4.0 * (2.0 * shape.max(0.0).min(1.0) - 1.0))
 }

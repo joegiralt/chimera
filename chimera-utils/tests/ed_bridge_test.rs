@@ -5,7 +5,7 @@
 //! a second browser replacing the first, and only the editor's origins on
 //! a loopback address.
 
-#[allow(dead_code)]
+#[expect(dead_code, reason = "the tool's module, each test uses some of it")]
 #[path = "../src/ed_bridge.rs"]
 mod ed_bridge;
 

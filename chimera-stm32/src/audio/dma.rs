@@ -31,6 +31,10 @@ const _: () = assert!(
         <= chimera_engine::hw::D2_DMA_RESERVE
 );
 
+#[expect(
+    clippy::unnecessary_safety_comment,
+    reason = "the SAFETY text is the unsafe link_section's"
+)]
 // SAFETY: ".ram_d2.dma" is real RAM_D2 SRAM (linker-defined) and NOLOAD, so
 // this static holds garbage at boot; sound because the type is `MaybeUninit`
 // and `clear` zero-fills it in place before any read.

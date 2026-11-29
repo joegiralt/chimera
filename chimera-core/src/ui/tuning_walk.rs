@@ -16,7 +16,10 @@
 //! it another short name.
 
 // Without `tuning` no file is read: the reader's side is dead code.
-#![cfg_attr(not(feature = "tuning"), allow(dead_code))]
+#![cfg_attr(
+    not(feature = "tuning"),
+    expect(dead_code, reason = "only the tuning build walks it")
+)]
 
 use core::ops::ControlFlow;
 use core::sync::atomic::{AtomicU8, AtomicU32, Ordering};

@@ -10,7 +10,11 @@
         feature = "bench-orbit",
         feature = "bench-tape"
     )),
-    allow(dead_code, unused_imports)
+    allow(
+        dead_code,
+        unused_imports,
+        reason = "each bench area builds alone and uses only its own helpers"
+    )
 )]
 //! The bench on the unit, an area a build (`bench-algo`, `bench-routing`,
 //! `bench-memory`, `bench-stress`, `bench-orbit`, `bench-tape`): all of it
@@ -229,12 +233,20 @@ const ROWS: usize = 10;
 /// The TAPE row only with `master-tape` (ADR 0055).
 const FX_ROWS: usize = if cfg!(feature = "master-tape") { 10 } else { 9 };
 
+#[expect(
+    clippy::unnecessary_safety_comment,
+    reason = "the SAFETY text is the unsafe link_section's"
+)]
 // SAFETY: ".uninit" is NOLOAD, so this holds garbage at boot; sound
 // because it is `MaybeUninit` and `run` writes it before any read. In AXI,
 // above the bench's margin (D2 is full beside ALGO's kernel rows): the
 // bench's scope is never timed.
 #[unsafe(link_section = ".uninit.bench_scope")]
 static mut SCOPE: MaybeUninit<TripleBuffer<ScopeFrame>> = MaybeUninit::uninit();
+#[expect(
+    clippy::unnecessary_safety_comment,
+    reason = "the SAFETY text is the unsafe link_section's"
+)]
 // SAFETY: ".ram_d2.voices" is NOLOAD, so this holds garbage at boot; sound
 // because it is `MaybeUninit` and `time_rebuild` builds it in place before
 // any read. In D2 with the `Instrument`, as a voice's slot is.

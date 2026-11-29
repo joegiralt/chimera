@@ -89,6 +89,7 @@ macro_rules! in_place_enum {
         }
     ) => {
         $(#[$meta])*
+        #[expect(clippy::allow_attributes, reason = "dead code differs per use of the macro: an expect fails where it is all used")]
         #[allow(dead_code, reason = "variants are built through the mirror")]
         #[repr(C, u8)]
         $vis enum $Name $(<$G: $Bound>)? { $( $Variant($crate::in_place::Sealed<$Payload>), )+ }
@@ -100,7 +101,7 @@ macro_rules! in_place_enum {
             #[repr(u8)]
             enum __Tag { $( $Variant, )+ }
 
-            #[allow(non_snake_case)]
+            #[expect(non_snake_case, reason = "the union's fields are named after the enum's variants")]
             #[repr(C)]
             union __Payload $(<$G: $Bound>)? { $( $Variant: ManuallyDrop<$Payload>, )+ }
 
@@ -138,12 +139,14 @@ macro_rules! in_place_enum {
                 }
 
                 $(
+                    #[expect(clippy::mem_forget, reason = "defuses the abort guard: its drop runs only on an unwind")]
                     /// If `init` unwinds, the process aborts.
                     ///
                     /// # Safety
                     /// `init` must initialise every field of the slot it is given
                     /// before returning (as this crate's in-place constructors do), not merely
                     /// return some other `&mut T`.
+                    #[expect(clippy::allow_attributes, reason = "dead code differs per use of the macro: an expect fails where it is all used")]
                     #[allow(dead_code, reason = "a slot need not use every constructor")]
                     pub(crate) unsafe fn $rebuild(
                         &mut self,
@@ -164,6 +167,7 @@ macro_rules! in_place_enum {
                     /// `init` must initialise every field of the slot it is given
                     /// before returning (as this crate's in-place constructors do), not merely
                     /// return some other `&mut T`.
+                    #[expect(clippy::allow_attributes, reason = "dead code differs per use of the macro: an expect fails where it is all used")]
                     #[allow(dead_code, reason = "a slot need not use every constructor")]
                     pub(crate) unsafe fn $init(
                         slot: &mut MaybeUninit<Self>,
@@ -190,6 +194,7 @@ macro_rules! in_place_enum {
 
                 /// The tag byte and the payload address, read through the mirror.
                 #[cfg(test)]
+                #[expect(clippy::allow_attributes, reason = "dead code differs per use of the macro: an expect fails where it is all used")]
                 #[allow(dead_code, reason = "only the enums whose layout a test reads")]
                 pub(crate) fn mirror_parts(&self) -> (u8, *const u8) {
                     let () = Self::LAYOUT;

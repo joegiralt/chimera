@@ -164,7 +164,7 @@ pub const LADDER_MOVE_COST: Cost = Cost(70);
 /// multiply-add, where Horner's form spends a copy of its constant as
 /// well (the M7's `vmla` accumulates into its destination).
 #[inline(always)]
-#[allow(clippy::excessive_precision)] // the fit's digits
+#[expect(clippy::excessive_precision, reason = "the fit's digits")]
 pub fn tanh_poly(x: f32) -> f32 {
     let c = clampf(x, -3.0, 3.0);
     let c2 = c * c;

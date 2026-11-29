@@ -145,10 +145,10 @@ impl AutoLatch {
     }
 
     /// The channels `v`, heard on `c`, reaches, a bit each.
-    pub(super) fn voice(&mut self, c: Channel, v: &Voice) -> u16 {
+    pub(super) fn voice(&mut self, c: Channel, v: Voice) -> u16 {
         let src = c.get() & 15;
         // What AUTO latched answers first, wherever AUTO is now.
-        match *v {
+        match v {
             Voice::NoteOff { key, .. } | Voice::PolyPressure { key, .. } => {
                 if let Some((_, to)) = self.latched(key.get()).filter(|l| l.0 == src) {
                     if matches!(v, Voice::NoteOff { .. }) {
@@ -171,7 +171,7 @@ impl AutoLatch {
         let Some(to) = ROUTES.auto().and_then(|(a, to)| (a == c).then_some(to)) else {
             return bit(c);
         };
-        match *v {
+        match v {
             Voice::NoteOn { key, .. } => {
                 if let Some(k) = self.keys.get_mut(usize::from(key.get())) {
                     *k = src << 4 | to.get();
@@ -190,7 +190,7 @@ impl AutoLatch {
     /// The channels the channel mode `m`, heard on `c`, reaches: the
     /// focus's (or `c`'s) and every channel AUTO holds something on from
     /// `c`, each let go of what `m` ends.
-    pub(super) fn mode(&mut self, c: Channel, m: &stream::ChannelMode) -> u16 {
+    pub(super) fn mode(&mut self, c: Channel, m: stream::ChannelMode) -> u16 {
         let src = c.get() & 15;
         let now = ROUTES.auto().and_then(|(a, to)| (a == c).then_some(to));
         let pedals = if self.pedal_from == src {

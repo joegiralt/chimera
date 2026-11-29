@@ -167,7 +167,10 @@ pub struct Slot {
 
 /// `s` in `face` from `x` on baseline `y`: at `size` where it fits before
 /// `slot.right`, else NORMAL (`theme::fit`). Returns the advance.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a draw call: the target, the place, the size and the style, as the other draw helpers take them"
+)]
 pub fn text_fit<D>(
     d: &mut D,
     face: theme::Face,
@@ -197,7 +200,10 @@ where
 /// `s` from `x` in `font`, whole if it fits before `slot.right`, else its
 /// longest start that leaves room for `ELLIPSIS`, then the ellipsis: one
 /// LARGE face for a whole list column (ADR 0154). Returns the advance.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a draw call: the target, the place, the size and the style, as the other draw helpers take them"
+)]
 pub fn text_cut<D>(
     d: &mut D,
     font: &FontRenderer,
@@ -453,7 +459,10 @@ where
 /// Thin value bar: `track` over `w`, then the value in `fill`. Unipolar bars
 /// grow from the left; bipolar bars grow from the centre. `value` is 0..1
 /// (bipolar centre 0.5). The fill is at least 2 px so zero stays visible.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a draw call: the target, the place, the size and the style, as the other draw helpers take them"
+)]
 pub fn bar<D>(
     d: &mut D,
     x: i32,
@@ -483,7 +492,10 @@ pub fn bar<D>(
 
 /// An arc of radius `r`, `width` wide, from `start` degrees (0 at 3:00,
 /// clockwise) through `sweep` degrees.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a draw call: the target, the place, the size and the style, as the other draw helpers take them"
+)]
 pub fn arc<D>(
     d: &mut D,
     cx: i32,
@@ -508,7 +520,10 @@ pub fn arc<D>(
 /// 270° gauge from 7:30 clockwise to 4:30 (the mockup's 0.75π..2.25π).
 /// Track in `track`; the value arc in `fill` from the start (unipolar) or
 /// from 12:00 (bipolar). Round caps.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a draw call: the target, the place, the size and the style, as the other draw helpers take them"
+)]
 pub fn arc_gauge<D>(
     d: &mut D,
     cx: i32,

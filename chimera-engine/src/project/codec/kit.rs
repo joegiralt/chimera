@@ -128,13 +128,13 @@ impl KitRead {
 
     /// A `Kit` record was read.
     #[inline(always)]
-    pub(crate) fn has_kit(&self) -> bool {
+    pub(crate) fn has_kit(self) -> bool {
         self.kit
     }
 
     /// The pads whose own `KitSound` was read.
     #[inline(always)]
-    pub(crate) fn pads(&self) -> PadSet {
+    pub(crate) fn pads(self) -> PadSet {
         self.pads
     }
 }

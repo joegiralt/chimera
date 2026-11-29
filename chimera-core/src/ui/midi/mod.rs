@@ -13,7 +13,10 @@
 //! this module there whole. Bank 1 keeps the state's home and the stubs.
 
 // Without `midi-map` the door's `hear` is `ui::cc::deaf`: none of this runs.
-#![cfg_attr(not(feature = "midi-map"), allow(dead_code))]
+#![cfg_attr(
+    not(feature = "midi-map"),
+    expect(dead_code, reason = "the MIDI MAP page builds only with midi-map")
+)]
 
 pub mod control;
 pub mod echo;
@@ -239,7 +242,10 @@ impl MidiSlot {
 /// reader a table: a shared callee's argument set-up is what the machine
 /// outliner pulls into bank 1 (ADR 0175).
 #[inline(always)]
-#[allow(clippy::manual_unwrap_or_default)]
+#[expect(
+    clippy::manual_unwrap_or_default,
+    reason = "matches, not unwrap_or_default: its generic instance would land in bank 1"
+)]
 pub(crate) fn pick(table: &'static [u8], want: u8) -> &'static str {
     let (mut n, mut start, mut k) = (0u8, 0usize, 0usize);
     while k <= table.len() {
