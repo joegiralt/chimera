@@ -3,8 +3,7 @@
 
 # 0348. One lints table denies what is clean and ratchets the rest
 
-- **Status:** Proposed (2026-11-29): the owner decides it, the six
-  deny-list lints this ratchets instead among it
+- **Status:** Accepted (2026-11-29)
 - **Deciders:** owner (chimera#3, widened 2026-11-29)
 
 ## Context
