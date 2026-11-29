@@ -45,11 +45,6 @@ pub const CASES: &[ScreenCase] = &[
         to_matrix_on(ui, EngineType::Modal);
         feed(ui, Input::turn(EncoderId::E, 30)); // ENV 1 → FREQ
     }),
-    ("algo_alg_morph_dimmed", |ui| {
-        init_part(ui, PartId::ALL[0]);
-        feed(ui, Input::turn(EncoderId::B, -8)); // ALG B = T1 = ALG A
-        feed(ui, Input::turn(EncoderId::C, 1)); // MORPH focused, dimmed
-    }),
     // ENV1 → MORPH primed while it was live; then ALG B = ALG A (private #188).
     ("mod_matrix_morph_inert", |ui| {
         init_part(ui, PartId::ALL[0]);

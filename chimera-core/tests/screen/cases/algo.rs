@@ -132,4 +132,9 @@ pub const CASES: &[ScreenCase] = &[
         to_osc_sub(ui, &ALGO_OP_PAGES[2]);
         feed(ui, Input::turn(EncoderId::D, -20));
     }),
+    ("algo_alg_morph_dimmed", |ui| {
+        init_part(ui, PartId::ALL[0]);
+        feed(ui, Input::turn(EncoderId::B, -8)); // ALG B = T1 = ALG A
+        feed(ui, Input::turn(EncoderId::C, 1)); // MORPH focused, dimmed
+    }),
 ];

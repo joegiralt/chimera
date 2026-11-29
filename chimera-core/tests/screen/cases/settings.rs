@@ -13,8 +13,6 @@ pub const CASES: &[ScreenCase] = &[
         to_leaf(ui, &["PERSONALIZE", "CHAIN MAP"]);
         feed(ui, Input::turn(EncoderId::A, -1));
     }),
-    // Long user names (ADR 0154's NORMAL pair for the LARGE case).
-    ("sound_browser_long", long_names),
     // PERSONALIZE › TEXT SIZE (ADR 0154): SIZE at NORMAL, the default.
     ("settings_personal_text_size", |ui| {
         to_leaf(ui, &["PERSONALIZE", "TEXT SIZE"]);
@@ -93,6 +91,4 @@ pub const CASES: &[ScreenCase] = &[
     }),
     ("settings_prompt_load", prompt_load),
     ("settings_naming", naming_save_as),
-    // RING 3's RHYTHM at a third of the bar, HITS focused: 1/1, the
-    // pad's one held note a bar.
 ];

@@ -16,6 +16,7 @@ mod orbit;
 mod rows;
 mod settings;
 mod tape;
+mod va;
 mod voice;
 
 const AREAS: &[&[ScreenCase]] = &[
@@ -23,6 +24,7 @@ const AREAS: &[&[ScreenCase]] = &[
     filter::CASES,
     rows::CASES,
     voice::CASES,
+    va::CASES,
     tape::CASES,
     modal::CASES,
     mixer::CASES,

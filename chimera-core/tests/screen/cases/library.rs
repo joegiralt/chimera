@@ -35,6 +35,8 @@ pub const CASES: &[ScreenCase] = &[
         }
         feed(ui, Input::chord(ButtonId::Mix, ButtonId::Edit));
     }),
+    // Long user names (ADR 0154's NORMAL pair for the LARGE case).
+    ("sound_browser_long", long_names),
     ("library_empty", |ui| {
         library_tab(ui, MemStore::new(1), |_| {})
     }),

@@ -4,6 +4,8 @@
 use super::*;
 
 pub const CASES: &[ScreenCase] = &[
+    // RING 3's RHYTHM at a third of the bar, HITS focused: 1/1, the
+    // pad's one held note a bar.
     ("orbit_rhythm", |ui| {
         to_ring(ui, 3);
         feed(ui, Input::turn(EncoderId::B, -1)); // down first: 1/1 is HITS' top
