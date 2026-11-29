@@ -36,16 +36,24 @@ pub fn run(args: &[String]) -> Result<(), String> {
         None => Ok(default.to_owned()),
     };
     let (listen, console) = (flag("--listen", LISTEN)?, flag("--console", CONSOLE)?);
-    let at = chimera_core::console::loopback(&listen).map_err(|e| format!("{listen}: {e}"))?;
-    let listener = TcpListener::bind(at).map_err(|e| format!("{listen}: {e}"))?;
+    let listener = bind(&listen)?;
     eprintln!("ed-bridge: ws://{listen} <-> {console}");
     serve(listener, &console);
     Ok(())
 }
 
-/// Whether a WebSocket upgrade's `Origin` is the editor's. A browser always
-/// sends one, so another site's page is refused; a program sends none, and
-/// could reach the console's own socket anyway.
+/// The bridge's socket on `listen`, a loopback address only.
+pub fn bind(listen: &str) -> Result<TcpListener, String> {
+    let at = chimera_core::console::loopback(listen).map_err(|e| format!("{listen}: {e}"))?;
+    TcpListener::bind(at).map_err(|e| format!("{listen}: {e}"))
+}
+
+/// Whether a WebSocket upgrade's `Origin` is the editor's: another site's
+/// page is refused, as a browser always sends its origin. No Origin passes:
+/// that is not a browser, and any local program can reach the console's
+/// own socket anyway. Any page served from this host passes too (another
+/// local dev server's): the bridge is a dev tool on loopback, and the
+/// editor's local ports aren't fixed.
 pub fn editor_origin(origin: Option<&str>) -> bool {
     let Some(origin) = origin else {
         return true;
@@ -133,8 +141,10 @@ fn session(
     };
     let mine = stream.try_clone().map_err(|e| e.to_string())?;
     let ws = tungstenite::accept_hdr(mine, upgrade).map_err(|e| e.to_string())?;
-    let to_console = dialled.ok_or("no console")?;
-    // The new browser replaces the old: close the old one's socket.
+    let to_console = dialled.expect("an accepted upgrade dialled the console");
+    // The new browser replaces the old: close the old one's socket. Two
+    // upgrades overlapping in their handshakes can each cut the other off
+    // (both dial the one-client console): two editors at once, accepted.
     let mine = stream.try_clone().map_err(|e| e.to_string())?;
     if let Some(old) = current.lock().unwrap().replace(mine) {
         let _ = old.shutdown(Shutdown::Both);

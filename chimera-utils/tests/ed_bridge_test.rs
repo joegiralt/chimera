@@ -229,7 +229,8 @@ fn a_foreign_page_leaves_the_editor_connected() {
 
 #[test]
 fn the_bridge_listens_on_loopback_only() {
-    let listen = |addr: &str| ed_bridge::run(&["--listen".to_owned(), addr.to_owned()]);
+    // `bind`, not `run`: a refusal gone wrong would serve forever.
+    let listen = |addr: &str| ed_bridge::bind(addr).map(drop);
     let err = listen("0.0.0.0:0").unwrap_err();
     assert!(err.contains("not loopback"), "{err}");
     assert!(listen("198.51.100.7:7342").is_err());
@@ -237,4 +238,5 @@ fn the_bridge_listens_on_loopback_only() {
         listen("localhost:7342").is_err(),
         "a name is not an address"
     );
+    assert!(listen("127.0.0.1:0").is_ok());
 }
