@@ -940,7 +940,7 @@ chimera-desktop/src/bin/factory-sounds.rs 16
 chimera-desktop/src/bin/factory-tapes.rs 33
 chimera-desktop/src/bin/tape-listen.rs 10
 chimera-desktop/src/card_stream.rs 17
-chimera-desktop/src/console.rs 40
+chimera-desktop/src/console.rs 39
 chimera-desktop/src/controls.rs 6
 chimera-desktop/src/display.rs 4
 chimera-desktop/src/factory_sounds/about.rs 41

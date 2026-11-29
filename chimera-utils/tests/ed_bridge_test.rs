@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! ed-bridge against a fake TCP console: lines both ways, a gone console,
-//! and a second browser replacing the first.
+//! a second browser replacing the first, and only the editor's origins on
+//! a loopback address.
 
 #[allow(dead_code)]
 #[path = "../src/ed_bridge.rs"]
@@ -11,6 +12,7 @@ mod ed_bridge;
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::Duration;
+use tungstenite::client::IntoClientRequest;
 use tungstenite::{Message, WebSocket, stream::MaybeTlsStream};
 
 type Ws = WebSocket<MaybeTlsStream<TcpStream>>;
@@ -158,4 +160,83 @@ fn a_message_is_one_line() {
         line, "ed hello\n",
         "the two-line message never reached the console"
     );
+}
+
+#[test]
+fn only_the_editor_s_origins_pass() {
+    use ed_bridge::editor_origin;
+    // No Origin: a program (Node's WebSocket, the editor's sim.mjs), not a page.
+    assert!(editor_origin(None));
+    assert!(editor_origin(Some("https://joegiralt.github.io")));
+    assert!(editor_origin(Some("http://127.0.0.1:8000")));
+    assert!(editor_origin(Some("http://localhost:41234")));
+    assert!(editor_origin(Some("http://[::1]:8000")));
+    assert!(editor_origin(Some("http://localhost")));
+    for foreign in [
+        "https://example.com",
+        "http://joegiralt.github.io",
+        "https://joegiralt.github.io.example.com",
+        "https://evil.github.io",
+        "http://127.0.0.1.example.com",
+        "http://localhost.example.com:8000",
+        "http://localhost:",
+        "http://localhost:80x",
+        "https://localhost:8000",
+        "http://198.51.100.7:8000",
+        "null",
+        "",
+    ] {
+        assert!(!editor_origin(Some(foreign)), "{foreign}");
+    }
+}
+
+/// An upgrade from `origin`: its HTTP status, 101 if it was taken.
+fn upgrade_from(url: &str, origin: &str) -> u16 {
+    let mut request = url.into_client_request().unwrap();
+    request
+        .headers_mut()
+        .insert("Origin", origin.parse().unwrap());
+    match tungstenite::connect(request) {
+        Ok((_, response)) => response.status().as_u16(),
+        Err(tungstenite::Error::Http(response)) => response.status().as_u16(),
+        Err(err) => panic!("{err}"),
+    }
+}
+
+#[test]
+fn another_site_s_page_never_reaches_the_console() {
+    let (console, url) = rig();
+    assert_eq!(upgrade_from(&url, "https://example.com"), 403);
+    // Refused before the console was dialled: the editor's session is untouched.
+    console.set_nonblocking(true).unwrap();
+    assert_eq!(console.accept().unwrap_err().kind(), ErrorKind::WouldBlock);
+    console.set_nonblocking(false).unwrap();
+    assert_eq!(upgrade_from(&url, "http://127.0.0.1:8000"), 101);
+    console.accept().unwrap();
+}
+
+#[test]
+fn a_foreign_page_leaves_the_editor_connected() {
+    let (console, url) = rig();
+    let mut editor = browser(&url);
+    let (to_console, _) = console.accept().unwrap();
+    assert_eq!(upgrade_from(&url, "https://example.com"), 403);
+    editor.send(Message::text("ed hello")).unwrap();
+    let mut line = String::new();
+    BufReader::new(to_console).read_line(&mut line).unwrap();
+    assert_eq!(line, "ed hello\n");
+}
+
+#[test]
+fn the_bridge_listens_on_loopback_only() {
+    // `bind`, not `run`: a refusal gone wrong would serve forever.
+    let listen = |addr: &str| ed_bridge::bind(addr).map(drop);
+    let err = listen("0.0.0.0:0").unwrap_err();
+    assert!(err.contains("not loopback"), "{err}");
+    assert!(listen("198.51.100.7:7342").is_err());
+    assert!(
+        listen("localhost:7342").is_err(),
+        "a name is not an address"
+    );
+    assert!(listen("127.0.0.1:0").is_ok());
 }

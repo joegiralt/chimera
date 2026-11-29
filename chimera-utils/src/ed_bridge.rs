@@ -11,6 +11,8 @@ use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::mpsc::{self, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tungstenite::handshake::server::{Callback, ErrorResponse, Request, Response};
+use tungstenite::http::StatusCode;
 use tungstenite::{Message, WebSocket};
 
 const LISTEN: &str = "127.0.0.1:7342";
@@ -19,6 +21,11 @@ const CONSOLE: &str = "127.0.0.1:7341";
 const HANDSHAKE: Duration = Duration::from_secs(5);
 /// How long the socket's reader waits before looking at the console's lines.
 const POLL: Duration = Duration::from_millis(10);
+/// The editor on GitHub Pages.
+const PAGES: &str = "https://joegiralt.github.io";
+/// The hosts a local editor is served from (`just site-serve`, the editor's
+/// e2e), on any port.
+const LOCAL_HOSTS: [&str; 3] = ["127.0.0.1", "localhost", "[::1]"];
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let flag = |name: &str, default: &str| match args.iter().position(|a| a == name) {
@@ -29,26 +36,52 @@ pub fn run(args: &[String]) -> Result<(), String> {
         None => Ok(default.to_owned()),
     };
     let (listen, console) = (flag("--listen", LISTEN)?, flag("--console", CONSOLE)?);
-    let listener = TcpListener::bind(&listen).map_err(|e| format!("{listen}: {e}"))?;
+    let listener = bind(&listen)?;
     eprintln!("ed-bridge: ws://{listen} <-> {console}");
     serve(listener, &console);
     Ok(())
+}
+
+/// The bridge's socket on `listen`, a loopback address only.
+pub fn bind(listen: &str) -> Result<TcpListener, String> {
+    let at = chimera_core::console::loopback(listen).map_err(|e| format!("{listen}: {e}"))?;
+    TcpListener::bind(at).map_err(|e| format!("{listen}: {e}"))
+}
+
+/// Whether a WebSocket upgrade's `Origin` is the editor's: another site's
+/// page is refused, as a browser always sends its origin. No Origin passes:
+/// that is not a browser, and any local program can reach the console's
+/// own socket anyway. Any page served from this host passes too (another
+/// local dev server's): the bridge is a dev tool on loopback, and the
+/// editor's local ports aren't fixed.
+pub fn editor_origin(origin: Option<&str>) -> bool {
+    let Some(origin) = origin else {
+        return true;
+    };
+    if origin == PAGES {
+        return true;
+    }
+    let Some(host_port) = origin.strip_prefix("http://") else {
+        return false;
+    };
+    LOCAL_HOSTS.iter().any(|host| {
+        host_port.strip_prefix(host).is_some_and(|rest| {
+            rest.is_empty()
+                || rest.strip_prefix(':').is_some_and(|port| {
+                    !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit())
+                })
+        })
+    })
 }
 
 /// Accept browsers on `listener`, each bridged to `console`; never returns.
 pub fn serve(listener: TcpListener, console: &str) {
     let current: Arc<Mutex<Option<TcpStream>>> = Arc::default();
     for stream in listener.incoming().flatten() {
-        let Ok(mine) = stream.try_clone() else {
-            continue;
-        };
-        // The new browser replaces the old: close the old one's socket.
-        if let Some(old) = current.lock().unwrap().replace(mine) {
-            let _ = old.shutdown(Shutdown::Both);
-        }
+        let current = Arc::clone(&current);
         let console = console.to_owned();
         std::thread::spawn(move || {
-            if let Err(e) = session(&stream, &console) {
+            if let Err(e) = session(&stream, &console, &current) {
                 eprintln!("ed-bridge: {e}");
             }
             // `current` keeps a clone open: close the socket whatever ended the session.
@@ -57,8 +90,65 @@ pub fn serve(listener: TcpListener, console: &str) {
     }
 }
 
-fn session(stream: &TcpStream, console: &str) -> Result<(), String> {
-    let to_console = TcpStream::connect(console).map_err(|e| format!("{console}: {e}"))?;
+fn refuse(status: StatusCode, why: &str) -> ErrorResponse {
+    let mut response = ErrorResponse::new(Some(why.to_owned()));
+    *response.status_mut() = status;
+    response
+}
+
+/// A browser's upgrade: refused unless from the editor's origin, then the
+/// console dialled. Only then: the console takes one client, so any other
+/// page's upgrade would cut the editor off.
+struct Upgrade<'a> {
+    console: &'a str,
+    dialled: &'a mut Option<TcpStream>,
+}
+
+impl Callback for Upgrade<'_> {
+    fn on_request(self, request: &Request, response: Response) -> Result<Response, ErrorResponse> {
+        let origin = match request.headers().get("origin").map(|value| value.to_str()) {
+            Some(Ok(origin)) => Some(origin),
+            Some(Err(_)) => return Err(refuse(StatusCode::FORBIDDEN, "origin not readable")),
+            None => None,
+        };
+        if !editor_origin(origin) {
+            return Err(refuse(StatusCode::FORBIDDEN, "not the editor's origin"));
+        }
+        let to_console = TcpStream::connect(self.console).map_err(|err| {
+            refuse(
+                StatusCode::SERVICE_UNAVAILABLE,
+                &format!("{}: {err}", self.console),
+            )
+        })?;
+        *self.dialled = Some(to_console);
+        Ok(response)
+    }
+}
+
+fn session(
+    stream: &TcpStream,
+    console: &str,
+    current: &Mutex<Option<TcpStream>>,
+) -> Result<(), String> {
+    // The handshake blocks (a slow client gets a while); only then poll.
+    stream
+        .set_read_timeout(Some(HANDSHAKE))
+        .map_err(|e| e.to_string())?;
+    let mut dialled = None;
+    let upgrade = Upgrade {
+        console,
+        dialled: &mut dialled,
+    };
+    let mine = stream.try_clone().map_err(|e| e.to_string())?;
+    let ws = tungstenite::accept_hdr(mine, upgrade).map_err(|e| e.to_string())?;
+    let to_console = dialled.expect("an accepted upgrade dialled the console");
+    // The new browser replaces the old: close the old one's socket. Two
+    // upgrades overlapping in their handshakes can each cut the other off
+    // (both dial the one-client console): two editors at once, accepted.
+    let mine = stream.try_clone().map_err(|e| e.to_string())?;
+    if let Some(old) = current.lock().unwrap().replace(mine) {
+        let _ = old.shutdown(Shutdown::Both);
+    }
     let from_console = to_console.try_clone().map_err(|e| e.to_string())?;
     let (lines, rx) = mpsc::channel::<String>();
     // The console's lines; the thread ends when the console or the session does.
@@ -69,22 +159,16 @@ fn session(stream: &TcpStream, console: &str) -> Result<(), String> {
             }
         }
     });
-    let stream = stream.try_clone().map_err(|e| e.to_string())?;
-    let result = bridge(stream, &to_console, &rx);
+    let result = bridge(ws, &to_console, &rx);
     let _ = to_console.shutdown(Shutdown::Both);
     result
 }
 
 fn bridge(
-    stream: TcpStream,
+    mut ws: WebSocket<TcpStream>,
     mut console: &TcpStream,
     rx: &mpsc::Receiver<String>,
 ) -> Result<(), String> {
-    // The handshake blocks (a slow client gets a while); only then poll.
-    stream
-        .set_read_timeout(Some(HANDSHAKE))
-        .map_err(|e| e.to_string())?;
-    let mut ws: WebSocket<TcpStream> = tungstenite::accept(stream).map_err(|e| e.to_string())?;
     ws.get_ref()
         .set_read_timeout(Some(POLL))
         .map_err(|e| e.to_string())?;
