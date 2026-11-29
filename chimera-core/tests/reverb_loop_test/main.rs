@@ -96,7 +96,10 @@ trait Eng: Default {
     fn regions() -> [Range<usize>; 2];
     fn head(&self) -> usize;
     fn smear_to(&mut self, s: &[(f32, f32)]);
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a reference model: one argument per parameter of the model it checks"
+    )]
     fn run_ref(
         &mut self,
         arena: &mut ReverbArena,

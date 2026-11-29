@@ -239,7 +239,13 @@ mod door {
 
     static TURN: Mutex<()> = Mutex::new(());
 
-    pub struct Open(#[allow(dead_code)] MutexGuard<'static, ()>);
+    pub struct Open(
+        #[expect(
+            dead_code,
+            reason = "held for its drop: the lock lasts as long as the guard"
+        )]
+        MutexGuard<'static, ()>,
+    );
 
     pub fn turn() -> MutexGuard<'static, ()> {
         TURN.lock().unwrap_or_else(|e| e.into_inner())

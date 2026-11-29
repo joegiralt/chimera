@@ -353,7 +353,6 @@ impl Engine {
     }
 
     /// `block`'s notes and render, every voice's stream through `ports`.
-    #[allow(clippy::type_complexity)]
     fn run<const N: usize, P: OrbitPorts>(
         (inst, fx, dac, gate): (&mut Instrument, &mut FxBus, &mut DacBlocks, &mut LoadGate),
         (runner, sources): (&mut OrbitRunner, &mut AudioToken),

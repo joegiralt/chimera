@@ -5,7 +5,7 @@
 //! the `cargo fuzz` target (which includes this file by path): two-pass
 //! decode, CRC repair, the bounds every decoded Sound and project must
 //! keep, and the SYSTEM fixture.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use chimera_core::addr::{BlockRead, BlockRef};
 use chimera_core::block::{Block, ParamKind};

@@ -166,7 +166,10 @@ impl Crumbs {
     /// is `PART n` for the `active` Part, the ORBIT list `SCENE n` for the
     /// playing `scene`.
     // Without ORBIT no list names a scene.
-    #[cfg_attr(not(feature = "orbit"), allow(unused_variables))]
+    #[cfg_attr(
+        not(feature = "orbit"),
+        expect(unused_variables, reason = "only ORBIT's crumbs read the scene")
+    )]
     pub fn of(path: &[u8], active: PartId, scene: SceneIdx) -> Self {
         let mut c = Crumbs {
             parts: [Crumb::Name(ROOT.crumb); MAX_CRUMBS],

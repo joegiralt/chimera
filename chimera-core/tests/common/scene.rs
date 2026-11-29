@@ -3,7 +3,7 @@
 
 //! Whole scenes through the real `Instrument`, DAC pairs out (ADR 0109):
 //! the loudness table, the limiter's tests and the A/B renders.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::dsp::limiter::OUTPUT_GAIN;

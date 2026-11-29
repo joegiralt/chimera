@@ -90,7 +90,10 @@ pub unsafe fn slots() -> (
     unsafe { (&mut *addr_of_mut!(INSTRUMENT), &mut *addr_of_mut!(FX)) }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "its inputs belong to different owners: a struct would be built only to make this call"
+)]
 pub fn init(
     budget: SampleBudget,
     net: Option<LoadNet>,

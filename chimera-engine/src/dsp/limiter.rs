@@ -138,7 +138,10 @@ impl DacBlocks {
 
     /// The block just mixed, to read, and the one before it, to scale, each
     /// with its pairs known +0.
-    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "a door's or test probe's signature, spelled once where it is used"
+    )]
     fn split(&mut self) -> ((&Pairs, [bool; DAC_PAIRS]), (&mut Pairs, [bool; DAC_PAIRS])) {
         let [a, b] = &mut self.blocks;
         let [za, zb] = self.zero;

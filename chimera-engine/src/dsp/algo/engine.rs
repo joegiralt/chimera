@@ -640,7 +640,10 @@ impl AlgoEngine {
 
     /// `mip_of` at operator `i`'s own pitch: the note-on's, out of line
     /// in bank 1.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     #[inline(never)]
     fn mip_target(
         &self,

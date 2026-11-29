@@ -677,7 +677,7 @@ impl Transport {
         let capstan = sin_turns(self.capstan_phase);
         // `max`/`min`, not `clamp`: `b` is never NaN, and they skip the
         // FPU's flag round trip.
-        #[allow(clippy::manual_clamp)]
+        #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
         let jitter = (b * tap.jitter_gain).max(-1.0).min(1.0);
         let flutter = 0.5 * capstan + 0.5 * jitter;
         // MECH 0 adds two exact zeros: today's delay at WOW 0, bit for bit.

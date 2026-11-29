@@ -653,7 +653,6 @@ impl Reverb {
 /// engine. Its smeared allpasses never crossfade: no SIZE move to rest
 /// for. The cap is in the knobs, and each loop's in the engine. Returns
 /// the paths and the depth `Reverb` reports.
-#[allow(clippy::too_many_arguments)]
 fn run_loop<const L: usize, const S: usize>(
     e: &mut LoopEngine<L, S>,
     arena: &mut ReverbArena,

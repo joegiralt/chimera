@@ -204,7 +204,6 @@ impl OrbitRig {
     }
 
     /// The load link the gate steps on.
-    #[allow(dead_code)]
     pub fn link(&self) -> &LoadLink {
         &self.link
     }

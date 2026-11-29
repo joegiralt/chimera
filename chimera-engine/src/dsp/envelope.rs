@@ -278,7 +278,7 @@ impl Envelope {
     /// The new kind takes over at the old output `old` (spec § 1): A and B
     /// ENV enter at that level; the rest start where they would. The caller
     /// glides out the difference.
-    #[allow(clippy::manual_clamp)] // max/min, not clamp: NaN clamps too
+    #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
     fn take_over(&mut self, k: Kind, old: f32, rising: bool, key: bool, sus: f32) {
         let level = old.max(0.0).min(1.0);
         match k {

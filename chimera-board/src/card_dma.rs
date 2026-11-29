@@ -629,7 +629,10 @@ impl<T> IrqOnly<T> {
     /// # Safety
     /// Only at the top of `DMA2_STR0`, its one call site, after `set`; the
     /// reference is dropped before the handler returns.
-    #[allow(clippy::mut_from_ref)]
+    #[expect(
+        clippy::mut_from_ref,
+        reason = "the handler's one reference, as the SAFETY comment says"
+    )]
     unsafe fn get(&self) -> &mut T {
         // SAFETY: set before the handler could run, and the handler doesn't
         // nest, so this is the one reference.

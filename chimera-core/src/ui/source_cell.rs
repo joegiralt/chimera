@@ -670,7 +670,10 @@ impl SourceCell {
     /// XFADE off its heads re-stages them `REHEAD` after the last turn;
     /// a note holding it keeps the old ones (spec § 5.6, private #588, private #598).
     /// Beside no other card work.
-    #[cfg_attr(not(feature = "tape"), allow(unused_variables))]
+    #[cfg_attr(
+        not(feature = "tape"),
+        expect(unused_variables, reason = "only TAPE's builds tick a source")
+    )]
     pub fn tick(&mut self, p: &mut Project) {
         #[cfg(feature = "tape")]
         crate::bank2::ui_door(|u| u.source_tick(self, p));

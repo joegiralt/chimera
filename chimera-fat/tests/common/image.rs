@@ -5,7 +5,7 @@
 //! a recording view of one's partition; `Overlay`, a copy-on-write view of
 //! one; and `embedded-sdmmc`, a second FAT implementation, over them.
 // Each test binary uses its own part of this module.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use chimera_fat::Medium;
 use chimera_fat::blocks::{BLOCK, Blocks};

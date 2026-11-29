@@ -62,7 +62,10 @@ struct G<'a, 'b> {
 }
 
 impl G<'_, '_> {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "its inputs belong to different owners: a struct would be built only to make this call"
+    )]
     fn file(
         &mut self,
         name: &str,

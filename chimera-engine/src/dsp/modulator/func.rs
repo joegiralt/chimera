@@ -53,7 +53,7 @@ impl BCoefs {
     /// RATE, BURST's pulse RATE, and the repeats of ENV CYCLE
     /// (`1/(RISE + FALL)`, both segments slowed alike) and BURST CYCLE
     /// (`1/LENGTH`). One-shot AD and AHR times are not clamped.
-    #[allow(clippy::manual_clamp)] // max/min, not clamp: NaN clamps too
+    #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
     pub fn new(p: &FuncParams, s: &Slides, sample_rate: u32, per_sample: bool) -> Self {
         let fs = sample_rate as f32;
         let pos = |v: f32, off: f32| (v + off).max(0.0).min(1.0);
@@ -403,7 +403,7 @@ impl FuncGen {
     }
 
     /// LFV's next target, `clamp(t + DELTA·r, −1, 1)` with `r` uniform in −1..1.
-    #[allow(clippy::manual_clamp)] // max/min, not clamp: NaN clamps too
+    #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
     fn next_target(&mut self, delta: f32) {
         let mut x = self.rng;
         x ^= x << 13;
@@ -464,7 +464,7 @@ impl FuncGen {
     /// Into ENV mode at `level` (spec § 1): rising → rise from it, else fall
     /// from it. At 0 the fall is already over: CYCLE turns and rises (its own
     /// rule), AD and AHR are done. Call after `set`, which names the FORM.
-    #[allow(clippy::manual_clamp)] // max/min, not clamp: NaN clamps too
+    #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
     pub fn enter_env(&mut self, level: f32, rising: bool) {
         let l = level.max(0.0).min(1.0);
         if rising {

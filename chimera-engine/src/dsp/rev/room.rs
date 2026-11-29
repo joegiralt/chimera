@@ -26,7 +26,10 @@
 
 // Indexed loops over a segment read as the graph does, several arrays at
 // once.
-#![allow(clippy::needless_range_loop)]
+#![allow(
+    clippy::needless_range_loop,
+    reason = "one index walks several arrays in step"
+)]
 
 use core::f32::consts::LOG2_10;
 

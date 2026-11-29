@@ -221,7 +221,10 @@ impl<'a> Reads<'a> {
     /// `from..=to` read from the spans `ready`: one holding both, or one
     /// holding `from` and one taking over before its last read holding
     /// `to`; that one not landed yet, silence past `a`'s last read (`short`).
-    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "a door's or test probe's signature, spelled once where it is used"
+    )]
     fn wrapped(
         ready: [Option<Span<'a>>; crate::stream::ring::SLOTS],
         from: u32,

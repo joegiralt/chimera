@@ -72,7 +72,13 @@ pub use authored::{Demo, demo_sound};
 
 #[cfg(any(test, feature = "test-support", feature = "demo-sounds"))]
 // With `demo-sounds` alone only the demos are read.
-#[cfg_attr(not(any(test, feature = "test-support")), allow(dead_code))]
+#[cfg_attr(
+    not(any(test, feature = "test-support")),
+    expect(
+        dead_code,
+        reason = "the authored Sounds, built only for tests and host tools"
+    )
+)]
 mod authored {
     use super::*;
     use crate::addr::{BlockRef, ParamAddr};

@@ -278,7 +278,10 @@ impl Bank {
 /// does not, and the decays reach them): for the bench's sake.
 pub fn flush_denormals() {
     #[cfg(target_arch = "x86_64")]
-    #[allow(deprecated)]
+    #[expect(
+        deprecated,
+        reason = "_mm_setcsr: the one way to set FTZ and DAZ for the render"
+    )]
     // SAFETY: sets MXCSR's FTZ and DAZ bits on this thread only; no memory
     // touched.
     unsafe {

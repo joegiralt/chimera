@@ -421,7 +421,6 @@ impl Tape {
     /// Pass 3: level compensation, de-emphasis, head bump, roll-off, the
     /// parallel blend with the dry tap, and, `FADE` on, the engage fade.
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
     fn pass_out<const FADE: bool, const RAMP: bool>(
         &mut self,
         pair: &mut [f32; 2 * BLOCK_SIZE],

@@ -289,7 +289,10 @@ fn tanhf(mut x: f32) -> f32 {
 /// `libm::expm1f` as `tanhf` needs it, the same operations in the same order.
 /// Its constants as libm writes them, each the same `f32`.
 #[inline(always)]
-#[allow(clippy::excessive_precision)]
+#[expect(
+    clippy::excessive_precision,
+    reason = "the reference expm1f's digits, as written"
+)]
 fn expm1f(mut x: f32) -> f32 {
     const LN2_HI: f32 = 6.9313812256e-01; // 0x3f317180
     const LN2_LO: f32 = 9.0580006145e-06; // 0x3717f7d1

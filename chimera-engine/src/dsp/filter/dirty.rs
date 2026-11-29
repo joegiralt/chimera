@@ -52,7 +52,10 @@ pub const DIRTY_COST: Cost = Cost(0);
 /// 0..1 first, a NaN to 0, so a bad value can't poison the next block's
 /// ramp.
 #[inline(always)]
-#[allow(clippy::manual_clamp)] // `clamp` passes a NaN; this lands it on 0
+#[expect(
+    clippy::manual_clamp,
+    reason = "`clamp` passes a NaN; this lands it on 0"
+)]
 pub fn dirty_q(res: f32) -> f32 {
     let r = res.max(0.0).min(1.0);
     2.0 * (1.0 - r * (1.0 / 0.95))
@@ -94,7 +97,10 @@ pub const DIRTY_TRIM_HP2: f32 = 0.5537;
 /// `q = 0`. `fc/fs` is held to 0..0.497 as CLEAN's `g` is; a NaN lands on
 /// 0.497.
 #[inline(always)]
-#[allow(clippy::manual_clamp)] // `clamp` passes a NaN; this lands it on 0.497
+#[expect(
+    clippy::manual_clamp,
+    reason = "`clamp` passes a NaN; this lands it on 0.497"
+)]
 pub fn dirty_f_raw(fc: f32, fs: f32) -> f32 {
     let r = (fc / fs).min(0.497).max(0.0);
     2.0 * fast_sin(core::f32::consts::FRAC_PI_2 * r)
@@ -338,7 +344,10 @@ mod fed {
         /// for every mode, `m` read a sample (FB's bill covers it). Returns
         /// the inputs' sum.
         #[inline(never)]
-        #[allow(clippy::too_many_arguments)]
+        #[expect(
+            clippy::too_many_arguments,
+            reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+        )]
         pub(in crate::dsp::filter) fn fed(
             &mut self,
             m: u8,

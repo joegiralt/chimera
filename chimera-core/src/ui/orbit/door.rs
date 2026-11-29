@@ -97,7 +97,10 @@ pub struct OrbitUiDoor {
     chords: fn(&mut Ink<'_>, &OrbitFrame),
     scenes: fn(&mut Ink<'_>, &OrbitFrame),
     cell_text: fn(OrbitCell, &OrbitFrame, RingIdx) -> FmtBuf,
-    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "a door's or test probe's signature, spelled once where it is used"
+    )]
     focus:
         fn(&BlockDef, usize, &SlotCtx, &OrbitFrame, bool, &dyn Fn(usize) -> f32) -> Option<Focus>,
     viz_key: fn(&BlockDef, &OrbitFrame, RingIdx, f32) -> u32,

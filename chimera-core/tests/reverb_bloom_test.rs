@@ -136,7 +136,6 @@ fn bloom_layout_matches_adr_0095() {
 /// less `fb` × the loop's one-pole (`ta` too) of the cascade's last output,
 /// 15 unity allpasses of g `g` at `lens`, and each side's 3 decorrelators
 /// at g ½. The send `x` (1.0 full scale) enters at ½; (L, R) in LSBs.
-#[allow(clippy::too_many_arguments)]
 fn model(x: &[f32], lens: [u16; 15], pre: usize, g: f64, ta: f64, fb: f64) -> (Vec<f64>, Vec<f64>) {
     struct Ap {
         buf: Vec<f64>,

@@ -133,7 +133,6 @@ impl AudioShared {
         unsafe {
             let parts = addr_of_mut!((*p).parts).cast::<PartAudio>();
             // The destination's length bounds the writes, not the source's.
-            #[allow(clippy::needless_range_loop)]
             for i in 0..MAX_PARTS {
                 parts
                     .add(i)

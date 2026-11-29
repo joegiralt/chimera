@@ -163,7 +163,10 @@ enum PlainMode {
     Bits,
     /// AM's uncorrected product: bank 1's with bank 2's door closed only
     /// (private #660).
-    #[cfg_attr(not(feature = "bank2"), allow(dead_code))]
+    #[cfg_attr(
+        not(feature = "bank2"),
+        expect(dead_code, reason = "AM's path plays from bank 2")
+    )]
     Am,
     Max,
 }
@@ -211,7 +214,7 @@ enum Osc2Run {
 /// block is on its anchor (`VarOsc::on_anchor`, ADR 0283), else, or with
 /// the door closed, the pair's runs as ever (`pair`).
 #[inline(always)]
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "AM's path plays from bank 2")]
 fn plain(
     o: &mut VarOsc,
     run: SoloRun,

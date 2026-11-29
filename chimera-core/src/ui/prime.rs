@@ -60,7 +60,10 @@ impl PrimeStatus {
     }
 
     /// The band's words on the cell labelled `label`.
-    #[cfg_attr(not(feature = "midi-map"), allow(unused_variables))]
+    #[cfg_attr(
+        not(feature = "midi-map"),
+        expect(unused_variables, reason = "only the MIDI MAP's label reads it")
+    )]
     pub fn text(self, label: &str) -> FmtBuf {
         let mut b = FmtBuf::new();
         match self {

@@ -19,7 +19,13 @@ pub type MidiSinks = ();
 /// The port through the boot: waiting for a try that passes `preflight`,
 /// up, or given up after `USB_TRIES`. One lives on `synth`'s frame for
 /// the whole run, and there's no heap to box `Usb` into.
-#[allow(clippy::large_enum_variant)]
+#[cfg_attr(
+    feature = "midi-usb",
+    expect(
+        clippy::large_enum_variant,
+        reason = "one on `synth`'s frame for the whole run: no heap to box `Usb` into"
+    )
+)]
 pub enum PortState {
     Waiting(UsbParts, UsbRetry, MidiSinks),
     Up {

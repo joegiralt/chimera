@@ -337,7 +337,10 @@ impl ParamSpec {
         self.motion
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a block's parameter row: one constructor argument per column of the table"
+    )]
     pub const fn continuous(
         id: u8,
         label: &'static str,
@@ -372,7 +375,10 @@ impl ParamSpec {
 
     /// Integer-valued, one unit per encoder tick. Its `motion` may still be
     /// continuous: a LEVEL stored in whole steps glides between them.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a block's parameter row: one constructor argument per column of the table"
+    )]
     pub const fn stepped(
         id: u8,
         label: &'static str,

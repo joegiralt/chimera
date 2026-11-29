@@ -97,7 +97,10 @@ pub struct Trace {
 /// The whole reference unit on one voice: AUD IN x (digital, × VREF volts)
 /// × `gain`, CV and OFFSET (volts, a sample each, 48 kHz; CV ramped
 /// between samples). Output digital (÷ VREF), as long as `x`.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a reference model: one argument per parameter of the model it checks"
+)]
 pub fn run_ref(
     parts: Parts,
     mode: Mode,

@@ -19,7 +19,10 @@
 
 // Indexed loops over a segment read as the graph does, several arrays at
 // once.
-#![allow(clippy::needless_range_loop)]
+#![allow(
+    clippy::needless_range_loop,
+    reason = "one index walks several arrays in step"
+)]
 
 use core::f32::consts::LOG2_10;
 #[cfg(any(test, feature = "test-support"))]
@@ -370,7 +373,10 @@ impl Bloom {
     }
 
     /// The crossfade running: the cascade from and to, and PRE-DLY's.
-    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "a door's or test probe's signature, spelled once where it is used"
+    )]
     pub fn crossfade(&self) -> Option<([u16; 15], [u16; 15], (u16, u16))> {
         (self.left > 0).then_some((self.at, self.to, (self.pre_at, self.pre_to)))
     }
@@ -424,7 +430,10 @@ impl Bloom {
     /// `run` with its i16 lines as `lines`' floats (unquantised), and the
     /// re-entry clip off unless `clipped`: the level plan's references.
     #[cfg(any(test, feature = "test-support"))]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a reference model: one argument per parameter of the model it checks"
+    )]
     pub fn run_reference(
         &mut self,
         arena: &mut ReverbArena,
@@ -469,7 +478,10 @@ impl Bloom {
         const K20: f32 = ease_k(0.02);
         const K50: f32 = ease_k(0.05);
         self.ease_to(k, K20, K50);
-        #[allow(unused_mut)]
+        #[cfg_attr(
+            not(any(test, feature = "test-support")),
+            expect(unused_mut, reason = "only test-support's open model changes them")
+        )]
         let (mut ta, mut fb, g) = (self.ta, self.fb, self.g);
         #[cfg(any(test, feature = "test-support"))]
         if self.open {

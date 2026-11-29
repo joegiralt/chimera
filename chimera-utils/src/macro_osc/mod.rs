@@ -232,7 +232,10 @@ const PHRASES: [Phrase; 4] = [
 
 /// One note of `kind` into `out` at `at` seconds, at its render gain:
 /// `ctl(t)` the controls at the note's time `t`.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "its inputs belong to different owners: a struct would be built only to make this call"
+)]
 fn note(
     kind: Kind,
     seed: u32,

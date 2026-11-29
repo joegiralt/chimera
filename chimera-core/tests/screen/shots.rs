@@ -168,7 +168,6 @@ pub fn render(name: &str) -> Fb {
 /// Full render of `ui` with the goldens' audio and scope fixtures.
 /// Whether the first cell's value line lights `text`'s pixels and no
 /// others, a column wide.
-#[allow(dead_code)]
 pub fn first_cell_reads(shot: &Fb, text: &str) -> bool {
     cell_reads(shot, 0, text)
 }

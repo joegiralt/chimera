@@ -19,7 +19,7 @@ const P11: f64 = P9 * PI * PI;
 /// lands at 19.3 kHz (`fast_tan`: 18.3, private #57). It has no clamp; `g_of`
 /// adds one at 0.497, where it reads 6.7 (21.7 kHz).
 #[inline(always)]
-#[allow(clippy::excessive_precision)] // stmlib's digits, as written
+#[expect(clippy::excessive_precision, reason = "stmlib's digits, as written")]
 pub const fn tan_accurate(f: f32) -> f32 {
     const A: f32 = (3.333314036e-01f32 as f64 * P3) as f32;
     const B: f32 = (1.333923995e-01f32 as f64 * P5) as f32;
@@ -43,7 +43,6 @@ pub const fn g_of(fc: f32, fs: f32) -> f32 {
 /// 1.5e-4 (0.26 cents); divide-free. `x` is held to ±32, far past any tap's
 /// ±8 octaves, so the exponent never wraps.
 #[inline(always)]
-#[allow(clippy::excessive_precision)]
 pub fn exp2_poly(x: f32) -> f32 {
     let x = crate::dsp::clampf(x, -32.0, 32.0);
     // Floor by truncating a positive: `x + 64 > 0`.

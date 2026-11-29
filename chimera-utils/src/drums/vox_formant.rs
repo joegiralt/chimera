@@ -17,7 +17,10 @@
 //! The vowel path is ALGO's own table (Peterson & Barney 1952, adult male
 //! averages, in `vowel.rs`): data, cited there. Nothing else is borrowed.
 
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "a host model kept whole: the renders use some of it"
+)]
 
 use super::machines::{Knobs, Machine, NoiseLayer, Swept};
 use super::parts::*;

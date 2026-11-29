@@ -34,7 +34,6 @@ where
     /// The eased values' targets as cached: TONE's and the damper's
     /// coefficients, and each stage's gain (tests: a stale cache).
     #[cfg(any(test, feature = "test-support"))]
-    #[allow(clippy::type_complexity)]
     pub fn targets(&self) -> (f32, f32, [[f32; S]; L]) {
         (self.t_ta, self.t_da, self.t_g)
     }
@@ -89,7 +88,10 @@ where
     }
 
     /// The crossfade running: the stage delays from and to, and PRE-DLY's.
-    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "a door's or test probe's signature, spelled once where it is used"
+    )]
     pub fn crossfade(&self) -> Option<([[u16; S]; L], [[u16; S]; L], (u16, u16))> {
         (self.left > 0).then_some((self.at, self.to, (self.pre_at, self.pre_to)))
     }
@@ -105,7 +107,10 @@ where
     /// `run` with its i16 lines as `lines`' floats (unquantised), and the
     /// re-entry clips off unless `clipped`: the level plan's references.
     #[cfg(any(test, feature = "test-support"))]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a reference model: one argument per parameter of the model it checks"
+    )]
     pub fn run_reference(
         &mut self,
         arena: &mut ReverbArena,

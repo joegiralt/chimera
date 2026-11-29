@@ -108,7 +108,10 @@ fn bench(
 /// A bench `StreamCard`'s frames, `n` for each of `streamed`: bank 1's, as
 /// the `dyn Fn` vtable bank 1 holds of it is (ADR 0194).
 #[cfg(feature = "bench")]
-#[cfg_attr(not(feature = "bench-tape"), allow(dead_code))]
+#[cfg_attr(
+    not(feature = "bench-tape"),
+    expect(dead_code, reason = "only bench-tape counts streamed frames")
+)]
 fn streamed_frames(
     streamed: &[chimera_engine::project::SourceId],
     n: u32,

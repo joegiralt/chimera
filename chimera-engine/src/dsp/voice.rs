@@ -331,7 +331,10 @@ impl Voice {
     /// A DRUM hit off centre (its pad's PAN) leaves its mid in `output`
     /// and adds its side to `side` (`MidSide::split`); so does a note of
     /// any other engine off centre by OUT PAN (ADR 0294, `out_pan`).
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     pub fn render_knobs(
         &mut self,
         output: &mut [f32; BLOCK_SIZE],
@@ -774,7 +777,7 @@ impl Voice {
                     let (was, vel) = (amp(self.vca_velocity), vel_to);
                     self.vca_velocity = self.last_velocity;
                     let k = volume * vel;
-                    #[allow(clippy::manual_clamp)] // max/min, not clamp: NaN clamps too
+                    #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
                     if was != vel {
                         // A re-strike or steal of a sounding voice at another
                         // velocity: AMP's VEL ramps with OUT LEVEL, one ramp,
@@ -794,7 +797,7 @@ impl Voice {
                             *sample *= at(v.0, dv, i) * vel * g.max(0.0).min(1.0);
                         }
                     }
-                    #[allow(clippy::manual_clamp)]
+                    #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
                     let g = gain[BLOCK_SIZE - 1].max(0.0).min(1.0);
                     last_gain = g * vel;
                 }
@@ -860,7 +863,7 @@ fn env_mod(n: &mut EnvMods, mod_state: &ModState, d: usize, values: &[f32; MAX_M
     let sum = mod_state.sum_for(d, values);
     match mod_state.dest(d).param {
         EnvParams::LEVEL if mod_state.present(d) != 0 => {
-            #[allow(clippy::manual_clamp)] // max/min, not clamp: NaN clamps too
+            #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
             let peak = sum.max(0.0).min(1.0);
             n.level = Some(peak);
         }

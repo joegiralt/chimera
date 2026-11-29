@@ -231,7 +231,10 @@ pub struct UiDoor {
     magic: u32,
     overview: fn(&SourceView<'_>, f32, f32) -> Overview,
     strip_key: fn(&Overview, TapeMachine, &TapeEngineParams, Heads) -> u32,
-    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "a door's or test probe's signature, spelled once where it is used"
+    )]
     strip: fn(&mut dyn Paint, &Overview, TapeMachine, &TapeEngineParams, Heads, (i32, i32)),
     source_turn: fn(&mut SourceCell, &mut Project, PartId, i8),
     source_load: fn(&mut SourceCell, &mut Project, PartId),
@@ -438,7 +441,10 @@ impl UiDoor {
     }
 
     #[inline(always)]
-    #[cfg_attr(not(feature = "tuning"), allow(dead_code))]
+    #[cfg_attr(
+        not(feature = "tuning"),
+        expect(dead_code, reason = "only the tuning build opens its door")
+    )]
     pub(crate) fn tuning(
         &self,
         ui: &mut crate::ui::UiState,

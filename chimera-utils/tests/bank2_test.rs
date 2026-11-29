@@ -3,7 +3,7 @@
 
 //! bank2-seal and door-check on fake images and object-file fixtures.
 
-#[allow(dead_code)]
+#[expect(dead_code, reason = "the tool's module, each test uses some of it")]
 #[path = "../src/bank2.rs"]
 mod bank2;
 

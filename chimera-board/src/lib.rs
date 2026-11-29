@@ -370,7 +370,10 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     let store = sd::take_store(sd).expect("store taken once");
     // The rings' card side to the card IRQ, its audio side to the audio.
     // TAPE's bench lends both sides to its STREAM rows first.
-    #[cfg_attr(not(all(feature = "bench", feature = "bench-tape")), allow(unused_mut))]
+    #[cfg_attr(
+        not(all(feature = "bench", feature = "bench-tape")),
+        expect(unused_mut, reason = "only the bench-tape build moves the ring sides")
+    )]
     let (mut streams, mut card_side) = shared::ring_sides().expect("ring sides taken once");
     #[cfg(not(all(feature = "bench", feature = "bench-tape")))]
     let _card_irq = start_card(&mut cp.NVIC, &clocks, clk.cpu_hz, card_side);
@@ -380,7 +383,10 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     let (mut sync, mut settings, system) = SystemSync::boot(&mut card, store);
     // A staged bank 2 this build can open, installed behind DON'T POWER
     // OFF before the project, which may play from it.
-    #[cfg_attr(not(feature = "bank2"), allow(unused_mut))]
+    #[cfg_attr(
+        not(feature = "bank2"),
+        expect(unused_mut, reason = "only bank 2's install changes the status")
+    )]
     let mut status = bank2.status;
     #[cfg(feature = "bank2")]
     if let Some(flash) = &bank2.install_over
@@ -452,13 +458,22 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     // The audio's one source reader, taken once the boot's source passes
     // are done (they move without waiting while none is out); the bench
     // reads the pool through it before the engine does.
-    #[cfg_attr(not(feature = "bench"), allow(unused_mut))]
+    #[cfg_attr(
+        not(feature = "bench"),
+        expect(unused_mut, reason = "only the bench takes from the source reader")
+    )]
     let mut sources = chimera_core::source_table::SOURCE_TABLE
         .reader()
         .expect("the source reader, once");
     // The bench's screens as text, kept for the console's `bench`.
     #[cfg(feature = "bench")]
-    #[cfg_attr(not(feature = "usb-console"), allow(unused_variables))]
+    #[cfg_attr(
+        not(feature = "usb-console"),
+        expect(
+            unused_variables,
+            reason = "only the USB console shows the bench's text"
+        )
+    )]
     let bench_text = Some((shell.bench)(
         &mut display,
         clk,
@@ -498,7 +513,11 @@ pub fn synth(board: Board, shell: Shell) -> ! {
                 not(any(feature = "orbit", feature = "master-tape", feature = "bench-tape"))
             )
         )),
-        allow(unused_mut, unused_variables)
+        expect(
+            unused_mut,
+            unused_variables,
+            reason = "with no MIDI input and no bench console, nothing takes a note"
+        )
     )]
     let (mut producers, notes) = shared::NOTES.split().expect("note sources split once");
     #[cfg(any(feature = "midi-din", feature = "midi-usb"))]

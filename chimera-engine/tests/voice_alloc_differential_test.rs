@@ -13,10 +13,18 @@
 
 /// The 0.4 pool the fixtures' `super::MAX_VOICES` is.
 const MAX_VOICES: usize = 8;
-#[allow(dead_code, unused_imports, clippy::all)]
+#[expect(
+    dead_code,
+    clippy::all,
+    reason = "0.4's allocator as it was, kept for the comparison"
+)]
 #[path = "baseline/v0_4/voice_alloc.rs"]
 mod voice_alloc;
-#[allow(dead_code, unused_imports, clippy::all)]
+#[expect(
+    dead_code,
+    clippy::all,
+    reason = "0.4's allocator as it was, kept for the comparison"
+)]
 #[path = "baseline/v0_4/voice_limit.rs"]
 mod voice_limit;
 

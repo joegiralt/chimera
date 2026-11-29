@@ -7,7 +7,7 @@
 //! through `chimera_fat`'s writer, so names can be anything a computer
 //! leaves: `~ _ $`, spaces, a 0x05 lead byte, high-bit bytes, LFN runs.
 // Each test binary uses its own part of this module.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use crate::image::{PART_LBA, RamDisk, layout_of};
 use crate::probe::XorShift;

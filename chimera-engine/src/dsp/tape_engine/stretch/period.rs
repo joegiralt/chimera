@@ -44,7 +44,10 @@ struct Slot {
     val: AtomicU32,
 }
 
-#[allow(clippy::declare_interior_mutable_const)]
+#[expect(
+    clippy::declare_interior_mutable_const,
+    reason = "an array's initializer: each slot gets its own copy"
+)]
 const EMPTY: Slot = Slot {
     key: AtomicU32::new(0),
     val: AtomicU32::new(0),

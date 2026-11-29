@@ -3,7 +3,7 @@
 
 //! Sources for TAPE's tests: `held` bytes as the arena holds them (a
 //! descriptor, then packed 12-bit samples) and the signals put in them.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use chimera_core::dsp::clampf;
 use chimera_core::dsp::tape_engine::read::{DESC_LEN, Descriptor, Shape};
@@ -65,7 +65,6 @@ impl OneSource {
     }
 
     /// The audio's token, for a shell's whole block (`run_block_ported`).
-    #[allow(dead_code)]
     pub fn token(&mut self) -> &mut AudioToken {
         &mut self.tok
     }

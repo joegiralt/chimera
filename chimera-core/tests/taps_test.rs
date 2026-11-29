@@ -875,7 +875,7 @@ fn capture_matches_the_op_output() {
                 let solo = EvalPlan::build(&a_mods, 1 << i, &b_mods, 1 << i);
                 let (own, _) = kernel(&solo, ops, [false; 2]);
                 for (n, (row, y)) in rows.iter().zip(&own).enumerate() {
-                    #[allow(clippy::manual_clamp)] // the kernel's own max/min
+                    #[expect(clippy::manual_clamp, reason = "the kernel's own max/min")]
                     let want = y.max(-1.0).min(1.0);
                     // Equal, −0 and +0 alike: the kernel quiets the row.
                     assert!(

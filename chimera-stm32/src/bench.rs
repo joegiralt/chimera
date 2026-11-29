@@ -10,7 +10,11 @@
         feature = "bench-orbit",
         feature = "bench-tape"
     )),
-    allow(dead_code, unused_imports)
+    allow(
+        dead_code,
+        unused_imports,
+        reason = "each bench area builds alone and uses only its own helpers"
+    )
 )]
 //! The bench on the unit, an area a build (`bench-algo`, `bench-routing`,
 //! `bench-memory`, `bench-stress`, `bench-orbit`, `bench-tape`): all of it

@@ -30,7 +30,6 @@ use chimera_hal::card_bus::CardFault;
 /// door's `with`, so no pointer into bank 2 leaves it.
 #[repr(C)]
 pub struct OrbitDoor {
-    #[allow(clippy::type_complexity)]
     block: fn(
         &mut OrbitRunner,
         &mut Instrument,

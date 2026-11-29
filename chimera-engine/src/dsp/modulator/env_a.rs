@@ -59,7 +59,7 @@ pub struct ACoefs {
 impl ACoefs {
     /// `time`: TIME's route sum. Every stage × 2^(−5·Σ), Σ clamped to ±1
     /// (NaN reads as −1).
-    #[allow(clippy::manual_clamp)] // max/min, not clamp: NaN clamps too
+    #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
     pub fn new(p: &EnvParams, time: f32, sample_rate: u32) -> Self {
         let fs = sample_rate as f32;
         let r = speed_ranges(p.speed);
@@ -127,7 +127,7 @@ impl EnvA {
 
     /// Take over at `level` after a TYPE change (spec § 1): the level stays.
     /// `sus` is S, 0..1.
-    #[allow(clippy::manual_clamp)] // max/min, not clamp: NaN clamps too
+    #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
     pub fn enter(&mut self, level: f32, rising: bool, key: bool, sus: f32) {
         self.level = level.max(0.0).min(1.0);
         self.since_on = u32::MAX;

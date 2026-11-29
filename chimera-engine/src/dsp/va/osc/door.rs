@@ -39,7 +39,10 @@ pub struct ModEntry(ModRender);
 
 impl ModEntry {
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     pub fn render(
         &self,
         o: &mut VarOsc,
@@ -106,7 +109,10 @@ impl VaDoor {
 /// OSC 1's `MOD` render (`<64, true, false, true, true>`): it records the
 /// wraps and the sub's flips on its clock.
 #[inline(never)]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+)]
 pub fn osc1_mod(
     o: &mut VarOsc,
     out: &mut [f32; BLOCK_SIZE],
@@ -125,7 +131,10 @@ pub fn osc1_mod(
 /// OSC 2's reversing render (`<64, false, true, false, true>`): a mark is
 /// a turn, its read reverses there (SOFT SYNC, ADR 0161).
 #[inline(never)]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+)]
 pub fn osc2_rev(
     o: &mut VarOsc,
     out: &mut [f32; BLOCK_SIZE],
@@ -145,7 +154,10 @@ pub fn osc2_rev(
 /// `osc1_mod`'s, and a mark of OSC 2's steps (`osc2_steps`) in `mk` is a
 /// jump of the read (`jump`); `m` is the read's rate without them.
 #[inline(never)]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+)]
 pub fn osc1_phase(
     o: &mut VarOsc,
     out: &mut [f32; BLOCK_SIZE],
@@ -169,7 +181,10 @@ pub fn osc1_phase(
 /// (never under `JUMP`). Corners, and steps past the budget, are corrected
 /// as ever. `m` and `k` are unread.
 #[inline(never)]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+)]
 pub fn osc2_steps(
     o: &mut VarOsc,
     out: &mut [f32; BLOCK_SIZE],
@@ -273,7 +288,10 @@ pub(super) fn jump<A: Kind, B: Kind>(
 
 /// `VarOsc::run`'s `MOD` instances, and PHASE's (`PH`).
 #[inline(never)]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+)]
 pub(super) fn run<
     A: Kind,
     B: Kind,

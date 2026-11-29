@@ -24,7 +24,10 @@
 //! 24 kHz ring, as BURST is. Values are in LSBs.
 
 // Indexed loops over loops and stages read as the spec's graph does.
-#![allow(clippy::needless_range_loop)]
+#![allow(
+    clippy::needless_range_loop,
+    reason = "one index walks several arrays in step"
+)]
 
 use core::f32::consts::LOG2_10;
 
@@ -630,7 +633,10 @@ where
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     fn block_xf<Ln: Lines + ?Sized, const CLIP: bool, const MOVING: bool>(
         &mut self,
         lines: &mut Ln,

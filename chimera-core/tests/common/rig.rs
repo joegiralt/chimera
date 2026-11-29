@@ -155,7 +155,6 @@ impl Rig {
 
     /// `render` with the voice's side kept: a note OUT PAN places (ADR
     /// 0294) leaves its mid in `out` and its side in `side`.
-    #[allow(dead_code)]
     pub fn render_sided(
         &mut self,
         out: &mut [f32; BLOCK_SIZE],

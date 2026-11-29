@@ -4,7 +4,7 @@
 //! ed-bridge against a fake TCP console: lines both ways, a gone console,
 //! and a second browser replacing the first.
 
-#[allow(dead_code)]
+#[expect(dead_code, reason = "the tool's module, each test uses some of it")]
 #[path = "../src/ed_bridge.rs"]
 mod ed_bridge;
 
