@@ -373,11 +373,7 @@ impl Bloom {
     }
 
     /// The crossfade running: the cascade from and to, and PRE-DLY's.
-    #[expect(
-        clippy::type_complexity,
-        reason = "a test probe's raw state, read once by the reverb tests"
-    )]
-    pub fn crossfade(&self) -> Option<([u16; 15], [u16; 15], (u16, u16))> {
+    pub fn crossfade(&self) -> super::Fade<[u16; 15]> {
         (self.left > 0).then_some((self.at, self.to, (self.pre_at, self.pre_to)))
     }
 

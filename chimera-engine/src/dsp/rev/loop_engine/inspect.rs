@@ -88,11 +88,7 @@ where
     }
 
     /// The crossfade running: the stage delays from and to, and PRE-DLY's.
-    #[expect(
-        clippy::type_complexity,
-        reason = "a test probe's raw state, read once by the reverb tests"
-    )]
-    pub fn crossfade(&self) -> Option<([[u16; S]; L], [[u16; S]; L], (u16, u16))> {
+    pub fn crossfade(&self) -> crate::dsp::rev::Fade<[[u16; S]; L]> {
         (self.left > 0).then_some((self.at, self.to, (self.pre_at, self.pre_to)))
     }
 

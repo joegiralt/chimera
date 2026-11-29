@@ -18,6 +18,11 @@ pub mod room;
 mod switch;
 pub mod sync;
 
+/// A crossfade running, as an engine reports it: its delays (`D`, the
+/// lengths' array) from and to, and PRE-DLY's from and to; `None` once it
+/// has landed.
+pub type Fade<D> = Option<(D, D, (u16, u16))>;
+
 use core::mem::MaybeUninit;
 
 use chimera_hal::BLOCK_SIZE;
