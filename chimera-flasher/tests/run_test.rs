@@ -321,6 +321,19 @@ fn a_vector_word_that_never_takes_fails_with_the_vectors_erased() {
 }
 
 #[test]
+fn a_vector_word_that_lands_wrong_every_try_is_erased_before_failed() {
+    let mut rig = Rig::new(LEN, 1);
+    rig.flash.program_wrong.push((0, u32::MAX));
+    let plan = rig.plan(Mode::Install);
+    assert_eq!(rig.go(&plan), Outcome::Failed);
+    assert_eq!(count(&rig.flash.ops, Op::Program(0)), 3);
+    // The last try's word took, wrong: S1 erased once more after it.
+    assert_eq!(rig.flash.ops.last(), Some(&Op::Erase(Bank1Sector::S1)));
+    assert!(rig.flash.mem[..32].iter().all(|&byte| byte == 0xFF));
+    assert!(rig.bar.failed);
+}
+
+#[test]
 fn an_erase_past_its_bound_is_waited_out_before_its_retry() {
     let mut rig = Rig::new(LEN, 1);
     // 8 s against the 6 s bound, once: the fake refuses any CR1 write while

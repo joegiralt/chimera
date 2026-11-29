@@ -12,14 +12,16 @@
 //!   card's bytes (three tries a sector); the whole image's CRC from flash;
 //!   then the vector word, last.
 //!
-//! A partial image is never bootable: until the vector word, bootloader
-//! 1.09 finds 0xFF where it loads SP and the reset vector.
+//! The order never leaves a partial image bootable: until the vector word,
+//! bootloader 1.09 finds 0xFF where it loads SP and the reset vector. (A
+//! torn S1 erase that spares the vector word is the hardware's exception:
+//! spec § 11 risk 9.)
 
 use chimera_hal::units::{BlockCount, FileBlock, Lba, Millis};
 use chimera_image::FLASH_WORD;
 use chimera_image::bank1::{
-    AbortWhy, Bank1Mark, Bank1Sector, Bank1Word, FlashWordBytes, ImageCrc, ImageLen, VECTOR_WORD,
-    VectorWord,
+    AbortWhy, Bank1Mark, Bank1Sector, Bank1Word, BodyWord, FlashWordBytes, ImageCrc, ImageLen,
+    VECTOR_WORD, VectorWord,
 };
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{Mode, Plan, PullAt};
@@ -107,8 +109,9 @@ pub enum Outcome {
     Done,
     Dry,
     Aborted(AbortWhy),
-    /// Bank 1 partly written, its vectors erased: the bootloader menu's
-    /// FLASH recovers it.
+    /// Bank 1 partly written, its vectors erased (S1 erased once more if
+    /// the vector word's last try left it programmed; not if the controller
+    /// stuck): the bootloader menu's FLASH recovers it.
     Failed,
 }
 
@@ -135,6 +138,7 @@ const DRY_END: PerMille = PerMille(100);
 const ERASE_END: PerMille = PerMille(300);
 const WRITE_END: PerMille = PerMille(950);
 const BLOCK: u32 = Block::LEN_U32;
+const WORD: usize = FLASH_WORD as usize;
 
 /// The whole image's CRC read back from flash matched the plan's: the only
 /// way to the vector word (`seal_vectors`).
@@ -200,8 +204,8 @@ fn padded(buffer: &[Block], first: FileBlock, offset: u32, len: ImageLen) -> Fla
     let into = offset - first.get() * BLOCK;
     let block = &buffer[(into / BLOCK) as usize].contents;
     let at = (into % BLOCK) as usize;
-    let mut word = [0xFF; 32];
-    let keep = (len.get().saturating_sub(offset) as usize).min(32);
+    let mut word = [0xFF; WORD];
+    let keep = (len.get().saturating_sub(offset) as usize).min(WORD);
     word[..keep].copy_from_slice(&block[at..at + keep]);
     word
 }
@@ -236,11 +240,11 @@ impl Runner<'_, '_> {
     /// File blocks `first..end`, a buffer at a time.
     fn chunks(
         &self,
-        first: u32,
-        end: u32,
+        first: FileBlock,
+        end: FileBlock,
     ) -> impl Iterator<Item = (FileBlock, BlockCount)> + use<> {
-        let chunk = self.chunk.get();
-        (first..end)
+        let (chunk, end) = (self.chunk.get(), end.get());
+        (first.get()..end)
             .step_by(chunk as usize)
             .filter_map(move |block| {
                 BlockCount::new(chunk.min(end - block)).map(|count| (FileBlock::new(block), count))
@@ -253,9 +257,9 @@ impl Runner<'_, '_> {
         self.io.bar.progress(PerMille::ZERO);
         self.io.card.init().map_err(|_| AbortWhy::CardInit)?;
         let mut crc = Crc32::new();
-        let mut head = [0xFF; 32];
+        let mut head = [0xFF; WORD];
         let total = len.blocks().get();
-        for (first, count) in self.chunks(0, total) {
+        for (first, count) in self.chunks(FileBlock::new(0), FileBlock::new(total)) {
             self.fill(first, count).map_err(|_| AbortWhy::CardRead)?;
             let mut left = len.get() - first.get() * BLOCK;
             for block in &self.io.buffer[..count.get() as usize] {
@@ -343,11 +347,8 @@ impl Runner<'_, '_> {
     }
 
     /// Any word but the vector table's, which only `seal_vectors` writes.
-    fn program(&mut self, word: Bank1Word, data: &FlashWordBytes) -> Result<(), WriteFail> {
-        if word.is_vectors() {
-            return Err(WriteFail::Retry);
-        }
-        self.io.flash.start_program(word, data);
+    fn program(&mut self, word: BodyWord, data: &FlashWordBytes) -> Result<(), WriteFail> {
+        self.io.flash.start_program(word.get(), data);
         self.op(WORD_WAIT)
     }
 
@@ -386,7 +387,7 @@ impl Runner<'_, '_> {
         // error or a vector word that won't take writes S1 again first: its
         // erase leaves the vectors erased, as they were.
         let s1 = Bank1Sector::S1;
-        self.retried(
+        let tail = self.retried(
             |runner| {
                 runner
                     .erase_again(s1)
@@ -397,7 +398,14 @@ impl Runner<'_, '_> {
                 runner.pull(PullAt::Vectors);
                 runner.seal_vectors(verified, head)
             },
-        )?;
+        );
+        let erased = Some([0xFF; WORD]);
+        if tail == Err(WriteFail::Retry) && self.io.flash.read(VECTOR_WORD) != erased {
+            // The last try left the vector word programmed, wrong: S1 erased
+            // once more, so the bootloader meets erased vectors.
+            let _ = self.erase_retried(s1);
+        }
+        tail?;
         self.io.bar.progress(PerMille::ALL);
         Ok(())
     }
@@ -408,25 +416,27 @@ impl Runner<'_, '_> {
         let len = self.plan.len;
         let bytes = len.within(sector);
         let mut card_crc = Crc32::new();
-        for (block, count) in self.chunks(bytes.start / BLOCK, bytes.end.div_ceil(BLOCK)) {
+        let first = FileBlock::new(bytes.start / BLOCK);
+        let end = FileBlock::new(bytes.end.div_ceil(BLOCK));
+        for (block, count) in self.chunks(first, end) {
             self.fill(block, count).map_err(|_| WriteFail::Retry)?;
             let start = block.get() * BLOCK;
             let stop = (start + count.get() * BLOCK).min(len.get());
-            for offset in (start..stop).step_by(FLASH_WORD as usize) {
-                let Some(word) = Bank1Word::at(offset) else {
-                    return Err(WriteFail::Retry);
-                };
+            for offset in (start..stop).step_by(WORD) {
                 let data = padded(self.io.buffer, block, offset, len);
-                if word.is_vectors() {
-                    card_crc.update(&[0xFF; 32]);
-                } else {
-                    card_crc.update(&data);
-                    self.program(word, &data)?;
+                match BodyWord::at(offset) {
+                    Some(word) => {
+                        card_crc.update(&data);
+                        self.program(word, &data)?;
+                    }
+                    // The vector word, left erased for `seal_vectors`.
+                    None if offset == 0 => card_crc.update(&[0xFF; WORD]),
+                    None => return Err(WriteFail::Retry),
                 }
             }
         }
         let mut flash_crc = Crc32::new();
-        for offset in (bytes.start..bytes.end).step_by(FLASH_WORD as usize) {
+        for offset in (bytes.start..bytes.end).step_by(WORD) {
             let word = Bank1Word::at(offset).ok_or(WriteFail::Retry)?;
             flash_crc.update(&self.io.flash.read(word).ok_or(WriteFail::Retry)?);
             self.io.clock.kick();
@@ -444,10 +454,10 @@ impl Runner<'_, '_> {
         let len = self.plan.len.get();
         let mut crc = Crc32::new();
         crc.update(head.bytes());
-        for offset in (FLASH_WORD..len).step_by(FLASH_WORD as usize) {
+        for offset in (FLASH_WORD..len).step_by(WORD) {
             let word = Bank1Word::at(offset).ok_or(WriteFail::Retry)?;
             let data = self.io.flash.read(word).ok_or(WriteFail::Retry)?;
-            let keep = ((len - offset) as usize).min(32);
+            let keep = ((len - offset) as usize).min(WORD);
             crc.update(&data[..keep]);
             self.io.clock.kick();
         }

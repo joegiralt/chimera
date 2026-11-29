@@ -214,6 +214,9 @@ pub struct FakeFlash {
     pub erase_fails: Vec<(Bank1Sector, u32)>,
     /// Programs at these offsets fail, the count each.
     pub program_fails: Vec<(u32, u32)>,
+    /// Programs at these offsets end `Done` with a bit wrong, the count
+    /// each: a word that took, but not as sent.
+    pub program_wrong: Vec<(u32, u32)>,
     /// Reads of these words see an ECC error, the count each.
     pub ecc: Vec<(u32, u32)>,
     pub cut: Option<usize>,
@@ -249,6 +252,7 @@ impl FakeFlash {
             program_us: 40,
             erase_fails: Vec::new(),
             program_fails: Vec::new(),
+            program_wrong: Vec::new(),
             ecc: Vec::new(),
             cut: None,
             snapshot: None,
@@ -392,6 +396,9 @@ impl Flash for FakeFlash {
                 }
                 let at = offset as usize;
                 self.mem[at..at + 32].copy_from_slice(&data);
+                if Self::take(&mut self.program_wrong, offset) {
+                    self.mem[at] ^= 0x10;
+                }
                 FlashPoll::Done
             }
         }

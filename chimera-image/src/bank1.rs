@@ -90,6 +90,25 @@ impl Bank1Word {
     }
 }
 
+/// A bank-1 word that isn't the vector word: the only words a sector's
+/// write programs. The vector word is `seal_vectors`' alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BodyWord(Bank1Word);
+
+impl BodyWord {
+    /// The word `offset` bytes into the image; `None` for the vector word.
+    pub const fn at(offset: u32) -> Option<Self> {
+        match Bank1Word::at(offset) {
+            Some(word) if !word.is_vectors() => Some(BodyWord(word)),
+            _ => None,
+        }
+    }
+
+    pub const fn get(self) -> Bank1Word {
+        self.0
+    }
+}
+
 /// The vector table's word, programmed last.
 pub const VECTOR_WORD: Bank1Word = match Bank1Word::new(BANK1_BASE) {
     Some(word) => word,
