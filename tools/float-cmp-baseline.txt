@@ -1,8 +1,8 @@
-# The float-cmp (float_cmp; the firmware runs) that predate the
-# rule (chimera#3), a count per file: a ratchet that only goes down.
-# `just idents` fails if a file gains one, if a file not listed has any,
-# or if a count fell and its line was not lowered (`LINTS_LOWER=1 just
-# idents` lowers and drops).
+# The float `==`s (float_cmp; the firmware target's runs) that
+# predate the rule (chimera#3, ADR 0348), a count per file: a ratchet
+# that only goes down. `just clippy-main` fails if a file gains one, if
+# a file not listed has any, or if a count fell and its line was not
+# lowered (`LINTS_LOWER=1 just clippy-main` lowers and drops).
 chimera-core/src/console/ed/edits/turn.rs 1
 chimera-core/src/ui/builtin_cc.rs 1
 chimera-core/src/ui/edits.rs 1

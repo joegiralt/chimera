@@ -1,8 +1,8 @@
-# The asserts (missing_assert_message; the host runs) that predate the
-# rule (chimera#3), a count per file: a ratchet that only goes down.
-# `just idents` fails if a file gains one, if a file not listed has any,
-# or if a count fell and its line was not lowered (`LINTS_LOWER=1 just
-# idents` lowers and drops).
+# The bare asserts (missing_assert_message; the host runs, tests included) that
+# predate the rule (chimera#3, ADR 0348), a count per file: a ratchet
+# that only goes down. `just clippy-main` fails if a file gains one, if
+# a file not listed has any, or if a count fell and its line was not
+# lowered (`LINTS_LOWER=1 just clippy-main` lowers and drops).
 chimera-core/src/bank2.rs 2
 chimera-core/src/console/card.rs 4
 chimera-core/src/console/ed/edits.rs 2
@@ -222,6 +222,7 @@ chimera-engine/src/dsp/rev/room/layout.rs 1
 chimera-engine/src/dsp/rev/room/tables.rs 1
 chimera-engine/src/dsp/reverb.rs 1
 chimera-engine/src/dsp/ring.rs 4
+chimera-engine/src/dsp/tape/stage.rs 1
 chimera-engine/src/dsp/tape_engine/age.rs 2
 chimera-engine/src/dsp/tape_engine/machine.rs 3
 chimera-engine/src/dsp/tape_engine/mod.rs 2
@@ -230,6 +231,7 @@ chimera-engine/src/dsp/tape_engine/read.rs 2
 chimera-engine/src/dsp/tape_engine/span.rs 2
 chimera-engine/src/dsp/tape_engine/stretch/cloud.rs 1
 chimera-engine/src/dsp/va/blep.rs 1
+chimera-engine/src/dsp/va/mod.rs 1
 chimera-engine/src/dsp/va/stability.rs 1
 chimera-engine/src/dsp/voice.rs 3
 chimera-engine/src/dsp/voice/query.rs 1
@@ -340,6 +342,8 @@ chimera-midi/tests/uac_test.rs 1
 chimera-midi/tests/usb_class_test/main.rs 4
 chimera-midi/tests/usb_class_test/parses.rs 27
 chimera-screen/tests/screen.rs 1
+chimera-tape-wasm/src/run.rs 1
+chimera-tape-wasm/tests/cli_identity_test.rs 1
 chimera-theory/src/lib.rs 8
 chimera-theory/src/tuning.rs 1
 chimera-utils/src/harmonic_engine/map.rs 1

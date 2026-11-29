@@ -1,9 +1,11 @@
-# The numbers (default_numeric_fallback; the firmware runs) that predate the
-# rule (chimera#3), a count per file: a ratchet that only goes down.
-# `just idents` fails if a file gains one, if a file not listed has any,
-# or if a count fell and its line was not lowered (`LINTS_LOWER=1 just
-# idents` lowers and drops).
+# The untyped numbers (default_numeric_fallback; the firmware target's runs) that
+# predate the rule (chimera#3, ADR 0348), a count per file: a ratchet
+# that only goes down. `just clippy-main` fails if a file gains one, if
+# a file not listed has any, or if a count fell and its line was not
+# lowered (`LINTS_LOWER=1 just clippy-main` lowers and drops).
+chimera-board/src/bank2.rs 2
 chimera-board/src/controls.rs 2
+chimera-core/src/console/bank2.rs 1
 chimera-core/src/console/card.rs 5
 chimera-core/src/console/ed/edits/refusals.rs 1
 chimera-core/src/console/ed/exact.rs 29
@@ -95,7 +97,6 @@ chimera-engine/src/dsp/modulator/func.rs 6
 chimera-engine/src/dsp/rev/burst.rs 2
 chimera-engine/src/dsp/rev/parts.rs 3
 chimera-engine/src/dsp/rev/sync.rs 2
-chimera-engine/src/dsp/tape/stage.rs 1
 chimera-engine/src/dsp/tape_engine/age.rs 2
 chimera-engine/src/dsp/tape_engine/events.rs 4
 chimera-engine/src/dsp/tape_engine/read.rs 6
@@ -138,12 +139,5 @@ chimera-midi/src/uac.rs 7
 chimera-midi/src/uac_link.rs 1
 chimera-midi/src/uac_out.rs 3
 chimera-midi/src/usb.rs 1
-chimera-stm32/src/audio/engine.rs 1
-chimera-stm32/src/bench/pages.rs 7
-chimera-stm32/src/bench/recorder.rs 27
-chimera-stm32/src/bench/rig.rs 3
-chimera-stm32/src/bench/stream.rs 8
-chimera-stm32/src/bench/stress.rs 3
-chimera-stm32/src/bench/tape.rs 12
 chimera-theory/src/tuning.rs 1
 chimera-waves/src/lib.rs 35

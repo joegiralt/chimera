@@ -1,13 +1,12 @@
-# The unsafe-ops (multiple_unsafe_ops_per_block; the both runs) that predate the
-# rule (chimera#3), a count per file: a ratchet that only goes down.
-# `just idents` fails if a file gains one, if a file not listed has any,
-# or if a count fell and its line was not lowered (`LINTS_LOWER=1 just
-# idents` lowers and drops).
+# The multi-operation unsafe blocks (multiple_unsafe_ops_per_block; the firmware and host runs) that
+# predate the rule (chimera#3, ADR 0348), a count per file: a ratchet
+# that only goes down. `just clippy-main` fails if a file gains one, if
+# a file not listed has any, or if a count fell and its line was not
+# lowered (`LINTS_LOWER=1 just clippy-main` lowers and drops).
 chimera-board/src/bank2.rs 1
 chimera-board/src/bank2/flash.rs 1
 chimera-board/src/cache.rs 2
 chimera-board/src/card_dma.rs 4
-chimera-board/src/card_dma/bench.rs 1
 chimera-board/src/controls.rs 3
 chimera-board/src/dfu.rs 1
 chimera-board/src/lib.rs 1
@@ -77,9 +76,6 @@ chimera-screen/tests/screen.rs 1
 chimera-stm32/src/audio/dma.rs 2
 chimera-stm32/src/audio/engine.rs 4
 chimera-stm32/src/audio/sai.rs 6
-chimera-stm32/src/bench.rs 2
-chimera-stm32/src/bench/kernel.rs 1
-chimera-stm32/src/bench/pages.rs 1
 chimera-stm32/src/midi_din.rs 3
 chimera-stm32/src/panic.rs 1
 chimera-utils/src/drums/parts.rs 1

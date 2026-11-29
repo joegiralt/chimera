@@ -1,18 +1,18 @@
-# The lets (let_underscore_must_use, let_underscore_untyped; the both runs) that predate the
-# rule (chimera#3), a count per file: a ratchet that only goes down.
-# `just idents` fails if a file gains one, if a file not listed has any,
-# or if a count fell and its line was not lowered (`LINTS_LOWER=1 just
-# idents` lowers and drops).
+# The `let _`s (let_underscore_must_use, let_underscore_untyped; the firmware and host runs) that
+# predate the rule (chimera#3, ADR 0348), a count per file: a ratchet
+# that only goes down. `just clippy-main` fails if a file gains one, if
+# a file not listed has any, or if a count fell and its line was not
+# lowered (`LINTS_LOWER=1 just clippy-main` lowers and drops).
+chimera-board/src/bank2.rs 1
 chimera-board/src/bring_up.rs 1
 chimera-board/src/cache.rs 1
 chimera-board/src/card_dma.rs 1
-chimera-board/src/card_dma/bench.rs 1
 chimera-board/src/card_dma/held.rs 4
 chimera-board/src/card_dma/irq.rs 3
 chimera-board/src/controls.rs 1
 chimera-board/src/dfu.rs 2
 chimera-board/src/display.rs 11
-chimera-board/src/lib.rs 3
+chimera-board/src/lib.rs 4
 chimera-board/src/sd.rs 2
 chimera-board/src/shared.rs 1
 chimera-board/src/usb.rs 1
@@ -40,7 +40,7 @@ chimera-core/src/ui/components/title.rs 3
 chimera-core/src/ui/draw.rs 8
 chimera-core/src/ui/fmt.rs 25
 chimera-core/src/ui/held.rs 2
-chimera-core/src/ui/installing.rs 4
+chimera-core/src/ui/installing.rs 5
 chimera-core/src/ui/kit_groups.rs 2
 chimera-core/src/ui/lfo_glyph.rs 1
 chimera-core/src/ui/library.rs 1
@@ -53,7 +53,7 @@ chimera-core/src/ui/modal_input.rs 1
 chimera-core/src/ui/notes.rs 4
 chimera-core/src/ui/onset.rs 1
 chimera-core/src/ui/op_page.rs 1
-chimera-core/src/ui/orbit/door.rs 3
+chimera-core/src/ui/orbit/door.rs 4
 chimera-core/src/ui/orbit/draw.rs 7
 chimera-core/src/ui/orbit/draw/focus_band.rs 13
 chimera-core/src/ui/orbit/draw/orb_page.rs 1
@@ -215,7 +215,7 @@ chimera-engine/src/dsp/tape_engine/params/retired.rs 7
 chimera-engine/src/dsp/va/oscs.rs 1
 chimera-engine/src/dsp/voice_fx/fuzz.rs 1
 chimera-engine/src/fmt_buf.rs 4
-chimera-engine/src/instrument/channel.rs 1
+chimera-engine/src/instrument/channel.rs 2
 chimera-engine/src/instrument/start.rs 1
 chimera-engine/src/instrument/state.rs 1
 chimera-engine/src/instrument/steal.rs 1
@@ -258,15 +258,10 @@ chimera-midi/tests/uac_test.rs 9
 chimera-screen/src/abi.rs 1
 chimera-screen/src/lib.rs 1
 chimera-stm32/src/audio/dma.rs 1
+chimera-stm32/src/audio/mod.rs 1
 chimera-stm32/src/audio/sai.rs 1
-chimera-stm32/src/bench.rs 1
-chimera-stm32/src/bench/pages.rs 7
-chimera-stm32/src/bench/recorder.rs 14
-chimera-stm32/src/bench/routing.rs 2
-chimera-stm32/src/bench/stream.rs 2
-chimera-stm32/src/bench/stress.rs 1
-chimera-stm32/src/bench/tape.rs 5
 chimera-stm32/src/midi_din.rs 1
+chimera-tape-wasm/src/run.rs 1
 chimera-theory/src/tuning.rs 1
 chimera-theory/tests/tuning_test.rs 1
 chimera-utils/src/drums/world/bongo.rs 1

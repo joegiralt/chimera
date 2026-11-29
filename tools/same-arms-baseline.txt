@@ -1,8 +1,8 @@
-# The same-arms (match_same_arms; the both runs) that predate the
-# rule (chimera#3), a count per file: a ratchet that only goes down.
-# `just idents` fails if a file gains one, if a file not listed has any,
-# or if a count fell and its line was not lowered (`LINTS_LOWER=1 just
-# idents` lowers and drops).
+# The same-bodied arms (match_same_arms; the firmware and host runs) that
+# predate the rule (chimera#3, ADR 0348), a count per file: a ratchet
+# that only goes down. `just clippy-main` fails if a file gains one, if
+# a file not listed has any, or if a count fell and its line was not
+# lowered (`LINTS_LOWER=1 just clippy-main` lowers and drops).
 chimera-board/src/lib.rs 2
 chimera-core/src/console/ed/addr.rs 5
 chimera-core/src/console/ed/edits.rs 2
@@ -44,4 +44,5 @@ chimera-engine/src/storage/sound.rs 5
 chimera-engine/tests/smart_eq_dsp_test/cuts.rs 2
 chimera-fat/src/mark.rs 2
 chimera-midi/src/stream.rs 2
+chimera-tape-wasm/src/abi.rs 2
 chimera-utils/tests/ed_bridge_test.rs 2

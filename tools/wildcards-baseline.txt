@@ -1,9 +1,8 @@
-# The wildcards (wildcard_enum_match_arm; the both runs) that predate the
-# rule (chimera#3), a count per file: a ratchet that only goes down.
-# `just idents` fails if a file gains one, if a file not listed has any,
-# or if a count fell and its line was not lowered (`LINTS_LOWER=1 just
-# idents` lowers and drops).
-chimera-board/src/card_dma/irq.rs 3
+# The wildcard enum arms (wildcard_enum_match_arm; the firmware and host runs) that
+# predate the rule (chimera#3, ADR 0348), a count per file: a ratchet
+# that only goes down. `just clippy-main` fails if a file gains one, if
+# a file not listed has any, or if a count fell and its line was not
+# lowered (`LINTS_LOWER=1 just clippy-main` lowers and drops).
 chimera-board/src/lib.rs 1
 chimera-board/src/usb/port.rs 1
 chimera-circuits/src/buchla292b/parts.rs 2
@@ -251,7 +250,6 @@ chimera-midi/src/stream.rs 1
 chimera-midi/src/usb.rs 1
 chimera-midi/tests/stream_test.rs 2
 chimera-stm32/src/audio/dma.rs 1
-chimera-stm32/src/bench/patches.rs 1
 chimera-utils/src/bank2.rs 2
 chimera-utils/src/drums/demos.rs 1
 chimera-utils/src/drums/fixes.rs 1

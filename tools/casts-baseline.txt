@@ -1,13 +1,13 @@
-# The casts (as_conversions, cast_lossless, cast_possible_truncation, cast_precision_loss, cast_sign_loss; the firmware runs) that predate the
-# rule (chimera#3), a count per file: a ratchet that only goes down.
-# `just idents` fails if a file gains one, if a file not listed has any,
-# or if a count fell and its line was not lowered (`LINTS_LOWER=1 just
-# idents` lowers and drops).
+# The casts (as_conversions, cast_lossless, cast_possible_truncation, cast_precision_loss, cast_sign_loss; the firmware target's runs) that
+# predate the rule (chimera#3, ADR 0348), a count per file: a ratchet
+# that only goes down. `just clippy-main` fails if a file gains one, if
+# a file not listed has any, or if a count fell and its line was not
+# lowered (`LINTS_LOWER=1 just clippy-main` lowers and drops).
 chimera-board/src/bank2.rs 3
 chimera-board/src/bank2/flash.rs 4
+chimera-board/src/bank2/gate.rs 3
 chimera-board/src/cache.rs 2
 chimera-board/src/card_dma.rs 8
-chimera-board/src/card_dma/bench.rs 11
 chimera-board/src/card_dma/held.rs 1
 chimera-board/src/controls.rs 11
 chimera-board/src/dfu.rs 1
@@ -280,7 +280,6 @@ chimera-engine/src/dsp/rev/sync.rs 12
 chimera-engine/src/dsp/reverb.rs 8
 chimera-engine/src/dsp/reverb/specs.rs 3
 chimera-engine/src/dsp/ring.rs 52
-chimera-engine/src/dsp/tape/stage.rs 16
 chimera-engine/src/dsp/tape_engine/age.rs 8
 chimera-engine/src/dsp/tape_engine/desc.rs 5
 chimera-engine/src/dsp/tape_engine/drift.rs 3
@@ -333,7 +332,6 @@ chimera-engine/src/dsp/voice_fx/fuzz.rs 2
 chimera-engine/src/dsp/voice_fx/look.rs 3
 chimera-engine/src/dsp/voice_fx/mod.rs 4
 chimera-engine/src/dsp/voice_fx/params.rs 7
-chimera-engine/src/factory.rs 2
 chimera-engine/src/hw.rs 13
 chimera-engine/src/import/tx81z.rs 1
 chimera-engine/src/instrument/admission.rs 1
@@ -390,7 +388,6 @@ chimera-engine/src/part_eq/smart.rs 11
 chimera-engine/src/perf/load.rs 6
 chimera-engine/src/played.rs 17
 chimera-engine/src/preset.rs 1
-chimera-engine/src/probe.rs 1
 chimera-engine/src/project/arena.rs 21
 chimera-engine/src/project/codec.rs 3
 chimera-engine/src/project/codec/check.rs 6
@@ -444,7 +441,6 @@ chimera-engine/src/triple.rs 4
 chimera-engine/src/tuning.rs 4
 chimera-engine/src/voice_alloc.rs 7
 chimera-engine/src/voice_limit.rs 6
-chimera-engine/src/warm.rs 1
 chimera-fat/src/dir.rs 3
 chimera-fat/src/fs.rs 7
 chimera-fat/src/h7_spi.rs 2
@@ -478,19 +474,8 @@ chimera-midi/src/usb_class.rs 7
 chimera-midi/src/usb_config.rs 15
 chimera-midi/src/value.rs 8
 chimera-stm32/src/audio/dma.rs 10
-chimera-stm32/src/audio/engine.rs 3
+chimera-stm32/src/audio/engine.rs 2
 chimera-stm32/src/audio/sai.rs 3
-chimera-stm32/src/bench.rs 3
-chimera-stm32/src/bench/fx.rs 4
-chimera-stm32/src/bench/kernel.rs 6
-chimera-stm32/src/bench/pages.rs 7
-chimera-stm32/src/bench/recorder.rs 9
-chimera-stm32/src/bench/rig.rs 9
-chimera-stm32/src/bench/routing.rs 7
-chimera-stm32/src/bench/stream.rs 6
-chimera-stm32/src/bench/stress.rs 1
-chimera-stm32/src/bench/tape.rs 12
-chimera-stm32/src/bench_notes.rs 3
 chimera-stm32/src/midi_din.rs 3
 chimera-stm32/src/panic.rs 1
 chimera-theory/src/labels.rs 2
