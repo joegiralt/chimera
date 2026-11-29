@@ -6,7 +6,6 @@ use super::osc;
 use crate::block::{
     Block, Change, DiskCode, Motion, ParamId, ParamSpec, Smoothing, ValFmt, apply_code,
 };
-use crate::dsp::clampf;
 use crate::glyph::{FocusGlyph, VaGlyph, VaOsc};
 
 /// How the two oscillators combine.
@@ -295,8 +294,9 @@ impl Block for VaParams {
     }
 
     fn write(&mut self, id: ParamId, v: f32) {
-        // A modulated CRSE is stepped; NaN rounds to 0 (`as` saturates).
-        let semis = || clampf(libm::roundf(v), -24.0, 24.0) as i8;
+        // A modulated CRSE is stepped; NaN casts to 0, and `as` saturates the
+        // far ends before the clamp.
+        let semis = || (libm::roundf(v) as i8).clamp(-24, 24);
         match id {
             Self::WAVE1 => self.wave[0] = v,
             Self::WAVE2 => self.wave[1] = v,

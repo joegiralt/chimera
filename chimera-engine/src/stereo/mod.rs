@@ -55,8 +55,8 @@ impl VoicePan {
     /// Its gains on the Part's mid and side: `(cos θ, sin θ)`, θ = pan ·
     /// π/4, the constant-power law of the Part's own PAN and a pad's
     /// (`MidSide::of`): left `mid − side` is `√2·sin((1 − pan)·π/4)`,
-    /// right `√2·sin((1 + pan)·π/4)`. Polynomials, not `sinf` (soft-float
-    /// f64 on this FPU): within 4e-7 of both over the range, and exactly
+    /// right `√2·sin((1 + pan)·π/4)`. Polynomials, not `sinf` (f64
+    /// inside): within 4e-7 of both over the range, and exactly
     /// (1, 0) at the centre.
     #[inline(always)]
     pub fn gains(self) -> MidSideGains {

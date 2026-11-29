@@ -15,6 +15,7 @@ use crate::project::{Line, PartId, PartStatus, ProjectStatus};
 use crate::storage::{FileError, Generation};
 use crate::ui::UiState;
 use crate::ui::block_def::{BlockDef, SlotBinding};
+#[cfg(any(debug_assertions, feature = "test-support"))]
 use crate::ui::block_registry::DEMO_BLOCKS;
 use crate::ui::settings::listing::Listing;
 use crate::ui::settings::tree::{Kind, ROOT, Row};
@@ -42,6 +43,7 @@ const fn edits(def: &BlockDef) -> bool {
 }
 
 /// One of DIAGNOSTICS › DEMO's pages, by id.
+#[cfg(any(debug_assertions, feature = "test-support"))]
 const fn demo(def: &BlockDef) -> bool {
     let mut i = 0;
     while i < DEMO_BLOCKS.len() {
@@ -50,6 +52,12 @@ const fn demo(def: &BlockDef) -> bool {
         }
         i += 1;
     }
+    false
+}
+
+/// No DEMO rows in this build's tree.
+#[cfg(not(any(debug_assertions, feature = "test-support")))]
+const fn demo(_def: &BlockDef) -> bool {
     false
 }
 

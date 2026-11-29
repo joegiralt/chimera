@@ -3,12 +3,13 @@
 
 use crate::ui::block_def::{ChainDef2, ParamSlot};
 use crate::ui::settings::leaves::{
-    ABOUT_LEAF, AUDIO_LOAD_LEAF, CHANNELS_LEAF, DEMO_LEAVES, ECHO_LEAF, FOLLOW_LEAF,
-    LIVE_SNAP_LEAF, MAP_LEAF, MPE_LEAF, OUTPUTS_LEAF, POOL_LEAF, PUSH_LEAF, RANDOM_LEAF,
-    SAVER_LEAF, SYNC_LEAF, TEXT_LEAF, THEME_LEAF, TUNING_LEAF,
+    ABOUT_LEAF, AUDIO_LOAD_LEAF, CHANNELS_LEAF, ECHO_LEAF, FOLLOW_LEAF, LIVE_SNAP_LEAF, MAP_LEAF,
+    MPE_LEAF, OUTPUTS_LEAF, OnePage, POOL_LEAF, PUSH_LEAF, RANDOM_LEAF, SAVER_LEAF, SYNC_LEAF,
+    TEXT_LEAF, THEME_LEAF, TUNING_LEAF,
 };
 
 mod algo;
+#[cfg(any(debug_assertions, feature = "test-support"))]
 mod demo;
 mod drum;
 mod fx;
@@ -20,6 +21,7 @@ mod va;
 mod voice;
 
 pub use algo::*;
+#[cfg(any(debug_assertions, feature = "test-support"))]
 pub use demo::*;
 pub use drum::*;
 pub use fx::*;
@@ -67,16 +69,23 @@ const FIXED: [&ChainDef2; 27 + cfg!(feature = "usb-audio") as usize] = [
     &crate::ui::orbit::ORBIT_CHAIN,
 ];
 
+/// `ALL_CHAINS`' tail: DEMO's leaves where the tree has them, debug
+/// builds and tests.
+#[cfg(any(debug_assertions, feature = "test-support"))]
+const DEMO_TAIL: &[OnePage] = &super::settings::leaves::DEMO_LEAVES;
+#[cfg(not(any(debug_assertions, feature = "test-support")))]
+const DEMO_TAIL: &[OnePage] = &[];
+
 /// Every chain, for whole-registry checks (unique ids, the focus table):
 /// `FIXED`, then DEMO's leaves.
-pub static ALL_CHAINS: [&ChainDef2; FIXED.len() + DEMO_LEAVES.len()] = {
-    let mut a = [FIXED[0]; FIXED.len() + DEMO_LEAVES.len()];
+pub static ALL_CHAINS: [&ChainDef2; FIXED.len() + DEMO_TAIL.len()] = {
+    let mut a = [FIXED[0]; FIXED.len() + DEMO_TAIL.len()];
     let mut i = 0;
     while i < a.len() {
         a[i] = if i < FIXED.len() {
             FIXED[i]
         } else {
-            DEMO_LEAVES[i - FIXED.len()].chain()
+            DEMO_TAIL[i - FIXED.len()].chain()
         };
         i += 1;
     }

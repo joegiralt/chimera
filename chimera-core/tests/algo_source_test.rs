@@ -1,9 +1,10 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Spec § Principles: `f32` only in the render path. The chip has no
-//! double-precision FPU, so `f64` becomes software float (private #26), and libm's
-//! `f32` trig calls soft-double internally.
+//! Spec § Principles: `f32` only in the render path. Before the build
+//! targeted `cortex-m7`, `f64` was software float (private #26); it is
+//! hardware now, and slower than `f32`, and libm's `f32` trig runs in
+//! `f64` internally (ADR 0347).
 //!
 //! Best-effort beyond the literal `f64`/`libm` substrings: an unsuffixed
 //! literal with nothing on its line to pin it to `f32` defaults to `f64`
