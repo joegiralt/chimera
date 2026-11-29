@@ -250,7 +250,7 @@ impl Strike {
 /// `Cloud::IDLE`'s image: in bank 2 with the code that copies it (an
 /// anonymous constant would land in bank 1).
 #[cfg_attr(
-    feature = "bank2",
+    all(feature = "bank2", target_os = "none"),
     unsafe(link_section = ".bank2.rodata.stretch_cloud")
 )]
 static IDLE_CLOUD: Cloud = Cloud::IDLE;

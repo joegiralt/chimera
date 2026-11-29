@@ -8,9 +8,11 @@ use crate::part::PartParams;
 use crate::project::PartId;
 use crate::randomize::Randomize;
 use crate::ui::block_def::{BlockDef, ChainBlock, ChainDef2, ParamSlot, VizType};
+#[cfg(any(debug_assertions, feature = "test-support"))]
+use crate::ui::block_registry::DEMO_BLOCKS;
 use crate::ui::block_registry::{
-    DEMO_BLOCKS, SYS_ABOUT, SYS_AUDIO, SYS_ECHO, SYS_FOLLOW, SYS_MAP, SYS_MPE, SYS_POOL, SYS_PUSH,
-    SYS_SAVER, SYS_SYNC, SYS_TEXT, SYS_THEME, SYS_TUNING,
+    SYS_ABOUT, SYS_AUDIO, SYS_ECHO, SYS_FOLLOW, SYS_MAP, SYS_MPE, SYS_POOL, SYS_PUSH, SYS_SAVER,
+    SYS_SYNC, SYS_TEXT, SYS_THEME, SYS_TUNING,
 };
 use crate::ui::midi_settings::MidiSettings;
 use crate::ui::page::{PageId, PageLayout};
@@ -212,7 +214,8 @@ pub static LIVE_SNAP_LEAF: OnePage = OnePage::new("Live Snap", &LIVE_SNAP_BLOCKS
 pub static RANDOM_LEAF: OnePage = OnePage::new("Randomize", &RANDOM_BLOCKS);
 pub static POOL_LEAF: OnePage = OnePage::new("Pool", &POOL_BLOCKS);
 
-/// One leaf per DEMO page, in `DEMO_BLOCKS`' order.
+/// One leaf per DEMO page, in `DEMO_BLOCKS`' order: debug builds and tests.
+#[cfg(any(debug_assertions, feature = "test-support"))]
 pub static DEMO_LEAVES: [OnePage; DEMO_BLOCKS.len()] = {
     const NO: OnePage = OnePage::new("Demo", &ABOUT_BLOCKS);
     let mut l = [NO; DEMO_BLOCKS.len()];

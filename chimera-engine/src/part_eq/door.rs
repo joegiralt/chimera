@@ -72,7 +72,7 @@ const SLOT: crate::bank2::DoorSlot<EqDoor> =
     unsafe { crate::bank2::DoorSlot::new(crate::bank2::PART_EQ_DOOR_ADDR) };
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.door.part_eq")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.part_eq"))]
 #[used]
 static EQ_DOOR: EqDoor = EqDoor::OWN;
 

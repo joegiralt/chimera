@@ -138,7 +138,7 @@ const SLOT: chimera_engine::bank2::DoorSlot<OrbitUiDoor> =
     unsafe { chimera_engine::bank2::DoorSlot::new(chimera_engine::bank2::ORBIT_UI_DOOR_ADDR) };
 
 #[cfg(all(feature = "bank2", feature = "orbit"))]
-#[unsafe(link_section = ".bank2.door.orbit_ui")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.orbit_ui"))]
 #[used]
 static ORBIT_UI_DOOR: OrbitUiDoor = OrbitUiDoor::OWN;
 

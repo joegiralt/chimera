@@ -11,7 +11,7 @@ Decisions: `docs/adr/README.md` (the index; every later decision lives in an ADR
 ```
 chimera-engine/      — no_std model and DSP, everything the audio runs (opt 2)
 chimera-core/        — no_std UI, console and params; re-exports the engine (opt z)
-chimera-hal/         — trait definitions (Controls, Display, MidiIn, store)
+chimera-hal/         — trait definitions (Controls, ChimeraDisplay, Link, Store, Files)
 chimera-board/       — the unit off the audio path: boot, UI loop, drivers (opt z)
 chimera-stm32/       — hardware target: main, audio ISR, MIDI DIN, bench (opt 2)
 chimera-image/       — bank 2's image: header, seal, the door (ADR 0137)

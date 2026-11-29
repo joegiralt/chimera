@@ -6,6 +6,7 @@ use std::boxed::Box;
 use std::vec::Vec;
 
 use super::*;
+use crate::block::Block;
 
 const SR: u32 = 48_000;
 
@@ -227,4 +228,21 @@ fn noise_off_is_bit_identical() {
         }
     }
     assert_eq!(h, 0x822e_87e3_5cd8_723d, "hash {h:#018x}");
+}
+
+/// A modulated CRSE written raw: NaN lands on 0 semitones, the far ends on
+/// ±24.
+#[test]
+fn a_raw_coarse_write_maps_nan_to_unison_and_clamps() {
+    let mut params = VaParams::default();
+    for (raw, semis) in [
+        (f32::NAN, 0),
+        (1e9, 24),
+        (-1e9, -24),
+        (-3.6, -4),
+        (24.4, 24),
+    ] {
+        params.write(VaParams::CRSE1, raw);
+        assert_eq!(params.get(VaParams::CRSE1), semis as f32, "{raw}");
+    }
 }

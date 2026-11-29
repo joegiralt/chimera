@@ -323,8 +323,9 @@ impl AlgoEngine {
         // SAFETY: `p` comes from a live `&mut MaybeUninit<Self>`, so it is
         // valid, aligned and unaliased; each field is written through a raw
         // place (no reference to uninitialised memory) exactly once, and
-        // `field_list!` above fails to compile if a field is added, so every
-        // field is written before `assume_init_mut`.
+        // every field is written before `assume_init_mut`. `field_list!`
+        // above only fails to compile when a field is added, removed or
+        // renamed, a prompt to re-check this list; it does not check it.
         unsafe {
             addr_of_mut!((*p).kernel).write(Kernel::new());
             addr_of_mut!((*p).env).write([OpEnv::IDLE; OPS]);

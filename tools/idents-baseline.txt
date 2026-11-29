@@ -170,7 +170,7 @@ chimera-core/src/ui/midi/control.rs 34
 chimera-core/src/ui/midi/dispatch.rs 73
 chimera-core/src/ui/midi/echo.rs 58
 chimera-core/src/ui/midi/keep.rs 22
-chimera-core/src/ui/midi/layer.rs 60
+chimera-core/src/ui/midi/layer.rs 58
 chimera-core/src/ui/midi/layer/jobs.rs 63
 chimera-core/src/ui/midi/layer/layers.rs 14
 chimera-core/src/ui/midi/layer/pool.rs 14
@@ -940,7 +940,7 @@ chimera-desktop/src/bin/factory-sounds.rs 16
 chimera-desktop/src/bin/factory-tapes.rs 33
 chimera-desktop/src/bin/tape-listen.rs 10
 chimera-desktop/src/card_stream.rs 17
-chimera-desktop/src/console.rs 40
+chimera-desktop/src/console.rs 39
 chimera-desktop/src/controls.rs 6
 chimera-desktop/src/display.rs 4
 chimera-desktop/src/factory_sounds/about.rs 41
@@ -1488,7 +1488,7 @@ chimera-hal/src/store.rs 31
 chimera-hal/src/testkit.rs 59
 chimera-hal/src/units.rs 20
 chimera-hal/tests/card_bus_test.rs 28
-chimera-hal/tests/mem_store_test.rs 5
+chimera-hal/tests/mem_store_test.rs 4
 chimera-hal/tests/push_test.rs 8
 chimera-hal/tests/units_test.rs 4
 chimera-image/src/crc.rs 5

@@ -99,6 +99,13 @@ impl Project {
         self.fill_new();
     }
 
+    /// `reset_new` for tests and fuzz targets: one project, NEW before
+    /// each input, as a failed load leaves the unit's.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn reset_to_new(&mut self) {
+        self.reset_new();
+    }
+
     /// The pool: every source out (retired if it sounds, compacted
     /// through the gate if not), emptied, every generation moved and the
     /// arena's Sounds dropped; then the factory Sounds, then an INIT Sound

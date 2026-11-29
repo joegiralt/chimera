@@ -97,7 +97,7 @@ fn a_structure_route_on_symp_bills_the_chord_glide() {
 
 /// Modal is billed per model (private #49), and STRING and SYMP for BODY and the
 /// ensemble when on: host estimates until the bench's MDL rows (Modal 2
-/// step A, task 12; `modal` in chimera-stm32/src/bench.rs) read them.
+/// step A, task 12; `modal` in chimera-stm32/src/bench/routing.rs) read them.
 /// Voices beside the whole FX bus at its worst, on rev V and rev Y: the
 /// costlier models get fewer, as they must. BANK's and SYMP's out clip,
 /// stmlib's rational curve for `tanhf` (ADR 0097), gave BANK a third voice
