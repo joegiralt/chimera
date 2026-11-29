@@ -10,6 +10,7 @@ use core::convert::Infallible;
 
 use embedded_hal::delay::DelayNs;
 use embedded_hal::spi::{ErrorType, Operation, SpiDevice};
+use embedded_sdmmc::sdcard::spi::AcquireOpts;
 use embedded_sdmmc::{Block, BlockDevice, BlockIdx, SdCard};
 
 use chimera_hal::units::Lba;
@@ -48,15 +49,21 @@ impl<B: SpiBus> SpiDevice<u8> for Device<B> {
                 Operation::Write(out) => out.iter().for_each(|&byte| {
                     bus.exchange(byte);
                 }),
+                // As many bytes as the longer side: past `out`, 0xFF goes
+                // out; past `into`, what comes in is dropped.
                 Operation::Transfer(into, out) => {
-                    for (index, byte) in into.iter_mut().enumerate() {
-                        *byte = bus.exchange(out.get(index).copied().unwrap_or(0xFF));
+                    for index in 0..into.len().max(out.len()) {
+                        let got = bus.exchange(out.get(index).copied().unwrap_or(0xFF));
+                        if let Some(byte) = into.get_mut(index) {
+                            *byte = got;
+                        }
                     }
                 }
                 Operation::TransferInPlace(both) => {
                     both.iter_mut().for_each(|byte| *byte = bus.exchange(*byte))
                 }
-                // The driver asks for none.
+                // embedded-sdmmc 0.10 asks for none: its waits go through
+                // the delay it is given.
                 Operation::DelayNs(_) => {}
             }
         }
@@ -65,12 +72,26 @@ impl<B: SpiBus> SpiDevice<u8> for Device<B> {
     }
 }
 
-/// The card as the run reads it.
+/// Acquire tries before a card counts as gone: the firmware's
+/// (`chimera-board`'s `SD_ACQUIRE_RETRIES`), so a lost card ends in a red
+/// bar in seconds, not in half a minute of a still one.
+pub const ACQUIRE_RETRIES: u32 = 3;
+
+/// The card as the run reads it, with the firmware's acquire options.
 pub struct Sd<B: SpiBus, D: DelayNs>(SdCard<Device<B>, D>);
 
 impl<B: SpiBus, D: DelayNs> Sd<B, D> {
     pub fn new(bus: B, delay: D) -> Self {
-        Sd(SdCard::new(Device(bus), delay))
+        let options = AcquireOpts {
+            use_crc: true,
+            acquire_retries: ACQUIRE_RETRIES,
+        };
+        Sd(SdCard::new_with_options(Device(bus), delay, options))
+    }
+
+    /// The bus, for a look at it.
+    pub fn with_bus<T>(&self, look: impl FnOnce(&mut B) -> T) -> T {
+        self.0.spi(|device| look(&mut device.0))
     }
 }
 
