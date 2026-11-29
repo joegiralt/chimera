@@ -32,8 +32,9 @@ const USAGE: &str = if cfg!(feature = "bank2-gate") {
     "install|dry <size> <crc32 hex>"
 };
 const REFUSED: &str = "ERR bank1: ";
-// The usage refusal, the longest answer, fits the answer's buffer.
-const _: () = assert!(REFUSED.len() + USAGE.len() + 1 <= super::BANK1_ANSWER_MAX);
+// The usage refusal, the longest answer, fits the answer's buffer with
+// its newline.
+const _: () = assert!(REFUSED.len() + USAGE.len() < super::BANK1_ANSWER_MAX);
 
 /// `bank1 install|dry <size> <crc>`, and the gate's `--same`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

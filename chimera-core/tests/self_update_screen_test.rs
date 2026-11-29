@@ -11,14 +11,14 @@ use chimera_image::flasher::{BAR, Band, WARN};
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 
-const W: usize = 240;
-const H: usize = 320;
+const WIDTH: usize = 240;
+const HEIGHT: usize = 320;
 
 struct Screen(Vec<Rgb565>);
 
 impl OriginDimensions for Screen {
     fn size(&self) -> Size {
-        Size::new(W as u32, H as u32)
+        Size::new(WIDTH as u32, HEIGHT as u32)
     }
 }
 
@@ -31,8 +31,8 @@ impl DrawTarget for Screen {
         pixels: I,
     ) -> Result<(), Self::Error> {
         for Pixel(at, colour) in pixels {
-            if (0..W as i32).contains(&at.x) && (0..H as i32).contains(&at.y) {
-                self.0[at.y as usize * W + at.x as usize] = colour;
+            if (0..WIDTH as i32).contains(&at.x) && (0..HEIGHT as i32).contains(&at.y) {
+                self.0[at.y as usize * WIDTH + at.x as usize] = colour;
             }
         }
         Ok(())
@@ -49,8 +49,8 @@ impl ChimeraDisplay for Screen {
 
 /// The rows holding a pixel of `colour`.
 fn rows(screen: &Screen, colour: Rgb565) -> Vec<u16> {
-    (0..H)
-        .filter(|row| screen.0[row * W..(row + 1) * W].contains(&colour))
+    (0..HEIGHT)
+        .filter(|row| screen.0[row * WIDTH..(row + 1) * WIDTH].contains(&colour))
         .map(|row| row as u16)
         .collect()
 }
@@ -62,7 +62,7 @@ fn inside(band: Band, row: u16) -> bool {
 #[test]
 fn the_warning_lies_in_the_band_the_flasher_blanks_and_the_bar_is_clear() {
     for version in ["", "0.4.1 1a2b3c4d", "0.4.1-rc2 a-very-long-build-name"] {
-        let mut screen = Screen(vec![Rgb565::new(1, 2, 3); W * H]);
+        let mut screen = Screen(vec![Rgb565::new(1, 2, 3); WIDTH * HEIGHT]);
         installing::draw(&mut screen, version);
         let warn = rows(&screen, theme::WARN);
         let ink = rows(&screen, theme::INK);
@@ -76,7 +76,7 @@ fn the_warning_lies_in_the_band_the_flasher_blanks_and_the_bar_is_clear() {
             "{version:?}: {ink:?}"
         );
         for row in BAR.y..BAR.y + BAR.height {
-            let line = &screen.0[usize::from(row) * W..usize::from(row + 1) * W];
+            let line = &screen.0[usize::from(row) * WIDTH..usize::from(row + 1) * WIDTH];
             assert!(
                 line.iter().all(|&px| px == theme::BG),
                 "{version:?}: row {row}"
