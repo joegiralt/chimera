@@ -6,6 +6,8 @@
 //! audio interrupt in the fast one and hands this crate its two audio steps
 //! as plain function pointers (`Shell`), so nothing here is instantiated
 //! there.
+// The firmware never prints (chimera#3).
+#![deny(clippy::print_stdout, clippy::print_stderr)]
 #![no_std]
 
 pub mod bank2;

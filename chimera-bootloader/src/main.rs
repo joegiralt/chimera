@@ -4,6 +4,8 @@
 //! Chimera bootloader — minimal jump to firmware at 0x08020000, an
 //! alternative to the stock PreenFM3 bootloader that the unit keeps today.
 
+// The firmware never prints (chimera#3).
+#![deny(clippy::print_stdout, clippy::print_stderr)]
 #![no_std]
 #![no_main]
 

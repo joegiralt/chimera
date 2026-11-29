@@ -1,6 +1,8 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// The firmware never prints (chimera#3).
+#![deny(clippy::print_stdout, clippy::print_stderr)]
 #![no_std]
 #![no_main]
 

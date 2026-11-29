@@ -55,6 +55,9 @@ unnecessary_safety_comment = "deny"
 unnecessary_safety_doc = "deny"
 allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
 
 [workspace.package]
 version = "0.4.0"
