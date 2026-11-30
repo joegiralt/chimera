@@ -52,6 +52,13 @@ fn moved_heads(p: &Project, ready: impl Fn(SourceId, &Heads) -> bool) -> Option<
     })
 }
 
+/// Whether SOURCE may stay on the row it stands on, or is passing over it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stands {
+    Here,
+    Passing,
+}
+
 impl SourceCell {
     fn size(&self, stem: Stem) -> Option<u32> {
         let files = self.card.as_ref()?.files();
@@ -80,21 +87,23 @@ impl SourceCell {
             _ => None,
         };
         let toward = Toward::of(delta);
-        self.walk(p, part, toward, delta.unsigned_abs(), last);
+        self.walk(p, part, (toward, delta.unsigned_abs()), last, Stands::Here);
     }
 
     /// `left` detents `toward`, a row that plays each: to the last of them,
     /// or to a file whose head must be read to know (its shape counts on
     /// this machine), the rest after it. Past the end, on the last met;
-    /// none met, SOURCE stays. `last` as `HeadFor::Name`'s.
+    /// none met, SOURCE stays if it may, else it is back on `last`, or with
+    /// none off the card, on what the Part plays. One call site a caller:
+    /// the machine outliner shares a repeated call from bank 1.
     #[inline(never)]
     fn walk(
         &mut self,
         p: &mut Project,
         part: PartId,
-        toward: Toward,
-        mut left: u8,
+        (toward, mut left): (Toward, u8),
         mut last: Option<Landing>,
+        now: Stands,
     ) {
         let Some(card) = self.card else { return };
         let (mut steps, n) = stops(p.pool(), card.files());
@@ -129,6 +138,10 @@ impl SourceCell {
                 Toward::Next => here.checked_add(1),
                 Toward::Prev => here.checked_sub(1),
             };
+        }
+        if to.is_none() && now == Stands::Passing {
+            self.at = None;
+            to = last;
         }
         self.land(p, part, to);
     }
@@ -173,9 +186,7 @@ impl SourceCell {
     }
 
     /// Card row `head` of `size` B read as SOURCE came onto it, `left`
-    /// detents to go: one of them if `part`'s machine plays it. Then on
-    /// `toward`; with nothing that plays past a file that doesn't, back on
-    /// `last`, or with none off the card, on what the Part plays.
+    /// detents to go: one of them if `part`'s machine plays it. Then on.
     #[inline(always)]
     fn named_in(
         &mut self,
@@ -188,15 +199,15 @@ impl SourceCell {
         let stem = head.sref.stem();
         let tape = &p.part(part).sound.params.tape;
         let cost = card_cost(size).unwrap_or_default();
-        if silent::offers_card(tape, cost, Some(head)) {
-            let last = Some(Landing::Card(stem));
-            return self.walk(p, part, toward, left.saturating_sub(1), last);
-        }
-        self.walk(p, part, toward, left, last);
-        if self.stands(part, stem) {
-            self.at = None;
-            self.land(p, part, last);
-        }
+        let (left, last, now) = match silent::offers_card(tape, cost, Some(head)) {
+            true => (
+                left.saturating_sub(1),
+                Some(Landing::Card(stem)),
+                Stands::Here,
+            ),
+            false => (left, last, Stands::Passing),
+        };
+        self.walk(p, part, (toward, left), last, now);
     }
 
     /// `part` plays pool source `r`: the memory turned, the head's ROOT
