@@ -111,14 +111,14 @@ impl UiState {
         let presses = self.gates.step(controls, feel.seq);
         // A card row loading takes every key: MENU cancels it.
         if self.src.loading() {
-            if presses.menu.is_some() {
+            if presses.menu().is_some() {
                 self.src.cancel();
             }
             return;
         }
         // So does a library load: nothing else starts on the card.
         if self.lib.busy() {
-            if presses.menu.is_some() {
+            if presses.menu().is_some() {
                 self.cancel_library();
             }
             return;
@@ -133,13 +133,13 @@ impl UiState {
         }
         // MENU held while pointing cancels, as tapped (ADR 0288): no save.
         #[cfg(feature = "midi-map")]
-        if presses.menu == Some(Press::Hold)
+        if presses.menu() == Some(Press::Hold)
             && matches!(self.learn, learn::Learn::Pointing(_))
             && self.point(learn::PointAct::MenuHeld) == learn::Took::Frame
         {
             return;
         }
-        if presses.menu == Some(Press::Hold) {
+        if presses.menu() == Some(Press::Hold) {
             // A key like any other: it cancels learn (spec § 4).
             self.learn = learn::Learn::Off;
             self.quick_save();

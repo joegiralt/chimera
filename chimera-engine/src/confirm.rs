@@ -10,6 +10,8 @@
 use core::fmt::Debug;
 use core::marker::PhantomData;
 
+use chimera_hal::{ButtonId, Controls, PART_BUTTONS};
+
 use crate::boot::RomDfu;
 use crate::orbit::RINGS;
 use crate::project::{
@@ -24,15 +26,71 @@ pub enum Press {
     Hold,
 }
 
-/// A frame's presses of the keys that tap and hold.
+/// A frame's presses of the keys that tap and hold. EDIT's, the one that
+/// confirms, is only ever read off the keys (`Presses::of`), so no one
+/// makes a yes of none:
+///
+/// ```compile_fail,E0451
+/// use chimera_engine::confirm::Presses;
+/// let _ = Presses { edit: true, ..Presses::NONE };
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Presses {
-    pub menu: Option<Press>,
-    pub seq: Option<Press>,
+    menu: Option<Press>,
+    seq: Option<Press>,
+    edit: bool,
+    ring: [Option<Press>; RINGS],
+}
+
+impl Presses {
+    /// A frame with none.
+    pub const NONE: Presses = Presses {
+        menu: None,
+        seq: None,
+        edit: false,
+        ring: [None; RINGS],
+    };
+
+    /// `keys`' frame: what the gates made of MENU, SEQ and B1–B5, and
     /// EDIT's press edge, alone: not in a chord with MIX or a B key.
-    pub edit: bool,
+    #[inline(always)]
+    pub fn of(
+        keys: &impl Controls,
+        menu: Option<Press>,
+        seq: Option<Press>,
+        ring: [Option<Press>; RINGS],
+    ) -> Presses {
+        let down = |key| keys.edges(key).down;
+        let chord = down(ButtonId::Mix) || PART_BUTTONS.iter().any(|&key| down(key));
+        Presses {
+            menu,
+            seq,
+            edit: keys.edges(ButtonId::Edit).pressed_at.is_some() && !chord,
+            ring,
+        }
+    }
+
+    #[inline(always)]
+    pub fn menu(&self) -> Option<Press> {
+        self.menu
+    }
+
+    #[inline(always)]
+    pub fn seq(&self) -> Option<Press> {
+        self.seq
+    }
+
+    /// EDIT's press edge, alone.
+    #[inline(always)]
+    pub fn edit(&self) -> bool {
+        self.edit
+    }
+
     /// B1–B5, indexed by `RingIdx`: ORBIT's ring keys. B6 never holds.
-    pub ring: [Option<Press>; RINGS],
+    #[inline(always)]
+    pub fn ring(&self) -> [Option<Press>; RINGS] {
+        self.ring
+    }
 }
 
 /// Two or three, in order: nothing else.

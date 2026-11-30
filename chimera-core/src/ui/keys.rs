@@ -40,7 +40,7 @@ impl UiState {
             keys[n] = Some(k);
             n += 1;
         };
-        if presses.menu == Some(Press::Tap) {
+        if presses.menu() == Some(Press::Tap) {
             push(NavKey::MenuTap);
         }
         let mut edit_part = false;
@@ -60,14 +60,14 @@ impl UiState {
         if !mix && pressed(ButtonId::Plus) {
             push(NavKey::Plus);
         }
-        if presses.seq == Some(Press::Tap) {
+        if presses.seq() == Some(Press::Tap) {
             push(NavKey::SeqTap);
         }
         if cfg!(feature = "midi-map") && mix && pressed(ButtonId::Seq) {
             push(NavKey::MixSeq);
         }
         #[cfg(feature = "orbit")]
-        if presses.seq == Some(Press::Hold) {
+        if presses.seq() == Some(Press::Hold) {
             push(NavKey::SeqHold);
         }
         if pressed(ButtonId::Edit) && !edit_part {
@@ -99,10 +99,10 @@ impl UiState {
             keys[n] = Some(k);
             n += 1;
         };
-        if p.menu == Some(Press::Tap) {
+        if p.menu() == Some(Press::Tap) {
             push(OrbitKey::MenuTap);
         }
-        for ((r, &b), press) in RingIdx::ALL.into_iter().zip(&PART_BUTTONS).zip(p.ring) {
+        for ((r, &b), press) in RingIdx::ALL.into_iter().zip(&PART_BUTTONS).zip(p.ring()) {
             match (mix && pressed(b), press) {
                 (true, _) => push(OrbitKey::Mute(r)),
                 (_, Some(Press::Tap)) => push(OrbitKey::Ring(r)),
@@ -120,7 +120,7 @@ impl UiState {
         if !mix && pressed(ButtonId::Plus) {
             push(OrbitKey::Plus);
         }
-        if p.seq == Some(Press::Tap) {
+        if p.seq() == Some(Press::Tap) {
             push(OrbitKey::SeqTap);
         }
         if pressed(ButtonId::Edit) {
