@@ -68,8 +68,8 @@ type Out = (Vec<DacSample>, Vec<u32>);
 /// (pair 1 takes the FX return) is exactly +0 throughout.
 /// From step `back`, if given, the reverb's MIX is back at its default.
 fn render(fx: FxParams, send: f32, pair: DacPair, skip: bool, back: Option<usize>) -> Vec<Out> {
-    render_turned(fx, send, pair, skip, |i, fx, _| {
-        if back == Some(i) {
+    render_turned(fx, send, pair, skip, |step, fx, _| {
+        if back == Some(step) {
             fx.reverb.mix = FxParams::DEFAULT.reverb.mix;
         }
     })

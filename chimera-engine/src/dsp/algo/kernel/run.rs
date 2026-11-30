@@ -136,10 +136,10 @@ pub(super) fn sine_at(t: &Table, p: u32) -> f32 {
 /// a)·xfade` and `a + (h − a)·0` are `a`, bit for bit (`a` is never −0: it
 /// sums from an integer).
 #[inline(always)]
-pub(super) fn read_one(lo: &Table, p: u32) -> f32 {
-    let f = (p & 0x00ff_ffff) as f32 * (1.0 / PHASE_UNITS);
-    let (a, b) = pair(lo, (p >> 24) as usize);
-    a + (b - a) * f
+pub(super) fn read_one(lo: &Table, phase: u32) -> f32 {
+    let frac = (phase & 0x00ff_ffff) as f32 * (1.0 / PHASE_UNITS);
+    let (at, next) = pair(lo, (phase >> 24) as usize);
+    at + (next - at) * frac
 }
 
 #[inline(always)]

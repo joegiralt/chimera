@@ -1110,7 +1110,7 @@ chimera-engine/src/dsp/modal/string/tests.rs 46
 chimera-engine/src/dsp/modal/sympathetic.rs 30
 chimera-engine/src/dsp/modal/tests.rs 79
 chimera-engine/src/dsp/modulator/env_a.rs 47
-chimera-engine/src/dsp/modulator/func.rs 43
+chimera-engine/src/dsp/modulator/func.rs 39
 chimera-engine/src/dsp/modulator/law.rs 11
 chimera-engine/src/dsp/modulator/mod.rs 9
 chimera-engine/src/dsp/rev/arena.rs 4

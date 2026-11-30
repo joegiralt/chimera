@@ -656,7 +656,7 @@ impl Reverb {
             && kept
             && phase == SwitchPhase::Running
             && self.duck.idle(Unit::new(p.duck))
-            && matches!(&self.state, EngineState::Quad(q) if q.ring().rests());
+            && matches!(&self.state, EngineState::Quad(quad) if quad.ring().rests());
         self.rest = Rest::after(idle);
         // The switch's ramp: its own pass, so FADE IN is a fresh engine's
         // return times the ramp, bit for bit.
