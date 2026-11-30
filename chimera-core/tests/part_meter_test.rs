@@ -119,6 +119,7 @@ fn the_frame_takes_readings_while_shown_and_rests_when_not() {
         part_meter::frame(
             m,
             Shown::On {
+                at: PartId::ALL[0],
                 parts,
                 zones: Zones::OFF,
                 dt: Ms(50),
@@ -152,6 +153,7 @@ fn a_reopened_page_shows_no_stale_reading() {
     part_meter::frame(
         &mut m,
         Shown::On {
+            at: PartId::ALL[0],
             parts,
             zones: Zones::OFF,
             dt: Ms(50),

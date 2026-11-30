@@ -12,8 +12,10 @@
 //! chains (ADR 0300). The compressor's KEY (ADR 0303): what each choice
 //! listens to, on MST's status line. The chorus's FLANGER and PHASER
 //! glyphs (ADR 0324, `chorus`).
+//! Why a Part is silent or quiet (`silent`).
 
 pub mod chorus;
+pub mod silent;
 
 use crate::addr::{BlockRef, Op, ParamAddr};
 use crate::block::ParamId;

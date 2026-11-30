@@ -354,7 +354,9 @@ impl Renderer {
         let label = band_label(f, &view::view(f.def, i, &f.ctx));
         // The focused cell's pickup hint rides with its text (§ 8.3).
         let pickup = f.pickup.map_or(0, |h| h.as_ptr() as usize as u32);
-        region::settings_key(&[text.as_str().as_bytes(), label.as_str().as_bytes()]) ^ pickup
+        // LEVEL's cell and band follow the Part's expression (private #945).
+        let by = f.meters.lowered().key();
+        region::settings_key(&[text.as_str().as_bytes(), label.as_str().as_bytes()]) ^ pickup ^ by
     }
 
     /// The matrix amount as printed (the target's `amount_of`).

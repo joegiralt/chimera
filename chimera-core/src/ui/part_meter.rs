@@ -163,19 +163,42 @@ impl Meter {
     }
 }
 
-/// Every Part's meter, and the band's redraw key for them (`key`, kept
-/// by each frame so bank 1 reads it without a door call): the UI's state
-/// (`UiState::meters`).
+/// The expression (CC 11, ADR 0263) that plays the edited Part under its
+/// LEVEL, if one does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lowered(u8);
+
+impl Lowered {
+    pub const NONE: Lowered = Lowered(crate::part::FULL_EXPRESSION);
+
+    /// The expression, if under full.
+    #[inline(always)]
+    pub fn by(self) -> Option<u8> {
+        (self != Self::NONE).then_some(self.0)
+    }
+
+    /// What LEVEL's cell and band redraw on.
+    #[inline(always)]
+    pub fn key(self) -> u32 {
+        u32::from(self.0)
+    }
+}
+
+/// Every Part's meter, the band's redraw key for them (`key`), and the
+/// edited Part's `Lowered`, kept by each frame so bank 1 reads them
+/// without a door call: the UI's state (`UiState::meters`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PartMeters {
     meters: [Meter; MAX_PARTS],
     key: u32,
+    lowered: Lowered,
 }
 
 impl PartMeters {
     pub const REST: PartMeters = PartMeters {
         meters: [Meter::REST; MAX_PARTS],
         key: 0,
+        lowered: Lowered::NONE,
     };
 
     pub fn get(&self, p: PartId) -> &Meter {
@@ -186,6 +209,12 @@ impl PartMeters {
     #[inline(always)]
     pub fn key(&self) -> u32 {
         self.key
+    }
+
+    /// None off MIXER › PRT and its pages.
+    #[inline(always)]
+    pub fn lowered(&self) -> Lowered {
+        self.lowered
     }
 }
 
@@ -208,6 +237,8 @@ pub enum Shown<'a> {
     Off,
     On {
         parts: &'a Parts,
+        /// The edited Part.
+        at: PartId,
         zones: Zones,
         dt: Ms,
     },
@@ -235,8 +266,17 @@ pub fn frame(m: &mut PartMeters, s: Shown<'_>) {
             }
             *m = PartMeters::REST;
         }
-        Shown::On { parts, zones, dt } => {
+        Shown::On {
+            parts,
+            at,
+            zones,
+            dt,
+        } => {
             part_peaks::watch(Watch::Up);
+            m.lowered = match parts.get(at.index()) {
+                Some(part) => Lowered(part.expression()),
+                None => Lowered::NONE,
+            };
             for (&p, meter) in PartId::ALL.iter().zip(m.meters.iter_mut()) {
                 meter.step(part_peaks::of(p).take(), dt);
                 meter.key = KeyMark::of(held_on(parts[p.index()].mix.channel, zones));

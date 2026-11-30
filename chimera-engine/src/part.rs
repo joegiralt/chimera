@@ -268,6 +268,9 @@ impl Voicing {
     }
 }
 
+/// The expression (CC 11) that leaves LEVEL as it is.
+pub const FULL_EXPRESSION: u8 = 127;
+
 /// LEVEL `level` under expression `e` (CC 11, ADR 0263): (e / 127)², GM's
 /// 40 log10 law; `level` itself, bit for bit, at 127.
 pub fn expressed(level: f32, e: u8) -> f32 {

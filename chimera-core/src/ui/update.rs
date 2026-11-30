@@ -39,6 +39,7 @@ impl UiState {
             {
                 part_meter::Shown::On {
                     parts: self.project.perf().parts(),
+                    at: self.active_part,
                     zones: self.midi.mpe,
                     dt: part_meter::Ms(animation::FRAME_MS as u16),
                 }
