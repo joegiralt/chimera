@@ -301,12 +301,12 @@ impl<D: Medium> FatStore<D> {
 
     /// `Fs::runs` on the card, if it is still `vol`, each run's first block
     /// on the device, and the file's seal: for raw reads that bypass the
-    /// FAT. A run whose LBA
-    /// overflows u32 (a corrupt partition offset) refuses the file,
-    /// `Corrupt`, and `f` sees no more. The card's real end is not checked:
-    /// a run past it fails at the card's CMD18 (R1 error or error token),
-    /// the streams' usual read fault. The gap is tracked in
-    /// private issue #710.
+    /// FAT. A run whose LBA overflows u32 (a corrupt partition offset)
+    /// refuses the file, `Corrupt`, and `f` sees no more. So does one past
+    /// the card's real end: the file's last block on the device is read
+    /// once, and one the card won't give refuses the file alone, with no
+    /// re-init (private #710). A card gone meanwhile says so to the next
+    /// operation.
     pub fn runs(
         &mut self,
         vol: VolumeId,
@@ -314,18 +314,21 @@ impl<D: Medium> FatStore<D> {
         f: &mut dyn FnMut(u32, u32),
     ) -> Result<(u32, Seal), StoreError> {
         let mut past = false;
+        let mut end = 0;
         let got = self.run(vol, |fs, lba| {
             fs.runs(file, &mut |at, n| {
-                let last = lba
-                    .checked_add(at)
-                    .and_then(|a| a.checked_add(n.saturating_sub(1)).map(|_| a));
-                match last {
-                    Some(a) if !past => f(a, n),
+                let first = lba.checked_add(at);
+                let last = first.and_then(|a| a.checked_add(n.saturating_sub(1)));
+                match (first, last) {
+                    (Some(a), Some(last)) if !past => {
+                        end = last.max(end);
+                        f(a, n);
+                    }
                     _ => past = true,
                 }
             })
         })?;
-        if past {
+        if past || self.read(end).is_err() {
             return Err(StoreError::Corrupt);
         }
         Ok(got)
