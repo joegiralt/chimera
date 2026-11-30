@@ -960,7 +960,7 @@ mod tests {
         assert_eq!(op_name(AlgoOpParams::LEVEL), None);
         assert_eq!(RATE_SCALE, "HIGH NOTES, FASTER ENVELOPES");
         assert_eq!(D1_HOLDS, "DECAY 1 RATE 0: NEVER REACHED");
-        assert_eq!(WORDS.len(), 181 + 68 + 57 + 21 + 108);
+        assert_eq!(WORDS.len(), 181 + 68 + 57 + 21 + 108 + 92);
         assert_eq!(
             STEREO_WIDTH.as_ptr(),
             WORDS[151..].as_ptr(),
