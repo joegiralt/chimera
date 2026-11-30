@@ -279,7 +279,7 @@ impl UiState {
         shown: Option<glyph::Gauge>,
     ) -> region::RegionData {
         use region::{RegionData, RegionKind};
-        let mut qvalues = region::quantize_values(&self.renderer.anim);
+        let mut qvalues = region::quantize_values(&self.renderer.set);
         // SOURCE's text isn't an animated value: its cell and band key on it.
         for (i, q) in qvalues.iter_mut().enumerate() {
             if let View::Source(s) = view::view(f.def, i, &f.ctx) {
@@ -376,7 +376,7 @@ impl UiState {
                         rev_text_key(f),
                         &core::array::from_fn::<_, 12, _>(|i| match i {
                             0..6 => self.renderer.text_key(f, i),
-                            _ => self.renderer.anim[i - 6].current().to_bits(),
+                            _ => self.renderer.set[i - 6].current().to_bits(),
                         }),
                     )
                     .into(),

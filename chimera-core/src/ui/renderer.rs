@@ -20,7 +20,7 @@ use crate::ui::cell_text::CellCx;
 use crate::ui::components::{self, Head};
 use crate::ui::dungeon_map;
 use crate::ui::glyph::{
-    BRAID_PARAMS, Braid, BraidPart, CompositeId, Cube, CubePart, FocusGlyph, Gauge, REVERB_PARAMS,
+    BRAID_PARAMS, Braid, BraidPart, CompositeId, Cube, CubePart, Gauge, REVERB_PARAMS,
     RINGS_PARAMS, Reads, Rings, RingsPart, TAPE_GLYPH_PARAMS, Tail, VA_MIX_PARAMS, VaGlyph, VaMix,
 };
 use crate::ui::hint;
@@ -372,14 +372,7 @@ impl Renderer {
         }
         let view = view::view(f.def, f.focus, &f.ctx);
         let (fmt, glyph, focused) = (view.fmt(), view.glyph(), view.addr());
-        let value = match glyph {
-            FocusGlyph::Crossfader
-            | FocusGlyph::Staff
-            | FocusGlyph::Wave
-            | FocusGlyph::Stability
-            | FocusGlyph::Feedback => self.set[f.focus].current(),
-            _ => self.anim[f.focus].current(),
-        };
+        let value = self.set[f.focus].current();
         let frame = f.clock.frame();
         let text = value_text(f, f.focus, self.set[f.focus].target());
         let g = super::glyph::gauge(glyph, value, fmt, |reads| match reads {

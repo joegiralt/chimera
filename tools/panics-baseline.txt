@@ -121,8 +121,8 @@ chimera-core/src/ui/pointing.rs 2
 chimera-core/src/ui/pool_page.rs 1
 chimera-core/src/ui/region.rs 3
 chimera-core/src/ui/render.rs 20
-chimera-core/src/ui/renderer.rs 14
-chimera-core/src/ui/renderer/cells.rs 13
+chimera-core/src/ui/renderer.rs 13
+chimera-core/src/ui/renderer/cells.rs 9
 chimera-core/src/ui/renderer/focus.rs 2
 chimera-core/src/ui/renderer/viz_draw.rs 30
 chimera-core/src/ui/reverb_panel.rs 7

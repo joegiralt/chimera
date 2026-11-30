@@ -42,13 +42,13 @@ impl Renderer {
             }
             _ => {}
         }
-        for i in 0..self.anim.len() {
+        for (i, set) in self.set.iter().enumerate() {
             let v = view::view(f.def, i, &f.ctx);
             if v == View::Empty {
                 components::cell(display, i, top, None, f.text);
                 continue;
             }
-            let value = self.anim[i].current();
+            let value = set.current();
             let mut buf = FmtBuf::new();
             match v {
                 // The cell keeps a readout's first words: `POLY`, not
@@ -63,12 +63,12 @@ impl Renderer {
                 // A column wide: NEEDS UPDATE's last word (the band reads it whole).
                 _ if v
                     .addr()
-                    .and_then(|a| crate::bank2::closed_text(a, self.set[i].target(), f.bank2))
+                    .and_then(|a| crate::bank2::closed_text(a, set.target(), f.bank2))
                     .is_some() =>
                 {
                     let _ = core::fmt::Write::write_str(&mut buf, crate::bank2::NEEDS_UPDATE_CELL);
                 }
-                _ => buf = param_text(f, i, &v, self.set[i].target()),
+                _ => buf = param_text(f, i, &v, set.target()),
             }
             // A name wider than the column keeps its first word: `SOFT`,
             // not `SOFT SYNC` (the focus band reads it whole); a pad's
@@ -95,7 +95,7 @@ impl Renderer {
                 look: look(f, i),
                 motion: v.addr().and_then(|a| a.spec()).map(|s| s.motion()),
                 mini: (v.addr() == Some(PLACE)).then(|| components::MiniGlyph::Place {
-                    post: self.set[i].current() >= 0.5,
+                    post: set.current() >= 0.5,
                 }),
             };
             let w = components::cell(display, i, top, Some(&c), f.text);

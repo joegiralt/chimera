@@ -179,7 +179,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("flt_2040_kind", 0x1e8668949f243f60),
     // Modulation draws a ghost beside the set curve (private #575).
     ("flt_2040_env_amt", 0xdabadff9e26fed4f),
-    ("flt_clean_lfo", 0xcdf3c95d4dd3230c),
+    ("flt_clean_lfo", 0xafe36ddde130ac9c),
     ("flt_mod_2040", 0x874d2be769536a3a),
     ("flt_2040_exp", 0x4cc08b535dd4156d),
     ("flt_dirty", 0x6c4b2e89b9de9bf7),
@@ -261,7 +261,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // AMP › STEREO (ADR 0294).
     ("amp_stereo", 0x36c6666eafed4366),
     ("amp_sends", 0x278e67fcc8b4bc13),
-    ("amp_vel_live", 0xb53b3b663d93d9d7),
+    ("amp_vel_live", 0xde881b03c2abdd57),
     // Re-recorded: PIT shows SNAP on E (TAPE Task 12b).
     // Re-recorded: a knob that glides shows a bar (ADR 0112).
     // Re-recorded: the scope's corner reads REF C4 (ADR 0201).

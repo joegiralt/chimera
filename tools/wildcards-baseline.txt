@@ -47,7 +47,7 @@ chimera-core/src/ui/part_page.rs 1
 chimera-core/src/ui/passes.rs 1
 chimera-core/src/ui/region.rs 3
 chimera-core/src/ui/render.rs 2
-chimera-core/src/ui/renderer.rs 2
+chimera-core/src/ui/renderer.rs 1
 chimera-core/src/ui/renderer/cells.rs 3
 chimera-core/src/ui/renderer/focus.rs 2
 chimera-core/src/ui/renderer/viz_draw.rs 5
