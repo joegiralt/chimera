@@ -4,7 +4,7 @@
 - **Date:** 2026-11-25
 - **Target:** 0.4.1
 - **ADR:** [0344](../../adr/0344-bank-1-updates-itself-from-the-card-through-an-itcm-flasher.md) (Proposed). It supersedes in part [0137](../../adr/0137-bank-2-holds-sealed-code-behind-one-door.md) (bank 1's flash registers, the card root) and adds an exception line under [0198](../../adr/0198-bank-1-is-frozen-new-features-go-to-bank-2.md) point 2
-- **Builds on:** ADR 0137 (seal, door, boot install), 0198 and 0251 (where code goes), 0272 (the 1 MB `.bk2`), 0266 and 0286 (ITCM), 0341 (RAM as it stands); research `~/dev/bank2-slots-research.md` (bootloader 1.09)
+- **Builds on:** ADR 0137 (seal, door, boot install), 0198 and 0251 (where code goes), 0272 (the 1 MB `.bk2`), 0266 and 0286 (ITCM), 0341 (RAM as it stands); bootloader 1.09's source (Ixox/preenfm3 65cb963)
 
 ## 1. Goal
 
@@ -322,7 +322,7 @@ The design's own claims are that the bootloader is never touched, that the softw
 
 ### 8.2 On the unit
 
-All of it runs under `flock ~/dev/.unit-lock`. Nothing writes 0x08000000. The owner's OK comes before the first flash (memory "Owner away from unit"), and the power pulls are the owner's hands.
+All of it runs under the unit's lock. Nothing writes 0x08000000. The owner's OK comes before the first flash, and the power pulls are the owner's hands.
 
 | Gate | What | Who |
 |---|---|---|
@@ -377,7 +377,7 @@ Where the implementation differs from §§ 5–6, and why:
 - **The backup registers are RTC + 0x50 + 4n on the H7** (BKP0R at 0x5800_4050, as the PAC lays them out), not + 0x100. The first unit run wrote the marks to reserved space, so nothing reached `status`. The board now names them through the PAC; the flasher, which has no PAC, carries the base with that note. Gate builds print `bank1 step <hex> mark <hex>` from BKP17R, the handoff's and the flasher's breadcrumbs.
 - **Bank 1: +912 B on ORBIT** (912,280 → 913,192, `tools/bank1-budget.txt`'s lines on the private 0.4; an earlier measurement against aee8797aa read 912,104 → 913,232), and on public main § 13's. The approved estimate was ~600 B; the rest is the `whole_session` and `answer` reshuffles LTO made around the new arms, which were cut where real.
 
-### Unit gates (2026-11-26, under `~/dev/.unit-lock`)
+### Unit gates (2026-11-26, under the unit's lock)
 
 | Gate | Result |
 |---|---|
@@ -392,7 +392,7 @@ Where the implementation differs from §§ 5–6, and why:
 | Restore | self-update down to 0.4.0 de07edf9 (93 s), `MIDI.PRGIN` OFF |
 
 After the hang, quick off/on power cycles left the card wedged: the firmware saw `NO CARD`, and even the stock bootloader's SD-card access read a garbled CSD (a 2.15 TB device holding no filesystem). The card was not reseated. What cleared it was a longer power-off: the unit left off for a while, then switched on. Then the boot reinstalled the staged `.bk2` and the card read normally. After any pull or power cycle, the unit stays off for about 30 s.
-| Power pulls G6, G7 | the owner's; steps in `~/dev/chimera-selfupdate-ledger/g6-g7-owner-steps.md` |
+| Power pulls G6, G7 | the owner's |
 
 Two bugs found on the unit, both fixed:
 - **The backup registers' base** was RTC + 0x100 (another family's layout), so no mark reached `status`. It is now RTC + 0x50, named through the PAC in the board.
@@ -402,7 +402,7 @@ Two bugs found on the unit, both fixed:
 
 Two reviews of the carried PR (chimera#21) changed the build. Where §§ 5–8 and § 12 differ from it, this section holds:
 
-- **The card is `embedded_sdmmc`'s,** the driver the firmware already reads it with, with the firmware's acquire options (CRC on, 3 retries, so a lost card ends red in seconds), over a `SpiDevice` on the polled byte bus and a delay that kicks. SPI2's frame (8 bits) and mode (3) are set by the flasher, not inherited. A byte-level fake card holds the path on the host (`chimera-flasher/tests/sd_test.rs`). The hand-written driver, its commands in `sd_proto`/`sd_addr` and its tests are gone. G1 is to be run again on the unit for the new driver.
+- **The card is `embedded_sdmmc`'s,** the driver the firmware already reads it with, with the firmware's acquire options (CRC on, 3 retries, so a lost card ends red in seconds), over a `SpiDevice` on the polled byte bus and a delay that kicks. SPI2's frame (8 bits) and mode (3) are set by the flasher, not inherited. A byte-level fake card holds the path on the host (`chimera-flasher/tests/sd_test.rs`). The hand-written driver, its commands in `sd_proto`/`sd_addr` and its tests are gone. G1 passed again on the unit with the new driver, at 52dcad33 (2026-11-29).
 - **A failed write blanks DON'T POWER OFF** before the bar turns red (`chimera_flasher::screen`, pure over a `Paint`; the bands `BAR` and `WARN` are constants; the plan carries the background).
 - **The tail is retried:** a whole-image CRC mismatch, an ECC error in it or a vector word that fails writes S1 again and checks again, three tries in all; a vector word left programmed wrong after the last try is erased once more, so `Failed` leaves erased vectors.
 - **A late op is waited out:** past its bound, as long again before FLASH_CR1 is written; still busy, the run fails with nothing more started.

@@ -91,5 +91,5 @@ The card is SPI2, read through `embedded_sdmmc`, and TAPE streaming already read
 - Spec `docs/superpowers/specs/2026-11-25-self-update-design.md`.
 - ADR 0025, 0137, 0198, 0251, 0266, 0272, 0286, 0341.
 - `chimera-image/src/{install,regs,header,judge}.rs`, `chimera-core/src/console/{bank2,put}.rs`, `chimera-hal/src/store.rs` (`Runs`, `Extents`), `chimera-fat/src/h7_spi.rs`, `chimera-flasher/src/{run,screen,sd,main}.rs`, embedded-sdmmc 0.10 (`SdCard`, MIT/Apache-2.0, already the firmware's), `chimera-board/src/{sd,card_dma,dfu,watchdog,bank2}.rs`, `chimera-bootloader/src/main.rs` (`vectors_valid`), `tools/bank1-budget.txt`, `tools/bank2-budget.txt`.
-- `~/dev/bank2-slots-research.md`. Ixox/preenfm3 65cb963 (GPLv3, read only): `bootloader/Src/main.c:116-129`, `bootloader/Src/bootloader.cpp:170-214, 250-251, 304-310, 373-410`.
+- Ixox/preenfm3 65cb963 (GPLv3, read only): `bootloader/Src/main.c:116-129`, `bootloader/Src/bootloader.cpp:170-214, 250-251, 304-310, 373-410`.
 - RM0433 § 4 (dual-bank flash, read-while-write, ECC, FLASH_CR1/SR1, no CR1 write under BSY/QW); DS12117 Table 51 (erase and program times); ARMv7-M ARM § B1.5.3 (VTOR), § B3.2.8 (CCR.BFHFNMIGN); SD Physical Layer Simplified Spec § 7 (SPI mode: CMD0/8/55/41/58/18/12).
