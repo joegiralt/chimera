@@ -204,7 +204,7 @@ fn apply(ui: &mut UiState, card: &mut Card, s: &mut dyn Store) {
 }
 
 /// What the focus band says on SETTINGS › TUNING's TUNING or MAPPING for
-/// Part `p`, and on MIXER › PRT's LEVEL (`notes::silent`), if anything.
+/// Part `p`, if anything.
 pub(crate) fn note_in(t: &Tuned, id: ParamId, p: PartId, part: &Part) -> Option<Line> {
     #[cfg(not(feature = "tuning"))]
     let _ = (t, p);
@@ -231,7 +231,6 @@ pub(crate) fn note_in(t: &Tuned, id: ParamId, p: PartId, part: &Part) -> Option<
             Some(_) if m.mapping == 0 => W::Continuous,
             Some(_) => W::Keyboard,
         },
-        PartParams::LEVEL => return crate::ui::notes::silent::expression(part),
         _ => return None,
     };
     Some(Line::new(word(w)))

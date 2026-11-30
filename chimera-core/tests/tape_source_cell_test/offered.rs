@@ -65,18 +65,10 @@ fn wave_passes_over_the_cards_plain_files() {
     let table = stem(&files[2]);
     let mut rig = Rig::new(&files);
     rig.tape(|t| t.machine = TapeMachine::Wave);
-    for _ in 0..4 {
-        rig.turn(1);
-        assert!(
-            [Some(table), None].contains(&card_row(&rig)),
-            "{}",
-            rig.band()
-        );
+    for delta in [1, 1, 1, 1, -1, -1, -1] {
+        rig.turn(delta);
+        assert_eq!(card_row(&rig), Some(table), "{delta}: {}", rig.band());
     }
-    // Every head is cached by now: straight onto it.
-    rig.turn(-1);
-    rig.turn(-1);
-    assert!([Some(table), None].contains(&card_row(&rig)));
     let mut rig = Rig::new(&files[2..3]);
     rig.tape(|t| t.machine = TapeMachine::Wave);
     rig.turn(1);
@@ -147,4 +139,207 @@ fn a_streamed_source_is_not_offered_to_a_machine_in_ram() {
     assert_eq!(rig.sound().source_ref(), Some(small.0.sref));
     rig.turn(-1);
     assert_eq!(rig.sound().source_ref(), Some(small.0.sref));
+}
+
+/// Past the last table the machine can play, whichever way, SOURCE stays
+/// on it, however many plain files lie past (more than the heads kept, so
+/// each is read again), and its name is there when it is back.
+#[test]
+fn the_last_playable_row_holds_both_ways() {
+    let plain = || (1..=20).map(|seed| source(seed, 6_000, "PLAIN"));
+    let table = wave_table(40, "SAW");
+    for (files, way) in [
+        (
+            [table.clone()]
+                .into_iter()
+                .chain(plain())
+                .collect::<Vec<_>>(),
+            1,
+        ),
+        (plain().chain([table.clone()]).collect(), -1),
+    ] {
+        let mut rig = Rig::new(&files);
+        rig.tape(|t| t.machine = TapeMachine::Wave);
+        rig.turn(1);
+        assert_eq!(card_row(&rig), Some(stem(&table)));
+        let named = rig.band();
+        assert!(named.starts_with("SAW"), "{named}");
+        for delta in [way, way, 3 * way, way] {
+            rig.turn(delta);
+            assert_eq!(
+                card_row(&rig),
+                Some(stem(&table)),
+                "{delta}: {}",
+                rig.band()
+            );
+            assert_eq!(rig.band(), named);
+        }
+    }
+}
+
+/// With a source in the pool that plays, left of the card's only table is
+/// that source, read past the plain files.
+#[test]
+fn back_past_plain_files_is_the_pool() {
+    let held = wave_table(41, "POOL");
+    let files = [
+        source(1, 6_000, "A"),
+        source(2, 6_000, "B"),
+        wave_table(3, "SAW"),
+    ];
+    let table = stem(&files[2]);
+    let mut rig = Rig::new(&files);
+    rig.pool(&[&held]);
+    rig.tape(|t| t.machine = TapeMachine::Wave);
+    rig.turn(1);
+    assert_eq!(rig.sound().source_ref(), Some(held.0.sref));
+    rig.turn(1);
+    assert_eq!(card_row(&rig), Some(table));
+    rig.turn(-1);
+    assert_eq!(card_row(&rig), None);
+    assert_eq!(rig.sound().source_ref(), Some(held.0.sref));
+}
+
+/// A turn while SOURCE passes over files keeps the row it left, and MIX +
+/// PLUS there loads nothing: the file under it isn't known to play.
+#[test]
+fn passing_over_files_takes_turns_and_loads_nothing() {
+    let files: Vec<_> = [wave_table(40, "SAW")]
+        .into_iter()
+        .chain((1..=6).map(|seed| source(seed, 6_000, "PLAIN")))
+        .collect();
+    let table = stem(&files[0]);
+    let mut rig = Rig::new(&files);
+    rig.tape(|t| t.machine = TapeMachine::Wave);
+    rig.turn(1);
+    assert_eq!(card_row(&rig), Some(table));
+    let sources = rig.ui.project().pool().source_count();
+    feed(&mut rig.ui, Input::turn(EncoderId::A, 1));
+    rig.work();
+    assert!(rig.ui.card_pending(), "BUSY over the next file");
+    rig.mix_plus();
+    assert_eq!(rig.toast().as_deref(), Some("CARD BUSY"));
+    feed(&mut rig.ui, Input::turn(EncoderId::A, 1));
+    while rig.ui.card_pending() {
+        rig.work();
+    }
+    assert_eq!(card_row(&rig), Some(table));
+    assert_eq!(rig.ui.project().pool().source_count(), sources);
+}
+
+/// Why a key on the Part is silent, as its toast says it (private #1078):
+/// what SOURCE says, and that MIX + PLUS loads only where it would.
+#[test]
+fn a_refused_key_says_what_is_true() {
+    use chimera_core::ui::notes::silent::{LOAD, PICK, why};
+    let said = |rig: &Rig| why(&rig.ui).map(|line| line.as_str().to_string());
+    let mut rig = Rig::new(&[choir()]);
+    assert_eq!(said(&rig).as_deref(), Some(PICK));
+    rig.turn(1);
+    assert_eq!(said(&rig).as_deref(), Some(LOAD), "a card row that fits");
+    rig.tape(|t| t.set_way(Way::Ping));
+    let mut seed = 20;
+    while rig.ui.project().pool().free() >= card_cost(file_len(&choir().0)).unwrap() {
+        let filler = source(seed, 20_000, "FILL");
+        rig.pool(&[&filler]);
+        seed += 1;
+    }
+    assert_eq!(
+        said(&rig).as_deref(),
+        Some(PING_NEEDS_RAM),
+        "MIX + PLUS refuses it"
+    );
+    // A wave table too big for the room left: never streamed.
+    let table = wave_table(3, "SAW");
+    let mut rig = Rig::new(std::slice::from_ref(&table));
+    rig.tape(|t| t.machine = TapeMachine::Wave);
+    rig.turn(1);
+    let mut seed = 20;
+    while rig.ui.project().pool().free() >= card_cost(file_len(&table.0)).unwrap() {
+        let filler = source(seed, 20_000, "FILL");
+        rig.pool(&[&filler]);
+        seed += 1;
+    }
+    let said_first = said(&rig);
+    rig.mix_plus();
+    assert_eq!(
+        said_first.as_deref(),
+        Some(rig.band().as_str()),
+        "as MIX + PLUS says"
+    );
+
+    // Its head unread (a read failed, then any key), and no room for it.
+    let mut rig = Rig::new(&[choir()]);
+    let mut seed = 20;
+    while rig.ui.project().pool().free() >= card_cost(file_len(&choir().0)).unwrap() {
+        let filler = source(seed, 20_000, "FILL");
+        rig.pool(&[&filler]);
+        seed += 1;
+    }
+    rig.s.fail_reads = true;
+    rig.turn(100);
+    assert_eq!(said(&rig).as_deref(), Some(READ_FAILED));
+    rig.feed(Input::turn(EncoderId::B, 1));
+    let SourceState::Card { cost, free, .. } = rig.ui.source_state() else {
+        panic!("{:?}", rig.ui.source_state());
+    };
+    let words = wont_fit_words(cost, free);
+    assert_eq!(said(&rig).as_deref(), Some(words.as_str()));
+
+    // A zone set on TRON, as its Part was saved.
+    let zones = SourceZones::new(&[Zone {
+        start: 0,
+        frames: 6_000,
+        key: 60,
+        root: 6_000,
+        period_q16: 100 << 16,
+    }])
+    .unwrap();
+    let (mut head, data) = source(6, 6_000, "ZONES");
+    (head.shape, head.sref.crc) = (Shape::ZoneSet, zone_set_crc(&zones, &data));
+    let layout = SourceLayout::zoned(head, zones).unwrap();
+    let mut bytes = vec![0; layout.held_len()];
+    let samples = write_descriptor(&layout, &mut bytes);
+    bytes[samples..].copy_from_slice(&data);
+    let mut rig = Rig::new(&[]);
+    rig.ui
+        .project_mut()
+        .source_store(head.sref, &bytes)
+        .unwrap();
+    rig.turn(1);
+    assert_eq!(rig.sound().source_ref(), Some(head.sref), "WALK plays it");
+    rig.tape(|t| t.set_way(Way::Tron));
+    assert_eq!(said(&rig).as_deref(), Some("ZONES: NOT TRON"));
+
+    // A streamed source: played, damaged, then on a machine in RAM.
+    let big = bed(3);
+    let mut rig = Rig::new(std::slice::from_ref(&big));
+    rig.tape(|t| t.set_way(Way::One));
+    rig.turn(1);
+    rig.load();
+    assert_eq!(said(&rig), None, "it plays");
+    let id = rig.ui.project().pool().find_source(big.0.sref).unwrap();
+    rig.registry().hold(id).unwrap().mark_damaged();
+    assert_eq!(said(&rig), None, "it plays, dropping out");
+    rig.tape(|t| t.machine = TapeMachine::Scrub);
+    assert_eq!(said(&rig).as_deref(), Some("SCRUB NEEDS RAM"));
+    let small = source(5, 6_000, "ARP");
+    rig.pool(&[&small]);
+    rig.turn(1);
+    rig.turn(-1);
+    assert_eq!(
+        rig.sound().source_ref(),
+        Some(small.0.sref),
+        "never offered"
+    );
+    assert_eq!(said(&rig), None);
+    rig.tape(|t| t.machine = TapeMachine::Wave);
+    assert_eq!(said(&rig).as_deref(), Some("NEEDS A WAVE TABLE"));
+    rig.ui.project_mut().edit_part(P1).sound.source = Some(TapeSource::from(choir().0.sref));
+    assert_eq!(said(&rig).as_deref(), Some(SOURCE_MISSING));
+    let mut rig = Rig::new(&[choir()]);
+    rig.turn(1);
+    rig.s.fail_reads = true;
+    rig.load();
+    assert_eq!(said(&rig).as_deref(), Some(READ_FAILED));
 }

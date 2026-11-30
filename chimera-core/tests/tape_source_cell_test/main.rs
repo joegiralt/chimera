@@ -31,14 +31,16 @@ use chimera_core::project::{
 };
 use chimera_core::storage::source_file;
 use chimera_core::storage::{
-    Card, CardEvent, SourceHead, SourceLayout, SystemSettings, SystemSync, TapeSource, WholeShape,
-    held_for_file_len, source_crc, source_file_min_len, write_descriptor, write_source,
+    Card, CardEvent, SourceHead, SourceLayout, SourceZones, SystemSettings, SystemSync, TapeSource,
+    WholeShape, Zone, held_for_file_len, source_crc, source_file_min_len, write_descriptor,
+    write_source, zone_set_crc,
 };
 use chimera_core::stream::layout::StreamFile;
 use chimera_core::stream::registry::StreamRegistry;
 use chimera_core::stream::stage::heads_for;
 use chimera_core::ui::UiState;
 use chimera_core::ui::animation::{FRAME_MS, UiTick};
+use chimera_core::ui::busy::ToastStep;
 use chimera_core::ui::meter::MeterView;
 use chimera_core::ui::settings::CardCx;
 use chimera_core::ui::source_cell::{
@@ -338,6 +340,13 @@ impl Rig {
                 let _ = swap.settle(link, || false);
             },
         );
+    }
+
+    fn toast(&mut self) -> Option<String> {
+        match self.ui.step_toast(0) {
+            ToastStep::Show(line) => Some(line.as_str().into()),
+            ToastStep::Idle | ToastStep::Ended => None,
+        }
     }
 
     fn sound(&self) -> &Sound {

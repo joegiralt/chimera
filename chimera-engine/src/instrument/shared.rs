@@ -36,7 +36,7 @@ pub struct PartAudio {
     pub loads: Loads,
     /// CC 11, expression (ADR 0263): the mix plays LEVEL and the sends
     /// under it (`part::expressed`). In the struct's padding.
-    pub expression: u8,
+    pub expression: crate::part::Expression,
     /// The pool's id for its Sound's source (spec § 4): what a TAPE
     /// note-on latches. `None` with no source, or none in the pool.
     pub source: Option<SourceId>,

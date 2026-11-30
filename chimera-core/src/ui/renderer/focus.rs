@@ -111,7 +111,7 @@ impl Renderer {
         let sound = &part.sound;
         let tuning = view
             .addr()
-            .and_then(|a| view::tuning_note(a, f.tuned, f.active_part, part));
+            .and_then(|a| view::part_note(a, f.tuned, f.active_part, part));
         let tonal = view.addr().and_then(|a| {
             view::tonal_note(a, &f.ctx)
                 .or_else(|| view::kit_or_voices_note(a, f.pads.kit, f.parts, f.active_part))

@@ -119,14 +119,15 @@ impl UiState {
             let part = self.project.part(p);
             let (on, full, e) = (
                 part.mix.channel == ch,
-                part.expression() == 127,
+                part.expression().lowered().is_none(),
                 part.sound.params.engine(),
             );
             if !on {
                 continue;
             }
             if !full {
-                self.project.set_expression(p, 127);
+                self.project
+                    .set_expression(p, crate::part::Expression::FULL);
             }
             for which in 0..2 {
                 if let Some(at) = crate::midi_map::builtin::shift_target(e, which) {

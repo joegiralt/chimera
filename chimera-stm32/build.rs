@@ -195,6 +195,7 @@ ASSERT(_stack_start - _stack_end >= 32K, "DTCM must keep at least 32 KB of stack
       .text.*12chimera_core2ui11source_cell4card5stops .text.*12chimera_core2ui11source_cell4card9heads_key
       .text.*12chimera_core2ui11source_cell4card11moved_heads* .text.*12chimera_core2ui11source_cell4card*10SourceCell4size
       .text.*12chimera_core2ui11source_cell4card*10SourceCell7turn_in .text.*12chimera_core2ui11source_cell4card*10SourceCell4pick
+      .text.*12chimera_core2ui11source_cell4card*10SourceCell4walk
       .text.*12chimera_core2ui11source_cell4card*10SourceCell7load_in .text.*12chimera_core2ui11source_cell4card*10SourceCell7kind_in
       .text.*12chimera_core2ui11source_cell4card*10SourceCell9rehead_in .text.*12chimera_core2ui11source_cell4card*10SourceCell6run_in
       .text.*7project8streamed*10StreamLoad5start .text.*7project8streamed*10StreamLoad5found

@@ -156,7 +156,7 @@ pub fn card_cost(size: u32) -> Option<Cost> {
     held_for_file_len(size).map(|h| Cost::of(SOURCE_HEAD + h as usize))
 }
 
-fn held(pool: &Pool, s: SourceId) -> Option<SourceRef> {
+pub(crate) fn held(pool: &Pool, s: SourceId) -> Option<SourceRef> {
     pool.source(s).filter(|e| !e.absent()).map(|e| e.r)
 }
 
@@ -453,12 +453,48 @@ impl SourceMemo {
     }
 }
 
+/// A card row: its stem and its file's size.
+pub(crate) type CardAt = (Stem, u32);
+
+/// The way SOURCE was turned.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Toward {
+    Prev,
+    Next,
+}
+
+impl Toward {
+    #[inline(always)]
+    fn of(delta: i8) -> Toward {
+        if delta < 0 {
+            Toward::Prev
+        } else {
+            Toward::Next
+        }
+    }
+
+    /// A detent that way.
+    #[inline(always)]
+    fn detent(self) -> i8 {
+        match self {
+            Toward::Prev => -1,
+            Toward::Next => 1,
+        }
+    }
+}
+
 /// What a queued head read is for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HeadFor {
-    /// The row's name, and whether its shape plays: SOURCE was turned
-    /// `delta` onto it.
-    Name { delta: i8 },
+    /// The row's name, and whether its shape plays, SOURCE turned onto it
+    /// `toward` from card row `from`, if it stood on one: it is back there
+    /// if nothing past the files it passes over plays.
+    Name {
+        toward: Toward,
+        from: Option<CardAt>,
+    },
+    /// The row's name alone: SOURCE is back on it.
+    Label,
     /// A pick: the name, and ROOT and PERIOD for the Part.
     Pick,
     /// A library load's source, too big whole: the head, then its load
@@ -504,6 +540,9 @@ pub struct SourceCell {
     at: Option<(PartId, Stem, u32)>,
     job: Option<SourceJob>,
     note: Option<SourceNote>,
+    /// The Part a refused key was last explained on, and the reason's
+    /// `SourceState::key` (`notes::silent`): said once.
+    pub(crate) told: Option<(PartId, u32)>,
     /// A streamed source whose heads its Part moved off, and since how
     /// many frames.
     #[cfg(feature = "tape")]
@@ -588,6 +627,7 @@ impl SourceCell {
         at: None,
         job: None,
         note: None,
+        told: None,
         #[cfg(feature = "tape")]
         wait: None,
         #[cfg(feature = "tape")]
@@ -727,9 +767,10 @@ impl SourceCell {
         self.note = None;
     }
 
-    /// A page entered: off any card row; the card is listed again.
+    /// A page entered: off any card row; the card is listed again, and a
+    /// refused key explained again.
     pub fn leave(&mut self) {
-        (self.at, self.card) = (None, None);
+        (self.at, self.card, self.told) = (None, None, None);
     }
 
     /// A project loaded: the memory starts empty (RAM only).

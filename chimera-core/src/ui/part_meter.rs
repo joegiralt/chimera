@@ -12,6 +12,7 @@ use crate::MidiChannel;
 use crate::dsp::DB_PER_OCTAVE;
 use crate::hw::MAX_PARTS;
 use crate::mpe::Zones;
+use crate::part::Expression;
 use crate::part_peaks::{self, PART_PEAKS, Peak, Watch};
 use crate::project::PartId;
 use crate::ui::renderer::Parts;
@@ -163,42 +164,21 @@ impl Meter {
     }
 }
 
-/// The expression (CC 11, ADR 0263) that plays the edited Part under its
-/// LEVEL, if one does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Lowered(u8);
-
-impl Lowered {
-    pub const NONE: Lowered = Lowered(crate::part::FULL_EXPRESSION);
-
-    /// The expression, if under full.
-    #[inline(always)]
-    pub fn by(self) -> Option<u8> {
-        (self != Self::NONE).then_some(self.0)
-    }
-
-    /// What LEVEL's cell and band redraw on.
-    #[inline(always)]
-    pub fn key(self) -> u32 {
-        u32::from(self.0)
-    }
-}
-
 /// Every Part's meter, the band's redraw key for them (`key`), and the
-/// edited Part's `Lowered`, kept by each frame so bank 1 reads them
+/// edited Part's expression, kept by each frame so bank 1 reads them
 /// without a door call: the UI's state (`UiState::meters`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PartMeters {
     meters: [Meter; MAX_PARTS],
     key: u32,
-    lowered: Lowered,
+    expression: Expression,
 }
 
 impl PartMeters {
     pub const REST: PartMeters = PartMeters {
         meters: [Meter::REST; MAX_PARTS],
         key: 0,
-        lowered: Lowered::NONE,
+        expression: Expression::FULL,
     };
 
     pub fn get(&self, p: PartId) -> &Meter {
@@ -211,10 +191,10 @@ impl PartMeters {
         self.key
     }
 
-    /// None off MIXER › PRT and its pages.
+    /// The edited Part's expression; full off MIXER › PRT and its pages.
     #[inline(always)]
-    pub fn lowered(&self) -> Lowered {
-        self.lowered
+    pub fn expression(&self) -> Expression {
+        self.expression
     }
 }
 
@@ -273,9 +253,9 @@ pub fn frame(m: &mut PartMeters, s: Shown<'_>) {
             dt,
         } => {
             part_peaks::watch(Watch::Up);
-            m.lowered = match parts.get(at.index()) {
-                Some(part) => Lowered(part.expression()),
-                None => Lowered::NONE,
+            m.expression = match parts.get(at.index()) {
+                Some(part) => part.expression(),
+                None => Expression::FULL,
             };
             for (&p, meter) in PartId::ALL.iter().zip(m.meters.iter_mut()) {
                 meter.step(part_peaks::of(p).take(), dt);

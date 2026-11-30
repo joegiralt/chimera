@@ -6,7 +6,7 @@
 //! table (`bank2::UiDoor`); `SourceCell`'s wrappers are bank 1's.
 
 use super::*;
-use crate::ui::notes::silent;
+use crate::ui::notes::silent::{self, Offered};
 
 /// The rows SOURCE stops on, in order: `rows` less the divider.
 #[inline(never)]
@@ -60,19 +60,41 @@ impl SourceCell {
 
     /// SOURCE turned `delta` detents on `part`, over the rows its machine
     /// can play (ADR 0350): a pool row plays at once; a card row is only
-    /// shown, dimmed, until MIX + PLUS loads it.
+    /// shown, dimmed, until MIX + PLUS loads it. Turned again while it
+    /// passes over files, it still comes back to the row it left.
     pub(crate) fn turn_in(&mut self, p: &mut Project, part: PartId, delta: i8) {
+        let from = match &self.job {
+            Some(SourceJob::Head {
+                part: on,
+                to: HeadFor::Name { from, .. },
+                ..
+            }) if *on == part => *from,
+            _ => match self.at {
+                Some((on, stem, size)) if on == part => Some((stem, size)),
+                _ => None,
+            },
+        };
+        self.walk(p, part, delta, from);
+    }
+
+    /// `turn_in`, from card row `from`.
+    #[inline(never)]
+    fn walk(&mut self, p: &mut Project, part: PartId, delta: i8, from: Option<CardAt>) {
         let Some(card) = self.card else {
             self.job = Some(SourceJob::List(part, delta));
             return;
         };
         let (mut steps, n) = stops(p.pool(), card.files());
+        let steps = steps.get_mut(..n).unwrap_or_default();
         let at = self.at.filter(|at| at.0 == part).map(|at| at.1);
-        let (n, from) = silent::offered(&mut steps, n, p, part, at, &self.heads);
-        let steps = &steps[..n];
-        let n = n as i32;
-        let from = from.map_or(if delta > 0 { -1 } else { n }, |i| i as i32);
-        let to = (from + i32::from(delta)).min(n - 1).max(0);
+        let Offered { kept, stands } = silent::offered(steps, p, part, at, &self.heads);
+        let n = kept as i32;
+        let here = stands.map_or(if delta > 0 { -1 } else { n }, |i| i as i32);
+        let to = (here + i32::from(delta)).min(n - 1).max(0);
+        // `steps` past `kept` is stale.
+        if kept == 0 {
+            return;
+        }
         let Some(&row) = steps.get(to as usize) else {
             return;
         };
@@ -87,17 +109,23 @@ impl SourceCell {
                 let size = self.size(stem).unwrap_or_default();
                 self.at = Some((part, stem, size));
                 if self.heads.get(stem).is_none() {
-                    let delta = delta.signum();
-                    self.job = Some(SourceJob::Head {
-                        part,
-                        stem,
-                        size,
-                        to: HeadFor::Name { delta },
-                    });
+                    let toward = Toward::of(delta);
+                    self.name(part, (stem, size), HeadFor::Name { toward, from });
                 }
             }
             SourceRow::Divider => {}
         }
+    }
+
+    /// Card row `row`'s head read for `to`.
+    #[inline(always)]
+    fn name(&mut self, part: PartId, (stem, size): CardAt, to: HeadFor) {
+        self.job = Some(SourceJob::Head {
+            part,
+            stem,
+            size,
+            to,
+        });
     }
 
     /// SOURCE is on card row `stem` of `part`.
@@ -107,18 +135,34 @@ impl SourceCell {
     }
 
     /// SOURCE on card row `head` of `size` B, which its head now says
-    /// `part`'s machine can't play: on the way it turned to the next row
-    /// that may, or with none that way, off the card.
+    /// `part`'s machine can't play: on `toward` to the next row that may,
+    /// or with none that way back to the row it left, the card's `from` or
+    /// what the Part plays.
     #[inline(always)]
-    fn skip_in(&mut self, p: &mut Project, part: PartId, head: &SourceHead, size: u32, delta: i8) {
+    fn skip_in(
+        &mut self,
+        p: &mut Project,
+        part: PartId,
+        (head, size): (&SourceHead, u32),
+        toward: Toward,
+        from: Option<CardAt>,
+    ) {
         let tape = &p.part(part).sound.params.tape;
         let cost = card_cost(size).unwrap_or_default();
         if silent::offers_card(tape, cost, Some(head)) {
             return;
         }
-        self.turn_in(p, part, delta);
-        if self.stands(part, head.sref.stem()) {
-            self.at = None;
+        self.walk(p, part, toward.detent(), from);
+        if !self.stands(part, head.sref.stem()) {
+            return;
+        }
+        self.at = None;
+        if let Some((stem, size)) = from {
+            self.at = Some((part, stem, size));
+            // Its head may have gone for the files passed over.
+            if self.heads.get(stem).is_none() {
+                self.name(part, (stem, size), HeadFor::Label);
+            }
         }
     }
 
@@ -247,10 +291,10 @@ impl SourceCell {
                             self.load_in(p, part);
                         }
                         // Read, it can't play there: on to the next that may.
-                        HeadFor::Name { delta } if self.stands(part, stem) => {
-                            self.skip_in(p, part, &h, size, delta);
+                        HeadFor::Name { toward, from } if self.stands(part, stem) => {
+                            self.skip_in(p, part, (&h, size), toward, from);
                         }
-                        HeadFor::Pick | HeadFor::Load | HeadFor::Name { .. } => {}
+                        HeadFor::Pick | HeadFor::Load | HeadFor::Name { .. } | HeadFor::Label => {}
                     }
                 }
                 Err(w) => self.note = Some(w),

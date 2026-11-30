@@ -8,7 +8,7 @@ use crate::block::Block;
 use crate::dsp::fx_bus::FxParams;
 use crate::hw::MAX_PARTS;
 use crate::params::EngineType;
-use crate::part::PartParams;
+use crate::part::{Expression, PartParams};
 use crate::preset::Sound;
 use crate::tracked::Tracked;
 
@@ -56,7 +56,7 @@ pub struct Part {
     /// (`part::expressed`); 127 is LEVEL as set. Played, never saved: a
     /// project load or NEW brings it back to 127. Beside `loads`, in the
     /// Part's padding: no RAM.
-    pub(in crate::project) expression: u8,
+    pub(in crate::project) expression: Expression,
     /// CC 73 and 72's offsets from 64 already applied to the Sound (ADR
     /// 0263): a Sound load clears them. In the padding too.
     pub(in crate::project) env: [i8; 2],
@@ -90,7 +90,7 @@ impl Part {
 
     /// CC 11's expression (ADR 0263), 127 none.
     #[optimize(size)]
-    pub fn expression(&self) -> u8 {
+    pub fn expression(&self) -> Expression {
         self.expression
     }
 
@@ -137,7 +137,7 @@ pub(super) fn new_part(i: usize) -> Part {
         origin: Origin::Init(EngineType::Algo),
         mix: PartParams::for_part(i),
         loads: Loads::default(),
-        expression: 127,
+        expression: Expression::FULL,
         env: [0; 2],
         #[cfg(feature = "controller-maps")]
         map_kept: None,

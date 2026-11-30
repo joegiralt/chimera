@@ -63,11 +63,12 @@ pub fn clash_note(v: &View, ctx: &SlotCtx) -> Option<&'static str> {
 /// SETTINGS › TUNING's TUNING cell.
 pub const TUNING: ParamAddr = ParamAddr::new(BlockRef::Part, crate::part::PartParams::TUNING);
 
-/// What the focus band says on SETTINGS › TUNING's TUNING or MAPPING for
-/// Part `p` (ADR 0240, 0259): a file's description, that MTS follows MIDI
-/// in, how MAPPING lays the keys. Bank 2's (`tuning::note_in`): closed,
-/// nothing.
-pub fn tuning_note(
+/// What the focus band says on a cell of Part `p`'s own: SETTINGS ›
+/// TUNING's TUNING or MAPPING (ADR 0240, 0259: a file's description, that
+/// MTS follows MIDI in, how MAPPING lays the keys), and MIXER › PRT's
+/// LEVEL under an expression (private #945). Bank 2's
+/// (`notes::silent::part_note`): closed, nothing.
+pub fn part_note(
     addr: ParamAddr,
     t: &crate::ui::tuning::Tuned,
     p: crate::project::PartId,
@@ -76,7 +77,7 @@ pub fn tuning_note(
     if addr.block != BlockRef::Part {
         return None;
     }
-    crate::bank2::ui_door(|u| u.tuning_note(t, addr.param, p, part)).flatten()
+    crate::bank2::ui_door(|u| u.part_note(t, addr.param, p, part)).flatten()
 }
 
 /// What TONAL's focus band says when its pad's machine has no PITCH:

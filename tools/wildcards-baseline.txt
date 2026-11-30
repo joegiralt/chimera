@@ -190,7 +190,6 @@ chimera-engine/src/dsp/tape_engine/note.rs 2
 chimera-engine/src/dsp/tape_engine/params.rs 1
 chimera-engine/src/dsp/tape_engine/state.rs 8
 chimera-engine/src/dsp/tape_engine/views.rs 5
-chimera-engine/src/dsp/tape_engine/wave.rs 1
 chimera-engine/src/dsp/va/render.rs 1
 chimera-engine/src/dsp/voice.rs 1
 chimera-engine/src/dsp/voice/cost.rs 2

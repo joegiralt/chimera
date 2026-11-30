@@ -304,14 +304,17 @@ pub(super) fn alg_pick(f: &Frame) -> Option<(bool, Option<u8>)> {
 
 /// A cell's text of its param at display value `v`
 /// (`cell_text::param_text`), out of line as it was: a caller builds no
-/// `CellCx`. LEVEL reads the expression (CC 11) that plays it down: it is saved nowhere, so nothing else on the panel says it
-/// (private #945). The focus band keeps LEVEL's number, and says why.
+/// `CellCx`. LEVEL reads the expression (CC 11) that plays it down: it is
+/// saved nowhere, so nothing else on the panel says it (private #945). The
+/// focus band keeps LEVEL's number, and says why.
 #[inline(never)]
 fn param_text(f: &Frame, i: usize, view: &View, v: f32) -> FmtBuf {
-    if let (Some(by), LEVEL_CELL) = (f.meters.lowered().by(), i) {
+    if let Some(by) = f.meters.expression().lowered()
+        && view.addr() == Some(PART_LEVEL)
+    {
         let mut buf = FmtBuf::new();
         core::fmt::Write::write_str(&mut buf, "EXP ").ok();
-        crate::ui::fmt::fixed(&mut buf, f32::from(by), 0, "");
+        crate::ui::fmt::fixed(&mut buf, f32::from(by.get()), 0, "");
         return buf;
     }
     cell_text::param_text(&f.cell(), i, view, v)
@@ -338,10 +341,9 @@ pub(super) fn strips_key(strips: &[viz::Strip], selected: usize) -> u32 {
 /// The matrix page shows the selected amount through this display slot.
 pub const MATRIX_AMOUNT_SLOT: usize = 4;
 
-/// Amount −127..127 as a 0..1 display value (0 at the centre).
+/// MIXER › PRT's LEVEL.
+const PART_LEVEL: ParamAddr = ParamAddr::new(BlockRef::Part, crate::part::PartParams::LEVEL);
 /// The filter LEVEL, whose cell (FLT › FX's INPUT) carries the clip LED.
-/// MIXER › PRT's LEVEL cell: its sub-pages have none there.
-const LEVEL_CELL: usize = 3;
 const LEVEL: ParamAddr = ParamAddr::new(BlockRef::Filter, crate::params::FilterParams::LEVEL);
 const PLACE: ParamAddr = ParamAddr::new(
     BlockRef::VoiceFx,
@@ -398,6 +400,7 @@ pub fn led_key(f: &Frame) -> u32 {
     }
 }
 
+/// Amount −127..127 as a 0..1 display value (0 at the centre).
 pub fn amount_value(amount: i8) -> f32 {
     0.5 + amount as f32 / 254.0
 }

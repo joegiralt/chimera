@@ -266,9 +266,12 @@ impl UiState {
         }
     }
 
-    /// MIX + PLUS on SOURCE's card row: none while a library load is pending.
+    /// MIX + PLUS on SOURCE's card row: none beside a library load or a
+    /// SOURCE card job, one passing over files among them, and it says so.
     pub(super) fn load_source(&mut self, part: PartId) {
-        if !self.lib.busy() {
+        if self.lib.busy() || self.src.busy() {
+            self.card_busy();
+        } else {
             self.src.load(&mut self.project, part);
         }
     }

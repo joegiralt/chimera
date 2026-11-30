@@ -6,6 +6,8 @@
 //! and pan, and how its played keys follow ORBIT (SNAP, HELD).
 //! One `Block`, so it gets pages and snap like any other.
 
+use chimera_midi::value::U7;
+
 use crate::MidiChannel;
 use crate::block::{
     Block, Change, DiskCode, Motion, ParamId, ParamSpec, Smoothing, ValFmt, apply_code,
@@ -268,14 +270,34 @@ impl Voicing {
     }
 }
 
-/// The expression (CC 11) that leaves LEVEL as it is.
-pub const FULL_EXPRESSION: u8 = 127;
+/// A Part's expression (CC 11, ADR 0263): how far under its LEVEL it plays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Expression(U7);
 
-/// LEVEL `level` under expression `e` (CC 11, ADR 0263): (e / 127)², GM's
-/// 40 log10 law; `level` itself, bit for bit, at 127.
-pub fn expressed(level: f32, e: u8) -> f32 {
-    let e = f32::from(e) / 127.0;
-    level * (e * e)
+impl Expression {
+    /// LEVEL as set.
+    pub const FULL: Expression = Expression(U7::MAX);
+
+    pub const fn new(cc: U7) -> Self {
+        Expression(cc)
+    }
+
+    pub const fn get(self) -> u8 {
+        self.0.get()
+    }
+
+    /// Itself, under full.
+    #[inline(always)]
+    pub fn lowered(self) -> Option<Self> {
+        (self != Self::FULL).then_some(self)
+    }
+}
+
+/// LEVEL `level` under `by`: (by / 127)², GM's 40 log10 law; `level` itself,
+/// bit for bit, at full.
+pub fn expressed(level: f32, by: Expression) -> f32 {
+    let share = f32::from(by.get()) / f32::from(Expression::FULL.get());
+    level * (share * share)
 }
 
 /// TUNING's choices: 12-TET, the named temperaments

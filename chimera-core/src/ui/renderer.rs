@@ -355,7 +355,7 @@ impl Renderer {
         // The focused cell's pickup hint rides with its text (§ 8.3).
         let pickup = f.pickup.map_or(0, |h| h.as_ptr() as usize as u32);
         // LEVEL's cell and band follow the Part's expression (private #945).
-        let by = f.meters.lowered().key();
+        let by = u32::from(f.meters.expression().get());
         region::settings_key(&[text.as_str().as_bytes(), label.as_str().as_bytes()]) ^ pickup ^ by
     }
 

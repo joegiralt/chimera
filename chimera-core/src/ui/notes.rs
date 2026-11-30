@@ -409,12 +409,16 @@ enum W {
     KeyHigh,
     KeyHit,
     KeyPart,
+    Expression,
+    Control,
+    NoSource,
+    NotLoaded,
 }
 
 /// Each word with its text, in `W`'s order (checked below): one table, so
 /// a word and its text can't part. Read only at compile time: the bytes
 /// reach the build through `WORDS` alone.
-const TABLE: [(W, &str); 24] = [
+const TABLE: [(W, &str); 28] = [
     (W::Vca, "VCA:"),
     (W::Replaces, "ROUTES REPLACE CONTOUR"),
     (W::SumStarts, "SUM STARTS AT AMP BASE"),
@@ -439,6 +443,10 @@ const TABLE: [(W, &str); 24] = [
     (W::KeyHigh, "HEARS ALL BUT THE BASS"),
     (W::KeyHit, "EVERY HIT PUSHES IT ALIKE"),
     (W::KeyPart, "DUCKS ALL BUT ITSELF"),
+    (W::Expression, "EXPRESSION "),
+    (W::Control, " (CC 11)"),
+    (W::NoSource, "NO SOURCE: PICK ONE, MIX + PLUS LOADS IT"),
+    (W::NotLoaded, "NOT LOADED \u{b7} MIX + PLUS LOADS IT"),
 ];
 
 // Row `i` is word `i`: `word` indexes the table by `W`.

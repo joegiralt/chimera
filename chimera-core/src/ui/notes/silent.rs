@@ -4,74 +4,94 @@
 //! Why a Part is silent or quiet, said on screen: a TAPE key its source
 //! refuses (private #1078), a LEVEL an expression plays down
 //! (private #945); and the sources SOURCE offers a machine
-//! (private #1082, ADR 0350). Bank 2's with `ui::notes` (its glob), its words named statics.
+//! (private #1082, ADR 0350). Bank 2's with `ui::notes` (its glob).
 
 use core::fmt::Write;
 
+use super::{W, word};
+use crate::block::ParamId;
+use crate::dsp::tape_engine::needs_ram;
 use crate::dsp::tape_engine::params::TapeEngineParams;
-use crate::dsp::tape_engine::read::Shape;
-use crate::dsp::tape_engine::{Way, needs_ram};
 use crate::params::EngineType;
+use crate::part::PartParams;
 use crate::preset::Part;
 use crate::project::arena::{ARENA_BYTES, Cost};
-use crate::project::{Line, PartId, Pool, Project};
+use crate::project::{Line, LoadKind, PartId, Pool, Project};
 use crate::storage::{SourceHead, SourceRef, Stem};
 use crate::ui::UiState;
 use crate::ui::busy::Toast;
 use crate::ui::fmt::FmtBuf;
-use crate::ui::source_cell::{HeadCache, SourceRow};
+use crate::ui::source_cell::{HeadCache, SourceRow, held, refusal_words, wont_fit_words};
+use crate::ui::tuning::{self, Tuned};
 use crate::ui::view::SourceState;
 
-static EXPRESSION_BYTES: [u8; 11] = *b"EXPRESSION ";
-static CONTROL_BYTES: [u8; 8] = *b" (CC 11)";
-static PICK_BYTES: [u8; 40] = *b"NO SOURCE: PICK ONE, MIX + PLUS LOADS IT";
-static LOAD_BYTES: [u8; 33] = *b"NOT LOADED \xc2\xb7 MIX + PLUS LOADS IT";
-static EXPRESSION: &str = text(&EXPRESSION_BYTES);
-static CONTROL: &str = text(&CONTROL_BYTES);
 /// A key on a TAPE Part with no source.
-pub static PICK: &str = text(&PICK_BYTES);
-/// A key on a TAPE Part whose SOURCE sits on a card row it hasn't loaded.
-pub static LOAD: &str = text(&LOAD_BYTES);
+pub static PICK: &str = word(W::NoSource);
+/// A key on a TAPE Part whose SOURCE sits on a card row MIX + PLUS loads.
+pub static LOAD: &str = word(W::NotLoaded);
 
-/// `bytes`' words; all are UTF-8 (`the_silent_toasts_fit`).
-const fn text(bytes: &'static [u8]) -> &'static str {
-    match core::str::from_utf8(bytes) {
-        Ok(words) => words,
-        Err(_) => "",
+/// What the focus band says on a Part's `param`: MIXER › PRT's LEVEL
+/// (`expression`), or SETTINGS › TUNING's cells (`tuning::note_in`).
+pub(crate) fn part_note(tuned: &Tuned, param: ParamId, at: PartId, part: &Part) -> Option<Line> {
+    match param {
+        PartParams::LEVEL => expression(part),
+        _ => tuning::note_in(tuned, param, at, part),
     }
 }
 
 /// What LEVEL's band says of `part` while an expression (CC 11, ADR 0263)
 /// plays it down: `EXPRESSION 64 (CC 11)`.
-pub(crate) fn expression(part: &Part) -> Option<Line> {
-    let by = part.expression();
-    if by == crate::part::FULL_EXPRESSION {
-        return None;
-    }
+fn expression(part: &Part) -> Option<Line> {
+    let by = part.expression().lowered()?;
     let mut buf = FmtBuf::new();
-    buf.write_str(EXPRESSION).ok();
-    crate::ui::fmt::fixed(&mut buf, f32::from(by), 0, CONTROL);
+    buf.write_str(word(W::Expression)).ok();
+    crate::ui::fmt::fixed(&mut buf, f32::from(by.get()), 0, word(W::Control));
     Some(Line::new(buf.as_str()))
 }
 
 /// A live key the edited Part's TAPE refused since the last pass: why, as
-/// a toast, once while it is up. `played` keeps the last Part that refused
-/// one: the edited Part, or one layered on its channel.
+/// a toast, over no other toast, and once: not again until the reason
+/// changes or the page is left, so a clip on the Part doesn't keep it up.
+/// `played` keeps the last Part that refused one: the edited Part, or one
+/// layered on its channel.
 #[inline(never)]
 pub(crate) fn refused_key(ui: &mut UiState) {
+    let at = ui.active_part;
+    if let Some((on, reason)) = ui.src.told
+        && (on != at || reason != ui.source_state().key())
+    {
+        ui.src.told = None;
+    }
     let Some(refused) = crate::played::take_refused() else {
         return;
     };
-    let (at, refused) = (ui.project.part(ui.active_part), ui.project.part(refused));
-    if at.sound.engine() != EngineType::Tape || refused.mix.channel != at.mix.channel {
+    let (part, refused) = (ui.project.part(at), ui.project.part(refused));
+    if part.sound.engine() != EngineType::Tape
+        || refused.mix.channel != part.mix.channel
+        || ui.src.told.is_some()
+        || ui.toast.text().is_some()
+    {
         return;
     }
+    let Some(text) = why(ui) else { return };
+    ui.src.told = Some((at, ui.source_state().key()));
+    let ms = Toast::INFO_MS;
+    ui.toast.show(Toast { text, ms });
+}
+
+/// Why the edited TAPE Part plays nothing; `None` while it would play.
+pub fn why(ui: &UiState) -> Option<Line> {
     let mut buf = FmtBuf::new();
-    let why = match ui.source_state() {
-        // Playing by now.
-        SourceState::Held { .. } | SourceState::Damaged => return,
+    Some(Line::new(match ui.source_state() {
+        SourceState::Held { .. } | SourceState::Damaged => return None,
         SourceState::None => PICK,
-        SourceState::Card { .. } => LOAD,
+        SourceState::Card {
+            stem, cost, free, ..
+        } => match ui.src.kind_in(&ui.project, ui.active_part, stem) {
+            Some((_, LoadKind::Refused(why))) => refusal_words(why),
+            Some(_) | None if cost > free => return Some(wont_fit_words(cost, free)),
+            Some(_) | None => LOAD,
+        },
         state @ (SourceState::Absent(_)
         | SourceState::NotWaveTable
         | SourceState::ZonesOnTron
@@ -80,40 +100,44 @@ pub(crate) fn refused_key(ui: &mut UiState) {
             state.text(&mut buf);
             buf.as_str()
         }
-    };
-    let text = Line::new(why);
-    if !ui.toast.shows(&text) {
-        let ms = Toast::INFO_MS;
-        ui.toast.show(Toast { text, ms });
-    }
+    }))
 }
 
-/// `steps`, SOURCE's first `count` rows, cut in place to those `part`'s machine can play
+/// What `offered` leaves of SOURCE's rows.
+pub(crate) struct Offered {
+    /// How many, from the first.
+    pub kept: usize,
+    /// Where SOURCE stands among them, if on one.
+    pub stands: Option<usize>,
+}
+
+/// `steps`, SOURCE's rows, cut in place to those `part`'s machine can play
 /// (ADR 0350) and the one it stands on: card row `at`, else the pool
-/// source it plays. How many, and where it stands.
+/// source it plays.
 #[inline(never)]
 pub(crate) fn offered(
     steps: &mut [SourceRow],
-    count: usize,
     project: &Project,
     part: PartId,
     at: Option<Stem>,
     heads: &HeadCache,
-) -> (usize, Option<usize>) {
+) -> Offered {
     let sound = &project.part(part).sound;
     let tape = &sound.params.tape;
     let pool = project.pool();
-    let (mut kept, mut stands) = (0, None);
-    let mut step = 0;
-    while step < count {
+    let mut out = Offered {
+        kept: 0,
+        stands: None,
+    };
+    for step in 0..steps.len() {
         let Some(&row) = steps.get(step) else { break };
-        step += 1;
         let (here, offered) = match row {
             SourceRow::Pool(id) => {
-                let held = pool.source(id).filter(|row| !row.absent()).map(|row| row.r);
-                let Some(held) = held else { continue };
-                let playing = matches!(sound.source_ref(), Some(playing) if playing == held);
-                (at.is_none() && playing, offers_held(tape, held, pool))
+                let Some(source) = held(pool, id) else {
+                    continue;
+                };
+                let playing = matches!(sound.source_ref(), Some(playing) if playing == source);
+                (at.is_none() && playing, offers_held(tape, source, pool))
             }
             SourceRow::Card { stem, cost } => {
                 let here = matches!(at, Some(at) if at == stem);
@@ -123,16 +147,16 @@ pub(crate) fn offered(
             SourceRow::Divider => continue,
         };
         if here {
-            stands = Some(kept);
+            out.stands = Some(out.kept);
         }
         if (here || offered)
-            && let Some(to) = steps.get_mut(kept)
+            && let Some(to) = steps.get_mut(out.kept)
         {
             *to = row;
-            kept += 1;
+            out.kept += 1;
         }
     }
-    (kept, stands)
+    out
 }
 
 /// SOURCE offers the pool's `source` to a Part on `tape`: it plays there.
@@ -145,14 +169,13 @@ fn offers_held(tape: &TapeEngineParams, source: SourceRef, pool: &Pool) -> bool 
 }
 
 /// SOURCE offers a card file of `cost`, its `head` once read, to a Part on
-/// `tape`: its shape plays there, and a machine that needs its source in
-/// RAM is offered none the empty arena couldn't hold. Until its head is
-/// read, a file's shape may play.
+/// `tape`: its shape plays there (`Way::plays`), and a machine that needs
+/// its source in RAM is offered none the empty arena couldn't hold. Until
+/// its head is read, a file's shape may play.
 pub(crate) fn offers_card(tape: &TapeEngineParams, cost: Cost, head: Option<&SourceHead>) -> bool {
-    let shape = match (head, tape.way()) {
-        (Some(head), Way::Wave) => head.shape == Shape::Transwave,
-        (Some(head), Way::Tron) => head.shape != Shape::ZoneSet,
-        _ => true,
+    let shape = match head {
+        Some(head) => tape.way().plays(head.shape),
+        None => true,
     };
     shape && (cost <= Cost::of(ARENA_BYTES) || needs_ram(tape).is_none())
 }

@@ -5,6 +5,7 @@
 //! once written.
 
 use super::oneshot::{Slice, SliceCode};
+use super::read::Shape;
 use super::stretch::units::{GrainLen, Length, Spray, StretchEnd};
 use crate::block::{DiskCode, ParamId};
 
@@ -162,6 +163,16 @@ impl Way {
         Way::Stretch,
         Way::Wave,
     ];
+
+    /// Plays a source of `shape`: WAVE a wave table alone, TRON no zone set
+    /// (per-key zones are the streamed TRON's, spec § 8), the rest any.
+    pub fn plays(self, shape: Shape) -> bool {
+        match self {
+            Way::Wave => shape == Shape::Transwave,
+            Way::Tron => shape != Shape::ZoneSet,
+            Way::One | Way::Loop | Way::Ping | Way::Scrub | Way::Stretch => true,
+        }
+    }
 
     pub const fn of(m: TapeMachine, d: Direction, tron: Tron) -> Way {
         match (m, d, tron) {

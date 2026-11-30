@@ -1264,7 +1264,7 @@ chimera-engine/src/params.rs 7
 chimera-engine/src/params/filter.rs 8
 chimera-engine/src/params/out.rs 4
 chimera-engine/src/params/pitch.rs 1
-chimera-engine/src/part.rs 10
+chimera-engine/src/part.rs 8
 chimera-engine/src/part_eq/bill.rs 2
 chimera-engine/src/part_eq/door.rs 2
 chimera-engine/src/part_eq/dsp.rs 26
