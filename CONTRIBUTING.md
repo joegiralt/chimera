@@ -9,9 +9,13 @@
   firmware code: the shared engine and every hardware port.
 - [chimera-releases](https://github.com/joegiralt/chimera-releases) is the
   PreenFM3's user side: the editor, the site, the manual and the
-  downloads. It has its own `CONTRIBUTING.md`.
+  downloads.
 
-An issue goes in the repository its fix would land in
+An issue goes in the repository its fix would land in, labelled `preenfm3`
+or `blackbox` for one machine, or neither for the shared engine. If you
+play Chimera rather than work on it, file a PreenFM3 problem in
+chimera-releases: an issue that turns out to be in the firmware is
+transferred to joegiralt/chimera
 ([ADR 0346](docs/adr/0346-the-public-repo-takes-the-issues-and-old-numbers-read-private.md)).
 
 ## Pull requests
@@ -30,24 +34,16 @@ The pull requests here work like this:
 
 - The body closes each issue it resolves with `Closes
   joegiralt/chimera#123`: GitHub does not read the short `chimera#123`.
-- It says what changed, how it was checked and what review found.
+- It says what changed and how it was checked.
 - Commit messages are short and plain, with no `fix:`-style prefixes.
-- `just check` passes first, and so does `just idents`, which it includes.
+- `just check` passes first.
 - Nothing private goes in: `python3 -I tools/oss_export.py scan .
   --no-deny` fails on emails, keys, home paths, audio and patch banks, and
-  CI runs it.
+  CI runs it. Run it before each push: it reads the last commit and the
+  working tree, not the commits before.
 
 ## Issues
 
-- Firmware bugs go in
-  [joegiralt/chimera](https://github.com/joegiralt/chimera/issues); the
-  PreenFM3's editor, site, manual and downloads in
-  [chimera-releases](https://github.com/joegiralt/chimera-releases/issues).
-- If you play Chimera rather than work on it, file in chimera-releases.
-  An issue there that turns out to be in the firmware is transferred to
-  joegiralt/chimera.
-- A platform label says which machine: `preenfm3`, `blackbox` (1010
-  Blackbox) or `kick` (Behringer KICK), or none for the shared engine.
 - Every issue carries one of `bug` (something is broken), `enhancement`
   (makes an existing feature better) or `feature` (something that doesn't
   exist yet). Epics, questions and owed hardware checks carry none.
@@ -137,10 +133,11 @@ These hold for every change, and the checks enforce most of them.
   `just check` holds each build to its budget.
 - `just check` passes: tests, clippy with `-D warnings`, `cargo fmt`,
   the header check and the secrets scan, the file-size, name and lint
-  ratchets, and the firmware builds. CI runs it a part a job: the file-size check with the
-  tools' tests and the lint ratchets with clippy on every push and pull
-  request, the name ratchet (`just idents`) nightly with the bench and
-  release builds, so run `just idents` yourself before a pull request.
+  ratchets, and the firmware builds. CI runs it a part a job: the
+  file-size check with the tools' tests and the lint ratchets with clippy
+  on every push and pull request, the name ratchet (`just idents`) nightly
+  with the bench and release builds, so run `just idents` yourself before
+  a pull request.
 
 ### Splitting a big file
 
@@ -172,8 +169,7 @@ Every port lives in this repository, beside the PreenFM3's
 ([ADR 0346](docs/adr/0346-the-public-repo-takes-the-issues-and-old-numbers-read-private.md)
 § 2).
 
-1. Open an issue (`feature`, with a platform label for the machine) and
-   agree the shape there first, as for any large change. Decisions that
+1. Open an issue and agree the shape there first. Decisions that
    constrain later work get an ADR.
 2. Shared code is `chimera-engine` (what the audio runs) and
    `chimera-core` (UI, console, parameters), both `no_std`. They reach the
@@ -183,14 +179,14 @@ Every port lives in this repository, beside the PreenFM3's
    adds its own crates next to those.
 3. `chimera-hal` still holds the PreenFM3's sizes as constants
    (`SCREEN_WIDTH`, `NUM_ENCODERS`, `NUM_BUTTONS`), as does some of the UI.
-   Moving one is a refactor of shared code: move-only, the goldens
-   bit-identical, and the PreenFM3's bank budgets still met.
+   Making one a port's own value changes shared code: the PreenFM3's
+   goldens and bank budgets still hold.
 4. A new crate goes in the workspace's `members`, takes
    `lints.workspace = true`, and has headers (`just headers`). Its builds,
    tests and clippy runs go in the Justfile's `check` parts, which are
    what CI runs.
-5. The machine's downloads, manual, editor and site go in a releases
-   repository of its own, with its own version numbers. The commit a
-   release was built from is tagged here as `<machine>-v<version>`
-   (`preenfm3-v0.4.0`)
+5. Releases are per machine, each with its own version numbers, outside
+   this repository (ADR 0346 § 2 has where the PreenFM3's and the
+   Blackbox's go). The commit a release was built from is tagged here as
+   `<machine>-v<version>` (`preenfm3-v0.4.0`)
    ([ADR 0339](docs/adr/0339-the-code-gets-its-own-public-repo.md) § 3).

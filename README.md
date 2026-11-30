@@ -142,7 +142,7 @@ until a contributor licence agreement is in place, before 1.0.
 
 A bug goes to the repository its fix would land in. Bugs in the firmware
 code go to [this repository's issues](https://github.com/joegiralt/chimera/issues),
-labelled `preenfm3`, `blackbox` or `kick` for one machine, or none for the
+labelled `preenfm3` or `blackbox` for one machine, or neither for the
 shared engine. Bugs in the editor, the site, the user guide and the
 downloads go to [chimera-releases' issues](https://github.com/joegiralt/chimera-releases/issues).
 If you are not sure, file a PreenFM3 problem in chimera-releases: an
