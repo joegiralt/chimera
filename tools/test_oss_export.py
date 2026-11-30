@@ -6,6 +6,7 @@ repo scans clean (standard library only). Every planted secret is built at
 run time, so this file scans clean itself."""
 
 import importlib.util
+import os
 import pathlib
 import subprocess
 import tempfile
@@ -150,8 +151,10 @@ NAME = "docs/leak.txt"
 
 
 def run_git(root, *args):
-    who = ["-c", "user.name=x", "-c", f"user.email=x{AT}example.org"]
-    subprocess.run(["git", "-C", str(root), *who, *args], check=True, capture_output=True)
+    """git in the test's own repo, never one the caller's GIT_* names."""
+    config = ["-c", "user.name=x", "-c", f"user.email=x{AT}example.org", "-c", "commit.gpgsign=false"]
+    command = ["git", "-C", str(root), *config, *args]
+    subprocess.run(command, env=oss.own_env(), check=True, capture_output=True)
 
 
 class Checkout(unittest.TestCase):
@@ -258,6 +261,46 @@ class Checkout(unittest.TestCase):
         self.assertEqual(self.found(), set())
         run_git(self.root, "add", "-f", NAME)
         self.assertEqual(self.found(), {"AWS key"})
+
+    def test_git_variables_name_no_other_repo(self):
+        other = self.root.parent / "other"
+        other.mkdir()
+        (other / "theirs.txt").write_text("x\n")
+        run_git(other, "init", "-q")
+        run_git(other, "add", "-A")
+        run_git(other, "commit", "-qm", "theirs")
+
+        def held():
+            return {file: file.read_bytes() for file in other.rglob("*") if file.is_file()}
+
+        before = held()
+        names = {
+            "GIT_DIR": other / ".git",
+            "GIT_WORK_TREE": other,
+            "GIT_INDEX_FILE": other / ".git/index",
+            "GIT_OBJECT_DIRECTORY": other / ".git/objects",
+            "GIT_COMMON_DIR": other / ".git",
+        }
+        with mock.patch.dict(os.environ, {name: str(path) for name, path in names.items()}):
+            self.commit()
+            self.leak.unlink()
+            # The scan reads the tree it was given, not GIT_DIR's clean one.
+            self.assertEqual(self.found(), {"AWS key"})
+        self.assertEqual(held(), before)
+        self.assertEqual(self.found(), {"AWS key"})
+
+    def test_a_replaced_blob_is_still_read(self):
+        self.commit()
+        clean = self.root / "kept.txt"
+        run_git(self.root, "replace", f"HEAD:{NAME}", f"HEAD:{clean.name}")
+        self.leak.unlink()
+        self.assertEqual(self.found(), {"AWS key"})
+
+    def test_a_blob_cut_short_fails(self):
+        for out, why in ((b"", "cannot be read"), (b"a1 blob 9", "cannot be read"), (b"a1 blob 9\nshort", "cut short")):
+            with mock.patch.object(oss, "git", return_value=out), self.assertRaises(SystemExit) as refused:
+                oss.read_blobs(self.root, ["a1"])
+            self.assertIn(why, str(refused.exception.code))
 
     def test_a_missing_blob_fails(self):
         self.commit("clean\n")

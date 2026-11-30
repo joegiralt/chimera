@@ -31,14 +31,19 @@ rewritten or dropped before the scan could see it (chimera#15).
    rules. In a checkout it reads:
    - every blob of HEAD and of the index, whatever the worktree holds;
    - the worktree's copy of a tracked file where it differs;
-   - the untracked files git does not ignore.
+   - the untracked files git lists as not ignored.
+
+   git runs without the caller's `GIT_*` variables and without replace
+   refs, so it reads the tree named and the objects a push would send.
 
    A directory that is not a checkout (an archive's tree) is read whole. A
-   symlink is read as its target's text and never followed. File names go
-   through the same rules as a line of text. A listed blob or file that
-   cannot be read, git missing or failing, and reading nothing at all each
-   fail the scan. A tracked file missing from the worktree is no failure:
-   its blob is read.
+   symlink is read as its target's text; the link itself is not followed.
+   File names go through the same rules as a line of text. The scan fails
+   on a blob that cannot be read whole, on a worktree file that is there
+   and cannot be read, on an untracked file git lists that is not there,
+   on git missing or failing, and on reading nothing at all. A tracked file
+   missing from the worktree is no failure: its blob is read. A folder git
+   cannot open is not listed by git, which could not add it either.
 3. **New rules,** for what the export dropped or rewrote: a file at one of
    its private paths (the browser editor's build output aside, which is not
    in this repo), and in a `.md` file a claude.ai artifact page or a path

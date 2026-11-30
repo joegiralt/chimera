@@ -180,10 +180,18 @@ def scan_file(path, data, words=frozenset()):
     return hits
 
 
+def own_env():
+    """The environment without git's variables: a hook's or a rebase's
+    GIT_DIR or GIT_INDEX_FILE would point git at another tree."""
+    return {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+
+
 def git(root, *args, stdin=None):
-    """git's output in `root`, or exit saying why there is none."""
+    """git's output in `root`, or exit saying why there is none. Replace refs
+    are ignored: a push sends the object replaced."""
+    command = ["git", "--no-replace-objects", "-C", str(root), *args]
     try:
-        return subprocess.run(["git", "-C", str(root), *args], input=stdin, check=True, capture_output=True).stdout
+        return subprocess.run(command, input=stdin, env=own_env(), check=True, capture_output=True).stdout
     except FileNotFoundError:
         sys.exit("scan: git is not installed, and this is a checkout")
     except subprocess.CalledProcessError as failed:
@@ -221,17 +229,20 @@ def listed_blobs(root):
 
 
 def read_blobs(root, objects):
-    """Each object's bytes, in order; exits on one that is not there."""
+    """Each object's bytes, in order; exits on one that is not there whole."""
     out = git(root, "cat-file", "--batch", stdin="".join(f"{name}\n" for name in objects).encode())
     blobs, at = [], 0
     for name in objects:
-        end = out.index(b"\n", at)
-        header = out[at:end].split()
-        if len(header) != 3 or header[1] != b"blob":
+        header, newline, _ = out[at : at + 200].partition(b"\n")
+        fields = header.split()
+        if not newline or len(fields) != 3 or fields[1] != b"blob":
             sys.exit(f"scan: object {name} cannot be read")
-        at = end + 1
-        size = int(header[2])
-        blobs.append(out[at : at + size])
+        at += len(header) + 1
+        size = int(fields[2])
+        blob = out[at : at + size]
+        if len(blob) != size:
+            sys.exit(f"scan: object {name} is cut short")
+        blobs.append(blob)
         at += size + 1
     return blobs
 
