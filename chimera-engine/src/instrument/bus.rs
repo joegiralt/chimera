@@ -24,6 +24,8 @@ pub(crate) struct Billing {
 
 /// The effects `parts`' sends feed, whether or not a note plays: so none
 /// wakes an effect that isn't billed.
+#[inline(never)]
+#[optimize(size)]
 fn sent(shared: &AudioShared, parts: PartSet) -> FxSet {
     parts.iter().fold(FxSet::EMPTY, |set, part| {
         let sends = &shared.parts[part.index()].params.out.sends;
@@ -53,6 +55,7 @@ impl Instrument {
     /// Before a block's notes: the new Sounds' fades, and the bus billed
     /// up to what this block's settings feed, so a note beside a wake is
     /// judged on it.
+    #[optimize(size)]
     pub(super) fn before_notes_in(&mut self, shared: &AudioShared) {
         self.fade_replaced_in(shared);
         let was = self.mix.wake.billed();
@@ -76,6 +79,7 @@ impl Instrument {
 
     /// The block's start: the new Sounds' fades, the bus's bill, the
     /// voices' with what it sheds, then the wakes.
+    #[optimize(size)]
     pub(super) fn open_block_in(
         &mut self,
         fx: &mut FxBus,
@@ -122,6 +126,7 @@ impl Instrument {
     /// What the block reserves for the bus: its effects `on` by the unit's
     /// reading of them, the reverb TYPE's extra, GRAIN's (ADR 0202), SMART
     /// EQ's wash and the compressor's KEY.
+    #[optimize(size)]
     fn bus_bill(&mut self, on: FxSet, shared: &AudioShared, smart: SmartBill) -> Cost {
         bus_cost(on)
             + self.rev_bill.step(shared.fx.reverb.kind)

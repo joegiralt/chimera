@@ -102,6 +102,7 @@ const SEND_GAINS: usize = 2;
 
 impl MixState {
     /// The effects `parts`' sends still feed: their eases are up.
+    #[inline]
     pub(super) fn sends_up(&self, parts: PartSet) -> FxSet {
         let sounding = parts.iter().map(|part| &self.gains[part.index()]);
         sounding.fold(FxSet::EMPTY, |up, gains| {
@@ -112,6 +113,7 @@ impl MixState {
 
     /// The sends of a held or opened effect are at 0: an opened one's ease
     /// in from there.
+    #[inline]
     pub(super) fn restart_sends(&mut self, step: WakeStep) {
         let shut = step.held.or(step.opened);
         for gains in &mut self.gains {
