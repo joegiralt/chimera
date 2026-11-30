@@ -379,7 +379,9 @@ impl<D: Medium> FatStore<D> {
     fn probe(&mut self, lba: u32) -> Result<(), StoreError> {
         match self.read(lba) {
             Ok(()) => Ok(()),
-            Err(error) if self.dev.classify(&error) == StoreError::Io && self.read(0).is_ok() => {
+            Err(error)
+                if matches!(self.dev.classify(&error), StoreError::Io) && self.read(0).is_ok() =>
+            {
                 Err(StoreError::Corrupt)
             }
             Err(error) => Err(self.op_error(FsError::Dev(PartError::Dev(error)))),
