@@ -151,7 +151,7 @@ chimera-core/src/ui/settings/view/strip.rs 3
 chimera-core/src/ui/smart_eq.rs 15
 chimera-core/src/ui/smart_view.rs 1
 chimera-core/src/ui/source_cell.rs 9
-chimera-core/src/ui/source_cell/card.rs 5
+chimera-core/src/ui/source_cell/card.rs 2
 chimera-core/src/ui/splash.rs 6
 chimera-core/src/ui/tape_glyph.rs 3
 chimera-core/src/ui/tape_strip.rs 2

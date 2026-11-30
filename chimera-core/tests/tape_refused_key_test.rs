@@ -7,17 +7,26 @@
 mod common;
 mod screen;
 
+use chimera_core::dsp::tape_engine::read::Shape;
 use chimera_core::hw::{CPU_HZ_REV_V, SampleBudget};
 use chimera_core::instrument::NoteOrigin;
+use chimera_core::name::SoundName;
 use chimera_core::note_queue::{NoteEvent, NoteKind};
 use chimera_core::params::EngineType;
 use chimera_core::preset::Sound;
 use chimera_core::project::PartId;
+use chimera_core::project::{LoadLink, SourceRef};
+use chimera_core::storage::{
+    Card, SourceHead, SystemSettings, SystemSync, WholeShape, source_crc, write_source,
+};
 use chimera_core::ui::UiState;
-use chimera_core::ui::animation::UiTick;
+use chimera_core::ui::animation::{FRAME_MS, UiTick};
 use chimera_core::ui::busy::{ToastStep, toast_fits};
 use chimera_core::ui::notes::silent::{LOAD, PICK};
+use chimera_core::ui::settings::CardCx;
+use chimera_core::ui::view::SourceState;
 use chimera_core::{MidiChannel, MidiNote, Velocity};
+use chimera_hal::testkit::MemStore;
 use chimera_hal::{ButtonId, EncoderId};
 use common::InstRig;
 use screen::*;
@@ -46,10 +55,75 @@ fn rig() -> (InstRig, Box<UiState>) {
     (rig, ui)
 }
 
+/// A card of plain sources.
+struct CardRig {
+    store: MemStore,
+    card: Card,
+    sync: SystemSync,
+    settings: SystemSettings,
+    link: LoadLink,
+}
+
+impl CardRig {
+    fn new(files: u8) -> CardRig {
+        let mut store = MemStore::new(1);
+        let mut card = Card::new();
+        for seed in 1..=files {
+            let data = vec![seed; 9_000];
+            let head = SourceHead {
+                sref: SourceRef {
+                    crc: source_crc(WholeShape::Plain, 1, &data),
+                    frames: 6_000,
+                    rate: 24_000,
+                },
+                shape: Shape::Plain,
+                count: 1,
+                root: 6_000,
+                period_q16: 91 << 16,
+                name: SoundName::new(&format!("ROW {seed}")).unwrap(),
+            };
+            let wrote = card.run(&mut store, |s, r| write_source(s, r, &head, &data));
+            wrote.unwrap().result.unwrap();
+        }
+        let (sync, settings, _) = SystemSync::boot(&mut card, &mut store);
+        CardRig {
+            store,
+            card,
+            sync,
+            settings,
+            link: LoadLink::new(),
+        }
+    }
+
+    /// Card work until none is queued.
+    fn work(&mut self, ui: &mut UiState) {
+        while ui.card_pending() {
+            let link = &self.link;
+            let cx = CardCx {
+                card: &mut self.card,
+                store: &mut self.store,
+                sync: &mut self.sync,
+                settings: &mut self.settings,
+            };
+            let done = ui.card_work(chimera_core::errand::Errand::HOST, cx, link, |swap, _| {
+                swap.settle(link, || false)
+            });
+            assert!(done.is_none(), "no project loads");
+        }
+    }
+}
+
 /// A key on `channel`, then a UI pass.
 fn key(rig: &mut InstRig, ui: &mut UiState, channel: u8) {
     rig.note_on(channel, 60);
     ui.update(UiTick::for_test());
+}
+
+/// UI passes for `ms`, with no key.
+fn quiet(ui: &mut UiState, ms: u32) {
+    for _ in 0..ms / FRAME_MS {
+        ui.update(UiTick::for_test());
+    }
 }
 
 /// What takes a toast down and moves no page: a turn.
@@ -72,6 +146,20 @@ fn a_refused_key_says_why_once() {
     for _ in 0..4 {
         key(&mut inst, &mut ui, 0);
         assert_eq!(toast(&mut ui), None, "said already");
+    }
+    // A key by hand, once it has been quiet, says why again.
+    quiet(&mut ui, 4_000);
+    key(&mut inst, &mut ui, 0);
+    assert_eq!(toast(&mut ui), None, "not yet quiet");
+    quiet(&mut ui, 6_000);
+    key(&mut inst, &mut ui, 0);
+    assert_eq!(toast(&mut ui).as_deref(), Some(PICK));
+    turn(&mut ui);
+    // A clip through all that time, a note a second, still speaks once.
+    for _ in 0..12 {
+        quiet(&mut ui, 1_000);
+        key(&mut inst, &mut ui, 0);
+        assert_eq!(toast(&mut ui), None, "a clip");
     }
     // Another page, and it is news again.
     feed(&mut ui, Input::press(ButtonId::Plus));
@@ -123,6 +211,22 @@ fn a_refused_key_says_why_once() {
     inst.shared.mpe = chimera_core::mpe::Zones::OFF.with_lower(3);
     key(&mut inst, &mut ui, 2);
     assert_eq!(toast(&mut ui).as_deref(), Some(PICK));
+
+    // Over card rows with a clip on: each is a row, not a reason.
+    let (_, mut ui) = rig();
+    let mut card = CardRig::new(6);
+    for row in 0..6 {
+        feed(&mut ui, Input::turn(EncoderId::A, 1));
+        card.work(&mut ui);
+        chimera_core::played::refused(PartId::ALL[0]);
+        ui.update(UiTick::for_test());
+        assert!(
+            matches!(ui.source_state(), SourceState::Card { .. }),
+            "row {row}"
+        );
+        let said = (row == 0).then_some(LOAD);
+        assert_eq!(toast(&mut ui).as_deref(), said, "row {row}");
+    }
 
     // A toast up keeps its place; gone, the next key speaks.
     let (mut inst, mut ui) = rig();

@@ -19,6 +19,19 @@ fn stem(src: &(SourceHead, Vec<u8>)) -> chimera_core::storage::Stem {
     src.0.sref.stem()
 }
 
+/// `count` plain files whose stems are in `stems`: the card lists by stem,
+/// so they lie there among the rest.
+fn plain(count: usize, stems: impl Fn(u32) -> bool) -> Vec<(SourceHead, Vec<u8>)> {
+    let files: Vec<_> = [6_000, 6_002, 6_004, 6_006]
+        .into_iter()
+        .flat_map(|frames| (0..=u8::MAX).map(move |seed| source(seed, frames, "PLAIN")))
+        .filter(|src| stems(stem(src).get()))
+        .take(count)
+        .collect();
+    assert_eq!(files.len(), count, "enough seeds");
+    files
+}
+
 /// SOURCE's card row, by its stem.
 fn card_row(rig: &Rig) -> Option<chimera_core::storage::Stem> {
     if let SourceState::Card { stem, .. } = rig.ui.source_state() {
@@ -146,18 +159,13 @@ fn a_streamed_source_is_not_offered_to_a_machine_in_ram() {
 /// each is read again), and its name is there when it is back.
 #[test]
 fn the_last_playable_row_holds_both_ways() {
-    let plain = || (1..=20).map(|seed| source(seed, 6_000, "PLAIN"));
     let table = wave_table(40, "SAW");
-    for (files, way) in [
-        (
-            [table.clone()]
-                .into_iter()
-                .chain(plain())
-                .collect::<Vec<_>>(),
-            1,
-        ),
-        (plain().chain([table.clone()]).collect(), -1),
+    let at = stem(&table).get();
+    for (plains, way) in [
+        (plain(20, |stem| stem > at), 1),
+        (plain(20, |stem| stem < at), -1),
     ] {
+        let files: Vec<_> = plains.into_iter().chain([table.clone()]).collect();
         let mut rig = Rig::new(&files);
         rig.tape(|t| t.machine = TapeMachine::Wave);
         rig.turn(1);
@@ -232,7 +240,7 @@ fn passing_over_files_takes_turns_and_loads_nothing() {
 #[test]
 fn a_refused_key_says_what_is_true() {
     use chimera_core::ui::notes::silent::{LOAD, PICK, why};
-    let said = |rig: &Rig| why(&rig.ui).map(|line| line.as_str().to_string());
+    let said = |rig: &Rig| why(&rig.ui).map(|why| why.words().as_str().to_string());
     let mut rig = Rig::new(&[choir()]);
     assert_eq!(said(&rig).as_deref(), Some(PICK));
     rig.turn(1);
@@ -342,4 +350,55 @@ fn a_refused_key_says_what_is_true() {
     rig.s.fail_reads = true;
     rig.load();
     assert_eq!(said(&rig).as_deref(), Some(READ_FAILED));
+}
+
+/// A fast turn counts the rows that play: over unread files it stops on
+/// the one that many on, or on the last, both ways.
+#[test]
+fn a_fast_turn_reaches_the_last_playable_row() {
+    let mut tables = [wave_table(40, "SAW"), wave_table(41, "SQUARE")];
+    tables.sort_by_key(|table| stem(table).get());
+    let [first, second] = tables;
+    let (low, high) = (stem(&first).get(), stem(&second).get());
+    // As listed: plain, first, plain, second, plain.
+    let files: Vec<_> = plain(1, |stem| stem < low)
+        .into_iter()
+        .chain([first.clone()])
+        .chain(plain(1, |stem| low < stem && stem < high))
+        .chain([second.clone()])
+        .chain(plain(1, |stem| stem > high))
+        .collect();
+    let at = |files: &[(SourceHead, Vec<u8>)], turns: &[i8]| {
+        let mut rig = Rig::new(files);
+        rig.tape(|t| t.machine = TapeMachine::Wave);
+        for &delta in turns {
+            rig.turn(delta);
+        }
+        card_row(&rig)
+    };
+    assert_eq!(at(&files, &[1, 3]), Some(stem(&second)), "its unread end");
+    assert_eq!(at(&files, &[4]), Some(stem(&second)), "from the pool");
+    assert_eq!(at(&files, &[2]), Some(stem(&second)), "two that play");
+    assert_eq!(at(&files, &[-1]), Some(stem(&second)), "from the end");
+    assert_eq!(at(&files, &[-1, -4]), Some(stem(&first)), "back: the first");
+    assert_eq!(at(&files, &[-1, -1, 2, -2]), Some(stem(&first)));
+    // Pool rows passed over are stops too: the last of them is where a
+    // turn with nothing on the card to play ends.
+    let mut rig = Rig::new(&[source(1, 6_000, "A"), source(2, 6_000, "B")]);
+    rig.pool(&[&first, &second]);
+    rig.tape(|t| t.machine = TapeMachine::Wave);
+    rig.turn(1);
+    rig.turn(3);
+    assert_eq!(card_row(&rig), None);
+    let last = rig.sound().source_ref();
+    rig.turn(1);
+    assert_eq!(rig.sound().source_ref(), last, "already the last");
+    rig.turn(-1);
+    assert_ne!(rig.sound().source_ref(), last);
+    // WALK plays any file: a fast turn over them reads the one it lands on.
+    let many: Vec<_> = (1..=10).map(|seed| source(seed, 6_000, "P")).collect();
+    let mut rig = Rig::new(&many);
+    rig.s.reads.clear();
+    rig.turn(8);
+    assert_eq!(rig.s.reads.len(), 1, "{:?}", rig.s.reads);
 }

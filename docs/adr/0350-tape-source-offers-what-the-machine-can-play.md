@@ -10,7 +10,7 @@ SOURCE turned through every source in the pool and every file on the card, whate
 ## Decision
 - **A pool source** is a stop only if a note on the Part's machine would play it (`SourceState::of`: not `NotWaveTable`, `ZonesOnTron` or `NeedsRam`).
 - **A card file** is a stop unless its shape, once its head is read, can't play (WAVE: a wave table; TRON: no zone set), or it is bigger than the empty arena on a machine that needs it in RAM. One that would fit if the pool had room stays a stop: its `WON'T FIT` words say what to free.
-- **A file read and found unplayable is passed over** the way SOURCE was turned, a head a UI pass under BUSY. With none past it, SOURCE is back on the card row it left, or off the card if it left a pool source: the list clamps at its last playable row. Turned again meanwhile it still comes back there; MIX + PLUS loads nothing under BUSY (`CARD BUSY`).
+- **A file read and found unplayable is passed over** the way SOURCE was turned, a head a UI pass under BUSY. A detent is a row that plays: a fast turn counts those, on WAVE and TRON reading each unread file it meets (any file may play on the rest, so there only the one it lands on is read), and ends on the last one if the list runs out first. With none, SOURCE is back where it was: the card row it left, or off the card. Turned again meanwhile it still comes back there; MIX + PLUS loads nothing under BUSY (`CARD BUSY`).
 - **A damaged streamed source** is a stop on a machine that streams it, where it plays and drops out, and none on one that needs it in RAM, where `NeedsRam` is now read before `Damaged`.
 - **Where SOURCE stands is always a stop.** A MODEL or DIRECTION turned under it changes no source: the cell and the band say why it can't play, as before (0186, 0308).
 

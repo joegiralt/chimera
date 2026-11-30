@@ -8,6 +8,8 @@
 
 use core::fmt::Write;
 
+use chimera_hal::units::Millis;
+
 use super::{W, word};
 use crate::block::ParamId;
 use crate::dsp::tape_engine::needs_ram;
@@ -21,7 +23,7 @@ use crate::storage::{SourceHead, SourceRef, Stem};
 use crate::ui::UiState;
 use crate::ui::busy::Toast;
 use crate::ui::fmt::FmtBuf;
-use crate::ui::source_cell::{HeadCache, SourceRow, held, refusal_words, wont_fit_words};
+use crate::ui::source_cell::{HeadCache, SourceRow, UiFrames, held, refusal_words, wont_fit_words};
 use crate::ui::tuning::{self, Tuned};
 use crate::ui::view::SourceState;
 
@@ -49,49 +51,120 @@ fn expression(part: &Part) -> Option<Line> {
     Some(Line::new(buf.as_str()))
 }
 
+/// A refused key explained: on which Part, why, and for how long no key
+/// has been refused since.
+#[derive(Clone, Copy)]
+pub(crate) struct Told {
+    on: PartId,
+    why: Reason,
+    quiet: UiFrames,
+}
+
+/// With no refused key for this long, the next says why again: a key by
+/// hand does, a clip on the Part speaks once.
+const QUIET: Millis = Millis::new(5_000);
+
+/// Why a key is refused, as one word: `Why`'s text, without the costs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Reason(u32);
+
+impl Reason {
+    /// WON'T FIT, whatever it costs.
+    const WONT_FIT: Reason = Reason(0);
+
+    #[inline(always)]
+    fn of(words: &str) -> Reason {
+        Reason(crate::ui::region::settings_key(&[words.as_bytes()]))
+    }
+}
+
+/// Why the edited TAPE Part plays nothing.
+pub struct Why {
+    words: Line,
+    reason: Reason,
+}
+
+impl Why {
+    fn of(words: &str) -> Why {
+        Why {
+            words: Line::new(words),
+            reason: Reason::of(words),
+        }
+    }
+
+    pub fn words(&self) -> &Line {
+        &self.words
+    }
+}
+
 /// A live key the edited Part's TAPE refused since the last pass: why, as
-/// a toast, over no other toast, and once: not again until the reason
-/// changes or the page is left, so a clip on the Part doesn't keep it up.
+/// a toast, over no other toast, and once (`Told`): not again until the
+/// reason changes, the page is left, or no key was refused for `QUIET`.
 /// `played` keeps the last Part that refused one: the edited Part, or one
 /// layered on its channel.
 #[inline(never)]
 pub(crate) fn refused_key(ui: &mut UiState) {
     let at = ui.active_part;
-    if let Some((on, reason)) = ui.src.told
-        && (on != at || reason != ui.source_state().key())
-    {
+    let part = ui.project.part(at);
+    let heard = match crate::played::take_refused() {
+        Some(refused) => {
+            part.sound.engine() == EngineType::Tape
+                && ui.project.part(refused).mix.channel == part.mix.channel
+        }
+        None => false,
+    };
+    if !heard && ui.src.told.is_none() {
+        return;
+    }
+    let now = why(ui);
+    if let Some(told) = &mut ui.src.told {
+        let quiet = told.quiet.next();
+        let same = match &now {
+            Some(now) => told.on == at && told.why == now.reason && !quiet.at_least(QUIET),
+            None => false,
+        };
+        told.quiet = if heard { UiFrames::NONE } else { quiet };
+        if same {
+            return;
+        }
         ui.src.told = None;
     }
-    let Some(refused) = crate::played::take_refused() else {
-        return;
-    };
-    let (part, refused) = (ui.project.part(at), ui.project.part(refused));
-    if part.sound.engine() != EngineType::Tape
-        || refused.mix.channel != part.mix.channel
-        || ui.src.told.is_some()
-        || ui.toast.text().is_some()
-    {
+    let Some(now) = now else { return };
+    if !heard || ui.toast.text().is_some() {
         return;
     }
-    let Some(text) = why(ui) else { return };
-    ui.src.told = Some((at, ui.source_state().key()));
-    let ms = Toast::INFO_MS;
-    ui.toast.show(Toast { text, ms });
+    ui.src.told = Some(Told {
+        on: at,
+        why: now.reason,
+        quiet: UiFrames::NONE,
+    });
+    ui.toast.show(Toast {
+        text: now.words,
+        ms: Toast::INFO_MS,
+    });
 }
 
 /// Why the edited TAPE Part plays nothing; `None` while it would play.
-pub fn why(ui: &UiState) -> Option<Line> {
+pub fn why(ui: &UiState) -> Option<Why> {
     let mut buf = FmtBuf::new();
-    Some(Line::new(match ui.source_state() {
+    Some(Why::of(match ui.source_state() {
         SourceState::Held { .. } | SourceState::Damaged => return None,
         SourceState::None => PICK,
         SourceState::Card {
             stem, cost, free, ..
-        } => match ui.src.kind_in(&ui.project, ui.active_part, stem) {
-            Some((_, LoadKind::Refused(why))) => refusal_words(why),
-            Some(_) | None if cost > free => return Some(wont_fit_words(cost, free)),
-            Some(_) | None => LOAD,
-        },
+        } => {
+            let kind = ui.src.kind_in(&ui.project, ui.active_part, stem);
+            if let Some((_, LoadKind::Refused(why))) = kind {
+                refusal_words(why)
+            } else if cost > free {
+                return Some(Why {
+                    words: wont_fit_words(cost, free),
+                    reason: Reason::WONT_FIT,
+                });
+            } else {
+                LOAD
+            }
+        }
         state @ (SourceState::Absent(_)
         | SourceState::NotWaveTable
         | SourceState::ZonesOnTron

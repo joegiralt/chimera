@@ -35,6 +35,7 @@ use crate::storage::{
 };
 #[cfg(feature = "tape")]
 use crate::stream::stage::{Heads, heads_for};
+use crate::ui::notes::silent::Told;
 use crate::ui::view::SourceState;
 
 /// What one UI pass reads of a card-row load, and of a head.
@@ -453,8 +454,12 @@ impl SourceMemo {
     }
 }
 
-/// A card row: its stem and its file's size.
-pub(crate) type CardAt = (Stem, u32);
+/// The last row a turn met that plays, or the card row it left.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Landing {
+    Pool(SourceId),
+    Card(Stem),
+}
 
 /// The way SOURCE was turned.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -472,26 +477,19 @@ impl Toward {
             Toward::Next
         }
     }
-
-    /// A detent that way.
-    #[inline(always)]
-    fn detent(self) -> i8 {
-        match self {
-            Toward::Prev => -1,
-            Toward::Next => 1,
-        }
-    }
 }
 
 /// What a queued head read is for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HeadFor {
-    /// The row's name, and whether its shape plays, SOURCE turned onto it
-    /// `toward` from card row `from`, if it stood on one: it is back there
-    /// if nothing past the files it passes over plays.
+    /// The row's name, and whether its shape plays: SOURCE, turned
+    /// `toward`, is on it with `left` detents to go, this row one of them
+    /// if it plays. If it doesn't, nor anything past it, SOURCE is back on
+    /// `last`.
     Name {
         toward: Toward,
-        from: Option<CardAt>,
+        left: u8,
+        last: Option<Landing>,
     },
     /// The row's name alone: SOURCE is back on it.
     Label,
@@ -540,9 +538,8 @@ pub struct SourceCell {
     at: Option<(PartId, Stem, u32)>,
     job: Option<SourceJob>,
     note: Option<SourceNote>,
-    /// The Part a refused key was last explained on, and the reason's
-    /// `SourceState::key` (`notes::silent`): said once.
-    pub(crate) told: Option<(PartId, u32)>,
+    /// The refused key last explained: said once.
+    pub(crate) told: Option<Told>,
     /// A streamed source whose heads its Part moved off, and since how
     /// many frames.
     #[cfg(feature = "tape")]
@@ -596,17 +593,19 @@ struct Wait {
 }
 
 /// A count of UI passes, `FRAME_MS` each.
-#[cfg(feature = "tape")]
 #[derive(Clone, Copy)]
-struct UiFrames(u16);
+pub(crate) struct UiFrames(u16);
 
-#[cfg(feature = "tape")]
 impl UiFrames {
-    fn next(self) -> UiFrames {
+    pub(crate) const NONE: UiFrames = UiFrames(0);
+
+    #[inline(always)]
+    pub(crate) fn next(self) -> UiFrames {
         UiFrames(self.0.saturating_add(1))
     }
 
-    fn at_least(self, t: chimera_hal::units::Millis) -> bool {
+    #[inline(always)]
+    pub(crate) fn at_least(self, t: chimera_hal::units::Millis) -> bool {
         u32::from(self.0) * crate::ui::animation::FRAME_MS >= t.get()
     }
 }

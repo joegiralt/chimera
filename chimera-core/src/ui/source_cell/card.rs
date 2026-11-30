@@ -63,69 +63,107 @@ impl SourceCell {
     /// shown, dimmed, until MIX + PLUS loads it. Turned again while it
     /// passes over files, it still comes back to the row it left.
     pub(crate) fn turn_in(&mut self, p: &mut Project, part: PartId, delta: i8) {
-        let from = match &self.job {
-            Some(SourceJob::Head {
-                part: on,
-                to: HeadFor::Name { from, .. },
-                ..
-            }) if *on == part => *from,
-            _ => match self.at {
-                Some((on, stem, size)) if on == part => Some((stem, size)),
-                _ => None,
-            },
-        };
-        self.walk(p, part, delta, from);
-    }
-
-    /// `turn_in`, from card row `from`.
-    #[inline(never)]
-    fn walk(&mut self, p: &mut Project, part: PartId, delta: i8, from: Option<CardAt>) {
-        let Some(card) = self.card else {
+        if self.card.is_none() {
             self.job = Some(SourceJob::List(part, delta));
             return;
+        }
+        let last = match (&self.job, self.at) {
+            (
+                Some(SourceJob::Head {
+                    part: on,
+                    to: HeadFor::Name { last, .. },
+                    ..
+                }),
+                _,
+            ) if *on == part => *last,
+            (_, Some((on, stem, _))) if on == part => Some(Landing::Card(stem)),
+            _ => None,
         };
+        let toward = Toward::of(delta);
+        self.walk(p, part, toward, delta.unsigned_abs(), last);
+    }
+
+    /// `left` detents `toward`, a row that plays each: to the last of them,
+    /// or to a file whose head must be read to know (its shape counts on
+    /// this machine), the rest after it. Past the end, on the last met;
+    /// none met, SOURCE stays. `last` as `HeadFor::Name`'s.
+    #[inline(never)]
+    fn walk(
+        &mut self,
+        p: &mut Project,
+        part: PartId,
+        toward: Toward,
+        mut left: u8,
+        mut last: Option<Landing>,
+    ) {
+        let Some(card) = self.card else { return };
         let (mut steps, n) = stops(p.pool(), card.files());
         let steps = steps.get_mut(..n).unwrap_or_default();
         let at = self.at.filter(|at| at.0 == part).map(|at| at.1);
         let Offered { kept, stands } = silent::offered(steps, p, part, at, &self.heads);
-        let n = kept as i32;
-        let here = stands.map_or(if delta > 0 { -1 } else { n }, |i| i as i32);
-        let to = (here + i32::from(delta)).min(n - 1).max(0);
-        // `steps` past `kept` is stale.
-        if kept == 0 {
-            return;
-        }
-        let Some(&row) = steps.get(to as usize) else {
-            return;
+        let picky = p.part(part).sound.params.tape.way().picky();
+        let mut next = match (toward, stands) {
+            (Toward::Next, None) => Some(0),
+            (Toward::Next, Some(here)) => here.checked_add(1),
+            (Toward::Prev, None) => kept.checked_sub(1),
+            (Toward::Prev, Some(here)) => here.checked_sub(1),
         };
-        match row {
-            SourceRow::Pool(s) => {
+        let mut to = None;
+        while left > 0
+            && let Some(here) = next
+            && here < kept
+            && let Some(&row) = steps.get(here)
+        {
+            match row {
+                SourceRow::Pool(id) => last = Some(Landing::Pool(id)),
+                SourceRow::Card { stem, .. } if picky && self.heads.get(stem).is_none() => {
+                    let name = HeadFor::Name { toward, left, last };
+                    return self.card_row(part, stem, Some(name));
+                }
+                SourceRow::Card { stem, .. } => last = Some(Landing::Card(stem)),
+                SourceRow::Divider => {}
+            }
+            to = last;
+            left -= 1;
+            next = match toward {
+                Toward::Next => here.checked_add(1),
+                Toward::Prev => here.checked_sub(1),
+            };
+        }
+        self.land(p, part, to);
+    }
+
+    /// SOURCE on row `to`, its name read if it isn't known.
+    #[inline(always)]
+    fn land(&mut self, p: &mut Project, part: PartId, to: Option<Landing>) {
+        match to {
+            Some(Landing::Pool(id)) => {
                 self.at = None;
-                if let Some(r) = held(p.pool(), s) {
+                if let Some(r) = held(p.pool(), id) {
                     self.pick(p, part, r);
                 }
             }
-            SourceRow::Card { stem, .. } => {
-                let size = self.size(stem).unwrap_or_default();
-                self.at = Some((part, stem, size));
-                if self.heads.get(stem).is_none() {
-                    let toward = Toward::of(delta);
-                    self.name(part, (stem, size), HeadFor::Name { toward, from });
-                }
+            Some(Landing::Card(stem)) => {
+                let unread = self.heads.get(stem).is_none();
+                self.card_row(part, stem, if unread { Some(HeadFor::Label) } else { None });
             }
-            SourceRow::Divider => {}
+            None => {}
         }
     }
 
-    /// Card row `row`'s head read for `to`.
+    /// SOURCE on card row `stem`, its head read for `to`.
     #[inline(always)]
-    fn name(&mut self, part: PartId, (stem, size): CardAt, to: HeadFor) {
-        self.job = Some(SourceJob::Head {
-            part,
-            stem,
-            size,
-            to,
-        });
+    fn card_row(&mut self, part: PartId, stem: Stem, to: Option<HeadFor>) {
+        let size = self.size(stem).unwrap_or_default();
+        self.at = Some((part, stem, size));
+        if let Some(to) = to {
+            self.job = Some(SourceJob::Head {
+                part,
+                stem,
+                size,
+                to,
+            });
+        }
     }
 
     /// SOURCE is on card row `stem` of `part`.
@@ -134,35 +172,30 @@ impl SourceCell {
         matches!(self.at, Some((on, at, _)) if on == part && at == stem)
     }
 
-    /// SOURCE on card row `head` of `size` B, which its head now says
-    /// `part`'s machine can't play: on `toward` to the next row that may,
-    /// or with none that way back to the row it left, the card's `from` or
-    /// what the Part plays.
+    /// Card row `head` of `size` B read as SOURCE came onto it, `left`
+    /// detents to go: one of them if `part`'s machine plays it. Then on
+    /// `toward`; with nothing that plays past a file that doesn't, back on
+    /// `last`, or with none off the card, on what the Part plays.
     #[inline(always)]
-    fn skip_in(
+    fn named_in(
         &mut self,
         p: &mut Project,
         part: PartId,
         (head, size): (&SourceHead, u32),
-        toward: Toward,
-        from: Option<CardAt>,
+        (toward, left): (Toward, u8),
+        last: Option<Landing>,
     ) {
+        let stem = head.sref.stem();
         let tape = &p.part(part).sound.params.tape;
         let cost = card_cost(size).unwrap_or_default();
         if silent::offers_card(tape, cost, Some(head)) {
-            return;
+            let last = Some(Landing::Card(stem));
+            return self.walk(p, part, toward, left.saturating_sub(1), last);
         }
-        self.walk(p, part, toward.detent(), from);
-        if !self.stands(part, head.sref.stem()) {
-            return;
-        }
-        self.at = None;
-        if let Some((stem, size)) = from {
-            self.at = Some((part, stem, size));
-            // Its head may have gone for the files passed over.
-            if self.heads.get(stem).is_none() {
-                self.name(part, (stem, size), HeadFor::Label);
-            }
+        self.walk(p, part, toward, left, last);
+        if self.stands(part, stem) {
+            self.at = None;
+            self.land(p, part, last);
         }
     }
 
@@ -291,8 +324,8 @@ impl SourceCell {
                             self.load_in(p, part);
                         }
                         // Read, it can't play there: on to the next that may.
-                        HeadFor::Name { toward, from } if self.stands(part, stem) => {
-                            self.skip_in(p, part, (&h, size), toward, from);
+                        HeadFor::Name { toward, left, last } if self.stands(part, stem) => {
+                            self.named_in(p, part, (&h, size), (toward, left), last);
                         }
                         HeadFor::Pick | HeadFor::Load | HeadFor::Name { .. } | HeadFor::Label => {}
                     }

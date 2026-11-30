@@ -333,8 +333,6 @@ fn part_overview_redraws_as_the_level_lerps() {
     );
 }
 
-/// FX flow node `k` (0 = CHR) is the lit pill in `fb` (INK: the map pill
-/// is the page's one accent pill).
 fn expression(cc: u8) -> chimera_core::part::Expression {
     chimera_core::part::Expression::new(chimera_midi::value::U7::new(cc).unwrap())
 }
@@ -376,6 +374,8 @@ fn a_lowered_level_reads_its_expression() {
     assert!(part_note(level, &tuned, part, ui.project().part(part)).is_none());
 }
 
+/// FX flow node `k` (0 = CHR) is the lit pill in `fb` (INK: the map pill
+/// is the page's one accent pill).
 fn flow_lit(fb: &screen::Fb) -> Vec<usize> {
     use chimera_core::ui::dungeon_map::node_x;
     use chimera_core::ui::theme;
