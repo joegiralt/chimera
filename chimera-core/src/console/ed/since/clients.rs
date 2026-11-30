@@ -23,14 +23,6 @@ impl Client {
     const ALL: [Client; CLIENTS] = [Client::First, Client::Second];
 
     #[inline(always)]
-    pub(super) const fn index(self) -> usize {
-        match self {
-            Client::First => 0,
-            Client::Second => 1,
-        }
-    }
-
-    #[inline(always)]
     const fn other(self) -> Client {
         match self {
             Client::First => Client::Second,
@@ -38,6 +30,21 @@ impl Client {
         }
     }
 }
+
+/// What the number a client asks with says of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Asker {
+    /// The last it was given.
+    Current,
+    /// The one before: an answer never reached it.
+    LostOne,
+    /// No client's here: another client, or one that lost its place.
+    New,
+}
+
+/// Numbers given to the other client after which a place lapses, about a
+/// minute of an editor's polling: a page left behind costs nothing more.
+const LAPSE: u32 = 1_800;
 
 /// What a client holds and is owed.
 #[derive(Clone, Copy)]
@@ -101,21 +108,24 @@ impl Clients {
         }
     }
 
-    /// Whose `held` is, and whether it is the last answer that client was
-    /// given. A number no client holds takes the place not answered last.
+    /// Whose `held` is, and what it says of that client. A number no client
+    /// holds takes the place not answered last.
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.asking"))]
-    pub(super) fn asking(&self, held: Option<Gen>) -> (Client, bool) {
+    pub(super) fn asking(&self, held: Option<Gen>) -> (Client, Asker) {
         if held.is_some() {
             let mut at = 0;
             while let Some(&who) = Client::ALL.get(at) {
                 let place = self.place(who);
-                if place.issued == held || place.before == held {
-                    return (who, place.issued == held);
+                if place.issued == held {
+                    return (who, Asker::Current);
+                }
+                if place.before == held {
+                    return (who, Asker::LostOne);
                 }
                 at += 1;
             }
         }
-        (self.last.other(), false)
+        (self.last.other(), Asker::New)
     }
 
     /// The next answer's number: after the last given to anyone.
@@ -146,6 +156,14 @@ impl Clients {
         place.issued = Some(number);
         place.owed = left;
         self.last = who;
+        let other = self.place_mut(who.other());
+        // Never asked for long: whole when it comes back, as a new client.
+        if other
+            .issued
+            .is_some_and(|last| number.get().wrapping_sub(last.get()) >= LAPSE)
+        {
+            (other.issued, other.before) = (None, None);
+        }
     }
 
     /// The other client has an answer to be kept in step with.
@@ -174,16 +192,16 @@ pub(super) enum SetLine {
 impl SetLine {
     /// Its bit of `Clients::lines`.
     #[inline(always)]
-    pub(super) const fn bit(self) -> usize {
+    pub(super) const fn slot(self) -> Slot {
         const PARTS: usize = PartId::ALL.len();
         const _: () = assert!(3 + 2 * PARTS <= 32, "SETTINGS' lines in one word");
-        match self {
+        Slot(match self {
             SetLine::Project => 0,
             SetLine::Toast => 1,
             SetLine::Listing => 2,
             SetLine::Sound(part) => 3 + part.index(),
             SetLine::Engine(part) => 3 + PARTS + part.index(),
-        }
+        })
     }
 }
 
@@ -211,6 +229,20 @@ impl<const WORDS: usize> Unsaid<WORDS> {
     }
 }
 
+/// A value's or a line's place in its section's copy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Slot(pub(super) usize);
+
+impl Slot {
+    const fn word(self) -> usize {
+        self.0 / 32
+    }
+
+    const fn bit(self) -> u32 {
+        1 << (self.0 % 32)
+    }
+}
+
 /// A client's values not told, and the other's.
 pub(super) struct Split<'a> {
     mine: &'a mut [u32],
@@ -220,21 +252,21 @@ pub(super) struct Split<'a> {
 impl Split<'_> {
     /// Value `slot` is owed to the client.
     #[inline(always)]
-    pub(super) fn owes(&self, slot: usize) -> bool {
+    pub(super) fn owes(&self, slot: Slot) -> bool {
         self.mine
-            .get(slot / 32)
-            .is_some_and(|word| word & (1 << (slot % 32)) != 0)
+            .get(slot.word())
+            .is_some_and(|word| word & slot.bit() != 0)
     }
 
     /// Value `slot` is told to the client now; `moved`, the other hasn't
     /// heard it.
     #[inline(always)]
-    pub(super) fn said(&mut self, slot: usize, moved: bool) {
-        let bit = 1 << (slot % 32);
-        if let Some(word) = self.mine.get_mut(slot / 32) {
+    pub(super) fn said(&mut self, slot: Slot, moved: bool) {
+        let bit = slot.bit();
+        if let Some(word) = self.mine.get_mut(slot.word()) {
             *word &= !bit;
         }
-        if moved && let Some(word) = self.theirs.get_mut(slot / 32) {
+        if moved && let Some(word) = self.theirs.get_mut(slot.word()) {
             *word |= bit;
         }
     }

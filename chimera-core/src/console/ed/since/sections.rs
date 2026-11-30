@@ -98,9 +98,9 @@ impl EdSince {
         let mut lines = clients.lines.split(who);
         // A line that moved, wasn't told to this client, or all of them.
         let mut say = |line: SetLine, moved: bool| {
-            let say = whole || moved || lines.owes(line.bit());
+            let say = whole || moved || lines.owes(line.slot());
             if commit && say {
-                lines.said(line.bit(), moved);
+                lines.said(line.slot(), moved);
             }
             say
         };

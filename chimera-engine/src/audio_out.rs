@@ -8,6 +8,7 @@
 use core::sync::atomic::{AtomicU32, Ordering};
 
 use chimera_hal::Ms;
+use chimera_hal::units::Millis;
 
 use crate::hw::BLOCK_SIZE;
 use crate::instrument::DacOut;
@@ -159,7 +160,7 @@ impl Heartbeat {
 /// stop, so a hung loop resets the unit (ADR 0353). Over the longest
 /// healthy stretch between beats, one bank-2 erase to its own timeout (6 s)
 /// after the gate build's 3 s hold.
-pub const UI_HANG_MS: u32 = 15_000;
+pub const UI_HANG: Millis = Millis::new(15_000);
 
 /// When the UI loop last showed it is alive: each lap, card take, flash
 /// operation and wait for a console byte.
@@ -176,7 +177,7 @@ impl UiBeat {
     }
 
     pub fn alive(&self, now: Ms) -> bool {
-        now.since(Ms(self.0.load(Ordering::Relaxed))) < UI_HANG_MS
+        now.elapsed_since(Ms(self.0.load(Ordering::Relaxed))) < UI_HANG
     }
 }
 

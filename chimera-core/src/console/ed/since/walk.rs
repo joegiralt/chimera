@@ -5,6 +5,7 @@ use core::fmt::{self, Write};
 
 use super::super::EdAddr;
 use super::super::value::{block, line, reading};
+use super::clients::Slot;
 use super::clock::Again;
 use super::slots::block_at;
 use super::{Bits, Copy, Pass};
@@ -75,13 +76,13 @@ pub(super) fn values(
                         Say::Again(again) | Say::All(Some(again)) => again.has(at),
                         Say::Moved | Say::All(None) => false,
                     };
-                if !(moved || matches!(say, Say::All(_)) || c.unsaid.owes(slot + i)) {
+                if !(moved || matches!(say, Say::All(_)) || c.unsaid.owes(Slot(slot + i))) {
                     i += 1;
                     continue;
                 }
                 if let Pass::Commit = pass {
                     *last = now;
-                    c.unsaid.said(slot + i, moved);
+                    c.unsaid.said(Slot(slot + i), moved);
                 }
                 if let Some(a) = EdAddr::new(at, id)
                     && let Some((norm, stored, text)) = reading(a, ui, own, delay)

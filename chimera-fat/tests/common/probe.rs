@@ -26,6 +26,10 @@ pub struct Log {
     pub absent: Cell<bool>,
     /// Fail this many reads, first to last.
     pub fail_reads: Cell<u32>,
+    /// Every read past this many fails.
+    pub fail_past: Cell<Option<u32>>,
+    /// A failure is the bus's.
+    pub busy: Cell<bool>,
     /// Every write to this block fails.
     pub fail_write: Cell<Option<u32>>,
     /// The write with this index in `writes` lands, then errs: a card that
@@ -60,6 +64,13 @@ impl<D: BlockDevice<Error = DiskError>> BlockDevice for Probe<D> {
         let log = &self.log;
         log.reads.set(log.reads.get() + 1);
         if log.absent.get() {
+            return Err(DiskError);
+        }
+        if log
+            .fail_past
+            .get()
+            .is_some_and(|last| log.reads.get() > last)
+        {
             return Err(DiskError);
         }
         if log.fail_reads.get() > 0 {
@@ -101,6 +112,8 @@ impl<D: BlockDevice<Error = DiskError>> Medium for Probe<D> {
     fn classify(&self, _e: &DiskError) -> StoreError {
         if self.log.absent.get() {
             StoreError::NoCard
+        } else if self.log.busy.get() {
+            StoreError::Busy
         } else {
             StoreError::Io
         }

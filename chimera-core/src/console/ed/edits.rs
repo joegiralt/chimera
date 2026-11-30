@@ -172,10 +172,11 @@ struct Refused {
 /// newest `REFUSED`, one an address (a second refusal there only takes its
 /// words), and one a Part's full matrix (the drops after its first only
 /// counted). The count of refusals no line says, those and the oldest
-/// dropped, is `len`'s top bits (`MORE_MAX` at most): `Refusals` keeps its
-/// size. Uninit past the items' count, so `EdState::new` writes one byte
-/// for them; shifted by hand, as core's rotate would link
-/// into bank 1.
+/// dropped, is `len`'s top bits (`MORE_MAX` at most), so counting them
+/// takes no ITCM. Uninit past the items' count, so `EdState::new` writes
+/// one byte for them. `push` shifts the items by hand: core's rotate would
+/// link into bank 1.
+#[derive(Clone, Copy)]
 pub(super) struct Refusals {
     items: [MaybeUninit<Refused>; REFUSED],
     /// The items' count (`COUNT`'s bits), and `more` above them.
@@ -194,8 +195,8 @@ const _: () = assert!(core::mem::size_of::<Refusals>() == 217);
 impl Refusals {
     /// `refused <ADDR> "<why>"`, one line each of `part`'s: an address
     /// names no Part, so another's would read as this one's. Then, if any
-    /// went unlisted, `refused more <n>`: the answer says the Part followed,
-    /// and every answer to the number last issued clears them all.
+    /// went unlisted, `refused more <n>`: the answer says the Part followed.
+    /// An answer to its client's own number clears this list alone.
     #[cfg_attr(
         target_os = "none",
         unsafe(link_section = ".bank2_ed.edits.refusals_write")

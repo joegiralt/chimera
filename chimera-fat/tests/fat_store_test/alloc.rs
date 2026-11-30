@@ -347,3 +347,63 @@ fn make_room_on_a_crowded_card_takes_the_longest_row() {
         Err(StoreError::Full)
     );
 }
+
+/// The delete-and-put-again case: a row free on both sides of where the
+/// allocator stands is one row.
+#[test]
+fn make_room_joins_a_row_across_the_hint() {
+    let disk = Rc::new(with_clusters(4_085, 1));
+    let mut store = probed(&disk);
+    let vol = store.mount().unwrap();
+    store.make_dir(vol, Dir::Chimera).unwrap();
+    store.make_dir(vol, Dir::Projects).unwrap();
+    let layout = layout_of(&disk);
+    let cluster = layout.cluster_bytes() as usize;
+    // Nothing free but a row of 80.
+    for at in (20..layout.clusters() + 2).filter(|at| !(900..980).contains(at)) {
+        put(&disk, at, layout.end_mark() - 8);
+    }
+    let mut store = probed(&disk);
+    let vol = store.mount().unwrap();
+    let body = |clusters: usize| pattern(9, clusters * cluster);
+    store
+        .make_room(vol, Bytes::new(body(40).len() as u32))
+        .unwrap();
+    store
+        .write(vol, name(b"ROOM"), &mut |sink| sink.put(&body(40)))
+        .unwrap();
+    store.delete(vol, name(b"ROOM")).unwrap();
+    // The allocator now stands in the row's middle.
+    store
+        .make_room(vol, Bytes::new(body(80).len() as u32))
+        .unwrap();
+    store
+        .write(vol, name(b"ROOM"), &mut |sink| sink.put(&body(80)))
+        .unwrap();
+    let mut runs = 0;
+    store
+        .runs(vol, name(b"ROOM"), &mut |_, _| runs += 1)
+        .unwrap();
+    assert_eq!(runs, 1);
+}
+
+/// A file in as many clusters as a stream takes runs streams anywhere: the
+/// FAT is not searched for it.
+#[test]
+fn make_room_reads_no_fat_for_a_file_of_few_clusters() {
+    let disk = Rc::new(with_clusters(4_085, 1));
+    let mut store = probed(&disk);
+    let vol = store.mount().unwrap();
+    let cluster = layout_of(&disk).cluster_bytes();
+    let reads = |store: &mut Probed<RamDisk>, clusters: u32| {
+        let before = log(store).reads.get();
+        store
+            .make_room(vol, Bytes::new(clusters * cluster))
+            .unwrap();
+        log(store).reads.get() - before
+    };
+    // Block 0 and the volume's first, as every operation reads.
+    let few = reads(&mut store, 32);
+    assert_eq!(few, 2);
+    assert!(reads(&mut store, 33) > few);
+}

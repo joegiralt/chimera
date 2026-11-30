@@ -50,12 +50,14 @@ pub fn boot(mut cp: cortex_m::Peripherals, dp: pac::Peripherals, checked: dfu::C
         .store(unsafe { cache::sram4_self_test(&mut cp.SCB, &shared::sram4_words()) });
     #[cfg(not(feature = "sd-probe"))]
     shared::zero_rings(itcm);
+    // SAFETY: `main`'s thread, which `synth` and its UI loop never leave.
+    let thread = unsafe { crate::ui_thread::UiThread::claim() };
     // Bank 2 judged before anything could call into it (ADR 0137), a
     // fault's mark first; the cycle counter bounds its erase.
     #[cfg(not(feature = "sd-probe"))]
     let _ = clocks::enable_cycle_counter(&mut cp.DCB, &mut cp.DWT);
     #[cfg(not(feature = "sd-probe"))]
-    let bank2 = bank2::boot_judge(&dp.RTC, clk.cpu_hz);
+    let bank2 = bank2::boot_judge(&dp.RTC, clk.cpu_hz, thread);
     #[cfg(not(feature = "sd-probe"))]
     shared::build_waves();
 
@@ -164,6 +166,7 @@ pub fn boot(mut cp: cortex_m::Peripherals, dp: pac::Peripherals, checked: dfu::C
     display.set_gamma(theme.gamma);
     display.set_palette(palette(&theme));
     Board {
+        thread,
         cp,
         clk,
         display,
@@ -195,6 +198,7 @@ pub fn boot(mut cp: cortex_m::Peripherals, dp: pac::Peripherals, checked: dfu::C
                 sweep: None,
                 board: board_id,
                 itcm,
+                thread,
             },
         },
         sd: sd::SdParts {

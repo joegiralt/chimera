@@ -197,6 +197,15 @@ unsafe impl<D: ChimeraDisplay> Flash for Pulling<'_, '_, D> {
     }
 }
 
+/// PULL NOW's seconds.
+const HOLD_S: u8 = 3;
+// An erase after a hold ends before the UI reads as hung (ADR 0353).
+const _: () = assert!(
+    HOLD_S as u32 * 1_000 + chimera_image::regs::ERASE_TIMEOUT_MS
+        < chimera_core::audio_out::UI_HANG.get(),
+    "a hold and an erase"
+);
+
 /// `PULL NOW 3`, `2`, `1`, a second each, then the phase again. A busy
 /// wait on the cycle counter, interrupts on: the audio plays and the
 /// tick runs. Without a counting DWT, no hold.
@@ -206,7 +215,7 @@ pub fn hold(d: &mut impl chimera_hal::ChimeraDisplay, p: Phase, cpu_hz: u32) {
         return;
     }
     let second = ms_cycles(1000, cpu_hz);
-    for s in (1..=3).rev() {
+    for s in (1..=HOLD_S).rev() {
         installing::hold(d, p, s);
         let t = DWT::cycle_count();
         while DWT::cycle_count().wrapping_sub(t) < second {}

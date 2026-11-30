@@ -17,7 +17,7 @@ use chimera_hal::store::{
     ByteSink, Dir, Doubt, FileName, FileRuns, Files, Mark, ReadSink, Runs, RunsError, Seal, Store,
     StoreError, Sweep, SweepSeen, SweepStats, Swept, VolumeId,
 };
-use chimera_hal::units::{BlockCount, Bytes, Lba};
+use chimera_hal::units::{BlockCount, Bytes, Lba, Millis};
 use embedded_hal::delay::DelayNs;
 use embedded_hal::spi::SpiDevice;
 use embedded_sdmmc::{Block, BlockDevice, BlockIdx, SdCard, SdCardError};
@@ -141,9 +141,12 @@ impl<S: SpiDevice<u8> + SdBus, D: DelayNs> Medium for SdCard<S, D> {
     }
 }
 
-/// The most of the FAT `make_room` looks through: 1 MB, 1.5 s or so on the
+/// The most of the FAT `make_room` reads: 1 MB, an estimated 1.5 s on the
 /// unit's card; 8 GB of 32 KB clusters on FAT32.
 const ROOM_SECTORS: u32 = 2_048;
+/// And the longest it reads it for, however slow the card or busy the bus:
+/// far under an operation's cap, so it never ends in a card fault.
+const ROOM_MS: Millis = Millis::new(2_000);
 
 /// Why a partition block access failed.
 enum PartError<E> {
@@ -305,19 +308,28 @@ impl<D: Medium> FatStore<D> {
 
     /// Before a file of `bytes` is written: the allocator starts where they
     /// lie free in one row, so the file can stream (`MAX_RUNS`,
-    /// private #769). No such row in `ROOM_SECTORS` of the FAT: at the longest one
-    /// there. Reads only. Inline: the board's bank-2 caller holds it.
+    /// private #769); no such row within `ROOM_SECTORS` and `ROOM_MS`: at
+    /// the longest one there. Reads only. Inline: the board's bank-2 caller
+    /// holds it.
     #[inline(always)]
     pub fn make_room(&mut self, vol: VolumeId, bytes: Bytes) -> Result<(), StoreError> {
         let (lba, layout, now, mut hint) = self.open_op(vol)?;
+        let dev = &self.dev;
         let mut part = Part {
-            dev: &self.dev,
+            dev,
             lba,
             blocks: layout.blocks(),
             dirty: None,
         };
-        let made = Fs::new(&mut part, layout, &mut self.fat, &mut self.buf, &mut hint)
-            .make_room(bytes.get(), ROOM_SECTORS);
+        let mut left = ROOM_SECTORS;
+        let made = Fs::new(&mut part, layout, &mut self.fat, &mut self.buf, &mut hint).make_room(
+            bytes,
+            || {
+                let late = left == 0 || dev.elapsed_ms() >= ROOM_MS.get();
+                left = left.saturating_sub(1);
+                late
+            },
+        );
         self.close_op(now, hint);
         made.map_err(|e| self.op_error(e))
     }
@@ -328,8 +340,7 @@ impl<D: Medium> FatStore<D> {
     /// refuses the file, `Corrupt`, and `f` sees no more. So does one past
     /// the card's real end: the file's last block on the device is read
     /// once, and one the card won't give refuses the file alone, with no
-    /// re-init (private #710). A card gone meanwhile says so to the next
-    /// operation.
+    /// re-init (private #710, `probe`).
     pub fn runs(
         &mut self,
         vol: VolumeId,
@@ -351,10 +362,26 @@ impl<D: Medium> FatStore<D> {
                 }
             })
         })?;
-        if past || self.read(end).is_err() {
+        if past {
             return Err(StoreError::Corrupt);
         }
+        self.probe(end)?;
         Ok(got)
+    }
+
+    /// Device block `lba` can be read. `Corrupt`: it can't, and the card
+    /// still gives block 0, so `lba` is past its end. Any other failure (the
+    /// bus busy, a timeout, a card that gives nothing) is that failure, as
+    /// every operation's.
+    #[inline(never)]
+    fn probe(&mut self, lba: u32) -> Result<(), StoreError> {
+        match self.read(lba) {
+            Ok(()) => Ok(()),
+            Err(e) if self.dev.classify(&e) == StoreError::Io && self.read(0).is_ok() => {
+                Err(StoreError::Corrupt)
+            }
+            Err(e) => Err(self.fault(&e)),
+        }
     }
 
     /// The lost-cluster sweep (private #360): `Store::sweep`, one operation under

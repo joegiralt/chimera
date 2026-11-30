@@ -51,11 +51,13 @@ impl<E: fmt::Display> fmt::Display for SharedError<E> {
 
 impl<E: core::error::Error> core::error::Error for SharedError<E> {}
 
-/// The board's: pend the card IRQ, and the ms clock.
+/// The board's: pend the card IRQ, and the ms clock, whose every reading
+/// shows the watchdog that the thread `Thread` proves is alive (ADR 0353).
 #[derive(Clone, Copy)]
-pub struct Hooks {
+pub struct Hooks<Thread = ()> {
     pub pend: fn(),
-    pub now: fn() -> Ms,
+    pub alive_now: fn(Thread) -> Ms,
+    pub thread: Thread,
 }
 
 /// The bus held as `Ui`, and the one way to the device: made only by
@@ -75,23 +77,23 @@ impl<D> Drop for UiHold<'_, D> {
     }
 }
 
-pub struct SharedCard<D> {
+pub struct SharedCard<D, Thread = ()> {
     dev: D,
     bus: &'static CardBus,
     addr: &'static CardAddr,
-    hooks: Hooks,
+    hooks: Hooks<Thread>,
     take: Millis,
     /// This operation's `start_op` found the bus busy: every call until
     /// the next `start_op` answers `Busy`.
     op_busy: Cell<bool>,
 }
 
-impl<D: Medium> SharedCard<D> {
+impl<D: Medium, Thread: Copy> SharedCard<D, Thread> {
     pub fn new(
         dev: D,
         bus: &'static CardBus,
         addr: &'static CardAddr,
-        hooks: Hooks,
+        hooks: Hooks<Thread>,
         take: Millis,
     ) -> Self {
         Self {
@@ -102,6 +104,10 @@ impl<D: Medium> SharedCard<D> {
             take,
             op_busy: Cell::new(false),
         }
+    }
+
+    fn now(&self) -> Ms {
+        (self.hooks.alive_now)(self.hooks.thread)
     }
 
     /// `f` on the device, the bus held. Not re-entrant: a `SharedCard`
@@ -115,11 +121,11 @@ impl<D: Medium> SharedCard<D> {
     /// Spins for the bus until `take` passes. A stream stuck past the
     /// watchdog is asked to abort, once a spin.
     fn hold(&self) -> Result<UiHold<'_, D>, Busy> {
-        let start = (self.hooks.now)();
+        let start = self.now();
         let mut asked = false;
         let mut turn = false;
         loop {
-            let now = (self.hooks.now)();
+            let now = self.now();
             if self.bus.try_take(Taker::Ui, now) {
                 break Ok(UiHold {
                     dev: &self.dev,
@@ -157,11 +163,9 @@ impl<D: Medium> SharedCard<D> {
         if self.bus.streams_active().is_none() || self.bus.quiet() != Quiet::Off {
             return;
         }
-        let start = (self.hooks.now)();
+        let start = self.now();
         self.bus.ask_quiet(start);
-        while self.bus.quiet() != Quiet::Held
-            && (self.hooks.now)().elapsed_since(start) < QUIET_SPIN_MS
-        {
+        while self.bus.quiet() != Quiet::Held && self.now().elapsed_since(start) < QUIET_SPIN_MS {
             core::hint::spin_loop();
         }
     }
@@ -175,7 +179,7 @@ impl<D: Medium> SharedCard<D> {
     }
 }
 
-impl<D: Medium> BlockDevice for SharedCard<D> {
+impl<D: Medium, Thread: Copy> BlockDevice for SharedCard<D, Thread> {
     type Error = SharedError<D::Error>;
 
     fn read(&self, blocks: &mut [Block], start: BlockIdx) -> Result<(), Self::Error> {
@@ -190,7 +194,7 @@ impl<D: Medium> BlockDevice for SharedCard<D> {
         }
         let h = self.op_hold()?;
         let r = h.dev.write(blocks, start).map_err(SharedError::Dev);
-        self.bus.note_write((self.hooks.now)());
+        self.bus.note_write(self.now());
         r
     }
 
@@ -200,7 +204,7 @@ impl<D: Medium> BlockDevice for SharedCard<D> {
     }
 }
 
-impl<D: Medium> Medium for SharedCard<D> {
+impl<D: Medium, Thread: Copy> Medium for SharedCard<D, Thread> {
     /// An acquire's CMD0 is I/O: under a hold, or the operation is busy.
     fn start_op(&self) {
         self.op_busy.set(false);

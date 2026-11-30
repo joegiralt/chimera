@@ -213,10 +213,11 @@ pub fn take_ui(_: ItcmZeroed) -> Option<&'static mut UiState> {
     ))
 }
 
-// `ed`'s state (the queue and `since`'s copy, ~1.4 KB): ITCM, as `KITS`, CPU
+// `ed`'s state (the queue and `since`'s copy, ~6.4 KB): ITCM, as `KITS`, CPU
 // only (the console's answer path). Not `main`'s stack (ADR 0025), where it
 // was +1 KB; not AXI, which the margin (ADR 0087) holds; not D2, full in the
-// bench builds. NOLOAD: built in place by `take_ed`.
+// bench builds. NOLOAD: built in place by bank 2 (`bank2::ed_make`), which
+// `take_ed` calls.
 #[unsafe(link_section = ".itcm")]
 static mut ED: MaybeUninit<chimera_core::console::EdState> = MaybeUninit::uninit();
 static ED_TAKEN: AtomicBool = AtomicBool::new(false);

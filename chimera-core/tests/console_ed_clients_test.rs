@@ -109,6 +109,28 @@ fn did(fake: &mut Fake, command: &str) {
     }
 }
 
+/// ALGO routed to its first `count` registry destinations: the seventeenth
+/// finds the registry full.
+fn fill_matrix(fake: &mut Fake, count: usize) {
+    let mut dests = Vec::new();
+    for page in 0..chimera_core::console::ed_pages(chimera_engine::params::EngineType::Algo) {
+        for line in ask(fake, &format!("ed describe ALGO {page}\n")).lines() {
+            let fixed = ["FILTER.CUTOFF", "FILTER.RESO", "OUT.VCA", "VOICEFX.P1"];
+            if let Some(rest) = line.strip_prefix("param ")
+                && (line.ends_with(" d") || line.ends_with(" md"))
+            {
+                let dest = rest.split(' ').next().unwrap().to_string();
+                if !fixed.contains(&dest.as_str()) && !dests.contains(&dest) {
+                    dests.push(dest);
+                }
+            }
+        }
+    }
+    for dest in &dests[..count] {
+        did(fake, &format!("ed route ENV1:{dest} 5"));
+    }
+}
+
 /// A second client's first answer is whole; the editor's next is a diff.
 #[test]
 fn a_second_client_costs_the_editor_no_whole_answer() {
@@ -159,29 +181,54 @@ fn each_client_hears_a_refusal() {
     let (mut editor, mut other) = (Client::default(), Client::default());
     editor.catch_up(&mut fake);
     other.catch_up(&mut fake);
-    // The seventeenth destination finds the registry full.
-    let mut dests = Vec::new();
-    for page in 0..chimera_core::console::ed_pages(chimera_engine::params::EngineType::Algo) {
-        for line in ask(&mut fake, &format!("ed describe ALGO {page}\n")).lines() {
-            let fixed = ["FILTER.CUTOFF", "FILTER.RESO", "OUT.VCA", "VOICEFX.P1"];
-            if let Some(rest) = line.strip_prefix("param ")
-                && (line.ends_with(" d") || line.ends_with(" md"))
-            {
-                let dest = rest.split(' ').next().unwrap().to_string();
-                if !fixed.contains(&dest.as_str()) && !dests.contains(&dest) {
-                    dests.push(dest);
-                }
-            }
-        }
-    }
-    for dest in &dests[..17] {
-        did(&mut fake, &format!("ed route ENV1:{dest} 5"));
-    }
+    fill_matrix(&mut fake, 17);
     for client in [&mut editor, &mut other] {
         let got = client.catch_up(&mut fake);
         assert!(got.contains("MATRIX FULL"), "{got}");
         let got = client.catch_up(&mut fake);
         assert!(!got.contains("refused "), "{got}");
+    }
+}
+
+/// One editor: refusals it was told are never told again to its reloaded
+/// page; those it wasn't yet are, once.
+#[test]
+fn a_reloaded_editor_hears_no_old_refusal() {
+    for told_before in [true, false] {
+        let mut fake = Fake::new();
+        let mut editor = Client::default();
+        editor.catch_up(&mut fake);
+        fill_matrix(&mut fake, 18);
+        if told_before {
+            let told = editor.catch_up(&mut fake);
+            assert!(told.contains("MATRIX FULL"), "{told}");
+        }
+        let mut reloaded = Client::default();
+        let mut heard = reloaded.catch_up(&mut fake);
+        for _ in 0..3 {
+            heard.push_str(&reloaded.ask(&mut fake));
+        }
+        let lines = heard.lines().filter(|l| l.starts_with("refused ")).count();
+        // The one line of a full matrix, and its count.
+        assert_eq!(lines, if told_before { 0 } else { 2 }, "{heard}");
+    }
+}
+
+/// A page left behind lapses: its number then reads as a new client's, and
+/// one that only polls slowly does not lapse.
+#[test]
+fn a_place_lapses_only_after_long_silence() {
+    for (laps, whole_again) in [(1_000, false), (2_000, true)] {
+        let mut fake = Fake::new();
+        let (mut editor, mut slow) = (Client::default(), Client::default());
+        slow.catch_up(&mut fake);
+        editor.catch_up(&mut fake);
+        for _ in 0..laps {
+            editor.ask(&mut fake);
+        }
+        let got = slow.catch_up(&mut fake);
+        assert_eq!(got.contains("part 1 "), whole_again, "{laps}: {got}");
+        assert_eq!(slow.lines(), whole(&mut fake).lines());
     }
 }
 

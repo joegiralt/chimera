@@ -18,8 +18,9 @@ bank-2 install and a host's `put` hold it for seconds to minutes.
 ## Decision
 The UI thread beats (`watchdog::ui_alive`, `audio_out::UiBeat`); the tick
 kicks only if the audio has rendered, as before, and the last beat is under
-`UI_HANG_MS`, 15 s, old. Past that the IWDG runs out (100 ms) and the boot
-shows RST WDOG. Progress beats, not a "busy" flag: a flag left set, or a hang
+`UI_HANG`, 15 s, old. Past that the IWDG runs out (100 ms) and the boot
+shows RST WDOG. A beat takes `ui_thread::UiThread`, a proof neither `Send` nor
+`Sync` that the boot mints once, so no interrupt can make one. Progress beats, not a "busy" flag: a flag left set, or a hang
 inside the work it covers, would switch the check off. A beat is made
 
 - at the top of each UI lap;
@@ -30,14 +31,19 @@ inside the work it covers, would switch the check off. A beat is made
 
 `watchdog::start` beats before it arms.
 
-No stretch between beats reaches 15 s:
+No stretch between beats reaches 15 s. The UI's own times are with nothing
+playing; an audio load of L draws them out by 1/(1 - L). The voice budget books
+80 % (ADR 0343), so a lap of 100 ms is 0.5 s; a load kept above 99 % of a block,
+which admission and the load net (ADR 0273) are there to prevent, would reach
+15 s, and the unit that then resets had a dead UI already.
 
 | Path | Longest without a beat |
 |---|---|
 | A UI lap: input, ORBIT's view, render, a whole flush, a panel re-init | under 1 s |
 | USB bring-up (`tend_usb`): each wait bounded (`READY_WAIT_MS` 50 ms) | under 1 s |
 | A console answer: `STALL_MS` 250 ms, `ANSWER_MS` 1 s from its last `fresh`; the drain before a restart 20 ms | 1 s |
-| Card work (load, save, library, sweep's ask, SYSTEM, `ls`, `get`, `rm`): a block call that moves nothing ends at 600 ms, an acquire at 1.5 s, the wait for the bus at 600 ms, then the next call beats | 1.5 s; 10 s at `SD_OP_CAP_MS` for one call that kept moving |
+| Card work (load, save, library, sweep's ask, SYSTEM, `ls`, `get`, `rm`): a block call that moves nothing ends at 600 ms, an acquire at 1.5 s, the wait for the bus at 600 ms, then the next call beats | 1.5 s. Each call moves one block, so `SD_IDLE_MS` (600 ms) is what bounds it, under any operation's cap: `SD_OP_CAP_MS` (10 s), a `put`'s (up to 121 s) or the bench's `card` |
+| A source's room on the card before its `put` (private #769): as card work, 2 s of it at most | as card work |
 | `put`: a byte's wait 500 ms at most, then as card work | as card work |
 | Bank-2 install: an erase 2 s as a rule, 6 s at `ERASE_TIMEOUT_MS`; words 5 ms each, read from the card as they go; the read back under 1 s | 6 s |
 | The gate build's PULL NOW hold before an erase | 3 s + 6 s |
@@ -59,8 +65,7 @@ screen) is under it, as ADR 0034 has it.
 ## Consequences
 A hung UI loop resets in about 15 s instead of never; unsaved work is lost, as
 with the power pull it replaces. New UI-thread work that can run 15 s with
-none of the beats above calls `ui_alive` as it makes progress. A beat from an
-interrupt would hide a hang: none may make one. A debugger's halt stops SysTick
+none of the beats above calls `ui_alive` as it makes progress. A debugger's halt stops SysTick
 and, as before, the IWDG.
 
 ## Sources

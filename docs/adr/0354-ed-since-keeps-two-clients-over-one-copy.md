@@ -32,8 +32,12 @@ and is answered whole, and so is the other's, each lap.
   whole to the other client: `Pass::Beside` counts those lines before the
   answer is kept.
 - **Each client has its refusals**, dropped by an answer to its own number. A
-  client new to a place may hear one from before it, once, as a reconnecting
-  editor already could.
+  new client takes on those the client answered last wasn't told (it may be that
+  client's reloaded page) and drops the place's own: an old refusal is never said
+  as new.
+- **A place lapses** once the other client has been given 1,800 numbers since it
+  last asked, about a minute of an editor's polling. A page left behind then
+  costs nothing; a client that comes back later is answered whole, as a new one.
 - **Bank 2 makes `ed`'s state** (`EdDoor::make`, `bank2::ed_make`), so it may
   grow without growing bank 1's copy of its constructor. Closed at the port's
   connect, there is none and `ed` answers as it did; the install that opens the
@@ -49,8 +53,10 @@ and is answered whole, and so is the other's, each lap.
 ## Consequences
 `EdState` grows 512 B of ITCM (1.5 KB left over the margin) and leaves bank 1,
 which shrinks by about 260 B. With one client
-nothing is measured or marked beyond a test a section. A MIDI map edit or an
-ORBIT step heard by one client first costs the other that section whole, once.
+nothing is measured or marked beyond a test a section, but for the minute until a
+left page's place lapses. With two, each change heard by one first in ROUTES, MAP
+or ORBIT's song, slots and notes costs the other that section whole: ORBIT's,
+each time, while drift runs under two pollers.
 
 ## Sources
 ADR 0276, 0285, 0289, 0337; `chimera-core/src/console/ed/since/`,

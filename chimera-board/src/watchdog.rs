@@ -4,7 +4,7 @@
 //! IWDG: a reset stops the SAI clocks, so a hung or locked-up audio
 //! interrupt, or a halt after a fault, ends in silence and a reboot instead
 //! of the DMA looping its last ring. A UI loop that hangs while the audio
-//! plays on stops the kicks too, after `UI_HANG_MS` (ADR 0353).
+//! plays on stops the kicks too, after `UI_HANG` (ADR 0353).
 
 use core::sync::atomic::{AtomicBool, Ordering};
 
@@ -21,6 +21,7 @@ use stm32h7xx_hal::{pac, prelude::*};
 
 use crate::controls::{CONTROLS_HZ, now_ms};
 use crate::shared::BLOCKS;
+use crate::ui_thread::UiThread;
 
 // The timeout, shortest at the LSI's fastest, outlasts the longest healthy
 // gap between kicks at this tick rate and block size.
@@ -39,14 +40,17 @@ static ARMED: AtomicBool = AtomicBool::new(false);
 
 static UI: UiBeat = UiBeat::new();
 
-/// The UI loop is alive: from its thread, at most `UI_HANG_MS` apart
-/// wherever it can stay. Never from an interrupt. Now, for a clock that
-/// also says so.
+/// The UI loop is alive: at most `UI_HANG` apart wherever it can stay.
 #[inline(never)]
-pub fn ui_alive() -> Ms {
-    let now = now_ms();
-    UI.beat(now);
-    now
+pub fn ui_alive(_: UiThread) {
+    UI.beat(now_ms());
+}
+
+/// The card's clock, and the UI shown alive as card work reads it.
+#[inline(never)]
+pub fn alive_now(thread: UiThread) -> Ms {
+    ui_alive(thread);
+    now_ms()
 }
 
 /// The audio renders and the controls tick runs, so the kicks are live.
@@ -70,10 +74,10 @@ pub fn await_live(cpu_hz: u32) -> Live {
 
 /// The last start-up step: the IWDG cannot be stopped again (a reset
 /// does), and it is frozen while a debugger halts the core.
-pub fn start(iwdg: pac::IWDG, dbgmcu: &pac::DBGMCU, _live: Live) {
+pub fn start(iwdg: pac::IWDG, dbgmcu: &pac::DBGMCU, _live: Live, thread: UiThread) {
     dbgmcu.apb4fz1.modify(|_, w| w.dbg_iwdg1().set_bit());
     IndependentWatchdog::new(iwdg).start(WATCHDOG_TIMEOUT_MS.millis());
-    ui_alive();
+    ui_alive(thread);
     ARMED.store(true, Ordering::Release);
 }
 

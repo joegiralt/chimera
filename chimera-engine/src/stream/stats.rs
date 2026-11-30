@@ -5,7 +5,7 @@
 
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use chimera_hal::units::Millis;
+use chimera_hal::units::{Cycles, Millis};
 
 #[derive(Default)]
 pub struct StreamStats {
@@ -62,60 +62,36 @@ impl StreamStats {
     }
 }
 
-/// The card IRQ's wrapping cycles folded into 64 bits: folded more often
-/// than they wrap (every UI pass), no gap between two reads loses one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct IrqCycles {
-    raw: u32,
-    total: u64,
-}
-
-impl IrqCycles {
-    /// From the counter's value `raw` now.
-    pub const fn new(raw: u32) -> IrqCycles {
-        IrqCycles { raw, total: 0 }
-    }
-
-    /// The counter now `raw`: the cycles since, added. The total.
-    pub fn fold(&mut self, raw: u32) -> u64 {
-        self.total = self
-            .total
-            .wrapping_add(u64::from(raw.wrapping_sub(self.raw)));
-        self.raw = raw;
-        self.total
-    }
-
-    pub fn total(&self) -> u64 {
-        self.total
-    }
-}
-
-/// `IrqCycles` from 0 in a static, with no interrupt masked: the total's
-/// low word is the counter itself, so only its wraps are kept. The
-/// UI loop's alone to fold.
+/// An interrupt's wrapping cycles, counted from 0, folded into 64 bits more
+/// often than they wrap (every UI pass): no gap between two reads loses
+/// one. The total's low word is the counter itself, so only its wraps are
+/// kept, in atomics: no interrupt is masked. The UI loop's alone to fold.
 #[derive(Debug, Default)]
-pub struct IrqTotal {
+pub struct IrqCycles {
     raw: AtomicU32,
     wraps: AtomicU32,
 }
 
-impl IrqTotal {
-    pub const fn new() -> IrqTotal {
-        IrqTotal {
+impl IrqCycles {
+    pub const fn new() -> IrqCycles {
+        IrqCycles {
             raw: AtomicU32::new(0),
             wraps: AtomicU32::new(0),
         }
     }
 
     /// The counter now `raw`: its wrap, if it passed one since. The total.
-    pub fn fold(&self, raw: u32) -> u64 {
-        let wrapped = raw < self.raw.load(Ordering::Relaxed);
-        self.raw.store(raw, Ordering::Relaxed);
-        let wraps = self
-            .wraps
-            .load(Ordering::Relaxed)
-            .wrapping_add(u32::from(wrapped));
-        self.wraps.store(wraps, Ordering::Relaxed);
-        u64::from(wraps) << u32::BITS | u64::from(raw)
+    pub fn fold(&self, raw: Cycles) -> u64 {
+        let wrapped = raw.get() < self.raw.load(Ordering::Relaxed);
+        self.raw.store(raw.get(), Ordering::Relaxed);
+        let wraps = self.wraps.load(Ordering::Relaxed);
+        self.wraps
+            .store(wraps.wrapping_add(u32::from(wrapped)), Ordering::Relaxed);
+        self.total()
+    }
+
+    pub fn total(&self) -> u64 {
+        u64::from(self.wraps.load(Ordering::Relaxed)) << u32::BITS
+            | u64::from(self.raw.load(Ordering::Relaxed))
     }
 }

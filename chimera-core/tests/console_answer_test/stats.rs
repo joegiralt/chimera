@@ -151,16 +151,16 @@ fn only_stats_reads_the_stats() {
 /// (private #596 review), not the wrapped remainder.
 #[test]
 fn irq_cycles_fold_past_the_wrap() {
-    use chimera_core::stream::stats::{IrqCycles, IrqTotal};
+    use chimera_core::stream::stats::IrqCycles;
+    use chimera_hal::units::Cycles;
     let (hz, pass_ms, share) = (480_000_000u64, 33u64, 0.02);
     let per_pass = (hz as f64 * share * pass_ms as f64 / 1e3) as u64;
     let passes = 10 * 60 * 1_000 / pass_ms;
-    let (mut raw, mut f) = (0u32, IrqCycles::new(0));
-    let unmasked = IrqTotal::new();
-    let start = f.fold(raw);
+    let (mut raw, f) = (0u32, IrqCycles::new());
+    let start = f.fold(Cycles::new(raw));
     for _ in 0..passes {
         raw = raw.wrapping_add(per_pass as u32);
-        assert_eq!(unmasked.fold(raw), f.fold(raw));
+        f.fold(Cycles::new(raw));
     }
     let own = f.total() - start;
     assert_eq!(own, per_pass * passes);

@@ -171,7 +171,11 @@ fn card_on(
     fresh();
     let (bus, addr) = (leak(CardBus::new()), leak(CardAddr::new()));
     let fake = Fake { disk, bus, want };
-    let hooks = Hooks { pend, now };
+    let hooks = Hooks {
+        pend,
+        alive_now: |()| now(),
+        thread: (),
+    };
     (SharedCard::new(fake, bus, addr, hooks, TAKE), bus, addr)
 }
 

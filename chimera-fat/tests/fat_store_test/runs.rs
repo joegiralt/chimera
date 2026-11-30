@@ -202,3 +202,38 @@ fn runs_past_the_cards_end_are_corrupt_and_fault_nothing() {
         assert_eq!(log(&store).reinits.get(), 0, "to {end}");
     }
 }
+
+/// A failed read of the last block is the file's only when the card is well:
+/// a pulled card, and one that gives no block at all, fail as ever.
+#[test]
+fn a_probe_that_fails_for_the_card_is_no_files_fault() {
+    let (disk, vol) = card();
+    let mut store = probed(&disk);
+    let cluster = layout_of(&disk).cluster_bytes() as usize;
+    store
+        .write(vol, name(b"GOOD"), &mut |sink| {
+            sink.put(&pattern(5, cluster))
+        })
+        .unwrap();
+    let runs = |store: &mut Probed<RamDisk>| store.runs(vol, name(b"GOOD"), &mut |_, _| ());
+    runs(&mut store).unwrap();
+    let reads = log(&store).reads.get();
+    runs(&mut store).unwrap();
+    // The probe is `runs`' last read.
+    let probe = log(&store).reads.get() - reads;
+    let fail_probe = |store: &Probed<RamDisk>| {
+        let last = log(store).reads.get() + probe - 1;
+        log(store).fail_past.set(Some(last));
+    };
+    fail_probe(&store);
+    log(&store).busy.set(true);
+    assert_eq!(runs(&mut store), Err(StoreError::Busy));
+    assert_eq!(log(&store).reinits.get(), 0, "the bus's, not the card's");
+    log(&store).busy.set(false);
+    fail_probe(&store);
+    assert_eq!(runs(&mut store), Err(StoreError::Io));
+    assert_eq!(log(&store).reinits.get(), 1, "a card's fault re-inits it");
+    log(&store).fail_past.set(None);
+    log(&store).absent.set(true);
+    assert_eq!(runs(&mut store), Err(StoreError::NoCard));
+}

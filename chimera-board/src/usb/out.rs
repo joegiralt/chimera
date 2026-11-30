@@ -70,7 +70,7 @@ impl Out for UsbOut<'_> {
     fn recv(&mut self, wait_ms: u32) -> Option<u8> {
         let start = crate::controls::now_ms();
         // `put`'s host sets its pace; each caller has its own deadline.
-        crate::watchdog::ui_alive();
+        crate::watchdog::ui_alive(self.thread);
         loop {
             if let Some(b) = self.rx.pop() {
                 return Some(b);

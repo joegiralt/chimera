@@ -12,10 +12,11 @@
 
 use crate::blocks::{BLOCK, Blocks, FsError};
 use crate::dir::{self, Attr, ENTRY, Entry, ShortName, Slot, encode, lfn_checksum, parse};
-use crate::fat::{FatCache, Table};
+use crate::fat::{Cluster, ClusterCount, FatCache, Table};
 use crate::fsinfo;
 use crate::volume::{Layout, Link, Root};
-use chimera_hal::store::{ByteSink, Dir, FileName, ReadSink, Seal, StoreError};
+use chimera_hal::store::{ByteSink, Dir, FileName, MAX_RUNS, ReadSink, Seal, StoreError};
+use chimera_hal::units::Bytes;
 use core::ops::ControlFlow;
 
 /// The directories from the root down to `dir`.
@@ -296,12 +297,21 @@ impl<'a, B: Blocks> Fs<'a, B> {
     }
 
     /// The allocator's next search starts where `bytes` lie free in one
-    /// row, or the longest row in the first `sectors` of the FAT looked
-    /// through: a file written next lands there (private #769).
+    /// row, or the longest row seen before `late`: a file written next lands
+    /// there (private #769). A file of at most `MAX_RUNS` clusters streams
+    /// wherever it lands: nothing is read.
     #[inline(always)]
-    pub fn make_room(&mut self, bytes: u32, sectors: u32) -> Result<(), FsError<B::Error>> {
-        let want = bytes.div_ceil(self.table.layout().cluster_bytes());
-        if let Some(first) = self.table.row(self.hint.unwrap_or(0), want, sectors)? {
+    pub fn make_room(
+        &mut self,
+        bytes: Bytes,
+        late: impl FnMut() -> bool,
+    ) -> Result<(), FsError<B::Error>> {
+        let want = bytes.get().div_ceil(self.table.layout().cluster_bytes());
+        if usize::try_from(want).is_ok_and(|want| want <= MAX_RUNS) {
+            return Ok(());
+        }
+        let from = Cluster(self.hint.unwrap_or(0));
+        if let Some(Cluster(first)) = self.table.row(from, ClusterCount(want), late)? {
             *self.hint = Some(first);
         }
         Ok(())

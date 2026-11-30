@@ -6,14 +6,14 @@ use chimera_hal::store::{Dir, FileName};
 use chimera_hal::units::Bytes;
 
 use super::super::{Arg, Words};
-#[cfg(feature = "source-writer")]
-use super::TAPES;
 use super::{
     BANK2, BEDS, BEDS_MAX_BYTES, MAPS, OVER, PROJECTS, RESUME, SOUNDS, TUNING_MAX_BYTES, TUNINGS,
 };
 #[cfg(feature = "source-writer")]
-use crate::storage::Stem;
+use super::{PUT_MAX_BYTES, TAPES};
 use crate::storage::{AbFile, LibId, ProjectId};
+#[cfg(feature = "source-writer")]
+use crate::storage::{Stem, source_name};
 
 /// Digits only, at most `max` of them, in `radix`. Out of line: inlined
 /// at each of its four calls it doubled `PutArg::parse`.
@@ -157,11 +157,18 @@ pub struct PutArg {
 }
 
 impl PutArg {
-    /// A TAPE source's size: what it streams from, laid out in few runs.
+    /// The TAPE source whose data this asks to write, and its size: what
+    /// the card makes room for first. `None` for any other file, a resumed
+    /// one and one `put` refuses for its size.
     #[cfg(feature = "source-writer")]
     #[inline(always)]
-    pub fn source_bytes(&self) -> Option<Bytes> {
-        matches!(self.to, PutTo::Source(_)).then_some(Bytes::new(self.size))
+    pub fn new_source(&self) -> Option<(FileName, Bytes)> {
+        match self.to {
+            PutTo::Source(stem) if !self.resume && self.size <= PUT_MAX_BYTES => {
+                Some((source_name(stem), Bytes::new(self.size)))
+            }
+            _ => None,
+        }
     }
 }
 

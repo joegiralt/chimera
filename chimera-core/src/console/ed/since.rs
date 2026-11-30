@@ -59,7 +59,8 @@
 //! in its toast's words, at the end of PART; one refused at `ERR` time is
 //! said in that answer alone. Only the followed Part's, and only while PART
 //! is a diff: a whole PART says none, and every answer to a client's own
-//! number drops that client's; another's leaves them (ADR 0337, 0354). The
+//! number drops that client's; a new client takes on those the one answered
+//! last wasn't told (ADR 0337, 0354). The
 //! number moves before the answer is written, so an answer that never
 //! reached the editor leaves it asking with a stale one: everything again.
 //!
@@ -100,7 +101,7 @@ mod slots;
 mod walk;
 
 pub(super) use clients::CLIENTS;
-use clients::{Clients, SetLine};
+use clients::{Asker, Client, Clients, SetLine};
 use clock::ClockSeen;
 use panels::{PANELS, panels, same_panels, shown_at};
 pub use panels::{PANELS_MAX, panels_used};
@@ -222,7 +223,7 @@ struct Reading<'a> {
     own: &'a CellOwn,
     refused: &'a Refusals,
     clock: ClockSeen,
-    who: clients::Client,
+    who: Client,
 }
 
 lit!(
@@ -693,13 +694,21 @@ impl EdSince {
         max: usize,
     ) -> fmt::Result {
         let clients = self.clients.get_or_insert_with(Clients::new);
-        let (who, known) = clients.asking(held);
-        let owed = if known {
-            clients.owed(who)
-        } else {
-            Sections::ALL
+        let (who, asker) = clients.asking(held);
+        let owed = match asker {
+            Asker::Current => clients.owed(who),
+            Asker::LostOne | Asker::New => Sections::ALL,
         };
-        let refused = refused.get_mut(who.index()).ok_or(fmt::Error)?;
+        let [first, second] = refused;
+        let (refused, others) = match who {
+            Client::First => (first, &*second),
+            Client::Second => (second, &*first),
+        };
+        // What the client answered last wasn't told, as it may be that one
+        // (a reloaded page): never what it was (ADR 0337).
+        if asker == Asker::New {
+            *refused = *others;
+        }
         let own = ui.cell_own();
         let clock = ClockSeen::now(ui, &own);
         let m = clients.next();
@@ -750,9 +759,8 @@ impl EdSince {
             }
         }
         // Said, stale or not the followed Part's: none kept past an answer
-        // to the client's own number. One that lost its place (or a new
-        // one in its stead) clears none.
-        if known {
+        // to the client's own number.
+        if asker == Asker::Current {
             refused.clear();
         }
         w.write_str(OK.get())?;

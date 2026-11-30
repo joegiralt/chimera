@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use super::clients::Client;
+use super::clients::{Asker, Client};
 use super::*;
 use crate::dsp::rev::sync::FoldState;
 
@@ -17,7 +17,7 @@ fn too_large_is_a_refusal_and_keeps_nothing() {
     assert_eq!(out.as_str(), "ERR ed since too large\n");
     assert_eq!(
         s.clients.as_ref().unwrap().asking(Gen::new(1)),
-        (Client::First, false)
+        (Client::First, Asker::New)
     );
     assert!(s.part.seen.is_none());
     let mut out = alloc_free::Buf::new();

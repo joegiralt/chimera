@@ -183,12 +183,13 @@ fn kicks_are_live_once_audio_and_the_tick_both_move() {
     assert!(wrap.live(1, 0), "counters wrap");
 }
 
-/// A UI loop that stops passing keeps its beat `UI_HANG_MS` at most, across
+/// A UI loop that stops passing keeps its beat `UI_HANG` at most, across
 /// the ms clock's wrap too; a beat starts it over.
 #[test]
 fn a_hung_ui_loop_stops_the_kicks_after_its_window() {
-    use chimera_core::audio_out::{UI_HANG_MS, UiBeat};
+    use chimera_core::audio_out::{UI_HANG, UiBeat};
     use chimera_hal::Ms;
+    const UI_HANG_MS: u32 = UI_HANG.get();
     for start in [0, 12_345, u32::MAX - UI_HANG_MS / 2] {
         let ui = UiBeat::new();
         let at = |ms: u32| Ms(start.wrapping_add(ms));
@@ -203,11 +204,19 @@ fn a_hung_ui_loop_stops_the_kicks_after_its_window() {
 
 /// The UI's window outlasts every wait that beats only as it starts.
 const _: () = {
-    use chimera_core::audio_out::UI_HANG_MS;
-    const GATE_HOLD_MS: u32 = 3_000;
+    use chimera_core::audio_out::UI_HANG;
+    const UI_HANG_MS: u32 = UI_HANG.get();
     assert!(
-        GATE_HOLD_MS + chimera_image::regs::ERASE_TIMEOUT_MS < UI_HANG_MS,
-        "an erase, after the gate's hold"
+        chimera_image::regs::ERASE_TIMEOUT_MS < UI_HANG_MS,
+        "an erase"
+    );
+    // A slow lap with nothing playing (a whole render and flush, about 75
+    // ms), drawn out by the most the voice budget leaves the audio.
+    const LAP_MS: u32 = 100;
+    const UI_PERCENT: u32 = 100 - chimera_core::hw::AUDIO_BUDGET_PERCENT;
+    assert!(
+        LAP_MS * 100 / UI_PERCENT * 10 < UI_HANG_MS,
+        "a lap under a full voice budget"
     );
     assert!(chimera_core::console::ANSWER_MS < UI_HANG_MS, "an answer");
     assert!(

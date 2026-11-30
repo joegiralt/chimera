@@ -77,7 +77,7 @@ impl Generation {
         Generation(self.0.wrapping_add(1))
     }
 
-    /// A fresh pair's first generation (private #455, ADR 0312):
+    /// A fresh pair's first generation (private #455, ADR 0312, 0355):
     /// `FRESH_APART` after the last fresh pair's, from a start the shell
     /// seeds at boot (`seed_fresh`), not 1 for every file. A file deleted
     /// and put again under the same id and name is then another generation,

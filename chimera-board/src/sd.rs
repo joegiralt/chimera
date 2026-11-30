@@ -34,8 +34,9 @@ use stm32h7xx_hal::spi::{self, Enabled, Spi};
 use stm32h7xx_hal::time::Hertz;
 
 use crate::clocks;
+use crate::ui_thread::UiThread;
 #[cfg(not(feature = "sd-probe"))]
-use crate::watchdog::ui_alive as now;
+use crate::watchdog::alive_now;
 
 pub const SD_INIT_HZ: u32 = 400_000;
 pub const SD_FAST_HZ: u32 = 25_000_000;
@@ -44,6 +45,19 @@ pub const SD_ACQUIRE_RETRIES: u32 = 3;
 pub const SD_ACQUIRE_MS: u32 = 1_500;
 pub const SD_IDLE_MS: u32 = 600;
 pub const SD_OP_CAP_MS: u32 = 10_000;
+
+// Card work shows the UI alive at each take of the bus: every operation's
+// own end comes first (ADR 0353).
+#[cfg(not(feature = "sd-probe"))]
+const _: () = {
+    use chimera_core::audio_out::UI_HANG;
+    assert!(SD_OP_CAP_MS < UI_HANG.get(), "an operation's cap");
+    assert!(SD_ACQUIRE_MS < UI_HANG.get(), "an acquire");
+    assert!(
+        SD_IDLE_MS < UI_HANG.get(),
+        "a block, and a wait for the bus"
+    );
+};
 
 const _: () = assert!(SD_FAST_HZ <= 25_000_000 && SD_INIT_HZ <= 400_000);
 
@@ -371,7 +385,7 @@ pub static CARD_ADDR: CardAddr = CardAddr::new();
 
 /// The card behind `Store`: our FAT layer over the SD driver (ADR 0048),
 /// every touch through the bus.
-pub type SdStore = FatStore<SharedCard<SdDevice>>;
+pub type SdStore = FatStore<SharedCard<SdDevice, UiThread>>;
 
 const _: () = assert!(size_of::<SdStore>() <= STORE_RESERVE);
 
@@ -379,13 +393,17 @@ static mut STORE: MaybeUninit<SdStore> = MaybeUninit::uninit();
 static STORE_TAKEN: AtomicBool = AtomicBool::new(false);
 
 /// The one `SdStore`, an AXI static (`STORE_RESERVE`), over `dev`.
-pub fn take_store(dev: SdDevice) -> Option<&'static mut SdStore> {
+pub fn take_store(dev: SdDevice, thread: UiThread) -> Option<&'static mut SdStore> {
     if STORE_TAKEN.swap(true, Ordering::AcqRel) {
         return None;
     }
     // The card's clock: every take of the bus reads it, so card work shows
     // the UI alive as it goes (ADR 0353).
-    let hooks = Hooks { pend, now };
+    let hooks = Hooks {
+        pend,
+        alive_now,
+        thread,
+    };
     let dev = SharedCard::new(dev, &BUS, &CARD_ADDR, hooks, Millis::new(SD_IDLE_MS));
     // SAFETY: the flag lets exactly one caller past, so this is the only
     // reference to `STORE` ever made.
@@ -400,7 +418,7 @@ pub fn take_store(dev: SdDevice) -> Option<&'static mut SdStore> {
 /// The probe runs no SysTick and no streams: each call counts a ms, so a
 /// wait for the bus still ends.
 #[cfg(feature = "sd-probe")]
-fn now() -> chimera_hal::Ms {
+fn alive_now(_: UiThread) -> chimera_hal::Ms {
     use core::sync::atomic::AtomicU32;
     static CALLS: AtomicU32 = AtomicU32::new(0);
     chimera_hal::Ms(CALLS.fetch_add(1, Ordering::Relaxed))
@@ -411,8 +429,9 @@ fn now() -> chimera_hal::Ms {
 pub(crate) type MakeRoom =
     fn(&mut SdStore, &Result<chimera_core::console::Request, chimera_core::console::Refusal>);
 
-/// A TAPE source's `put`: `FatStore::make_room` on the mounted card. A card
-/// that fails says so to the `put`. Bank 2's (`BoardDoor::make_room`).
+/// A TAPE source's `put`: `FatStore::make_room` on the mounted card, unless
+/// the source is there already, sealed. A card that fails says so to the
+/// `put`. Bank 2's (`BoardDoor::make_room`).
 #[cfg(all(feature = "bank2", feature = "card-put"))]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_put.make_room"))]
 pub(crate) fn make_room(
@@ -420,12 +439,13 @@ pub(crate) fn make_room(
     request: &Result<chimera_core::console::Request, chimera_core::console::Refusal>,
 ) {
     use chimera_core::console::Request;
-    use chimera_hal::store::Store;
+    use chimera_hal::store::{Seal, Store};
     if let Ok(Request::Put(put)) = request
-        && let Some(bytes) = put.source_bytes()
+        && let Some((file, bytes)) = put.new_source()
         && let Ok(vol) = store.mount()
+        && !matches!(store.runs(vol, file, &mut |_, _| ()), Ok((_, Seal::Sealed)))
     {
-        store.make_room(vol, bytes).unwrap_or(());
+        let _: bool = store.make_room(vol, bytes).is_ok();
     }
 }
 
