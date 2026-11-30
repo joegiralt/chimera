@@ -456,8 +456,9 @@ impl SourceMemo {
 /// What a queued head read is for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HeadFor {
-    /// The row's name.
-    Name,
+    /// The row's name, and whether its shape plays: SOURCE was turned
+    /// `delta` onto it.
+    Name { delta: i8 },
     /// A pick: the name, and ROOT and PERIOD for the Part.
     Pick,
     /// A library load's source, too big whole: the head, then its load

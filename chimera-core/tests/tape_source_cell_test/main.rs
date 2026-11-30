@@ -60,6 +60,7 @@ use screen::{Input, feed, load_init, tap};
 
 mod card_rows;
 mod faults;
+mod offered;
 mod streamed;
 
 const P1: PartId = PartId::ALL[0];

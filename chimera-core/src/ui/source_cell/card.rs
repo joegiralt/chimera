@@ -6,6 +6,7 @@
 //! table (`bank2::UiDoor`); `SourceCell`'s wrappers are bank 1's.
 
 use super::*;
+use crate::ui::notes::silent;
 
 /// The rows SOURCE stops on, in order: `rows` less the divider.
 #[inline(never)]
@@ -57,28 +58,20 @@ impl SourceCell {
         files.iter().find(|f| f.0 == stem).map(|f| f.1)
     }
 
-    /// SOURCE turned `delta` detents on `part`: a pool row plays at once;
-    /// a card row is only shown, dimmed, until MIX + PLUS loads it.
+    /// SOURCE turned `delta` detents on `part`, over the rows its machine
+    /// can play (ADR 0350): a pool row plays at once; a card row is only
+    /// shown, dimmed, until MIX + PLUS loads it.
     pub(crate) fn turn_in(&mut self, p: &mut Project, part: PartId, delta: i8) {
         let Some(card) = self.card else {
             self.job = Some(SourceJob::List(part, delta));
             return;
         };
-        let playing = p.part(part).sound.source_ref();
-        let on = |row: &SourceRow| match (*row, self.at) {
-            (SourceRow::Card { stem, .. }, Some((q, at, _))) => q == part && stem == at,
-            (SourceRow::Pool(s), _) => {
-                self.at.is_none_or(|a| a.0 != part) && held(p.pool(), s) == playing
-            }
-            _ => false,
-        };
-        let (steps, n) = stops(p.pool(), card.files());
+        let (mut steps, n) = stops(p.pool(), card.files());
+        let at = self.at.filter(|at| at.0 == part).map(|at| at.1);
+        let (n, from) = silent::offered(&mut steps, n, p, part, at, &self.heads);
         let steps = &steps[..n];
         let n = n as i32;
-        let from = steps
-            .iter()
-            .position(on)
-            .map_or(if delta > 0 { -1 } else { n }, |i| i as i32);
+        let from = from.map_or(if delta > 0 { -1 } else { n }, |i| i as i32);
         let to = (from + i32::from(delta)).min(n - 1).max(0);
         let Some(&row) = steps.get(to as usize) else {
             return;
@@ -94,15 +87,38 @@ impl SourceCell {
                 let size = self.size(stem).unwrap_or_default();
                 self.at = Some((part, stem, size));
                 if self.heads.get(stem).is_none() {
+                    let delta = delta.signum();
                     self.job = Some(SourceJob::Head {
                         part,
                         stem,
                         size,
-                        to: HeadFor::Name,
+                        to: HeadFor::Name { delta },
                     });
                 }
             }
             SourceRow::Divider => {}
+        }
+    }
+
+    /// SOURCE is on card row `stem` of `part`.
+    #[inline(always)]
+    fn stands(&self, part: PartId, stem: Stem) -> bool {
+        matches!(self.at, Some((on, at, _)) if on == part && at == stem)
+    }
+
+    /// SOURCE on card row `head` of `size` B, which its head now says
+    /// `part`'s machine can't play: on the way it turned to the next row
+    /// that may, or with none that way, off the card.
+    #[inline(always)]
+    fn skip_in(&mut self, p: &mut Project, part: PartId, head: &SourceHead, size: u32, delta: i8) {
+        let tape = &p.part(part).sound.params.tape;
+        let cost = card_cost(size).unwrap_or_default();
+        if silent::offers_card(tape, cost, Some(head)) {
+            return;
+        }
+        self.turn_in(p, part, delta);
+        if self.stands(part, head.sref.stem()) {
+            self.at = None;
         }
     }
 
@@ -230,7 +246,11 @@ impl SourceCell {
                             self.at = Some((part, stem, size));
                             self.load_in(p, part);
                         }
-                        HeadFor::Pick | HeadFor::Load | HeadFor::Name => {}
+                        // Read, it can't play there: on to the next that may.
+                        HeadFor::Name { delta } if self.stands(part, stem) => {
+                            self.skip_in(p, part, &h, size, delta);
+                        }
+                        HeadFor::Pick | HeadFor::Load | HeadFor::Name { .. } => {}
                     }
                 }
                 Err(w) => self.note = Some(w),
