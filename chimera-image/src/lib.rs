@@ -26,8 +26,8 @@ pub mod regs;
 pub mod slot;
 
 pub use header::{
-    BANK2_BASE, BANK2_LEN, COMMIT, COMMIT_OFF, FLASH_WORD, FORMAT, HEADER_LEN, Header, IMAGE_BODY,
-    MAGIC, Seal, UNSEALED_HEADER, Version,
+    BANK2_BASE, BANK2_LEN, COMMIT, COMMIT_OFF, FLASH_WORD, FLASH_WORD_LEN, FORMAT, HEADER_LEN,
+    Header, IMAGE_BODY, MAGIC, Seal, UNSEALED_HEADER, Version,
 };
 pub use install::{
     AutoInstall, BANK2_BAD, BANK2_INSTALLING, Bank2Sector, Bank2Word, BootAction, Flash, FlashAt,

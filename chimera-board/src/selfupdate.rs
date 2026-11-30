@@ -30,6 +30,7 @@ use chimera_image::crc::Crc32;
 use chimera_image::flasher::{
     BarColours, ITCM_BLOB, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565, blob_ok,
 };
+use chimera_image::regs::address;
 use embedded_graphics::pixelcolor::IntoStorage;
 use stm32h7xx_hal::pac;
 
@@ -45,12 +46,6 @@ const SPI_KERNEL: Hz = Hz::new(100_000_000);
 
 /// The chip's 96-bit unique ID (RM0433 § 61.1).
 const UID: u32 = 0x1FF1_E800;
-
-/// `at` as an address or a length: `usize` is 32 bits on this chip, and no
-/// other builds this.
-const fn address(at: u32) -> usize {
-    usize::from_ne_bytes(at.to_ne_bytes())
-}
 
 /// The RTC's registers, for its backup ones (RTC_BKPxR, BKP0R at RTC + 0x50
 /// on the H7).

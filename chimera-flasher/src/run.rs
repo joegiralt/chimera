@@ -18,7 +18,6 @@
 //! spec § 11 risk 9.)
 
 use chimera_hal::units::{BlockCount, FileBlock, Lba, Millis};
-use chimera_image::FLASH_WORD;
 use chimera_image::bank1::{
     AbortWhy, Bank1Mark, Bank1Sector, Bank1Word, BodyWord, FlashWordBytes, ImageCrc, ImageLen,
     VECTOR_WORD, VectorWord,
@@ -26,6 +25,7 @@ use chimera_image::bank1::{
 use chimera_image::crc::Crc32;
 use chimera_image::flasher::{Mode, Plan, PullAt};
 use chimera_image::regs::{ERASE_TIMEOUT_MS, WORD_TIMEOUT_MS};
+use chimera_image::{FLASH_WORD, FLASH_WORD_LEN as WORD};
 use embedded_sdmmc::Block;
 
 use crate::clock::{Clock, Deadline, hold};
@@ -139,7 +139,6 @@ const DRY_END: PerMille = PerMille(100);
 const ERASE_END: PerMille = PerMille(300);
 const WRITE_END: PerMille = PerMille(950);
 const BLOCK: u32 = Block::LEN_U32;
-const WORD: usize = size_of::<FlashWordBytes>();
 
 /// The whole image's CRC read back from flash matched the plan's: the only
 /// way to the vector word (`seal_vectors`).
@@ -165,7 +164,7 @@ struct Runner<'p, 'a> {
 
 /// The run. The shell resets after anything but `Failed`.
 pub fn run(plan: &Plan, io: Io<'_>) -> Outcome {
-    let Some(chunk) = BlockCount::new(count(io.buffer.len())) else {
+    let Some(chunk) = BlockCount::new(whole_u32(io.buffer.len())) else {
         // No buffer to read into: nothing can be checked, so nothing runs.
         io.marks.set(Bank1Mark::Aborted(AbortWhy::Plan));
         return Outcome::Aborted(AbortWhy::Plan);
@@ -200,12 +199,12 @@ pub fn run(plan: &Plan, io: Io<'_>) -> Outcome {
 }
 
 /// `len` as a `u32`, whole: a buffer's blocks or an image's sectors.
-fn count(len: usize) -> u32 {
+fn whole_u32(len: usize) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX)
 }
 
 /// `at` as a `usize`, whole on the chip and the host alike.
-fn index(at: u32) -> usize {
+fn whole_usize(at: u32) -> usize {
     usize::try_from(at).unwrap_or(usize::MAX)
 }
 
@@ -218,10 +217,10 @@ fn padded(
     len: ImageLen,
 ) -> Option<FlashWordBytes> {
     let into = offset - first.get() * BLOCK;
-    let block = &buffer.get(index(into / BLOCK))?.contents;
-    let at = index(into % BLOCK);
+    let block = &buffer.get(whole_usize(into / BLOCK))?.contents;
+    let at = whole_usize(into % BLOCK);
     let mut word = [0xFF; WORD];
-    let keep = index(len.get().saturating_sub(offset)).min(WORD);
+    let keep = whole_usize(len.get().saturating_sub(offset)).min(WORD);
     word.get_mut(..keep)?
         .copy_from_slice(block.get(at..at + keep)?);
     Some(word)
@@ -243,12 +242,12 @@ impl Runner<'_, '_> {
     fn fill(&mut self, first: FileBlock, count: BlockCount) -> Result<(), CardError> {
         let mut landed = 0;
         for (lba, blocks) in self.plan.ext().transfers(first, count.get(), count) {
-            let end = landed + index(blocks.get());
+            let end = landed + whole_usize(blocks.get());
             let into = self.io.buffer.get_mut(landed..end).ok_or(CardError)?;
             self.io.card.read(lba, into)?;
             landed = end;
         }
-        if landed == index(count.get()) {
+        if landed == whole_usize(count.get()) {
             Ok(())
         } else {
             Err(CardError)
@@ -263,7 +262,7 @@ impl Runner<'_, '_> {
     ) -> impl Iterator<Item = (FileBlock, BlockCount)> + use<> {
         let (chunk, end) = (self.chunk.get(), end.get());
         (first.get()..end)
-            .step_by(index(chunk))
+            .step_by(whole_usize(chunk))
             .filter_map(move |block| {
                 BlockCount::new(chunk.min(end - block)).map(|count| (FileBlock::new(block), count))
             })
@@ -280,10 +279,10 @@ impl Runner<'_, '_> {
         for (first, count) in self.chunks(FileBlock::new(0), FileBlock::new(total)) {
             self.fill(first, count).map_err(|_| AbortWhy::CardRead)?;
             let mut left = len.get() - first.get() * BLOCK;
-            let blocks = self.io.buffer.get(..index(count.get()));
+            let blocks = self.io.buffer.get(..whole_usize(count.get()));
             for block in blocks.ok_or(AbortWhy::CardRead)? {
                 let keep = left.min(BLOCK);
-                let bytes = block.contents.get(..index(keep));
+                let bytes = block.contents.get(..whole_usize(keep));
                 crc.update(bytes.ok_or(AbortWhy::CardRead)?);
                 left -= keep;
             }
@@ -385,7 +384,7 @@ impl Runner<'_, '_> {
 
     fn write(&mut self, head: &VectorWord) -> Result<(), WriteFail> {
         let len = self.plan.len();
-        let sectors = count(len.sectors().count());
+        let sectors = whole_u32(len.sectors().count());
         for (done, sector) in (1..).zip(len.sectors()) {
             self.erase_retried(sector)?;
             if sector == Bank1Sector::S1 {
@@ -477,7 +476,7 @@ impl Runner<'_, '_> {
         for offset in (FLASH_WORD..len).step_by(WORD) {
             let word = Bank1Word::at(offset).ok_or(WriteFail::Retry)?;
             let data = self.io.flash.read(word).ok_or(WriteFail::Retry)?;
-            let keep = index(len - offset).min(WORD);
+            let keep = whole_usize(len - offset).min(WORD);
             crc.update(data.get(..keep).ok_or(WriteFail::Retry)?);
             self.io.clock.kick();
         }

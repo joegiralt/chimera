@@ -106,3 +106,10 @@ const _: () = assert!((ERASE_TIMEOUT_MS as u64) * 480_000 < u32::MAX as u64 / 4 
 pub const fn ms_cycles(ms: u32, cpu_hz: u32) -> u32 {
     ms.saturating_mul(cpu_hz / 1000)
 }
+
+/// `at` as an address or a length. Where `usize` isn't 32 bits it doesn't
+/// build, which is the point: no fallback, no truncation.
+#[cfg(target_pointer_width = "32")]
+pub const fn address(at: u32) -> usize {
+    usize::from_ne_bytes(at.to_ne_bytes())
+}

@@ -13,6 +13,13 @@ pub const HEADER_LEN: u32 = 256;
 pub const IMAGE_BODY: u32 = BANK2_LEN - HEADER_LEN;
 /// One flash word: the programming and body-length granule.
 pub const FLASH_WORD: u32 = 32;
+/// `FLASH_WORD` as a length.
+pub const FLASH_WORD_LEN: usize = {
+    let mut bytes = [0; size_of::<usize>()];
+    let (low, _) = bytes.split_at_mut(4);
+    low.copy_from_slice(&FLASH_WORD.to_le_bytes());
+    usize::from_le_bytes(bytes)
+};
 pub const MAGIC: [u8; 8] = *b"CHIMERA2";
 /// 2: the 1 MB image with the slots; format 1 was S0..S3 only.
 pub const FORMAT: u16 = 2;

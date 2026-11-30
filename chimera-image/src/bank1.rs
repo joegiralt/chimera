@@ -10,7 +10,9 @@ use chimera_hal::units::{BlockCount, FileBlock};
 
 use crate::Version;
 use crate::crc::Crc32;
-use crate::header::{COMMIT, COMMIT_OFF, FLASH_WORD, FORMAT_OFF, MAGIC, SEAL_OFF, VERSION_OFF};
+use crate::header::{
+    COMMIT, COMMIT_OFF, FLASH_WORD, FLASH_WORD_LEN, FORMAT_OFF, MAGIC, SEAL_OFF, VERSION_OFF,
+};
 
 /// The firmware's vector table: where bootloader 1.09 jumps.
 pub const BANK1_BASE: u32 = 0x0802_0000;
@@ -66,8 +68,7 @@ impl Bank1Sector {
 }
 
 /// One flash word's bytes: what a program writes at once.
-pub type FlashWordBytes = [u8; 32];
-const _: () = assert!(FLASH_WORD == 32, "FlashWordBytes is a flash word");
+pub type FlashWordBytes = [u8; FLASH_WORD_LEN];
 
 /// A flash word in bank 1's firmware area, 32-byte aligned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

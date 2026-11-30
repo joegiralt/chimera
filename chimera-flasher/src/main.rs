@@ -44,8 +44,8 @@ use chimera_image::flasher::{
     BLOB_HEADER, Band, BarColours, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565, Plan,
 };
 use chimera_image::regs::{
-    CCR_CLEAR, CR_LOCK, CR_PG, CR_SER, CR_START, KEYS, SR_DBECCERR, SR_ERRORS, busy, erase_cr1,
-    program_cr,
+    CCR_CLEAR, CR_LOCK, CR_PG, CR_SER, CR_START, KEYS, SR_DBECCERR, SR_ERRORS, address, busy,
+    erase_cr1, program_cr,
 };
 
 use regs::{Reg, backup, flash, gpio, iwdg, scb, spi};
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn flasher_reset() -> ! {
     // SAFETY: the plan the handoff wrote at its fixed address, read as
     // bytes; `decode` checks every one.
     let bytes: [u8; PLAN_LEN] =
-        unsafe { read_volatile(with_exposed_provenance(regs::address(ITCM_PLAN))) };
+        unsafe { read_volatile(with_exposed_provenance(address(ITCM_PLAN))) };
     let Some((plan, colours)) = Plan::decode(&bytes) else {
         backup_mark(Bank1Mark::Aborted(AbortWhy::Plan));
         reset();

@@ -10,17 +10,13 @@ use core::ptr::{
 };
 
 use chimera_image::bank1::BackupReg;
+use chimera_image::regs::address;
 
 /// A peripheral register's address.
 pub type Reg = u32;
 
-/// `reg` as an address: `usize` is 32 bits on this chip, and no other
-/// builds this.
-pub const fn address(reg: Reg) -> usize {
-    usize::from_ne_bytes(reg.to_ne_bytes())
-}
-
-/// `index` as an offset from a `Reg`.
+/// `index` as an offset from a `Reg`: a word size other than 32 bits
+/// doesn't build, as `address`.
 pub const fn offset(index: usize) -> Reg {
     Reg::from_ne_bytes(index.to_ne_bytes())
 }
