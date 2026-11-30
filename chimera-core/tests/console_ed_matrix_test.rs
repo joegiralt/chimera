@@ -458,8 +458,8 @@ fn eight_dropped_routes_are_one_line_and_a_count() {
 }
 
 /// Another client's `since` (a stranger's number, 0 here) never clears the
-/// refusals the editor is owed: only an answer to the number the unit last
-/// issued, a diff, says and clears them (ADR 0337).
+/// refusals the editor is owed: only an answer to the editor's own number,
+/// a diff, says and clears them (ADR 0337, 0354).
 #[test]
 fn another_clients_since_leaves_the_editors_refusals() {
     let mut f = fake(EngineType::Algo);
@@ -473,9 +473,8 @@ fn another_clients_since_leaves_the_editors_refusals() {
     // A second client: its own whole answer.
     let other = ask(&mut f, "ed since 0\n");
     assert!(!other.contains("refused "), "{other}");
-    // The editor: its number is stale now, so a whole answer, then a diff.
-    let m = num(&ask(&mut f, &format!("ed since {n}\n")));
-    let d = ask(&mut f, &format!("ed since {m}\n"));
+    // The editor: its own number still, so a diff.
+    let d = ask(&mut f, &format!("ed since {n}\n"));
     let want = format!("refused {} \"MATRIX FULL\"", dests[16]);
     assert!(d.lines().any(|l| l == want), "{d}");
 }

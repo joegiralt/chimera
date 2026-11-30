@@ -161,3 +161,85 @@ fn runs_past_the_last_lba_are_corrupt() {
         Err(StoreError::Corrupt)
     );
 }
+
+/// private #710: a partition table that claims blocks past the card's end
+/// refuses the file that has them, alone: no re-init, and a file the card
+/// holds whole still streams.
+#[test]
+fn runs_past_the_cards_end_are_corrupt_and_fault_nothing() {
+    let (disk, vol) = card();
+    let mut store = probed(&disk);
+    let cluster = layout_of(&disk).cluster_bytes() as usize;
+    for stem in [b"NEAR", b"FARX"] {
+        store
+            .write(vol, name(stem), &mut |sink| {
+                sink.put(&pattern(5, 3 * cluster))
+            })
+            .unwrap();
+    }
+    let mut far = Vec::new();
+    store
+        .runs(vol, name(b"FARX"), &mut |at, len| far.push((at, len)))
+        .unwrap();
+    let (first, blocks) = far[0];
+    for end in [first, first + 1, first + blocks - 1] {
+        let short = RamDisk(RefCell::new(disk.0.borrow()[..end as usize].to_vec()));
+        let mut store = probed(&Rc::new(short));
+        let vol = store.mount().unwrap();
+        assert!(
+            Store::runs(&mut store, vol, name(b"NEAR")).is_ok(),
+            "to {end}"
+        );
+        assert_eq!(
+            store.runs(vol, name(b"FARX"), &mut |_, _| ()),
+            Err(StoreError::Corrupt),
+            "to {end}"
+        );
+        assert!(
+            Store::runs(&mut store, vol, name(b"NEAR")).is_ok(),
+            "to {end}"
+        );
+        assert_eq!(log(&store).reinits.get(), 0, "to {end}");
+    }
+}
+
+/// A failed read of the last block is the file's only when the card is well:
+/// a pulled card, and one that gives no block at all, fail as ever.
+#[test]
+fn a_probe_that_fails_for_the_card_is_no_files_fault() {
+    let (disk, vol) = card();
+    let mut store = probed(&disk);
+    let cluster = layout_of(&disk).cluster_bytes() as usize;
+    store
+        .write(vol, name(b"GOOD"), &mut |sink| {
+            sink.put(&pattern(5, cluster))
+        })
+        .unwrap();
+    let runs = |store: &mut Probed<RamDisk>| store.runs(vol, name(b"GOOD"), &mut |_, _| ());
+    runs(&mut store).unwrap();
+    let reads = log(&store).reads.get();
+    runs(&mut store).unwrap();
+    // The probe is `runs`' last read.
+    let probe = log(&store).reads.get() - reads;
+    let fail_probe = |store: &Probed<RamDisk>| {
+        let last = log(store).reads.get() + probe - 1;
+        log(store).fail_past.set(Some(last));
+    };
+    // One bad read of a good block is tried again.
+    log(&store)
+        .fail_once
+        .set(Some(log(&store).reads.get() + probe));
+    assert!(runs(&mut store).is_ok());
+    assert_eq!(log(&store).reinits.get(), 0);
+    fail_probe(&store);
+    log(&store).busy.set(true);
+    assert_eq!(runs(&mut store), Err(StoreError::Busy));
+    assert_eq!(log(&store).reinits.get(), 0, "the bus's, not the card's");
+    log(&store).busy.set(false);
+    fail_probe(&store);
+    assert_eq!(runs(&mut store), Err(StoreError::Io));
+    assert_eq!(log(&store).reinits.get(), 1, "a card's fault re-inits it");
+    log(&store).fail_past.set(None);
+    log(&store).absent.set(true);
+    assert_eq!(runs(&mut store), Err(StoreError::NoCard));
+}

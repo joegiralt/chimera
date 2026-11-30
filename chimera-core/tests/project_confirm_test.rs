@@ -223,6 +223,48 @@ fn a_file_made_again_at_the_same_id_refuses_a_stale_confirmation() {
     assert_eq!(entry(&mut card, &mut s, id).name, Some(name("BAR")));
 }
 
+/// The same, under the same name, and saved over once before: the fresh
+/// pair's generation is never one the old pair's saves counted up to
+/// (private #287).
+#[test]
+fn a_file_made_again_under_its_name_after_saves_refuses_a_stale_confirmation() {
+    for saves in 0..4 {
+        let mut store = MemStore::new(1);
+        let mut card = Card::new();
+        let (mut foo, _) = Project::boxed();
+        foo.set_name(name("FOO"));
+        let id = save_new(&mut card, &mut store, &mut foo);
+        for _ in 0..saves {
+            saved(save_project(&mut card, &mut store, &mut foo, SaveTo::Own).out);
+        }
+        let listed = entry(&mut card, &mut store, id);
+        let (stale_del, stale_over) = (confirm_delete(&listed), confirm_overwrite(&listed));
+        let (other, _) = Project::boxed();
+        assert_eq!(
+            delete_project(&mut card, &mut store, &other, confirm_delete(&listed)).out,
+            Ok(())
+        );
+        let (mut again, _) = Project::boxed();
+        again.set_name(name("FOO"));
+        assert_eq!(
+            save_new(&mut card, &mut store, &mut again),
+            id,
+            "the same id"
+        );
+        let moved = ProjectNote::FileChanged(Subject::Name(name("FOO")));
+        assert_eq!(
+            delete_project(&mut card, &mut store, &other, stale_del).out,
+            Err(moved),
+            "{saves} saves"
+        );
+        let (mut over, _) = Project::boxed();
+        assert_eq!(
+            save_project(&mut card, &mut store, &mut over, SaveTo::Over(stale_over)).out,
+            moved
+        );
+    }
+}
+
 #[test]
 fn clear_other_makes_it_new() {
     let mut s = MemStore::new(1);

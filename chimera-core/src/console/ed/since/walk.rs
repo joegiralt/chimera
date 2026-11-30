@@ -4,68 +4,52 @@
 use core::fmt::{self, Write};
 
 use super::super::EdAddr;
-use super::super::addr::EdBlock;
 use super::super::value::{block, line, reading};
+use super::clients::Slot;
+use super::clock::Again;
 use super::slots::block_at;
-use super::{Again, Bits, Copy, Pass};
+use super::{Bits, Copy, Pass};
 use crate::dsp::rev::sync::FoldState;
 use crate::ui::UiState;
 use crate::ui::cell_text::CellOwn;
 
-/// The `val` lines of what differs from `c`, all of them unless `same`
-/// (the values and their texts' context as last reported); the copy is
-/// brought up to date on `Commit`.
+/// Which values a section says beside those that moved or weren't told.
+#[derive(Clone, Copy)]
+pub(super) enum Say {
+    /// Those alone.
+    Moved,
+    /// Those of `Again`'s blocks too: their texts moved under them.
+    Again(Again),
+    /// Every one: the section's texts moved, or it is owed. `Again`'s
+    /// texts moved for every client, the rest for this one.
+    All(Option<Again>),
+}
+
+impl Say {
+    /// Every value unless `same`.
+    #[inline(always)]
+    pub(super) const fn texts(same: bool) -> Say {
+        if same { Say::Moved } else { Say::All(None) }
+    }
+}
+
+/// The `val` lines of what differs from `c` or its client wasn't told, and
+/// of what `say` adds; the copy is brought up to date on `Commit`, and what
+/// moved is the other client's to hear. The delay's note read at the
+/// answer's fold `delay` (private #1059).
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.values"))]
 pub(super) fn values(
     ui: &UiState,
     own: &CellOwn,
     delay: FoldState,
-    c: Copy<'_>,
-    same: bool,
+    mut c: Copy<'_>,
+    say: Say,
     pass: Pass,
     w: &mut dyn Write,
 ) -> fmt::Result {
-    walk(ui, own, delay, c, |_, moved| moved || !same, pass, w)
-}
-
-/// As `values`, with every value of `again`'s blocks answered whatever
-/// its bits: its texts moved under them.
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_ed.since.values_but")
-)]
-pub(super) fn values_but(
-    ui: &UiState,
-    own: &CellOwn,
-    delay: FoldState,
-    c: Copy<'_>,
-    again: Again,
-    pass: Pass,
-    w: &mut dyn Write,
-) -> fmt::Result {
-    walk(
-        ui,
-        own,
-        delay,
-        c,
-        |at, moved| moved || again.has(at),
-        pass,
-        w,
-    )
-}
-
-/// Each listed value of `c`'s schema, answered where `say(block, moved)`;
-/// the delay's note read at the answer's fold `delay` (private #1059).
-#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.walk"))]
-fn walk(
-    ui: &UiState,
-    own: &CellOwn,
-    delay: FoldState,
-    c: Copy<'_>,
-    say: impl Fn(EdBlock, bool) -> bool,
-    pass: Pass,
-    w: &mut dyn Write,
-) -> fmt::Result {
+    if let Pass::Beside = pass {
+        return Ok(());
+    }
     let (mut slot, mut b) = (0usize, 0);
     while let Some(at) = block_at(c.schema, b) {
         b += 1;
@@ -86,10 +70,19 @@ fn walk(
             let now = Bits(blk.get(id).to_bits());
             if c.described.has_slot(slot + i)
                 && let Some(last) = c.last.get_mut(slot + i)
-                && say(at, *last != now)
             {
+                let moved = *last != now
+                    || match say {
+                        Say::Again(again) | Say::All(Some(again)) => again.has(at),
+                        Say::Moved | Say::All(None) => false,
+                    };
+                if !(moved || matches!(say, Say::All(_)) || c.unsaid.owes(Slot(slot + i))) {
+                    i += 1;
+                    continue;
+                }
                 if let Pass::Commit = pass {
                     *last = now;
+                    c.unsaid.said(Slot(slot + i), moved);
                 }
                 if let Some(a) = EdAddr::new(at, id)
                     && let Some((norm, stored, text)) = reading(a, ui, own, delay)

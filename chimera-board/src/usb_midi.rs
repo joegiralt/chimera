@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! USB MIDI 1.0 (spec § 4), its descriptors `chimera_midi::usb_class`'s:
-//! cable 0 "Chimera" both ways, and into Chimera a cable a Part, "Chimera
-//! Part 1" to 6 (ADR 0243). In-tree, not
+//! cable 0 "Chimera" both ways, the one cable beside USB audio's stream
+//! (every shipping build, ADR 0256); without it (the bench builds) a cable
+//! a Part into Chimera too, "Chimera Part 1" to 6 (ADR 0243). In-tree, not
 //! `usbd-midi`: the same shape in fewer lines, raw packets, no new crate.
 //!
 //! `door` is bank 2's (`bank2.x` globs it): the allocation, the poll and
@@ -31,7 +32,9 @@
 use chimera_core::midi_in::UsbSlot;
 use chimera_core::note_queue::NoteProducer;
 use chimera_core::out_ring::OutRing;
-use chimera_midi::usb::{Edge, InQueue, PartCables};
+#[cfg(not(feature = "usb-audio"))]
+use chimera_midi::usb::PartCables;
+use chimera_midi::usb::{Edge, InQueue};
 use chimera_midi::usb_class::Ids;
 use usb_device::bus::UsbBus as _;
 #[cfg(feature = "usb-audio")]
@@ -274,6 +277,7 @@ struct Port {
     ctrl: &'static UsbCtrl,
     queue: InQueue,
     /// Where the Part cables' held keys and pedals went down.
+    #[cfg(not(feature = "usb-audio"))]
     parts: Option<&'static mut PartCables>,
 }
 
@@ -360,10 +364,14 @@ impl UsbClass<Bus> for MidiClass {
 
 /// Bank 2's half.
 mod door {
-    use chimera_core::midi_in::{self, DinPipe, DinSinks, PART_CHANNELS};
+    #[cfg(not(feature = "usb-audio"))]
+    use chimera_core::midi_in::PART_CHANNELS;
+    use chimera_core::midi_in::{self, DinPipe, DinSinks};
     use chimera_core::note_queue::NoteProducer;
     use chimera_core::out_ring::OutRing;
-    use chimera_midi::usb::{Cable, Edge, InQueue, PartCables, cables};
+    #[cfg(not(feature = "usb-audio"))]
+    use chimera_midi::usb::PartCables;
+    use chimera_midi::usb::{Cable, Edge, InQueue, cables};
     use chimera_midi::usb_class::{Ids, cable_count, descriptors as write, jack_name, names};
 
     /// This build's cables: one beside USB audio's stream (ADR 0243).
@@ -388,6 +396,7 @@ mod door {
     }
 
     /// A Part cable's message, past the pipe's parser (ADR 0243).
+    #[cfg(not(feature = "usb-audio"))]
     #[inline(always)]
     fn feed_msg(
         pipe: &mut UsbSlot,
@@ -448,6 +457,7 @@ mod door {
                 notes,
                 ctrl,
                 queue: InQueue::new(),
+                #[cfg(not(feature = "usb-audio"))]
                 parts: cortex_m::singleton!(: PartCables = PartCables::new()),
             },
         }
@@ -512,6 +522,7 @@ mod door {
                     notes,
                     ctrl,
                     queue,
+                    #[cfg(not(feature = "usb-audio"))]
                     parts,
                 },
             ..
@@ -528,12 +539,13 @@ mod door {
         while let Ok(n) = from_host.read(&mut p) {
             let mut s = sinks(pipe, notes, ctrl);
             for e in cables(&p[..n]) {
-                // Cable 0 as sent; a Part cable's channel message on its
-                // Part's channel (a held key's and the pedal's where they
-                // went down), past the parser; anything else on it dropped
-                // (ADR 0243).
+                // Cable 0 as sent; where the build has the Part cables, one's
+                // channel message on its Part's channel (a held key's and
+                // the pedal's where they went down), past the parser;
+                // anything else dropped (ADR 0243).
                 match (e, s.as_mut()) {
                     (Some((Cable::ZERO, b)), Some((pipe, s))) => feed(pipe, b.as_slice(), s),
+                    #[cfg(not(feature = "usb-audio"))]
                     (Some((c, b)), Some((pipe, s))) => {
                         match PART_CHANNELS
                             .of_cable(c)
