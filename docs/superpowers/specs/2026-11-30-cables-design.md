@@ -27,6 +27,17 @@ already mean other things here. The source Part **feeds** the other.
    one Part into OSC 1 of a VA Part. (The issue asks for ALGO operators as
    the first destination; this goes further.)
 
+## Restrictions, and why
+
+| Restriction | Why |
+|---|---|
+| Never saved with a Sound | A Sound can be loaded on any Part of any project, so "Part 2" means nothing in it |
+| Audio inputs only, not every parameter | The rest are read once a block (64 samples): audio into them would step |
+| One source mix for every voice | The source Part's notes have no one-to-one match with the receiver's |
+| A fixed 64 samples late | Voices render in slot order, so the source's block may not be done yet |
+| No loops, no Part into itself | Feedback through a block's delay rings at a fixed pitch |
+| Four a Part | They fit one screen, and bound the cost |
+
 ## Proposed
 
 ### Where
@@ -43,21 +54,12 @@ grabs the signal, so the list of what reaches a Part is on that Part.
 
 ### The page
 
-Four cables a Part, all on one screen, the six cells below:
+Four cables a Part, all on one screen, the six cells below. Mock-ups, drawn
+with the firmware's own components:
 
-```
- PART 1 · CABLES
- ─────────────────────────────────────
- ▸1  P3 DRUM    AUDIO → OP 2     +40
-  2  P5 TAPE    AUDIO → OP 3     -12
-  3  P2 ALGO    OP 4  → CUTOFF   +25
-  4  -
- ─────────────────────────────────────
- A CABLE      B FROM       C SOURCE
-   1            P3           AUDIO
- D TO         E AMOUNT     F
-   OP 2         +40
-```
+| Part 1, a VA Sound | The same, Part 1 now TAPE | Part 2, the source |
+|---|---|---|
+| ![CABLES](2026-11-30-cables/cables.png) | ![A dormant cable](2026-11-30-cables/cables_dormant.png) | ![FEEDS PART 1](2026-11-30-cables/cables_feeds.png) |
 
 - FROM: OFF, then the other Parts. The receiver itself isn't listed.
 - SOURCE: AUDIO (the whole Part), or a part of its engine (below).
@@ -79,7 +81,7 @@ an engine has, never every parameter. What exists today:
 |---|---|---|
 | ALGO | OP 1 to OP 6, phase | Operators take links; a tap is one more |
 | VA | OSC 1, OSC 2, phase | The read phase (ADR 0158), in its `MOD` renders: the MODEs that move it use it, plain ones (MIX) don't yet |
-| Any engine | CUTOFF, RES, VCA, FOLD | The OP 5/6 taps' four inputs (ADR 0096); the filter is every engine's, the taps ALGO's alone so far |
+| Any engine | FREQ, Q, VCA, FOLD | The OP 5/6 taps' four inputs (ADR 0096); the filter is every engine's, the taps ALGO's alone so far |
 | MODAL | EXCITE, the exciter's signal | To design |
 | TAPE | POSITION, the read head | To design; streamed sources may not allow it |
 | DRUM | None of its own at first | Its filter inputs, which are the pad's |
@@ -101,7 +103,7 @@ An operator used only as a source still plays its part in its algorithm.
 | Receiver lacks the input (OP 2 on a VA Part) | Dormant: dimmed, `NEEDS ALGO`, costs nothing, can be unplugged; AMOUNT doesn't turn |
 | Source lacks the output (OP 4 on a TAPE Part) | Dormant the same way, and silent: it never falls back to AUDIO |
 | The engine comes back | Plays at the same amount |
-| CUTOFF, RES, VCA, FOLD, and AUDIO | Any engine: never dormant |
+| FREQ, Q, VCA, FOLD, and AUDIO | Any engine: never dormant |
 | Source silent or empty | Adds nothing |
 | Source muted or its fader moved | Fader, pan and expression don't reach the tap; a mute that stops notes does |
 | Project loaded | That project's cables |
@@ -149,7 +151,7 @@ very different in each: accepted, as a real cable would.
 | A VA MIX voice on its own Part, as a source | 671 + 274 = 945, 12 % |
 | A formant operator as the target (`COST_FRMT_LINKED` over `COST_FRMT`) | 170 a voice |
 | VA's FM over MIX, the nearest to a fed OSC 1 | 80 a voice |
-| A CUTOFF or RES tap's shaping (ADR 0096) / VCA / FOLD | 80 / 30 / 45 a voice, more with the clip and move terms |
+| A FREQ or Q tap's shaping (ADR 0096) / VCA / FOLD | 80 / 30 / 45 a voice, more with the clip and move terms |
 | An operator as the source (ADR 0096's capture) | 15 a source voice |
 | RAM: one kept block for each tap in use | 256 B; a limit on distinct taps bounds it (six: 1.5 KB) |
 
@@ -201,7 +203,7 @@ which doesn't fit on a knob: that needs a gesture of its own.
 ## Order
 
 1. A host prototype: AUDIO and an operator into ALGO's operators, VA's
-   OSC 1 and the filter's CUTOFF, rendered clips for the owner's ear. Stop
+   OSC 1 and the filter's FREQ, rendered clips for the owner's ear. Stop
    here if it isn't worth it.
 2. Measured cost and flash; the ADR.
 3. Engine, project record, page, editor, manual. ALGO's inputs, the
