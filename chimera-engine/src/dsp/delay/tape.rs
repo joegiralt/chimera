@@ -61,12 +61,7 @@ pub fn run(
         for _ in 0..BLOCK_SIZE {
             d.transport.advance(&tap);
         }
-        d.write_pos += BLOCK_SIZE;
-        if d.write_pos >= MAX_DELAY_SAMPLES {
-            d.write_pos -= MAX_DELAY_SAMPLES;
-        }
-        d.zeros = d.zeros.saturating_add(BLOCK_SIZE as u32);
-        crate::dsp::skipped(crate::dsp::Skip::Delay);
+        run_on(d);
         d.rests = true;
         return true;
     }
@@ -100,7 +95,7 @@ fn idle(
     fs: u32,
 ) -> bool {
     if !crate::dsp::may_skip()
-        || d.zeros < MAX_DELAY_SAMPLES as u32
+        || !line_zero(d)
         || !crate::dsp::all_pos_zero(buf)
         || fs == 0
         || !(tap.base.is_finite() && tap.wow.is_finite() && tap.flutter.is_finite())
@@ -119,6 +114,32 @@ fn idle(
     let mix = e.mix.0;
     let dry_gain = if insert { 1.0 - mix } else { 0.0 };
     to_line(0.0 + saturated * e.feedback.0) == 0 && (0.0 * dry_gain + 0.0 * mix).to_bits() == 0
+}
+
+/// The line is known all zero.
+#[inline(always)]
+pub(super) fn line_zero(delay: &TapeDelay) -> bool {
+    delay.zeros >= MAX_DELAY_SAMPLES as u32
+}
+
+/// A skipped block's write head and zeros.
+#[inline(always)]
+pub(super) fn run_on(delay: &mut TapeDelay) {
+    delay.write_pos += BLOCK_SIZE;
+    if delay.write_pos >= MAX_DELAY_SAMPLES {
+        delay.write_pos -= MAX_DELAY_SAMPLES;
+    }
+    delay.zeros = delay.zeros.saturating_add(BLOCK_SIZE as u32);
+    crate::dsp::skipped(crate::dsp::Skip::Delay);
+}
+
+/// A block of TIME's crossfade to the head at `next`, over once none is left.
+#[inline(always)]
+pub(super) fn fade_on(delay: &mut TapeDelay, next: f32) {
+    delay.fade -= BLOCK_SIZE as u16;
+    if delay.fade == 0 {
+        delay.time = next;
+    }
 }
 
 /// TONE's low-pass coefficient in the feedback (higher, brighter).
@@ -223,10 +244,7 @@ pub(super) fn span<const FADE: bool, const RAMP: bool, const GLIDE: bool>(
         0
     };
     if FADE {
-        d.fade -= BLOCK_SIZE as u16;
-        if d.fade == 0 {
-            d.time = next;
-        }
+        fade_on(d, next);
     }
 }
 

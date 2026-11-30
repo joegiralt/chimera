@@ -12,7 +12,7 @@
 //! it. The notes, the tempo and the fold's state and marks are the
 //! reverb's (`rev::sync`).
 
-use super::tape::{lp_coef, span};
+use super::tape::{fade_on, line_zero, lp_coef, run_on, span};
 use super::{
     DelayNote, DelayParams, DelaySync, Eased, MAX_DELAY_SAMPLES, TIME_FADE, Tap, TapeDelay,
 };
@@ -246,7 +246,7 @@ pub(super) fn settle(
         eased.mechanics,
     ];
     let rests = crate::dsp::may_skip()
-        && delay.zeros >= MAX_DELAY_SAMPLES as u32
+        && line_zero(delay)
         && crate::dsp::all_pos_zero(buf)
         && settings
             .iter()
@@ -267,18 +267,10 @@ pub(super) fn settle(
         delay.transport.advance(tap);
         delay.lp_state += at(coef.0, step, sample) * (0.0 - delay.lp_state);
     }
-    delay.write_pos += BLOCK_SIZE;
-    if delay.write_pos >= MAX_DELAY_SAMPLES {
-        delay.write_pos -= MAX_DELAY_SAMPLES;
-    }
-    delay.zeros = delay.zeros.saturating_add(BLOCK_SIZE as u32);
+    run_on(delay);
     if delay.fade > 0 {
-        delay.fade -= BLOCK_SIZE as u16;
-        if delay.fade == 0 {
-            delay.time = delay.next;
-        }
+        fade_on(delay, delay.next);
     }
-    crate::dsp::skipped(crate::dsp::Skip::Delay);
     true
 }
 

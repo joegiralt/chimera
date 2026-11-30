@@ -10,7 +10,6 @@ use crate::hw::Cost;
 
 /// A bus effect, in send order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
 pub enum Fx {
     Chorus,
     Delay,
@@ -19,6 +18,14 @@ pub enum Fx {
 
 impl Fx {
     pub const ALL: [Fx; FX_SENDS] = [Fx::Chorus, Fx::Delay, Fx::Reverb];
+
+    const fn bit(self) -> u8 {
+        match self {
+            Fx::Chorus => 1,
+            Fx::Delay => 2,
+            Fx::Reverb => 4,
+        }
+    }
 }
 
 /// A set of bus effects, a bit each.
@@ -30,7 +37,7 @@ impl FxSet {
     pub const ALL: FxSet = FxSet((1 << FX_SENDS) - 1);
 
     pub const fn with(self, fx: Fx) -> FxSet {
-        FxSet(self.0 | 1 << fx as u8)
+        FxSet(self.0 | fx.bit())
     }
 
     pub const fn with_if(self, fx: Fx, on: bool) -> FxSet {
@@ -38,7 +45,7 @@ impl FxSet {
     }
 
     pub const fn contains(self, fx: Fx) -> bool {
-        self.0 & 1 << fx as u8 != 0
+        self.0 & fx.bit() != 0
     }
 
     pub const fn is_empty(self) -> bool {
@@ -71,22 +78,21 @@ pub const fn awake(wanted: FxSet, resting: FxSet, rev_send: bool) -> FxSet {
 /// bench-stress, six A16+17 voices rendered between its blocks), rounded
 /// up past what a tail at rest may still run (ADR 0361).
 pub(super) const fn bus_cost(on: FxSet) -> Cost {
-    // The index's bits: the chorus 1, the delay 2, the reverb 4.
-    const BILLS: [Cost; 1 << FX_SENDS] = [
-        Cost(560),                  // BUS ASLEEP 521
-        Cost(675),                  // AWAKE CHO 633
-        Cost(845),                  // AWAKE DLY 806
-        Cost(960),                  // ASLEEP REV 920
-        Cost(925),                  // AWAKE REV 907
-        Cost(1040),                 // ASLEEP DLY 1020
-        Cost(1225),                 // ASLEEP CHO 1204
-        super::FxBus::COST_NO_TAPE, // BUS+V 1255
-    ];
     // The master tape's bus has no such rows: billed whole.
     if cfg!(feature = "master-tape") {
         super::FxBus::COST_TAPE
     } else {
-        BILLS[on.0 as usize]
+        // By `Fx::bit`.
+        match on.0 {
+            0 => Cost(560),                  // BUS ASLEEP 521
+            1 => Cost(675),                  // AWAKE CHO 633
+            2 => Cost(845),                  // AWAKE DLY 806
+            3 => Cost(960),                  // ASLEEP REV 920
+            4 => Cost(925),                  // AWAKE REV 907
+            5 => Cost(1040),                 // ASLEEP DLY 1020
+            6 => Cost(1225),                 // ASLEEP CHO 1204
+            _ => super::FxBus::COST_NO_TAPE, // BUS+V 1255
+        }
     }
 }
 
@@ -172,8 +178,7 @@ mod tests {
         // base and v2 bench-stress (2026-11-25) and phase 0's and the
         // pool's: the costliest of each.
         let read = [521, 633, 806, 920, 907, 1020, 1204, 1255];
-        for (bits, &least) in read.iter().enumerate() {
-            let set = FxSet(bits as u8);
+        for (set, &least) in (0..).map(FxSet).zip(&read) {
             assert!(bus_cost(set).0 >= least, "{set:?}");
             for fx in Fx::ALL {
                 assert!(bus_cost(set) <= bus_cost(set.with(fx)), "{set:?} {fx:?}");

@@ -453,8 +453,9 @@ impl Ring {
             l.fill(0.0);
             r.fill(0.0);
             self.head = wrap(self.head as usize + HALF) as u16;
-            self.xf = self.xf.saturating_sub(HALF as u16);
-            self.zeros = self.zeros.saturating_add(HALF as u16);
+            let half = HALF as u16;
+            self.xf = self.xf.saturating_sub(half);
+            self.zeros = self.zeros.saturating_add(half);
             crate::dsp::skipped(crate::dsp::Skip::Ring);
             return;
         }

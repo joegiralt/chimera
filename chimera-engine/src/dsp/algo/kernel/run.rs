@@ -129,9 +129,7 @@ pub fn sine(p: u32) -> f32 {
 
 #[inline(always)]
 pub(super) fn sine_at(t: &Table, p: u32) -> f32 {
-    let f = (p & 0x00ff_ffff) as f32 * (1.0 / PHASE_UNITS);
-    let (a, b) = pair(t, (p >> 24) as usize);
-    (a + (b - a) * f) * SAMPLE_SCALE
+    read_one(t, p) * SAMPLE_SCALE
 }
 
 /// `read` where the second table changes nothing (`one_table`): `a + (a −

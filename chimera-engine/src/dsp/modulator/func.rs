@@ -315,7 +315,7 @@ impl FuncGen {
     /// last output, held: its voices' engines are silent then.
     pub fn fill(&mut self, coefs: &BCoefs, key: bool, out: &mut [f32]) {
         if through(|d| (d.fill)(self, coefs, key, out)).is_none() {
-            self.advance(coefs, key, out.len() as u32);
+            self.advance(coefs, key, u32::try_from(out.len()).unwrap_or(u32::MAX));
             out.fill(self.output());
         }
     }
@@ -338,11 +338,11 @@ impl FuncGen {
         match self.seg {
             Seg::Rise => {
                 self.k += n;
-                self.x = self.x0 + self.k as f32 * c.rise;
+                self.x = self.x0 + steps(self.k) * c.rise;
             }
             Seg::Fall => {
                 self.k += n;
-                self.x = self.x0 - self.k as f32 * c.fall;
+                self.x = self.x0 - steps(self.k) * c.fall;
             }
             Seg::Idle | Seg::Hold => return,
         }
@@ -405,7 +405,7 @@ impl FuncGen {
         }
         let before = self.x;
         self.k += n;
-        self.x = self.x0 + self.k as f32 * c.fall;
+        self.x = self.x0 + steps(self.k) * c.fall;
         if form == EnvForm::Ahr && key && before <= c.shape && self.x >= c.shape {
             self.go(Seg::Hold, c.shape);
         } else if self.x >= 1.0 {
@@ -468,6 +468,12 @@ impl FuncGen {
     }
 }
 
+/// Samples since an anchor, as `x` multiplies them.
+#[inline(always)]
+fn steps(count: u32) -> f32 {
+    count as f32
+}
+
 /// `FuncGen::fill`'s loops, bank 2's (ADR 0362).
 #[repr(C)]
 pub struct FillDoor {
@@ -499,7 +505,7 @@ fn through<R>(f: impl FnOnce(&FillDoor) -> R) -> Option<R> {
 
 /// The loops, linked into bank 2's S4 (`bank2.x`, `*9modulator4func4kern*`).
 mod kern {
-    use super::{BCoefs, EnvForm, Func, FuncGen, Seg, curve};
+    use super::{BCoefs, EnvForm, Func, FuncGen, Seg, curve, steps};
 
     /// The MODE matched once, one output evaluation (one curve divide) a
     /// sample.
@@ -526,6 +532,8 @@ mod kern {
     /// through `env_step`.
     fn env_fill(func: &mut FuncGen, coefs: &BCoefs, form: EnvForm, key: bool, mut out: &mut [f32]) {
         let skew = func.w;
+        // `curve`'s `w == 1`, where it is `x`.
+        let linear = skew.to_bits() == 1.0f32.to_bits();
         let (rises, falls) = (|x: f32| x < 1.0, |x: f32| x > 0.0);
         loop {
             let played = match func.seg {
@@ -535,14 +543,15 @@ mod kern {
                     return;
                 }
                 // SHAPE's centre has no curve: its own loops, no divide.
-                Seg::Rise if skew == 1.0 => run(func, coefs.rise, out, rises, |x| x),
+                Seg::Rise if linear => run(func, coefs.rise, out, rises, |x| x),
                 Seg::Rise => run(func, coefs.rise, out, rises, |x| curve(x, skew)),
-                Seg::Fall if skew == 1.0 => run(func, -coefs.fall, out, falls, |x| 1.0 - (1.0 - x)),
+                Seg::Fall if linear => run(func, -coefs.fall, out, falls, |x| 1.0 - (1.0 - x)),
                 Seg::Fall => run(func, -coefs.fall, out, falls, |x| {
                     1.0 - curve(1.0 - x, skew)
                 }),
             };
-            let Some((ends, rest)) = out[played..].split_first_mut() else {
+            let Some((ends, rest)) = out.get_mut(played..).and_then(<[f32]>::split_first_mut)
+            else {
                 return;
             };
             func.env_step(coefs, form, key, 1);
@@ -564,7 +573,7 @@ mod kern {
         let (x0, mut count, mut x) = (func.x0, func.k, func.x);
         let mut played = 0;
         for sample in out.iter_mut() {
-            let next = x0 + (count + 1) as f32 * step;
+            let next = x0 + steps(count + 1) * step;
             if !inside(next) {
                 break;
             }

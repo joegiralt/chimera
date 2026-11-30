@@ -66,7 +66,7 @@ fn a_bus_asleep_gives_va_its_tenth_voice_and_takes_it_back() {
     rig.render(8);
     assert_eq!(rig.inst.bus_cost(), FxBus::COST);
     assert_eq!(sounding(&rig), 9);
-    assert!(booked(&rig) <= budget(&rig));
+    assert!(booked(&rig) <= budget(&rig), "over the budget awake");
 }
 
 /// Another Part's send counts, sounding or not: its first note wakes nothing
@@ -78,8 +78,7 @@ fn a_silent_parts_send_is_billed() {
     rig.render(1);
     let on = FxSet::EMPTY.with(Fx::Reverb);
     assert_eq!(rig.inst.bus_cost(), FxBus::awake_cost(on));
-    // Nothing sounds, so nothing waited.
-    assert!(rig.inst.held_sends().is_empty());
+    assert!(rig.inst.held_sends().is_empty(), "held beside nothing");
 }
 
 /// Each effect woken alone and all at once, the pool full: its send stays
@@ -142,12 +141,12 @@ fn a_wake_with_room_is_bit_for_bit_unbilled() {
         let mut out = Vec::new();
         for _ in 0..200 {
             rig.render(1);
-            assert!(rig.inst.held_sends().is_empty());
+            assert!(rig.inst.held_sends().is_empty(), "held with room");
             out.extend(rig.out().iter().flatten().map(|s| s.to_bits()));
         }
         out
     };
-    assert!(play(CPU_HZ_REV_V) == play(u32::MAX));
+    assert!(play(CPU_HZ_REV_V) == play(u32::MAX), "the budget was heard");
 }
 
 /// Sends, settings and notes at random: no block runs an effect the bus
