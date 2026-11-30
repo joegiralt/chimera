@@ -12,8 +12,7 @@
 # it builds and tests only. rust-cache keeps the registry and the
 # dependencies' builds, not the workspace's own, and only from main; the
 # nightly jobs restore but never save, so the cache stays inside GitHub's
-# 10 GB. The source lives in the private repo at
-# tools/oss-root/.github/workflows/ci.yml; `just oss-export` puts it here.
+# 10 GB.
 
 name: CI
 
@@ -50,7 +49,7 @@ env:
 
 jobs:
   tools:
-    name: Tools, headers, export scan, fmt
+    name: Tools, headers, scan, fmt
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -70,8 +69,8 @@ jobs:
         run: python3 -I tools/lint_ratchet.py --static
       - name: Headers
         run: python3 -I tools/headers.py --check
-      - name: Export and scan
-        run: python3 -I tools/oss_export.py export "$RUNNER_TEMP/oss-export" --no-deny
+      - name: Secrets and personal-data scan
+        run: python3 -I tools/oss_export.py scan . --no-deny
       - name: rustfmt
         run: cargo fmt --all -- --check
 

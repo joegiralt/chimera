@@ -649,7 +649,7 @@ check $CHIMERA_STAMP_CLEAN="1":
 
 # `check`, a part at a time, as CI runs it in jobs of its own; each sets
 # CHIMERA_STAMP_CLEAN itself. The Python tools' tests (headers and the
-# export's scan among them), against a fake unit.
+# secrets scan among them), against a fake unit.
 check-tools $CHIMERA_STAMP_CLEAN="1":
     python3 -m unittest discover -s tools -p 'test_*.py'
     just file-size
@@ -1041,15 +1041,6 @@ flash-fault:
 # on a file without one.
 headers:
     python3 -I tools/headers.py
-
-# The public tree (ADR 0330): HEAD's files into <dir>, no history, the
-# private paths left out, home paths rewritten, then scanned for emails,
-# tokens, keys, hostnames and audio or bank data; any hit fails. Re-exports
-# only into a dir an earlier export wrote (its .oss-export marker).
-# `--drop editor/` leaves out a part published elsewhere.
-oss-export dir *flags:
-    python3 -I tools/oss_export.py export "{{dir}}" {{flags}}
-    python3 -I tools/oss_export.py refs "{{dir}}"
 
 # Copy the stock bootloader (0x08000000, 128 KB) to ~/chimera-backups with a
 # .sha256, never over an existing file. Upload only: it never writes the
