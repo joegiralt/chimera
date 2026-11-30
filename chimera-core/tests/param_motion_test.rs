@@ -229,7 +229,15 @@ fn the_419_knobs_are_declared() {
             "{l}"
         );
     }
-    for l in ["EXCITE", "BODY", "COUPLE", "HALO", "COLOR", "BURST"] {
+    // BODY, COUPLE and HALO joined them in ADR 0360 (private #423)
+    for l in ["BODY", "COUPLE", "HALO"] {
+        assert_eq!(
+            by(&MODAL_SPECS, l),
+            Motion::Continuous(Smoothing::KNOB),
+            "{l}"
+        );
+    }
+    for l in ["EXCITE", "COLOR", "BURST"] {
         assert_eq!(
             by(&MODAL_SPECS, l),
             Motion::Continuous(Smoothing::NoteOn),

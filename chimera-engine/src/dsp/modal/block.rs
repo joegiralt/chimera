@@ -152,7 +152,7 @@ impl ModalEngine {
             }
             ModelSlot::String(v) => {
                 v.set_ensemble();
-                render_string(v, output, &m, (f0, w0));
+                render_string(v, output, &m, (f0, w0), params.body);
                 false
             }
             ModelSlot::Bowed(b) => {
@@ -169,7 +169,7 @@ impl ModalEngine {
                 let v = &mut **v;
                 v.main.set_ensemble();
                 let set = pool.halo(&v.halo);
-                render_sympathetic(&mut v.main, set, output, &m, (f0, w0));
+                render_sympathetic(&mut v.main, set, output, (&m, params), (f0, w0));
                 false
             }
         };
@@ -200,9 +200,15 @@ const SILENT_REL: f32 = 0.001;
 /// And under this whatever its peak: −120 dB.
 const SILENT_FLOOR: f32 = 1e-6;
 
-fn render_string(v: &mut StringVoice, output: &mut [f32; BLOCK_SIZE], m: &Macros, f0: (f32, f32)) {
+fn render_string(
+    v: &mut StringVoice,
+    output: &mut [f32; BLOCK_SIZE],
+    m: &Macros,
+    f0: (f32, f32),
+    body: f32,
+) {
     v.render(&main_string(m, f0), output);
-    v.colour(output);
+    v.colour(output, body);
 }
 
 /// The block's STRING or SYMP main string at `f0` Hz, `w` rad/sample:

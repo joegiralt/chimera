@@ -336,6 +336,8 @@ const OWN_IN_SOUND: &[&str] = &[
     "Out REVERB",
     // WIDTH: the Part's stage eases it over 20 ms (ADR 0294).
     "Out WIDTH",
+    // A time: it bends FADE's release and SCRUB's pull (ADR 0360).
+    "TapeEngine DRAG",
     // STRETCH's grains read these as each starts (ADR 0204).
     "TapeEngine LENGTH",
     "TapeEngine GRAIN",

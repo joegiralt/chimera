@@ -7,7 +7,7 @@
 use super::rings::Svf;
 
 /// BODY's dry and wet gains (`Body::mix`).
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct BodyMix {
     dry: f32,
     wet: f32,
@@ -47,7 +47,7 @@ impl Body {
     }
 
     /// BODY `amount`'s dry and wet gains, `(x + amount·wet) / (1 +
-    /// amount/2)` as two products: once a note, not a divide a sample.
+    /// amount/2)` as two products: once a block, not a divide a sample.
     pub fn mix(amount: f32) -> BodyMix {
         let n = 1.0 / (1.0 + 0.5 * amount);
         BodyMix {
@@ -68,6 +68,29 @@ impl Body {
             wet += g * m.process_bp_normalized(x);
         }
         mix.dry * x + mix.wet * wet
+    }
+
+    /// `process` over `buf` while the mix moves from `from` to `to`, a step
+    /// a sample; off at its end, the resonances are cleared, so a later
+    /// turn up starts from silence.
+    pub fn process_ramp(&mut self, buf: &mut [f32], from: BodyMix, to: BodyMix) {
+        let per = 1.0 / buf.len() as f32;
+        let (dry, wet) = ((to.dry - from.dry) * per, (to.wet - from.wet) * per);
+        let mut mix = from;
+        for x in buf {
+            mix = BodyMix {
+                dry: mix.dry + dry,
+                wet: mix.wet + wet,
+            };
+            let mut body = 0.0;
+            for (m, (_, _, g)) in self.modes.iter_mut().zip(BODY_MODES) {
+                body += g * m.process_bp_normalized(*x);
+            }
+            *x = mix.dry * *x + mix.wet * body;
+        }
+        if !to.runs() {
+            self.reset();
+        }
     }
 
     /// `process` over `buf`, in place, its state held in registers.

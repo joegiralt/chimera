@@ -21,6 +21,11 @@ use super::{
     loop_len, params, stretch, tron, wave,
 };
 
+/// SCRUB's pull a block at DRAG `drag`: the finger's one-pole.
+fn pull(drag: f32, sample_rate: u32) -> f32 {
+    1.0 - libm::expf(-(BLOCK_SIZE as f32) / (drag_s(drag) * sample_rate as f32))
+}
+
 impl TapeDeck {
     /// MODEL, START, ROOT, DRAG, WOW and SLICE latch here; the head starts
     /// at START, heading for END (spec § 2 Machines).
@@ -74,8 +79,7 @@ impl TapeDeck {
             }),
             MachineState::Scrub(sc) => MachineState::Scrub(Scrub {
                 hush_step: BLOCK_SIZE as f32 / (HUSH_S * sample_rate as f32),
-                pull: 1.0
-                    - libm::expf(-(BLOCK_SIZE as f32) / (drag_s(p.drag) * sample_rate as f32)),
+                pull: pull(p.drag, sample_rate),
                 aim_pull: 1.0 - libm::expf(-(BLOCK_SIZE as f32) / (AIM_S * sample_rate as f32)),
                 key: Self::keys_place(p).then(|| key_place(note)),
                 ..sc
@@ -87,7 +91,7 @@ impl TapeDeck {
         self.age.set_band(rate.get());
         self.start = self.played(p).0;
         (self.rel, self.rel_k) = (1.0, 1.0);
-        self.fade_k = tron::release_k(p.drag, sample_rate);
+        (self.drag, self.fade_k) = (p.drag, tron::release_k(p.drag, sample_rate));
         if self.one() {
             self.once_on(note, p, v, sample_rate);
             return;
@@ -212,6 +216,18 @@ impl TapeDeck {
         matches!(self.machine, MachineState::Ping(_))
     }
 
+    /// DRAG, turned under the note: FADE's release for the key still to
+    /// come up, and SCRUB's pull. A settled one costs a compare.
+    pub(super) fn follow_drag(&mut self, p: &TapeEngineParams, sample_rate: u32) {
+        if p.drag == self.drag {
+            return;
+        }
+        (self.drag, self.fade_k) = (p.drag, tron::release_k(p.drag, sample_rate));
+        if let Some(sc) = self.scrub_mut() {
+            sc.pull = pull(p.drag, sample_rate);
+        }
+    }
+
     /// TRON on at the last note-on.
     fn tron(&self) -> bool {
         self.tape.state() != TapeState::Off
@@ -306,7 +322,7 @@ impl TapeDeck {
         }; 2];
         self.machine = MachineState::One(Once { end });
         (self.rel, self.rel_k) = (1.0, 1.0);
-        self.fade_k = tron::release_k(p.drag, sample_rate);
+        (self.drag, self.fade_k) = (p.drag, tron::release_k(p.drag, sample_rate));
         self.fade = None;
         self.pending = None;
         self.gain = 0.0;

@@ -126,6 +126,12 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
                 offset_of!(ModalParams, damp)
             } else if id == ModalParams::POS.0 {
                 offset_of!(ModalParams, pos)
+            } else if id == ModalParams::BODY.0 {
+                offset_of!(ModalParams, body)
+            } else if id == ModalParams::COUPLE.0 {
+                offset_of!(ModalParams, couple)
+            } else if id == ModalParams::HALO.0 {
+                offset_of!(ModalParams, halo)
             } else if id == ModalParams::FORCE.0 {
                 offset_of!(ModalParams, force)
             } else if id == ModalParams::SPEED.0 {

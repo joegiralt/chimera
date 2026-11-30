@@ -351,14 +351,20 @@ const fn macro_(id: u8, label: &'static str, default: f32) -> ParamSpec {
     s
 }
 
+/// Read every block, glided by the Part's knobs, not modulatable.
+const fn live(id: u8, label: &'static str, default: f32) -> ParamSpec {
+    unit(id, label, default, Smoothing::KNOB)
+}
+
 /// Read when a note starts: a turn is heard on the next one (private #419).
 const fn note_on(id: u8, label: &'static str, default: f32) -> ParamSpec {
     unit(id, label, default, Smoothing::NoteOn)
 }
 
 /// The four macros are modulatable (`Macros`). FORCE and SPEED are read
-/// every block and eased, not modulatable; the rest of the model and
-/// exciter pages is read at note-on. Retired ids 2, 5, 7 and 8 are never
+/// every block and eased, BODY, COUPLE and HALO read every block (ADR 0360),
+/// none modulatable; the rest of the model and exciter pages is read at
+/// note-on. Retired ids 2, 5, 7 and 8 are never
 /// reused.
 pub static MODAL_SPECS: [ParamSpec; 17] = [
     ParamSpec::choice(
@@ -376,12 +382,12 @@ pub static MODAL_SPECS: [ParamSpec; 17] = [
     macro_(12, "DAMP", INIT_DAMP).short("DMP").ident("DAMP"),
     macro_(4, "POS", 0.0).short("POS").ident("POS"),
     note_on(1, "EXCITE", 0.8).ident("EXCITE"),
-    note_on(6, "BODY", 0.3).ident("BODY"),
+    live(6, "BODY", 0.3).ident("BODY"),
     note_on(9, "ENS.D", 0.0).ident("E.DPT"),
     note_on(10, "ENS.R", 0.3).ident("E.RAT"),
     note_on(11, "ENS.M", 0.0).ident("E.MIX"),
-    note_on(14, "COUPLE", 0.25).ident("COUPLE"),
-    note_on(15, "HALO", 0.25).ident("HALO"),
+    live(14, "COUPLE", 0.25).ident("COUPLE"),
+    live(15, "HALO", 0.25).ident("HALO"),
     ParamSpec::choice(
         16,
         "MODES",
@@ -393,8 +399,8 @@ pub static MODAL_SPECS: [ParamSpec; 17] = [
     .ident("MODES"),
     note_on(19, "COLOR", 0.8).ident("COLOR"),
     note_on(20, "BURST", 0.8).ident("BURST"),
-    unit(17, "FORCE", 0.5, Smoothing::KNOB).ident("FORCE"),
-    unit(18, "SPEED", 0.5, Smoothing::KNOB).ident("SPEED"),
+    live(17, "FORCE", 0.5).ident("FORCE"),
+    live(18, "SPEED", 0.5).ident("SPEED"),
 ];
 
 /// Whether `mode` reads `id`, at note-on or every block: the one table
@@ -417,8 +423,8 @@ pub fn reads(mode: ResonatorMode, id: ParamId) -> bool {
     }
 }
 
-/// `page`'s six cells for `mode`, in order. BOW's FORCE and SPEED move a
-/// held note; the other EXC and MDL2 cells, the next.
+/// `page`'s six cells for `mode`, in order. FORCE, SPEED, BODY, COUPLE
+/// and HALO move a held note; the other EXC and MDL2 cells, the next.
 pub fn page_cells(page: ModalPage, mode: ResonatorMode) -> [Option<ParamId>; 6] {
     use ResonatorMode::{Bowed, Modal as Bank, String, Sympathetic as Symp};
     type P = ModalParams;

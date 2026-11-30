@@ -202,8 +202,7 @@ impl SympatheticSet {
             .map(|r| Glide::new(fold(period * r), CHORD_GLIDE_TAU));
         self.main = period;
         self.split();
-        self.coupling = 0.1 * params.couple;
-        self.level = 0.6 * params.halo;
+        (self.coupling, self.level) = drive(params);
         self.pending = [0.0; NUM_SYMPATHETIC];
     }
 
@@ -275,6 +274,29 @@ impl SympatheticSet {
     }
 }
 
+/// COUPLE's drive into the halo and HALO's level out of it.
+fn drive(params: &ModalParams) -> (f32, f32) {
+    (0.1 * params.couple, 0.6 * params.halo)
+}
+
+/// `put` each sample its gain: `to` where `gain` is there, else ramped to
+/// it across the block.
+#[inline(always)]
+fn glided(gain: &mut f32, to: f32, mut put: impl FnMut(usize, f32)) {
+    if *gain == to {
+        for at in 0..BLOCK_SIZE {
+            put(at, to);
+        }
+        return;
+    }
+    let (mut now, step) = (*gain, (to - *gain) / BLOCK_SIZE as f32);
+    for at in 0..BLOCK_SIZE {
+        now += step;
+        put(at, now);
+    }
+    *gain = to;
+}
+
 /// Each halo string's T60 over the main string's.
 const HALO_T60: f32 = 2.0;
 
@@ -287,29 +309,30 @@ pub(super) fn render_sympathetic(
     main: &mut StringVoice,
     set: Option<&mut SympatheticSet>,
     output: &mut [f32; BLOCK_SIZE],
-    m: &Macros,
+    (m, params): (&Macros, &ModalParams),
     f0: (f32, f32),
 ) {
     main.render(&main_string(m, f0), output);
     if let Some(set) = set {
         set.glide_step();
         let halo = halo_params(set, m);
-        let (coupling, level) = (set.coupling, set.level);
+        // a turned COUPLE or HALO ramps over the block
+        let (coupling, level) = drive(params);
         // The main string drives each halo string at its write position.
         let mut input = [0.0_f32; BLOCK_SIZE];
-        for (i, x) in input.iter_mut().zip(output.iter()) {
-            *i = x * coupling;
-        }
+        glided(&mut set.coupling, coupling, |at, gain| {
+            input[at] = output[at] * gain;
+        });
         let mut sum = [0.0_f32; BLOCK_SIZE];
         let halo = set.strings.iter_mut().zip(&mut set.pending).zip(&halo);
         for ((sym, pending), p) in halo {
             sym.run_coupled(p, &input, pending, &mut sum);
         }
-        for (s, h) in output.iter_mut().zip(&sum) {
-            *s += h * level;
-        }
+        glided(&mut set.level, level, |at, gain| {
+            output[at] += sum[at] * gain;
+        });
     }
-    main.colour(output);
+    main.colour(output, params.body);
     // stmlib's rational clip, as BANK's (ADR 0097).
     for s in output.iter_mut() {
         *s = fast_tanh(*s);

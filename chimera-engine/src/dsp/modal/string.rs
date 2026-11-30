@@ -632,7 +632,7 @@ pub(super) struct StringVoice {
     /// The loop's period, samples, as last tuned.
     period: f32,
     body: Body,
-    /// BODY, latched at note-on (spec § 1).
+    /// BODY as last played (`colour`).
     body_mix: BodyMix,
     /// The ensemble and ENS MIX, latched at note-on (spec § 1); MIX 0 is off.
     ens: Ensemble,
@@ -735,8 +735,8 @@ impl StringVoice {
     }
 
     /// A note-on: plucks `freq`, at `structure` if stiff (STRING) or with
-    /// no chain (`None`, SYMP's main string); BODY, the ensemble at its
-    /// MIX, and COLOR's passes, latched.
+    /// no chain (`None`, SYMP's main string); BODY, and the ensemble at its
+    /// MIX and COLOR's passes, latched.
     #[inline(never)]
     pub(super) fn pluck(
         &mut self,
@@ -781,7 +781,7 @@ impl StringVoice {
         self.adding_len = line.unwrap_or(0);
     }
 
-    /// Whether BODY and the ensemble run, as latched: what the note bills.
+    /// Whether BODY and the ensemble run, as played: what the note bills.
     pub(super) fn runs(&self) -> (bool, bool) {
         (self.body_mix.runs(), self.ens_mix > 0.0)
     }
@@ -910,9 +910,16 @@ impl StringVoice {
         (s.frac, self.disp, self.ens) = (h.ap, h.disp, h.ens);
     }
 
-    /// `buf` through BODY, outside the loop, in place.
-    pub(super) fn colour(&mut self, buf: &mut [f32]) {
-        self.body.process_block(buf, self.body_mix);
+    /// `buf` through BODY at `amount`, outside the loop, in place: a turn
+    /// ramps over the block.
+    pub(super) fn colour(&mut self, buf: &mut [f32], amount: f32) {
+        let to = Body::mix(amount);
+        if to == self.body_mix {
+            self.body.process_block(buf, to);
+        } else {
+            self.body.process_ramp(buf, self.body_mix, to);
+            self.body_mix = to;
+        }
     }
 }
 
