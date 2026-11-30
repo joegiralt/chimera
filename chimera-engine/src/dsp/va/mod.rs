@@ -116,7 +116,8 @@ pub const COST_SOFTSYNC: Cost = Cost(610);
 /// 119.9 (33.5 of it six jumps and marks a block, 6.3 the offset loop) +
 /// 31.3 + 95 = 641.9. The 0.4 unit's PHASE top voice, its six jumps full,
 /// reads 686 against 751; the eight jumps more a block (ADR 0358) count
-/// 47.6 over it, 734, so the bill holds them.
+/// 47.6 over it and the pass over their marks 6.4, 740: the bill holds
+/// them.
 pub const COST_PHASE: Cost = Cost(590);
 
 /// NOISE's pass by KIND (ADR 0197): `tools/loop_count.py` on

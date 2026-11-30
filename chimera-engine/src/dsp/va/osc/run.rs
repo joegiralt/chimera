@@ -413,12 +413,10 @@ impl VarOsc {
                 if !FLIP {
                     mk[k] = mark;
                 }
-                let at = usize::from(self.pm_listed);
-                self.pm_at[at] = k as u8;
-                if let Some(val) = self.pm_val.get_mut(at) {
-                    *val = mark;
+                let at = usize::from(self.pm_budget - self.pm_jumps);
+                if let (Some(slot), Some(val)) = (self.pm_at.get_mut(at), self.pm_val.get_mut(at)) {
+                    (*slot, *val) = (k as u8, mark);
                 }
-                self.pm_listed += 1;
                 self.pm_jumps -= 1;
             }
             out[i] = held;

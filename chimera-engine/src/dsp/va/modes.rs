@@ -322,13 +322,9 @@ impl VaEngine {
             *pm_prev = prev;
             // the read's rate is the rest: each marked sample's difference
             // less its jump (slot 0 is the last block's carry)
-            if mk[0][0] < osc::JUMP {
-                b[0] -= (x0 + dx) * mk[0][1];
-            }
-            for &k in o2.pm_marks() {
-                let k = usize::from(k);
-                if (1..BLOCK_SIZE).contains(&k) {
-                    b[k] -= (x0 + dx * (k + 1) as f32) * mk[k][1];
+            for (at, (v, mark)) in b.iter_mut().zip(mk.iter()).enumerate() {
+                if mark[0] < osc::JUMP {
+                    *v -= (x0 + dx * (at + 1) as f32) * mark[1];
                 }
             }
             o1.set_pm_scale((x0, dx));

@@ -491,12 +491,12 @@ pub struct VarOsc {
     /// A jump's scale, cycles a unit step, at the block's samples:
     /// `(from, step)` as a `Ramps` lane (`set_pm_scale`).
     pm_scale: (f32, f32),
-    /// The steps a listing render may still list this block (`list_up_to`).
+    /// The steps a listing render may still list this block (`list_up_to`),
+    /// and the most it may.
     pm_jumps: u8,
-    /// The steps listed this block.
-    pm_listed: u8,
-    /// The marks' slots it reported, in order (`pm_marks`).
-    pm_at: [u8; PM_JUMPS as usize],
+    pm_budget: u8,
+    /// The first `AM_STEPS` listed steps' slots, in order.
+    pm_at: [u8; AM_STEPS as usize],
     inv_sr: f32,
     #[cfg(any(test, feature = "test-support"))]
     correction: Correction,
@@ -545,8 +545,8 @@ impl VarOsc {
         dir: 1.0,
         pm_scale: (0.0, 0.0),
         pm_jumps: 0,
-        pm_listed: 0,
-        pm_at: [0; PM_JUMPS as usize],
+        pm_budget: 0,
+        pm_at: [0; AM_STEPS as usize],
         inv_sr: 1.0 / 48_000.0,
         #[cfg(any(test, feature = "test-support"))]
         correction: Correction::On,
@@ -637,24 +637,19 @@ impl VarOsc {
         (self.phase, self.dir) = (self.read, 1.0);
     }
 
-    /// The next listing render lists up to `budget` steps (at most
-    /// `PM_JUMPS`), the first `AM_STEPS` with their marks.
+    /// The next listing render marks up to `budget` steps and lists the
+    /// first `AM_STEPS` of them.
     #[inline(always)]
     pub fn list_up_to(&mut self, budget: u8) {
-        (self.pm_jumps, self.pm_listed) = (budget, 0);
-    }
-
-    /// The slots of the marks PHASE's OSC 2 reported this block
-    /// (`door::osc2_steps`), in order.
-    pub fn pm_marks(&self) -> &[u8] {
-        &self.pm_at[..usize::from(self.pm_listed)]
+        (self.pm_jumps, self.pm_budget) = (budget, budget);
     }
 
     /// The steps a listing render (`am::osc1_steps`, `door::osc2_steps`)
     /// left naive this block, in time order (slot 0: the next block's
     /// first sample), at most `AM_STEPS`.
     pub fn listed_steps(&self) -> impl Iterator<Item = super::combine::Step> + '_ {
-        self.pm_marks()
+        let n = usize::from(self.pm_budget - self.pm_jumps);
+        self.pm_at[..n.min(self.pm_at.len())]
             .iter()
             .zip(&self.pm_val)
             .map(|(&k, v)| super::combine::Step {
