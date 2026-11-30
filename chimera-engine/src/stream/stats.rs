@@ -89,3 +89,33 @@ impl IrqCycles {
         self.total
     }
 }
+
+/// `IrqCycles` from 0 in a static, with no interrupt masked: the total's
+/// low word is the counter itself, so only its wraps are kept. The
+/// UI loop's alone to fold.
+#[derive(Debug, Default)]
+pub struct IrqTotal {
+    raw: AtomicU32,
+    wraps: AtomicU32,
+}
+
+impl IrqTotal {
+    pub const fn new() -> IrqTotal {
+        IrqTotal {
+            raw: AtomicU32::new(0),
+            wraps: AtomicU32::new(0),
+        }
+    }
+
+    /// The counter now `raw`: its wrap, if it passed one since. The total.
+    pub fn fold(&self, raw: u32) -> u64 {
+        let wrapped = raw < self.raw.load(Ordering::Relaxed);
+        self.raw.store(raw, Ordering::Relaxed);
+        let wraps = self
+            .wraps
+            .load(Ordering::Relaxed)
+            .wrapping_add(u32::from(wrapped));
+        self.wraps.store(wraps, Ordering::Relaxed);
+        u64::from(wraps) << u32::BITS | u64::from(raw)
+    }
+}

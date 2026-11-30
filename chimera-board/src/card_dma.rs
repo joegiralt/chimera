@@ -135,23 +135,14 @@ pub static STATS: CardStats = CardStats {
 
 /// The card IRQ's cycles folded into 64 bits: the UI loop's alone.
 #[cfg(feature = "usb-console")]
-static IRQ_TOTAL: cortex_m::interrupt::Mutex<
-    core::cell::Cell<chimera_core::stream::stats::IrqCycles>,
-> = cortex_m::interrupt::Mutex::new(core::cell::Cell::new(
-    chimera_core::stream::stats::IrqCycles::new(0),
-));
+static IRQ_TOTAL: chimera_core::stream::stats::IrqTotal =
+    chimera_core::stream::stats::IrqTotal::new();
 
 /// The card IRQ's own cycles since boot, its u32 folded in: called every
 /// UI pass (`Usb::service`), far inside its 8.9 s wrap.
 #[cfg(feature = "usb-console")]
 pub fn irq_cycles() -> u64 {
-    cortex_m::interrupt::free(|cs| {
-        let c = IRQ_TOTAL.borrow(cs);
-        let mut f = c.get();
-        let t = f.fold(STREAM_STATS.irq_cycles.load(Ordering::Relaxed));
-        c.set(f);
-        t
-    })
+    IRQ_TOTAL.fold(STREAM_STATS.irq_cycles.load(Ordering::Relaxed))
 }
 
 /// The card IRQ's own cycles and the time when `stats` last read them.
