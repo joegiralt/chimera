@@ -785,10 +785,11 @@ impl EdSince {
             .is_some_and(|clients| clients.other_listens(at.who))
         {
             let mut beside = ByteCount(0);
-            if self.section(section, false, at, Pass::Beside, &mut beside)? || beside.0 > 0 {
-                if let Some(clients) = &mut self.clients {
-                    clients.owe_other(at.who, section);
-                }
+            let moved = self.section(section, false, at, Pass::Beside, &mut beside)?;
+            if (moved || beside.0 > 0)
+                && let Some(clients) = &mut self.clients
+            {
+                clients.owe_other(at.who, section);
             }
         }
         Ok(())
