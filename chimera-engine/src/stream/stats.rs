@@ -84,9 +84,10 @@ impl IrqCycles {
     pub fn fold(&self, raw: Cycles) -> u64 {
         let wrapped = raw.get() < self.raw.load(Ordering::Relaxed);
         self.raw.store(raw.get(), Ordering::Relaxed);
-        let wraps = self.wraps.load(Ordering::Relaxed);
-        self.wraps
-            .store(wraps.wrapping_add(u32::from(wrapped)), Ordering::Relaxed);
+        if wrapped {
+            let wraps = self.wraps.load(Ordering::Relaxed);
+            self.wraps.store(wraps.wrapping_add(1), Ordering::Relaxed);
+        }
         self.total()
     }
 

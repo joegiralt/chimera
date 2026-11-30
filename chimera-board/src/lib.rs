@@ -622,7 +622,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
 
     let mut last_tick = controls::ticks();
     loop {
-        watchdog::ui_alive(thread);
+        watchdog::ui_alive_now(thread);
         // A write's quiet released 20 ms after its last write; then a
         // stuck card transfer aborted, a stranded want woken.
         if let Some(q) = sd::BUS.settle(controls::now_ms()) {

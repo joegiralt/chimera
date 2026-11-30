@@ -106,6 +106,7 @@ impl<D: Medium, Thread: Copy> SharedCard<D, Thread> {
         }
     }
 
+    #[inline(always)]
     fn now(&self) -> Ms {
         (self.hooks.alive_now)(self.hooks.thread)
     }

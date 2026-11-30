@@ -128,6 +128,8 @@ impl<S: SpiDevice<u8> + SdBus, D: DelayNs> Medium for SdCard<S, D> {
         self.get_card_type().map(AddrMode::of)
     }
 
+    // Out of line: one copy for `fault`, `mount` and `probe`.
+    #[inline(never)]
     fn classify(&self, e: &SdCardError) -> StoreError {
         match e {
             SdCardError::CardNotFound => StoreError::NoCard,
@@ -380,7 +382,7 @@ impl<D: Medium> FatStore<D> {
             Err(error) if self.dev.classify(&error) == StoreError::Io && self.read(0).is_ok() => {
                 Err(StoreError::Corrupt)
             }
-            Err(error) => Err(self.fault(&error)),
+            Err(error) => Err(self.op_error(FsError::Dev(PartError::Dev(error)))),
         }
     }
 

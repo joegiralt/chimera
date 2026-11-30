@@ -40,17 +40,13 @@ static ARMED: AtomicBool = AtomicBool::new(false);
 
 static UI: UiBeat = UiBeat::new();
 
-/// The UI loop is alive: at most `UI_HANG` apart wherever it can stay.
+/// The UI loop shown alive, at most `UI_HANG` apart wherever it can stay,
+/// and the time it was shown at.
 #[inline(never)]
-pub fn ui_alive(_: UiThread) {
-    UI.beat(now_ms());
-}
-
-/// The card's clock, and the UI shown alive as card work reads it.
-#[inline(never)]
-pub fn alive_now(thread: UiThread) -> Ms {
-    ui_alive(thread);
-    now_ms()
+pub fn ui_alive_now(_: UiThread) -> Ms {
+    let now = now_ms();
+    UI.beat(now);
+    now
 }
 
 /// The audio renders and the controls tick runs, so the kicks are live.
@@ -77,7 +73,7 @@ pub fn await_live(cpu_hz: u32) -> Live {
 pub fn start(iwdg: pac::IWDG, dbgmcu: &pac::DBGMCU, _live: Live, thread: UiThread) {
     dbgmcu.apb4fz1.modify(|_, w| w.dbg_iwdg1().set_bit());
     IndependentWatchdog::new(iwdg).start(WATCHDOG_TIMEOUT_MS.millis());
-    ui_alive(thread);
+    ui_alive_now(thread);
     ARMED.store(true, Ordering::Release);
 }
 

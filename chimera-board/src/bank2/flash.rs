@@ -184,7 +184,7 @@ unsafe impl Flash for FlashBank2 {
     fn erase(&mut self, s: Bank2Sector) -> Result<(), FlashFail> {
         // An install erases up to eight, each up to `ERASE_TIMEOUT_MS`.
         #[cfg(not(feature = "sd-probe"))]
-        crate::watchdog::ui_alive(self.thread);
+        crate::watchdog::ui_alive_now(self.thread);
         let start = DWT::cycle_count();
         self.ready()?;
         let u = Unlocked::new()?;

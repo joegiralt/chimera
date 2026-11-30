@@ -36,7 +36,7 @@ use stm32h7xx_hal::time::Hertz;
 use crate::clocks;
 use crate::ui_thread::UiThread;
 #[cfg(not(feature = "sd-probe"))]
-use crate::watchdog::alive_now;
+use crate::watchdog::ui_alive_now;
 
 pub const SD_INIT_HZ: u32 = 400_000;
 pub const SD_FAST_HZ: u32 = 25_000_000;
@@ -401,7 +401,7 @@ pub fn take_store(dev: SdDevice, thread: UiThread) -> Option<&'static mut SdStor
     // the UI alive as it goes (ADR 0353).
     let hooks = Hooks {
         pend,
-        alive_now,
+        alive_now: ui_alive_now,
         thread,
     };
     let dev = SharedCard::new(dev, &BUS, &CARD_ADDR, hooks, Millis::new(SD_IDLE_MS));
@@ -418,7 +418,7 @@ pub fn take_store(dev: SdDevice, thread: UiThread) -> Option<&'static mut SdStor
 /// The probe runs no SysTick and no streams: each call counts a ms, so a
 /// wait for the bus still ends.
 #[cfg(feature = "sd-probe")]
-fn alive_now(_: UiThread) -> chimera_hal::Ms {
+fn ui_alive_now(_: UiThread) -> chimera_hal::Ms {
     use core::sync::atomic::AtomicU32;
     static CALLS: AtomicU32 = AtomicU32::new(0);
     chimera_hal::Ms(CALLS.fetch_add(1, Ordering::Relaxed))
@@ -443,7 +443,7 @@ pub(crate) fn make_room(
     if let Ok(Request::Put(put)) = request
         && let Some((file, bytes)) = put.new_source()
         && let Ok(vol) = store.mount()
-        && !matches!(store.runs(vol, file, &mut |_, _| ()), Ok((_, Seal::Sealed)))
+        && !Store::runs(store, vol, file).is_ok_and(|there| there.seal == Seal::Sealed)
     {
         store.make_room(vol, bytes).unwrap_or(());
     }
