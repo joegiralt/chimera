@@ -46,7 +46,15 @@ pub const LINE_SCALE: f32 = 16384.0;
 /// hot write clips, never wraps (ADR 0090).
 #[inline(always)]
 fn to_line(x: f32) -> i16 {
-    (x * LINE_SCALE) as i16
+    line_word(x * LINE_SCALE)
+}
+
+/// `lsb as i16`, through the M7's SSAT: the float-to-i16 cast's own
+/// saturation is float compares and a NaN select, seven instructions more
+/// (ADR 0363).
+#[inline(always)]
+fn line_word(lsb: f32) -> i16 {
+    (lsb as i32).clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16
 }
 
 /// The read never leaves the line: 500 ms plus both excursions, with the
@@ -968,6 +976,17 @@ fn read(buffer: &[i16; MAX_DELAY_SAMPLES], write_pos: usize, delay: f32) -> f32 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `line_word` is the cast: here a sample of every exponent, each sign,
+    /// infinities and NaNs among them; every `f32` with `STRIDE` 1 (7 s in release).
+    #[test]
+    fn the_saturating_write_is_the_cast() {
+        const STRIDE: usize = 4_093;
+        for bits in (0..=u32::MAX).step_by(STRIDE) {
+            let lsb = f32::from_bits(bits);
+            assert_eq!(line_word(lsb), lsb as i16, "{bits:#010x}");
+        }
+    }
 
     #[test]
     fn write_truncates_toward_zero_and_saturates() {
