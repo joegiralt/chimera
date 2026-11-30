@@ -406,4 +406,7 @@ fn make_room_reads_no_fat_for_a_file_of_few_clusters() {
     let few = reads(&mut store, 32);
     assert_eq!(few, 2);
     assert!(reads(&mut store, 33) > few);
+    // Nor past its time, on a card this slow.
+    log(&store).elapsed.set(2_000);
+    assert_eq!(reads(&mut store, 33), few);
 }

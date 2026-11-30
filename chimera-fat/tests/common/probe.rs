@@ -28,6 +28,8 @@ pub struct Log {
     pub fail_reads: Cell<u32>,
     /// Every read past this many fails.
     pub fail_past: Cell<Option<u32>>,
+    /// Ms since the operation's start.
+    pub elapsed: Cell<u32>,
     /// A failure is the bus's.
     pub busy: Cell<bool>,
     /// Every write to this block fails.
@@ -107,6 +109,10 @@ impl<D: BlockDevice<Error = DiskError>> Medium for Probe<D> {
     fn reinit(&self) -> Result<(), StoreError> {
         self.log.reinits.set(self.log.reinits.get() + 1);
         Ok(())
+    }
+
+    fn elapsed_ms(&self) -> u32 {
+        self.log.elapsed.get()
     }
 
     fn classify(&self, _e: &DiskError) -> StoreError {
