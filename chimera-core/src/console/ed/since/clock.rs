@@ -4,26 +4,10 @@
 //! The clock the synced cells' texts read, as `ed since` last reported it.
 
 use super::super::addr::{BusBlock, EdBlock};
+use super::QuarterBpm;
 use crate::dsp::rev::sync::FoldState;
 use crate::ui::UiState;
 use crate::ui::cell_text::CellOwn;
-
-/// The tempo in quarters of a BPM, the grid it is published on
-/// (`meter::clock_word`): 16 bits hold every tempo the word does.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) struct QuarterBpm(u16);
-
-impl QuarterBpm {
-    /// `t`, which sits on the grid already (`meter::rev_clock` reads it
-    /// off the word): a cast, where `clock_word`'s round is bank 1's.
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_ed.since.quarter_bpm")
-    )]
-    pub(super) fn of(t: crate::dsp::rev::sync::Tempo) -> QuarterBpm {
-        QuarterBpm((t.0 * 4.0) as u16)
-    }
-}
 
 /// What the synced cells' texts read beyond their own values, when last
 /// reported: the reverb's (the box's `rev_text_key`: PRE-DLY's pull in
@@ -65,10 +49,10 @@ impl ClockSeen {
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.clock_now"))]
     pub(super) fn now(ui: &UiState, own: &CellOwn) -> ClockSeen {
         let pre = crate::dsp::reverb::plate_pull(&ui.project().perf().fx.reverb).predelay;
-        let (t, rev) = own.rev_clock;
+        let (tempo, rev) = own.rev_clock;
         ClockSeen {
             pre: pre.to_bits(),
-            tempo: QuarterBpm::of(t),
+            tempo: QuarterBpm::of(tempo),
             rev,
             delay: crate::meter::delay_fold(),
         }

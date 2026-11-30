@@ -397,7 +397,7 @@ impl Usb {
                     _ => None,
                 };
                 #[cfg(all(feature = "bank2", feature = "card-put"))]
-                let _ = crate::bank2::board_door(|d| (d.make_room)(store, &req));
+                let _: Option<()> = crate::bank2::board_door(|d| (d.make_room)(store, &req));
                 let sweep_ask = match req {
                     Ok(Request::Sweep(_)) => Some(chimera_core::console::ask_sweep(
                         e,

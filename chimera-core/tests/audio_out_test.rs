@@ -201,17 +201,25 @@ fn a_hung_ui_loop_stops_the_kicks_after_its_window() {
     }
 }
 
-/// The window outlasts every wait that beats only as it starts.
-#[test]
-fn the_ui_window_outlasts_the_longest_waits() {
+/// The UI's window outlasts every wait that beats only as it starts.
+const _: () = {
     use chimera_core::audio_out::UI_HANG_MS;
     const GATE_HOLD_MS: u32 = 3_000;
-    assert!(GATE_HOLD_MS + chimera_image::regs::ERASE_TIMEOUT_MS < UI_HANG_MS);
-    assert!(chimera_core::console::ANSWER_MS < UI_HANG_MS);
-    assert!(chimera_core::console::STALL_MS < UI_HANG_MS);
+    assert!(
+        GATE_HOLD_MS + chimera_image::regs::ERASE_TIMEOUT_MS < UI_HANG_MS,
+        "an erase, after the gate's hold"
+    );
+    assert!(chimera_core::console::ANSWER_MS < UI_HANG_MS, "an answer");
+    assert!(
+        chimera_core::console::STALL_MS < UI_HANG_MS,
+        "a stalled answer"
+    );
     #[cfg(feature = "card-put")]
-    assert!(chimera_core::console::PUT_STALL_MS < UI_HANG_MS);
-}
+    assert!(
+        chimera_core::console::PUT_STALL_MS < UI_HANG_MS,
+        "a put's byte"
+    );
+};
 
 #[test]
 fn rearm_waits_for_stream_0s_wrap() {

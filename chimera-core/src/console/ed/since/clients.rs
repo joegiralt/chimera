@@ -7,6 +7,7 @@
 //! a value (`Unsaid`), a section owed whole for anything else.
 
 use super::{Gen, MIXER_SLOTS, ORBIT_WORDS, SLOTS, Section, Sections};
+use crate::project::PartId;
 
 /// The clients kept: the editor, and another (`chimera-usb`, a second tab).
 /// A third takes the place of the one that asked longest ago.
@@ -23,7 +24,10 @@ impl Client {
 
     #[inline(always)]
     pub(super) const fn index(self) -> usize {
-        self as usize
+        match self {
+            Client::First => 0,
+            Client::Second => 1,
+        }
     }
 
     #[inline(always)]
@@ -154,6 +158,32 @@ impl Clients {
     pub(super) const fn owe_other(&mut self, who: Client, section: Section) {
         let place = self.place_mut(who.other());
         place.owed = place.owed.with(section);
+    }
+}
+
+/// SETTINGS' lines beside its values.
+#[derive(Clone, Copy)]
+pub(super) enum SetLine {
+    Project,
+    Toast,
+    Listing,
+    Sound(PartId),
+    Engine(PartId),
+}
+
+impl SetLine {
+    /// Its bit of `Clients::lines`.
+    #[inline(always)]
+    pub(super) const fn bit(self) -> usize {
+        const PARTS: usize = PartId::ALL.len();
+        const _: () = assert!(3 + 2 * PARTS <= 32, "SETTINGS' lines in one word");
+        match self {
+            SetLine::Project => 0,
+            SetLine::Toast => 1,
+            SetLine::Listing => 2,
+            SetLine::Sound(part) => 3 + part.index(),
+            SetLine::Engine(part) => 3 + PARTS + part.index(),
+        }
     }
 }
 

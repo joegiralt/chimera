@@ -172,12 +172,14 @@ fn runs_past_the_cards_end_are_corrupt_and_fault_nothing() {
     let cluster = layout_of(&disk).cluster_bytes() as usize;
     for stem in [b"NEAR", b"FARX"] {
         store
-            .write(vol, name(stem), &mut |w| w.put(&pattern(5, 3 * cluster)))
+            .write(vol, name(stem), &mut |sink| {
+                sink.put(&pattern(5, 3 * cluster))
+            })
             .unwrap();
     }
     let mut far = Vec::new();
     store
-        .runs(vol, name(b"FARX"), &mut |at, n| far.push((at, n)))
+        .runs(vol, name(b"FARX"), &mut |at, len| far.push((at, len)))
         .unwrap();
     let (first, blocks) = far[0];
     for end in [first, first + 1, first + blocks - 1] {

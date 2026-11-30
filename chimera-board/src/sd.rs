@@ -425,7 +425,7 @@ pub(crate) fn make_room(
         && let Some(bytes) = put.source_bytes()
         && let Ok(vol) = store.mount()
     {
-        let _ = store.make_room(vol, bytes);
+        store.make_room(vol, bytes).unwrap_or(());
     }
 }
 

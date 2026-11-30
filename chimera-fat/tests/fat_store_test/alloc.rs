@@ -297,7 +297,7 @@ fn make_room_lays_a_file_out_in_one_run() {
                 store.make_room(vol, Bytes::new(body.len() as u32)).unwrap();
             }
             store
-                .write(vol, name(b"ROOM"), &mut |w| w.put(&body))
+                .write(vol, name(b"ROOM"), &mut |sink| sink.put(&body))
                 .unwrap();
             let mut runs = 0;
             store
@@ -330,18 +330,20 @@ fn make_room_on_a_crowded_card_takes_the_longest_row() {
     let body = pattern(8, 50 * cluster);
     store.make_room(vol, Bytes::new(body.len() as u32)).unwrap();
     store
-        .write(vol, name(b"ROOM"), &mut |w| w.put(&body))
+        .write(vol, name(b"ROOM"), &mut |sink| sink.put(&body))
         .unwrap();
     let mut first = None;
     store
-        .runs(vol, name(b"ROOM"), &mut |_, n| _ = first.get_or_insert(n))
+        .runs(vol, name(b"ROOM"), &mut |_, len| {
+            _ = first.get_or_insert(len)
+        })
         .unwrap();
     assert!(first.unwrap() >= 30 * layout.blocks_per_cluster());
     assert_eq!(read_back(&mut store, vol, name(b"ROOM")), body);
     fill(&disk, 0);
     store.make_room(vol, Bytes::new(1)).unwrap();
     assert_eq!(
-        store.write(vol, name(b"MORE"), &mut |w| w.put(&[1; 512])),
+        store.write(vol, name(b"MORE"), &mut |sink| sink.put(&[1; 512])),
         Err(StoreError::Full)
     );
 }

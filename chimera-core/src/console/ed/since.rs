@@ -100,7 +100,7 @@ mod slots;
 mod walk;
 
 pub(super) use clients::CLIENTS;
-use clients::Clients;
+use clients::{Clients, SetLine};
 use clock::ClockSeen;
 use panels::{PANELS, panels, same_panels, shown_at};
 pub use panels::{PANELS_MAX, panels_used};
@@ -383,6 +383,23 @@ struct MixSeen {
     closed: bool,
 }
 
+/// The tempo in quarters of a BPM, the grid it is published on
+/// (`meter::clock_word`): 16 bits hold every tempo the word does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct QuarterBpm(u16);
+
+impl QuarterBpm {
+    /// `t`, which sits on the grid already (`meter::rev_clock` reads it
+    /// off the word): a cast, where `clock_word`'s round is bank 1's.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_ed.since.quarter_bpm")
+    )]
+    fn of(t: crate::dsp::rev::sync::Tempo) -> QuarterBpm {
+        QuarterBpm((t.0 * 4.0) as u16)
+    }
+}
+
 /// PART's copy: protocol 3's.
 struct PartCopy {
     seen: Option<Seen>,
@@ -507,32 +524,6 @@ impl Marks {
             project: ui.project_status(),
             sounds: PartId::ALL.map(|n| part_status(p, n)),
             age: 0,
-        }
-    }
-}
-
-/// SETTINGS' lines beside its values.
-#[derive(Clone, Copy)]
-enum SetLine {
-    Project,
-    Toast,
-    Listing,
-    Sound(PartId),
-    Engine(PartId),
-}
-
-impl SetLine {
-    /// Its bit of `Clients::lines`.
-    #[inline(always)]
-    const fn bit(self) -> usize {
-        const PARTS: usize = PartId::ALL.len();
-        const _: () = assert!(3 + 2 * PARTS <= u32::BITS as usize);
-        match self {
-            SetLine::Project => 0,
-            SetLine::Toast => 1,
-            SetLine::Listing => 2,
-            SetLine::Sound(part) => 3 + part.index(),
-            SetLine::Engine(part) => 3 + PARTS + part.index(),
         }
     }
 }
