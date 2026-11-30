@@ -126,10 +126,10 @@ fn plays_solos() {
         Mix, Sync, Ring, Xor, Bits, Fm, Am, Max, LoopFm, SoftSync, Phase,
     ] {
         let (saw, pair) = match mode {
-            Mix | Ring | Xor | Bits | Max => ([Some(Alone); 2], [Some(Pair); 2]),
-            // AM's oscillators list their steps for its product (private #660):
-            // pairs on every anchor
-            Am => ([Some(Pair); 2], [Some(Pair); 2]),
+            Mix | Ring | Xor | Bits => ([Some(Alone); 2], [Some(Pair); 2]),
+            // AM's and MAX's oscillators list their steps (private #660,
+            // private #672): pairs on every anchor
+            Am | Max => ([Some(Pair); 2], [Some(Pair); 2]),
             Sync => ([Some(Alone), Some(Pair)], [Some(Pair); 2]),
             Fm | LoopFm | SoftSync | Phase => ([None; 2], [None; 2]),
         };
@@ -232,6 +232,16 @@ const AM_CLOSED: [u64; 5] = [
     0xb24d2c95850f4b46,
 ];
 
+/// MAX's, its steps uncorrected, as at `262039d9`.
+#[cfg(all(feature = "bank2", feature = "test-support"))]
+const MAX_CLOSED: [u64; 5] = [
+    0xa4141ee928f4c96c,
+    0x152b7a359be93a4e,
+    0x180e450ff9a25aac,
+    0x18dca0790b3f5fdd,
+    0xdf14011ac64ecfbc,
+];
+
 /// `other_prints` at origin/0.4 `807e740d` (VA's oscillators as at
 /// `262039d9`): five a MODE, the four anchors then `moving`. AM's five
 /// (15..20) re-taken for its corrected product (private #660, ADR 0321).
@@ -256,11 +266,11 @@ const OTHER: [u64; 45] = [
     0x2b5b3ff0e111cd70,
     0x7dbfee176a5f00b6,
     0xf0a3317ade52f15f,
-    0xa4141ee928f4c96c,
-    0x152b7a359be93a4e,
-    0x180e450ff9a25aac,
-    0x18dca0790b3f5fdd,
-    0xdf14011ac64ecfbc,
+    0x41a31338a4774837,
+    0x064096d899df2696,
+    0x9a64d3e3f2e02118,
+    0x80b1fc8381665888,
+    0x9a8137910fd6686e,
     0xdde401b6589f3228,
     0x590117201e0f0074,
     0x2a7dfeda71ac0848,
@@ -339,6 +349,7 @@ fn the_door_plays_solos_open_pairs_closed_as_before() {
     // closed, AM plays bank 1's uncorrected product (private #660)
     let mut plain = OTHER[..25].to_vec();
     plain[15..20].copy_from_slice(&AM_CLOSED);
+    plain[20..25].copy_from_slice(&MAX_CLOSED);
     assert_eq!(other_prints(5), plain, "closed, the plain MODEs");
     DOOR_CELL.open_host();
     plays_solos();

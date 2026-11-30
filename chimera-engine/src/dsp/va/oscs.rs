@@ -168,7 +168,7 @@ impl VaEngine {
                 // MAX and AM's corrector play one sample late, the sub on
                 // the clock
                 let c = if mode == VaMode::Max {
-                    kink.step(out[i], b[i], x)
+                    kink.step(out[i], b[i], x, i)
                 } else if KINKS {
                     let at = |l: &combine::Steps, n: &mut usize| {
                         let s = l[*n];

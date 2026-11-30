@@ -102,7 +102,7 @@ fn the_gate_at_zero_is_todays_vca_bit_for_bit() {
         p.va.amount = 0.6;
         play(&p, &matrices(EngineType::Va)[1], &mut h);
     }
-    assert_eq!(h, 0x05fa_2323_38b4_855d, "hash {h:#018x}");
+    assert_eq!(h, 0x5012_6978_d9fb_4f4d, "hash {h:#018x}");
 }
 
 // ============================================================ Plaits

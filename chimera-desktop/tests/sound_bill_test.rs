@@ -158,7 +158,8 @@ const fn va_core(m: VaMode) -> u32 {
         VaMode::Bits => 655,
         VaMode::Fm => 745,
         VaMode::Am => 768,
-        VaMode::Max => 664,
+        // 664, and its steps counted (private #672).
+        VaMode::Max => 664 + 60,
         VaMode::LoopFm => 635,
         VaMode::SoftSync => 733,
         VaMode::Phase => 686,

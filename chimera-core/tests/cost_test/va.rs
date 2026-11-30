@@ -44,7 +44,8 @@ fn va_bills_each_mode() {
         (Fm, 590, [7, 5, 7, 7]),
         // AM with its product corrected (private #660, ADR 0321).
         (Am, 630, [7, 5, 6, 6]),
-        (Max, 550, [7, 5, 7, 7]),
+        // MAX with its steps corrected (private #672).
+        (Max, 610, [7, 5, 7, 6]),
         // The unit reads LOOPFM 712 a voice against 584 (2026-10-22).
         (LoopFm, 480, [8, 6, 8, 8]),
         (SoftSync, 610, [7, 5, 7, 6]),

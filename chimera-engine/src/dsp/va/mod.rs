@@ -8,6 +8,7 @@
 pub mod blep;
 pub mod combine;
 pub mod lbfm;
+mod max;
 mod modes;
 pub mod noise;
 pub mod osc;
@@ -30,6 +31,7 @@ use crate::hw::Cost;
 use crate::project::PartId;
 use crate::voice_alloc::VoiceIdx;
 use combine::{AmKinks, Crusher, MaxKink, Peaks};
+use max::MaxSteps;
 use noise::Noise;
 pub use noise::{KIND_NAMES, NoiseKind};
 use osc::solo::SoloRun;
@@ -105,8 +107,11 @@ pub const COST_LOOPFM: Cost = Cost(480);
 pub const COST_AM: Cost = Cost(630);
 /// MAX: 158.2 + 134.4 + 50.6 (the operator's loop, with the step test) +
 /// 3.3 + 37.7 (a kink a sample at the worst: one sign change, its divide and
-/// the BLAMP) + 75.3 + 29.9 + 95 = 584.4.
-pub const COST_MAX: Cost = Cost(550);
+/// the BLAMP) + 75.3 + 29.9 + 95 = 584.4; the unit read 550. Its steps
+/// (private #672, counted, not read on the unit): the listing instances
+/// 10.7, six steps a block an oscillator corrected 33.2, their lists 13.9
+/// and OSC 1's kept block 2 = 59.8; its top voice read 664 against 711.
+pub const COST_MAX: Cost = Cost(610);
 /// SOFT SYNC: 121.7 (master at 7 kHz) + 232.5 (TRI, OSC 2's reversing
 /// instance through the door: its edges either way at 0.45, a divide a
 /// crossing, a turn's 86.7 × 7/48) + 36.2 + 71.3 + 30.2 + 95 = 586.9.
@@ -168,6 +173,12 @@ enum PlainMode {
         expect(dead_code, reason = "AM's path plays from bank 2")
     )]
     Am,
+    /// MAX with its steps uncorrected: bank 1's with bank 2's door closed
+    /// only (private #672).
+    #[cfg_attr(
+        not(feature = "bank2"),
+        expect(dead_code, reason = "MAX's path plays from bank 2")
+    )]
     Max,
 }
 
@@ -444,6 +455,8 @@ pub struct VaEngine {
     max: MaxKink,
     /// AM's product corrector (private #660).
     amk: AmKinks,
+    /// MAX's corrector at its oscillators' steps (private #672).
+    max_steps: MaxSteps,
     /// PHASE's offset (cycles) at the last sample, `D·b/pk`; NaN: none yet.
     pm_prev: f32,
     /// OSC 2's steps at the last block's last sample (`door::osc2_steps`'
@@ -497,6 +510,7 @@ impl VaEngine {
             nz: Ramp::default(),
             max: MaxKink::NEW,
             amk: AmKinks::NEW,
+            max_steps: MaxSteps::NEW,
             pm_prev: 0.0,
             pm_step: [0.0; 2],
             note: 60,
@@ -582,6 +596,7 @@ impl VaEngine {
             // the corrector's memory goes with the voice, at any STABILITY
             self.max.reset();
             self.amk.reset();
+            self.max_steps.reset();
             (self.playing, self.duck) = (p.mode, Duck::Steady);
             // a note starts PHASE's offset from 0, so it ramps in; a MODE
             // switch (NaN) starts it where it already is
@@ -716,6 +731,7 @@ impl VaEngine {
     pub fn uncorrected(&mut self) {
         self.max.off = true;
         self.amk.off = true;
+        self.max_steps.off = true;
         self.osc = self.osc.map(|o| o.with_correction(Correction::Off));
     }
 

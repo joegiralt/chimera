@@ -27,7 +27,7 @@ impl VaEngine {
     #[inline(never)]
     pub(super) fn render_am(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
         #[cfg(feature = "bank2")]
-        if osc::solo::through_am(|t| t.am(self, out, l, gain)).is_none() {
+        if osc::solo::through_whole(|t| t.am(self, out, l, gain)).is_none() {
             self.run(out, l, PlainMode::Am, gain);
         }
         #[cfg(not(feature = "bank2"))]
@@ -140,9 +140,17 @@ impl VaEngine {
         self.run(out, l, PlainMode::Bits, gain);
     }
 
+    /// MAX: bank 2's, corrected at its oscillators' steps
+    /// (`render_max_steps`); closed, its kinks' corrector alone.
     #[inline(never)]
     pub(super) fn render_max(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
-        self.run(out, l, PlainMode::Max, gain);
+        #[cfg(feature = "bank2")]
+        if osc::solo::through_whole(|t| t.max(self, out, l, gain)).is_none() {
+            self.max.stepped = 0;
+            self.run(out, l, PlainMode::Max, gain);
+        }
+        #[cfg(not(feature = "bank2"))]
+        self.render_max_steps(out, l, gain);
     }
 
     /// FM (private #601): OSC 2 plain, at unit peak times the index `ix` (from,

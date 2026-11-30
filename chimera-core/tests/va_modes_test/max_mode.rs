@@ -48,16 +48,12 @@ fn max_is_the_larger() {
     assert!(worst <= 1e-5, "{worst}");
 }
 
-/// The alias gate, on the kinks of `|a − b|` where both waves are
-/// continuous (sine, tri): −45 dB, or the kink correction alone
-/// (oscillators corrected both ways) 10 dB better than without it. In every
-/// case the correction is no worse than 0.5 dB over kink off. Where either
-/// wave steps (saw, pulse) a wrap steps `a` through `b`, so `|a − b|` jumps
-/// there: a step, not the slope kink the BLAMP rounds. `KINK_STEP` skips
-/// the correction at such crossings (a ratio of 4 left cases 3.6 dB worse
-/// than kink off, 2 left 1.7, 1.3 left 0.6, 1.15 at most 0.3), and the
-/// kink corrector gains at most 0.9 dB there; the step cases are printed,
-/// bounded at −34 dB (the measured worst, −34.5) and tracked in private issue #672.
+/// The alias gate: where both waves are continuous (sine, tri) −45 dB, or
+/// the kink correction alone (oscillators corrected both ways) 10 dB better
+/// than without it, and never 0.5 dB worse. Where either wave steps (saw,
+/// pulse), the step of the output is corrected (`MaxSteps`, private #672):
+/// −45 dB there too (the measured worst −48.9, two pulses 6 cents apart at
+/// C6; −34.5 before).
 #[test]
 fn max_alias_gate() {
     let mut worst = (f64::MIN, String::new());
@@ -102,8 +98,8 @@ fn max_alias_gate() {
                         fails.push(format!("{at}: {on:.1} worse than kink off {kink_off:.1}"));
                     }
                     if w1 >= SAW || w2 >= SAW {
-                        if on > -34.0 {
-                            fails.push(format!("{at}: {on:.1} dB > −34 (step case)"));
+                        if on > -45.0 {
+                            fails.push(format!("{at}: {on:.1} dB > −45 (step case)"));
                         }
                     } else if on > -45.0 && on > kink_off - 10.0 {
                         fails.push(format!("{at}: {on:.1} vs kink off {kink_off:.1}"));
@@ -133,12 +129,12 @@ fn max_kink_rounds_a_known_corner() {
     let mut k = MaxKink::NEW;
     let h = max_gain(1.0);
     let y: Vec<f32> = (0..24)
-        .map(|n| k.step(slope * (n as f32 - cross), 0.0, 1.0))
+        .map(|n| k.step(slope * (n as f32 - cross), 0.0, 1.0, n))
         .collect();
     let mut off = MaxKink::NEW;
     off.off = true;
     let y0: Vec<f32> = (0..24)
-        .map(|n| off.step(slope * (n as f32 - cross), 0.0, 1.0))
+        .map(|n| off.step(slope * (n as f32 - cross), 0.0, 1.0, n))
         .collect();
     // sample n comes out at n + 1; the corner sits between samples 10 and 11
     for n in 0..24 {

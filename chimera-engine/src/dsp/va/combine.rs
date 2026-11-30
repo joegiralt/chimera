@@ -5,6 +5,8 @@
 //! inputs within their block peak bounds and stays within 0.9; XOR and
 //! BITS alias by nature and are exempt from the alias gate.
 
+use chimera_hal::BLOCK_SIZE;
+
 use super::VaMode;
 use super::blep::{blamp_into, blep_into};
 use super::osc::R;
@@ -301,6 +303,9 @@ pub struct MaxKink {
     d: f32,
     /// `|d|`'s last step, the local slope.
     s: f32,
+    /// The block's samples a wave's listed step lands in, a bit each
+    /// (`MaxSteps`): no kink there. 0 with no list.
+    pub stepped: u64,
     /// The alias gate's baseline: no correction.
     #[cfg(any(test, feature = "test-support"))]
     pub off: bool,
@@ -311,6 +316,7 @@ impl MaxKink {
         held: 0.0,
         d: 0.0,
         s: 0.0,
+        stepped: 0,
         #[cfg(any(test, feature = "test-support"))]
         off: false,
     };
@@ -320,19 +326,24 @@ impl MaxKink {
         self.held = 0.0;
         self.d = 0.0;
         self.s = 0.0;
+        self.stepped = 0;
     }
 
-    /// One sample in at AMOUNT `x`, the previous one out, corrected.
+    /// The block's sample `at` in at AMOUNT `x`, the previous one out,
+    /// corrected.
     #[inline(always)]
-    pub fn step(&mut self, a: f32, b: f32, x: f32) -> f32 {
+    pub fn step(&mut self, a: f32, b: f32, x: f32, at: usize) -> f32 {
         let d = a - b;
         let h = max_gain(x);
         let mut acc = h * (a + b + x * d.abs());
         let s = (d - self.d).abs();
         // a crossing that bends (a step of `d` within KINK_STEP times the
         // last one's); where `d` jumps instead, a wrap, the oscillators'
-        // own BLEPs have handled the step
-        if d * self.d < 0.0 && s <= KINK_STEP * self.s {
+        // own BLEPs have handled the step, or `MaxSteps` does
+        if d * self.d < 0.0
+            && s <= KINK_STEP * self.s
+            && (self.stepped >> (at % BLOCK_SIZE)) & 1 == 0
+        {
             // `t` samples since the crossing, `s` the slope of `d`; |d|'s
             // slope jumps by 2s, `y`'s by 2·h·x·s
             let t = d / (d - self.d);
