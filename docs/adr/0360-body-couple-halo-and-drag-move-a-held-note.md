@@ -8,7 +8,7 @@
 ADR 0112 declared a set of MODAL and TAPE parameters note-on and left whether they should move a held note to its own issue (private #423). Each was judged by three things: whether the sounding note still has what the knob changes, whether a turn can be smooth every sample, and whether a render in which nothing turns stays bit-identical at next to no cost.
 
 ## Decision
-1. **BODY, COUPLE and HALO** (MODAL) are `Smoothing::KNOB`: the Part's knobs glide them over 30 ms and the engine ramps each block's move over its samples. At rest the old loops run: one compare a block (two on SYMP, and a divide for BODY).
+1. **BODY, COUPLE and HALO** (MODAL) are `Smoothing::Own`: the model glides each by a one-pole of the knobs' 30 ms a block (`glide_live`), each block's move ramped over its samples, in bank 2. At rest the old loops run: one compare a block (two on SYMP, and a divide for BODY).
    - BODY is a wet gain on the output, outside the loop (`Body::process_ramp`). At 0 its resonances stop and are cleared, so a later turn up starts from silence. The bill follows as before: the stored BODY at once, the played one until it lands.
    - COUPLE is the main string's drive into the halo, HALO the halo's level out (`sympathetic::glided`).
    - They stay without routes, as before.
@@ -19,10 +19,11 @@ ADR 0112 declared a set of MODAL and TAPE parameters note-on and left whether th
 - **EXCITE, COLOR, BURST live.** They shape the strike, which is over.
 - **MODES live.** A size the note is billed at; taking modes away cuts them off.
 - **ENS MIX and DEPTH live.** Possible without a click, but only with a ramp in the string's inner loop (a cost on every STRING sample, or a second instance of the render); ENS RATE changes the swing its Doppler needs, so it wants DEPTH's ramp too.
+- **The Part's knobs (`Smoothing::KNOB`).** Three more knobs cost bank 1 about 350 bytes, and bank 1 is frozen.
 - **START live.** LOOP could take it at its next pass as it takes END, but a streamed source is filled from START, and a move under it cuts the note.
 
 ## Consequences
-- RAM: the knobs grow by three, 24 bytes of values a Part. TAPE's deck grows 4 bytes.
+- RAM: TAPE's deck grows 4 bytes.
 - Sound: a render in which none of the four is turned under a note is bit-identical.
 
 ## Sources

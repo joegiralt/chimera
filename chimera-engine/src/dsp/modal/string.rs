@@ -13,6 +13,7 @@ use super::body::{Body, BodyMix};
 use super::dispersion::{DISPERSION_STAGES, Dispersion};
 use super::ensemble::{ENS_HEADS, Ensemble};
 use super::loop_parts::{Allpass1, LoopGain, MIN_LINE, split};
+use super::params::glide_live;
 use crate::dsp::xorshift_noise;
 use crate::hw::SAMPLE_RATE;
 
@@ -911,14 +912,16 @@ impl StringVoice {
     }
 
     /// `buf` through BODY at `amount`, outside the loop, in place: a turn
-    /// ramps over the block.
+    /// glides, ramped over each block.
     pub(super) fn colour(&mut self, buf: &mut [f32], amount: f32) {
         let to = Body::mix(amount);
         if to == self.body_mix {
             self.body.process_block(buf, to);
         } else {
-            self.body.process_ramp(buf, self.body_mix, to);
-            self.body_mix = to;
+            let now = glide_live(self.body_mix.amount(), amount);
+            let now = if now == amount { to } else { Body::mix(now) };
+            self.body.process_ramp(buf, self.body_mix, now);
+            self.body_mix = now;
         }
     }
 }

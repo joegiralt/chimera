@@ -121,7 +121,7 @@ fn body_off_and_on_again_never_clicks() {
     assert!(bend(&wave[at..]) <= 1.5 * bend(&still[at..]) + 1e-5);
 }
 
-/// The glide's 30 ms has landed long before: 190 blocks are 250 ms.
+/// The glide has landed long before: 190 blocks are 250 ms.
 const BLOCK_ON: usize = TURN + 190;
 
 /// A TRON note's release from `HELD`, DRAG `at_start` at its note-on and

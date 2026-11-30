@@ -173,8 +173,16 @@ fn body_and_ensemble_keep_their_bill() {
             ModalEngine::BODY + ModalEngine::ENSEMBLE,
             "{mode:?}: both still play"
         );
-        // no knobs glide here: BODY lands in this block
+        // BODY glides to 0 (30 ms), billed until it lands
         rig.render(&mut block, &off, &mods);
+        assert_eq!(
+            rig.held_model_extra(&off),
+            ModalEngine::BODY + ModalEngine::ENSEMBLE,
+            "{mode:?}: BODY is on its way"
+        );
+        for _ in 0..200 {
+            rig.render(&mut block, &off, &mods);
+        }
         assert_eq!(
             rig.held_model_extra(&off),
             ModalEngine::ENSEMBLE,

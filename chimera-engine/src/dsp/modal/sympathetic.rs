@@ -10,7 +10,7 @@ use chimera_hal::BLOCK_SIZE;
 use super::block::main_string;
 use super::chords::{CHORD_COUNT, CHORD_GLIDE_TAU, FITS, fold, period_ratios};
 use super::loop_parts::damped;
-use super::params::{Macros, ModalParams, t60};
+use super::params::{Macros, ModalParams, glide_live, t60};
 use super::string::{FRESH_CLEAR_BYTES, KsRenderParams, KsString, StringVoice, lp_coeff};
 use super::{
     Halo, INIT_PERIOD, ModalEngine, ModelSlot, NUM_SYMPATHETIC, SymPool, SympatheticSet,
@@ -279,8 +279,8 @@ fn drive(params: &ModalParams) -> (f32, f32) {
     (0.1 * params.couple, 0.6 * params.halo)
 }
 
-/// `put` each sample its gain: `to` where `gain` is there, else ramped to
-/// it across the block.
+/// `put` each sample its gain: `to` where `gain` is there, else gliding to
+/// it (`glide_live`), ramped across the block.
 #[inline(always)]
 fn glided(gain: &mut f32, to: f32, mut put: impl FnMut(usize, f32)) {
     if *gain == to {
@@ -289,12 +289,13 @@ fn glided(gain: &mut f32, to: f32, mut put: impl FnMut(usize, f32)) {
         }
         return;
     }
-    let (mut now, step) = (*gain, (to - *gain) / BLOCK_SIZE as f32);
+    let end = glide_live(*gain, to);
+    let (mut now, step) = (*gain, (end - *gain) / BLOCK_SIZE as f32);
     for at in 0..BLOCK_SIZE {
         now += step;
         put(at, now);
     }
-    *gain = to;
+    *gain = end;
 }
 
 /// Each halo string's T60 over the main string's.
@@ -316,7 +317,7 @@ pub(super) fn render_sympathetic(
     if let Some(set) = set {
         set.glide_step();
         let halo = halo_params(set, m);
-        // a turned COUPLE or HALO ramps over the block
+        // a turned COUPLE or HALO glides
         let (coupling, level) = drive(params);
         // The main string drives each halo string at its write position.
         let mut input = [0.0_f32; BLOCK_SIZE];

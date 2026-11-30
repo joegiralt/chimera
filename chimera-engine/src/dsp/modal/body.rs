@@ -14,6 +14,11 @@ pub struct BodyMix {
 }
 
 impl BodyMix {
+    /// The BODY it is the mix of.
+    pub fn amount(&self) -> f32 {
+        self.wet / self.dry
+    }
+
     /// BODY above 0: the band-passes run.
     pub fn runs(&self) -> bool {
         self.wet != 0.0

@@ -263,6 +263,10 @@ fn the_params_their_dsp_smooths_are_the_reviewed_list() {
 }
 
 const OWN_IN_SOUND: &[&str] = &[
+    // The model glides these 30 ms (ADR 0360).
+    "Modal BODY",
+    "Modal COUPLE",
+    "Modal HALO",
     // The op envelope: a rate bends the stage it is in (`set_coefs`), D1L
     // moves DECAY 1's target, RS rescales the rates.
     "AlgoOp(A) AR",
