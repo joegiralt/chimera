@@ -3,7 +3,7 @@
 
 # 0355. Fresh pairs' generations lie 65,536 apart
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-11-30)
 - **Deciders:** firmware (private #287)
 - **Supersedes in part:** ADR 0312 ("`Generation::fresh()`: one past the last
   fresh pair's"). Its boot seed and the rest stand.

@@ -3,7 +3,7 @@
 
 # 0354. `ed since` keeps two clients over one copy
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-11-30)
 - **Deciders:** firmware (private #1133)
 - **Supersedes in part:** ADR 0337 (§ 3: only the number last issued clears
   the refusals; a second client forces whole answers). The rest stands.

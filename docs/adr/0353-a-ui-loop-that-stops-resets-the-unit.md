@@ -3,7 +3,7 @@
 
 # 0353. A UI loop that stops for 15 s resets the unit
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-11-30)
 - **Deciders:** firmware (private #969)
 - **Supersedes in part:** ADR 0034 ("A UI-only hang is not caught"). The rest
   of it stands.
