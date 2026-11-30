@@ -112,11 +112,12 @@ impl VaEngine {
         mode: VaMode,
         g: &[f32; BLOCK_SIZE],
     ) {
-        self.operator_in::<DUCKED, false>(out, l, mode, g);
+        self.operator_in::<DUCKED, false>(out, l, mode, g, 0);
     }
 
     /// `operator`, and with `KINKS` (AM, bank 2's) AM's product corrected
-    /// at the oscillators' listed steps (`AmKinks`).
+    /// at the oscillators' listed steps (`AmKinks`). `stepped` is the block's
+    /// samples a listed step lands in, a bit each: MAX bends none there.
     #[inline(always)]
     pub(super) fn operator_in<const DUCKED: bool, const KINKS: bool>(
         &mut self,
@@ -124,6 +125,7 @@ impl VaEngine {
         l: &Lanes,
         mode: VaMode,
         g: &[f32; BLOCK_SIZE],
+        stepped: u64,
     ) {
         // each oscillator's listed steps, the last block's carry first
         let (sa, sb) = if KINKS {
@@ -168,7 +170,7 @@ impl VaEngine {
                 // MAX and AM's corrector play one sample late, the sub on
                 // the clock
                 let c = if mode == VaMode::Max {
-                    kink.step(out[i], b[i], x, i)
+                    kink.step(out[i], b[i], x, || (stepped >> i) & 1 != 0)
                 } else if KINKS {
                     let at = |l: &combine::Steps, n: &mut usize| {
                         let s = l[*n];

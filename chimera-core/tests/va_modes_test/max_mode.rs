@@ -129,12 +129,12 @@ fn max_kink_rounds_a_known_corner() {
     let mut k = MaxKink::NEW;
     let h = max_gain(1.0);
     let y: Vec<f32> = (0..24)
-        .map(|n| k.step(slope * (n as f32 - cross), 0.0, 1.0, n))
+        .map(|n| k.step(slope * (n as f32 - cross), 0.0, 1.0, || false))
         .collect();
     let mut off = MaxKink::NEW;
     off.off = true;
     let y0: Vec<f32> = (0..24)
-        .map(|n| off.step(slope * (n as f32 - cross), 0.0, 1.0, n))
+        .map(|n| off.step(slope * (n as f32 - cross), 0.0, 1.0, || false))
         .collect();
     // sample n comes out at n + 1; the corner sits between samples 10 and 11
     for n in 0..24 {

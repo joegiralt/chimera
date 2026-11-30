@@ -68,8 +68,8 @@ impl VaEngine {
             self.played = [Some(Played::Pair); 2];
         }
         match gain {
-            Some(g) => self.operator_in::<true, true>(out, l, VaMode::Am, g),
-            None => self.operator_in::<false, true>(out, l, VaMode::Am, &DUCK_UP[1]),
+            Some(g) => self.operator_in::<true, true>(out, l, VaMode::Am, g, 0),
+            None => self.operator_in::<false, true>(out, l, VaMode::Am, &DUCK_UP[1], 0),
         }
     }
 
@@ -146,7 +146,6 @@ impl VaEngine {
     pub(super) fn render_max(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
         #[cfg(feature = "bank2")]
         if osc::solo::through_whole(|t| t.max(self, out, l, gain)).is_none() {
-            self.max.stepped = 0;
             self.run(out, l, PlainMode::Max, gain);
         }
         #[cfg(not(feature = "bank2"))]

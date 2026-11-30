@@ -114,7 +114,7 @@ impl MaxSteps {
     }
 
     /// The block's samples a listed step lands in, a bit each
-    /// (`MaxKink::stepped`).
+    /// (`MaxKink::step`).
     fn landings(&mut self, oscs: &[VarOsc; 2]) -> u64 {
         let mut slots = 0u64;
         for step in oscs.iter().flat_map(VarOsc::listed_steps) {
@@ -229,12 +229,12 @@ impl VaEngine {
         {
             self.played = [Some(super::Played::Pair); 2];
         }
-        self.max.stepped = self.max_steps.landings(&self.osc);
+        let stepped = self.max_steps.landings(&self.osc);
         // the operator writes over OSC 1's block
         let wave1 = *out;
         match gain {
-            Some(duck) => self.operator::<true>(out, lanes, VaMode::Max, duck),
-            None => self.operator::<false>(out, lanes, VaMode::Max, &DUCK_UP[1]),
+            Some(duck) => self.operator_in::<true, false>(out, lanes, VaMode::Max, duck, stepped),
+            None => self.operator_in::<false, false>(out, lanes, VaMode::Max, &DUCK_UP[1], stepped),
         }
         let one = Listed::new(&wave1, &self.osc[0]);
         let two = Listed::new(&self.osc2, &self.osc[1]);
