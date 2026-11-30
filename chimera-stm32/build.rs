@@ -195,7 +195,6 @@ ASSERT(_stack_start - _stack_end >= 32K, "DTCM must keep at least 32 KB of stack
       .text.*12chimera_core2ui11source_cell4card5stops .text.*12chimera_core2ui11source_cell4card9heads_key
       .text.*12chimera_core2ui11source_cell4card11moved_heads* .text.*12chimera_core2ui11source_cell4card*10SourceCell4size
       .text.*12chimera_core2ui11source_cell4card*10SourceCell7turn_in .text.*12chimera_core2ui11source_cell4card*10SourceCell4pick
-      .text.*12chimera_core2ui11source_cell4card*10SourceCell4walk
       .text.*12chimera_core2ui11source_cell4card*10SourceCell7load_in .text.*12chimera_core2ui11source_cell4card*10SourceCell7kind_in
       .text.*12chimera_core2ui11source_cell4card*10SourceCell9rehead_in .text.*12chimera_core2ui11source_cell4card*10SourceCell6run_in
       .text.*7project8streamed*10StreamLoad5start .text.*7project8streamed*10StreamLoad5found
@@ -447,8 +446,11 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     let pointing =
         "    *(.text.*12chimera_core2ui8pointing* .rodata.*12chimera_core2ui8pointing*);\n";
     // 0.4's tester cells' words (ADR 0292, `UiDoor::notes`, its one
-    // entry): `ui::notes`, text and rodata (its words are named statics).
-    let notes = "    *(.text.*12chimera_core2ui5notes* .rodata.*12chimera_core2ui5notes*);\n";
+    // entry): `ui::notes`, text and rodata (its words are named statics);
+    // SOURCE's walk over the rows it offers (ADR 0350) beside them, as
+    // S0-S3 is short.
+    let notes = "    *(.text.*12chimera_core2ui5notes* .rodata.*12chimera_core2ui5notes*);
+    *(.text.*12chimera_core2ui11source_cell4card*10SourceCell4walk);\n";
     // MIXER › PRT's meters (ADR 0293, `UiDoor::meters`, its one entry):
     // `ui::part_meter`, text and rodata.
     let meters =
