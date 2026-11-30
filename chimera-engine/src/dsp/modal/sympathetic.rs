@@ -10,7 +10,7 @@ use chimera_hal::BLOCK_SIZE;
 use super::block::main_string;
 use super::chords::{CHORD_COUNT, CHORD_GLIDE_TAU, FITS, fold, period_ratios};
 use super::loop_parts::damped;
-use super::params::{Macros, ModalParams, glide_live, t60};
+use super::params::{BLOCK_SHARE, Macros, ModalParams, glide_live, t60};
 use super::string::{FRESH_CLEAR_BYTES, KsRenderParams, KsString, StringVoice, lp_coeff};
 use super::{
     Halo, INIT_PERIOD, ModalEngine, ModelSlot, NUM_SYMPATHETIC, SymPool, SympatheticSet,
@@ -285,7 +285,7 @@ fn drive(params: &ModalParams) -> (f32, f32) {
 #[optimize(size)]
 fn add_gliding(gain: &mut f32, to: f32, from: &[f32; BLOCK_SIZE], into: &mut [f32; BLOCK_SIZE]) {
     let end = glide_live(*gain, to);
-    let (mut now, step) = (*gain, (end - *gain) / BLOCK_SIZE as f32);
+    let (mut now, step) = (*gain, (end - *gain) * BLOCK_SHARE);
     for (sum, x) in into.iter_mut().zip(from) {
         now += step;
         *sum += x * now;
@@ -316,7 +316,7 @@ pub(super) fn render_sympathetic(
         let (coupling, level) = drive(params);
         // The main string drives each halo string at its write position.
         let mut input = [0.0_f32; BLOCK_SIZE];
-        if set.coupling == coupling {
+        if set.coupling.to_bits() == coupling.to_bits() {
             for (i, x) in input.iter_mut().zip(output.iter()) {
                 *i = x * coupling;
             }
@@ -328,7 +328,7 @@ pub(super) fn render_sympathetic(
         for ((sym, pending), p) in halo {
             sym.run_coupled(p, &input, pending, &mut sum);
         }
-        if set.level == level {
+        if set.level.to_bits() == level.to_bits() {
             for (s, h) in output.iter_mut().zip(&sum) {
                 *s += h * level;
             }

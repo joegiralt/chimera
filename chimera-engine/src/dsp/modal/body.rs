@@ -4,7 +4,9 @@
 //! BODY on STRING and SYMP: three fixed resonances on the output, outside
 //! the loop, so they colour the note without moving it (private #10, ADR 0056).
 
-use super::params::glide_live;
+use chimera_hal::BLOCK_SIZE;
+
+use super::params::{BLOCK_SHARE, glide_live};
 use super::rings::Svf;
 
 /// BODY's dry and wet gains (`Body::mix`).
@@ -77,10 +79,15 @@ impl Body {
     /// of line, for size: only a turned knob comes here.
     #[inline(never)]
     #[optimize(size)]
-    pub(super) fn glide(&mut self, buf: &mut [f32], from: BodyMix, amount: f32) -> BodyMix {
+    pub(super) fn glide(
+        &mut self,
+        buf: &mut [f32; BLOCK_SIZE],
+        from: BodyMix,
+        amount: f32,
+    ) -> BodyMix {
         let to = Self::mix(glide_live(from.wet / from.dry, amount));
-        let per = 1.0 / buf.len() as f32;
-        let (dry, wet) = ((to.dry - from.dry) * per, (to.wet - from.wet) * per);
+        let (dry, wet) = (to.dry - from.dry, to.wet - from.wet);
+        let (dry, wet) = (dry * BLOCK_SHARE, wet * BLOCK_SHARE);
         let mut mix = from;
         for x in buf {
             (mix.dry, mix.wet) = (mix.dry + dry, mix.wet + wet);

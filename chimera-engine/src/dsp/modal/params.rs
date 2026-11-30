@@ -211,6 +211,9 @@ pub(super) const EASE: f32 = 0.3;
 /// BODY's, COUPLE's and HALO's: the knobs' 30 ms a block of 64 at 48 kHz,
 /// `1 − exp(−64 / 1440)`.
 const LIVE_GLIDE: f32 = 0.0435;
+/// A sample's share of a block's ramp.
+pub(super) const BLOCK_SHARE: f32 = 1.0 / 64.0;
+const _: () = assert!(chimera_hal::BLOCK_SIZE == 64);
 /// So near its value, a glide lands on it.
 const LIVE_LAND: f32 = 1e-3;
 

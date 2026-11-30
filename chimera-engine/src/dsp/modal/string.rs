@@ -912,7 +912,7 @@ impl StringVoice {
 
     /// `buf` through BODY at `amount`, outside the loop, in place: a turn
     /// glides, ramped over each block.
-    pub(super) fn colour(&mut self, buf: &mut [f32], amount: f32) {
+    pub(super) fn colour(&mut self, buf: &mut [f32; chimera_hal::BLOCK_SIZE], amount: f32) {
         let to = Body::mix(amount);
         if to == self.body_mix {
             self.body.process_block(buf, to);

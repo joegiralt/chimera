@@ -219,7 +219,7 @@ impl TapeDeck {
     /// DRAG, turned under the note: FADE's release for the key still to
     /// come up, and SCRUB's pull. A settled one costs a compare.
     pub(super) fn follow_drag(&mut self, p: &TapeEngineParams, sample_rate: u32) {
-        if p.drag != self.drag {
+        if p.drag.to_bits() != self.drag.to_bits() {
             self.turn_drag(p.drag, sample_rate);
         }
     }
