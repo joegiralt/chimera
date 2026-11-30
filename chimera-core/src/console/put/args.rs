@@ -163,11 +163,13 @@ impl PutArg {
     #[cfg(feature = "source-writer")]
     #[inline(always)]
     pub fn new_source(&self) -> Option<(FileName, Bytes)> {
-        match self.to {
-            PutTo::Source(stem) if !self.resume && self.size <= PUT_MAX_BYTES => {
-                Some((source_name(stem), Bytes::new(self.size)))
-            }
-            _ => None,
+        if let PutTo::Source(stem) = self.to
+            && !self.resume
+            && self.size <= PUT_MAX_BYTES
+        {
+            Some((source_name(stem), Bytes::new(self.size)))
+        } else {
+            None
         }
     }
 }

@@ -445,7 +445,7 @@ pub(crate) fn make_room(
         && let Ok(vol) = store.mount()
         && !matches!(store.runs(vol, file, &mut |_, _| ()), Ok((_, Seal::Sealed)))
     {
-        let _: bool = store.make_room(vol, bytes).is_ok();
+        store.make_room(vol, bytes).unwrap_or(());
     }
 }
 

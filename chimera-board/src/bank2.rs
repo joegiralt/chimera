@@ -478,6 +478,10 @@ fn open_door(seal: &chimera_image::Seal) -> (Bank2Status, Verdict) {
 // The SD probe halts after its probe: it installs nothing.
 #[cfg(all(feature = "bank2", not(feature = "sd-probe")))]
 #[inline(never)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "its inputs belong to different owners: a struct would be built only to make this call"
+)]
 pub fn boot_install(
     store: &mut impl chimera_hal::store::Store,
     display: &mut impl chimera_hal::ChimeraDisplay,
