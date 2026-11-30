@@ -511,7 +511,7 @@ impl UiState {
 
     /// A library refusal: its words; a file or card that moved drops the
     /// page.
-    fn lib_note(&mut self, n: LibNote) {
+    pub(super) fn lib_note(&mut self, n: LibNote) {
         if matches!(
             n,
             LibNote::Changed | LibNote::Gone | LibNote::Store(StoreError::VolumeChanged(_))

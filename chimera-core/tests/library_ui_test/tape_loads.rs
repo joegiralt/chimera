@@ -99,6 +99,7 @@ fn a_pending_load_blocks_every_other_card_start() {
     // card row: none queues.
     r.turn(EncoderId::A, -1);
     r.press(ButtonId::Edit);
+    assert_eq!(r.toast(), "CARD BUSY", "the second load is refused aloud");
     r.ui.queue_load_list_for_test();
     r.ui.start_source_list_for_test(P1);
     assert!(!r.ui.job_queued_for_test());
@@ -118,6 +119,7 @@ fn a_source_load_blocks_a_library_load() {
     assert!(r.ui.src_busy_for_test());
     r.ui.library_edit_for_test();
     assert!(!r.ui.job_queued_for_test(), "refused while SOURCE works");
+    assert_eq!(r.toast(), "CARD BUSY");
 }
 
 #[test]

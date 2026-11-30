@@ -109,17 +109,15 @@ impl UiState {
         let feel = crate::bank2::feel::frame(self, controls)
             .unwrap_or_else(|| turns::FrameTurns::closed(controls));
         let presses = self.gates.step(controls, feel.seq);
-        // A card row loading takes every key: MENU cancels it.
-        if self.src.loading() {
-            if presses.menu().is_some() {
-                self.src.cancel();
-            }
-            return;
-        }
-        // So does a library load: nothing else starts on the card.
-        if self.lib.busy() {
-            if presses.menu().is_some() {
-                self.cancel_library();
+        // A card row or a library load takes every key, so nothing else
+        // starts on the card: MENU cancels it, EDIT is refused aloud.
+        let row = self.src.loading();
+        if row || self.lib.busy() {
+            match (presses.menu().is_some(), row) {
+                (true, true) => self.src.cancel(),
+                (true, false) => self.cancel_library(),
+                (false, _) if presses.edit() => self.card_busy(),
+                (false, _) => {}
             }
             return;
         }

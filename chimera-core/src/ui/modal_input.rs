@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use chimera_hal::Controls;
+use chimera_hal::store::StoreError;
 
 use crate::name::ProjectName;
-use crate::project::{self, Confirmed, Line, PartId, ProjectSource, ReplaceGuard, SaveTo};
+use crate::project::{self, Confirmed, LibNote, Line, PartId, ProjectSource, ReplaceGuard, SaveTo};
 
 use super::UiState;
 use super::nav::{Column, Location, SettingsAt};
@@ -243,11 +244,19 @@ impl UiState {
     }
 
     /// Card work for `card_work`: one a frame, the first asked; none
-    /// beside a library load or a SOURCE card job.
+    /// beside a library load or a SOURCE card job, and it says so.
     pub(super) fn queue(&mut self, j: Job) {
         if self.job.is_none() && !self.lib.busy() && !self.src.busy() {
             self.job = Some(j);
+        } else {
+            self.card_busy();
         }
+    }
+
+    /// A refused card job's toast.
+    #[inline(always)]
+    pub(super) fn card_busy(&mut self) {
+        self.lib_note(LibNote::Store(StoreError::Busy));
     }
 
     /// SOURCE turned on `part`: none while a library load is pending.
