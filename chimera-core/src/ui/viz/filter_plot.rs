@@ -137,7 +137,9 @@ fn den4(w: f32, k: f32) -> f32 {
 /// The response's gain in dB at `w` × FREQ, from the filter's own transfer
 /// function (the analog prototype of the coefficients in `dsp::filter`; the
 /// TPT and Chamberlin forms follow it to a fraction of a dB below a few kHz).
-/// NOTCH2's one sample in its feedback is left out, as the warp is.
+/// It has no Hz, so the warp is left out, and NOTCH2's one sample in its
+/// feedback: over 1 kHz NOTCH2's notches are nearer together than drawn
+/// (`the_notch2_picture_leaves_out_the_warp`).
 fn mag_db(r: Response, w: f32, reso: f32) -> f32 {
     use crate::dsp::filter::{FilterMode as M, clean, ladder};
     let k = clean::clean_k(reso);
