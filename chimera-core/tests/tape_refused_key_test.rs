@@ -42,7 +42,7 @@ fn rig() -> (InstRig, Box<UiState>) {
         *rig.shared.parts[part].params = Sound::init(EngineType::Tape).params;
         rig.shared.parts[part].source = None;
     }
-    assert_eq!(ui.active_part, PartId::ALL[0]);
+    assert_eq!(ui.active_part, PartId::ALL[0], "Part 1 edited");
     (rig, ui)
 }
 
