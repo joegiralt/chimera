@@ -51,8 +51,8 @@ and is answered whole, and so is the other's, each lap.
 - Hashes as the second copy: a collision hides a change for good.
 
 ## Consequences
-`EdState` grows 512 B of ITCM (1.5 KB left over the margin) and leaves bank 1,
-which shrinks by about 260 B. With one client
+`EdState` grows 512 B of ITCM (1.5 KB left over the margin) and its constructor leaves bank 1,
+which gives back about 260 B. With one client
 nothing is measured or marked beyond a test a section, but for the minute until a
 left page's place lapses. With two, each change heard by one first in ROUTES, MAP
 or ORBIT's song, slots and notes costs the other that section whole: ORBIT's,
