@@ -27,13 +27,15 @@ pub(crate) struct Billing {
 #[inline(never)]
 #[optimize(size)]
 fn sent(shared: &AudioShared, parts: PartSet) -> FxSet {
-    parts.iter().fold(FxSet::EMPTY, |set, part| {
-        let sends = &shared.parts[part.index()].params.out.sends;
-        Fx::ALL
-            .into_iter()
-            .zip(sends)
-            .fold(set, |set, (fx, send)| set.with_if(fx, send.get() > 0.0))
-    })
+    let feeding = PartId::ALL.into_iter().zip(&shared.parts);
+    feeding
+        .filter(|(id, _)| parts.contains(*id))
+        .fold(FxSet::EMPTY, |set, (_, part)| {
+            Fx::ALL
+                .into_iter()
+                .zip(&part.params.out.sends)
+                .fold(set, |set, (fx, send)| set.with_if(fx, send.get() > 0.0))
+        })
 }
 
 /// The effects that run unfed: GRAIN, every reverb but QUAD, and DUCK.

@@ -14,7 +14,7 @@ use crate::dsp::rev::sync::Tempo;
 use crate::dsp::{Gain, Stereo};
 use crate::hw::{DAC_PAIRS, MAX_PARTS};
 use crate::part::DacPair;
-use crate::project::PartSet;
+use crate::project::{PartId, PartSet};
 
 /// Constant-power pan: (left, right) gains for `pan` in -1..1. Centre is
 /// -3 dB per side; hard left/right is unity on one side, exactly 0 on the
@@ -104,8 +104,9 @@ impl MixState {
     /// The effects `parts`' sends still feed: their eases are up.
     #[inline]
     pub(super) fn sends_up(&self, parts: PartSet) -> FxSet {
-        let sounding = parts.iter().map(|part| &self.gains[part.index()]);
-        sounding.fold(FxSet::EMPTY, |up, gains| {
+        let easing = PartId::ALL.into_iter().zip(&self.gains);
+        let easing = easing.filter(|(id, _)| parts.contains(*id));
+        easing.fold(FxSet::EMPTY, |up, (_, gains)| {
             let eases = gains[SEND_GAINS..].iter().zip(Fx::ALL);
             eases.fold(up, |up, (ease, fx)| up.with_if(fx, ease.at() != 0.0))
         })
