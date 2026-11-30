@@ -252,6 +252,33 @@ fn a_note_with_a_wake_is_judged_on_the_risen_bus() {
     }
 }
 
+/// A silent Part's Sound swapped for one that sends elsewhere bills the new
+/// send alone: its old one feeds nothing while it closes. A voice both
+/// would have kept stays (the second review's m2).
+#[test]
+fn a_silent_parts_closing_send_takes_no_voice() {
+    let swaps =
+        bus_cost(FxSet::EMPTY.with(Fx::Reverb)).0 - bus_cost(FxSet::EMPTY.with(Fx::Chorus)).0;
+    for beside_a_key in [false, true] {
+        let set = |rig: &mut InstRig| open_send(rig, 3, Fx::Chorus, 0.5);
+        let filled = booked(&full_after(set, 1));
+        let mut rig = rested(hz_for(filled + swaps));
+        set(&mut rig);
+        rig.render(12);
+        chord(&mut rig);
+        rig.render(1);
+        let before = sounding(&rig);
+        open_send(&mut rig, 3, Fx::Chorus, 0.0);
+        open_send(&mut rig, 3, Fx::Reverb, 0.5);
+        if beside_a_key {
+            rig.note_off(5, 60);
+        }
+        rig.render(8);
+        assert_eq!(sounding(&rig), before, "a voice went, key {beside_a_key}");
+        assert_eq!(rig.inst.bus_cost(), bus_cost(FxSet::EMPTY.with(Fx::Reverb)));
+    }
+}
+
 /// Each effect woken alone and all at once, the pool full: its send stays
 /// shut, its state at rest, till what sounds fits its bill; then it opens.
 #[test]

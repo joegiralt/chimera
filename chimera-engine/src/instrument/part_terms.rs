@@ -39,7 +39,7 @@ impl Instrument {
     /// voice stolen from it fading out): those whose terms `reserved` holds.
     #[inline(never)]
     #[optimize(size)]
-    fn reserved_parts(&self) -> PartSet {
+    pub(super) fn reserved_parts(&self) -> PartSet {
         let mut parts = self.alloc.booked_parts();
         // A stolen voice is booked to its new Part at once, and fades on
         // its old one's bus till then.

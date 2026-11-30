@@ -124,8 +124,8 @@ impl Instrument {
             }
         }
         // Only the bus as billed, the knobs' reads, the LFO clocks and the
-        // Parts' terms: ORBIT's reserve refuses new voices, it never fades out sounding ones
-        // (ADR 0091).
+        // Parts' terms: ORBIT's reserve refuses new voices, it never fades
+        // out sounding ones (ADR 0091).
         // A shed voice stays booked till it frees: the Parts, so this, hold.
         let fixed = self.fixed_reserve();
         while let Some(v) = self.alloc.shed(fixed) {

@@ -134,7 +134,8 @@ pub struct Reverb {
     tail: TailGate,
     /// REV › DUCK (ADR 0295): its follower and gain, at rest `Duck::REST`.
     duck: duck::Duck,
-    /// Whether the last block took every idle skip, and the next may run (ADR 0361).
+    /// Whether the last block took every idle skip, and the next may run
+    /// (ADR 0361).
     rest: Rest,
 }
 

@@ -19,14 +19,20 @@ pub(super) struct Stress {
     pub(super) refused: u32,
 }
 
-/// A STRESS run's wake (ADR 0261's readings), `WAKE_AT` blocks into its timed ones.
+/// A STRESS run's wake (ADR 0261's readings).
 #[derive(Clone, Copy)]
 pub(super) struct Wake {
     /// Part 6's delay sent to from the start, REV SEND shut till the wake.
     pub(super) delay_up: bool,
+    /// Timed blocks before it.
+    pub(super) after: u32,
     pub(super) at: fn(&mut Instrument, &mut AudioShared),
 }
+#[cfg(feature = "bench-stress")]
 pub(super) const WAKE_AT: u32 = 100;
+/// Past the delay's first repeat (TIME 500 ms, 375 blocks), so it sounds.
+#[cfg(feature = "bench-stress")]
+pub(super) const REPEAT_AT: u32 = 600;
 
 /// A live note on Part 1, its reverb send up, over Part 6's full chord.
 #[cfg(feature = "bench-stress")]

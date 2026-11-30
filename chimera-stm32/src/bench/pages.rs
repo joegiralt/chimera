@@ -393,7 +393,12 @@ pub(super) fn stress_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
     // chord; with `orbit`, ORBIT playing through all three and its refusals
     // counted.
     let mut run = |delay_up, at| {
-        let wake = Wake { delay_up, at };
+        let after = if delay_up { REPEAT_AT } else { WAKE_AT };
+        let wake = Wake {
+            delay_up,
+            after,
+            at,
+        };
         rig.stress(false, still_reverb, &[], false, Some(wake)).0
     };
     let (still, note, send) = (

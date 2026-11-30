@@ -121,9 +121,9 @@ impl FxBus {
     /// every effect awake (`awake::bus_cost`, ADR 0361). The bench's BUS
     /// row runs `mix_parts`, so it times the limiter too (ADR 0050); the
     /// master tape counts only in the build that runs it (ADR 0055). Each
-    /// benched BUS row plus the settings' eases, run every block (ADR 0061): 6.5 instructions a
-    /// sample, × 1.46 × 1.1 = 10.4 by ADR 0056's host method. A setting
-    /// moving is the UI's doing, never a route's, so what its ease costs
+    /// benched BUS row plus the settings' eases, run every block (ADR
+    /// 0061): 6.5 instructions a sample, × 1.46 × 1.1 = 10.4 by ADR 0056's
+    /// host method. A setting moving is the UI's doing, never a route's, so what its ease costs
     /// while it moves (up to 50 instructions a sample, a delay TIME
     /// crossfade under a MIX ramp) is brief and sits in the headroom.
     /// Without the tape it is the BUS+V row as read: BUS with six voices

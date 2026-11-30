@@ -74,6 +74,14 @@ pub enum DelayType {
 impl DelayType {
     pub const NAMES: [&'static str; 2] = ["TAPE", "GRAIN"];
 
+    /// What the TYPE bills over the bus.
+    pub const fn extra_cost(self) -> crate::hw::Cost {
+        match self {
+            Self::Grain => GRAIN_COST,
+            Self::Tape => crate::hw::Cost::ZERO,
+        }
+    }
+
     /// The TYPE at `v`, its index; NaN and out of range are held in it.
     pub const fn at(v: f32) -> Self {
         if v >= 0.5 { Self::Grain } else { Self::Tape }
@@ -521,10 +529,7 @@ pub const GRAIN_COST: crate::hw::Cost = crate::hw::Cost(320);
 
 /// What the delay bills over the bus: GRAIN's cost while TYPE is GRAIN.
 pub const fn extra_cost(p: &DelayParams) -> crate::hw::Cost {
-    match p.kind() {
-        DelayType::Grain => GRAIN_COST,
-        DelayType::Tape => crate::hw::Cost::ZERO,
-    }
+    p.kind().extra_cost()
 }
 
 /// `id`'s place in `DelayParams::more`, if it is there.
@@ -767,7 +772,8 @@ pub struct TapeDelay {
     /// block at a time (saturating): at `MAX_DELAY_SAMPLES` the line is all
     /// zero (`tape::run`'s idle skip).
     zeros: u32,
-    /// Whether the last block took the idle skip, and the next may run (ADR 0361).
+    /// Whether the last block took the idle skip, and the next may run
+    /// (ADR 0361).
     rest: Rest,
 }
 
@@ -861,12 +867,11 @@ impl TapeDelay {
     pub fn init_in_place(slot: &mut MaybeUninit<Self>) -> &mut Self {
         let p = slot.as_mut_ptr();
         // SAFETY: `p` is valid for writes of one `Self`. Every field is
-        // valid as zero bytes (floats, integers, `false`, `Ease`, FREE's
-        // `Aim` at note 0, no fold, and
-        // GRAIN's state, which its kernel renews before its first block)
-        // and all but the transport's seed are zero in `new()`; the
-        // transport is written whole before the slot is assumed
-        // initialised.
+        // valid as zero bytes (floats, integers, `false`, `Ease`, `Rest`'s
+        // `Awake`, FREE's `Aim` at note 0, no fold, and GRAIN's state, which
+        // its kernel renews before its first block) and all but the
+        // transport's seed are zero in `new()`; the transport is written
+        // whole before the slot is assumed initialised.
         unsafe {
             p.write_bytes(0, 1);
             addr_of_mut!((*p).transport).write(Transport::new());

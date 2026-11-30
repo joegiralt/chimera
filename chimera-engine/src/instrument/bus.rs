@@ -6,12 +6,13 @@
 //! so `bank2.x` puts it in an S4 group (ADR 0272: S0-S3 is full on ORBIT).
 
 use super::{AudioShared, Instrument};
-use crate::dsp::delay::{DelayType, GRAIN_COST};
+use crate::dsp::delay::DelayType;
 use crate::dsp::fx_bus::FxBus;
-use crate::dsp::fx_bus::awake::{Asks, Fx, FxSet, RevSend, Room, bus_cost, fed};
+use crate::dsp::fx_bus::awake::{Asks, Billed, Fx, FxSet, RevSend, Room, bus_cost, fed};
 use crate::dsp::reverb::ReverbType;
 use crate::hw::Cost;
 use crate::part_eq::bill::SmartBill;
+use crate::project::{PartId, PartSet};
 
 /// What the block's bills read outside bank 2: handed in, so the door's
 /// table reaches neither SMART EQ's state nor `recost` in a build that
@@ -21,23 +22,31 @@ pub(crate) struct Billing {
     pub(super) recost: fn(&mut Instrument, &AudioShared),
 }
 
-/// The effects a Part's send or a setting feeds, whether or not a note
-/// plays: so none wakes an effect that isn't billed. GRAIN runs unfed, and
-/// so does every reverb but QUAD, and DUCK.
-fn settings(shared: &AudioShared) -> FxSet {
-    let (delay, reverb) = (&shared.fx.delay, &shared.fx.reverb);
-    let runs = FxSet::EMPTY
-        .with_if(Fx::Delay, delay.kind() == DelayType::Grain)
-        .with_if(
-            Fx::Reverb,
-            reverb.kind != ReverbType::Quad || reverb.duck > 0.0,
-        );
-    shared.parts.iter().fold(runs, |set, part| {
+/// The effects `parts`' sends feed, whether or not a note plays: so none
+/// wakes an effect that isn't billed.
+fn sent(shared: &AudioShared, parts: PartSet) -> FxSet {
+    parts.iter().fold(FxSet::EMPTY, |set, part| {
+        let sends = &shared.parts[part.index()].params.out.sends;
         Fx::ALL
             .into_iter()
-            .zip(&part.params.out.sends)
+            .zip(sends)
             .fold(set, |set, (fx, send)| set.with_if(fx, send.get() > 0.0))
     })
+}
+
+/// The effects that run unfed: GRAIN, every reverb but QUAD, and DUCK.
+fn unfed(shared: &AudioShared) -> FxSet {
+    let (delay, reverb) = (&shared.fx.delay, &shared.fx.reverb);
+    let runs = reverb.kind != ReverbType::Quad || reverb.duck > 0.0;
+    FxSet::EMPTY
+        .with_if(Fx::Delay, delay.kind() == DelayType::Grain)
+        .with_if(Fx::Reverb, runs)
+}
+
+fn every_part() -> PartSet {
+    PartId::ALL
+        .into_iter()
+        .fold(PartSet::EMPTY, |parts, part| parts.with(part))
 }
 
 impl Instrument {
@@ -46,25 +55,22 @@ impl Instrument {
     /// judged on it.
     pub(super) fn before_notes_in(&mut self, shared: &AudioShared) {
         self.fade_replaced_in(shared);
-        let (billed, billed_delay) = self.mix.wake.billed();
-        let delay = match billed_delay {
+        let was = self.mix.wake.billed();
+        let delay = match was.delay {
             DelayType::Grain => DelayType::Grain,
             DelayType::Tape => shared.fx.delay.kind(),
         };
-        // What the last block fed or ran is in `billed`.
         let rev_send = RevSend::of(shared.fx.delay.rev_send.get() > 0.0);
-        let on = fed(billed.or(settings(shared)), billed, rev_send);
-        if (on, delay) == (billed, billed_delay) {
+        let now = sent(shared, every_part()).or(unfed(shared));
+        let on = fed(now.or(was.ran), was.ran, rev_send);
+        let cost = |on, delay: DelayType| bus_cost(on) + delay.extra_cost();
+        let (before, after) = (cost(was.on, was.delay), cost(on, delay));
+        if after <= before {
             return;
         }
-        let extra = |kind| match kind {
-            DelayType::Tape => Cost::ZERO,
-            DelayType::Grain => GRAIN_COST,
-        };
-        let was = bus_cost(billed) + extra(billed_delay);
-        let others = Cost(self.bus_cost.0.saturating_sub(was.0));
-        self.bus_cost = bus_cost(on) + extra(delay) + others;
-        self.mix.wake.bill(on, delay);
+        let others = Cost(self.bus_cost.0.saturating_sub(before.0));
+        self.bus_cost = after + others;
+        self.mix.wake.bill(Billed { on, delay, ..was });
         self.costed = 0;
     }
 
@@ -79,19 +85,21 @@ impl Instrument {
         self.fade_replaced_in(shared);
         let resting = fx.resting();
         let running = FxSet::ALL.without(resting);
-        let wanted = fed(
-            settings(shared).or(self.mix.sends_up()),
-            running,
-            fx.rev_send(shared.fx.delay.rev_send),
-        );
+        let rev_send = fx.rev_send(shared.fx.delay.rev_send);
+        // A Part that can't sound this block feeds nothing: its eases land.
+        let sounding = self.reserved_parts();
+        let easing = self.mix.sends_up(sounding).or(unfed(shared));
+        let wanted = fed(sent(shared, every_part()).or(easing), running, rev_send);
         let on = wanted.or(running);
+        let ran = fed(sent(shared, sounding).or(easing), running, rev_send).or(running);
         let bill = self.bus_bill(on, shared, smart);
         // A bill a note's `recost` didn't see sheds in this block.
         if bill > self.bus_cost {
             self.costed = 0;
         }
         self.bus_cost = bill;
-        self.mix.wake.bill(on, shared.fx.delay.kind());
+        let delay = shared.fx.delay.kind();
+        self.mix.wake.bill(Billed { on, delay, ran });
         recost(self, shared);
         // What sounds, fades too, must fit beside the bus as billed before
         // a held effect is let go; glides never shed, so never count.
@@ -104,7 +112,7 @@ impl Instrument {
         let step = self.mix.wake.step(Asks {
             wanted,
             resting,
-            delay: shared.fx.delay.kind(),
+            delay,
             room,
         });
         self.mix.restart_sends(step);

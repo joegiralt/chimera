@@ -404,8 +404,8 @@ impl Rig<'_> {
                     }
                 }
             }
-            if b == warm + WAKE_AT
-                && let Some(w) = wake
+            if let Some(w) = wake
+                && b == warm + w.after
             {
                 (w.at)(inst, shared);
             }
@@ -432,7 +432,7 @@ impl Rig<'_> {
             }
             worst_bus(shared, b);
             rev(shared, b);
-            if wake.is_some() && b < warm + WAKE_AT {
+            if wake.is_some_and(|w| b < warm + w.after) {
                 shared.fx.delay.rev_send = SendLevel::OFF;
             }
             let start = DWT::cycle_count();

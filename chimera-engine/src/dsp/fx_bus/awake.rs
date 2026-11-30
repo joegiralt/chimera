@@ -175,6 +175,16 @@ pub struct WakeStep {
     pub opened: FxSet,
 }
 
+/// What the bus's bill stands for, between a block's start and the next's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Billed {
+    pub on: FxSet,
+    pub delay: DelayType,
+    /// Those the block may have run: running at its start, or fed by a
+    /// Part that could sound in it.
+    pub ran: FxSet,
+}
+
 /// The effects fed as the last block left them, and those held: an effect
 /// at rest that comes to be fed is billed at once, but stays at rest until
 /// what sounds fits beside that bill, so it never runs beside the voices
@@ -184,8 +194,7 @@ pub struct Wake {
     wanted: FxSet,
     held: FxSet,
     delay: DelayType,
-    billed: FxSet,
-    billed_delay: DelayType,
+    billed: Billed,
 }
 
 /// Before the first block: the bus billed whole, nothing fed.
@@ -195,8 +204,11 @@ impl Default for Wake {
             wanted: FxSet::EMPTY,
             held: FxSet::EMPTY,
             delay: DelayType::Tape,
-            billed: FxSet::ALL,
-            billed_delay: DelayType::Tape,
+            billed: Billed {
+                on: FxSet::ALL,
+                delay: DelayType::Tape,
+                ran: FxSet::ALL,
+            },
         }
     }
 }
@@ -234,13 +246,12 @@ impl Wake {
         self.held
     }
 
-    /// The set and the delay's TYPE the bus is billed for.
-    pub const fn billed(&self) -> (FxSet, DelayType) {
-        (self.billed, self.billed_delay)
+    pub const fn billed(&self) -> Billed {
+        self.billed
     }
 
-    pub fn bill(&mut self, on: FxSet, delay: DelayType) {
-        (self.billed, self.billed_delay) = (on, delay);
+    pub fn bill(&mut self, billed: Billed) {
+        self.billed = billed;
     }
 }
 

@@ -14,6 +14,7 @@ use crate::dsp::rev::sync::Tempo;
 use crate::dsp::{Gain, Stereo};
 use crate::hw::{DAC_PAIRS, MAX_PARTS};
 use crate::part::DacPair;
+use crate::project::PartSet;
 
 /// Constant-power pan: (left, right) gains for `pan` in -1..1. Centre is
 /// -3 dB per side; hard left/right is unity on one side, exactly 0 on the
@@ -95,19 +96,18 @@ impl Route {
     }
 }
 
-/// A Part's eased gains: L, R and the three sends.
-pub(super) const MIX_GAINS: usize = 2 + FX_SENDS;
+/// A Part's eased gains: L, R and, from `SEND_GAINS`, the three sends.
+pub(super) const MIX_GAINS: usize = SEND_GAINS + FX_SENDS;
+const SEND_GAINS: usize = 2;
 
 impl MixState {
-    /// The effects some Part's send still feeds: its ease is up.
-    pub(super) fn sends_up(&self) -> FxSet {
-        let mut up = FxSet::EMPTY;
-        for gains in &self.gains {
-            for (ease, fx) in gains[2..].iter().zip(Fx::ALL) {
-                up = up.with_if(fx, ease.at() != 0.0);
-            }
-        }
-        up
+    /// The effects `parts`' sends still feed: their eases are up.
+    pub(super) fn sends_up(&self, parts: PartSet) -> FxSet {
+        let sounding = parts.iter().map(|part| &self.gains[part.index()]);
+        sounding.fold(FxSet::EMPTY, |up, gains| {
+            let eases = gains[SEND_GAINS..].iter().zip(Fx::ALL);
+            eases.fold(up, |up, (ease, fx)| up.with_if(fx, ease.at() != 0.0))
+        })
     }
 
     /// The sends of a held or opened effect are at 0: an opened one's ease
@@ -115,7 +115,7 @@ impl MixState {
     pub(super) fn restart_sends(&mut self, step: WakeStep) {
         let shut = step.held.or(step.opened);
         for gains in &mut self.gains {
-            for (ease, fx) in gains[2..].iter_mut().zip(Fx::ALL) {
+            for (ease, fx) in gains[SEND_GAINS..].iter_mut().zip(Fx::ALL) {
                 if shut.contains(fx) {
                     ease.land(0.0);
                 }

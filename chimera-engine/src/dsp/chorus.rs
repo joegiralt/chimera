@@ -364,7 +364,8 @@ pub struct JunoChorus {
     /// FLANGER or PHASER heard a sound since the last clear: the lines or
     /// the all-passes may hold a fed-back tail until `TAIL`.
     fed: bool,
-    /// Whether the last block took the idle skip, and the next may run (ADR 0361).
+    /// Whether the last block took the idle skip, and the next may run
+    /// (ADR 0361).
     rest: Rest,
 }
 
@@ -407,8 +408,9 @@ impl JunoChorus {
     pub fn init_in_place(slot: &mut MaybeUninit<Self>) -> &mut Self {
         // SAFETY: every field (two `BbdLine { buffer: [f32; N], write_pos:
         // usize, lfo_phase: u32 }`, five `Ease { f32, bool }`, two `u32`, a
-        // `Phaser` of `f32` arrays two `bool`s and a `Rest`, whose 0 is `Awake`) is valid as zero bytes, and zero is exactly `new()`'s state; `write_bytes`
-        // covers the whole slot.
+        // `Phaser` of `f32` arrays, a `bool` and a `Rest`, whose 0 is
+        // `Awake`) is valid as zero bytes, and zero is exactly `new()`'s
+        // state; `write_bytes` covers the whole slot.
         unsafe {
             slot.as_mut_ptr().write_bytes(0, 1);
             slot.assume_init_mut()
