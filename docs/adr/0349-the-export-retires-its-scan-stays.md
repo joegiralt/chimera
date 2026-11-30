@@ -3,7 +3,7 @@
 
 # 0349. The export retires, its scan stays
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-11-30)
 - **Deciders:** owner
 - **Supersedes in part:** ADR 0330 (§ 3, the public tree is an export,
   and § 8, its path rewrite and scan of `docs/superpowers/`), ADR 0339 (the
