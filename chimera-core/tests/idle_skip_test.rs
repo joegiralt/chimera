@@ -308,13 +308,13 @@ fn turned(step: usize, fx: &mut FxParams, tempo: &mut Tempo) {
     let wave = |period: usize| (step % period) as f32 / period as f32;
     // Back on a chorus TYPE well before the second burst: ADR 0214's skip
     // runs FLANGER's and PHASER's LFO on under I and II.
-    if step % 97 == 0 && step < 6_500 {
+    if step.is_multiple_of(97) && step < 6_500 {
         fx.chorus.mode = ((step / 97) % 6) as u8;
     } else if step == 6_500 {
         fx.chorus.mode = FxParams::DEFAULT.chorus.mode;
     }
     (fx.chorus.mix, fx.chorus.depth, fx.chorus.rate) = (wave(13), wave(31), wave(53));
-    if step % 41 == 0 {
+    if step.is_multiple_of(41) {
         fx.delay.time_ms = 20.0 + 450.0 * wave(1_000);
         fx.delay = fx.delay.with(
             DelayParams::SYNC,
