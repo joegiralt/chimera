@@ -140,11 +140,11 @@ impl VarOsc {
                 // the read's rate after it, as below, and before it (FM's
                 // modulator steps the rate, `km.0`; PHASE's the read)
                 let step = x * mk[i][1];
-                let r = ie * (dir + km.0 * m[i]) + km.1 * m[i];
+                let after = ie * (dir + km.0 * m[i]) + km.1 * m[i];
                 let turn = Turn {
-                    t: JUMP - 1.0 - mk[i][0],
+                    ago: JUMP - 1.0 - mk[i][0],
                     jump: km.1 * step,
-                    rates: [r - km.0 * ie * step, r].map(|r| r - floor(r + 0.5)),
+                    rates: [after - km.0 * ie * step, after].map(|rate| rate - floor(rate + 0.5)),
                 };
                 let mut st = Leg {
                     u,

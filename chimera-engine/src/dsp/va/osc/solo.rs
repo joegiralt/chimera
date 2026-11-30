@@ -119,13 +119,13 @@ impl SoloDoor {
     #[inline(always)]
     pub(in crate::dsp::va) fn fm(
         &self,
-        e: &mut crate::dsp::va::VaEngine,
+        engine: &mut crate::dsp::va::VaEngine,
         out: &mut [f32; BLOCK_SIZE],
-        l: &crate::dsp::va::Lanes,
+        lanes: &crate::dsp::va::Lanes,
         gain: crate::dsp::va::Gain,
         ix: (f32, f32),
     ) {
-        (self.fm)(e, out, l, gain, ix)
+        (self.fm)(engine, out, lanes, gain, ix)
     }
 }
 
@@ -170,13 +170,13 @@ pub fn through<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
     }
 }
 
-/// `f` on the table for AM's render or FM's: `through`'s, but never forced
+/// `call` on the table for AM's render or FM's: `through`'s, but never forced
 /// to pairs (they play no solo).
 #[inline(always)]
-pub fn through_whole<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
+pub fn through_whole<R>(call: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
     #[cfg(all(feature = "bank2", target_os = "none"))]
     {
-        crate::bank2::DOOR_CELL.with_slot(SLOT, f)
+        crate::bank2::DOOR_CELL.with_slot(SLOT, call)
     }
     #[cfg(not(all(feature = "bank2", target_os = "none")))]
     {
@@ -184,7 +184,7 @@ pub fn through_whole<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
         if !crate::bank2::DOOR_CELL.is_open() {
             return None;
         }
-        Some(f(&SoloDoor::OWN))
+        Some(call(&SoloDoor::OWN))
     }
 }
 

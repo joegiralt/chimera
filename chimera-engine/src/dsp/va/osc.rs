@@ -479,12 +479,12 @@ struct Leg {
     acc: f32,
 }
 
-/// OSC 2's step as OSC 1's read takes it (`door::jump`), `t` samples ago:
+/// OSC 2's step as OSC 1's read takes it (`door::jump`), `ago` samples ago:
 /// PHASE's `jump` of the read in cycles, or FM's of its rate, cycles a
 /// sample before and after it (`rates`).
 #[derive(Clone, Copy)]
 struct Turn {
-    t: f32,
+    ago: f32,
     jump: f32,
     rates: [f32; 2],
 }

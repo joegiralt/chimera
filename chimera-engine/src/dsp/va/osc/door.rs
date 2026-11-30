@@ -231,7 +231,7 @@ pub(super) fn jump<A: Kind, B: Kind>(
     };
     let bias = |l: Lin| if A::BIAS && B::BIAS { -0.0 } else { l.v };
     let Turn {
-        t,
+        ago: t,
         jump: jj,
         rates: [rr, after],
     } = turn;
@@ -281,8 +281,8 @@ pub(super) fn jump<A: Kind, B: Kind>(
     }
     if after != rr {
         // FM's: the read's rate steps, the output's slope with it
-        let d = A::slope(va, rd, [u[0], u[1]]) + B::slope(vb, rd, [u[2], u[3]]);
-        let slope = d * (after - rr);
+        let per_cycle = A::slope(va, rd, [u[0], u[1]]) + B::slope(vb, rd, [u[2], u[3]]);
+        let slope = per_cycle * (after - rr);
         if o.apply(t, 0.0, slope) {
             blamp_into(ha.0, ha.1, t, slope);
         }

@@ -69,14 +69,18 @@ fn va_bills_each_mode() {
 fn fm_bills_its_turns_under_a_stepped_modulator() {
     use chimera_core::addr::{BlockRef, ParamAddr};
     use chimera_core::dsp::va::{VaMode, VaParams};
-    let mut p = va_sound(VaMode::Fm);
+    let mut params = va_sound(VaMode::Fm);
     let wave2 = ParamAddr::new(BlockRef::Va, VaParams::WAVE2);
     let routed = routes(&[(ModSource::Lfo1, wave2, 64)]);
     for (wave, bill) in [(0.0, 590), (1.0 / 3.0, 590), (0.34, 660), (1.0, 660)] {
-        p.va.wave[1] = wave;
-        assert_eq!(EngineSlot::cost(&p, &ModState::new()), Cost(bill), "{wave}");
+        params.va.wave[1] = wave;
+        assert_eq!(
+            EngineSlot::cost(&params, &ModState::new()),
+            Cost(bill),
+            "{wave}"
+        );
         // a route on WAVE2 bills its own 80 too
-        assert_eq!(EngineSlot::cost(&p, &routed), Cost(660 + 80), "{wave}");
+        assert_eq!(EngineSlot::cost(&params, &routed), Cost(660 + 80), "{wave}");
     }
 }
 

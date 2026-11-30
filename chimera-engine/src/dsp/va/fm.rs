@@ -21,23 +21,23 @@ const HOLD: f32 = 0.5;
 /// Where a step listed at `(slot, t)` (`VarOsc::listed_steps`) turns OSC
 /// 1's rate: `HOLD` earlier, `BLOCK_SIZE` for the next block's first slot.
 fn held_at(step: Step) -> (usize, f32) {
-    let t = step.t + HOLD;
+    let ago = step.t + HOLD;
     match step.slot {
-        0 if t <= 1.0 => (BLOCK_SIZE, t),
-        0 => (BLOCK_SIZE - 1, t - 1.0),
-        slot if t <= 1.0 => (slot, t),
-        slot => (slot - 1, t - 1.0),
+        0 if ago <= 1.0 => (BLOCK_SIZE, ago),
+        0 => (BLOCK_SIZE - 1, ago - 1.0),
+        slot if ago <= 1.0 => (slot, ago),
+        slot => (slot - 1, ago - 1.0),
     }
 }
 
-/// The mark `at` (a step's, or none) with a step `size` `t` samples ago
+/// The mark `at` (a step's, or none) with a step `size` `ago` samples ago
 /// added: one step, at their step-weighted time.
-fn marked(at: [f32; 2], t: f32, size: f32) -> [f32; 2] {
+fn marked(at: [f32; 2], ago: f32, size: f32) -> [f32; 2] {
     let (held, sum) = (at[1], at[1] + size);
     if at[0] >= JUMP || sum == 0.0 {
-        return [JUMP - 1.0 - t, size];
+        return [JUMP - 1.0 - ago, size];
     }
-    let mean = ((JUMP - 1.0 - at[0]) * held + t * size) / sum;
+    let mean = ((JUMP - 1.0 - at[0]) * held + ago * size) / sum;
     [JUMP - 1.0 - clampf(mean, 0.0, 1.0), sum]
 }
 
@@ -53,7 +53,7 @@ impl VaEngine {
     pub fn render_fm(
         &mut self,
         out: &mut [f32; BLOCK_SIZE],
-        l: &Lanes,
+        lanes: &Lanes,
         gain: Gain,
         ix: (f32, f32),
     ) {
@@ -61,20 +61,20 @@ impl VaEngine {
             osc: [o1, o2],
             stab,
             jit,
-            osc2: b,
+            osc2: wave2,
             marks: mk,
             pm_step,
             ..
         } = self;
-        let js = JitterScale::new(l.d);
-        let (w0, dw) = l.osc[1].wave;
+        let js = JitterScale::new(lanes.d);
+        let (w0, dw) = lanes.osc[1].wave;
         let stepped = w0.max(w0 + dw * BLOCK_SIZE as f32) > TRI;
         if stepped {
             door::osc2_steps(
                 o2,
-                b,
+                wave2,
                 mk,
-                &l.osc[1],
+                &lanes.osc[1],
                 &mut jit[1],
                 stab,
                 js,
@@ -83,21 +83,21 @@ impl VaEngine {
             );
         } else {
             o2.render::<BLOCK_SIZE, false, false, false, false>(
-                b,
+                wave2,
                 mk,
-                &l.osc[1],
+                &lanes.osc[1],
                 &mut jit[1],
-                &mut jitter_draw(stab, JitterScale::new(l.d)),
+                &mut jitter_draw(stab, JitterScale::new(lanes.d)),
                 &ZEROS,
                 (0.0, 0.0),
             );
         }
-        let s = 1.0 / l.pk.b;
-        let (x0, dx) = (ix.0 * s, step_of(ix, BLOCK_SIZE) * s);
+        let per_peak = 1.0 / lanes.pk.b;
+        let (x0, dx) = (ix.0 * per_peak, step_of(ix, BLOCK_SIZE) * per_peak);
         let mut x = x0;
-        for v in b.iter_mut() {
+        for sample in wave2.iter_mut() {
             x += dx;
-            *v *= x;
+            *sample *= x;
         }
         let osc1 = if stepped {
             let carry = core::mem::replace(pm_step, [NO_WRAP; 2]);
@@ -106,18 +106,18 @@ impl VaEngine {
             }
             mk[0] = carry;
             for step in o2.listed_steps() {
-                let (slot, t) = held_at(step);
+                let (slot, ago) = held_at(step);
                 let at = match mk.get_mut(slot) {
                     Some(at) => {
                         // `m` is the rate after the step
-                        if t < HOLD {
-                            b[slot] += (x0 + dx * (slot + 1) as f32) * step.d;
+                        if ago < HOLD {
+                            wave2[slot] += (x0 + dx * (slot + 1) as f32) * step.d;
                         }
                         at
                     }
                     None => &mut *pm_step,
                 };
-                *at = marked(*at, t, step.d);
+                *at = marked(*at, ago, step.d);
             }
             o1.set_pm_scale((x0, dx));
             door::osc1_phase
@@ -125,14 +125,24 @@ impl VaEngine {
             *pm_step = [NO_WRAP; 2];
             door::osc1_mod
         };
-        osc1(o1, out, mk, &l.osc[0], &mut jit[0], stab, js, b, (1.0, 0.0));
+        osc1(
+            o1,
+            out,
+            mk,
+            &lanes.osc[0],
+            &mut jit[0],
+            stab,
+            js,
+            wave2,
+            (1.0, 0.0),
+        );
         #[cfg(any(test, feature = "test-support"))]
         {
             self.backwards = self.osc2.iter().any(|&v| v < -1.0);
         }
         match gain {
-            Some(g) => self.operator::<true>(out, l, VaMode::Fm, g),
-            None => self.operator::<false>(out, l, VaMode::Fm, &DUCK_UP[1]),
+            Some(duck) => self.operator::<true>(out, lanes, VaMode::Fm, duck),
+            None => self.operator::<false>(out, lanes, VaMode::Fm, &DUCK_UP[1]),
         }
     }
 }

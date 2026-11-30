@@ -693,8 +693,8 @@ impl VaEngine {
     }
 
     /// What OSC 2's steps add at WAVE2 `wave`: FM's turns (ADR 0357).
-    fn steps_cost(m: VaMode, wave: f32) -> Cost {
-        if m == VaMode::Fm && wave > osc::TRI {
+    fn steps_cost(mode: VaMode, wave: f32) -> Cost {
+        if mode == VaMode::Fm && wave > osc::TRI {
             COST_FM_STEPS
         } else {
             Cost::ZERO

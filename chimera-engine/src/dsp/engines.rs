@@ -654,9 +654,9 @@ fn wave_routed(mods: &ModState) -> bool {
 }
 
 /// FM's OSC 2 at a continuous WAVE2 a route can move to a stepped one.
-fn fm_steps_routed(p: &ParamSnapshot, mods: &ModState) -> bool {
-    p.va.mode == VaMode::Fm
-        && p.va.wave[1] <= TRI
+fn fm_steps_routed(params: &ParamSnapshot, mods: &ModState) -> bool {
+    params.va.mode == VaMode::Fm
+        && params.va.wave[1] <= TRI
         && mods.moves_addr(ParamAddr::new(BlockRef::Va, VaParams::WAVE2))
 }
 
