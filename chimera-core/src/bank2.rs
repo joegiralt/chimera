@@ -205,8 +205,9 @@ pub fn closed_text(
     .then_some(NEEDS_UPDATE)
 }
 
-/// What the header of a Part playing `engine` warns under `bank2`: a TAPE
-/// or MODAL Part is silent while its engine can't play (ADR 0141, 0215).
+/// What the header of a Part playing `engine` warns under `bank2`: an
+/// ALGO, TAPE or MODAL Part is silent while its engine can't play (ADR
+/// 0141, 0212, 0215).
 /// Beside the context and the page, the header has room for the last word
 /// only.
 pub fn closed_part(
@@ -214,8 +215,12 @@ pub fn closed_part(
     bank2: Option<Bank2Status>,
 ) -> Option<&'static str> {
     use crate::params::EngineType;
-    (closed(bank2) && matches!(engine, EngineType::Tape | EngineType::Modal))
-        .then_some(NEEDS_UPDATE_CELL)
+    (closed(bank2)
+        && matches!(
+            engine,
+            EngineType::Algo | EngineType::Tape | EngineType::Modal
+        ))
+    .then_some(NEEDS_UPDATE_CELL)
 }
 
 /// The UI's table in bank 2 (ADR 0175), at `UI_DOOR_ADDR`: TAPE's cells

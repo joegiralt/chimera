@@ -352,7 +352,7 @@ const GOLDENS: &[(&str, u64)] = &[
     #[cfg(not(feature = "master-tape"))]
     ("mixer_fx_delay_grain_page", 0x2f7ae84534b38a06),
     #[cfg(not(feature = "master-tape"))]
-    ("mixer_fx_delay_grain_needs_update", 0xc98f6ca5642f4246),
+    ("mixer_fx_delay_grain_needs_update", 0x78f187e3b2f91fe7),
     // SYNC (ADR 0302): TIME reads its note; CHAR and GRAIN above hold
     // SYNC in cell E.
     #[cfg(not(feature = "master-tape"))]
@@ -411,7 +411,7 @@ const GOLDENS: &[(&str, u64)] = &[
     #[cfg(feature = "master-tape")]
     ("mixer_fx_delay_grain_page", 0xe77b33e5d4664d60),
     #[cfg(feature = "master-tape")]
-    ("mixer_fx_delay_grain_needs_update", 0x4d0db4ababe3a198),
+    ("mixer_fx_delay_grain_needs_update", 0xdae5d78bf064f3f5),
     #[cfg(feature = "master-tape")]
     ("mixer_fx_delay_sync", 0x6953a742e52a5f70),
     #[cfg(feature = "master-tape")]
