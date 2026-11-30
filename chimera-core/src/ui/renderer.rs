@@ -207,11 +207,11 @@ impl<'a> Frame<'a> {
 
 /// Full-screen renderer. Composites header, visualization, parameters, and dungeon map.
 pub struct Renderer {
-    /// Animated display values for the 6 encoders (normalized 0..1).
+    /// The 6 slots' values, eased, under the modulation the UI stands in
+    /// (normalized 0..1): what the vizzes and FLT's mark draw.
     pub anim: [AnimatedValue; 6],
     /// The same slots' set values, eased, with no modulation: what the
-    /// glyphs that ignore modulation draw (CROSSFADER, and the composites
-    /// through `eased_set`).
+    /// cells and the focus band draw (ADR 0351).
     pub set: [AnimatedValue; 6],
     /// Animated scroll offset for dungeon map sub-page branches (in pixels).
     pub branch_scroll: AnimatedValue,

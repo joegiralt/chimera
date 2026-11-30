@@ -1,6 +1,6 @@
 # 0351. A cell's bar shows the set value
 
-- **Status:** Proposed (would supersede in part [0152](0152-numbers-show-the-set-value-modulation-is-a-ghost.md): "Cell bars stay live (modulated)")
+- **Status:** Proposed (would supersede in part [0152](0152-numbers-show-the-set-value-modulation-is-a-ghost.md): "Cell bars stay live (modulated)", and "other pages show modulation in their bars and mod ring")
 - **Deciders:** project owner (asked), firmware
 
 ## Context
@@ -19,7 +19,7 @@
 ## Consequences
 - Nothing in the cells moves by itself. Off FLT, a page whose viz doesn't draw the routed parameter shows the route's amount and no motion.
 - Two goldens re-recorded, the two with a routed cell: `flt_clean_lfo`, `amp_vel_live`.
-- The commit stands alone: not accepted, it is dropped and 0152 stands.
+- Its two commits stand alone: not accepted, they are dropped and 0152 stands.
 
 ## Sources
 - private #575, private #626, private #627; ADR 0143, 0152, 0198.
