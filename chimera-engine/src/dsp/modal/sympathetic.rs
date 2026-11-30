@@ -279,21 +279,16 @@ fn drive(params: &ModalParams) -> (f32, f32) {
     (0.1 * params.couple, 0.6 * params.halo)
 }
 
-/// `put` each sample its gain: `to` where `gain` is there, else gliding to
-/// it (`glide_live`), ramped across the block.
-#[inline(always)]
-fn glided(gain: &mut f32, to: f32, mut put: impl FnMut(usize, f32)) {
-    if *gain == to {
-        for at in 0..BLOCK_SIZE {
-            put(at, to);
-        }
-        return;
-    }
+/// `from` added to `into` at `gain`, gliding to `to` (`glide_live`), ramped
+/// across the block. Out of line, for size: only a turned knob comes here.
+#[inline(never)]
+#[optimize(size)]
+fn add_gliding(gain: &mut f32, to: f32, from: &[f32; BLOCK_SIZE], into: &mut [f32; BLOCK_SIZE]) {
     let end = glide_live(*gain, to);
     let (mut now, step) = (*gain, (end - *gain) / BLOCK_SIZE as f32);
-    for at in 0..BLOCK_SIZE {
+    for (sum, x) in into.iter_mut().zip(from) {
         now += step;
-        put(at, now);
+        *sum += x * now;
     }
     *gain = end;
 }
@@ -321,17 +316,25 @@ pub(super) fn render_sympathetic(
         let (coupling, level) = drive(params);
         // The main string drives each halo string at its write position.
         let mut input = [0.0_f32; BLOCK_SIZE];
-        glided(&mut set.coupling, coupling, |at, gain| {
-            input[at] = output[at] * gain;
-        });
+        if set.coupling == coupling {
+            for (i, x) in input.iter_mut().zip(output.iter()) {
+                *i = x * coupling;
+            }
+        } else {
+            add_gliding(&mut set.coupling, coupling, output, &mut input);
+        }
         let mut sum = [0.0_f32; BLOCK_SIZE];
         let halo = set.strings.iter_mut().zip(&mut set.pending).zip(&halo);
         for ((sym, pending), p) in halo {
             sym.run_coupled(p, &input, pending, &mut sum);
         }
-        glided(&mut set.level, level, |at, gain| {
-            output[at] += sum[at] * gain;
-        });
+        if set.level == level {
+            for (s, h) in output.iter_mut().zip(&sum) {
+                *s += h * level;
+            }
+        } else {
+            add_gliding(&mut set.level, level, &sum, output);
+        }
     }
     main.colour(output, params.body);
     // stmlib's rational clip, as BANK's (ADR 0097).

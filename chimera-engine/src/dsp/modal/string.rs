@@ -13,7 +13,6 @@ use super::body::{Body, BodyMix};
 use super::dispersion::{DISPERSION_STAGES, Dispersion};
 use super::ensemble::{ENS_HEADS, Ensemble};
 use super::loop_parts::{Allpass1, LoopGain, MIN_LINE, split};
-use super::params::glide_live;
 use crate::dsp::xorshift_noise;
 use crate::hw::SAMPLE_RATE;
 
@@ -918,10 +917,7 @@ impl StringVoice {
         if to == self.body_mix {
             self.body.process_block(buf, to);
         } else {
-            let now = glide_live(self.body_mix.amount(), amount);
-            let now = if now == amount { to } else { Body::mix(now) };
-            self.body.process_ramp(buf, self.body_mix, now);
-            self.body_mix = now;
+            self.body_mix = self.body.glide(buf, self.body_mix, amount);
         }
     }
 }

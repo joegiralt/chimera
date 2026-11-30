@@ -4,6 +4,7 @@
 //! BODY on STRING and SYMP: three fixed resonances on the output, outside
 //! the loop, so they colour the note without moving it (private #10, ADR 0056).
 
+use super::params::glide_live;
 use super::rings::Svf;
 
 /// BODY's dry and wet gains (`Body::mix`).
@@ -14,11 +15,6 @@ pub struct BodyMix {
 }
 
 impl BodyMix {
-    /// The BODY it is the mix of.
-    pub fn amount(&self) -> f32 {
-        self.wet / self.dry
-    }
-
     /// BODY above 0: the band-passes run.
     pub fn runs(&self) -> bool {
         self.wet != 0.0
@@ -75,27 +71,29 @@ impl Body {
         mix.dry * x + mix.wet * wet
     }
 
-    /// `process` over `buf` while the mix moves from `from` to `to`, a step
-    /// a sample; off at its end, the resonances are cleared, so a later
-    /// turn up starts from silence.
-    pub fn process_ramp(&mut self, buf: &mut [f32], from: BodyMix, to: BodyMix) {
+    /// `process` over `buf` while BODY glides to `amount` (`glide_live`) from
+    /// the mix `from`, ramped over the block: the mix it ends at. At 0 the
+    /// resonances are cleared, so a later turn up starts from silence. Out
+    /// of line, for size: only a turned knob comes here.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn glide(&mut self, buf: &mut [f32], from: BodyMix, amount: f32) -> BodyMix {
+        let to = Self::mix(glide_live(from.wet / from.dry, amount));
         let per = 1.0 / buf.len() as f32;
         let (dry, wet) = ((to.dry - from.dry) * per, (to.wet - from.wet) * per);
         let mut mix = from;
         for x in buf {
-            mix = BodyMix {
-                dry: mix.dry + dry,
-                wet: mix.wet + wet,
-            };
+            (mix.dry, mix.wet) = (mix.dry + dry, mix.wet + wet);
             let mut body = 0.0;
-            for (m, (_, _, g)) in self.modes.iter_mut().zip(BODY_MODES) {
-                body += g * m.process_bp_normalized(*x);
+            for (mode, (_, _, gain)) in self.modes.iter_mut().zip(BODY_MODES) {
+                body += gain * mode.process_bp_normalized(*x);
             }
             *x = mix.dry * *x + mix.wet * body;
         }
         if !to.runs() {
             self.reset();
         }
+        to
     }
 
     /// `process` over `buf`, in place, its state held in registers.
