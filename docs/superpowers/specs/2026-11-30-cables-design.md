@@ -65,7 +65,9 @@ with the firmware's own components:
 - SOURCE: AUDIO (the whole Part), or a part of its engine (below).
 - TO: the receiving engine's audio inputs (below). Every list is short
   enough for one knob.
-- AMOUNT: bipolar, 0 by default, eased as every knob is.
+- AMOUNT: bipolar, 0 by default, eased as every knob is. Squared either side
+  of 0, as the sends are (ADR 0278), and SEQ + turn steps it fine (ADR 0279):
+  the first steps have to be subtle. The prototype's clips settle the curve.
 - MIX + MINUS unplugs the cable. No modal and no new chord.
 - No preference: OFF is the default.
 
@@ -119,6 +121,8 @@ very different in each: accepted, as a real cable would.
 - An AUDIO tap is the source Part's mono bus, after its voices and before Part
   EQ, WIDTH, expression, level, pan, sends and effects. No mixer move
   changes a timbre.
+- To feed a cable unheard, a source Part needs its LEVEL and its three sends
+  at 0: the sends are taken before LEVEL. The manual says both.
 - Voices render in slot order, not Part order, so the receiver reads the
   source's **previous block**: a fixed 64 samples (1.33 ms at 48 kHz). The
   block's order then never matters.
@@ -183,6 +187,11 @@ the kept block has to fit a frozen bank.
 
 ## Later
 
+AMOUNT from a learned CC first, then a wheel or pressure (asked for on
+Elektronauts). TILT is the nearest precedent: a Part's setting, outside the
+Sound, that takes a learned CC. A MIDI map is saved with its Sound, so one
+that names a cable would reach any Part that loads it: that needs a rule.
+
 SOURCE could carry values as well as audio: WHEEL and PRESS are one value a
 Part already; LFO, ENV, VELO and NOTE belong to a voice, so they need a rule
 (the newest note's, say). Their TO is any parameter the matrix reaches,
@@ -203,8 +212,9 @@ which doesn't fit on a knob: that needs a gesture of its own.
 ## Order
 
 1. A host prototype: AUDIO and an operator into ALGO's operators, VA's
-   OSC 1 and the filter's FREQ, rendered clips for the owner's ear. Stop
-   here if it isn't worth it.
+   OSC 1 and the filter's FREQ, rendered clips for the owner's ear: a DRUM
+   pattern into a held ALGO note and a ringing MODAL Part into VA's OSC 1
+   among them, each with a slow AMOUNT sweep. Stop here if it isn't worth it.
 2. Measured cost and flash; the ADR.
 3. Engine, project record, page, editor, manual. ALGO's inputs, the
    filter's and AUDIO first; then VA's, then MODAL's and TAPE's if they
