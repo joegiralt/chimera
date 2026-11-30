@@ -269,3 +269,79 @@ fn bad_fsinfo_is_left_alone() {
         consistent(&s);
     }
 }
+
+/// private #769: `make_room` puts a file where it fits in one run, past free
+/// clusters too scattered to hold it; without it, it takes those.
+#[test]
+fn make_room_lays_a_file_out_in_one_run() {
+    for image in [with_clusters(4_085, 1), fat32(1)] {
+        let disk = Rc::new(image);
+        let mut store = probed(&disk);
+        let vol = store.mount().unwrap();
+        store.make_dir(vol, Dir::Chimera).unwrap();
+        store.make_dir(vol, Dir::Projects).unwrap();
+        let layout = layout_of(&disk);
+        // Every other cluster taken, as far as a gap of 40 and one of 100.
+        let gaps = [200..240u32, 500..600];
+        for cluster_at in (20..700).filter(|cluster_at| {
+            cluster_at % 2 == 0 && !gaps.iter().any(|gap| gap.contains(cluster_at))
+        }) {
+            put(&disk, cluster_at, layout.end_mark() - 8);
+        }
+        let cluster = layout.cluster_bytes() as usize;
+        for (clusters, room, want) in [(100, false, 2..200), (90, true, 1..2), (40, true, 1..2)] {
+            let body = pattern(7, clusters * cluster - 9);
+            let mut store = probed(&disk);
+            let vol = store.mount().unwrap();
+            if room {
+                store.make_room(vol, Bytes::new(body.len() as u32)).unwrap();
+            }
+            store
+                .write(vol, name(b"ROOM"), &mut |w| w.put(&body))
+                .unwrap();
+            let mut runs = 0;
+            store
+                .runs(vol, name(b"ROOM"), &mut |_, _| runs += 1)
+                .unwrap();
+            assert!(want.contains(&runs), "{clusters} clusters: {runs} runs");
+            assert_eq!(read_back(&mut store, vol, name(b"ROOM")), body);
+            store.delete(vol, name(b"ROOM")).unwrap();
+            consistent(&store);
+        }
+    }
+}
+
+/// No row is long enough: the longest one seen, and the write still lands;
+/// a full card refuses as ever.
+#[test]
+fn make_room_on_a_crowded_card_takes_the_longest_row() {
+    let disk = Rc::new(with_clusters(4_085, 1));
+    let mut store = probed(&disk);
+    let vol = store.mount().unwrap();
+    store.make_dir(vol, Dir::Chimera).unwrap();
+    store.make_dir(vol, Dir::Projects).unwrap();
+    let layout = layout_of(&disk);
+    let cluster = layout.cluster_bytes() as usize;
+    for cluster_at in (20..layout.clusters() + 2)
+        .filter(|cluster_at| cluster_at % 3 == 0 && !(900..930).contains(cluster_at))
+    {
+        put(&disk, cluster_at, layout.end_mark() - 8);
+    }
+    let body = pattern(8, 50 * cluster);
+    store.make_room(vol, Bytes::new(body.len() as u32)).unwrap();
+    store
+        .write(vol, name(b"ROOM"), &mut |w| w.put(&body))
+        .unwrap();
+    let mut first = None;
+    store
+        .runs(vol, name(b"ROOM"), &mut |_, n| _ = first.get_or_insert(n))
+        .unwrap();
+    assert!(first.unwrap() >= 30 * layout.blocks_per_cluster());
+    assert_eq!(read_back(&mut store, vol, name(b"ROOM")), body);
+    fill(&disk, 0);
+    store.make_room(vol, Bytes::new(1)).unwrap();
+    assert_eq!(
+        store.write(vol, name(b"MORE"), &mut |w| w.put(&[1; 512])),
+        Err(StoreError::Full)
+    );
+}

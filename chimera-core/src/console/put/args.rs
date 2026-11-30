@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use chimera_hal::store::{Dir, FileName};
+#[cfg(feature = "source-writer")]
+use chimera_hal::units::Bytes;
 
 use super::super::{Arg, Words};
 #[cfg(feature = "source-writer")]
@@ -152,6 +154,15 @@ pub struct PutArg {
     pub size: u32,
     pub crc: u32,
     pub resume: bool,
+}
+
+impl PutArg {
+    /// A TAPE source's size: what it streams from, laid out in few runs.
+    #[cfg(feature = "source-writer")]
+    #[inline(always)]
+    pub fn source_bytes(&self) -> Option<Bytes> {
+        matches!(self.to, PutTo::Source(_)).then_some(Bytes::new(self.size))
+    }
 }
 
 impl Arg for PutArg {

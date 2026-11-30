@@ -51,6 +51,9 @@ pub(crate) struct BoardDoor {
     /// Its counters as `stats` lines.
     #[cfg(not(feature = "sd-probe"))]
     pub(crate) panel_stats: chimera_core::console::PanelLines,
+    /// A TAPE source's room on the card, before its `put` (private #769).
+    #[cfg(feature = "card-put")]
+    pub(crate) make_room: crate::sd::MakeRoom,
 }
 
 // The board's slot is 0x80 bytes, up to the UI's table.
@@ -74,6 +77,8 @@ static BOARD_DOOR: BoardDoor = BoardDoor {
     panel: crate::Display::tend,
     #[cfg(not(feature = "sd-probe"))]
     panel_stats: crate::display::stats_lines,
+    #[cfg(feature = "card-put")]
+    make_room: crate::sd::make_room,
 };
 
 /// `BOARD_DOOR`'s slot.

@@ -295,6 +295,18 @@ impl<'a, B: Blocks> Fs<'a, B> {
         *self.hint = Some(2 + at.min(n.saturating_sub(1)) as u32);
     }
 
+    /// The allocator's next search starts where `bytes` lie free in one
+    /// row, or the longest row in the first `sectors` of the FAT looked
+    /// through: a file written next lands there (private #769).
+    #[inline(always)]
+    pub fn make_room(&mut self, bytes: u32, sectors: u32) -> Result<(), FsError<B::Error>> {
+        let want = bytes.div_ceil(self.table.layout().cluster_bytes());
+        if let Some(first) = self.table.row(self.hint.unwrap_or(0), want, sectors)? {
+            *self.hint = Some(first);
+        }
+        Ok(())
+    }
+
     /// `file`'s entry, its chain checked to hold its length.
     fn find(&mut self, file: FileName) -> Result<Entry, FsError<B::Error>> {
         self.find_at(file).map(|(e, _)| e)

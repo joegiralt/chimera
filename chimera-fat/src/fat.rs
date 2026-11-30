@@ -427,6 +427,58 @@ impl<'a, B: Blocks> Table<'a, B> {
         Ok(freed)
     }
 
+    /// Where `want` clusters lie free in a row, from `from` (as `alloc`'s)
+    /// and wrapping once; else the longest row seen, the first of them. At
+    /// most `sectors` of the FAT are looked through; `None` if those hold
+    /// no free cluster. Reads only.
+    // Inline: the board's bank-2 caller holds it all (private #769).
+    #[inline(always)]
+    pub fn row(
+        &mut self,
+        from: u32,
+        want: u32,
+        sectors: u32,
+    ) -> Result<Option<u32>, FsError<B::Error>> {
+        let end = FIRST_CLUSTER + self.layout.clusters();
+        let from = if self.layout.holds(from) {
+            from
+        } else {
+            FIRST_CLUSTER
+        };
+        let (mut best, mut row) = ((0, 0), (0, 0));
+        let (mut sector, mut left) = (None, sectors);
+        let mut cluster = from;
+        let mut first_pass = true;
+        // Not `alloc`'s chain of ranges: its `next` would link in bank 1.
+        while first_pass || cluster < from {
+            if cluster >= end {
+                (cluster, first_pass) = (FIRST_CLUSTER, false);
+                continue;
+            }
+            let at = self.layout.fat_block(cluster);
+            if sector != Some(at) {
+                if left == 0 {
+                    break;
+                }
+                (sector, left) = (Some(at), left - 1);
+            }
+            let free = self.entry(cluster)? == FREE;
+            row = match row {
+                (first, len) if free && len > 0 && first + len == cluster => (first, len + 1),
+                _ if free => (cluster, 1),
+                _ => (0, 0),
+            };
+            if row.1 > best.1 {
+                best = row;
+            }
+            if best.1 >= want {
+                break;
+            }
+            cluster += 1;
+        }
+        Ok((best.1 > 0).then_some(best.0))
+    }
+
     /// Free clusters in `2..clusters + 2`.
     pub fn free_count(&mut self) -> Result<u32, FsError<B::Error>> {
         let mut n = 0;

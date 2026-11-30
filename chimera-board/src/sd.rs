@@ -406,6 +406,29 @@ fn now() -> chimera_hal::Ms {
     chimera_hal::Ms(CALLS.fetch_add(1, Ordering::Relaxed))
 }
 
+/// Before a request is answered (`make_room`).
+#[cfg(all(feature = "bank2", feature = "card-put"))]
+pub(crate) type MakeRoom =
+    fn(&mut SdStore, &Result<chimera_core::console::Request, chimera_core::console::Refusal>);
+
+/// A TAPE source's `put`: `FatStore::make_room` on the mounted card. A card
+/// that fails says so to the `put`. Bank 2's (`BoardDoor::make_room`).
+#[cfg(all(feature = "bank2", feature = "card-put"))]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_put.make_room"))]
+pub(crate) fn make_room(
+    store: &mut SdStore,
+    request: &Result<chimera_core::console::Request, chimera_core::console::Refusal>,
+) {
+    use chimera_core::console::Request;
+    use chimera_hal::store::Store;
+    if let Ok(Request::Put(put)) = request
+        && let Some(bytes) = put.source_bytes()
+        && let Ok(vol) = store.mount()
+    {
+        let _ = store.make_room(vol, bytes);
+    }
+}
+
 /// Wakes the card IRQ. It stays masked until the streaming DMA's init, so
 /// a pend before that only waits.
 fn pend() {

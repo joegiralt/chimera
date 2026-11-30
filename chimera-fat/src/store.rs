@@ -141,6 +141,10 @@ impl<S: SpiDevice<u8> + SdBus, D: DelayNs> Medium for SdCard<S, D> {
     }
 }
 
+/// The most of the FAT `make_room` looks through: 1 MB, 1.5 s or so on the
+/// unit's card; 8 GB of 32 KB clusters on FAT32.
+const ROOM_SECTORS: u32 = 2_048;
+
 /// Why a partition block access failed.
 enum PartError<E> {
     Dev(E),
@@ -297,6 +301,25 @@ impl<D: Medium> FatStore<D> {
             fs.aim(per_mille);
             Ok(())
         })
+    }
+
+    /// Before a file of `bytes` is written: the allocator starts where they
+    /// lie free in one row, so the file can stream (`MAX_RUNS`,
+    /// private #769). No such row in `ROOM_SECTORS` of the FAT: at the longest one
+    /// there. Reads only. Inline: the board's bank-2 caller holds it.
+    #[inline(always)]
+    pub fn make_room(&mut self, vol: VolumeId, bytes: Bytes) -> Result<(), StoreError> {
+        let (lba, layout, now, mut hint) = self.open_op(vol)?;
+        let mut part = Part {
+            dev: &self.dev,
+            lba,
+            blocks: layout.blocks(),
+            dirty: None,
+        };
+        let made = Fs::new(&mut part, layout, &mut self.fat, &mut self.buf, &mut hint)
+            .make_room(bytes.get(), ROOM_SECTORS);
+        self.close_op(now, hint);
+        made.map_err(|e| self.op_error(e))
     }
 
     /// `Fs::runs` on the card, if it is still `vol`, each run's first block
