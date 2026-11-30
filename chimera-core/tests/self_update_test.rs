@@ -149,10 +149,7 @@ fn a_whole_paired_image_checks_into_its_runs() {
         .iter()
         .map(|(_, blocks)| blocks.get())
         .sum();
-    assert!(
-        blocks >= 912_288u32.div_ceil(512),
-        "the runs hold the whole image"
-    );
+    assert!(blocks >= 912_288u32.div_ceil(512));
 }
 
 #[test]
@@ -465,7 +462,7 @@ impl Store for Card {
 fn refused_on(card: &mut Card, bin: &[u8], unit: &Bank1Unit) -> String {
     let answer = bank1_run(card, &arg(bin), unit, never);
     assert!(answer.plan.is_none(), "{}", text(&answer));
-    assert_eq!(card.writes, 0);
+    assert_eq!(card.writes, 0, "a refusal writes nothing");
     text(&answer)
 }
 
