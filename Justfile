@@ -416,11 +416,12 @@ check-door-placed elf:
     for pat in "${pats[@]}" 'midi_map::codec::' 'va::osc::door::' 'va::osc::solo::' 'part_eq::dsp::' 'va::lbfm::render_loop' 'VaEngine>::render_loopfm' 'chimera_engine::lfo_glyph::draw::' 'voice_fx::fuzz::Fuzz' 'voice_fx::look::render' 'filter::clean::Clean>::fed$' 'filter::dirty::Dirty>::fed$' 'filter::ladder::Ladder>::fed$' 'filter::k2040::K2040>::fed::' 'filter::sem::kern::' 'ui::jog::Jog>::pass' 'va::noise::kern::' 'dsp::delay::grain::' 'dsp::delay::tape::' 'dsp::chorus::kern::' 'dsp::grain::core::' 'voice::gate::kern::' 'voice::depth::kern::' 'dsp::modal::kern::' 'dsp::modal::bowed::render_bowed$' 'StringVoice>::render$' 'StringVoice>::colour$' 'algo::engine::kern::' 'algo::kernel::Kernel>::render_ops::' 'ui::pit_tuner::calc::' 'ui::walk::machine_edit_in' 'ui::walk::tape_note_in' 'ui::walk::tape_held_in' 'ui::walk::tape_fmt_in' 'ui::walk::law_text_in' 'ui::walk::delay_note_in' 'ui::walk::readout_word_in' 'ui::walk::tape_writes_in' 'ui::walk::band_note_in' 'stretch::grain::Grains>::on' 'randomize::kern::' 'console::ed::' 'ui::notes::' 'part_peaks::kern::' 'ui::part_meter::' 'rev::duck::run' 'comp_key::kern::' 'Instrument>::clear_avail_in$' 'Instrument>::admit_sym_in$' 'Instrument>::strike_ready_in$' 'Instrument>::ringing_kits_in$' 'Instrument>::follows_in$'; do
         grep -E " [tT] .*$pat" <<< "$syms" | awk -v pat="$pat" '{{awk_hex}} { n++; a = hex($1); o = (a - hex("08100000")) % hex("40000"); if (a < hex("08100000") || a >= hex("08200000")) { print "not in bank 2: " $0 > "/dev/stderr"; bad = 1 } else if (a - hex("08100000") >= hex("80000") && (o < hex("400") || o >= hex("3FFE0"))) { print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print pat ": nothing linked" > "/dev/stderr"; exit bad || !n }'
     done
-    # So is the self-update (ADR 0344), wherever the board's door links it
-    # (not in the bench builds, which have no `card-put`): its checks, handoff
-    # and status lines.
-    if grep -qE ' [tT] .*chimera_board::selfupdate::' <<< "$syms"; then
-        grep -E ' [tT] .*(console::selfupdate::|chimera_board::selfupdate::)' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "self-update outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    # So is the self-update (ADR 0344), its checks, handoff and status lines:
+    # each module links wherever `put` does (`card-put`; no bench build).
+    if grep -qE ' [tT] .*console::put::' <<< "$syms"; then
+        for mod in 'console::selfupdate::' 'chimera_board::selfupdate::'; do
+            awk -v mod="$mod" '{{awk_hex}} $2 ~ /^[tT]$/ && index($0, mod) { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "self-update outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print mod ": nothing linked" > "/dev/stderr"; exit bad || !n }' <<< "$syms"
+        done
     fi
     # ed is pinned to the S4 group (ADR 0272), not anywhere in bank 2.
     grep -E ' [tT] .*console::ed::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "ed outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
