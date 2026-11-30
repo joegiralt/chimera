@@ -19,7 +19,7 @@
 ## Consequences
 - Nothing in the cells moves by itself. Off FLT, a page whose viz doesn't draw the routed parameter shows the route's amount and no motion.
 - Two goldens re-recorded, the two with a routed cell: `flt_clean_lfo`, `amp_vel_live`.
-- Its two commits stand alone: not accepted, they are dropped and 0152 stands.
+- Its commits (the five naming private #627) stand alone: not accepted, they are dropped and 0152 stands.
 
 ## Sources
 - private #575, private #626, private #627; ADR 0143, 0152, 0198.
