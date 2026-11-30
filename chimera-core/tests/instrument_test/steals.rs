@@ -116,6 +116,8 @@ fn stealing_a_releasing_voice_does_not_free_the_new_note() {
     assert!(n > 2);
     let mut shared = AudioShared::default();
     *shared.parts[1].params = ParamSnapshot::for_engine(EngineType::Modal);
+    // Every effect billed throughout (ADR 0361): the budget stays full.
+    shared.parts[5].params.out.sends = [SendLevel::FULL; 3];
     for (after_off, held) in [n - 2, n - 1, n, n + 1]
         .into_iter()
         .flat_map(|a| [(a, 0), (a, 20)])

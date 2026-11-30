@@ -16,7 +16,10 @@ use std::sync::atomic::Ordering;
 
 use chimera_core::audio_out::{DacSample, interleave};
 use chimera_core::dsp::SendLevel;
+use chimera_core::dsp::delay::{DelayParams, DelaySync};
 use chimera_core::dsp::fx_bus::FxParams;
+use chimera_core::dsp::fx_bus::awake::FxSet;
+use chimera_core::dsp::rev::sync::Tempo;
 use chimera_core::dsp::{NEVER_SKIP, SKIPS, Skip};
 use chimera_core::hw::{BLOCK_SIZE, SampleBudget};
 use chimera_core::instrument::AudioShared;
@@ -65,6 +68,22 @@ type Out = (Vec<DacSample>, Vec<u32>);
 /// (pair 1 takes the FX return) is exactly +0 throughout.
 /// From step `back`, if given, the reverb's MIX is back at its default.
 fn render(fx: FxParams, send: f32, pair: DacPair, skip: bool, back: Option<usize>) -> Vec<Out> {
+    render_turned(fx, send, pair, skip, |i, fx, _| {
+        if back == Some(i) {
+            fx.reverb.mix = FxParams::DEFAULT.reverb.mix;
+        }
+    })
+}
+
+/// `render`, `turn` moving the effects' settings (and the tempo) before
+/// each step.
+fn render_turned(
+    fx: FxParams,
+    send: f32,
+    pair: DacPair,
+    skip: bool,
+    turn: impl Fn(usize, &mut FxParams, &mut Tempo),
+) -> Vec<Out> {
     NEVER_SKIP.store(!skip, Ordering::Relaxed);
     let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
     let mut shared = Box::new(AudioShared::default());
@@ -74,9 +93,9 @@ fn render(fx: FxParams, send: f32, pair: DacPair, skip: bool, back: Option<usize
     let ch = shared.parts[0].mix.channel;
     let mut out = Vec::new();
     for (i, step) in score().into_iter().enumerate() {
-        if back == Some(i) {
-            shared.fx.reverb.mix = FxParams::DEFAULT.reverb.mix;
-        }
+        let mut tempo = rig.inst.tempo();
+        turn(i, &mut shared.fx, &mut tempo);
+        rig.inst.set_tempo(tempo);
         let ev = |n: u8, kind| NoteEvent {
             channel: ch,
             note: MidiNote::new(n).unwrap(),
@@ -278,4 +297,111 @@ fn the_master_stages_scaling_is_bit_for_bit_the_full_path() {
         (f.comp.vol, f.comp.pan) = (vol, pan);
         same(f, 0.5, DacPair::P2, false);
     }
+}
+
+/// Every effect setting turned, at different paces, while the tail has
+/// rung out: steps 4,000 to 7,700 of `score`, into the second burst.
+fn turned(step: usize, fx: &mut FxParams, tempo: &mut Tempo) {
+    if !(4_000..7_700).contains(&step) {
+        return;
+    }
+    let wave = |period: usize| (step % period) as f32 / period as f32;
+    // Back on a chorus TYPE well before the second burst: ADR 0214's skip
+    // runs FLANGER's and PHASER's LFO on under I and II.
+    if step % 97 == 0 && step < 6_500 {
+        fx.chorus.mode = ((step / 97) % 6) as u8;
+    } else if step == 6_500 {
+        fx.chorus.mode = FxParams::DEFAULT.chorus.mode;
+    }
+    (fx.chorus.mix, fx.chorus.depth, fx.chorus.rate) = (wave(13), wave(31), wave(53));
+    if step % 41 == 0 {
+        fx.delay.time_ms = 20.0 + 450.0 * wave(1_000);
+        fx.delay = fx.delay.with(
+            DelayParams::SYNC,
+            if step % 820 < 410 {
+                DelaySync::Sync.value()
+            } else {
+                DelaySync::Free.value()
+            },
+        );
+    }
+    (fx.delay.mix, fx.delay.feedback) = (wave(17), wave(37));
+    (fx.delay.saturation, fx.delay.tone) = (wave(23), wave(29));
+    (fx.delay.wow_flutter, fx.delay.rev_send) = (wave(43), SendLevel::new(wave(47)));
+    *tempo = Tempo(120.0 + 2.0 * wave(400));
+    (fx.reverb.size, fx.reverb.mix) = (wave(700), wave(19));
+    (fx.reverb.time, fx.reverb.smear) = (wave(61), wave(67));
+    if step == 7_699 {
+        (fx.chorus, fx.delay) = (FxParams::DEFAULT.chorus, FxParams::DEFAULT.delay);
+        fx.reverb.mix = FxParams::DEFAULT.reverb.mix;
+    }
+}
+
+/// Settings moving on resting effects change nothing but what they would:
+/// the skip runs through them (ADR 0361).
+#[test]
+fn settings_turned_at_rest_are_bit_for_bit_the_full_path() {
+    let _t = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    counts();
+    for flush in [false, true] {
+        let run = |skip| {
+            let go = || render_turned(fx(), 0.5, DacPair::P1, skip, turned);
+            if flush { flushed(go) } else { go() }
+        };
+        let (full, skipped) = (run(false), run(true));
+        let ran_of = counts();
+        for (at, (want, got)) in full.iter().zip(&skipped).enumerate() {
+            assert!(
+                want == got,
+                "flush {flush}: block {} pair {}",
+                at / 3,
+                at % 3 + 1
+            );
+        }
+        for skip in [Skip::Delay, Skip::Chorus, Skip::Ring, Skip::Decimator] {
+            assert!(ran(ran_of, skip), "{skip:?} never ran: {ran_of:?}");
+        }
+    }
+}
+
+/// An effect nothing sends to comes to rest once its tail ends and stays
+/// there whatever turns (TYPE aside), so its bill never moves for a knob
+/// or a wandering tempo (ADR 0361).
+#[test]
+fn resting_effects_stay_at_rest_under_every_turn() {
+    let _t = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    flushed(|| {
+        let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
+        let mut shared = Box::new(AudioShared::default());
+        shared.fx = fx();
+        shared.parts[0].params.out.sends = [SendLevel::new(0.5); 3];
+        let ch = shared.parts[0].mix.channel;
+        let ev = |kind| NoteEvent {
+            channel: ch,
+            note: MidiNote::A4,
+            kind,
+        };
+        rig.inst
+            .handle(ev(NoteKind::On(Velocity::DEFAULT)), &shared);
+        for _ in 0..200 {
+            rig.block(&shared);
+        }
+        assert!(rig.fx.resting().is_empty());
+        rig.inst.handle(ev(NoteKind::Off), &shared);
+        shared.parts[0].params.out.sends = [SendLevel::OFF; 3];
+        let rested = (0..8_000).find(|_| {
+            rig.block(&shared);
+            rig.fx.resting() == FxSet::ALL
+        });
+        assert!(rested.is_some(), "{:?} after 10 s", rig.fx.resting());
+        for step in 4_000..7_700 {
+            let mut tempo = rig.inst.tempo();
+            let mode = shared.fx.chorus.mode;
+            turned(step, &mut shared.fx, &mut tempo);
+            shared.fx.chorus.mode = mode;
+            rig.inst.set_tempo(tempo);
+            rig.block(&shared);
+            assert_eq!(rig.fx.resting(), FxSet::ALL, "block {step}");
+        }
+    });
 }

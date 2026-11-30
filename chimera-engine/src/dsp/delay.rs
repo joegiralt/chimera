@@ -758,9 +758,14 @@ pub struct TapeDelay {
     /// block at a time (saturating): at `MAX_DELAY_SAMPLES` the line is all
     /// zero (`tape::run`'s idle skip).
     zeros: u32,
+    /// The last block took the idle skip.
+    rests: bool,
+    /// Hears nothing sent (`hold`): only ever at rest, where the idle skip
+    /// plays it.
+    held: bool,
 }
 
-crate::in_place::field_list!(TapeDelay => TapeDelay { buffer, write_pos, lp_state, transport, time, next, fade, primed, aim, fold, speed, mix, feedback, saturation, tone, mechanics, grain, zeros });
+crate::in_place::field_list!(TapeDelay => TapeDelay { buffer, write_pos, lp_state, transport, time, next, fade, primed, aim, fold, speed, mix, feedback, saturation, tone, mechanics, grain, zeros, rests, held });
 
 /// One block's eased settings, each `(from, to)`.
 #[derive(Clone, Copy)]
@@ -819,7 +824,20 @@ impl TapeDelay {
             mechanics: Ease::default(),
             grain: grain::State::NEW,
             zeros: 0,
+            rests: false,
+            held: false,
         }
+    }
+
+    /// The last block took the idle skip: the next does on a +0 send,
+    /// whatever its settings but TYPE do (ADR 0361).
+    pub fn rests(&self) -> bool {
+        self.rests
+    }
+
+    /// Whether it hears nothing sent, till told otherwise (ADR 0361).
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
     }
 
     /// TAPE's head: its delay in samples, and the samples its crossfade

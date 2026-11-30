@@ -429,6 +429,12 @@ impl Ring {
         self.lp.iter().all(|&s| s == 0.0) && arena.lines().iter().all(|&s| s == 0)
     }
 
+    /// Every line and DAMP state is known +0: a +0 send's block is skipped.
+    #[inline(always)]
+    pub fn rests(&self) -> bool {
+        self.zeros as usize >= RING_LEN && crate::dsp::all_pos_zero(&self.lp)
+    }
+
     /// `u` is the decimated send (1.0 full scale); `l` and `r` get the tap
     /// sums in LSBs. The lines span the whole arena.
     pub fn process(
@@ -440,22 +446,25 @@ impl Ring {
         r: &mut [f32; HALF],
     ) {
         let lines = arena.lines_mut();
+        let silent = crate::dsp::all_pos_zero(u);
+        if silent && self.idle(blk) {
+            // The block `run` would play, every bit of it (private #793): in a
+            // SIZE crossfade too, whose both reads are 0 (ADR 0361).
+            l.fill(0.0);
+            r.fill(0.0);
+            self.head = wrap(self.head as usize + HALF) as u16;
+            self.xf = self.xf.saturating_sub(HALF as u16);
+            self.zeros = self.zeros.saturating_add(HALF as u16);
+            crate::dsp::skipped(crate::dsp::Skip::Ring);
+            return;
+        }
         // A SIZE crossfade never runs under SMEAR: `QuadState` asks for
         // one only with SMEAR at rest.
         if self.xf > 0 {
             debug_assert!(blk.smear.is_none());
             self.run::<true, false>(lines, u, blk, l, r);
             self.zeros = 0;
-        } else if crate::dsp::all_pos_zero(u) {
-            if self.idle(blk) {
-                // The block `run` would play, every bit of it (private #793).
-                l.fill(0.0);
-                r.fill(0.0);
-                self.head = wrap(self.head as usize + HALF) as u16;
-                self.zeros = self.zeros.saturating_add(HALF as u16);
-                crate::dsp::skipped(crate::dsp::Skip::Ring);
-                return;
-            }
+        } else if silent {
             // A silent send: count the writes, for `idle`.
             self.run::<false, true>(lines, u, blk, l, r);
         } else {
@@ -469,12 +478,11 @@ impl Ring {
     /// state +0, under finite gains and DAMP. Each read is then 0, each
     /// DAMP state `q_round_fixed(+0 + a·0)`, 0 again, each write a
     /// rounding of ±0, 0, and each tap sum `+0 + Σ w·(+0)`, +0. Only the
-    /// head moves. Not crossfading (`process` checks).
+    /// head moves, and a SIZE crossfade's count.
     #[inline(always)]
     fn idle(&self, blk: &RingBlock) -> bool {
         crate::dsp::may_skip()
-            && self.zeros as usize >= RING_LEN
-            && crate::dsp::all_pos_zero(&self.lp)
+            && self.rests()
             && blk
                 .gains_from
                 .iter()

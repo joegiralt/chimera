@@ -35,6 +35,10 @@ pub(super) fn wake_note(inst: &mut Instrument, shared: &mut AudioShared) {
     inst.handle_with(ev, shared, &NO_POOL);
 }
 
+/// No wake: the pool filled beside the bus asleep, and left there.
+#[cfg(feature = "bench-stress")]
+pub(super) fn wake_none(_: &mut Instrument, _: &mut AudioShared) {}
+
 /// Part 6's sends swept up from 0 under its held chord.
 #[cfg(feature = "bench-stress")]
 pub(super) fn wake_send(_: &mut Instrument, shared: &mut AudioShared) {

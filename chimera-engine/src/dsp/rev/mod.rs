@@ -27,12 +27,12 @@ use core::mem::MaybeUninit;
 
 use chimera_hal::BLOCK_SIZE;
 
-use crate::dsp::Stereo;
 use crate::dsp::clampf;
 use crate::dsp::ease::{Ease, Gate, at, ease_coeff, step_of};
 use crate::dsp::halfband::{Decimator, HALF, Interpolator};
 use crate::dsp::reverb::{ReverbParams, ReverbType, knobs};
 use crate::dsp::ring::{FULL_SCALE, STAGES, WET_GAIN, smear_depth, smear_hz};
+use crate::dsp::{Stereo, Unit};
 use arena::ReverbArena;
 use bloom::Bloom;
 use burst::BurstEngine;
@@ -133,15 +133,20 @@ pub struct Reverb {
     tail: TailGate,
     /// REV › DUCK (ADR 0295): its follower and gain, at rest `Duck::REST`.
     duck: duck::Duck,
+    /// The last block took every idle skip.
+    rests: bool,
+    /// Hears nothing sent (`hold`): only ever at rest, where the idle skip
+    /// plays it.
+    held: bool,
 }
 
 #[cfg(any(test, feature = "smear-probe"))]
 crate::in_place::field_list!(Reverb => Reverb {
-    arena, kind, state, phase, latched, dec, up_l, up_r, smear, smear_on, wander, wanders_rate, wanders_set, frozen, hard_gate, paths, depth, mix, fold, tail, duck
+    arena, kind, state, phase, latched, dec, up_l, up_r, smear, smear_on, wander, wanders_rate, wanders_set, frozen, hard_gate, paths, depth, mix, fold, tail, duck, rests, held
 });
 #[cfg(not(any(test, feature = "smear-probe")))]
 crate::in_place::field_list!(Reverb => Reverb {
-    arena, kind, state, phase, latched, dec, up_l, up_r, smear, smear_on, wander, wanders_rate, wanders_set, frozen, paths, depth, mix, fold, tail, duck
+    arena, kind, state, phase, latched, dec, up_l, up_r, smear, smear_on, wander, wanders_rate, wanders_set, frozen, paths, depth, mix, fold, tail, duck, rests, held
 });
 
 /// QUAD's SMEAR seed: its four lines' wanders hash it.
@@ -186,7 +191,21 @@ impl Reverb {
             fold: FoldState(0),
             tail: TailGate::new(),
             duck: duck::Duck::REST,
+            rests: false,
+            held: false,
         }
+    }
+
+    /// The last block took every idle skip: the next does on a +0 send,
+    /// whatever its settings but TYPE and DUCK do (ADR 0361). QUAD's alone:
+    /// the other TYPEs run their engines on.
+    pub fn rests(&self) -> bool {
+        self.rests
+    }
+
+    /// Whether it hears nothing sent, till told otherwise (ADR 0361).
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
     }
 
     pub fn init_in_place(slot: &mut MaybeUninit<Self>) -> &mut Self {
@@ -442,6 +461,7 @@ impl Reverb {
         }
         let phase = self.phase;
         self.phase = phase.next();
+        self.rests = false;
         let (from, to) = self.mix.step(mix, ease_coeff(sample_rate));
         if let SwitchPhase::Clear { left } = phase {
             // The arena isn't read until FADE IN: a part-zeroed one is never heard.
@@ -464,7 +484,10 @@ impl Reverb {
         };
         let mut u = [0.0f32; HALF];
         // A +0 send on a +0 history decimates to +0s (private #793).
-        if crate::dsp::may_skip() && crate::dsp::all_pos_zero(send) && self.dec.is_rest() {
+        let unsent = crate::dsp::may_skip()
+            && (self.held || crate::dsp::all_pos_zero(send))
+            && self.dec.is_rest();
+        if unsent {
             crate::dsp::skipped(crate::dsp::Skip::Decimator);
         } else {
             self.dec.process(send, &mut u);
@@ -629,6 +652,12 @@ impl Reverb {
         // input. AMOUNT 0 and let go, it returns at once: the return bit for
         // bit.
         duck::step(&mut self.duck, send, p, sample_rate, out);
+        // Before the switch's ramp's return: a switch isn't rest.
+        self.rests = unsent
+            && kept
+            && phase == SwitchPhase::Running
+            && self.duck.idle(Unit::new(p.duck))
+            && matches!(&self.state, EngineState::Quad(q) if q.ring().rests());
         // The switch's ramp: its own pass, so FADE IN is a fresh engine's
         // return times the ramp, bit for bit.
         if let Some(r) = phase.gains() {

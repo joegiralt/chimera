@@ -7,6 +7,7 @@ use super::{
 };
 use crate::MidiChannel;
 use crate::dsp::engines::EngineCtx;
+use crate::dsp::fx_bus::FxBus;
 use crate::dsp::knobs::Pace;
 use crate::dsp::rev::sync::Tempo;
 use crate::dsp::voice::Own;
@@ -188,6 +189,19 @@ impl Instrument {
     /// notes and its render, so a note after the load plays the new Sound.
     pub(super) fn fade_replaced(&mut self, shared: &AudioShared) {
         let _ = Self::part_door(|d| d.fade_replaced(self, shared));
+    }
+
+    /// The block's start, `fade_replaced` first (`AdmitDoor::open_block`).
+    /// With the door closed the bus's effects don't run: billed whole.
+    pub(super) fn open_block(&mut self, fx: &mut FxBus, shared: &AudioShared) {
+        let billing = super::bus::Billing {
+            smart: self.smart_load(shared),
+            recost: Self::recost,
+        };
+        if Self::part_door(|d| d.open_block(self, fx, shared, billing)).is_none() {
+            self.bus_cost = FxBus::COST;
+            self.recost(shared);
+        }
     }
 
     /// `f` on `AdmitDoor`'s entries for a Part's Sound (private #14, private #164):

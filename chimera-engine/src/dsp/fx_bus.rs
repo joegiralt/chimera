@@ -34,6 +34,9 @@ use crate::dsp::tape::TapeParams;
 use crate::hw::{Cost, DAC_PAIRS, FX_BUS_BUDGET};
 use crate::in_place::uninit_at;
 
+pub mod awake;
+use awake::{Fx, FxSet};
+
 /// Sends per part, in this order: chorus, delay, reverb.
 pub const FX_SENDS: usize = 3;
 
@@ -114,8 +117,8 @@ impl Default for FxBus {
 
 impl FxBus {
     /// The whole bus at its worst settings, with the Instrument's mixing
-    /// and the output limiter; reserved from the voice budget whether or
-    /// not an effect is on. The bench's BUS row runs `mix_parts`, so it
+    /// and the output limiter: what it reserves from the voice budget with
+    /// every effect awake (`awake_cost`, ADR 0361). The bench's BUS row runs `mix_parts`, so it
     /// times the limiter too (ADR 0050); the master tape counts only in
     /// the build that runs it (ADR 0055). Each benched BUS row plus the
     /// settings' eases, run every block (ADR 0061): 6.5 instructions a
@@ -303,6 +306,31 @@ impl FxBus {
         self.limiter.process(dac, sample_rate);
         self.master_out
             .apply(dac.out_mut(), &params.comp, sample_rate);
+    }
+
+    /// The effects whose last block only moved their heads: a block on no
+    /// send leaves them there (ADR 0361).
+    pub fn resting(&self) -> FxSet {
+        FxSet::EMPTY
+            .with_if(Fx::Chorus, self.chorus.rests())
+            .with_if(Fx::Delay, self.delay.rests())
+            .with_if(Fx::Reverb, self.reverb.rests())
+    }
+
+    /// This block `held` hear nothing sent, so they stay at rest; `opened`
+    /// hear theirs again from 0 (the sends ease in, REV SEND too).
+    pub fn hold(&mut self, held: FxSet, opened: FxSet) {
+        self.chorus.hold(held.contains(Fx::Chorus));
+        self.delay.hold(held.contains(Fx::Delay));
+        self.reverb.hold(held.contains(Fx::Reverb));
+        if opened.contains(Fx::Reverb) {
+            self.rev_send.land(0.0);
+        }
+    }
+
+    /// What the bus bills with `on` awake (ADR 0361).
+    pub const fn awake_cost(on: FxSet) -> Cost {
+        awake::bus_cost(on)
     }
 
     /// The delay, for reading its fold.

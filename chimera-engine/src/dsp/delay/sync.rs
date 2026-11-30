@@ -12,11 +12,12 @@
 //! it. The notes, the tempo and the fold's state and marks are the
 //! reverb's (`rev::sync`).
 
-use super::tape::span;
+use super::tape::{lp_coef, span};
 use super::{
     DelayNote, DelayParams, DelaySync, Eased, MAX_DELAY_SAMPLES, TIME_FADE, Tap, TapeDelay,
 };
 use crate::dsp::clampf;
+use crate::dsp::ease::{at, step_of};
 use crate::dsp::rev::sync::{Division, FoldState, GATE_LENGTH, HYST, Tempo};
 use chimera_hal::BLOCK_SIZE;
 
@@ -103,7 +104,7 @@ pub enum Cause {
 pub struct Slide {
     from: f32,
     to: f32,
-    lands: f32,
+    pub(super) lands: f32,
 }
 
 impl Slide {
@@ -217,6 +218,68 @@ pub fn aim(d: &mut TapeDelay, p: &DelayParams, tempo: Tempo, fs: u32) -> (Tap, O
     }
     (d.next, d.fade) = (tap.base(), TIME_FADE);
     (tap, None)
+}
+
+/// Under this the tone's state writes the line 0 at any setting, whatever
+/// the gain (at most 7) and FDBK (at most 2): `to_line` truncates at 2⁻¹⁴.
+const UNWRITTEN: f32 = 1e-9;
+
+/// One block of TAPE on a +0 send and an all-zero line with its settings
+/// moving, the block `span` would play, every bit of it (ADR 0361): the
+/// head reads +0 wherever it is, so the return is the send's own +0s and
+/// the line stays; the transport, the write head, the tone's state on that
+/// +0 and a TIME crossfade move as each sample moves them. False, with
+/// nothing done, where that isn't so.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn settle(
+    delay: &mut TapeDelay,
+    buf: &[f32; BLOCK_SIZE],
+    tap: &Tap,
+    eased: &Eased,
+) -> bool {
+    let settings = [
+        eased.mix,
+        eased.feedback,
+        eased.saturation,
+        eased.tone,
+        eased.mechanics,
+    ];
+    let rests = crate::dsp::may_skip()
+        && delay.zeros >= MAX_DELAY_SAMPLES as u32
+        && crate::dsp::all_pos_zero(buf)
+        && settings
+            .iter()
+            .all(|s| (0.0..=2.0).contains(&s.0) && (0.0..=2.0).contains(&s.1))
+        && delay.lp_state.abs() <= UNWRITTEN
+        && delay.time.is_finite()
+        && delay.next.is_finite()
+        && delay.transport.is_finite()
+        && tap.base.is_finite()
+        && tap.wow.is_finite()
+        && tap.flutter.is_finite();
+    if !rests {
+        return false;
+    }
+    let coef = (lp_coef(eased.tone.0), lp_coef(eased.tone.1));
+    let step = step_of(coef, BLOCK_SIZE);
+    for sample in 0..BLOCK_SIZE {
+        delay.transport.advance(tap);
+        delay.lp_state += at(coef.0, step, sample) * (0.0 - delay.lp_state);
+    }
+    delay.write_pos += BLOCK_SIZE;
+    if delay.write_pos >= MAX_DELAY_SAMPLES {
+        delay.write_pos -= MAX_DELAY_SAMPLES;
+    }
+    delay.zeros = delay.zeros.saturating_add(BLOCK_SIZE as u32);
+    if delay.fade > 0 {
+        delay.fade -= BLOCK_SIZE as u16;
+        if delay.fade == 0 {
+            delay.time = delay.next;
+        }
+    }
+    crate::dsp::skipped(crate::dsp::Skip::Delay);
+    true
 }
 
 /// One gliding block of TAPE: `tape::span`, its head moving.

@@ -14,6 +14,7 @@ use chimera_theory::Note;
 
 use super::{AudioShared, Instrument, NoteOrigin, Paid};
 use crate::MidiNote;
+use crate::dsp::fx_bus::FxBus;
 use crate::hw::{Cost, MAX_VOICES};
 use crate::params::EngineType;
 use crate::part::PartMode;
@@ -71,6 +72,7 @@ pub struct AdmitDoor {
     ramps: fn(&AudioShared) -> super::part_sound::Ramps,
     streams: fn(&AudioShared, &GateView<'_>) -> bool,
     make_room: fn(&mut Instrument, PickAt, Cost) -> Option<VoiceIdx>,
+    open_block: fn(&mut Instrument, &mut FxBus, &AudioShared, super::bus::Billing),
 }
 
 /// `AdmitDoor::strike_ready`'s entry.
@@ -130,6 +132,17 @@ impl AdmitDoor {
         cost: Cost,
     ) -> Option<VoiceIdx> {
         (self.make_room)(inst, at, cost)
+    }
+
+    #[inline(always)]
+    pub(crate) fn open_block(
+        &self,
+        inst: &mut Instrument,
+        fx: &mut FxBus,
+        shared: &AudioShared,
+        billing: super::bus::Billing,
+    ) {
+        (self.open_block)(inst, fx, shared, billing)
     }
 
     #[inline(always)]
@@ -210,6 +223,7 @@ impl Instrument {
         ramps: Self::ramps_in,
         streams: Self::streams_in,
         make_room: Self::make_room_in,
+        open_block: Self::open_block_in,
     };
 
     /// Whether any Part plays TAPE on a streamed source: its notes may

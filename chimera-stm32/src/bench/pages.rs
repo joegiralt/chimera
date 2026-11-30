@@ -387,12 +387,14 @@ pub(super) fn stress_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
     hold(clocks);
     show_phases(rec, &[("ST1", sp1), ("ST2", sp2)]);
     hold(clocks);
-    // The awake bill's wakes (ADR 0261's readings), keys first, SIZE still: a live
-    // note that wakes the reverb, a send swept up under the chord; with
-    // `orbit`, ORBIT playing through both and its refusals counted.
-    let (still, _) = rig.stress(true, still_reverb, &[], false, None);
-    let (note, _) = rig.stress(true, still_reverb, &[], false, Some(wake_note));
-    let (send, _) = rig.stress(true, still_reverb, &[], false, Some(wake_send));
+    // The awake bill's wakes (ADR 0361), from the bus asleep, SIZE still and
+    // every Part's keys held to the budget: none, a live note whose Part's
+    // reverb send opens with it, every send of Part 6 opened under the
+    // chord; with `orbit`, ORBIT playing through all three and its refusals
+    // counted.
+    let (still, _) = rig.stress(false, still_reverb, &[], false, Some(wake_none));
+    let (note, _) = rig.stress(false, still_reverb, &[], false, Some(wake_note));
+    let (send, _) = rig.stress(false, still_reverb, &[], false, Some(wake_send));
     rec.clear();
     rec.heading("WAKE");
     let row = |r: &Stress| (r.worst, r.most, r.refused, r.billed);
@@ -444,6 +446,7 @@ pub(super) fn reverb_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
     // awake (the delay without REV SEND); each alone asleep.
     let (o, h) = (SendLevel::OFF, SendLevel::new(0.5));
     let asleep = rig.time_bus_awake(worst_steady, [o, o, o]);
+    let tail = rig.time_bus_tail();
     let alone = [
         rig.time_bus_awake(worst_steady, [h, o, o]),
         rig.time_bus_awake(worst_dry_delay, [o, h, o]),
@@ -461,7 +464,7 @@ pub(super) fn reverb_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
     show_lines(
         rec,
         [
-            format_args!("BUS ASLEEP {asleep}"),
+            format_args!("BUS ASLEEP {asleep} TAIL {tail}"),
             format_args!("AWAKE CHO {ac} DLY {ad} REV {ar}"),
             format_args!("ASLEEP CHO {wc} DLY {wd} REV {wr}"),
         ]

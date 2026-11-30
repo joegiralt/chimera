@@ -8,6 +8,7 @@ use chimera_hal::BLOCK_SIZE;
 use super::{AudioShared, DacBlocks};
 use crate::comp_key::Pairs;
 use crate::dsp::ease::{Ease, GATE_BLOCKS, ease_coeff, step_of};
+use crate::dsp::fx_bus::awake::{Fx, FxSet, Wake};
 use crate::dsp::fx_bus::{FX_SENDS, FxBus};
 use crate::dsp::rev::sync::Tempo;
 use crate::dsp::{Gain, Stereo};
@@ -38,6 +39,9 @@ pub struct MixState {
     gains: [[Ease; MIX_GAINS]; MAX_PARTS],
     /// Each Part's DAC pair, crossfaded when OUT moves it.
     routes: [Option<Route>; MAX_PARTS],
+    /// The sends, and those held shut while an effect's room is made (ADR
+    /// 0361).
+    pub(super) wake: Wake,
 }
 
 /// A Part's DAC pair. An OUT moved while the Part sounds crossfades from
@@ -95,6 +99,18 @@ impl Route {
 pub(super) const MIX_GAINS: usize = 2 + FX_SENDS;
 
 impl MixState {
+    /// The sends to `opened` start again from 0: each eases in from its
+    /// next block.
+    pub(super) fn restart_sends(&mut self, opened: FxSet) {
+        for gains in &mut self.gains {
+            for (ease, fx) in gains[2..].iter_mut().zip(Fx::ALL) {
+                if opened.contains(fx) {
+                    ease.land(0.0);
+                }
+            }
+        }
+    }
+
     fn pan_gains(&mut self, p: usize, pan: f32) -> (f32, f32) {
         match self.pans[p] {
             Some((bits, g)) if bits == pan.to_bits() => g,

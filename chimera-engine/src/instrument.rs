@@ -30,6 +30,7 @@ use crate::voice_alloc::Allocator;
 use crate::{MidiChannel, MidiNote, Velocity};
 
 mod admission;
+mod bus;
 mod part_sound;
 mod part_terms;
 mod room;
@@ -230,9 +231,9 @@ pub struct Instrument {
     lfo_clocks: [LfoClock; MAX_PARTS],
     /// How they move: glide, or land (`land_knobs`).
     knob_pace: Pace,
-    /// The reverb's reserve from the budget this block, with GRAIN's
-    /// (ADR 0202), and the reverb's tracker.
-    rev_extra: Cost,
+    /// The bus's reserve from the budget this block (`bus_in`), and the
+    /// reverb's tracker.
+    bus_cost: Cost,
     rev_bill: RevBill,
     /// Each Part's terms past `PART_REST` while it sounds (`part_cost`),
     /// as `recost` last read them: `reserved`'s, never a voice's.
@@ -281,6 +282,6 @@ pub const SYM_CLEAR_CYCLES_PER_BYTE: u32 = 8;
 pub const BLOCK_OVERHEAD: Cost = Cost(160);
 pub const PART_OVERHEAD: Cost = Cost(230);
 
-crate::in_place::field_list!(Instrument => Instrument { voices, sym, alloc, note_channel, note_origin, keys, held_keys, harmony, tempo, resnap_to, sounding, waiting, buses, sends, mix, sample_rate, last_kind, clear_left, clear_backlog, costs, costed, costings, wheel, expr, master, poly, pedal, sustained, bend_k, knobs, lfo_clocks, knob_pace, rev_extra, rev_bill, part_bills, tune_ease, tune, tuned, streaming, eq, widths, faded, ramps });
+crate::in_place::field_list!(Instrument => Instrument { voices, sym, alloc, note_channel, note_origin, keys, held_keys, harmony, tempo, resnap_to, sounding, waiting, buses, sends, mix, sample_rate, last_kind, clear_left, clear_backlog, costs, costed, costings, wheel, expr, master, poly, pedal, sustained, bend_k, knobs, lfo_clocks, knob_pace, bus_cost, rev_bill, part_bills, tune_ease, tune, tuned, streaming, eq, widths, faded, ramps });
 
 const SYMPATHETIC: SlotKind = SlotKind::Modal(ResonatorMode::Sympathetic);

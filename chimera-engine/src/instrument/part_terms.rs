@@ -9,7 +9,6 @@
 
 use super::{Instrument, PartAudio};
 use crate::budget::PART_REST;
-use crate::dsp::fx_bus::FxBus;
 use crate::dsp::knobs::Knobs;
 use crate::hw::Cost;
 use crate::part_eq::bill::SmartBill;
@@ -100,11 +99,10 @@ impl Instrument {
         reserved + self.alloc.live_cost() <= self.alloc.budget().as_cost()
     }
 
-    /// What every block reserves beside the voices but ORBIT's: the bus,
-    /// the reverb TYPE's and the delay's extras, the control reserve, and
-    /// each sounding Part's terms.
+    /// What every block reserves beside the voices but ORBIT's: the bus
+    /// (`bus_in`), the control reserve, and each sounding Part's terms.
     pub(super) fn fixed_reserve(&self) -> Cost {
-        FxBus::COST + self.rev_extra + crate::budget::CONTROL_RESERVE + self.part_terms()
+        self.bus_cost + crate::budget::CONTROL_RESERVE + self.part_terms()
     }
 
     /// A sounding Part's terms past `PART_REST`: its knobs (ADR 0112),

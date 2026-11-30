@@ -31,10 +31,13 @@ pub fn run(
     sample_rate: u32,
     insert: bool,
 ) -> bool {
+    if d.held {
+        buf.fill(0.0);
+    }
     #[cfg(any(feature = "bank2", not(target_os = "none")))]
     if params.kind() == DelayType::Grain || d.grain.share != crate::dsp::Unit::ZERO {
         // GRAIN writes the line its own way: TAPE's count starts again.
-        d.zeros = 0;
+        (d.zeros, d.rests) = (0, false);
         super::grain::run(d, buf, params, tempo, sample_rate, insert);
         return false;
     }
@@ -43,6 +46,11 @@ pub fn run(
     let (tap, slide) = super::sync::aim(d, params, tempo, sample_rate);
     let e = d.eased(params, sample_rate);
     if let Some(s) = slide {
+        d.rests = super::sync::settle(d, buf, &tap, &e);
+        if d.rests {
+            d.time = s.lands;
+            return true;
+        }
         super::sync::glide(d, buf, &tap, e, s, insert);
         return false;
     }
@@ -59,6 +67,11 @@ pub fn run(
         }
         d.zeros = d.zeros.saturating_add(BLOCK_SIZE as u32);
         crate::dsp::skipped(crate::dsp::Skip::Delay);
+        d.rests = true;
+        return true;
+    }
+    d.rests = super::sync::settle(d, buf, &tap, &e);
+    if d.rests {
         return true;
     }
     match (d.fade > 0, e.moving()) {
@@ -97,7 +110,7 @@ fn idle(
         return false;
     }
     let lp = d.lp_state;
-    let c = 0.2 + e.tone.0 * 0.75;
+    let c = lp_coef(e.tone.0);
     if !lp.is_finite() || (lp + c * (0.0 - lp)).to_bits() != lp.to_bits() {
         return false;
     }
@@ -106,6 +119,12 @@ fn idle(
     let mix = e.mix.0;
     let dry_gain = if insert { 1.0 - mix } else { 0.0 };
     to_line(0.0 + saturated * e.feedback.0) == 0 && (0.0 * dry_gain + 0.0 * mix).to_bits() == 0
+}
+
+/// TONE's low-pass coefficient in the feedback (higher, brighter).
+#[inline(always)]
+pub(super) fn lp_coef(tone: f32) -> f32 {
+    0.2 + tone * 0.75
 }
 
 /// The block: `FADE` while a TIME crossfade runs, `RAMP` while any
@@ -122,9 +141,7 @@ pub(super) fn span<const FADE: bool, const RAMP: bool, const GLIDE: bool>(
     insert: bool,
 ) {
     let ramp = |v: (f32, f32)| (v.0, step_of(v, BLOCK_SIZE));
-    // Tone: LP coefficient (higher = brighter)
-    let lp = |t: f32| 0.2 + t * 0.75;
-    let lp_coeff = ramp((lp(e.tone.0), lp(e.tone.1)));
+    let lp_coeff = ramp((lp_coef(e.tone.0), lp_coef(e.tone.1)));
     let gain = |s: f32| 1.0 + s * 3.0;
     let (g0, g1) = (gain(e.saturation.0), gain(e.saturation.1));
     let sat_gain = ramp((g0, g1));
