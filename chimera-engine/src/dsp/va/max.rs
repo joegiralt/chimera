@@ -41,19 +41,19 @@ impl<'a> Listed<'a> {
         Self { wave, steps }
     }
 
-    /// The wave `t` samples before slot `slot` (at least 1) and its slope a
+    /// The wave `ago` samples before slot `slot` (at least 1) and its slope a
     /// sample, its own step `size` there left out: between the samples
     /// around it, or, where the second is the next block's, on past the
     /// last two.
     #[inline(always)]
-    fn at(&self, slot: usize, t: f32, size: f32) -> (f32, f32) {
+    fn at(&self, slot: usize, ago: f32, size: f32) -> (f32, f32) {
         let before = self.wave[(slot - 1) % BLOCK_SIZE];
         let slope = if slot < BLOCK_SIZE {
             self.wave[slot] - size - before
         } else {
             self.end_slope()
         };
-        (before + (1.0 - t) * slope, slope)
+        (before + (1.0 - ago) * slope, slope)
     }
 
     /// The slope over the block's last two samples, less a step between
@@ -75,14 +75,14 @@ impl<'a> Listed<'a> {
 /// `h·(a + b + x·|a − b|)`: its step, and its slope's jump where the larger
 /// changes.
 #[inline(always)]
-fn jump(size: f32, gap: f32, turn: f32, (h, hx): (f32, f32)) -> (f32, f32) {
+fn jump(size: f32, gap: f32, turn: f32, (half, bent): (f32, f32)) -> (f32, f32) {
     let now = gap + size;
-    let step = h * size + hx * (now.abs() - gap.abs());
+    let step = half * size + bent * (now.abs() - gap.abs());
     let bend = if (gap < 0.0) == (now < 0.0) {
         0.0
     } else {
         // |a − b|'s slope turns from −sign to +sign of the new gap
-        2.0f32.copysign(now) * turn * hx
+        2.0f32.copysign(now) * turn * bent
     };
     (step, bend)
 }
@@ -132,22 +132,27 @@ impl MaxSteps {
         &mut self,
         waves: [&Listed<'_>; 2],
         out: &mut [f32; BLOCK_SIZE],
-        l: &Lanes,
-        g: &[f32; BLOCK_SIZE],
+        lanes: &Lanes,
+        ducking: &[f32; BLOCK_SIZE],
     ) {
         #[cfg(any(test, feature = "test-support"))]
         if self.off {
             return;
         }
-        let (from, step, bend) = l.norm;
+        let (from, step, bend) = lanes.norm;
         let mut pending = [0.0f32; 2];
-        let duck = |at: usize| if DUCKED { g[at] } else { 1.0 };
+        let duck = |at: usize| if DUCKED { ducking[at] } else { 1.0 };
         for (at, fix) in self.pending.into_iter().enumerate() {
             out[at] += fix * from * duck(at);
         }
         for (own, other, ties) in [(waves[0], waves[1], true), (waves[1], waves[0], false)] {
             let mut near = 0;
-            for &Step { slot, t, d: size } in &own.steps {
+            for &Step {
+                slot,
+                t: ago,
+                d: size,
+            } in &own.steps
+            {
                 if slot == END {
                     break;
                 }
@@ -158,22 +163,25 @@ impl MaxSteps {
                 // first (at one instant OSC 2's does)
                 let met = &other.steps[near % STEPS];
                 let (met, past) = if met.slot == slot {
-                    let first = met.t > t || (ties && met.t == t);
+                    let first = met.t > ago || (ties && met.t == ago);
                     (met.d, if first { met.d } else { 0.0 })
                 } else {
                     (0.0, 0.0)
                 };
-                let (value, slope) = own.at(slot, t, size);
-                let (under, under_slope) = other.at(slot, t, met);
-                let n = slot as f32;
-                let x = l.amount.0 + l.amount.1 * (n + 1.0);
-                let h = max_gain(x);
+                let (value, slope) = own.at(slot, ago, size);
+                let (under, under_slope) = other.at(slot, ago, met);
+                let place = slot as f32;
+                let x = lanes.amount.0 + lanes.amount.1 * (place + 1.0);
+                let half = max_gain(x);
                 let gap = value - (under + past);
-                let (y, bend6) = jump(size, gap, slope - under_slope, (h, h * x));
+                let (y, bend6) = jump(size, gap, slope - under_slope, (half, half * x));
                 // the BLEP's and the BLAMP's residuals (`blep`)
-                let (half, sixth, u) = (0.5 * y, bend6 * (1.0 / 6.0), 1.0 - t);
-                let fixes = [t * t * (half + sixth * t), u * u * (sixth * u - half)];
-                let norm = from + n * step + 0.5 * n * (n - 1.0) * bend;
+                let (step2, slope6, rest) = (0.5 * y, bend6 * (1.0 / 6.0), 1.0 - ago);
+                let fixes = [
+                    ago * ago * (step2 + slope6 * ago),
+                    rest * rest * (slope6 * rest - step2),
+                ];
+                let norm = from + place * step + 0.5 * place * (place - 1.0) * bend;
                 if slot < BLOCK_SIZE - 1 {
                     out[slot] += fixes[0] * norm * duck(slot);
                     out[slot + 1] += fixes[1] * norm * duck(slot + 1);
@@ -195,28 +203,28 @@ impl VaEngine {
     /// first, so OSC 1's marks, its wraps and sub flips, are the block's),
     /// its kinks as ever, its steps' jumps after.
     #[inline(never)]
-    pub fn render_max_steps(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
+    pub fn render_max_steps(&mut self, out: &mut [f32; BLOCK_SIZE], lanes: &Lanes, gain: Gain) {
         let Self {
             osc: [o1, o2],
             stab,
             jit,
-            osc2: b,
+            osc2: wave2,
             marks: mk,
             ..
         } = self;
-        let js = JitterScale::new(l.d);
+        let js = JitterScale::new(lanes.d);
         door::osc2_steps(
             o2,
-            b,
+            wave2,
             mk,
-            &l.osc[1],
+            &lanes.osc[1],
             &mut jit[1],
             stab,
             js,
             &ZEROS,
             (0.0, 0.0),
         );
-        am::osc1_steps(o1, out, mk, &l.osc[0], &mut jit[0], stab, js);
+        am::osc1_steps(o1, out, mk, &lanes.osc[0], &mut jit[0], stab, js);
         #[cfg(any(test, feature = "test-support"))]
         {
             self.played = [Some(super::Played::Pair); 2];
@@ -225,16 +233,18 @@ impl VaEngine {
         // the operator writes over OSC 1's block
         let wave1 = *out;
         match gain {
-            Some(g) => self.operator::<true>(out, l, VaMode::Max, g),
-            None => self.operator::<false>(out, l, VaMode::Max, &DUCK_UP[1]),
+            Some(duck) => self.operator::<true>(out, lanes, VaMode::Max, duck),
+            None => self.operator::<false>(out, lanes, VaMode::Max, &DUCK_UP[1]),
         }
         let one = Listed::new(&wave1, &self.osc[0]);
         let two = Listed::new(&self.osc2, &self.osc[1]);
         match gain {
-            Some(g) => self.max_steps.correct::<true>([&one, &two], out, l, g),
+            Some(duck) => self
+                .max_steps
+                .correct::<true>([&one, &two], out, lanes, duck),
             None => self
                 .max_steps
-                .correct::<false>([&one, &two], out, l, &DUCK_UP[1]),
+                .correct::<false>([&one, &two], out, lanes, &DUCK_UP[1]),
         }
     }
 }

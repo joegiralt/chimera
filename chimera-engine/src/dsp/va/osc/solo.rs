@@ -123,12 +123,12 @@ impl SoloDoor {
     #[inline(always)]
     pub(in crate::dsp::va) fn max(
         &self,
-        e: &mut crate::dsp::va::VaEngine,
+        engine: &mut crate::dsp::va::VaEngine,
         out: &mut [f32; BLOCK_SIZE],
-        l: &crate::dsp::va::Lanes,
+        lanes: &crate::dsp::va::Lanes,
         gain: crate::dsp::va::Gain,
     ) {
-        (self.max)(e, out, l, gain)
+        (self.max)(engine, out, lanes, gain)
     }
 }
 
@@ -173,13 +173,13 @@ pub fn through<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
     }
 }
 
-/// `f` on the table for AM's render or MAX's: `through`'s, but never
+/// `call` on the table for AM's render or MAX's: `through`'s, but never
 /// forced to pairs (their oscillators are always the listing pairs).
 #[inline(always)]
-pub fn through_whole<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
+pub fn through_whole<R>(call: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
     #[cfg(all(feature = "bank2", target_os = "none"))]
     {
-        crate::bank2::DOOR_CELL.with_slot(SLOT, f)
+        crate::bank2::DOOR_CELL.with_slot(SLOT, call)
     }
     #[cfg(not(all(feature = "bank2", target_os = "none")))]
     {
@@ -187,7 +187,7 @@ pub fn through_whole<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
         if !crate::bank2::DOOR_CELL.is_open() {
             return None;
         }
-        Some(f(&SoloDoor::OWN))
+        Some(call(&SoloDoor::OWN))
     }
 }
 
