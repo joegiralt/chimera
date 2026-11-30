@@ -4,6 +4,7 @@
 //! Bank 2 as the boot judged it (ADR 0137): `status`'s line, ABOUT's label.
 
 use core::fmt::{self, Write};
+use core::mem::MaybeUninit;
 
 /// Bank 1's state of the door, for the board.
 pub use chimera_engine::bank2::{
@@ -711,6 +712,9 @@ pub struct EdDoor {
         &mut dyn Write,
     ) -> fmt::Result,
     apply: fn(&mut crate::console::EdState, &mut crate::ui::UiState),
+    make: fn(
+        &'static mut MaybeUninit<crate::console::EdState>,
+    ) -> &'static mut crate::console::EdState,
 }
 
 /// `EdDoor::magic`.
@@ -721,6 +725,7 @@ impl EdDoor {
         magic: ED_MAGIC,
         answer: crate::console::ed_answer_in,
         apply: crate::console::EdState::apply,
+        make: crate::console::EdState::make,
     };
 
     /// `ed`'s whole answer, `OK` or `ERR` included.
@@ -777,6 +782,15 @@ pub fn ed_door<R>(f: impl FnOnce(&EdDoor) -> R) -> Option<R> {
 #[inline(always)]
 pub fn ed_apply(q: &mut crate::console::EdState, ui: &mut crate::ui::UiState) {
     let _ = ed_door(|d| d.apply(q, ui));
+}
+
+/// `ed`'s state, built in `at` by bank 2. Closed, none: nothing of `ed`
+/// runs, and an install that opens the door restarts the unit.
+#[inline(always)]
+pub fn ed_make(
+    at: &'static mut MaybeUninit<crate::console::EdState>,
+) -> Option<&'static mut crate::console::EdState> {
+    ed_door(|d| (d.make)(at))
 }
 
 /// `ed`'s table in judged door `j` answers (the boot's door check, run

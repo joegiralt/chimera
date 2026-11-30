@@ -436,7 +436,7 @@ The USB crates take short critical sections (`interrupt::free` in `synopsys-usb-
 
 The console runs at the top of the UI loop. Only the UI loop writes the framebuffer: the audio, MIDI and SysTick interrupts never draw. At the loop's top, the previous iteration has already flushed every dirty region, or the whole screen after a recolour, BUSY or a toast. So the framebuffer through the palette is exactly what the panel shows.
 
-`answer` reads it there and streams it before the loop draws again. While a shot streams, the UI does not run. At full speed's real bulk rate on Linux (about 0.5 to 1 MB/s for a polled device), the 153,600 bytes take 0.15 to 0.3 s. The screen holds still for that long, and audio and MIDI go on. Key presses during it are latched by the control tick with their timestamps (`2026-10-01-settings-menu-design.md` § State and storage) and act on the next frame. The watchdog is kicked from SysTick while the audio is alive (`watchdog::kick_if_audio_alive`), so a held UI loop never resets the chip.
+`answer` reads it there and streams it before the loop draws again. While a shot streams, the UI does not run. At full speed's real bulk rate on Linux (about 0.5 to 1 MB/s for a polled device), the 153,600 bytes take 0.15 to 0.3 s. The screen holds still for that long, and audio and MIDI go on. Key presses during it are latched by the control tick with their timestamps (`2026-10-01-settings-menu-design.md` § State and storage) and act on the next frame. The watchdog is kicked from SysTick while the audio is alive and the UI has shown itself alive within 15 s (`watchdog::kick_if_alive`, ADR 0353), far longer than an answer may hold the loop (`ANSWER_MS`).
 
 ### The unit's `Unit`
 

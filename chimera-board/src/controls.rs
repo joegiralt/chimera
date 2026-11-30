@@ -77,7 +77,7 @@ static READY: AtomicBool = AtomicBool::new(false);
 static PUSH: AtomicBool = AtomicBool::new(false);
 static ENC_DELTA: [AtomicI8; NUM_ENCODERS] = [const { AtomicI8::new(0) }; NUM_ENCODERS];
 /// Each switch's edges since the last `snapshot`. The ISR feeds them; the
-/// main loop takes them inside `interrupt::free`, so the two never overlap.
+/// main loop takes them inside `without_systick`, so the two never overlap.
 static mut LATCHES: [Latch; NUM_SWITCHES] = [Latch::new(); NUM_SWITCHES];
 static mut ENC_STATE: [u8; NUM_ENCODERS] = [0; NUM_ENCODERS];
 static mut ENC_DEBOUNCE: [u8; NUM_ENCODERS] = [0; NUM_ENCODERS];
@@ -188,9 +188,9 @@ pub unsafe fn isr_tick() {
     let by_hand = |i: usize| hand & (1 << i) != 0;
     // SAFETY: DEBOUNCE and START are only touched here, from SysTick (this fn's
     // contract), which is not reentrant. LATCHES is shared with
-    // `snapshot`, which only touches it inside `interrupt::free`: on this
-    // single core that masks SysTick, so the ISR never runs during it, and
-    // the main loop cannot run during the ISR. Access is exclusive either
+    // `snapshot`, which only touches it inside `without_systick`: on this
+    // single core the ISR never runs during it, and the main loop cannot
+    // run during the ISR. Access is exclusive either
     // way; no ordering beyond that is needed.
     unsafe {
         let latches = &mut *addr_of_mut!(LATCHES);
@@ -340,7 +340,7 @@ impl Stm32Controls {
 
     /// Read and clear accumulated ISR state. Call once per frame.
     pub fn snapshot(&mut self) {
-        cortex_m::interrupt::free(|_| {
+        crate::priority::without_systick(|| {
             // SAFETY: SysTick is masked here, so the ISR (LATCHES' only
             // other user) cannot run; see `isr_tick`.
             let latches = unsafe { &mut *addr_of_mut!(LATCHES) };

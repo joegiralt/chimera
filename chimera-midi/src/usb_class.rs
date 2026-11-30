@@ -52,7 +52,8 @@ pub fn device<'a, B: UsbBus>(
 /// once stranded the unit).
 pub const CONTROL_BUF: usize = 256;
 
-/// Room the default configuration keeps under the buffer.
+/// Room the Part cables' configuration (the bench builds') keeps under
+/// the buffer; the shipping one is served from a static (ADR 0260).
 pub const MARGIN: usize = 32;
 
 const IAD: u8 = 0x0B;

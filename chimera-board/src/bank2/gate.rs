@@ -140,7 +140,7 @@ impl<D: ChimeraDisplay> Pulling<'_, '_, D> {
         let mut shown = 0;
         for _ in 0..TEAR_ERASES {
             let gone = DWT::cycle_count().wrapping_sub(t) / second;
-            let left = 3u32.saturating_sub(gone) as u8;
+            let left = HOLD_S.saturating_sub(gone) as u8;
             if left == 0 {
                 break;
             }
@@ -197,6 +197,14 @@ unsafe impl<D: ChimeraDisplay> Flash for Pulling<'_, '_, D> {
     }
 }
 
+/// PULL NOW's seconds.
+const HOLD_S: u32 = 3;
+// An erase after a hold ends before the UI reads as hung (ADR 0353).
+const _: () = assert!(
+    HOLD_S * 1_000 + chimera_image::regs::ERASE_TIMEOUT_MS < chimera_core::audio_out::UI_HANG.get(),
+    "a hold and an erase"
+);
+
 /// `PULL NOW 3`, `2`, `1`, a second each, then the phase again. A busy
 /// wait on the cycle counter, interrupts on: the audio plays and the
 /// tick runs. Without a counting DWT, no hold.
@@ -206,8 +214,8 @@ pub fn hold(d: &mut impl chimera_hal::ChimeraDisplay, p: Phase, cpu_hz: u32) {
         return;
     }
     let second = ms_cycles(1000, cpu_hz);
-    for s in (1..=3).rev() {
-        installing::hold(d, p, s);
+    for left in (1..=HOLD_S).rev() {
+        installing::hold(d, p, u8::try_from(left).unwrap_or(0));
         let t = DWT::cycle_count();
         while DWT::cycle_count().wrapping_sub(t) < second {}
     }

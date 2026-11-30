@@ -377,8 +377,7 @@ const fn part_binding(b: SlotBinding) -> bool {
 }
 
 /// The hashes `ed schema` answered this boot, one a schema. Uninit past
-/// `made`'s bits, so `EdState::new`, which bank 1 builds in place
-/// (`take_ed`), writes one byte for them.
+/// `made`'s bits, so `EdState::new` writes one byte for them.
 pub struct Hashes {
     /// Bit `i`: schema `i`'s hash is made.
     made: u16,

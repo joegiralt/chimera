@@ -24,6 +24,7 @@ use chimera_image::{Bank2Word, FlashFail};
 use stm32h7xx_hal::pac;
 
 use crate::cache::{BANK2_OPEN_RASR, BANK2_READ_RASR, BANK2_REGION, BANK2_WRITE_RASR, RBAR_VALID};
+use crate::ui_thread::UiThread;
 
 mod flash;
 
@@ -51,6 +52,12 @@ pub(crate) struct BoardDoor {
     /// Its counters as `stats` lines.
     #[cfg(not(feature = "sd-probe"))]
     pub(crate) panel_stats: chimera_core::console::PanelLines,
+    /// A TAPE source's room on the card, before its `put` (private #769).
+    #[cfg(feature = "card-put")]
+    pub(crate) make_room: crate::sd::MakeRoom,
+    /// `stats`' stream lines (`card_dma::tally`).
+    #[cfg(feature = "usb-console")]
+    pub(crate) tally: fn(&mut crate::card_dma::IrqMark, u64) -> chimera_core::console::StreamTally,
 }
 
 // The board's slot is 0x80 bytes, up to the UI's table.
@@ -74,6 +81,10 @@ static BOARD_DOOR: BoardDoor = BoardDoor {
     panel: crate::Display::tend,
     #[cfg(not(feature = "sd-probe"))]
     panel_stats: crate::display::stats_lines,
+    #[cfg(feature = "card-put")]
+    make_room: crate::sd::make_room,
+    #[cfg(feature = "usb-console")]
+    tally: crate::card_dma::tally,
 };
 
 /// `BOARD_DOOR`'s slot.
@@ -244,6 +255,9 @@ fn clear_flags() {
 /// linked into bank 1 reads bank 2 with the door closed.
 pub struct FlashBank2 {
     cpu_hz: u32,
+    /// Each erase shows the watchdog the UI alive.
+    #[cfg(not(feature = "sd-probe"))]
+    thread: UiThread,
     /// The cycle counter moves: every op's timeout can expire.
     clock: bool,
 }
@@ -326,7 +340,7 @@ pub struct Bank2Boot {
 /// make a later, unrelated bus fault reset. The cycle counter must already
 /// run: it bounds the erase.
 #[cfg(feature = "bank2")]
-pub fn boot_judge(rtc: &pac::RTC, cpu_hz: u32) -> Bank2Boot {
+pub fn boot_judge(rtc: &pac::RTC, cpu_hz: u32, thread: UiThread) -> Bank2Boot {
     use chimera_image::{BootAction, boot_action};
 
     let closed = |status| Bank2Boot {
@@ -344,7 +358,7 @@ pub fn boot_judge(rtc: &pac::RTC, cpu_hz: u32) -> Bank2Boot {
             set
         }
         BootAction::EraseS0ThenJudge | BootAction::EraseS0NoInstall => {
-            let erased = FlashBank2::new(cpu_hz).erase(Bank2Sector::S0);
+            let erased = FlashBank2::new(cpu_hz, thread).erase(Bank2Sector::S0);
             set_mpu(Mpu2::Read);
             if let Err(f) = erased {
                 return closed(Bank2Status::EccEraseFailed(f));
@@ -374,7 +388,7 @@ pub fn boot_judge(rtc: &pac::RTC, cpu_hz: u32) -> Bank2Boot {
 
 /// A build without bank 2's section has no seal: it never reads bank 2.
 #[cfg(not(feature = "bank2"))]
-pub fn boot_judge(_: &pac::RTC, _: u32) -> Bank2Boot {
+pub fn boot_judge(_: &pac::RTC, _: u32, _: UiThread) -> Bank2Boot {
     Bank2Boot {
         status: Bank2Status::Unsealed,
         install_over: None,
@@ -469,6 +483,10 @@ fn open_door(seal: &chimera_image::Seal) -> (Bank2Status, Verdict) {
 // The SD probe halts after its probe: it installs nothing.
 #[cfg(all(feature = "bank2", not(feature = "sd-probe")))]
 #[inline(never)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "its inputs belong to different owners: a struct would be built only to make this call"
+)]
 pub fn boot_install(
     store: &mut impl chimera_hal::store::Store,
     display: &mut impl chimera_hal::ChimeraDisplay,
@@ -477,11 +495,12 @@ pub fn boot_install(
     ours: SlotSet,
     buttons: chimera_core::board::Hc165Pins,
     cpu_hz: u32,
+    thread: UiThread,
 ) -> Option<Bank2Status> {
     let seal = crate::bank2_seal()?;
     let (mut staged, h) = chimera_core::console::find_staged(store, flash, &seal)?;
     marker.bank2_mark(BANK2_INSTALLING);
-    let mut bank2 = FlashBank2::new(cpu_hz);
+    let mut bank2 = FlashBank2::new(cpu_hz, thread);
     let plan = match slot_guard(marker.rtc(), &mut bank2, ours) {
         Ok(p) => p,
         Err(SlotForeign(s)) => {
@@ -635,11 +654,12 @@ const TAPE_OFF_MS: u32 = 30;
 fn with_door_closed<R>(
     ui: &mut chimera_core::ui::UiState,
     cpu_hz: u32,
+    thread: UiThread,
     f: impl FnOnce(&mut FlashBank2) -> R,
     judge: impl FnOnce(&R) -> Option<Bank2Status>,
 ) -> R {
     close_tape(ui);
-    let r = f(&mut FlashBank2::new(cpu_hz));
+    let r = f(&mut FlashBank2::new(cpu_hz, thread));
     set_mpu(Mpu2::Read);
     let now = match (judge(&r), crate::bank2_seal()) {
         (Some(s), _) => s,
@@ -660,9 +680,16 @@ pub fn run_slot_poke(
     _: &chimera_core::errand::Errand,
     ui: &mut chimera_core::ui::UiState,
     cpu_hz: u32,
+    thread: UiThread,
 ) -> chimera_core::console::Bank2Answer {
     use chimera_core::console::{POKE_AT, POKE_WORD};
-    let r = with_door_closed(ui, cpu_hz, |f| f.program(POKE_AT, &POKE_WORD), |_| None);
+    let r = with_door_closed(
+        ui,
+        cpu_hz,
+        thread,
+        |f| f.program(POKE_AT, &POKE_WORD),
+        |_| None,
+    );
     chimera_core::console::Bank2Answer::SlotPoked(r)
 }
 
@@ -679,11 +706,13 @@ pub fn run_ecc_tear(
     _: &chimera_core::errand::Errand,
     ui: &mut chimera_core::ui::UiState,
     cpu_hz: u32,
+    thread: UiThread,
 ) -> chimera_core::console::Bank2Answer {
     use chimera_core::console::{TEAR_AT, TEAR_WORDS};
     let r = with_door_closed(
         ui,
         cpu_hz,
+        thread,
         |f| match f.program(TEAR_AT, &TEAR_WORDS[0]) {
             Ok(()) | Err(FlashFail::NotErased) => f.program_over(TEAR_AT, &TEAR_WORDS[1]),
             Err(e) => Err(e),
@@ -701,11 +730,13 @@ pub fn run_erase_slots(
     _: &chimera_core::errand::Errand,
     ui: &mut chimera_core::ui::UiState,
     cpu_hz: u32,
+    thread: UiThread,
 ) -> chimera_core::console::Bank2Answer {
     use Bank2Sector::{S4, S5, S6, S7};
     let r = with_door_closed(
         ui,
         cpu_hz,
+        thread,
         |f| {
             [S4, S5, S6, S7]
                 .into_iter()
@@ -726,10 +757,12 @@ pub fn run_ecc_read(
     ui: &mut chimera_core::ui::UiState,
     at: Bank2Word,
     cpu_hz: u32,
+    thread: UiThread,
 ) -> chimera_core::console::Bank2Answer {
     let w = with_door_closed(
         ui,
         cpu_hz,
+        thread,
         |f| f.word(at.get()),
         |w: &Word| w.ecc.then_some(Bank2Status::Corrupt),
     );
@@ -756,9 +789,10 @@ pub fn run_erase(
     _: &chimera_core::errand::Errand,
     ui: &mut chimera_core::ui::UiState,
     cpu_hz: u32,
+    thread: UiThread,
 ) -> chimera_core::console::Bank2Answer {
     close_tape(ui);
-    let r = FlashBank2::new(cpu_hz).erase(Bank2Sector::S0);
+    let r = FlashBank2::new(cpu_hz, thread).erase(Bank2Sector::S0);
     set_mpu(Mpu2::Read);
     let now = match (r, crate::bank2_seal()) {
         (Ok(()), _) => Bank2Status::Empty,
@@ -787,6 +821,7 @@ pub fn run_install(
     ui: &mut chimera_core::ui::UiState,
     display: &mut impl chimera_hal::ChimeraDisplay,
     cpu_hz: u32,
+    thread: UiThread,
 ) -> chimera_core::console::Bank2Answer {
     use chimera_core::console::{
         Bank2Answer, Bank2Audio, Bank2Refusal, CardImage, check_staged, install_guard, installed,
@@ -821,7 +856,7 @@ pub fn run_install(
     // the UI loop runs this; nothing writes it concurrently.
     let rtc = unsafe { &*pac::RTC::ptr() };
     crate::dfu::set_bank2_mark(rtc, BANK2_INSTALLING);
-    let mut bank2 = FlashBank2::new(cpu_hz);
+    let mut bank2 = FlashBank2::new(cpu_hz, thread);
     let plan = match slot_guard(rtc, &mut bank2, SlotSet::NONE) {
         Ok(p) => p,
         Err(SlotForeign(s)) => {
