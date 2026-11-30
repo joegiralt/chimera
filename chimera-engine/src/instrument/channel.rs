@@ -185,14 +185,16 @@ impl Instrument {
     }
 
     /// A Part's new Sound (its `loads` moved, private #14): its held voices fade
-    /// (`part_sound::fade_replaced_in`, bank 2's). Called before a block's
-    /// notes and its render, so a note after the load plays the new Sound.
-    pub(super) fn fade_replaced(&mut self, shared: &AudioShared) {
-        let _ = Self::part_door(|d| d.fade_replaced(self, shared));
+    /// (`part_sound::fade_replaced_in`, bank 2's), and the bus's bill rises
+    /// to its settings (`before_notes_in`). Called before a block's notes,
+    /// as `open_block` before its render, so a note after the load plays
+    /// the new Sound.
+    pub(super) fn before_notes(&mut self, shared: &AudioShared) {
+        let _ = Self::part_door(|d| d.before_notes(self, shared));
     }
 
-    /// The block's start, `fade_replaced` first (`AdmitDoor::open_block`).
-    /// With the door closed the bus's effects don't run: billed whole.
+    /// The block's start (`AdmitDoor::open_block`). With the door closed
+    /// the bus's effects don't run: its bill is their worst's.
     pub(super) fn open_block(&mut self, fx: &mut FxBus, shared: &AudioShared) {
         let billing = super::bus::Billing {
             smart: self.smart_load(shared),

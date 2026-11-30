@@ -35,6 +35,8 @@ pub const INJECT: [f32; STAGES] = [0.5, 0.0, -0.5, 0.0];
 pub const FULL_SCALE: f32 = 16_384.0;
 /// Ring samples a SIZE step's crossfade lasts (30 ms at 24 kHz).
 pub const XFADE: u16 = 720;
+/// Ring samples a block, as the ramps divide by it.
+const HALF_N: f32 = HALF as f32;
 const XFADE_INV: f32 = 1.0 / XFADE as f32;
 pub const MAX_GAIN: f32 = 0.97;
 
@@ -429,10 +431,11 @@ impl Ring {
         self.lp.iter().all(|&s| s == 0.0) && arena.lines().iter().all(|&s| s == 0)
     }
 
-    /// Every line and DAMP state is known +0: a +0 send's block is skipped.
+    /// Every line is known zero and every DAMP state within an LSB of it: a
+    /// +0 send's block is skipped, at gains under 1 (`idle`).
     #[inline(always)]
     pub fn rests(&self) -> bool {
-        self.zeros as usize >= RING_LEN && crate::dsp::all_pos_zero(&self.lp)
+        self.zeros as usize >= RING_LEN && self.lp.iter().all(|s| s.abs() <= 1.0)
     }
 
     /// `u` is the decimated send (1.0 full scale); `l` and `r` get the tap
@@ -453,6 +456,7 @@ impl Ring {
             l.fill(0.0);
             r.fill(0.0);
             self.head = wrap(self.head as usize + HALF) as u16;
+            self.idle_damp(blk);
             let half = HALF as u16;
             self.xf = self.xf.saturating_sub(half);
             self.zeros = self.zeros.saturating_add(half);
@@ -474,12 +478,13 @@ impl Ring {
         }
     }
 
-    /// Whether a block on a +0 send leaves the lines, the DAMP states and
-    /// the taps' +0s as they are: every line zero (`zeros`) and every DAMP
-    /// state +0, under finite gains and DAMP. Each read is then 0, each
-    /// DAMP state `q_round_fixed(+0 + a·0)`, 0 again, each write a
-    /// rounding of ±0, 0, and each tap sum `+0 + Σ w·(+0)`, +0. Only the
-    /// head moves, and a SIZE crossfade's count.
+    /// Whether a block on a +0 send leaves the lines and the taps' +0s as
+    /// they are: every line zero (`zeros`) and every DAMP state within an
+    /// LSB of 0, under gains below 1 and DAMP in 0..=1. Each read is then
+    /// 0, each DAMP state stays within the LSB, each write a truncation of
+    /// under 1 or a rounding of ±0, 0, and each tap sum `+0 + Σ w·(+0)`,
+    /// +0. Only the head moves, a SIZE crossfade's count, and the DAMP
+    /// states (`idle_damp`).
     #[inline(always)]
     fn idle(&self, blk: &RingBlock) -> bool {
         crate::dsp::may_skip()
@@ -488,9 +493,28 @@ impl Ring {
                 .gains_from
                 .iter()
                 .chain(&blk.gains_to)
-                .all(|g| g.is_finite())
-            && blk.damp_from.is_finite()
-            && blk.damp_to.is_finite()
+                .all(|g| g.abs() < 1.0)
+            && (0.0..=1.0).contains(&blk.damp_from)
+            && (0.0..=1.0).contains(&blk.damp_to)
+    }
+
+    /// A skipped block's DAMP states, each sample's step on a +0 read as
+    /// `run` takes it. They rest where they were at a DAMP that holds them
+    /// (+0 at any).
+    #[inline(always)]
+    fn idle_damp(&mut self, blk: &RingBlock) {
+        let (from, to) = (blk.damp_from, blk.damp_to);
+        let step = |state: f32, damp: f32| f32::from(q_round_fixed(state + damp * (0.0 - state)));
+        let stays = |s: &f32| step(*s, from).to_bits() == s.to_bits();
+        if from.to_bits() == to.to_bits() && self.lp.iter().all(stays) {
+            return;
+        }
+        let rise = (to - from) / HALF_N;
+        let mut damp = from;
+        for _ in 0..HALF {
+            self.lp = self.lp.map(|s| step(s, damp));
+            damp += rise;
+        }
     }
 
     /// SMEAR is a runtime branch at the four stage-delay reads, not a
@@ -525,7 +549,7 @@ impl Ring {
         );
         let (kn, ko) = (reads(new), reads(old));
         let (tn, to) = (taps(new), taps(old));
-        let n = HALF as f32;
+        let n = HALF_N;
         let dg: [f32; STAGES] = core::array::from_fn(|k| (blk.gains_to[k] - blk.gains_from[k]) / n);
         let da = (blk.damp_to - blk.damp_from) / n;
         let mut g = blk.gains_from;
@@ -785,13 +809,22 @@ mod tests {
 
     /// One block on a +0 send from `ring` over zero lines, with the idle
     /// skip allowed or not: the ring, the lines and the taps after.
-    fn block(mut ring: Ring, skip: bool) -> (Ring, Box<ReverbArena>, [u32; 2 * HALF]) {
+    fn block(ring: Ring, skip: bool) -> (Ring, Box<ReverbArena>, [u32; 2 * HALF]) {
+        block_at(ring, skip, (0.3, 0.3))
+    }
+
+    /// The same at `damps`, the coefficient `(from, to)`.
+    fn block_at(
+        mut ring: Ring,
+        skip: bool,
+        damps: (f32, f32),
+    ) -> (Ring, Box<ReverbArena>, [u32; 2 * HALF]) {
         let mut arena = Box::new(ReverbArena::new());
         let blk = RingBlock {
             gains_from: [0.9; STAGES],
-            gains_to: [0.9; STAGES],
-            damp_from: 0.3,
-            damp_to: 0.3,
+            gains_to: [0.97; STAGES],
+            damp_from: damps.0,
+            damp_to: damps.1,
             smear: None,
         };
         let (mut l, mut r) = ([1.0; HALF], [1.0; HALF]);
@@ -827,6 +860,29 @@ mod tests {
             assert_eq!(a, b, "{lp:?}");
             assert!(la.lines() == lb.lines(), "{lp:?}");
             assert_eq!(ta, tb, "{lp:?}");
+        }
+    }
+
+    /// A DAMP state an LSB off 0 over zero lines (high DAMP holds it there
+    /// for good, ADR 0214) writes nothing, so the ring rests, and its
+    /// skipped block is the full one at any DAMP, still or turned.
+    #[test]
+    fn a_held_lsb_rests_and_skips_the_full_block() {
+        for damps in [(0.35, 0.35), (0.2, 0.7), (0.9, 0.1), (0.5, 0.5)] {
+            for lp in [[1.0, 0.0, -1.0, 0.0], [-1.0; STAGES]] {
+                let ring = Ring {
+                    head: 23_200,
+                    lp,
+                    zeros: RING_LEN as u16,
+                    ..Ring::new()
+                };
+                assert!(ring.rests(), "{lp:?}");
+                let (a, la, ta) = block_at(ring, true, damps);
+                let (b, lb, tb) = block_at(ring, false, damps);
+                assert_eq!(a, b, "{lp:?} {damps:?}");
+                assert!(la.lines() == lb.lines(), "{lp:?} {damps:?}");
+                assert_eq!(ta, tb, "{lp:?} {damps:?}");
+            }
         }
     }
 }

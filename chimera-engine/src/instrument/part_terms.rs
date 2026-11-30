@@ -100,7 +100,7 @@ impl Instrument {
     }
 
     /// What every block reserves beside the voices but ORBIT's: the bus
-    /// (`bus_in`), the control reserve, and each sounding Part's terms.
+    /// (`bus_bill`), the control reserve, and each sounding Part's terms.
     pub(super) fn fixed_reserve(&self) -> Cost {
         self.bus_cost + crate::budget::CONTROL_RESERVE + self.part_terms()
     }

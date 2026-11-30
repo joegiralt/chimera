@@ -269,7 +269,7 @@ pub(super) fn settle(
     }
     run_on(delay);
     if delay.fade > 0 {
-        fade_on(delay, delay.next);
+        fade_on(delay);
     }
     true
 }

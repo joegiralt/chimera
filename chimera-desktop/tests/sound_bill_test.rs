@@ -16,7 +16,7 @@ use chimera_core::dsp::engines::EngineSlot;
 use chimera_core::dsp::filter::FilterKind;
 use chimera_core::dsp::filter::k2040::K2040Voice;
 use chimera_core::dsp::fx_bus::FxBus;
-use chimera_core::dsp::fx_bus::awake::{Fx, FxSet};
+use chimera_core::dsp::fx_bus::awake::{Fx, FxSet, bus_cost};
 use chimera_core::dsp::modal::ResonatorMode;
 use chimera_core::dsp::modulator::{EnvSlot, EnvType, FuncMode, LfoType};
 use chimera_core::dsp::va::noise::NoiseKind;
@@ -400,7 +400,7 @@ fn model(s: &Sound) -> u32 {
 /// caps it.
 fn voices(bill: u32, on: FxSet) -> (u32, u32) {
     let room = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0
-        - FxBus::awake_cost(on).0
+        - bus_cost(on).0
         - chimera_core::budget::CONTROL_RESERVE.0
         - chimera_core::budget::PART_FIRST.0;
     let n = room / bill;

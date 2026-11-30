@@ -169,7 +169,7 @@ impl Instrument {
         self.alloc.cost_pct(self.reserved())
     }
 
-    /// What the last block reserved for the FX bus (`bus_in`): for the
+    /// What the last block reserved for the FX bus (`bus_bill`): for the
     /// bench and the tests.
     pub fn bus_cost(&self) -> Cost {
         self.bus_cost

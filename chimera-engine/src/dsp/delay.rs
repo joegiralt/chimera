@@ -13,6 +13,7 @@ mod tape;
 use crate::block::{Block, Change, Motion, ParamId, ParamSpec, Smoothing, ValFmt};
 use crate::dsp::algo::math::inv_sqrt;
 use crate::dsp::ease::{Ease, ease_coeff};
+use crate::dsp::fx_bus::awake::Rest;
 use crate::dsp::rev::sync::{Division, FoldState, GATE_LENGTH, Tempo, index_of};
 use crate::dsp::{SendLevel, clampf};
 use crate::dsp::{sin_turns, xorshift_noise};
@@ -766,14 +767,11 @@ pub struct TapeDelay {
     /// block at a time (saturating): at `MAX_DELAY_SAMPLES` the line is all
     /// zero (`tape::run`'s idle skip).
     zeros: u32,
-    /// The last block took the idle skip.
-    rests: bool,
-    /// Hears nothing sent (`hold`): only ever at rest, where the idle skip
-    /// plays it.
-    held: bool,
+    /// Whether the last block took the idle skip, and the next may run (ADR 0361).
+    rest: Rest,
 }
 
-crate::in_place::field_list!(TapeDelay => TapeDelay { buffer, write_pos, lp_state, transport, time, next, fade, primed, aim, fold, speed, mix, feedback, saturation, tone, mechanics, grain, zeros, rests, held });
+crate::in_place::field_list!(TapeDelay => TapeDelay { buffer, write_pos, lp_state, transport, time, next, fade, primed, aim, fold, speed, mix, feedback, saturation, tone, mechanics, grain, zeros, rest });
 
 /// One block's eased settings, each `(from, to)`.
 #[derive(Clone, Copy)]
@@ -832,20 +830,19 @@ impl TapeDelay {
             mechanics: Ease::default(),
             grain: grain::State::NEW,
             zeros: 0,
-            rests: false,
-            held: false,
+            rest: Rest::Awake,
         }
     }
 
-    /// The last block took the idle skip: the next does on a +0 send,
-    /// whatever its settings but TYPE do (ADR 0361).
+    /// The last block took the idle skip: the next does on a +0 send while
+    /// its settings are in range and TYPE stays TAPE (ADR 0361).
     pub fn rests(&self) -> bool {
-        self.rests
+        self.rest.rests()
     }
 
-    /// Whether it hears nothing sent, till told otherwise (ADR 0361).
+    /// Kept at rest, silent and unmoving, or let go (`Rest::hold`).
     pub fn hold(&mut self, held: bool) {
-        self.held = held;
+        self.rest = self.rest.hold(held);
     }
 
     /// TAPE's head: its delay in samples, and the samples its crossfade

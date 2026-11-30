@@ -20,7 +20,12 @@ pub(super) struct Stress {
 }
 
 /// A STRESS run's wake (ADR 0261's readings), `WAKE_AT` blocks into its timed ones.
-pub(super) type Wake = fn(&mut Instrument, &mut AudioShared);
+#[derive(Clone, Copy)]
+pub(super) struct Wake {
+    /// Part 6's delay sent to from the start, REV SEND shut till the wake.
+    pub(super) delay_up: bool,
+    pub(super) at: fn(&mut Instrument, &mut AudioShared),
+}
 pub(super) const WAKE_AT: u32 = 100;
 
 /// A live note on Part 1, its reverb send up, over Part 6's full chord.
@@ -43,6 +48,12 @@ pub(super) fn wake_none(_: &mut Instrument, _: &mut AudioShared) {}
 #[cfg(feature = "bench-stress")]
 pub(super) fn wake_send(_: &mut Instrument, shared: &mut AudioShared) {
     shared.parts[MAX_PARTS - 1].params.out.sends = [SendLevel::new(0.5); FX_SENDS];
+}
+
+/// TYPE GRAIN at its worst on a delay nothing feeds.
+#[cfg(feature = "bench-stress")]
+pub(super) fn wake_grain(_: &mut Instrument, shared: &mut AudioShared) {
+    worst_grain(shared);
 }
 
 /// QUAD at its worst with SIZE still, so the ring may sleep before a wake.

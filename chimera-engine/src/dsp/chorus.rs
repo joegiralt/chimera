@@ -25,6 +25,7 @@
 use crate::block::{Block, Change, DiskCode, ParamId, ParamSpec, Smoothing, ValFmt, apply_code};
 use crate::dsp::Stereo;
 use crate::dsp::ease::{Ease, at, ease_coeff, step_of};
+use crate::dsp::fx_bus::awake::Rest;
 use chimera_hal::BLOCK_SIZE;
 use core::mem::MaybeUninit;
 
@@ -340,7 +341,7 @@ struct Phaser {
     a: [f32; 2],
 }
 
-crate::in_place::field_list!(JunoChorus => JunoChorus { line_i, line_ii, weight, depth, zeros, phase, phaser, fed, rests, held });
+crate::in_place::field_list!(JunoChorus => JunoChorus { line_i, line_ii, weight, depth, zeros, phase, phaser, fed, rest });
 crate::in_place::field_list!(BbdLine => BbdLine { buffer, write_pos, lfo_phase });
 crate::in_place::field_list!(Phaser => Phaser { s, y, a });
 
@@ -363,11 +364,8 @@ pub struct JunoChorus {
     /// FLANGER or PHASER heard a sound since the last clear: the lines or
     /// the all-passes may hold a fed-back tail until `TAIL`.
     fed: bool,
-    /// The last block took the idle skip.
-    rests: bool,
-    /// Hears nothing sent (`hold`): only ever at rest, where the idle skip
-    /// plays it.
-    held: bool,
+    /// Whether the last block took the idle skip, and the next may run (ADR 0361).
+    rest: Rest,
 }
 
 impl Default for JunoChorus {
@@ -391,26 +389,25 @@ impl JunoChorus {
                 a: [0.0; 2],
             },
             fed: false,
-            rests: false,
-            held: false,
+            rest: Rest::Awake,
         }
     }
 
     /// The last block took the idle skip: the next does on a +0 send,
     /// whatever MIX, DEPTH or RATE do (ADR 0361).
     pub fn rests(&self) -> bool {
-        self.rests
+        self.rest.rests()
     }
 
-    /// Whether it hears nothing sent, till told otherwise (ADR 0361).
+    /// Kept at rest, silent and unmoving, or let go (`Rest::hold`).
     pub fn hold(&mut self, held: bool) {
-        self.held = held;
+        self.rest = self.rest.hold(held);
     }
 
     pub fn init_in_place(slot: &mut MaybeUninit<Self>) -> &mut Self {
         // SAFETY: every field (two `BbdLine { buffer: [f32; N], write_pos:
         // usize, lfo_phase: u32 }`, five `Ease { f32, bool }`, two `u32`, a
-        // `Phaser` of `f32` arrays and three `bool`s) is valid as zero bytes, and zero is exactly `new()`'s state; `write_bytes`
+        // `Phaser` of `f32` arrays two `bool`s and a `Rest`, whose 0 is `Awake`) is valid as zero bytes, and zero is exactly `new()`'s state; `write_bytes`
         // covers the whole slot.
         unsafe {
             slot.as_mut_ptr().write_bytes(0, 1);
@@ -503,6 +500,10 @@ mod kern {
         sample_rate: u32,
         out: &mut Stereo,
     ) {
+        if c.rest == Rest::Held {
+            *out = Stereo::SILENT;
+            return;
+        }
         let mode = ChorusMode::from_u8(params.mode);
         // Each TYPE's share of the return (I, II, FLANGER, PHASER): I+II
         // averages the two lines.
@@ -535,7 +536,7 @@ mod kern {
         // reads +0 (each a sum of +0 × a weight in [0, 1]), and a steady
         // block returns it × a finite MIX, +0: `SILENT`, bit for bit. Only
         // the heads move.
-        let silent = c.held || crate::dsp::all_pos_zero(send);
+        let silent = crate::dsp::all_pos_zero(send);
         if c.fed && silent && c.zeros >= TAIL {
             // The fed-back tail, rung out: cleared to +0 (ADR 0214's skip).
             c.line_i.buffer.fill(0.0);
@@ -547,14 +548,15 @@ mod kern {
         // So does one whose weights or DEPTH move (ADR 0361): +0 taps ×
         // weights that are never negative, summed; the all-passes, all +0,
         // stay so.
-        c.rests = silent
+        let idle = silent
             && !c.fed
             && mix.is_finite()
             && dp.0.is_finite()
             && dp.1.is_finite()
             && c.zeros >= MAX_CHORUS_DELAY as u32
             && crate::dsp::may_skip();
-        if c.rests {
+        c.rest = Rest::after(idle);
+        if idle {
             c.line_i.skip(BLOCK_SIZE, inc_i);
             c.line_ii.skip(BLOCK_SIZE, inc_ii);
             // A move among OFF, I and II leaves FLANGER's and PHASER's LFO.

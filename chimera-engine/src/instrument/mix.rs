@@ -8,7 +8,7 @@ use chimera_hal::BLOCK_SIZE;
 use super::{AudioShared, DacBlocks};
 use crate::comp_key::Pairs;
 use crate::dsp::ease::{Ease, GATE_BLOCKS, ease_coeff, step_of};
-use crate::dsp::fx_bus::awake::{Fx, FxSet, Wake};
+use crate::dsp::fx_bus::awake::{Fx, FxSet, Wake, WakeStep};
 use crate::dsp::fx_bus::{FX_SENDS, FxBus};
 use crate::dsp::rev::sync::Tempo;
 use crate::dsp::{Gain, Stereo};
@@ -99,12 +99,24 @@ impl Route {
 pub(super) const MIX_GAINS: usize = 2 + FX_SENDS;
 
 impl MixState {
-    /// The sends to `opened` start again from 0: each eases in from its
-    /// next block.
-    pub(super) fn restart_sends(&mut self, opened: FxSet) {
+    /// The effects some Part's send still feeds: its ease is up.
+    pub(super) fn sends_up(&self) -> FxSet {
+        let mut up = FxSet::EMPTY;
+        for gains in &self.gains {
+            for (ease, fx) in gains[2..].iter().zip(Fx::ALL) {
+                up = up.with_if(fx, ease.at() != 0.0);
+            }
+        }
+        up
+    }
+
+    /// The sends of a held or opened effect are at 0: an opened one's ease
+    /// in from there.
+    pub(super) fn restart_sends(&mut self, step: WakeStep) {
+        let shut = step.held.or(step.opened);
         for gains in &mut self.gains {
             for (ease, fx) in gains[2..].iter_mut().zip(Fx::ALL) {
-                if opened.contains(fx) {
+                if shut.contains(fx) {
                     ease.land(0.0);
                 }
             }

@@ -6,7 +6,9 @@
 
 use chimera_core::MidiNote;
 use chimera_core::dsp::algo::env::{EnvCoefs, EnvRates, OpEnv};
-use chimera_core::dsp::algo::kernel::{Kernel, KernelBlock, KindBlock, OpBlock, SAMPLE_SCALE};
+use chimera_core::dsp::algo::kernel::{
+    Kernel, KernelBlock, KindBlock, NoiseBlock, OpBlock, SAMPLE_SCALE,
+};
 use chimera_core::dsp::algo::plan::{EvalPlan, OPS};
 use chimera_core::dsp::algo::tx::FEEDBACK_CYCLES;
 use chimera_core::dsp::algo::waves::{MIPS, WaveId};
@@ -80,6 +82,15 @@ fn single(rng: &mut Rng, gain_from: f32, gain_to: f32) -> OpBlock {
     }
 }
 
+fn noise(rng: &mut Rng) -> KindBlock {
+    KindBlock::Noise(NoiseBlock {
+        c: (0.2, 0.3),
+        k: (4.0, 3.0),
+        alpha: (rng.unit(), 0.5),
+        beta: (rng.unit(), 0.5),
+    })
+}
+
 /// The last operator, heard by nothing, sends its block to the two-table
 /// loops when it reads two.
 fn unheard(two_tables: bool) -> OpBlock {
@@ -122,6 +133,10 @@ fn single_table_blocks_are_the_two_table_loops_bit_for_bit() {
                     _ => rng.unit() * SAMPLE_SCALE,
                 };
                 *op = single(&mut rng, *gain, to);
+                // A noise band among them, in both.
+                if rng.below(6) == 0 {
+                    op.kind = noise(&mut rng);
+                }
                 *gain = to;
             }
             let (morph_from, morph_to) = (rng.unit(), rng.unit());

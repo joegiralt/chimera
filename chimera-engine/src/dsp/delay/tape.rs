@@ -15,6 +15,7 @@ use super::{
 };
 use crate::dsp::clampf;
 use crate::dsp::ease::{at, step_of};
+use crate::dsp::fx_bus::awake::Rest;
 use crate::dsp::rev::sync::Tempo;
 use chimera_hal::BLOCK_SIZE;
 
@@ -31,13 +32,14 @@ pub fn run(
     sample_rate: u32,
     insert: bool,
 ) -> bool {
-    if d.held {
+    if d.rest == Rest::Held {
         buf.fill(0.0);
+        return true;
     }
     #[cfg(any(feature = "bank2", not(target_os = "none")))]
     if params.kind() == DelayType::Grain || d.grain.share != crate::dsp::Unit::ZERO {
         // GRAIN writes the line its own way: TAPE's count starts again.
-        (d.zeros, d.rests) = (0, false);
+        (d.zeros, d.rest) = (0, Rest::Awake);
         super::grain::run(d, buf, params, tempo, sample_rate, insert);
         return false;
     }
@@ -46,8 +48,9 @@ pub fn run(
     let (tap, slide) = super::sync::aim(d, params, tempo, sample_rate);
     let e = d.eased(params, sample_rate);
     if let Some(s) = slide {
-        d.rests = super::sync::settle(d, buf, &tap, &e);
-        if d.rests {
+        let idle = super::sync::settle(d, buf, &tap, &e);
+        d.rest = Rest::after(idle);
+        if idle {
             d.time = s.lands;
             return true;
         }
@@ -62,11 +65,12 @@ pub fn run(
             d.transport.advance(&tap);
         }
         run_on(d);
-        d.rests = true;
+        d.rest = Rest::Resting;
         return true;
     }
-    d.rests = super::sync::settle(d, buf, &tap, &e);
-    if d.rests {
+    let idle = super::sync::settle(d, buf, &tap, &e);
+    d.rest = Rest::after(idle);
+    if idle {
         return true;
     }
     match (d.fade > 0, e.moving()) {
@@ -133,12 +137,12 @@ pub(super) fn run_on(delay: &mut TapeDelay) {
     crate::dsp::skipped(crate::dsp::Skip::Delay);
 }
 
-/// A block of TIME's crossfade to the head at `next`, over once none is left.
+/// A block of TIME's crossfade, over on the next head once none is left.
 #[inline(always)]
-pub(super) fn fade_on(delay: &mut TapeDelay, next: f32) {
+pub(super) fn fade_on(delay: &mut TapeDelay) {
     delay.fade -= BLOCK_SIZE as u16;
     if delay.fade == 0 {
-        delay.time = next;
+        delay.time = delay.next;
     }
 }
 
@@ -244,7 +248,7 @@ pub(super) fn span<const FADE: bool, const RAMP: bool, const GLIDE: bool>(
         0
     };
     if FADE {
-        fade_on(d, next);
+        fade_on(d);
     }
 }
 

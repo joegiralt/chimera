@@ -231,7 +231,7 @@ pub struct Instrument {
     lfo_clocks: [LfoClock; MAX_PARTS],
     /// How they move: glide, or land (`land_knobs`).
     knob_pace: Pace,
-    /// The bus's reserve from the budget this block (`bus_in`), and the
+    /// The bus's reserve from the budget this block (`bus_bill`), and the
     /// reverb's tracker.
     bus_cost: Cost,
     rev_bill: RevBill,
@@ -252,7 +252,7 @@ pub struct Instrument {
     /// Each Part's WIDTH as its side last played it (ADR 0294).
     widths: crate::stereo::PartWidths,
     /// Each Part's `loads` when its voices were last faded for a new Sound
-    /// (`fade_replaced`, private #14).
+    /// (`fade_replaced_in`, private #14).
     faded: [Loads; MAX_PARTS],
     /// The Parts whose fast pitch routes ramp ALGO (`engines::pitch_ramps`,
     /// private #164), a bit each: taken with the bills, once a publish.

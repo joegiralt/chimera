@@ -68,7 +68,7 @@ pub struct AdmitDoor {
     strike_ready: StrikeReady,
     ringing_kits: fn(&Instrument) -> [crate::dsp::drum::sound::KitBill; crate::hw::MAX_PARTS],
     follows: fn(&Instrument) -> [Cost; MAX_VOICES],
-    fade_replaced: fn(&mut Instrument, &AudioShared),
+    before_notes: fn(&mut Instrument, &AudioShared),
     ramps: fn(&AudioShared) -> super::part_sound::Ramps,
     streams: fn(&AudioShared, &GateView<'_>) -> bool,
     make_room: fn(&mut Instrument, PickAt, Cost) -> Option<VoiceIdx>,
@@ -109,8 +109,8 @@ impl AdmitDoor {
     }
 
     #[inline(always)]
-    pub(crate) fn fade_replaced(&self, i: &mut Instrument, shared: &AudioShared) {
-        (self.fade_replaced)(i, shared)
+    pub(crate) fn before_notes(&self, i: &mut Instrument, shared: &AudioShared) {
+        (self.before_notes)(i, shared)
     }
 
     #[inline(always)]
@@ -219,7 +219,7 @@ impl Instrument {
         strike_ready: Self::strike_ready_in,
         ringing_kits: Self::ringing_kits_in,
         follows: Self::follows_in,
-        fade_replaced: Self::fade_replaced_in,
+        before_notes: Self::before_notes_in,
         ramps: Self::ramps_in,
         streams: Self::streams_in,
         make_room: Self::make_room_in,

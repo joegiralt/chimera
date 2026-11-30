@@ -237,15 +237,7 @@ impl Rig<'_> {
     /// does after it played (ADR 0361).
     #[cfg(feature = "bench-stress")]
     #[inline(never)]
-    pub(super) fn time_bus_tail(&mut self) -> u32 {
-        let each = |shared: &mut AudioShared, block: u32| {
-            worst_steady(shared, block);
-            (shared.fx.reverb.time, shared.fx.reverb.damping) = (0.5, 0.0);
-            let send = if block < TAIL_FED { 0.5 } else { 0.0 };
-            for part in shared.parts.iter_mut() {
-                part.params.out.sends = [SendLevel::new(send); FX_SENDS];
-            }
-        };
+    pub(super) fn time_bus_tail(&mut self, each: fn(&mut AudioShared, u32)) -> u32 {
         self.bus(each, true, [SendLevel::new(0.5); FX_SENDS], TAIL_WARM)
     }
 
@@ -370,6 +362,9 @@ impl Rig<'_> {
             for part in shared.parts.iter_mut() {
                 part.params.out.sends = [SendLevel::OFF; FX_SENDS];
             }
+            if wake.is_some_and(|w| w.delay_up) {
+                shared.parts[MAX_PARTS - 1].params.out.sends[1] = SendLevel::new(0.5);
+            }
         }
         if keys_first {
             hold_notes(inst, shared, MAX_PARTS - 1);
@@ -412,7 +407,7 @@ impl Rig<'_> {
             if b == warm + WAKE_AT
                 && let Some(w) = wake
             {
-                w(inst, shared);
+                (w.at)(inst, shared);
             }
             if b == warm {
                 refused = inst.allocator().refused();

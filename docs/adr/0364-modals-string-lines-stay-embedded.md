@@ -17,13 +17,13 @@ private #1089 would lease MODAL's string lines from a pool, so a voice's slot sh
 Free today, ORBIT: D2 3,024 B above its floor, AXI 2,400 and ITCM 2,048 above their margins.
 
 ## Decision
-**Not built.** A lease saves RAM only with four lines or fewer, and MODAL plays twelve STRING voices on the unit now (ADR 0343): four would be a polyphony cut of eight. At the eight lines private #1089 starts from it needs 9 KB that no region has. And RAM is not what limits voices: no factory Sound bills under the pool's twelve (the lightest gets 11 with the bus asleep, ADR 0361), so RAM freed would admit nothing.
+**Not built.** A lease saves RAM only with four lines or fewer, and MODAL plays twelve STRING voices on the unit now (ADR 0343): four would be a polyphony cut of eight. At the eight lines private #1089 starts from it needs 9 KB that no region has. And RAM limits no factory Sound: the lightest gets 11 voices with the bus asleep (ADR 0361). Bare Sounds do reach the pool (by bill, the bus asleep: INIT MODAL's STRING 14, ALGO 1 OP 13, TAPE ONESHOT 16), but a bigger pool needs `Voice`s beside the lines, and neither has the bytes.
 
 ## Alternatives considered
 - **Leasing SYMP's halo lines** (28 lines, 112 KB, idle unless SYMP plays): the one way a lease frees real RAM (about 19.5 KB). Twelve STRING notes would leave SYMP two of its four sets, so a SYMP chord beside a STRING part would play bare where it rings now: a sound change, and no voice for it.
 - **Lines sized by the note** (4 long, 8 short): 27.6 KB against the 31.7 KB of eight long; 12 voices then cost about 8 KB over embedding, with a bend past a short line's reach to refuse or clamp.
 - **i16 lines:** half the size, another sound.
-- **Moving the slim voices' freed bytes to a bigger pool** (16): the bills allow 12 only for the lightest Sounds; nothing to fill it.
+- **Moving the slim voices' freed bytes to a bigger pool** (16): only bare Sounds bill under it, no factory Sound.
 
 ## Consequences
 - `Voice` stays 6,696 B. Re-open if MODAL's line or ALGO's engine changes size such that 8 × line < 12 × (slot − ALGO's), today 31,680 against 19,584, or if a feature needs D2 and the owner would give up SYMP's sets beside STRING.

@@ -1,11 +1,12 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the FX bus bills (ADR 0361): the effects a Part sends to or whose
-//! tail still runs, by the unit's reading of that set; and the sends held
-//! shut while a resting effect's room is made (`Wake`).
+//! What the FX bus bills (ADR 0361): the effects some Part or setting feeds
+//! or whose tail still runs, by the unit's reading of that set; and the
+//! effects held at rest while their room is made (`Wake`).
 
 use super::FX_SENDS;
+use crate::dsp::delay::DelayType;
 use crate::hw::Cost;
 
 /// A bus effect, in send order.
@@ -65,62 +66,181 @@ impl FxSet {
     }
 }
 
-/// The effects to bill: those some Part sends to and those not at rest;
-/// with REV SEND up, the delay awake brings the reverb.
-pub const fn awake(wanted: FxSet, resting: FxSet, rev_send: bool) -> FxSet {
-    let on = wanted.or(FxSet::ALL.without(resting));
-    on.with_if(Fx::Reverb, rev_send && on.contains(Fx::Delay))
+/// How an effect stands after a block, and whether the next may run it.
+/// Zero bytes are `Awake`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Rest {
+    /// It ran.
+    #[default]
+    Awake,
+    /// It took its whole idle skip: a block on a +0 send takes it again.
+    Resting,
+    /// Resting, and kept so: its block is silence and nothing in it moves.
+    Held,
+}
+
+impl Rest {
+    pub const fn rests(self) -> bool {
+        matches!(self, Rest::Resting | Rest::Held)
+    }
+
+    /// Held or let go; an effect awake can't be held.
+    pub const fn hold(self, held: bool) -> Rest {
+        match self {
+            Rest::Awake => Rest::Awake,
+            Rest::Resting | Rest::Held if held => Rest::Held,
+            Rest::Resting | Rest::Held => Rest::Resting,
+        }
+    }
+
+    /// After a block that took the idle skip or not.
+    pub const fn after(idle: bool) -> Rest {
+        if idle { Rest::Resting } else { Rest::Awake }
+    }
+}
+
+/// REV SEND, as the mixer's state and the setting have it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RevSend {
+    Shut,
+    /// Its setting or its ease is above 0.
+    Open,
+}
+
+impl RevSend {
+    pub const fn of(up: bool) -> RevSend {
+        if up { RevSend::Open } else { RevSend::Shut }
+    }
+}
+
+/// `fed` with the reverb that the delay, fed or still running (`running`),
+/// feeds through REV SEND.
+pub const fn fed(fed: FxSet, running: FxSet, rev_send: RevSend) -> FxSet {
+    let delay = fed.or(running).contains(Fx::Delay);
+    fed.with_if(Fx::Reverb, delay && matches!(rev_send, RevSend::Open))
 }
 
 /// The bus with `on` awake and the rest asleep, every one of them at its
 /// worst. Never the sum of the effects' rows: each set's own reading (ADR
 /// 0261), the costliest of the 0.4 unit's runs (rev V at 480 MHz,
 /// bench-stress, six A16+17 voices rendered between its blocks), rounded
-/// up past what a tail at rest may still run (ADR 0361).
-pub(super) const fn bus_cost(on: FxSet) -> Cost {
+/// up; with the reverb asleep, past what its tail's floor still runs (ADR
+/// 0361).
+pub fn bus_cost(on: FxSet) -> Cost {
+    // By `Fx::bit`: the chorus 1, the delay 2, the reverb 4.
+    const BILLS: [Cost; 1 << FX_SENDS] = [
+        Cost(560),                  // BUS ASLEEP 521
+        Cost(675),                  // AWAKE CHO 633
+        Cost(845),                  // AWAKE DLY 806
+        Cost(960),                  // ASLEEP REV 920
+        Cost(925),                  // AWAKE REV 907
+        Cost(1040),                 // ASLEEP DLY 1020
+        Cost(1225),                 // ASLEEP CHO 1204
+        super::FxBus::COST_NO_TAPE, // BUS+V 1251, 1255 on the re-bill's run
+    ];
     // The master tape's bus has no such rows: billed whole.
     if cfg!(feature = "master-tape") {
-        super::FxBus::COST_TAPE
-    } else {
-        // By `Fx::bit`.
-        match on.0 {
-            0 => Cost(560),                  // BUS ASLEEP 521
-            1 => Cost(675),                  // AWAKE CHO 633
-            2 => Cost(845),                  // AWAKE DLY 806
-            3 => Cost(960),                  // ASLEEP REV 920
-            4 => Cost(925),                  // AWAKE REV 907
-            5 => Cost(1040),                 // ASLEEP DLY 1020
-            6 => Cost(1225),                 // ASLEEP CHO 1204
-            _ => super::FxBus::COST_NO_TAPE, // BUS+V 1255
+        return super::FxBus::COST_TAPE;
+    }
+    BILLS
+        .get(usize::from(on.0))
+        .copied()
+        .unwrap_or(super::FxBus::COST)
+}
+
+/// Whether what sounds, fades too, fits beside the bus as billed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Room {
+    Fits,
+    Short,
+}
+
+/// A block as `Wake` sees it.
+#[derive(Clone, Copy, Debug)]
+pub struct Asks {
+    /// The effects some send or setting feeds (`fed`).
+    pub wanted: FxSet,
+    pub resting: FxSet,
+    pub delay: DelayType,
+    pub room: Room,
+}
+
+/// What a block does with the effects.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WakeStep {
+    /// Kept at rest, their sends at 0.
+    pub held: FxSet,
+    /// Let go: their sends ease in from 0.
+    pub opened: FxSet,
+}
+
+/// The effects fed as the last block left them, and those held: an effect
+/// at rest that comes to be fed is billed at once, but stays at rest until
+/// what sounds fits beside that bill, so it never runs beside the voices
+/// its wake sheds (ADR 0361).
+#[derive(Clone, Copy, Debug)]
+pub struct Wake {
+    wanted: FxSet,
+    held: FxSet,
+    delay: DelayType,
+    billed: FxSet,
+    billed_delay: DelayType,
+}
+
+/// Before the first block: the bus billed whole, nothing fed.
+impl Default for Wake {
+    fn default() -> Self {
+        Wake {
+            wanted: FxSet::EMPTY,
+            held: FxSet::EMPTY,
+            delay: DelayType::Tape,
+            billed: FxSet::ALL,
+            billed_delay: DelayType::Tape,
         }
     }
 }
 
-/// The sends as the last block left them, and those held shut: an effect at
-/// rest whose send opens is billed at once, but hears nothing until what
-/// sounds fits beside that bill, so it never runs beside the voices its
-/// wake sheds (ADR 0361).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Wake {
-    wanted: FxSet,
-    held: FxSet,
-}
-
 impl Wake {
     /// A block: each effect `wanted` since the last one and `resting` is
-    /// held while what sounds doesn't fit (`fits`) beside its bill, till it
-    /// does, its send closes or it wakes. Those that open.
-    pub fn step(&mut self, wanted: FxSet, resting: FxSet, fits: bool) -> FxSet {
-        let opened = wanted.without(self.wanted);
-        self.wanted = wanted;
+    /// held while there is no room; one held stays so till there is, it is
+    /// no longer fed, or it wakes. GRAIN started on a resting delay is
+    /// newly wanted: it runs unfed.
+    pub fn step(&mut self, asks: Asks) -> WakeStep {
+        let Asks {
+            wanted,
+            resting,
+            delay,
+            room,
+        } = asks;
+        let mut before = self.wanted;
+        if delay == DelayType::Grain && self.delay != DelayType::Grain {
+            before = before.without(FxSet::EMPTY.with(Fx::Delay));
+        }
+        (self.wanted, self.delay) = (wanted, delay);
         let was = self.held;
-        let held = was.or(opened).and(wanted).and(resting);
-        self.held = if fits { FxSet::EMPTY } else { held };
-        was.and(wanted).without(self.held)
+        let held = was.or(wanted.without(before)).and(wanted).and(resting);
+        self.held = match room {
+            Room::Fits => FxSet::EMPTY,
+            Room::Short => held,
+        };
+        WakeStep {
+            held: self.held,
+            opened: was.without(self.held),
+        }
     }
 
     pub const fn held(&self) -> FxSet {
         self.held
+    }
+
+    /// The set and the delay's TYPE the bus is billed for.
+    pub const fn billed(&self) -> (FxSet, DelayType) {
+        (self.billed, self.billed_delay)
+    }
+
+    pub fn bill(&mut self, on: FxSet, delay: DelayType) {
+        (self.billed, self.billed_delay) = (on, delay);
     }
 }
 
@@ -128,47 +248,85 @@ impl Wake {
 mod tests {
     use super::*;
 
+    fn asks(wanted: FxSet, resting: FxSet, room: Room) -> Asks {
+        Asks {
+            wanted,
+            resting,
+            delay: DelayType::Tape,
+            room,
+        }
+    }
+
     #[test]
     fn a_resting_effect_is_held_once_wanted_till_what_sounds_fits() {
         let chorus = FxSet::EMPTY.with(Fx::Chorus);
         let mut wake = Wake::default();
-        assert!(wake.step(FxSet::EMPTY, FxSet::ALL, false).is_empty());
-        assert!(wake.held().is_empty());
+        let mut step = |wanted, resting, room| wake.step(asks(wanted, resting, room));
+        let (none, all) = (FxSet::EMPTY, FxSet::ALL);
+        let holds = |held| WakeStep { held, opened: none };
+        let opens = |opened| WakeStep { held: none, opened };
+        assert_eq!(step(none, all, Room::Short), holds(none));
         for _ in 0..2 {
-            assert!(wake.step(chorus, FxSet::ALL, false).is_empty());
-            assert_eq!(wake.held(), chorus);
+            assert_eq!(step(chorus, all, Room::Short), holds(chorus));
         }
-        assert_eq!(wake.step(chorus, FxSet::ALL, true), chorus);
-        assert!(wake.held().is_empty());
+        assert_eq!(step(chorus, all, Room::Fits), opens(chorus));
         // Wanted before and still at rest (no note yet): not held again.
-        assert!(wake.step(chorus, FxSet::ALL, false).is_empty());
-        assert!(wake.held().is_empty());
+        assert_eq!(step(chorus, all, Room::Short), holds(none));
         // Closed and reopened on a tail still running: nothing to hold.
-        wake.step(FxSet::EMPTY, FxSet::ALL.without(chorus), false);
-        wake.step(chorus, FxSet::ALL.without(chorus), false);
-        assert!(wake.held().is_empty());
-        // Held, then its send closes: nothing opens.
-        wake.step(FxSet::EMPTY, FxSet::ALL, false);
-        wake.step(chorus, FxSet::ALL, false);
-        assert!(wake.step(FxSet::EMPTY, FxSet::ALL, false).is_empty());
-        assert!(wake.held().is_empty());
+        step(none, all.without(chorus), Room::Short);
+        assert_eq!(step(chorus, all.without(chorus), Room::Short), holds(none));
+        // Held, then no longer fed: let go, its sends at 0 again.
+        step(none, all, Room::Short);
+        step(chorus, all, Room::Short);
+        assert_eq!(step(none, all, Room::Short), opens(chorus));
+        // Held, then awake all the same: as let go.
+        step(chorus, all, Room::Short);
+        assert_eq!(
+            step(chorus, all.without(chorus), Room::Short),
+            opens(chorus)
+        );
         // With room it never waits.
-        assert!(wake.step(chorus, FxSet::ALL, true).is_empty());
-        assert!(wake.held().is_empty());
+        step(none, all, Room::Short);
+        assert_eq!(step(chorus, all, Room::Fits), opens(none));
+    }
+
+    #[test]
+    fn grain_started_at_rest_is_wanted_anew() {
+        let delay = FxSet::EMPTY.with(Fx::Delay);
+        let mut wake = Wake::default();
+        wake.step(asks(delay, FxSet::ALL, Room::Fits));
+        let grain = Asks {
+            delay: DelayType::Grain,
+            ..asks(delay, FxSet::ALL, Room::Short)
+        };
+        assert_eq!(wake.step(grain).held, delay);
+        // On a delay that runs there is nothing to hold.
+        let mut wake = Wake::default();
+        wake.step(asks(delay, FxSet::EMPTY, Room::Fits));
+        let running = Asks {
+            resting: FxSet::ALL.without(delay),
+            ..grain
+        };
+        assert!(wake.step(running).held.is_empty());
+    }
+
+    #[test]
+    fn only_rest_is_held() {
+        assert_eq!(Rest::Awake.hold(true), Rest::Awake);
+        assert_eq!(Rest::Resting.hold(true), Rest::Held);
+        assert_eq!(Rest::Held.hold(false), Rest::Resting);
+        assert!(Rest::Held.rests() && !Rest::Awake.rests());
     }
 
     #[test]
     fn rev_send_brings_the_reverb_with_the_delay() {
         let delay = FxSet::EMPTY.with(Fx::Delay);
-        assert_eq!(awake(delay, FxSet::ALL, false), delay);
-        assert_eq!(awake(delay, FxSet::ALL, true), delay.with(Fx::Reverb));
+        let none = FxSet::EMPTY;
+        assert_eq!(fed(delay, none, RevSend::Shut), delay);
+        assert_eq!(fed(delay, none, RevSend::Open), delay.with(Fx::Reverb));
         // The delay's tail too.
-        assert_eq!(
-            awake(FxSet::EMPTY, FxSet::ALL.without(delay), true),
-            delay.with(Fx::Reverb)
-        );
-        assert_eq!(awake(FxSet::EMPTY, FxSet::ALL, true), FxSet::EMPTY);
-        assert_eq!(awake(FxSet::EMPTY, FxSet::EMPTY, false), FxSet::ALL);
+        assert_eq!(fed(none, delay, RevSend::Open), none.with(Fx::Reverb));
+        assert_eq!(fed(none, none, RevSend::Open), none);
     }
 
     /// Never under a 0.4 reading; a set never bills over one that holds it.

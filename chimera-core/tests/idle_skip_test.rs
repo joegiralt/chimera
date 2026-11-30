@@ -331,6 +331,8 @@ fn turned(step: usize, fx: &mut FxParams, tempo: &mut Tempo) {
     *tempo = Tempo(120.0 + 2.0 * wave(400));
     (fx.reverb.size, fx.reverb.mix) = (wave(700), wave(19));
     (fx.reverb.time, fx.reverb.smear) = (wave(61), wave(67));
+    // Through the DAMPs whose state holds an LSB for good and back.
+    fx.reverb.damping = wave(127);
     if step == 7_699 {
         (fx.chorus, fx.delay) = (FxParams::DEFAULT.chorus, FxParams::DEFAULT.delay);
         fx.reverb.mix = FxParams::DEFAULT.reverb.mix;
@@ -343,9 +345,12 @@ fn turned(step: usize, fx: &mut FxParams, tempo: &mut Tempo) {
 fn settings_turned_at_rest_are_bit_for_bit_the_full_path() {
     let _t = TURN.lock().unwrap_or_else(|e| e.into_inner());
     counts();
-    for flush in [false, true] {
+    // DAMP 0 and one whose state holds ±1 LSB for good.
+    for (flush, damping) in [(false, 0.0), (true, 0.0), (false, 0.95), (true, 0.95)] {
+        let mut fx = fx();
+        fx.reverb.damping = damping;
         let run = |skip| {
-            let go = || render_turned(fx(), 0.5, DacPair::P1, skip, turned);
+            let go = || render_turned(fx, 0.5, DacPair::P1, skip, turned);
             if flush { flushed(go) } else { go() }
         };
         let (full, skipped) = (run(false), run(true));
@@ -370,38 +375,45 @@ fn settings_turned_at_rest_are_bit_for_bit_the_full_path() {
 #[test]
 fn resting_effects_stay_at_rest_under_every_turn() {
     let _t = TURN.lock().unwrap_or_else(|e| e.into_inner());
-    flushed(|| {
-        let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
-        let mut shared = Box::new(AudioShared::default());
-        shared.fx = fx();
-        shared.parts[0].params.out.sends = [SendLevel::new(0.5); 3];
-        let ch = shared.parts[0].mix.channel;
-        let ev = |kind| NoteEvent {
-            channel: ch,
-            note: MidiNote::A4,
-            kind,
-        };
-        rig.inst
-            .handle(ev(NoteKind::On(Velocity::DEFAULT)), &shared);
-        for _ in 0..200 {
-            rig.block(&shared);
-        }
-        assert!(rig.fx.resting().is_empty());
-        rig.inst.handle(ev(NoteKind::Off), &shared);
-        shared.parts[0].params.out.sends = [SendLevel::OFF; 3];
-        let rested = (0..8_000).find(|_| {
-            rig.block(&shared);
-            rig.fx.resting() == FxSet::ALL
+    for damping in [0.0, 0.3, 0.75, 0.95] {
+        flushed(|| {
+            let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
+            let mut shared = Box::new(AudioShared::default());
+            shared.fx = fx();
+            shared.fx.reverb.damping = damping;
+            shared.parts[0].params.out.sends = [SendLevel::new(0.5); 3];
+            let ch = shared.parts[0].mix.channel;
+            let ev = |kind| NoteEvent {
+                channel: ch,
+                note: MidiNote::A4,
+                kind,
+            };
+            rig.inst
+                .handle(ev(NoteKind::On(Velocity::DEFAULT)), &shared);
+            for _ in 0..200 {
+                rig.block(&shared);
+            }
+            assert!(rig.fx.resting().is_empty());
+            rig.inst.handle(ev(NoteKind::Off), &shared);
+            shared.parts[0].params.out.sends = [SendLevel::OFF; 3];
+            let rested = (0..8_000).find(|_| {
+                rig.block(&shared);
+                rig.fx.resting() == FxSet::ALL
+            });
+            assert!(
+                rested.is_some(),
+                "DAMP {damping}: {:?} after 10 s",
+                rig.fx.resting()
+            );
+            for step in 4_000..7_700 {
+                let mut tempo = rig.inst.tempo();
+                let mode = shared.fx.chorus.mode;
+                turned(step, &mut shared.fx, &mut tempo);
+                shared.fx.chorus.mode = mode;
+                rig.inst.set_tempo(tempo);
+                rig.block(&shared);
+                assert_eq!(rig.fx.resting(), FxSet::ALL, "block {step}");
+            }
         });
-        assert!(rested.is_some(), "{:?} after 10 s", rig.fx.resting());
-        for step in 4_000..7_700 {
-            let mut tempo = rig.inst.tempo();
-            let mode = shared.fx.chorus.mode;
-            turned(step, &mut shared.fx, &mut tempo);
-            shared.fx.chorus.mode = mode;
-            rig.inst.set_tempo(tempo);
-            rig.block(&shared);
-            assert_eq!(rig.fx.resting(), FxSet::ALL, "block {step}");
-        }
-    });
+    }
 }
