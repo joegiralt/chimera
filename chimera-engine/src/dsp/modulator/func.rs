@@ -311,29 +311,12 @@ impl FuncGen {
     }
 
     /// A block of per-sample outputs, as `tick` would give them, for the
-    /// VCA: the MODE matched once, one output evaluation (one curve
-    /// divide) per sample.
-    pub fn fill(&mut self, c: &BCoefs, key: bool, out: &mut [f32]) {
-        match c.func {
-            Func::Env(form) => {
-                for o in out.iter_mut() {
-                    self.env_step(c, form, key, 1);
-                    *o = self.env_level();
-                }
-            }
-            Func::Lfo(form) => {
-                for o in out.iter_mut() {
-                    self.lfo_step(c, form, 1, true);
-                    *o = self.lfo_level(form);
-                }
-            }
-            Func::Burst(form) => {
-                let m = self.sine_share();
-                for o in out.iter_mut() {
-                    self.burst_step(c, form, key, 1);
-                    *o = self.burst_level_in(form, m);
-                }
-            }
+    /// VCA: bank 2's (`kern`, ADR 0362). With the door closed the block's
+    /// last output, held: its voices' engines are silent then.
+    pub fn fill(&mut self, coefs: &BCoefs, key: bool, out: &mut [f32]) {
+        if through(|d| (d.fill)(self, coefs, key, out)).is_none() {
+            self.advance(coefs, key, out.len() as u32);
+            out.fill(self.output());
         }
     }
 
@@ -482,6 +465,115 @@ impl FuncGen {
     pub fn enter_burst(&mut self, key: bool) {
         self.go(if key { Seg::Rise } else { Seg::Idle }, 0.0);
         self.last_burst = false;
+    }
+}
+
+/// `FuncGen::fill`'s loops, bank 2's (ADR 0362).
+#[repr(C)]
+pub struct FillDoor {
+    pub fill: fn(&mut FuncGen, &BCoefs, bool, &mut [f32]),
+}
+
+impl FillDoor {
+    pub const DOOR: FillDoor = FillDoor { fill: kern::fill };
+}
+
+/// `f` on the loops: through the door with `bank2` (`None` while it is
+/// closed), else bank 1's own on a host; a firmware without bank 2 has none.
+#[inline(always)]
+fn through<R>(f: impl FnOnce(&FillDoor) -> R) -> Option<R> {
+    #[cfg(feature = "bank2")]
+    {
+        crate::bank2::DOOR_CELL.with(|d| f(&d.fill))
+    }
+    #[cfg(all(not(feature = "bank2"), not(target_os = "none")))]
+    {
+        Some(f(&FillDoor::DOOR))
+    }
+    #[cfg(all(not(feature = "bank2"), target_os = "none"))]
+    {
+        let _ = f;
+        None
+    }
+}
+
+/// The loops, linked into bank 2's S4 (`bank2.x`, `*9modulator4func4kern*`).
+mod kern {
+    use super::{BCoefs, EnvForm, Func, FuncGen, Seg, curve};
+
+    /// The MODE matched once, one output evaluation (one curve divide) a
+    /// sample.
+    pub(super) fn fill(func: &mut FuncGen, coefs: &BCoefs, key: bool, out: &mut [f32]) {
+        match coefs.func {
+            Func::Env(form) => env_fill(func, coefs, form, key, out),
+            Func::Lfo(form) => {
+                for sample in out.iter_mut() {
+                    func.lfo_step(coefs, form, 1, true);
+                    *sample = func.lfo_level(form);
+                }
+            }
+            Func::Burst(form) => {
+                let share = func.sine_share();
+                for sample in out.iter_mut() {
+                    func.burst_step(coefs, form, key, 1);
+                    *sample = func.burst_level_in(form, share);
+                }
+            }
+        }
+    }
+
+    /// ENV: each segment's samples in one loop, the one that ends it
+    /// through `env_step`.
+    fn env_fill(func: &mut FuncGen, coefs: &BCoefs, form: EnvForm, key: bool, mut out: &mut [f32]) {
+        let skew = func.w;
+        let (rises, falls) = (|x: f32| x < 1.0, |x: f32| x > 0.0);
+        loop {
+            let played = match func.seg {
+                // Neither moves till the key does, a block on.
+                Seg::Idle | Seg::Hold => {
+                    out.fill(func.env_level());
+                    return;
+                }
+                // SHAPE's centre has no curve: its own loops, no divide.
+                Seg::Rise if skew == 1.0 => run(func, coefs.rise, out, rises, |x| x),
+                Seg::Rise => run(func, coefs.rise, out, rises, |x| curve(x, skew)),
+                Seg::Fall if skew == 1.0 => run(func, -coefs.fall, out, falls, |x| 1.0 - (1.0 - x)),
+                Seg::Fall => run(func, -coefs.fall, out, falls, |x| {
+                    1.0 - curve(1.0 - x, skew)
+                }),
+            };
+            let Some((ends, rest)) = out[played..].split_first_mut() else {
+                return;
+            };
+            func.env_step(coefs, form, key, 1);
+            *ends = func.env_level();
+            out = rest;
+        }
+    }
+
+    /// The segment's samples from here, `step` of `x` apart, while `inside`
+    /// (never of a NaN, which `env_step` plays): how many.
+    #[inline(always)]
+    fn run(
+        func: &mut FuncGen,
+        step: f32,
+        out: &mut [f32],
+        inside: impl Fn(f32) -> bool,
+        level: impl Fn(f32) -> f32,
+    ) -> usize {
+        let (x0, mut count, mut x) = (func.x0, func.k, func.x);
+        let mut played = 0;
+        for sample in out.iter_mut() {
+            let next = x0 + (count + 1) as f32 * step;
+            if !inside(next) {
+                break;
+            }
+            *sample = level(next);
+            (count, x) = (count + 1, next);
+            played += 1;
+        }
+        (func.k, func.x) = (count, x);
+        played
     }
 }
 

@@ -99,6 +99,12 @@ impl WaveId {
         let waves = unsafe { &*ACTIVE.load(Ordering::Acquire) };
         &waves[self.0 as usize][mip.min(MIPS - 1)]
     }
+
+    /// `table`, a sine's mips as the one table they are: equal bit for bit
+    /// (`a_sines_mips_are_one_table`), so a crossfade between two is either.
+    pub fn mip(self, mip: usize) -> &'static Table {
+        self.table(if self == WaveId::W1 { 0 } else { mip })
+    }
 }
 
 /// Where `bandwidth_hz` falls among the mips, `0.0..=7.0`: mip `floor` and

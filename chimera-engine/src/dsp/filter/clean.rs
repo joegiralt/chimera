@@ -912,7 +912,12 @@ mod open {
             } else {
                 let dry = *buf;
                 clean.run::<2>(buf, r, None, mods.glide, Fed::OFF, fs);
-                Clean::open(&dry, buf, w);
+                if w == (1.0, 1.0) {
+                    // Fully open: the input, the cascade run for its states.
+                    *buf = dry;
+                } else {
+                    Clean::open(&dry, buf, w);
+                }
             }
         }
     }

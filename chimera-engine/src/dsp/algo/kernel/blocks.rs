@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use crate::dsp::algo::formant::{PeakRamp, Skirt};
+use crate::dsp::algo::plan::OPS;
 use crate::dsp::algo::waves::{Table, WaveId};
 
 #[derive(Clone, Copy, Debug)]
@@ -82,6 +83,37 @@ pub(super) fn silent(o: &OpBlock) -> bool {
 
 pub(super) fn is_table(o: &OpBlock) -> bool {
     matches!(o.kind, KindBlock::Table { .. })
+}
+
+/// A table operator's second table changes nothing this block: it is the
+/// first (a sine's mips are one table), or its weight stays 0.
+fn one_table(op: &OpBlock) -> bool {
+    match &op.kind {
+        KindBlock::Table {
+            lo,
+            hi,
+            xfade_from,
+            xfade_to,
+        } => core::ptr::eq(*lo, *hi) || (*xfade_from == 0.0 && *xfade_to == 0.0),
+        KindBlock::Noise(_) | KindBlock::Formant(_) => false,
+    }
+}
+
+/// Every sounding table operator plays its first table alone
+/// (`one_table`), and some does: `render_ops`' `ONE`. Only picks the copy,
+/// as `skip_pm_gains`.
+pub(super) fn reads_one(ops: &[OpBlock; OPS]) -> bool {
+    let mut some = false;
+    for op in ops {
+        if silent(op) || !is_table(op) {
+            continue;
+        }
+        if !one_table(op) {
+            return false;
+        }
+        some = true;
+    }
+    some
 }
 
 /// A table operator's tables and crossfade; W1 for noise and formants,

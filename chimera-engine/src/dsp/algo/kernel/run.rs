@@ -20,10 +20,11 @@ pub(super) fn pick2(env: &mut [OpEnv; OPS], a: usize, b: usize) -> (&mut OpEnv, 
 
 /// One sample of one operator, exactly as `render_samples` does it. With
 /// `PM` false (no link, FEEDBACK 0) the PM is left out: `0 · x` is ±0 or
-/// NaN, and either casts to phase 0. The increment then steps by `dinc`
+/// NaN, and either casts to phase 0. With `ONE` the operator reads `lo`
+/// alone (`one_table`). The increment then steps by `dinc`
 /// (private #164), 0 but under a fast pitch route.
 #[inline(always)]
-fn tick<const N: usize, const PM: bool>(
+fn tick<const N: usize, const PM: bool, const ONE: bool>(
     st: &mut OpState,
     links: &mut [Link; N],
     env: &mut EnvRun,
@@ -42,9 +43,16 @@ fn tick<const N: usize, const PM: bool>(
     } else {
         st.phase
     };
-    let y = read(st.lo, st.hi, st.xfade, p) * env.step(env_mem) * st.gain;
+    let wave = if ONE {
+        read_one(st.lo, p)
+    } else {
+        read(st.lo, st.hi, st.xfade, p)
+    };
+    let y = wave * env.step(env_mem) * st.gain;
     st.gain += st.dgain;
-    st.xfade += st.dxfade;
+    if !ONE {
+        st.xfade += st.dxfade;
+    }
     st.hist = st.prev;
     st.prev = y;
     y
@@ -52,7 +60,7 @@ fn tick<const N: usize, const PM: bool>(
 
 #[cfg_attr(not(feature = "span-count"), inline(always))]
 #[cfg_attr(feature = "span-count", inline(never))]
-pub(super) fn run_one<const N: usize, const PM: bool>(
+pub(super) fn run_one<const N: usize, const PM: bool, const ONE: bool>(
     st: &mut OpState,
     mut links: [Link; N],
     env: &mut OpEnv,
@@ -61,7 +69,7 @@ pub(super) fn run_one<const N: usize, const PM: bool>(
 ) {
     let (mut x, mut run) = (*st, env.run());
     for s in 0..BLOCK_SIZE {
-        let y = tick::<N, PM>(&mut x, &mut links, &mut run, env, s);
+        let y = tick::<N, PM, ONE>(&mut x, &mut links, &mut run, env, s);
         dst[s] = MaybeUninit::new(y);
         acc[s] += x.carrier * y;
         x.carrier += x.dcarrier;
@@ -76,7 +84,7 @@ type PairLane<'a, 'b, const N: usize> =
 /// Two operators that don't read each other, interleaved so their chains
 /// overlap; `a` still sums into `acc` first.
 #[inline(always)]
-pub(super) fn run_pair<const N: usize, const M: usize>(
+pub(super) fn run_pair<const N: usize, const M: usize, const ONE: bool>(
     a: PairLane<N>,
     b: PairLane<M>,
     acc: &mut [f32; BLOCK_SIZE],
@@ -86,8 +94,8 @@ pub(super) fn run_pair<const N: usize, const M: usize>(
     let (mut x, mut rx) = (*sa, ea.run());
     let (mut y, mut ry) = (*sb, eb.run());
     for s in 0..BLOCK_SIZE {
-        let ya = tick::<N, true>(&mut x, &mut la, &mut rx, ea, s);
-        let yb = tick::<M, true>(&mut y, &mut lb, &mut ry, eb, s);
+        let ya = tick::<N, true, ONE>(&mut x, &mut la, &mut rx, ea, s);
+        let yb = tick::<M, true, ONE>(&mut y, &mut lb, &mut ry, eb, s);
         da[s] = MaybeUninit::new(ya);
         db[s] = MaybeUninit::new(yb);
         acc[s] += x.carrier * ya;
@@ -124,6 +132,16 @@ pub(super) fn sine_at(t: &Table, p: u32) -> f32 {
     let f = (p & 0x00ff_ffff) as f32 * (1.0 / PHASE_UNITS);
     let (a, b) = pair(t, (p >> 24) as usize);
     (a + (b - a) * f) * SAMPLE_SCALE
+}
+
+/// `read` where the second table changes nothing (`one_table`): `a + (a −
+/// a)·xfade` and `a + (h − a)·0` are `a`, bit for bit (`a` is never −0: it
+/// sums from an integer).
+#[inline(always)]
+pub(super) fn read_one(lo: &Table, p: u32) -> f32 {
+    let f = (p & 0x00ff_ffff) as f32 * (1.0 / PHASE_UNITS);
+    let (a, b) = pair(lo, (p >> 24) as usize);
+    a + (b - a) * f
 }
 
 #[inline(always)]
