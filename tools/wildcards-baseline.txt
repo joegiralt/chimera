@@ -67,7 +67,7 @@ chimera-core/src/ui/view/hints.rs 1
 chimera-core/src/ui/view/notes.rs 2
 chimera-core/src/ui/view/resolve.rs 3
 chimera-core/src/ui/view/source.rs 5
-chimera-core/src/ui/viz/filter_plot.rs 4
+chimera-core/src/ui/viz/filter_plot.rs 3
 chimera-core/src/ui/walk.rs 2
 chimera-core/tests/algo_kernel_test.rs 5
 chimera-core/tests/all_pages_walk_test.rs 2

@@ -220,6 +220,41 @@ fn the_drawn_curve_is_the_engines_across_the_plot() {
     }
 }
 
+/// NOTCH2's picture is the engine's response, notches, lobes and level, at
+/// every RES (private #631): the columns over the whole plot, the engine
+/// read at the bilinear warp's frequency, as the notches' flanks are too
+/// steep to leave it out, and at 500 Hz, where its feedback's one sample
+/// (not drawn) is small.
+#[test]
+fn the_notch2_picture_is_the_engines() {
+    let notch2 = Response::of(FilterKind::Svf, FilterMode::Phaser);
+    let cutoff = 1.0 / 3.0;
+    let fs = f64::from(SR);
+    let half_turn = std::f64::consts::PI;
+    let fc = 500.0f32;
+    let warp = (half_turn * f64::from(fc) / fs).tan();
+    for res in [0.0, 0.3, 0.5, 0.75, 1.0] {
+        let gain = spectrum(FilterKind::Svf, FilterMode::Phaser, fc, res);
+        let (mut columns, mut worst) = (0, 0.0f32);
+        for col in 1..COLS {
+            let across = col as f32 / (COLS - 1) as f32;
+            let hz = (f64::from(across / cutoff) * warp).atan() * fs / half_turn;
+            let want = viz::FILTER_PASS_Y as f32
+                - gain[(hz * N as f64 / fs).round() as usize] as f32 * PX_PER_DB;
+            let drawn = viz::response_y(across, cutoff, res, notch2) as f32;
+            // Off the notches' floor, where a column is all slope.
+            let floor = (viz::PLOT_BASE - 40) as f32;
+            if want < floor && drawn < floor {
+                columns += 1;
+                worst = worst.max((drawn - want).abs());
+            }
+        }
+        println!("NOTCH2 RES {res}: {columns} columns, worst {worst:.1} px");
+        assert!(columns > COLS / 2, "RES {res}: {columns} columns read");
+        assert!(worst <= SHAPE_TOL_PX, "RES {res}: {worst} px");
+    }
+}
+
 /// EXP's picture draws its make-up gain (ADR 0191): its pass band sits
 /// `20·log₁₀(1 + m)` over REV2's at every RES, and its peak over its pass
 /// band is REV2's (where it is on the plot). LADDER, sharing the 4-pole, ignores VOICE.

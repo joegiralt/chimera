@@ -279,7 +279,7 @@ chimera-core/src/ui/view/resolve.rs 30
 chimera-core/src/ui/view/source.rs 21
 chimera-core/src/ui/viz.rs 20
 chimera-core/src/ui/viz/envelopes.rs 39
-chimera-core/src/ui/viz/filter_plot.rs 40
+chimera-core/src/ui/viz/filter_plot.rs 37
 chimera-core/src/ui/viz/mix.rs 15
 chimera-core/src/ui/walk.rs 47
 chimera-core/tests/addr_test.rs 10

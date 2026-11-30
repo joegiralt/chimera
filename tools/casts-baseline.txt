@@ -167,7 +167,7 @@ chimera-core/src/ui/view/resolve.rs 3
 chimera-core/src/ui/view/source.rs 3
 chimera-core/src/ui/viz.rs 16
 chimera-core/src/ui/viz/envelopes.rs 17
-chimera-core/src/ui/viz/filter_plot.rs 16
+chimera-core/src/ui/viz/filter_plot.rs 13
 chimera-core/src/ui/viz/mix.rs 8
 chimera-core/src/ui/walk.rs 5
 chimera-engine/src/addr.rs 6
