@@ -219,12 +219,18 @@ impl TapeDeck {
     /// DRAG, turned under the note: FADE's release for the key still to
     /// come up, and SCRUB's pull. A settled one costs a compare.
     pub(super) fn follow_drag(&mut self, p: &TapeEngineParams, sample_rate: u32) {
-        if p.drag == self.drag {
-            return;
+        if p.drag != self.drag {
+            self.turn_drag(p.drag, sample_rate);
         }
-        (self.drag, self.fade_k) = (p.drag, tron::release_k(p.drag, sample_rate));
+    }
+
+    /// Out of line, for size: only a turned knob comes here.
+    #[inline(never)]
+    #[optimize(size)]
+    fn turn_drag(&mut self, drag: f32, sample_rate: u32) {
+        (self.drag, self.fade_k) = (drag, tron::release_k(drag, sample_rate));
         if let Some(sc) = self.scrub_mut() {
-            sc.pull = pull(p.drag, sample_rate);
+            sc.pull = pull(drag, sample_rate);
         }
     }
 
