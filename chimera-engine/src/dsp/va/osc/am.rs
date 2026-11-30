@@ -9,13 +9,13 @@
 
 use chimera_hal::BLOCK_SIZE;
 
-use super::{Blk, Kind, PM_JUMPS, Ramps, VarOsc, ZEROS};
+use super::{AM_STEPS, Blk, Kind, Ramps, VarOsc, ZEROS};
 use crate::dsp::va::stability::Stability;
 use crate::dsp::va::stability::{JitterScale, WrapJitter};
 
 /// OSC 1's listing render (`<64, true, false, true, false>` with `PH`):
 /// the plain instance's wraps and sub flips in `mk`, its steps left naive
-/// and listed (`VarOsc::listed_steps`, up to `PM_JUMPS` a block; past them
+/// and listed (`VarOsc::listed_steps`, up to `AM_STEPS` a block; past them
 /// corrected as ever), never marked.
 #[inline(never)]
 pub fn osc1_steps(
@@ -28,7 +28,7 @@ pub fn osc1_steps(
     js: JitterScale,
 ) {
     let mut draw = || js.draw(stab);
-    o.pm_jumps = PM_JUMPS;
+    o.list_up_to(AM_STEPS);
     o.render_in::<BLOCK_SIZE, true, false, true, false, true>(
         out,
         mk,

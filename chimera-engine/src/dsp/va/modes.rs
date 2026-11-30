@@ -51,6 +51,7 @@ impl VaEngine {
             ..
         } = self;
         let js = JitterScale::new(l.d);
+        o2.list_up_to(osc::AM_STEPS);
         osc::door::osc2_steps(
             o2,
             b,
@@ -294,6 +295,7 @@ impl VaEngine {
         // both oscillators are bank 2's with `bank2` (ADR 0163)
         let mut play = |osc2: &osc::door::ModEntry, osc1: &osc::door::ModEntry| {
             // OSC 2 naive at its steps, each marked for OSC 1's next sample
+            o2.list_up_to(osc::PM_JUMPS);
             osc2.render(
                 o2,
                 b,

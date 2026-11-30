@@ -423,10 +423,14 @@ pub const NO_WRAP: f32 = -1.0;
 /// wrap's, so a mark left from the last block is never one.
 pub const JUMP: f32 = -2.0;
 
-/// PHASE's jumps a block (`render_steps`): each costs a jump's way in OSC
-/// 1 (`door::jump`), so the bill takes this many; past them OSC 2's steps
-/// are corrected as ever and OSC 1 reads them as motion (ADR 0160).
-pub const PM_JUMPS: u8 = 6;
+/// PHASE's jumps a block: each costs a jump's way in OSC 1 (`door::jump`),
+/// so the bill takes this many; past them OSC 2's steps are corrected as
+/// ever and OSC 1 reads them as motion (ADR 0160, 0358).
+pub const PM_JUMPS: u8 = 14;
+
+/// AM's listed steps an oscillator a block (ADR 0321): `pm_val` keeps
+/// this many marks.
+pub const AM_STEPS: u8 = 6;
 
 /// A block (64 samples, the engine's) of no modulation: a plain
 /// instance's `m`, never read.
@@ -487,8 +491,10 @@ pub struct VarOsc {
     /// A jump's scale, cycles a unit step, at the block's samples:
     /// `(from, step)` as a `Ramps` lane (`set_pm_scale`).
     pm_scale: (f32, f32),
-    /// The jumps OSC 2 may still report this block (`PM_JUMPS`).
+    /// The steps a listing render may still list this block (`list_up_to`).
     pm_jumps: u8,
+    /// The steps listed this block.
+    pm_listed: u8,
     /// The marks' slots it reported, in order (`pm_marks`).
     pm_at: [u8; PM_JUMPS as usize],
     inv_sr: f32,
@@ -520,7 +526,7 @@ pub struct VarOsc {
     /// Each listed step's mark, `[JUMP − 1 − t, Σ s]` (`listed_steps`):
     /// AM's product corrects them (private #660). Last, so the fields before keep
     /// their places (bank 1's offsets).
-    pm_val: [[f32; 2]; PM_JUMPS as usize],
+    pm_val: [[f32; 2]; AM_STEPS as usize],
     #[cfg(any(test, feature = "test-support"))]
     log: [(f32, f32, f32); EDGE_LOG],
     #[cfg(any(test, feature = "test-support"))]
@@ -539,6 +545,7 @@ impl VarOsc {
         dir: 1.0,
         pm_scale: (0.0, 0.0),
         pm_jumps: 0,
+        pm_listed: 0,
         pm_at: [0; PM_JUMPS as usize],
         inv_sr: 1.0 / 48_000.0,
         #[cfg(any(test, feature = "test-support"))]
@@ -555,7 +562,7 @@ impl VarOsc {
         sh: [Shaped::ZERO; 2],
         sh_ok: false,
         next_ok: false,
-        pm_val: [[0.0; 2]; PM_JUMPS as usize],
+        pm_val: [[0.0; 2]; AM_STEPS as usize],
         #[cfg(any(test, feature = "test-support"))]
         log: [(0.0, 0.0, 0.0); EDGE_LOG],
         #[cfg(any(test, feature = "test-support"))]
@@ -630,20 +637,26 @@ impl VarOsc {
         (self.phase, self.dir) = (self.read, 1.0);
     }
 
+    /// The next listing render lists up to `budget` steps (at most
+    /// `PM_JUMPS`), the first `AM_STEPS` with their marks.
+    #[inline(always)]
+    pub fn list_up_to(&mut self, budget: u8) {
+        (self.pm_jumps, self.pm_listed) = (budget, 0);
+    }
+
     /// The slots of the marks PHASE's OSC 2 reported this block
     /// (`door::osc2_steps`), in order.
     pub fn pm_marks(&self) -> &[u8] {
-        &self.pm_at[..usize::from(PM_JUMPS - self.pm_jumps)]
+        &self.pm_at[..usize::from(self.pm_listed)]
     }
 
     /// The steps a listing render (`am::osc1_steps`, `door::osc2_steps`)
     /// left naive this block, in time order (slot 0: the next block's
-    /// first sample).
+    /// first sample), at most `AM_STEPS`.
     pub fn listed_steps(&self) -> impl Iterator<Item = super::combine::Step> + '_ {
-        let n = usize::from(PM_JUMPS - self.pm_jumps);
-        self.pm_at[..n]
+        self.pm_marks()
             .iter()
-            .zip(&self.pm_val[..n])
+            .zip(&self.pm_val)
             .map(|(&k, v)| super::combine::Step {
                 slot: usize::from(k),
                 t: JUMP - 1.0 - v[0],

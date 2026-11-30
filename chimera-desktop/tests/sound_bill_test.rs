@@ -161,7 +161,8 @@ const fn va_core(m: VaMode) -> u32 {
         VaMode::Max => 664,
         VaMode::LoopFm => 635,
         VaMode::SoftSync => 733,
-        VaMode::Phase => 686,
+        // 686 at six jumps a block, and eight more counted (ADR 0358).
+        VaMode::Phase => 734,
     };
     top - K2040_REV2
 }

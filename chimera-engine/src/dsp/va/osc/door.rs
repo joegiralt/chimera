@@ -14,7 +14,7 @@
 use chimera_hal::BLOCK_SIZE;
 
 use super::super::blep::blep_into;
-use super::{Blk, Kind, Leg, Lin, PM_JUMPS, Ramps, VarOsc, ZEROS, frac};
+use super::{Blk, Kind, Leg, Lin, Ramps, VarOsc, ZEROS, frac};
 use crate::dsp::va::stability::Stability;
 use crate::dsp::va::stability::{JitterScale, WrapJitter};
 
@@ -174,7 +174,7 @@ pub fn osc1_phase(
 }
 
 /// PHASE's OSC 2: plain, its steps marked, not corrected, up to
-/// `PM_JUMPS` a block (ADR 0160). `out` is naive at them; `mk[i + 1]` is
+/// the caller's `list_up_to` (ADR 0160). `out` is naive at them; `mk[i + 1]` is
 /// `[JUMP − 1 − t, Σ s]` for the steps `s` crossed before sample `i`, `t`
 /// their step-weighted time ago, where `out[i + 1]` takes them (one late);
 /// the last sample's land in `mk[0]`. Other marks are left as they were
@@ -197,7 +197,6 @@ pub fn osc2_steps(
     _: (f32, f32),
 ) {
     let mut draw = || js.draw(stab);
-    o.pm_jumps = PM_JUMPS;
     o.render_in::<BLOCK_SIZE, false, false, false, false, true>(
         out,
         mk,

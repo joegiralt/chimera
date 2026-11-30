@@ -6,7 +6,7 @@ use super::Correction;
 #[cfg(any(test, feature = "test-support"))]
 use super::EDGE_LOG;
 use super::ramps::{floor, frac};
-use super::{Blk, Edges, JUMP, Kind, Leg, Lin, NO_WRAP, PM_JUMPS, Ramps, VarOsc, door};
+use super::{Blk, Edges, JUMP, Kind, Leg, Lin, NO_WRAP, Ramps, VarOsc, door};
 use crate::dsp::clampf;
 use crate::dsp::va::blep::{blamp_into, blamp6_into, blep_into};
 use crate::dsp::va::stability::WrapJitter;
@@ -404,7 +404,7 @@ impl VarOsc {
             if steps && rep[1] != 0.0 {
                 // OSC 2 one late: its steps are a jump in OSC 1's next
                 // sample, marked there (the last sample's in the first) and
-                // listed, up to `PM_JUMPS` a block (past them `correct`
+                // listed, up to the caller's budget (past them `correct`
                 // corrects them as ever)
                 let k = (i + 1) % N;
                 let mark = [JUMP - 1.0 - clampf(rep[0] / rep[1], 0.0, 1.0), rep[1]];
@@ -413,8 +413,12 @@ impl VarOsc {
                 if !FLIP {
                     mk[k] = mark;
                 }
-                let at = usize::from(PM_JUMPS - self.pm_jumps);
-                (self.pm_at[at], self.pm_val[at]) = (k as u8, mark);
+                let at = usize::from(self.pm_listed);
+                self.pm_at[at] = k as u8;
+                if let Some(val) = self.pm_val.get_mut(at) {
+                    *val = mark;
+                }
+                self.pm_listed += 1;
                 self.pm_jumps -= 1;
             }
             out[i] = held;

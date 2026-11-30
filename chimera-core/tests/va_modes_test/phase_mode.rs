@@ -71,6 +71,48 @@ fn phase_warps_like_cz() {
     }
 }
 
+/// A modulator that steps 6 to 14 times a block (a pulse at 2.25 to
+/// 5.25 kHz, a saw at 4.5 to 10.5 kHz) is still one jump a step (private
+/// #688, ADR 0358): −40 dB (measured worst −40.8; −11.7 to −34.3 at six
+/// jumps a block).
+#[test]
+fn phase_alias_gate_past_six_steps() {
+    let mut fails = Vec::new();
+    for (note, crse, w2) in [
+        (C5, 24i8, 1.0f32),
+        (C6, 19, 1.0),
+        (C6, 24, 1.0),
+        (96, 12, 1.0),
+        (96, 12, SAW),
+        (96, 19, SAW),
+        (96, 24, SAW),
+    ] {
+        for w1 in ANCHORS {
+            for blend in [0.25, 0.5, 1.0] {
+                let (fine, ratio) = match crse {
+                    19 => (1.955, 3.0),
+                    c => (0.0, 2f32.powf(f32::from(c) / 12.0)),
+                };
+                let base = VaParams {
+                    wave: [w1, w2],
+                    coarse: [0, crse],
+                    fine: [0.0, fine],
+                    ..phase(blend)
+                };
+                let fc = hz_of(note);
+                let y = held(note, base, GATE_BLOCKS);
+                let on = alias_db_lattice(&y, SR as f32, fc, fc * ratio);
+                let at = format!("{note} {crse:+} {w1:.3} {w2:.3} {blend}");
+                println!("past six: {at}: {on:.1}");
+                if on > -40.0 {
+                    fails.push(format!("{at}: {on:.1}"));
+                }
+            }
+        }
+    }
+    assert!(fails.is_empty(), "{fails:#?}");
+}
+
 /// The alias gate on the lattice of both pitches, corrected and not. A
 /// sine modulator under a sine carrier is bandlimited by Carson's rule at
 /// index `2π·depth`: its gate is −45 dB where that fits under Nyquist;

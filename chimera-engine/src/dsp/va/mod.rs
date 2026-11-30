@@ -114,7 +114,9 @@ pub const COST_SOFTSYNC: Cost = Cost(610);
 /// PHASE (ADR 0160): 223.5 (SINE/TRI, OSC 1's own MOD instance, FM's
 /// with a jump's test) + 142.9 (OSC 2 marking its steps) + 26.5 + 2.9 +
 /// 119.9 (33.5 of it six jumps and marks a block, 6.3 the offset loop) +
-/// 31.3 + 95 = 641.9.
+/// 31.3 + 95 = 641.9. The 0.4 unit's PHASE top voice, its six jumps full,
+/// reads 686 against 751; the eight jumps more a block (ADR 0358) count
+/// 47.6 over it, 734, so the bill holds them.
 pub const COST_PHASE: Cost = Cost(590);
 
 /// NOISE's pass by KIND (ADR 0197): `tools/loop_count.py` on
