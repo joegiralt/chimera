@@ -1,7 +1,9 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use super::clients::Client;
 use super::*;
+use crate::dsp::rev::sync::FoldState;
 
 /// An answer past the bound is one `ERR` line, nothing kept: the next
 /// ask of the same number is still answered whole.
@@ -9,11 +11,14 @@ use super::*;
 fn too_large_is_a_refusal_and_keeps_nothing() {
     let ui = UiState::new();
     let mut s = EdSince::new();
-    let mut r = Refusals::new();
+    let mut r = [const { Refusals::new() }; CLIENTS];
     let mut out = alloc_free::Buf::new();
     s.answer_within(None, &ui, &mut r, &mut out, 100).unwrap();
     assert_eq!(out.as_str(), "ERR ed since too large\n");
-    assert_eq!(s.issued, None);
+    assert_eq!(
+        s.clients.as_ref().unwrap().asking(Gen::new(1)),
+        (Client::First, false)
+    );
     assert!(s.part.seen.is_none());
     let mut out = alloc_free::Buf::new();
     s.answer_within(None, &ui, &mut r, &mut out, ANSWER_BYTES_MAX)
@@ -24,6 +29,13 @@ fn too_large_is_a_refusal_and_keeps_nothing() {
         out.as_str()
     );
     assert!(out.as_str().ends_with("OK 1\n"));
+}
+
+/// With its clients made, as an answer makes them.
+fn made() -> EdSince {
+    let mut since = EdSince::new();
+    since.clients = Some(Clients::new());
+    since
 }
 
 /// What one answer's passes read, at the clock `clock` (injected: no
@@ -39,6 +51,7 @@ fn reading<'a>(
         own,
         refused,
         clock,
+        who: Client::First,
     }
 }
 
@@ -53,10 +66,8 @@ fn the_answers_fold_is_the_one_its_passes_and_texts_read() {
     let (own, refused) = (ui.cell_own(), Refusals::new());
     let was = s.mixer.clock.unwrap();
     // A fold the last answer didn't read: the delay's block again.
-    let clock = ClockSeen {
-        delay: FoldState(was.delay.0 ^ 1),
-        ..was
-    };
+    let mut clock = was;
+    clock.delay = FoldState(was.delay.0 ^ 1);
     let at = reading(&ui, &own, &refused, clock);
     let mut measured = ByteCount(0);
     s.section(Section::Mixer, false, at, Pass::Measure, &mut measured)
@@ -87,8 +98,14 @@ fn the_answers_fold_is_the_one_its_passes_and_texts_read() {
 /// The answer's lines and its `OK` word.
 fn ask(s: &mut EdSince, ui: &UiState, held: Option<Gen>, max: usize) -> alloc_free::Buf {
     let mut out = alloc_free::Buf::new();
-    s.answer_within(held, ui, &mut Refusals::new(), &mut out, max)
-        .unwrap();
+    s.answer_within(
+        held,
+        ui,
+        &mut [const { Refusals::new() }; CLIENTS],
+        &mut out,
+        max,
+    )
+    .unwrap();
     out
 }
 
@@ -107,13 +124,13 @@ fn a_whole_answer_past_the_bound_pages() {
     all.answer_within(
         None,
         &ui,
-        &mut Refusals::new(),
+        &mut [const { Refusals::new() }; CLIENTS],
         &mut whole,
         ANSWER_BYTES_MAX,
     )
     .unwrap();
     let mut part = ByteCount(0);
-    EdSince::new()
+    made()
         .section(
             Section::Part,
             true,
@@ -162,7 +179,7 @@ fn a_stale_number_mid_paging_starts_over() {
     let ui = UiState::new();
     let mut s = EdSince::new();
     let mut part = ByteCount(0);
-    EdSince::new()
+    made()
         .section(
             Section::Part,
             true,

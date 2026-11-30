@@ -227,7 +227,7 @@ pub fn take_ed(_: ItcmZeroed) -> Option<&'static mut chimera_core::console::EdSt
     }
     // SAFETY: the flag lets exactly one caller past, so this is the only
     // reference to `ED` ever made.
-    Some(unsafe { &mut *addr_of_mut!(ED) }.write(chimera_core::console::EdState::new()))
+    chimera_core::bank2::ed_make(unsafe { &mut *addr_of_mut!(ED) })
 }
 
 // The audio's three Performance snapshots (ADR 0021, ~23 KB): ITCM (ADR

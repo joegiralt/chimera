@@ -173,9 +173,8 @@ struct Refused {
 /// words), and one a Part's full matrix (the drops after its first only
 /// counted). The count of refusals no line says, those and the oldest
 /// dropped, is `len`'s top bits (`MORE_MAX` at most): `Refusals` keeps its
-/// size, so `EdState`'s layout, which bank 1 builds, never moves. Uninit
-/// past the items' count, so `EdState::new`, built in bank 1 (`take_ed`),
-/// writes one byte for them; shifted by hand, as core's rotate would link
+/// size. Uninit past the items' count, so `EdState::new` writes one byte
+/// for them; shifted by hand, as core's rotate would link
 /// into bank 1.
 pub(super) struct Refusals {
     items: [MaybeUninit<Refused>; REFUSED],
@@ -188,8 +187,7 @@ const COUNT: u8 = 0b111;
 /// The unlisted count's most: 31, said as at least that many.
 pub const MORE_MAX: u8 = u8::MAX >> 3;
 
-// The count fits `COUNT`'s bits, and `Refusals` keeps 0.4's 217 B: a byte
-// more moves `EdState`'s fields, which bank 1 builds in place.
+// The count fits `COUNT`'s bits, and `Refusals` keeps 0.4's 217 B (ITCM).
 const _: () = assert!(REFUSED <= COUNT as usize);
 const _: () = assert!(core::mem::size_of::<Refusals>() == 217);
 
@@ -233,14 +231,14 @@ pub struct EdState {
     len: u8,
     /// `ed part`'s Part, for the same pass: the last asked wins.
     part: Option<PartId>,
-    /// The turns refused, for `ed since`'s `refused` lines.
-    pub(super) refused: Refusals,
+    /// The turns refused, for `ed since`'s `refused` lines: each client's.
+    pub(super) refused: [Refusals; super::since::CLIENTS],
     /// `ed since`'s copy and number (`since.rs`).
     pub(super) since: super::EdSince,
     /// `ed schema`'s hashes, made once a boot.
     pub(super) hashes: Hashes,
-    /// Commands for the UI pass, uninit past `acts_len`: `EdState::new`,
-    /// which bank 1 builds in place, writes one byte for them.
+    /// Commands for the UI pass, uninit past `acts_len`: `EdState::new`
+    /// writes one byte for them.
     acts: [MaybeUninit<Act>; ACTS],
     acts_len: u8,
 }
@@ -255,12 +253,18 @@ impl EdState {
             items: [Pending::SPARE; CAP],
             len: 0,
             part: None,
-            refused: Refusals::new(),
+            refused: [Refusals::new(), Refusals::new()],
             since: super::EdSince::new(),
             hashes: Hashes::new(),
             acts: [MaybeUninit::uninit(); ACTS],
             acts_len: 0,
         }
+    }
+
+    /// The unit's, in place (`bank2::ed_make`).
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.make"))]
+    pub fn make(at: &'static mut MaybeUninit<EdState>) -> &'static mut EdState {
+        at.write(EdState::new())
     }
 
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.push"))]
@@ -403,8 +407,7 @@ impl EdState {
                                     && let Some(addr) = EdAddr::sound(a)
                                 {
                                     let full = matches!(why, crate::ui::PrimeStatus::Full);
-                                    self.refused
-                                        .push(p, addr, Line::new(route_words(why)), full);
+                                    self.refuse(p, addr, Line::new(route_words(why)), full);
                                 }
                             }
                             None => ui.put_prime_status(was),
@@ -429,6 +432,16 @@ impl EdState {
         self.acts_len = kept as u8;
     }
 
+    /// Refused, for each client to hear.
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.refuse"))]
+    fn refuse(&mut self, part: PartId, addr: EdAddr, why: Line, route: bool) {
+        let mut at = 0;
+        while let Some(list) = self.refused.get_mut(at) {
+            list.push(part, addr, why, route);
+            at += 1;
+        }
+    }
+
     /// Follow `p` on the next UI pass, as its key would.
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.follow"))]
     pub fn follow(&mut self, p: PartId) {
@@ -446,7 +459,7 @@ impl EdState {
                 && let Some(at) = p.taken.lands(ui)
                 && let Some(why) = turn(ui, at, p)
             {
-                self.refused.push(at, p.addr, why, false);
+                self.refuse(at, p.addr, why, false);
             }
             i += 1;
         }

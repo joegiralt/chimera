@@ -1,0 +1,211 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! `ed since`'s clients (ADR 0354): two, told apart by the numbers they
+//! hold, over one copy of what was last reported. An answer to one brings
+//! the copy up to date, so it notes what the other hasn't been told: a bit
+//! a value (`Unsaid`), a section owed whole for anything else.
+
+use super::{Gen, MIXER_SLOTS, ORBIT_WORDS, SLOTS, Section, Sections};
+
+/// The clients kept: the editor, and another (`chimera-usb`, a second tab).
+/// A third takes the place of the one that asked longest ago.
+pub(in crate::console::ed) const CLIENTS: usize = 2;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Client {
+    First,
+    Second,
+}
+
+impl Client {
+    const ALL: [Client; CLIENTS] = [Client::First, Client::Second];
+
+    #[inline(always)]
+    pub(super) const fn index(self) -> usize {
+        self as usize
+    }
+
+    #[inline(always)]
+    const fn other(self) -> Client {
+        match self {
+            Client::First => Client::Second,
+            Client::Second => Client::First,
+        }
+    }
+}
+
+/// What a client holds and is owed.
+#[derive(Clone, Copy)]
+struct Place {
+    /// Its last answer's number: `None` before any.
+    issued: Option<Gen>,
+    /// The one before: a client still holding it lost an answer.
+    before: Option<Gen>,
+    owed: Sections,
+}
+
+pub(super) struct Clients {
+    places: [Place; CLIENTS],
+    /// Who was answered last.
+    last: Client,
+    /// Each section's values not told, and SETTINGS' lines (`SetLine`).
+    pub(super) part: Unsaid<{ SLOTS.div_ceil(32) }>,
+    pub(super) mixer: Unsaid<{ MIXER_SLOTS.div_ceil(32) }>,
+    pub(super) orbit: Unsaid<ORBIT_WORDS>,
+    pub(super) settings: Unsaid<1>,
+    pub(super) lines: Unsaid<1>,
+}
+
+impl Clients {
+    /// Not a constant: bank 1 would hold its bytes.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_ed.since.clients_new")
+    )]
+    pub(super) fn new() -> Clients {
+        Clients {
+            places: [Place {
+                issued: None,
+                before: None,
+                owed: Sections::NONE,
+            }; CLIENTS],
+            last: Client::Second,
+            part: Unsaid::NONE,
+            mixer: Unsaid::NONE,
+            orbit: Unsaid::NONE,
+            settings: Unsaid::NONE,
+            lines: Unsaid::NONE,
+        }
+    }
+
+    #[inline(always)]
+    const fn place(&self, who: Client) -> &Place {
+        let [first, second] = &self.places;
+        match who {
+            Client::First => first,
+            Client::Second => second,
+        }
+    }
+
+    #[inline(always)]
+    const fn place_mut(&mut self, who: Client) -> &mut Place {
+        let [first, second] = &mut self.places;
+        match who {
+            Client::First => first,
+            Client::Second => second,
+        }
+    }
+
+    /// Whose `held` is, and whether it is the last answer that client was
+    /// given. A number no client holds takes the place not answered last.
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.asking"))]
+    pub(super) fn asking(&self, held: Option<Gen>) -> (Client, bool) {
+        if held.is_some() {
+            let mut at = 0;
+            while let Some(&who) = Client::ALL.get(at) {
+                let place = self.place(who);
+                if place.issued == held || place.before == held {
+                    return (who, place.issued == held);
+                }
+                at += 1;
+            }
+        }
+        (self.last.other(), false)
+    }
+
+    /// The next answer's number: after the last given to anyone.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_ed.since.client_next")
+    )]
+    pub(super) fn next(&self) -> Gen {
+        match self.place(self.last).issued {
+            Some(last) => last.next(),
+            None => Gen::FIRST,
+        }
+    }
+
+    #[inline(always)]
+    pub(super) const fn owed(&self, who: Client) -> Sections {
+        self.place(who).owed
+    }
+
+    /// Answer `number` goes to `who`, who is still owed `left`.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_ed.since.client_issue")
+    )]
+    pub(super) fn issue(&mut self, who: Client, number: Gen, left: Sections) {
+        let place = self.place_mut(who);
+        place.before = place.issued;
+        place.issued = Some(number);
+        place.owed = left;
+        self.last = who;
+    }
+
+    /// The other client has an answer to be kept in step with.
+    #[inline(always)]
+    pub(super) const fn other_listens(&self, who: Client) -> bool {
+        self.place(who.other()).issued.is_some()
+    }
+
+    #[inline(always)]
+    pub(super) const fn owe_other(&mut self, who: Client, section: Section) {
+        let place = self.place_mut(who.other());
+        place.owed = place.owed.with(section);
+    }
+}
+
+/// The values of a copy of `32 * WORDS` each client hasn't been told since
+/// the other's answer moved them.
+#[derive(Clone, Copy)]
+pub(super) struct Unsaid<const WORDS: usize>([[u32; WORDS]; CLIENTS]);
+
+impl<const WORDS: usize> Unsaid<WORDS> {
+    pub(super) const NONE: Unsaid<WORDS> = Unsaid([[0; WORDS]; CLIENTS]);
+
+    #[inline(always)]
+    pub(super) fn split(&mut self, who: Client) -> Split<'_> {
+        let [first, second] = &mut self.0;
+        match who {
+            Client::First => Split {
+                mine: first,
+                theirs: second,
+            },
+            Client::Second => Split {
+                mine: second,
+                theirs: first,
+            },
+        }
+    }
+}
+
+/// A client's values not told, and the other's.
+pub(super) struct Split<'a> {
+    mine: &'a mut [u32],
+    theirs: &'a mut [u32],
+}
+
+impl Split<'_> {
+    /// Value `slot` is owed to the client.
+    #[inline(always)]
+    pub(super) fn owes(&self, slot: usize) -> bool {
+        self.mine
+            .get(slot / 32)
+            .is_some_and(|word| word & (1 << (slot % 32)) != 0)
+    }
+
+    /// Value `slot` is told to the client now; `moved`, the other hasn't
+    /// heard it.
+    #[inline(always)]
+    pub(super) fn said(&mut self, slot: usize, moved: bool) {
+        let bit = 1 << (slot % 32);
+        if let Some(word) = self.mine.get_mut(slot / 32) {
+            *word &= !bit;
+        }
+        if moved && let Some(word) = self.theirs.get_mut(slot / 32) {
+            *word |= bit;
+        }
+    }
+}
