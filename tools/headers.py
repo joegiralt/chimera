@@ -148,7 +148,7 @@ def apply(path, text):
 
 
 def published(root=ROOT):
-    """The source files the export publishes, repo-relative."""
+    """The published source files, repo-relative."""
     if (root / ".git").exists():
         out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], check=True, capture_output=True).stdout
         paths = [p for p in out.decode().split("\0") if p]
