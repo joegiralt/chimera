@@ -199,20 +199,20 @@ impl RingSteps {
     }
 
     /// `fixes` added to RING's block at its lanes and the duck's gain.
-    fn apply(&mut self, fixes: &Fixes, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
-        let (from, step, bend) = l.norm;
+    fn apply(&mut self, fixes: &Fixes, out: &mut [f32; BLOCK_SIZE], lanes: &Lanes, gain: Gain) {
+        let (from, step, bend) = lanes.norm;
         let lane = |(from, step): (f32, f32), at: f32| from + step * (at + 1.0);
         let mut pending = 0.0;
         let mut add = |at: usize, product: f32| {
-            let Some(y) = out.get_mut(at) else {
+            let Some(sample) = out.get_mut(at) else {
                 pending += product;
                 return;
             };
-            let n = at as f32;
+            let place = at as f32;
             // the operator's chain gain there, its quadratic
-            let norm = from + n * step + 0.5 * n * (n - 1.0) * bend;
-            let duck = gain.map_or(1.0, |g| g[at]);
-            *y += product * lane(l.amount, n) * lane(l.k, n) * norm * duck;
+            let norm = from + place * step + 0.5 * place * (place - 1.0) * bend;
+            let duck = gain.map_or(1.0, |duck| duck[at]);
+            *sample += product * lane(lanes.amount, place) * lane(lanes.k, place) * norm * duck;
         };
         add(0, self.pending);
         for fix in &fixes.fixes[..fixes.len] {
@@ -228,17 +228,17 @@ impl VaEngine {
     /// sub flips, are the block's); each step is corrected here and the
     /// pairs that meet in the product. Else the plain renders, bit for bit.
     #[inline(never)]
-    pub fn render_ring_steps(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
+    pub fn render_ring_steps(&mut self, out: &mut [f32; BLOCK_SIZE], lanes: &Lanes, gain: Gain) {
         let mid = |(from, step): (f32, f32)| from + step * (BLOCK_SIZE / 2) as f32;
-        let lock = locked(mid(l.osc[1].inc) / mid(l.osc[0].inc));
+        let lock = locked(mid(lanes.osc[1].inc) / mid(lanes.osc[0].inc));
         #[cfg(any(test, feature = "test-support"))]
         let lock = lock && !self.ring.off;
         let after = self.ring.after;
         let fixes = if lock {
-            self.ring_listed(out, l);
+            self.ring_listed(out, lanes);
             self.ring.correct([out, &mut self.osc2], &self.osc)
         } else {
-            self.oscs(out, l, Osc2Run::Plain);
+            self.oscs(out, lanes, Osc2Run::Plain);
             (self.ring.carried, self.ring.after) = ([NO_STEP; 2], [0.0; 2]);
             Fixes::NONE
         };
@@ -248,37 +248,37 @@ impl VaEngine {
             self.osc2[0] += after[1];
         }
         match gain {
-            Some(g) => self.operator::<true>(out, l, VaMode::Ring, g),
-            None => self.operator::<false>(out, l, VaMode::Ring, &DUCK_UP[1]),
+            Some(duck) => self.operator::<true>(out, lanes, VaMode::Ring, duck),
+            None => self.operator::<false>(out, lanes, VaMode::Ring, &DUCK_UP[1]),
         }
         if fixes.len > 0 || self.ring.pending != 0.0 {
-            self.ring.apply(&fixes, out, l, gain);
+            self.ring.apply(&fixes, out, lanes, gain);
         }
     }
 
     /// Both oscillators' listing renders.
-    fn ring_listed(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes) {
+    fn ring_listed(&mut self, out: &mut [f32; BLOCK_SIZE], lanes: &Lanes) {
         let Self {
             osc: [o1, o2],
             stab,
             jit,
-            osc2: b,
+            osc2: wave2,
             marks: mk,
             ..
         } = self;
-        let js = JitterScale::new(l.d);
+        let js = JitterScale::new(lanes.d);
         door::osc2_steps(
             o2,
-            b,
+            wave2,
             mk,
-            &l.osc[1],
+            &lanes.osc[1],
             &mut jit[1],
             stab,
             js,
             &ZEROS,
             (0.0, 0.0),
         );
-        am::osc1_steps(o1, out, mk, &l.osc[0], &mut jit[0], stab, js);
+        am::osc1_steps(o1, out, mk, &lanes.osc[0], &mut jit[0], stab, js);
         #[cfg(any(test, feature = "test-support"))]
         {
             self.played = [Some(super::Played::Pair); 2];
