@@ -35,7 +35,7 @@ use stm32h7xx_hal::time::Hertz;
 
 use crate::clocks;
 #[cfg(not(feature = "sd-probe"))]
-use crate::controls::now_ms;
+use crate::watchdog::ui_alive as now;
 
 pub const SD_INIT_HZ: u32 = 400_000;
 pub const SD_FAST_HZ: u32 = 25_000_000;
@@ -383,7 +383,9 @@ pub fn take_store(dev: SdDevice) -> Option<&'static mut SdStore> {
     if STORE_TAKEN.swap(true, Ordering::AcqRel) {
         return None;
     }
-    let hooks = Hooks { pend, now: now_ms };
+    // The card's clock: every take of the bus reads it, so card work shows
+    // the UI alive as it goes (ADR 0353).
+    let hooks = Hooks { pend, now };
     let dev = SharedCard::new(dev, &BUS, &CARD_ADDR, hooks, Millis::new(SD_IDLE_MS));
     // SAFETY: the flag lets exactly one caller past, so this is the only
     // reference to `STORE` ever made.
@@ -398,7 +400,7 @@ pub fn take_store(dev: SdDevice) -> Option<&'static mut SdStore> {
 /// The probe runs no SysTick and no streams: each call counts a ms, so a
 /// wait for the bus still ends.
 #[cfg(feature = "sd-probe")]
-fn now_ms() -> chimera_hal::Ms {
+fn now() -> chimera_hal::Ms {
     use core::sync::atomic::AtomicU32;
     static CALLS: AtomicU32 = AtomicU32::new(0);
     chimera_hal::Ms(CALLS.fetch_add(1, Ordering::Relaxed))

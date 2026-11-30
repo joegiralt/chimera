@@ -3,21 +3,23 @@
 
 //! IWDG: a reset stops the SAI clocks, so a hung or locked-up audio
 //! interrupt, or a halt after a fault, ends in silence and a reboot instead
-//! of the DMA looping its last ring.
+//! of the DMA looping its last ring. A UI loop that hangs while the audio
+//! plays on stops the kicks too, after `UI_HANG_MS` (ADR 0353).
 
 use core::sync::atomic::{AtomicBool, Ordering};
 
 use chimera_core::audio_out::{
-    Heartbeat, LIVE_WAIT_MS, LSI_MAX_HZ, LSI_NOMINAL_HZ, LiveCheck, WATCHDOG_TIMEOUT_MS,
+    Heartbeat, LIVE_WAIT_MS, LSI_MAX_HZ, LSI_NOMINAL_HZ, LiveCheck, UiBeat, WATCHDOG_TIMEOUT_MS,
     iwdg_reload_at_div4, kick_gap_us,
 };
 use chimera_core::boot::wait_until;
 use chimera_core::hw::{BLOCK_SIZE, SAMPLE_RATE};
+use chimera_hal::Ms;
 use cortex_m::peripheral::{DWT, SCB};
 use stm32h7xx_hal::independent_watchdog::IndependentWatchdog;
 use stm32h7xx_hal::{pac, prelude::*};
 
-use crate::controls::CONTROLS_HZ;
+use crate::controls::{CONTROLS_HZ, now_ms};
 use crate::shared::BLOCKS;
 
 // The timeout, shortest at the LSI's fastest, outlasts the longest healthy
@@ -34,6 +36,18 @@ const _: () = assert!(iwdg_reload_at_div4(WATCHDOG_TIMEOUT_MS) <= 0xFFF);
 /// Set once `start` has returned: the tick kicks only then, so no kick
 /// lands while the HAL writes KR, PR and RLR.
 static ARMED: AtomicBool = AtomicBool::new(false);
+
+static UI: UiBeat = UiBeat::new();
+
+/// The UI loop is alive: from its thread, at most `UI_HANG_MS` apart
+/// wherever it can stay. Never from an interrupt. Now, for a clock that
+/// also says so.
+#[inline(never)]
+pub fn ui_alive() -> Ms {
+    let now = now_ms();
+    UI.beat(now);
+    now
+}
 
 /// The audio renders and the controls tick runs, so the kicks are live.
 /// Only `await_live` makes one, and `start` takes it: the watchdog can't
@@ -59,14 +73,16 @@ pub fn await_live(cpu_hz: u32) -> Live {
 pub fn start(iwdg: pac::IWDG, dbgmcu: &pac::DBGMCU, _live: Live) {
     dbgmcu.apb4fz1.modify(|_, w| w.dbg_iwdg1().set_bit());
     IndependentWatchdog::new(iwdg).start(WATCHDOG_TIMEOUT_MS.millis());
+    ui_alive();
     ARMED.store(true, Ordering::Release);
 }
 
 /// From the controls tick, which runs below the audio interrupt: once
-/// armed, kick only if audio has rendered since the last tick.
-pub fn kick_if_audio_alive(heartbeat: &mut Heartbeat) {
+/// armed, kick only if audio has rendered since the last tick and the UI
+/// loop is alive.
+pub fn kick_if_alive(heartbeat: &mut Heartbeat) {
     let moved = heartbeat.advanced(BLOCKS.load(Ordering::Relaxed));
-    if moved && ARMED.load(Ordering::Acquire) {
+    if moved && UI.alive(now_ms()) && ARMED.load(Ordering::Acquire) {
         // SAFETY: IWDG_KR is write-only and 0xAAAA only reloads the counter.
         // ARMED is set after `start` has returned, so this never interleaves
         // with its writes and is then the IWDG's only writer.

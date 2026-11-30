@@ -174,6 +174,9 @@ unsafe impl Flash for FlashBank2 {
     /// Clear SR2, SER with `s`'s SNB at ×32, START, then BSY and QW polled
     /// against `ERASE_TIMEOUT_MS`. No retry.
     fn erase(&mut self, s: Bank2Sector) -> Result<(), FlashFail> {
+        // An install erases up to eight, each up to `ERASE_TIMEOUT_MS`.
+        #[cfg(not(feature = "sd-probe"))]
+        crate::watchdog::ui_alive();
         let start = DWT::cycle_count();
         self.ready()?;
         let u = Unlocked::new()?;

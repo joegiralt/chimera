@@ -183,6 +183,36 @@ fn kicks_are_live_once_audio_and_the_tick_both_move() {
     assert!(wrap.live(1, 0), "counters wrap");
 }
 
+/// A UI loop that stops passing keeps its beat `UI_HANG_MS` at most, across
+/// the ms clock's wrap too; a beat starts it over.
+#[test]
+fn a_hung_ui_loop_stops_the_kicks_after_its_window() {
+    use chimera_core::audio_out::{UI_HANG_MS, UiBeat};
+    use chimera_hal::Ms;
+    for start in [0, 12_345, u32::MAX - UI_HANG_MS / 2] {
+        let ui = UiBeat::new();
+        let at = |ms: u32| Ms(start.wrapping_add(ms));
+        ui.beat(at(0));
+        assert!(ui.alive(at(0)));
+        assert!(ui.alive(at(UI_HANG_MS - 1)));
+        assert!(!ui.alive(at(UI_HANG_MS)), "hung from {start}");
+        ui.beat(at(UI_HANG_MS - 1));
+        assert!(ui.alive(at(2 * UI_HANG_MS - 2)));
+    }
+}
+
+/// The window outlasts every wait that beats only as it starts.
+#[test]
+fn the_ui_window_outlasts_the_longest_waits() {
+    use chimera_core::audio_out::UI_HANG_MS;
+    const GATE_HOLD_MS: u32 = 3_000;
+    assert!(GATE_HOLD_MS + chimera_image::regs::ERASE_TIMEOUT_MS < UI_HANG_MS);
+    assert!(chimera_core::console::ANSWER_MS < UI_HANG_MS);
+    assert!(chimera_core::console::STALL_MS < UI_HANG_MS);
+    #[cfg(feature = "card-put")]
+    assert!(chimera_core::console::PUT_STALL_MS < UI_HANG_MS);
+}
+
 #[test]
 fn rearm_waits_for_stream_0s_wrap() {
     assert!(rearm_due(true, true));

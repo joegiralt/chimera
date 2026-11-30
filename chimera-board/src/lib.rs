@@ -620,7 +620,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     loop {
         // A write's quiet released 20 ms after its last write; then a
         // stuck card transfer aborted, a stranded want woken.
-        if let Some(q) = sd::BUS.settle(controls::now_ms()) {
+        if let Some(q) = sd::BUS.settle(watchdog::ui_alive()) {
             shared::STREAM_STATS.note_quiet(q);
         }
         // The card's watch and the panel's health check (ADR 0326).

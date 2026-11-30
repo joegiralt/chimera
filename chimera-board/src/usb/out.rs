@@ -69,6 +69,8 @@ impl Out for UsbOut<'_> {
     /// a hold, so a parked RX head waits one hold a packet, not one a byte.
     fn recv(&mut self, wait_ms: u32) -> Option<u8> {
         let start = crate::controls::now_ms();
+        // `put`'s host sets its pace; each caller has its own deadline.
+        crate::watchdog::ui_alive();
         loop {
             if let Some(b) = self.rx.pop() {
                 return Some(b);

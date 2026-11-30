@@ -5,6 +5,10 @@
 //! and the pure planning behind the SAI DMA circular-buffer interrupts
 //! (instrument-on-chip spec).
 
+use core::sync::atomic::{AtomicU32, Ordering};
+
+use chimera_hal::Ms;
+
 use crate::hw::BLOCK_SIZE;
 use crate::instrument::DacOut;
 use crate::part::DacPair;
@@ -148,6 +152,31 @@ impl Heartbeat {
         let moved = blocks != self.0;
         self.0 = blocks;
         moved
+    }
+}
+
+/// The longest the UI loop may go without a `UiBeat`: past it the kicks
+/// stop, so a hung loop resets the unit (ADR 0353). Over the longest
+/// healthy stretch between beats, one bank-2 erase to its own timeout (6 s)
+/// after the gate build's 3 s hold.
+pub const UI_HANG_MS: u32 = 15_000;
+
+/// When the UI loop last showed it is alive: each lap, card take, flash
+/// operation and wait for a console byte.
+#[derive(Debug, Default)]
+pub struct UiBeat(AtomicU32);
+
+impl UiBeat {
+    pub const fn new() -> Self {
+        UiBeat(AtomicU32::new(0))
+    }
+
+    pub fn beat(&self, now: Ms) {
+        self.0.store(now.0, Ordering::Relaxed);
+    }
+
+    pub fn alive(&self, now: Ms) -> bool {
+        now.since(Ms(self.0.load(Ordering::Relaxed))) < UI_HANG_MS
     }
 }
 
