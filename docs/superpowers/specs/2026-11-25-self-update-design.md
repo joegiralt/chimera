@@ -326,7 +326,7 @@ All of it runs under the unit's lock. Nothing writes 0x08000000. The owner's OK 
 
 | Gate | What | Who |
 |---|---|---|
-| G1 dry | `bank2-gate` build by DFU, then `put` its own `.bin`; `bank1 dry`. Expect a reset into the same firmware, `bank1 last dry ok <crc>`, audio back, a project loads. Repeat ×5, with a TAPE stream playing during the command (the quiesce mid-CMD18). | Claude |
+| G1 dry | The shipping ORBIT build (`bank1 dry` ships), by DFU, then `put` its own `.bin`; `bank1 dry`. The 2026-11-29 run was of the default build; the flasher in the default and ORBIT builds is the same binary. Expect a reset into the same firmware, `bank1 last dry ok <crc>`, audio back, a project loads. Repeat ×5, with a TAPE stream playing during the command (the quiesce mid-CMD18). | Claude |
 | G2 same | `bank1 install --same`: bank 1 rewritten with its own bytes. Boot, `status`, `bank1 last ok`, `bank2 open` unchanged, a full e2e pass (memory "Unit end-to-end test"). Time it. | Claude |
 | G3 up | rc1 → rc2 with a changed bank 2: put both, `bank1 install`. Expect the boot's `.bk2` install, `bank2 open <rc2>`, `bank1 last ok`. Record audio across it (MOTU 6–7): silence, no pop beyond a reset's. | Claude |
 | G4 down | rc2 → rc1 by the same route (both carry a flasher). | Claude |
@@ -335,7 +335,18 @@ All of it runs under the unit's lock. Nothing writes 0x08000000. The owner's OK 
 | G7 pulls | `bank1 pull erased`, `mid` and `vectors`: the owner pulls power (or the USB cable, if it powers the unit) in each hold. Expect a black screen at power-on; § 5.9 FLASH `CHIMERA.BIN`; boot, the `.bk2` installs, e2e. One more pull during the dry run: the old firmware boots. | owner |
 | G8 editor | The editor on macOS and on Windows with no WinUSB driver: connect, update, done, with no picker after the reconnect. | owner or tester |
 
-G1 is the gate that matters most and costs nothing: it proves the handoff, the blob, the card init and the raw reader on the real card before anything is erased.
+G1 is the gate that matters most and costs nothing: it proves the handoff, the blob, the card init and the raw reader on the real card before anything is erased. It stops before the flash is unlocked, so it proves nothing of the write half.
+
+**Owed on this PR's head, none passed there, in this order** (2026-11-30; the earlier builds' runs in §§ 12–13 don't carry over, as the blob's bytes and the handoff changed):
+
+1. **G1:** `bank1 dry` ×5 with a TAPE stream playing.
+2. **One real install with the shipping blob:** a plain `bank1 install` of the ORBIT build, whose image isn't a multiple of 32 B, so its padded last word is written and checked (the default build's is a multiple and never takes that path). The first erase, program, read-back, whole CRC and vector word by this binary.
+3. **G6:** `card-fail once` (the install succeeds), then `always` (red bar, recovery).
+4. **G7:** pulls at `erased`, `mid` and `vectors`, and one during the dry run.
+
+G2, G6 and G7 need `bank2-gate`, whose flasher is another binary (its card wrapped, 11,132 B against 10,956 B): they test the code, not the shipping blob, which is why 2 is a gate of its own.
+
+**No gate covers:** the tail retry (a whole-image CRC mismatch, a vector word that won't take), `Stuck`, the fault handler (`halt()` while writing, `Aborted(Fault)` while dry), `Aborted(Blob)` and `Aborted(Plan)`, and a torn S1 erase that spares the vectors (§ 11 risk 9). Host tests cover the tail retry and `Stuck` and model the torn erase; the blob and plan checks are tested only as functions; the fault handler is tested nowhere.
 
 ## 9. The editor (follow-up, not this firmware's PR)
 
@@ -364,11 +375,11 @@ G1 is the gate that matters most and costs nothing: it proves the handoff, the b
 
 ## 12. As built (2026-11-25)
 
-Where the implementation differs from §§ 5–6, and why:
+Where the implementation differs from §§ 5–6, and why (as of that date; § 13 holds where they differ, and its gate results are those builds', not this head's):
 
 - **The ceiling is 917,503 B, not 917,504.** The stock bootloader's SD FLASH erases `len / 128K + 1` sectors from S1, so a 917,504 B image reaches sector 8, which wraps to its own S0 (`just check-bin-size`). FLASH is the recovery, so `ImageLen` stops one byte short.
 - **The blob is 9,816 B; its ceiling is 12 KB.** Card init, the CMD18 reader, CRC tables (CRC-32 1 KB, CRC16 512 B) and `memcpy` make it larger than the 4–6 KB estimate. Cutting it further would cost speed (a table-less CRC) for no flash anyone needs: bank 2 has ~365 KB free.
-- **The flasher turns the caches and the MPU off,** not the handoff, so the handoff calls nothing of cortex-m's that would land in bank 1.
+- **The flasher turns the caches and the MPU off,** not the handoff, so the handoff calls no cortex-m cache or MPU routine. What it does call of bank 1's (`dsb`, `isb`, `bootstrap`, `sys_reset`, an outlined `cpsid`, `memcmp`) is whole until the flasher erases it, and the firmware keeps no code in ITCM for the copy to overwrite.
 - **The bar** is a dim track (`ACCENT_SOFT`), its fill (`ACCENT`) and red (`ALERT`) on failure, all painted by the flasher. The handoff draws only the install screen's words.
 - **`put` judges nothing about the `.bin`;** `bank1 install` does. The store writes exactly one root name, `BANK1_IMAGE`.
 - **`bank1 dry` ships** (the editor's optional pre-flight). The gate's verbs (`--same`, `pull`, `card-fail`) ride `bank2-gate`, not a feature of their own.
@@ -381,7 +392,7 @@ Where the implementation differs from §§ 5–6, and why:
 
 | Gate | Result |
 |---|---|
-| Gate build by DFU | `selfupdate 1`, `unit 002f004a3439511238373935` |
+| Gate build by DFU | `selfupdate 1`, `unit 0123456789abcdef01234567` |
 | Self-install, gate A → B with a changed `.bk2` (`chimera-usb.py update` chose the route itself) | B's seal open; 106 s end to end with both puts, the flasher and the boot's `.bk2` install; `bank1 last ok 6bedfdc5` |
 | `bank1 dry` ×3 | `bank1 last dry ok`, each 5.3 s from the command to the console back; bank 1 untouched |
 | `bank1 install --same` | answered in 2.2 s, console back 15 s later; `bank1 last ok` |
@@ -402,7 +413,7 @@ Two bugs found on the unit, both fixed:
 
 Two reviews of the carried PR (chimera#21) changed the build. Where §§ 5–8 and § 12 differ from it, this section holds:
 
-- **The card is `embedded_sdmmc`'s,** the driver the firmware already reads it with, with the firmware's acquire options (CRC on, 3 retries, so a lost card ends red in seconds), over a `SpiDevice` on the polled byte bus and a delay that kicks. SPI2's frame (8 bits) and mode (3) are set by the flasher, not inherited. A byte-level fake card holds the path on the host (`chimera-flasher/tests/sd_test.rs`). The hand-written driver, its commands in `sd_proto`/`sd_addr` and its tests are gone. G1 passed again on the unit with the new driver, at 52dcad33 (2026-11-29).
+- **The card is `embedded_sdmmc`'s,** the driver the firmware already reads it with, with the firmware's acquire options (CRC on, 3 retries, so a lost card ends red in seconds), over a `SpiDevice` on the polled byte bus and a delay that kicks. SPI2's frame (8 bits) and mode (3) are set by the flasher, not inherited. A byte-level fake card holds the path on the host (`chimera-flasher/tests/sd_test.rs`). The hand-written driver, its commands in `sd_proto`/`sd_addr` and its tests are gone. G1 passed again on the unit with the new driver, at 52dcad33 (2026-11-29, the default build), not at this head (§ 8.2).
 - **A failed write blanks DON'T POWER OFF** before the bar turns red (`chimera_flasher::screen`, pure over a `Paint`; the bands `BAR` and `WARN` are constants; the plan carries the background).
 - **The tail is retried:** a whole-image CRC mismatch, an ECC error in it or a vector word that fails writes S1 again and checks again, three tries in all; a vector word left programmed wrong after the last try is erased once more, so `Failed` leaves erased vectors.
 - **A late op is waited out:** past its bound, as long again before FLASH_CR1 is written; still busy, the run fails with nothing more started.

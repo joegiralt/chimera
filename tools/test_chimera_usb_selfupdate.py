@@ -33,7 +33,7 @@ class SelfUpdate(unittest.TestCase):
     def answers(self, install_answer=None):
         crc = zlib.crc32(self.bin) & 0xFFFFFFFF
         install = b"bank1 install %d %08x" % (len(self.bin), crc)
-        status = self.status(self.open_line() + b"\nselfupdate 1\nunit 002f004a3439511238373935")
+        status = self.status(self.open_line() + b"\nselfupdate 1\nunit 0123456789abcdef01234567")
         answers = {b"status": status}
         if install_answer is not None:
             answers[install] = install_answer
