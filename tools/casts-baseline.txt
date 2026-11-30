@@ -261,7 +261,7 @@ chimera-engine/src/dsp/modal/string.rs 27
 chimera-engine/src/dsp/modal/string/pluck.rs 2
 chimera-engine/src/dsp/modal/sympathetic.rs 4
 chimera-engine/src/dsp/modulator/env_a.rs 13
-chimera-engine/src/dsp/modulator/func.rs 17
+chimera-engine/src/dsp/modulator/func.rs 15
 chimera-engine/src/dsp/modulator/law.rs 2
 chimera-engine/src/dsp/modulator/mod.rs 8
 chimera-engine/src/dsp/rev/bloom.rs 27

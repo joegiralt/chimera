@@ -26,8 +26,12 @@ fn rested(hz: u32) -> InstRig {
     *rig.shared.parts[0].params = ParamSnapshot::for_engine(EngineType::Va);
     rig.shared.fx = FxParams::DEFAULT;
     rig.render(REST);
-    assert_eq!(rig.fx.resting(), FxSet::ALL);
-    assert_eq!(rig.inst.bus_cost(), FxBus::awake_cost(FxSet::EMPTY));
+    assert_eq!(rig.fx.resting(), FxSet::ALL, "not at rest");
+    assert_eq!(
+        rig.inst.bus_cost(),
+        FxBus::awake_cost(FxSet::EMPTY),
+        "billed awake"
+    );
     rig
 }
 
