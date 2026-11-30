@@ -88,6 +88,7 @@ pub fn init(ready: Ready, midi: MidiSinks, clocks: &CoreClocks, cpu_hz: u32) -> 
         sweep,
         board,
         itcm,
+        thread,
     } = parts;
     crs_rec.enable();
     // SAFETY: SYNCSRC is a 2-bit field and 0b11 is a defined value, USB2
@@ -135,5 +136,6 @@ pub fn init(ready: Ready, midi: MidiSinks, clocks: &CoreClocks, cpu_hz: u32) -> 
         sweep,
         board,
         itcm,
+        thread,
     }
 }

@@ -5,7 +5,7 @@
 chimera-board/src/bank2.rs 29
 chimera-board/src/bank2/flash.rs 18
 chimera-board/src/cache.rs 2
-chimera-board/src/card_dma.rs 23
+chimera-board/src/card_dma.rs 20
 chimera-board/src/card_dma/bench.rs 17
 chimera-board/src/card_dma/held.rs 19
 chimera-board/src/card_dma/irq.rs 51
@@ -97,12 +97,12 @@ chimera-core/src/console/ed/project.rs 13
 chimera-core/src/console/ed/route.rs 63
 chimera-core/src/console/ed/schema.rs 28
 chimera-core/src/console/ed/settings.rs 26
-chimera-core/src/console/ed/since.rs 42
+chimera-core/src/console/ed/since.rs 40
 chimera-core/src/console/ed/since/panels.rs 21
-chimera-core/src/console/ed/since/sections.rs 20
+chimera-core/src/console/ed/since/sections.rs 19
 chimera-core/src/console/ed/since/slots.rs 31
 chimera-core/src/console/ed/since/tests.rs 16
-chimera-core/src/console/ed/since/walk.rs 10
+chimera-core/src/console/ed/since/walk.rs 6
 chimera-core/src/console/ed/value.rs 38
 chimera-core/src/console/flash.rs 20
 chimera-core/src/console/hands.rs 28
@@ -390,7 +390,7 @@ chimera-core/tests/console_ed_engines_test/refusals.rs 15
 chimera-core/tests/console_ed_engines_test/sets.rs 9
 chimera-core/tests/console_ed_engines_test/since_answers.rs 27
 chimera-core/tests/console_ed_map_test.rs 76
-chimera-core/tests/console_ed_matrix_test.rs 63
+chimera-core/tests/console_ed_matrix_test.rs 62
 chimera-core/tests/console_ed_mixer_test.rs 60
 chimera-core/tests/console_ed_orbit_test.rs 67
 chimera-core/tests/console_ed_settings_test.rs 78
