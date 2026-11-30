@@ -664,7 +664,7 @@ check-tools $CHIMERA_STAMP_CLEAN="1":
 # dosfstools cross-checks, the firmware's features', the desktop and the
 # fuzz crates compiled.
 check-host $CHIMERA_STAMP_CLEAN="1":
-    cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
+    cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
     cargo test -p chimera-core -p chimera-engine --features master-tape
     # The editor's glyph renderer against the console's `ed` and the sim's frame.
     cargo test -p chimera-screen
@@ -829,7 +829,7 @@ loom:
 
 # Run tests
 test:
-    cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
+    cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
     cargo test -p chimera-desktop --lib --tests
     cargo test -p chimera-core --features master-tape --test screen_golden_test
     just test-fat-tools
@@ -871,7 +871,7 @@ clippy-main:
     run=0
     # host|firmware, then cargo clippy's arguments.
     lint() { side=$1; shift; run=$((run + 1)); cargo clippy --message-format=json-diagnostic-rendered-ansi "$@" -- -D warnings $(python3 -I tools/lint_ratchet.py --flags "$side") | python3 -I tools/lint_ratchet.py --tee "$out/$side-$run.json"; }
-    lint host -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit --all-targets
+    lint host -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits --features chimera-hal/testkit --all-targets
     lint host -p chimera-core -p chimera-engine --features master-tape --all-targets
     lint host -p chimera-screen --all-targets
     lint host -p chimera-tape-wasm --all-targets
@@ -887,6 +887,9 @@ clippy-main:
     lint host -p chimera-engine --features bank2,test-support --all-targets
     lint host -p chimera-core --features walk-styles --test tape_walk_glyph_test
     lint firmware -p chimera-bootloader --target thumbv7em-none-eabihf
+    # The self-update flasher's ITCM image (ADR 0344), and a gate build's.
+    lint firmware -p chimera-flasher --features image --target thumbv7em-none-eabihf
+    lint firmware -p chimera-flasher --features image,gate --target thumbv7em-none-eabihf
     python3 -I tools/lint_ratchet.py "$out"/firmware-*.json --host "$out"/host-*.json
 
 # Clippy on every bench area, the SD probe and usb-console alone
@@ -917,12 +920,13 @@ idents:
     # The lint's records only (the host crates' whole JSON is ~800 MB); a
     # failed cargo still fails the pipe.
     keep() { grep -F '"clippy::min_ident_chars"' || [ $? -eq 1 ]; }
-    cargo clippy "${lint[@]}" -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits -p chimera-screen --features chimera-hal/testkit --all-targets "${flag[@]}" | keep > "$out/host.json"
+    cargo clippy "${lint[@]}" -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits -p chimera-screen --features chimera-hal/testkit --all-targets "${flag[@]}" | keep > "$out/host.json"
     cargo clippy "${lint[@]}" -p chimera-core --features bank2,test-support --all-targets "${flag[@]}" | keep > "$out/core-bank2.json"
     cargo clippy "${lint[@]}" -p chimera-engine --features bank2,test-support --all-targets "${flag[@]}" | keep > "$out/engine-bank2.json"
     cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit "${flag[@]}" | keep > "$out/orbit.json"
     cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features {{bench_all}},master-tape "${flag[@]}" | keep > "$out/bench.json"
     cargo clippy "${lint[@]}" -p chimera-bootloader --target thumbv7em-none-eabihf "${flag[@]}" | keep > "$out/bootloader.json"
+    cargo clippy "${lint[@]}" -p chimera-flasher --features image,gate --target thumbv7em-none-eabihf "${flag[@]}" | keep > "$out/flasher.json"
     python3 -I tools/idents.py "$out"/*.json
 
 # File size limits (ADR 0342): .rs files over 1,000 lines warned, over 2,000
