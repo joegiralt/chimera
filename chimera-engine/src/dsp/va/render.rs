@@ -185,6 +185,7 @@ impl VaEngine {
                 // MAX and AM's corrector start from nothing under the duck
                 self.max.reset();
                 self.amk.reset();
+                self.ring.reset();
                 // FM's index and PHASE's depth start on their value; PHASE's
                 // offset starts at the first sample's (the read is the clock
                 // after `settle`, and an offset's jump would click)

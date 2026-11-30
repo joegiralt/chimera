@@ -14,6 +14,7 @@ pub mod osc;
 mod oscs;
 mod params;
 mod render;
+mod ring;
 pub mod stability;
 
 use core::mem::MaybeUninit;
@@ -35,6 +36,7 @@ pub use noise::{KIND_NAMES, NoiseKind};
 use osc::solo::SoloRun;
 use osc::{MAX_INC, NO_WRAP, R, Ramps, Sub, VarOsc};
 pub use params::{MODE_NAMES, VA_SPECS, VaMode, VaParams};
+use ring::RingSteps;
 use stability::{Depth, JitterScale, Seed, Stability, WrapJitter};
 #[cfg(any(test, feature = "test-support"))]
 use {osc::Correction, stability::Character};
@@ -75,8 +77,10 @@ pub const COST_MIX: Cost = Cost(510); // 0.4 unit: VA OFF top 670 against 691 (A
 /// SYNC: 121.7 (master at 7 kHz) + 184.1 (SINE/TRI slave: a reset's 197.5
 /// × 7/48) + 36.2 + 75.0 + 31.0 + 95 = 543.0.
 pub const COST_SYNC: Cost = Cost(550);
-/// RING: 158.2 + 134.4 + 42.6 + 72.2 + 29.9 + 95 = 532.4.
-pub const COST_RING: Cost = Cost(540);
+/// RING: 158.2 + 134.4 + 42.6 + 72.2 + 29.9 + 95 = 532.4, and locked
+/// (ADR 0359, counted, not read on the unit) both listing instances 10.7
+/// and the steps' and pairs' work, six a block an oscillator, 47.6.
+pub const COST_RING: Cost = Cost(600);
 /// XOR: 158.2 + 134.4 + 53.9 + 73.4 + 29.9 + 95 = 544.8.
 pub const COST_XOR: Cost = Cost(550);
 /// BITS: 158.2 + 134.4 + 42.6 + 72.4 + 29.9 + 95 = 532.5.
@@ -158,6 +162,12 @@ pub enum Played {
 enum PlainMode {
     Mix,
     Sync,
+    /// RING's plain product: bank 1's with bank 2's door closed only
+    /// (private #449).
+    #[cfg_attr(
+        not(feature = "bank2"),
+        expect(dead_code, reason = "RING's path plays from bank 2")
+    )]
     Ring,
     Xor,
     Bits,
@@ -444,6 +454,8 @@ pub struct VaEngine {
     max: MaxKink,
     /// AM's product corrector (private #660).
     amk: AmKinks,
+    /// RING's steps where they meet (private #449).
+    ring: RingSteps,
     /// PHASE's offset (cycles) at the last sample, `D·b/pk`; NaN: none yet.
     pm_prev: f32,
     /// OSC 2's steps at the last block's last sample (`door::osc2_steps`'
@@ -497,6 +509,7 @@ impl VaEngine {
             nz: Ramp::default(),
             max: MaxKink::NEW,
             amk: AmKinks::NEW,
+            ring: RingSteps::NEW,
             pm_prev: 0.0,
             pm_step: [0.0; 2],
             note: 60,
@@ -582,6 +595,7 @@ impl VaEngine {
             // the corrector's memory goes with the voice, at any STABILITY
             self.max.reset();
             self.amk.reset();
+            self.ring.reset();
             (self.playing, self.duck) = (p.mode, Duck::Steady);
             // a note starts PHASE's offset from 0, so it ramps in; a MODE
             // switch (NaN) starts it where it already is
@@ -716,6 +730,7 @@ impl VaEngine {
     pub fn uncorrected(&mut self) {
         self.max.off = true;
         self.amk.off = true;
+        self.ring.off = true;
         self.osc = self.osc.map(|o| o.with_correction(Correction::Off));
     }
 

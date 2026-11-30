@@ -75,12 +75,13 @@ const MAGIC: Magic = Magic(0xB2A5_0283);
 /// The solos' table, at its own slot after the door (`VA_SOLO_DOOR_ADDR`,
 /// `bank2.x`), and AM's corrected render beside it (private #660: the main door's
 /// table has no room left). Its entries are private, called only through
-/// `through` and `through_am`.
+/// `through` and `through_whole`.
 #[repr(C)]
 pub struct SoloDoor {
     magic: Magic,
     solo: SoloEntry,
     am: crate::dsp::va::AmRender,
+    ring: crate::dsp::va::AmRender,
 }
 
 impl SoloDoor {
@@ -88,6 +89,7 @@ impl SoloDoor {
         magic: MAGIC,
         solo: SoloEntry(play),
         am: crate::dsp::va::VaEngine::render_am_kinks,
+        ring: crate::dsp::va::VaEngine::render_ring_steps,
     };
 
     /// The plain renders' solo (`play`).
@@ -111,6 +113,22 @@ impl SoloDoor {
         gain: crate::dsp::va::Gain,
     ) {
         (self.am)(e, out, l, gain)
+    }
+
+    /// RING's corrected render (`VaEngine::render_ring_steps`), as `am`.
+    #[cfg_attr(
+        not(feature = "bank2"),
+        expect(dead_code, reason = "RING's path plays from bank 2")
+    )]
+    #[inline(always)]
+    pub(in crate::dsp::va) fn ring(
+        &self,
+        e: &mut crate::dsp::va::VaEngine,
+        out: &mut [f32; BLOCK_SIZE],
+        l: &crate::dsp::va::Lanes,
+        gain: crate::dsp::va::Gain,
+    ) {
+        (self.ring)(e, out, l, gain)
     }
 }
 
@@ -155,10 +173,10 @@ pub fn through<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
     }
 }
 
-/// `f` on the table for AM's render: `through`'s, but never forced to
-/// pairs (AM's oscillators are always its listing pairs).
+/// `f` on the table for AM's render or RING's: `through`'s, but never
+/// forced to pairs (their oscillators are always the listing pairs).
 #[inline(always)]
-pub fn through_am<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
+pub fn through_whole<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
     #[cfg(all(feature = "bank2", target_os = "none"))]
     {
         crate::bank2::DOOR_CELL.with_slot(SLOT, f)

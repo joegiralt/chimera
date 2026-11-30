@@ -27,7 +27,7 @@ impl VaEngine {
     #[inline(never)]
     pub(super) fn render_am(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
         #[cfg(feature = "bank2")]
-        if osc::solo::through_am(|t| t.am(self, out, l, gain)).is_none() {
+        if osc::solo::through_whole(|t| t.am(self, out, l, gain)).is_none() {
             self.run(out, l, PlainMode::Am, gain);
         }
         #[cfg(not(feature = "bank2"))]
@@ -125,9 +125,16 @@ impl VaEngine {
         }
     }
 
+    /// RING: bank 2's, corrected where its oscillators' steps meet
+    /// (`render_ring_steps`); closed, the plain product.
     #[inline(never)]
     pub(super) fn render_ring(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
-        self.run(out, l, PlainMode::Ring, gain);
+        #[cfg(feature = "bank2")]
+        if osc::solo::through_whole(|t| t.ring(self, out, l, gain)).is_none() {
+            self.run(out, l, PlainMode::Ring, gain);
+        }
+        #[cfg(not(feature = "bank2"))]
+        self.render_ring_steps(out, l, gain);
     }
 
     #[inline(never)]

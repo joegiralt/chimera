@@ -38,7 +38,8 @@ fn va_bills_each_mode() {
     for (mode, bill, voices) in [
         (Mix, 510, [8, 6, 8, 7]),
         (Sync, 550, [7, 5, 7, 7]),
-        (Ring, 540, [7, 6, 7, 7]),
+        // RING's locked steps (private #449, ADR 0359).
+        (Ring, 600, [7, 5, 7, 7]),
         (Xor, 550, [7, 5, 7, 7]),
         (Bits, 540, [7, 6, 7, 7]),
         (Fm, 590, [7, 5, 7, 7]),

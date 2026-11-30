@@ -115,4 +115,5 @@ mod fm_mode;
 mod loopfm_mode;
 mod max_mode;
 mod phase_mode;
+mod ring_mode;
 mod soft_sync_mode;

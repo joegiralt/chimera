@@ -17,7 +17,7 @@ impl VaEngine {
     /// (flash). OSC 1, and OSC 2 but as SYNC's slave, play the saw alone on
     /// its anchor through bank 2's door (`plain`), else their pairs' runs.
     #[inline(never)]
-    fn oscs(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, o2run: Osc2Run) {
+    pub(super) fn oscs(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, o2run: Osc2Run) {
         let Self {
             osc: [o1, o2],
             stab,

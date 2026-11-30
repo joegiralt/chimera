@@ -153,7 +153,8 @@ const fn va_core(m: VaMode) -> u32 {
     let top = match m {
         VaMode::Mix => 629,
         VaMode::Sync => 685,
-        VaMode::Ring => 647,
+        // 647 free, and its locked steps counted (ADR 0359).
+        VaMode::Ring => 647 + 58,
         VaMode::Xor => 652,
         VaMode::Bits => 655,
         VaMode::Fm => 745,
