@@ -26,6 +26,8 @@ pub struct Log {
     pub absent: Cell<bool>,
     /// Fail this many reads, first to last.
     pub fail_reads: Cell<u32>,
+    /// This read alone fails, counted from 1.
+    pub fail_once: Cell<Option<u32>>,
     /// Every read past this many fails.
     pub fail_past: Cell<Option<u32>>,
     /// Ms since the operation's start.
@@ -73,6 +75,9 @@ impl<D: BlockDevice<Error = DiskError>> BlockDevice for Probe<D> {
             .get()
             .is_some_and(|last| log.reads.get() > last)
         {
+            return Err(DiskError);
+        }
+        if log.fail_once.get() == Some(log.reads.get()) {
             return Err(DiskError);
         }
         if log.fail_reads.get() > 0 {

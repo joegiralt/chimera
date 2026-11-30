@@ -16,7 +16,7 @@ trace of why. The loop can't simply be given a short deadline: card work, a
 bank-2 install and a host's `put` hold it for seconds to minutes.
 
 ## Decision
-The UI thread beats (`watchdog::ui_alive`, `audio_out::UiBeat`); the tick
+The UI thread beats (`watchdog::ui_alive_now`, `audio_out::UiBeat`); the tick
 kicks only if the audio has rendered, as before, and the last beat is under
 `UI_HANG`, 15 s, old. Past that the IWDG runs out (100 ms) and the boot
 shows RST WDOG. A beat takes `ui_thread::UiThread`, a proof neither `Send` nor
@@ -65,7 +65,7 @@ screen) is under it, as ADR 0034 has it.
 ## Consequences
 A hung UI loop resets in about 15 s instead of never; unsaved work is lost, as
 with the power pull it replaces. New UI-thread work that can run 15 s with
-none of the beats above calls `ui_alive` as it makes progress. A debugger's halt stops SysTick
+none of the beats above calls `ui_alive_now` as it makes progress. A debugger's halt stops SysTick
 and, as before, the IWDG.
 
 ## Sources

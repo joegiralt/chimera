@@ -299,16 +299,27 @@ impl<'a, B: Blocks> Fs<'a, B> {
     /// The allocator's next search starts where `bytes` lie free in one
     /// row, or the longest row seen before `late`: a file written next lands
     /// there (private #769). A file of at most `MAX_RUNS` clusters streams
-    /// wherever it lands: nothing is read.
+    /// wherever it lands, and one sealed is there already: the FAT is not
+    /// searched.
     #[inline(always)]
     pub fn make_room(
         &mut self,
+        file: FileName,
         bytes: Bytes,
         late: impl FnMut() -> bool,
     ) -> Result<(), FsError<B::Error>> {
         let want = bytes.get().div_ceil(self.table.layout().cluster_bytes());
         if usize::try_from(want).is_ok_and(|want| want <= MAX_RUNS) {
             return Ok(());
+        }
+        // A sealed file is never written again.
+        match self.find_at(file) {
+            Ok((_, at)) => match self.writable(at) {
+                Err(FsError::Body(StoreError::ReadOnly)) => return Ok(()),
+                other => other?,
+            },
+            Err(FsError::NotFound) => {}
+            Err(error) => return Err(error),
         }
         let from = Cluster(self.hint.unwrap_or(0));
         if let Some(Cluster(first)) = self.table.row(from, ClusterCount(want), late)? {

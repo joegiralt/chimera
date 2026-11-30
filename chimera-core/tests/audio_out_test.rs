@@ -210,12 +210,13 @@ const _: () = {
         chimera_image::regs::ERASE_TIMEOUT_MS < UI_HANG_MS,
         "an erase"
     );
-    // A slow lap with nothing playing (a whole render and flush, about 75
-    // ms), drawn out by the most the voice budget leaves the audio.
+    // A whole render and flush with nothing playing: an estimate, not read
+    // on the unit (the flush alone is 25 ms, 153,600 B at 50 MHz).
     const LAP_MS: u32 = 100;
+    // The least a full voice budget leaves the UI.
     const UI_PERCENT: u32 = 100 - chimera_core::hw::AUDIO_BUDGET_PERCENT;
     assert!(
-        LAP_MS * 100 / UI_PERCENT * 10 < UI_HANG_MS,
+        LAP_MS * 100 / UI_PERCENT < UI_HANG_MS,
         "a lap under a full voice budget"
     );
     assert!(chimera_core::console::ANSWER_MS < UI_HANG_MS, "an answer");

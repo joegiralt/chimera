@@ -759,8 +759,8 @@ impl EdSince {
             }
         }
         // Said, stale or not the followed Part's: none kept past an answer
-        // to the client's own number.
-        if asker == Asker::Current {
+        // to the client's own number, but one that owed it PART whole.
+        if asker == Asker::Current && !owed.has(Section::Part) {
             refused.clear();
         }
         w.write_str(OK.get())?;

@@ -190,6 +190,27 @@ fn each_client_hears_a_refusal() {
     }
 }
 
+/// A refusal waits while PART is owed whole: the other client heard the
+/// panel's change first, and a whole PART says no refusal.
+#[test]
+fn a_refusal_outlasts_an_owed_part() {
+    let mut fake = Fake::new();
+    let (mut editor, mut other) = (Client::default(), Client::default());
+    editor.catch_up(&mut fake);
+    other.catch_up(&mut fake);
+    fill_matrix(&mut fake, 17);
+    did(&mut fake, "ed set FILTER.KIND #1");
+    assert!(other.catch_up(&mut fake).contains("panel FILTER "));
+    let owed = editor.catch_up(&mut fake);
+    assert!(owed.contains("part 1 "), "PART was owed: {owed}");
+    let mut heard = owed;
+    for _ in 0..3 {
+        heard.push_str(&editor.ask(&mut fake));
+    }
+    let said = heard.lines().filter(|l| l.contains("MATRIX FULL")).count();
+    assert_eq!(said, 1, "{heard}");
+}
+
 /// One editor: refusals it was told are never told again to its reloaded
 /// page; those it wasn't yet are, once.
 #[test]

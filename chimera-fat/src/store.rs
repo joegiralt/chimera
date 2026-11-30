@@ -308,13 +308,18 @@ impl<D: Medium> FatStore<D> {
         })
     }
 
-    /// Before a file of `bytes` is written: the allocator starts where they
+    /// Before `file`, of `bytes`, is written: the allocator starts where they
     /// lie free in one row, so the file can stream (`MAX_RUNS`,
     /// private #769); no such row within `ROOM_SECTORS` and `ROOM_MS`: at
     /// the longest one there. Reads only. Inline: the board's bank-2 caller
     /// holds it.
     #[inline(always)]
-    pub fn make_room(&mut self, vol: VolumeId, bytes: Bytes) -> Result<(), StoreError> {
+    pub fn make_room(
+        &mut self,
+        vol: VolumeId,
+        file: FileName,
+        bytes: Bytes,
+    ) -> Result<(), StoreError> {
         let (lba, layout, now, mut hint) = self.open_op(vol)?;
         let dev = &self.dev;
         let mut part = Part {
@@ -325,6 +330,7 @@ impl<D: Medium> FatStore<D> {
         };
         let mut left = ROOM_SECTORS;
         let made = Fs::new(&mut part, layout, &mut self.fat, &mut self.buf, &mut hint).make_room(
+            file,
             bytes,
             || {
                 let late = left == 0 || dev.elapsed_ms() >= ROOM_MS.get();
@@ -371,21 +377,24 @@ impl<D: Medium> FatStore<D> {
         Ok(got)
     }
 
-    /// Device block `lba` can be read. `Corrupt`: it can't, and the card
-    /// still gives block 0, so `lba` is past its end. Any other failure (the
-    /// bus busy, a timeout, a card that gives nothing) is that failure, as
-    /// every operation's.
+    /// Device block `lba` can be read, at the second try at most. `Corrupt`:
+    /// it can't, and the card still gives block 0, so `lba` is past its end.
+    /// Any other failure (the bus busy, a timeout, a card that gives
+    /// nothing) is that failure, as every operation's.
     #[inline(never)]
     fn probe(&mut self, lba: u32) -> Result<(), StoreError> {
-        match self.read(lba) {
-            Ok(()) => Ok(()),
-            Err(error)
-                if matches!(self.dev.classify(&error), StoreError::Io) && self.read(0).is_ok() =>
-            {
-                Err(StoreError::Corrupt)
+        let Err(error) = self.read(lba) else {
+            return Ok(());
+        };
+        if matches!(self.dev.classify(&error), StoreError::Io) {
+            if self.read(lba).is_ok() {
+                return Ok(());
             }
-            Err(error) => Err(self.op_error(FsError::Dev(PartError::Dev(error)))),
+            if self.read(0).is_ok() {
+                return Err(StoreError::Corrupt);
+            }
         }
+        Err(self.op_error(FsError::Dev(PartError::Dev(error))))
     }
 
     /// The lost-cluster sweep (private #360): `Store::sweep`, one operation under

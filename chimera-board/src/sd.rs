@@ -429,9 +429,8 @@ fn ui_alive_now(_: UiThread) -> chimera_hal::Ms {
 pub(crate) type MakeRoom =
     fn(&mut SdStore, &Result<chimera_core::console::Request, chimera_core::console::Refusal>);
 
-/// A TAPE source's `put`: `FatStore::make_room` on the mounted card, unless
-/// the source is there already, sealed. A card that fails says so to the
-/// `put`. Bank 2's (`BoardDoor::make_room`).
+/// A TAPE source's `put`: `FatStore::make_room` on the mounted card. A card
+/// that fails says so to the `put`. Bank 2's (`BoardDoor::make_room`).
 #[cfg(all(feature = "bank2", feature = "card-put"))]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_board.make_room"))]
 pub(crate) fn make_room(
@@ -439,13 +438,12 @@ pub(crate) fn make_room(
     request: &Result<chimera_core::console::Request, chimera_core::console::Refusal>,
 ) {
     use chimera_core::console::Request;
-    use chimera_hal::store::{Seal, Store};
+    use chimera_hal::store::Store;
     if let Ok(Request::Put(put)) = request
         && let Some((file, bytes)) = put.new_source()
         && let Ok(vol) = store.mount()
-        && !Store::runs(store, vol, file).is_ok_and(|there| there.seal == Seal::Sealed)
     {
-        store.make_room(vol, bytes).unwrap_or(());
+        store.make_room(vol, file, bytes).unwrap_or(());
     }
 }
 

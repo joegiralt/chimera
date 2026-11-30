@@ -294,7 +294,9 @@ fn make_room_lays_a_file_out_in_one_run() {
             let mut store = probed(&disk);
             let vol = store.mount().unwrap();
             if room {
-                store.make_room(vol, Bytes::new(body.len() as u32)).unwrap();
+                store
+                    .make_room(vol, name(b"ROOM"), Bytes::new(body.len() as u32))
+                    .unwrap();
             }
             store
                 .write(vol, name(b"ROOM"), &mut |sink| sink.put(&body))
@@ -328,7 +330,9 @@ fn make_room_on_a_crowded_card_takes_the_longest_row() {
         put(&disk, cluster_at, layout.end_mark() - 8);
     }
     let body = pattern(8, 50 * cluster);
-    store.make_room(vol, Bytes::new(body.len() as u32)).unwrap();
+    store
+        .make_room(vol, name(b"ROOM"), Bytes::new(body.len() as u32))
+        .unwrap();
     store
         .write(vol, name(b"ROOM"), &mut |sink| sink.put(&body))
         .unwrap();
@@ -341,7 +345,7 @@ fn make_room_on_a_crowded_card_takes_the_longest_row() {
     assert!(first.unwrap() >= 30 * layout.blocks_per_cluster());
     assert_eq!(read_back(&mut store, vol, name(b"ROOM")), body);
     fill(&disk, 0);
-    store.make_room(vol, Bytes::new(1)).unwrap();
+    store.make_room(vol, name(b"ROOM"), Bytes::new(1)).unwrap();
     assert_eq!(
         store.write(vol, name(b"MORE"), &mut |sink| sink.put(&[1; 512])),
         Err(StoreError::Full)
@@ -367,7 +371,7 @@ fn make_room_joins_a_row_across_the_hint() {
     let vol = store.mount().unwrap();
     let body = |clusters: usize| pattern(9, clusters * cluster);
     store
-        .make_room(vol, Bytes::new(body(40).len() as u32))
+        .make_room(vol, name(b"ROOM"), Bytes::new(body(40).len() as u32))
         .unwrap();
     store
         .write(vol, name(b"ROOM"), &mut |sink| sink.put(&body(40)))
@@ -375,7 +379,7 @@ fn make_room_joins_a_row_across_the_hint() {
     store.delete(vol, name(b"ROOM")).unwrap();
     // The allocator now stands in the row's middle.
     store
-        .make_room(vol, Bytes::new(body(80).len() as u32))
+        .make_room(vol, name(b"ROOM"), Bytes::new(body(80).len() as u32))
         .unwrap();
     store
         .write(vol, name(b"ROOM"), &mut |sink| sink.put(&body(80)))
@@ -398,15 +402,50 @@ fn make_room_reads_no_fat_for_a_file_of_few_clusters() {
     let reads = |store: &mut Probed<RamDisk>, clusters: u32| {
         let before = log(store).reads.get();
         store
-            .make_room(vol, Bytes::new(clusters * cluster))
+            .make_room(vol, name(b"ROOM"), Bytes::new(clusters * cluster))
             .unwrap();
         log(store).reads.get() - before
     };
     // Block 0 and the volume's first, as every operation reads.
     let few = reads(&mut store, 32);
     assert_eq!(few, 2);
-    assert!(reads(&mut store, 33) > few);
-    // Nor past its time, on a card this slow.
+    let searched = reads(&mut store, 33);
+    // Nor past its time, on a card this slow: the file's look-up alone.
     log(&store).elapsed.set(2_000);
-    assert_eq!(reads(&mut store, 33), few);
+    let late = reads(&mut store, 33);
+    assert!(few < late && late < searched, "{few} {late} {searched}");
+}
+
+/// A sealed file is there already, in however many runs: not searched for.
+#[test]
+fn make_room_passes_a_sealed_file_by() {
+    let disk = Rc::new(with_clusters(4_085, 1));
+    let mut store = probed(&disk);
+    let vol = store.mount().unwrap();
+    store.make_dir(vol, Dir::Chimera).unwrap();
+    store.make_dir(vol, Dir::Tapes).unwrap();
+    let layout = layout_of(&disk);
+    // Every other cluster taken to the end: 40 runs, and a search that
+    // reads all of the FAT.
+    for at in (20..layout.clusters() + 2).filter(|at| at % 2 == 0) {
+        put(&disk, at, layout.end_mark() - 8);
+    }
+    let mut store = probed(&disk);
+    let vol = store.mount().unwrap();
+    let file = FileName::new(Dir::Tapes, b"0BADF00D", b"SRC").unwrap();
+    let body = pattern(3, 60 * layout.cluster_bytes() as usize);
+    store.write(vol, file, &mut |sink| sink.put(&body)).unwrap();
+    let mut runs = 0;
+    store.runs(vol, file, &mut |_, _| runs += 1).unwrap();
+    assert!(runs > 32, "{runs}");
+    let reads = |store: &mut Probed<RamDisk>| {
+        let before = log(store).reads.get();
+        let bytes = Bytes::new(body.len() as u32);
+        store.make_room(vol, file, bytes).unwrap();
+        log(store).reads.get() - before
+    };
+    let searched = reads(&mut store);
+    Store::seal(&mut store, vol, file).unwrap();
+    let passed_by = reads(&mut store);
+    assert!(passed_by + 10 < searched, "{passed_by} of {searched}");
 }

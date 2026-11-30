@@ -225,6 +225,12 @@ fn a_probe_that_fails_for_the_card_is_no_files_fault() {
         let last = log(store).reads.get() + probe - 1;
         log(store).fail_past.set(Some(last));
     };
+    // One bad read of a good block is tried again.
+    log(&store)
+        .fail_once
+        .set(Some(log(&store).reads.get() + probe));
+    assert!(runs(&mut store).is_ok());
+    assert_eq!(log(&store).reinits.get(), 0);
     fail_probe(&store);
     log(&store).busy.set(true);
     assert_eq!(runs(&mut store), Err(StoreError::Busy));

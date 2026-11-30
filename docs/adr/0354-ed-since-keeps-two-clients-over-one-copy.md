@@ -34,7 +34,10 @@ and is answered whole, and so is the other's, each lap.
 - **Each client has its refusals**, dropped by an answer to its own number. A
   new client takes on those the client answered last wasn't told (it may be that
   client's reloaded page) and drops the place's own: an old refusal is never said
-  as new.
+  as new. With two clients a takeover can drop refusals nobody was told: those a
+  page that reloads after the other was answered last, or a client that lost two
+  answers running, was evicted or lapsed, had not heard yet. A refusal waits
+  while its client is owed PART whole, which says none.
 - **A place lapses** once the other client has been given 1,800 numbers since it
   last asked, about a minute of an editor's polling. A page left behind then
   costs nothing; a client that comes back later is answered whole, as a new one.
