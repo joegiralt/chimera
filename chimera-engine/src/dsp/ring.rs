@@ -877,11 +877,11 @@ mod tests {
                     ..Ring::new()
                 };
                 assert!(ring.rests(), "{lp:?}");
-                let (a, la, ta) = block_at(ring, true, damps);
-                let (b, lb, tb) = block_at(ring, false, damps);
-                assert_eq!(a, b, "{lp:?} {damps:?}");
-                assert!(la.lines() == lb.lines(), "{lp:?} {damps:?}");
-                assert_eq!(ta, tb, "{lp:?} {damps:?}");
+                let (skipped, lines, taps) = block_at(ring, true, damps);
+                let (full, full_lines, full_taps) = block_at(ring, false, damps);
+                assert_eq!(skipped, full, "{lp:?} {damps:?}");
+                assert!(lines.lines() == full_lines.lines(), "{lp:?} {damps:?}");
+                assert_eq!(taps, full_taps, "{lp:?} {damps:?}");
             }
         }
     }

@@ -1025,7 +1025,7 @@ chimera-engine/src/dsp/algo/kernel.rs 64
 chimera-engine/src/dsp/algo/kernel/blocks.rs 8
 chimera-engine/src/dsp/algo/kernel/formant.rs 35
 chimera-engine/src/dsp/algo/kernel/noise.rs 6
-chimera-engine/src/dsp/algo/kernel/run.rs 24
+chimera-engine/src/dsp/algo/kernel/run.rs 21
 chimera-engine/src/dsp/algo/kinds.rs 35
 chimera-engine/src/dsp/algo/math.rs 5
 chimera-engine/src/dsp/algo/morph.rs 6

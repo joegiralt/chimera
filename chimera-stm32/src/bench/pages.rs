@@ -407,7 +407,7 @@ pub(super) fn stress_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
     rec.heading("WAKE");
     let row = |r: &Stress| (r.worst, r.most, r.refused, r.billed);
     let ((a, av, ar, ab), (n, nv, nr, nb), (w, wv, wr, wb)) = (row(&still), row(&note), row(&send));
-    let ((rv, rvv, rvr, rvb), (g, gv, gr, gb)) = (row(&rev_send), row(&grain));
+    let ((rv, rvv, rvr, rvb), (gn, gv, gr, gb)) = (row(&rev_send), row(&grain));
     show_lines(
         rec,
         [
@@ -415,7 +415,7 @@ pub(super) fn stress_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
             format_args!("WAKE NOTE {n}/{budget} {nv}V R{nr} B{nb}"),
             format_args!("WAKE SEND {w}/{budget} {wv}V R{wr} B{wb}"),
             format_args!("WAKE REVS {rv}/{budget} {rvv}V R{rvr} B{rvb}"),
-            format_args!("WAKE GRAIN {g}/{budget} {gv}V R{gr} B{gb}"),
+            format_args!("WAKE GRAIN {gn}/{budget} {gv}V R{gr} B{gb}"),
         ]
         .into_iter(),
     );
