@@ -10,6 +10,7 @@ import pathlib
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location(
     "oss_export", pathlib.Path(__file__).with_name("oss_export.py")
@@ -21,12 +22,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 AT = "@"
 
 
-def rules(path, data):
-    return {r for r, _ in oss.scan_file(path, data)}
-
-
-def rules_with(path, data, words):
-    return {r for r, _ in oss.scan_file(path, data, words)}
+def rules(path, data, words=frozenset()):
+    return {rule for rule, _ in oss.scan_file(path, data, words)}
 
 
 class Private(unittest.TestCase):
@@ -84,12 +81,18 @@ class Scan(unittest.TestCase):
         self.assertEqual(rules("docs/a.md", b"x\n"), set())
 
     def test_a_docs_private_pages_and_paths(self):
-        page = "https://claude.ai/" + "artifact/B1ydzBo2\n"
         for note in ("~" + "/dev/designs/key.md\n", ".superpowers/" + "ledgers/a.txt\n"):
             self.assertEqual(rules("a.md", note.encode()), {"private note path"})
             self.assertEqual(rules("a.rs", note.encode()), set())
-        self.assertEqual(rules("a.md", page.encode()), {"private page"})
-        self.assertEqual(rules("a.rs", page.encode()), set())
+        for folder in ("artifact/", "code/" + "artifact/"):
+            page = "https://claude.ai/" + folder + "B1ydzBo2\n"
+            self.assertEqual(rules("a.md", page.encode()), {"private page"})
+            self.assertEqual(rules("a.rs", page.encode()), set())
+
+    def test_file_names_are_scanned(self):
+        self.assertEqual(rules(f"notes/me{AT}example.org.txt", b"x\n"), {"email"})
+        self.assertEqual(rules("a/" + "-home-" + "someone-x.txt", b"x\n"), {"flattened home path"})
+        self.assertEqual(rules("a/zorblax.txt", b"x\n", {"zorblax"}), {"denied word"})
 
     def test_denied_words_from_the_deny_file(self):
         with tempfile.TemporaryDirectory() as d:
@@ -100,7 +103,7 @@ class Scan(unittest.TestCase):
             self.assertTrue(oss.denied("met at some-host today", words))
             self.assertTrue(oss.denied("x.zorblax.com", words))
             self.assertFalse(oss.denied("some host", words))
-            self.assertIn("denied word", rules_with("f.txt", b"ZORBLAX\n", words))
+            self.assertIn("denied word", rules("f.txt", b"ZORBLAX\n", words))
             self.assertEqual(oss.deny_words(pathlib.Path(d) / "absent.txt"), frozenset())
 
     def test_a_missing_deny_list_fails_loudly(self):
@@ -126,7 +129,7 @@ class Scan(unittest.TestCase):
         if not words:
             self.skipTest("no deny file: the rule is skipped")
         w = sorted(words)[0]
-        self.assertIn("denied word", rules_with("f.txt", f"x {w} y\n".encode(), words))
+        self.assertIn("denied word", rules("f.txt", f"x {w} y\n".encode(), words))
 
     def test_binary_strings_are_scanned(self):
         blob = b"\x00\x01\xff" + b"/" + b"home/someone/x" + b"\x00\x02" + f"a{AT}example.org".encode() + b"\x00"
@@ -142,21 +145,160 @@ class Scan(unittest.TestCase):
         self.assertIn("sysex dump", rules("dump.bin", b"\xf0\x43\x00\x01\xf7"))
 
 
+KEY = "AK" + "IA" + "ABCDEFGHIJKLMNOP\n"
+NAME = "docs/leak.txt"
+
+
+def run_git(root, *args):
+    who = ["-c", "user.name=x", "-c", f"user.email=x{AT}example.org"]
+    subprocess.run(["git", "-C", str(root), *who, *args], check=True, capture_output=True)
+
+
+class Checkout(unittest.TestCase):
+    """A leak git would publish is found wherever the worktree hides it."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = pathlib.Path(folder.name) / "repo"
+        (self.root / "docs").mkdir(parents=True)
+        (self.root / "kept.txt").write_text("x\n")
+        run_git(self.root, "init", "-q")
+        self.leak = self.root / NAME
+
+    def commit(self, text=KEY):
+        self.leak.write_text(text)
+        run_git(self.root, "add", "-A")
+        run_git(self.root, "commit", "-qm", "x")
+
+    def found(self, root=None):
+        return {rule for rule, _ in oss.scan(root or self.root, frozenset())}
+
+    def test_committed(self):
+        self.commit()
+        self.assertEqual(self.found(), {"AWS key"})
+
+    def test_untracked_and_staged_before_any_commit(self):
+        self.leak.write_text(KEY)
+        self.assertEqual(self.found(), {"AWS key"})
+        run_git(self.root, "add", "-A")
+        self.leak.unlink()
+        self.assertEqual(self.found(), {"AWS key"})
+
+    def test_deleted_in_the_worktree(self):
+        self.commit()
+        self.leak.unlink()
+        self.assertEqual(self.found(), {"AWS key"})
+
+    def test_deleted_from_the_index(self):
+        self.commit()
+        run_git(self.root, "rm", "-q", NAME)
+        self.assertEqual(self.found(), {"AWS key"})
+
+    def test_edited_clean(self):
+        self.commit()
+        self.leak.write_text("clean\n")
+        self.assertEqual(self.found(), {"AWS key"})
+        run_git(self.root, "add", "-A")
+        self.assertEqual(self.found(), {"AWS key"})
+        run_git(self.root, "commit", "-qm", "y")
+        self.assertEqual(self.found(), set())
+
+    def test_edited_dirty(self):
+        self.commit("clean\n")
+        self.assertEqual(self.found(), set())
+        self.leak.write_text(KEY)
+        self.assertEqual(self.found(), {"AWS key"})
+
+    def test_skip_worktree(self):
+        self.commit()
+        run_git(self.root, "update-index", "--skip-worktree", NAME)
+        self.leak.unlink()
+        self.assertEqual(self.found(), {"AWS key"})
+
+    def test_sparse(self):
+        self.commit()
+        run_git(self.root, "sparse-checkout", "set", "--cone", "other")
+        self.assertFalse(self.leak.exists())
+        self.assertEqual(self.found(), {"AWS key"})
+
+    def test_no_checkout_and_worktree(self):
+        self.commit()
+        clone = self.root.parent / "clone"
+        run_git(self.root.parent, "clone", "-q", "--no-checkout", str(self.root), str(clone))
+        self.assertFalse((clone / NAME).exists())
+        self.assertEqual(self.found(clone), {"AWS key"})
+        linked = self.root.parent / "linked"
+        run_git(self.root, "worktree", "add", "-q", str(linked))
+        self.assertEqual(self.found(linked), {"AWS key"})
+
+    def test_symlinks_are_their_targets_text(self):
+        target = "/" + "home/someone/proj"
+        self.leak.symlink_to(target)
+        self.assertEqual(self.found(), {"home path"})
+        run_git(self.root, "add", "-A")
+        run_git(self.root, "commit", "-qm", "x")
+        self.leak.unlink()
+        self.assertEqual(self.found(), {"home path"})
+
+    def test_a_symlink_is_never_followed(self):
+        outside = self.root.parent / "outside.txt"
+        outside.write_text(KEY)
+        self.leak.symlink_to("../../outside.txt")
+        self.assertEqual(self.found(), set())
+
+    def test_a_submodule_is_not_read(self):
+        self.commit("clean\n")
+        run_git(self.root, "update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + ",sub")
+        self.assertEqual(self.found(), set())
+
+    def test_what_git_ignores_is_not_read(self):
+        (self.root / ".gitignore").write_text("docs/\n")
+        self.leak.write_text(KEY)
+        self.assertEqual(self.found(), set())
+        run_git(self.root, "add", "-f", NAME)
+        self.assertEqual(self.found(), {"AWS key"})
+
+    def test_a_missing_blob_fails(self):
+        self.commit("clean\n")
+        run_git(self.root, "update-index", "--add", "--cacheinfo", "100644," + "1" * 40 + ",gone.txt")
+        self.assert_refused("cannot be read")
+
+    def test_an_unreadable_file_fails(self):
+        self.commit("clean\n")
+        with mock.patch.object(pathlib.Path, "read_bytes", side_effect=PermissionError(13, "denied")):
+            self.assert_refused("cannot be read")
+
+    def test_git_missing_or_failing_fails(self):
+        self.commit("clean\n")
+        with mock.patch.object(oss.subprocess, "run", side_effect=FileNotFoundError):
+            self.assert_refused("git is not installed")
+        (self.root / ".git/HEAD").write_text("broken\n")
+        self.assert_refused("git ls-files failed")
+
+    def assert_refused(self, why):
+        with self.assertRaises(SystemExit) as refused:
+            self.found()
+        self.assertIn(why, str(refused.exception.code))
+
+
 class Walk(unittest.TestCase):
-    def test_a_checkout_skips_what_git_ignores(self):
+    def test_a_plain_tree_is_read_whole(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            for name in ("added.txt", "ignored.txt", "new.txt", "forced.txt"):
-                (root / name).write_text("x\n")
-            self.assertEqual(len(list(oss.walk(root))), 4)
-            (root / ".gitignore").write_text("ignored.txt\nforced.txt\n")
-            subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
-            subprocess.run(["git", "-C", tmp, "add", "-f", "added.txt", "forced.txt"], check=True)
-            self.assertEqual({path for path, _ in oss.walk(root)}, {".gitignore", "added.txt", "forced.txt", "new.txt"})
+            (root / "docs").mkdir()
+            (root / "docs/a.txt").write_text(KEY)
+            (root / "link").symlink_to("docs")
+            self.assertEqual(oss.walk(root), [("link", b"docs"), ("docs/a.txt", KEY.encode())])
 
-    def test_a_missing_dir_fails(self):
-        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(SystemExit):
-            list(oss.walk(pathlib.Path(tmp) / "absent"))
+    def test_a_missing_or_empty_dir_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for folder in (pathlib.Path(tmp) / "absent", pathlib.Path(tmp)):
+                with self.assertRaises(SystemExit):
+                    oss.walk(folder)
+            run_git(tmp, "init", "-q")
+            with self.assertRaises(SystemExit):
+                oss.walk(tmp)
 
     def test_this_repo_scans_clean(self):
         if not (ROOT / ".git").exists():

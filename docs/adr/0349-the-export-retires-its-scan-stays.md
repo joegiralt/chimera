@@ -5,10 +5,11 @@
 
 - **Status:** Proposed
 - **Deciders:** owner
-- **Supersedes in part:** ADR 0330 (§ 3, the public tree is an export),
-  ADR 0339 (§ 1–2, the export's tree and its plain-text tracker links; § 7,
-  where the CI workflow is kept) and ADR 0346 (§ 4, the references rewritten
-  in the export, and its consequence on tracker links)
+- **Supersedes in part:** ADR 0330 (§ 3, the public tree is an export,
+  and § 8, its path rewrite and scan of `docs/superpowers/`), ADR 0339 (the
+  export in § 1–2, where § 7 keeps the CI workflow, and what its
+  Consequences say the export drops) and ADR 0346 (§ 4, the references
+  rewritten in the export, and its consequence on tracker links)
 
 ## Context
 `tools/oss_export.py` made this tree from the private repo (ADR 0330,
@@ -26,16 +27,29 @@ rewritten or dropped before the scan could see it (chimera#15).
    the MIT-era records), the `tools/oss-root/` overlay, `just oss-export`
    and their tests. The results stay as they are in the tree.
 2. **The scan stays, over this repo itself:** `python3 -I
-   tools/oss_export.py scan <dir>`, with the same rules and deny list. In a
-   checkout it reads the files git tracks or would add, so the ignored ones
-   and `.git` are not read. CI runs `scan . --no-deny`; `just check-tools`
-   runs it too, with the deny list where there is one.
-3. **What the export left out or rewrote, the scan now fails:** a file at
-   one of the export's private paths, a home path anywhere, and a private
-   claude.ai page or private-note path in a `.md` file.
+   tools/oss_export.py scan <dir>`, with the same deny list and its old
+   rules. In a checkout it reads:
+   - every blob of HEAD and of the index, whatever the worktree holds;
+   - the worktree's copy of a tracked file where it differs;
+   - the untracked files git does not ignore.
+
+   A directory that is not a checkout (an archive's tree) is read whole. A
+   symlink is read as its target's text and never followed. File names go
+   through the same rules as a line of text. A listed blob or file that
+   cannot be read, git missing or failing, and reading nothing at all each
+   fail the scan. A tracked file missing from the worktree is no failure:
+   its blob is read.
+3. **New rules,** for what the export dropped or rewrote: a file at one of
+   its private paths (the browser editor's build output aside, which is not
+   in this repo), and in a `.md` file a claude.ai artifact page or a path
+   into private notes. A home path, which the export rewrote, was a rule
+   already and now fails.
+   **Not checked, though the export did them:** the plans' agent banner and
+   attribution rule, links into the private tracker, and bare `#N`s.
+   References are written by hand as ADR 0346 § 5 says.
 4. **The file keeps its name,** which CI and the working notes call.
-5. **References are written by hand** as ADR 0346 § 5 says. Nothing
-   rewrites or counts bare `#N`s.
+5. **CI runs `scan . --no-deny`,** and `just check-tools` runs the scan
+   too, with the deny list where there is one.
 
 ## Alternatives considered
 - **Keep the export unused.** Rejected: its tracker rewrite is wrong here,
@@ -44,13 +58,24 @@ rewritten or dropped before the scan could see it (chimera#15).
   deny list, home paths, audio and bank data or the private paths.
 - **Rename it `scan.py`.** Rejected for now: it would break the command in
   use for no change in what runs.
+- **Read the worktree only.** Rejected: a leak that is committed but
+  deleted, edited clean or not checked out would read as clean.
 - **Scan tracked files only.** Rejected: a leak in a new file is caught
   before `git add`.
 
 ## Consequences
-- A leak now fails the check where the export would have hidden it.
+- **History is not read.** The scan sees HEAD, not the commits before it: a
+  leak committed and then removed in the same branch passes, and is
+  published. Nor are commit messages, author and committer identities, tags
+  or other branches read. CI runs after the push, so the scan before it is
+  the one that can stop a leak.
+- Also not read: ignored files that are not tracked, submodules, nested
+  repos, and text that is not UTF-8 beyond its printable ASCII runs.
+- A private path or a home path fails the check where the export dropped or
+  rewrote it.
 - A stray file git does not ignore (an `.mp3` left at the root) fails
-  `just check-tools` until it is ignored or removed.
+  `just check-tools` until it is ignored or removed. A leak staged away but
+  still in HEAD fails until the removal is committed.
 - The deny list is never on CI, as before: that rule runs only on a machine
   that has it.
 

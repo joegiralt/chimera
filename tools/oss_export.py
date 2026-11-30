@@ -7,15 +7,23 @@ list's words. Any hit fails. Standard library only.
 
     python3 -I tools/oss_export.py scan <dir> [--no-deny]
 
-In a git checkout it reads the tracked files and the untracked ones git does
-not ignore, else every file under <dir>. The deny list is read from outside the tree
-(`$OSS_DENY_FILE` or ~/.config/chimera/oss-deny.txt). The name is from the
-export that made this tree, retired by ADR 0349.
+In a git checkout it reads every blob of HEAD and of the index, whatever the
+worktree holds, then the worktree's own copies and the untracked files git
+does not ignore; a directory that is not a checkout, every file under it. A
+symlink is its target's text, never followed. File names are scanned too.
+Anything listed that cannot be read fails, and so does reading nothing. Not
+read: history before HEAD, commit messages and authors, ignored untracked
+files, submodules and nested repos.
+
+The deny list is read from outside the tree (`$OSS_DENY_FILE` or
+~/.config/chimera/oss-deny.txt). The name is from the export that made this
+tree, retired by ADR 0349.
 """
 
 import os
 import pathlib
 import re
+import stat
 import subprocess
 import sys
 
@@ -72,11 +80,11 @@ DENY_FILE = pathlib.Path.home() / ".config/chimera/oss-deny.txt"
 
 
 def deny_words(path):
-    p = pathlib.Path(path)
-    if not p.is_file():
+    file = pathlib.Path(path)
+    if not file.is_file():
         return frozenset()
-    lines = (l.strip().lower() for l in p.read_text(encoding="utf-8").splitlines())
-    return frozenset(l for l in lines if l and not l.startswith("#"))
+    lines = (line.strip().lower() for line in file.read_text(encoding="utf-8").splitlines())
+    return frozenset(line for line in lines if line and not line.startswith("#"))
 
 
 def require_deny_words(env=None, default=DENY_FILE, allow_none=False):
@@ -117,7 +125,7 @@ PATTERNS = {
 # In the docs (.md) only: pages on claude.ai (private artifacts) and paths
 # into private notes. Code and the tools' tests say these in their own words.
 DOC_PATTERNS = {
-    "private page": re.compile(r"claude\.ai/artifact/"),
+    "private page": re.compile(r"claude\.ai/(?:code/)?artifact/"),
     "private note path": re.compile(r"~/dev/|\.superpowers/ledgers"),
 }
 
@@ -130,8 +138,8 @@ SEED_WAV_MAX = 4096
 def denied(text, words):
     if not words:
         return False
-    for tok in TOKEN.findall(text.lower()):
-        if tok in words or any(w in words for w in PIECE.split(tok)):
+    for token in TOKEN.findall(text.lower()):
+        if token in words or any(piece in words for piece in PIECE.split(token)):
             return True
     return False
 
@@ -141,7 +149,7 @@ STRINGS = re.compile(rb"[\x20-\x7e]{6,}")
 
 def strings(data):
     """A binary's printable runs, as `strings` finds them."""
-    return [m.group(0).decode("ascii") for m in STRINGS.finditer(data)]
+    return [run.group(0).decode("ascii") for run in STRINGS.finditer(data)]
 
 
 def scan_file(path, data, words=frozenset()):
@@ -156,44 +164,143 @@ def scan_file(path, data, words=frozenset()):
         hits.append(("sysex dump", path))
     if private(path):
         hits.append(("private path", path))
-    if denied(path, words):
-        hits.append(("denied word", path))
     patterns = {**PATTERNS, **DOC_PATTERNS} if low.endswith(".md") else PATTERNS
     lines = data.decode("utf-8").splitlines() if is_text(data) else strings(data)
-    for n, line in enumerate(lines, 1):
-        for e in EMAIL.findall(line):
-            if e.lower() not in EMAIL_OK:
-                hits.append(("email", f"{path}:{n}: {e}"))
-        for rule, rx in patterns.items():
-            m = rx.search(line)
-            if m:
-                hits.append((rule, f"{path}:{n}: {m.group(0)[:60]}"))
+    numbered = [(f"{path}:{number}", line) for number, line in enumerate(lines, 1)]
+    for where, line in [(path, path), *numbered]:
+        for email in EMAIL.findall(line):
+            if email.lower() not in EMAIL_OK:
+                hits.append(("email", f"{where}: {email}"))
+        for rule, pattern in patterns.items():
+            match = pattern.search(line)
+            if match:
+                hits.append((rule, f"{where}: {match.group(0)[:60]}"))
         if denied(line, words):
-            hits.append(("denied word", f"{path}:{n}"))
+            hits.append(("denied word", where))
     return hits
 
 
+def git(root, *args, stdin=None):
+    """git's output in `root`, or exit saying why there is none."""
+    try:
+        return subprocess.run(["git", "-C", str(root), *args], input=stdin, check=True, capture_output=True).stdout
+    except FileNotFoundError:
+        sys.exit("scan: git is not installed, and this is a checkout")
+    except subprocess.CalledProcessError as failed:
+        sys.exit(f"scan: git {args[0]} failed: {os.fsdecode(failed.stderr).strip()}")
+
+
+def records(out):
+    return [os.fsdecode(record) for record in out.split(b"\0") if record]
+
+
+SUBMODULE = "160000"
+
+
+def unborn(root):
+    """Whether HEAD is a branch with no commit yet."""
+    status = git(root, "status", "--porcelain=v2", "--branch", "--untracked-files=no")
+    return b"# branch.oid (initial)" in status.splitlines()
+
+
+def listed_blobs(root):
+    """(path, object) of every blob in the index, and in HEAD if there is a
+    commit; submodules' commits are not blobs."""
+    listings = [git(root, "ls-files", "-s", "-z")]
+    if not unborn(root):
+        listings.append(git(root, "ls-tree", "-r", "-z", "HEAD"))
+    found = set()
+    for listing in listings:
+        for record in records(listing):
+            fields, path = record.split("\t", 1)
+            mode, *rest = fields.split(" ")
+            if mode != SUBMODULE:
+                # The index's `mode object stage`, the tree's `mode type object`.
+                found.add((path, rest[1] if rest[0] == "blob" else rest[0]))
+    return sorted(found)
+
+
+def read_blobs(root, objects):
+    """Each object's bytes, in order; exits on one that is not there."""
+    out = git(root, "cat-file", "--batch", stdin="".join(f"{name}\n" for name in objects).encode())
+    blobs, at = [], 0
+    for name in objects:
+        end = out.index(b"\n", at)
+        header = out[at:end].split()
+        if len(header) != 3 or header[1] != b"blob":
+            sys.exit(f"scan: object {name} cannot be read")
+        at = end + 1
+        size = int(header[2])
+        blobs.append(out[at : at + size])
+        at += size + 1
+    return blobs
+
+
+def read_file(file):
+    """A file's bytes, a symlink's target; None for a directory or what is
+    not there."""
+    try:
+        mode = file.lstat().st_mode
+        if stat.S_ISLNK(mode):
+            return os.fsencode(os.readlink(file))
+        return file.read_bytes() if stat.S_ISREG(mode) else None
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as failed:
+        sys.exit(f"scan: {file} cannot be read: {failed.strerror}")
+
+
+def walk_checkout(root):
+    """(path, bytes) of what HEAD and the index hold, then of each worktree
+    file that differs or that git would add."""
+    blobs = listed_blobs(root)
+    contents = read_blobs(root, [name for _, name in blobs])
+    seen = {(path, data) for (path, _), data in zip(blobs, contents)}
+    yield from sorted(seen)
+    tracked = {path for path, _ in blobs}
+    # A nested repo is listed as `dir/`: git publishes none of it.
+    others = [path for path in records(git(root, "ls-files", "-z", "--others", "--exclude-standard")) if not path.endswith("/")]
+    for path in sorted(tracked.union(others)):
+        data = read_file(root / path)
+        if data is None and path not in tracked:
+            sys.exit(f"scan: {path} cannot be read")
+        if data is not None and (path, data) not in seen:
+            yield path, data
+
+
+def walk_plain(root):
+    """(path, bytes) of every file under `root`."""
+
+    def refuse(failed):
+        sys.exit(f"scan: {failed.filename} cannot be read: {failed.strerror}")
+
+    for folder, folders, names in os.walk(root, onerror=refuse):
+        folders.sort()
+        for name in sorted(names + folders):
+            file = pathlib.Path(folder, name)
+            data = read_file(file)
+            if data is not None:
+                yield file.relative_to(root).as_posix(), data
+            elif name in names:
+                sys.exit(f"scan: {file} cannot be read")
+
+
 def walk(root):
-    """Each file to scan under `root`: in a checkout, what git tracks or
-    would add; else every file."""
+    """(path, bytes) to scan under `root`; a path comes once for each
+    content it has."""
     root = pathlib.Path(root)
     if not root.is_dir():
         sys.exit(f"scan: {root} is not a directory")
-    if (root / ".git").exists():
-        listing = ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
-        out = subprocess.run(listing, check=True, capture_output=True).stdout
-        files = [root / name for name in out.decode().split("\0") if name]
-    else:
-        files = sorted(root.rglob("*"))
-    for file in files:
-        if file.is_file():
-            yield file.relative_to(root).as_posix(), file.read_bytes()
+    read = list(walk_checkout(root) if (root / ".git").exists() else walk_plain(root))
+    if not read:
+        sys.exit(f"scan: no file read under {root}")
+    return read
 
 
 def scan(root, words=None):
     """Every hit in the tree at `root`."""
     words = require_deny_words(os.environ.get("OSS_DENY_FILE"), DENY_FILE, True) if words is None else words
-    return [h for path, data in walk(root) for h in scan_file(path, data, words)]
+    return [hit for path, data in walk(root) for hit in scan_file(path, data, words)]
 
 
 def main(argv):
