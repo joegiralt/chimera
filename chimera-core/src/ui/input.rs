@@ -110,14 +110,21 @@ impl UiState {
             .unwrap_or_else(|| turns::FrameTurns::closed(controls));
         let presses = self.gates.step(controls, feel.seq);
         // A card row or a library load takes every key, so nothing else
-        // starts on the card: MENU cancels it, EDIT is refused aloud.
+        // starts on the card: MENU cancels it, and the keys that load or
+        // save (EDIT, MIX + EDIT, MIX + PLUS) are refused aloud.
         let row = self.src.loading();
         if row || self.lib.busy() {
-            match (presses.menu().is_some(), row) {
-                (true, true) => self.src.cancel(),
-                (true, false) => self.cancel_library(),
-                (false, _) if presses.edit() => self.card_busy(),
-                (false, _) => {}
+            let pressed = |key| controls.edges(key).pressed_at.is_some();
+            if presses.menu().is_some() {
+                if row {
+                    self.src.cancel();
+                } else {
+                    self.cancel_library();
+                }
+            } else if pressed(ButtonId::Edit)
+                || pressed(ButtonId::Plus) && controls.edges(ButtonId::Mix).down
+            {
+                self.card_busy();
             }
             return;
         }

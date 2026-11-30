@@ -100,6 +100,14 @@ fn a_pending_load_blocks_every_other_card_start() {
     r.turn(EncoderId::A, -1);
     r.press(ButtonId::Edit);
     assert_eq!(r.toast(), "CARD BUSY", "the second load is refused aloud");
+    // MIX + EDIT's save and MIX + PLUS's load, and nothing for a turn.
+    for with in [ButtonId::Edit, ButtonId::Plus] {
+        r.turn(EncoderId::A, 1);
+        assert_eq!(r.ui.step_toast(0), ToastStep::Ended, "a turn asks nothing");
+        r.feed(Input::held(ButtonId::Mix));
+        r.feed(Input::chord(ButtonId::Mix, with));
+        assert_eq!(r.toast(), "CARD BUSY", "{with:?}");
+    }
     r.ui.queue_load_list_for_test();
     r.ui.start_source_list_for_test(P1);
     assert!(!r.ui.job_queued_for_test());
