@@ -4,7 +4,7 @@
 //! `Probe`, a card in a slot the test can empty, recording what `FatStore`
 //! does to it; and the checks every store test makes of a card.
 // Each test binary uses its own part of this module.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use crate::image::{DiskError, PART_LBA, RamDisk, fat_check, layout_of};
 use chimera_fat::volume::Layout;

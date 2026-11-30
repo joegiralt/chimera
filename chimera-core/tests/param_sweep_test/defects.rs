@@ -17,10 +17,10 @@ fn the_folder_sym_puts_no_dc_on_the_dac() {
     let off = 2 * DC_FROM;
     for blk in 0..off + 2500 {
         if blk == 0 {
-            b.note(60, Some(100));
+            b.note(MidiNote::new(60).unwrap(), Some(Velocity::DEFAULT));
         }
         if blk == off {
-            b.note(60, None);
+            b.note(MidiNote::new(60).unwrap(), None);
         }
         b.render(&mut t);
     }
@@ -281,10 +281,10 @@ fn a_silent_operator_frees_the_voice() {
     let mut t = Tape::default();
     for blk in 0..1500 {
         if blk == 0 {
-            b.note(60, Some(100));
+            b.note(MidiNote::new(60).unwrap(), Some(Velocity::DEFAULT));
         }
         if blk == 150 {
-            b.note(60, None);
+            b.note(MidiNote::new(60).unwrap(), None);
         }
         b.render(&mut t);
     }

@@ -87,7 +87,7 @@ pub const WRAP_SAMPLES: u32 = 2 * BLOCK_SIZE as u32;
 /// `log2(25)`: D-TIME runs 10 ms to 250 ms.
 const LOG2_25: f32 = 4.643_856;
 /// 2³²: a 32.32 position's whole frame.
-const ONE: f32 = 4_294_967_296.0;
+const ONE: f32 = crate::dsp::TWO_POW_32;
 
 /// D-TIME in seconds for SIZE `size`: `0.01 · 25^size`, 10–250 ms.
 pub fn d_time_s(size: f32) -> f32 {

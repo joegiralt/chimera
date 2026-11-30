@@ -9,6 +9,7 @@ mod common;
 mod screen;
 
 use chimera_core::addr::BlockRef;
+use chimera_core::{MidiNote, Velocity};
 
 use chimera_core::dsp::fx_bus::FxParams;
 use chimera_core::dsp::modal::ResonatorMode;
@@ -342,7 +343,7 @@ fn retune_tape(
     let mut glide = Vec::new();
     for i in 0..AT + 80 {
         if i == 0 {
-            b.note(raw, Some(100));
+            b.note(MidiNote::new(raw).unwrap(), Some(Velocity::DEFAULT));
         }
         if i == AT {
             b.harmony(Some(to));

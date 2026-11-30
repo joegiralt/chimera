@@ -72,7 +72,13 @@ pub use authored::{Demo, demo_sound};
 
 #[cfg(any(test, feature = "test-support", feature = "demo-sounds"))]
 // With `demo-sounds` alone only the demos are read.
-#[cfg_attr(not(any(test, feature = "test-support")), allow(dead_code))]
+#[cfg_attr(
+    not(any(test, feature = "test-support")),
+    expect(
+        dead_code,
+        reason = "the authored Sounds, built only for tests and host tools"
+    )
+)]
 mod authored {
     use super::*;
     use crate::addr::{BlockRef, ParamAddr};
@@ -147,6 +153,10 @@ mod authored {
     }
 
     /// The Sounds as authored: what the blob must decode to.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the factory Sounds as authored, one arm each: a table, not logic; splitting it is chimera#30"
+    )]
     pub fn authored_sound(i: usize) -> Option<Sound> {
         // A silent operator, as the factory Sounds were written: RR 8, before
         // INIT's moved to 5 (ADR 0063).

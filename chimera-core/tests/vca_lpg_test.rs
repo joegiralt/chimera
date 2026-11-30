@@ -599,10 +599,10 @@ fn hold(b: &mut Bench, off: Option<usize>, blocks: usize) -> Tape {
     let mut t = Tape::default();
     for i in 0..blocks {
         if i == 0 {
-            b.note(48, Some(100));
+            b.note(MidiNote::new(48).unwrap(), Some(Velocity::DEFAULT));
         }
         if Some(i) == off {
-            b.note(48, None);
+            b.note(MidiNote::new(48).unwrap(), None);
         }
         b.render(&mut t);
     }
@@ -672,7 +672,7 @@ fn the_knobs_never_zipper() {
     for which in 0..3 {
         let mut b = bench(Sound::init(EngineType::Va));
         let mut t = Tape::default();
-        b.note(48, Some(100));
+        b.note(MidiNote::new(48).unwrap(), Some(Velocity::DEFAULT));
         for _ in 0..BPS / 2 {
             b.render(&mut t);
         }
@@ -827,7 +827,10 @@ fn a_fresh_voice_strikes_at_its_velocity() {
         let first = |vel: u8| {
             let mut b = bench(gated(s.clone(), 0.5, 0.5, 1.0));
             let mut t = Tape::default();
-            b.note(48, Some(vel));
+            b.note(
+                MidiNote::new(48).unwrap(),
+                Some(Velocity::new(vel).unwrap()),
+            );
             for _ in 0..BPS / 4 {
                 b.render(&mut t);
             }

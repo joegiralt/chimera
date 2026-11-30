@@ -350,6 +350,10 @@ fn sizes<D: ChimeraDisplay>(c: &mut Console<D>) {
         "AUDIO3 {}",
         size_of::<TripleBuffer<AudioShared>>()
     ));
+    #[expect(
+        clippy::unnecessary_safety_comment,
+        reason = "the SAFETY text is the unsafe extern block's"
+    )]
     // SAFETY: linker symbols whose addresses are the end of AXI statics
     // and the end of AXI (axi_margin.x); never read.
     unsafe extern "C" {

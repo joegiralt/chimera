@@ -69,6 +69,8 @@ const _: () = assert!(CHUNKS.is_power_of_two() && FULL.is_power_of_two());
 const SNAP: f32 = 1.0e-4;
 
 type Pairs = [[f32; 2 * BLOCK_SIZE]; DAC_PAIRS];
+/// Which of a block's pairs are known +0, a flag each.
+type Zeros = [bool; DAC_PAIRS];
 
 /// The DAC's blocks, two, for the limiter's one-block lookahead: the one
 /// the mix writes and the one it wrote a render ago. Which is which is this
@@ -83,7 +85,7 @@ pub struct DacBlocks {
     /// routed to, which the mix, the limiter and the master stages then
     /// skip, as their work on it is `+0 × a gain of + sign`, +0. Only ever
     /// true where it is so; any writer that can't say clears it.
-    zero: [[bool; DAC_PAIRS]; 2],
+    zero: [Zeros; 2],
 }
 
 impl Default for DacBlocks {
@@ -110,7 +112,7 @@ impl DacBlocks {
     }
 
     /// `mix`, with the pairs it holds known +0, for the mix to keep.
-    pub(crate) fn mix_known(&mut self) -> (&mut Pairs, &mut [bool; DAC_PAIRS]) {
+    pub(crate) fn mix_known(&mut self) -> (&mut Pairs, &mut Zeros) {
         (&mut self.blocks[self.out], &mut self.zero[self.out])
     }
 
@@ -138,8 +140,7 @@ impl DacBlocks {
 
     /// The block just mixed, to read, and the one before it, to scale, each
     /// with its pairs known +0.
-    #[allow(clippy::type_complexity)]
-    fn split(&mut self) -> ((&Pairs, [bool; DAC_PAIRS]), (&mut Pairs, [bool; DAC_PAIRS])) {
+    fn split(&mut self) -> ((&Pairs, Zeros), (&mut Pairs, Zeros)) {
         let [a, b] = &mut self.blocks;
         let [za, zb] = self.zero;
         if self.out == 0 {

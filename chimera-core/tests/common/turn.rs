@@ -3,7 +3,7 @@
 
 //! Encoder turns through the panel's acceleration, as ticks landing in each
 //! 1.33 ms block: the detent timings of the filter root-cause report.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use chimera_hal::{BLOCK_SIZE, ENCODER_BURST_GAP_MS, SAMPLE_RATE, encoder_accel};
 

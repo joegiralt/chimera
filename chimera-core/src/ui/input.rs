@@ -81,6 +81,10 @@ impl UiState {
         self.flush_orbit();
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per control and page: the input table; splitting it is chimera#30"
+    )]
     fn input(&mut self, controls: &impl Controls) {
         let pushes = self.step_pushes(controls);
         // Any encoder turn or button press retires the last prime-status

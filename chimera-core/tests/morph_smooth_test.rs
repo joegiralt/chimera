@@ -16,6 +16,7 @@ use chimera_core::dsp::fx_bus::FxParams;
 use chimera_core::params::EngineType;
 use chimera_core::part::PartParams;
 use chimera_core::preset::Sound;
+use chimera_core::{MidiNote, Velocity};
 use common::part_rig::Rig;
 use common::sweep::{Bench, Patch, Tape};
 use common::turn::{FAST_DETENT_MS, MS_PER_BLOCK, fast_turn, slow_turn};
@@ -44,7 +45,7 @@ fn algo(a: AlgoId, b: AlgoId, m: u8) -> Sound {
 fn turn(s: Sound, ticks: &[i8]) -> (Vec<f32>, Tape) {
     let mut b = Bench::new(Patch::AlgoInit, PartParams::default(), FxParams::OFF);
     b.edit_sound(|x| *x = s);
-    b.note(57, Some(100));
+    b.note(MidiNote::new(57).unwrap(), Some(Velocity::DEFAULT));
     let mut t = Tape::default();
     let m = ticks
         .iter()

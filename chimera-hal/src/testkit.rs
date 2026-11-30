@@ -346,6 +346,10 @@ fn listing<S: Store>(
 ///
 /// `Full` and `Corrupt` need a real medium (a full card, a damaged chain), so
 /// Task 4 pins them in the FAT stores' own tests, not here.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the Store contract's cases, one after another: each store runs them all; splitting it is chimera#30"
+)]
 pub fn store_suite<S: Store>(
     make: &mut dyn FnMut() -> S,
     swap: &mut dyn FnMut(&mut S),

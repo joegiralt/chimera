@@ -278,3 +278,26 @@ fn row_labels_fit_left_of_the_grid() {
         assert!(right + 3 <= cell_origin(0, 0, R).0, "{s} ends at {right}");
     }
 }
+
+/// Every modulatable destination's column header fits `HEADER_MAX_W`
+/// without clipping (a `short` where the label is too wide) and reads apart
+/// from the others in its block.
+#[test]
+fn every_destination_header_fits_and_is_unique_in_its_block() {
+    use chimera_core::addr::{BlockRef, ParamAddr};
+    use chimera_core::ui::mod_grid::{HEADER_MAX_W, fit_header};
+    for block in BlockRef::ALL {
+        let mut seen = Vec::new();
+        for spec in block.specs() {
+            if !ParamAddr::new(block, spec.id).modulatable() {
+                continue;
+            }
+            let full = spec.short.unwrap_or(spec.label);
+            let width = draw::text_width(&theme::FONT_LABEL, full, 0);
+            assert!(width <= HEADER_MAX_W, "{block:?} {full} is {width}px");
+            assert_eq!(fit_header(spec), full, "{block:?} {full}: not clipped");
+            assert!(!seen.contains(&full), "{block:?}: two {full} columns");
+            seen.push(full);
+        }
+    }
+}

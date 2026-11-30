@@ -97,7 +97,10 @@ pub struct OrbitUiDoor {
     chords: fn(&mut Ink<'_>, &OrbitFrame),
     scenes: fn(&mut Ink<'_>, &OrbitFrame),
     cell_text: fn(OrbitCell, &OrbitFrame, RingIdx) -> FmtBuf,
-    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "a door's entry: its type is the call's signature, spelled once in the door"
+    )]
     focus:
         fn(&BlockDef, usize, &SlotCtx, &OrbitFrame, bool, &dyn Fn(usize) -> f32) -> Option<Focus>,
     viz_key: fn(&BlockDef, &OrbitFrame, RingIdx, f32) -> u32,
@@ -135,7 +138,7 @@ const SLOT: chimera_engine::bank2::DoorSlot<OrbitUiDoor> =
     unsafe { chimera_engine::bank2::DoorSlot::new(chimera_engine::bank2::ORBIT_UI_DOOR_ADDR) };
 
 #[cfg(all(feature = "bank2", feature = "orbit"))]
-#[unsafe(link_section = ".bank2.door.orbit_ui")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.orbit_ui"))]
 #[used]
 static ORBIT_UI_DOOR: OrbitUiDoor = OrbitUiDoor::OWN;
 

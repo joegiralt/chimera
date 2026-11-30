@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The console tests' fake unit, its sink and `ask`.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use chimera_core::boot::{BootSeen, UsbRegs};
 use chimera_core::console::{

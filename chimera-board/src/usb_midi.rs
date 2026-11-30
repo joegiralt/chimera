@@ -109,7 +109,10 @@ impl Midi {
         sinks: Sinks,
         #[cfg_attr(
             any(not(feature = "usb-audio"), feature = "usb-config-writer"),
-            allow(unused)
+            expect(
+                unused_variables,
+                reason = "only USB audio's static configuration names the unit"
+            )
         )]
         uid: &'static str,
     ) -> Midi {

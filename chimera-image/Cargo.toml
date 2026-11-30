@@ -9,3 +9,6 @@ license.workspace = true
 # for the card's units in the self-update's plan (ADR 0344).
 [dependencies]
 chimera-hal = { path = "../chimera-hal" }
+
+[lints]
+workspace = true

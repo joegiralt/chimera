@@ -135,7 +135,7 @@ impl<P: Prompt> Panel for P {
 }
 
 /// `p` as drawn with `c`'s pick, to `f`.
-pub(super) fn panel<P: Prompt>(p: &P, c: &Choice<P::Answer>, f: &mut dyn FnMut(&PromptView<'_>)) {
+pub(super) fn panel<P: Prompt>(p: &P, c: Choice<P::Answer>, f: &mut dyn FnMut(&PromptView<'_>)) {
     show(p, c.at(), f)
 }
 

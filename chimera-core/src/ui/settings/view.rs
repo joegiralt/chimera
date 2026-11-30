@@ -166,7 +166,10 @@ impl Crumbs {
     /// is `PART n` for the `active` Part, the ORBIT list `SCENE n` for the
     /// playing `scene`.
     // Without ORBIT no list names a scene.
-    #[cfg_attr(not(feature = "orbit"), allow(unused_variables))]
+    #[cfg_attr(
+        not(feature = "orbit"),
+        expect(unused_variables, reason = "only ORBIT's crumbs read the scene")
+    )]
     pub fn of(path: &[u8], active: PartId, scene: SceneIdx) -> Self {
         let mut c = Crumbs {
             parts: [Crumb::Name(ROOT.crumb); MAX_CRUMBS],
@@ -461,6 +464,10 @@ impl Bands<'_> {
     }
 
     /// ORBIT's rows or SAVE TO PROJ's.
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "bank 1 is frozen: by value grows it 8-32 B (chimera#30)"
+    )]
     fn draw_orbit<D: DrawTarget<Color = Rgb565>>(&self, d: &mut D, b: &OrbitBand) {
         let bar = self.at.row() as usize;
         #[cfg(feature = "orbit")]

@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """The ratchet lists' shared rules (ADR 0342), standard library only:
-tools/file-size-allowlist.txt and tools/idents-baseline.txt against the
-merge base, and the renames a lowering follows. Imported by file_size.py
-and idents.py; not run on its own.
+tools/file-size-allowlist.txt and the clippy baselines (idents' and
+lint_ratchet.py's) against the merge base, the renames a lowering
+follows, and the per-file counting both clippy ratchets share. Imported
+by file_size.py, idents.py and lint_ratchet.py; not run on its own.
 
 The base is the merge base of HEAD and the base ref: `$CHIMERA_RATCHET_BASE`
 if set (CI sets it to the pull request's target), else `git config
@@ -15,6 +16,7 @@ found skips the comparison with a note, and fails it under CI (`CI` 1 or true),
 where a skip would pass every list unchecked.
 """
 
+import json
 import os
 import pathlib
 import subprocess
@@ -107,3 +109,69 @@ def against_base(relative, head, load, allow_new, what):
     if text is None:
         return [], f"{what}: not at the merge base (a new list), nothing to compare"
     return compare(load(text), head, renames(base), allow_new, what), None
+
+
+def findings(messages, codes, skip=None):
+    """{(path, line, column)} of each place one of `codes` flags in clippy's
+    JSON lines (`--message-format=json`), workspace files only, each place
+    once; `skip(text)` (a span's first text line) leaves a place out."""
+    places = set()
+    for raw in messages:
+        raw = raw.strip()
+        if not raw.startswith("{"):
+            continue
+        record = json.loads(raw)
+        message = record.get("message") if record.get("reason") == "compiler-message" else None
+        if not message or (message.get("code") or {}).get("code") not in codes:
+            continue
+        for span in message["spans"]:
+            if not span["is_primary"] or os.path.isabs(span["file_name"]):
+                continue
+            if skip and skip(span["text"][0]):
+                continue
+            places.add((os.path.normpath(span["file_name"]), span["line_start"], span["column_start"]))
+    return places
+
+
+def per_file(places):
+    counts = {}
+    for path, _, _ in places:
+        counts[path] = counts.get(path, 0) + 1
+    return counts
+
+
+def load(text):
+    """{path: count} from a baseline: `<path> <count>` a line, `#` comments."""
+    allowed = {}
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.partition("#")[0].strip()
+        if not line:
+            continue
+        fields = line.split()
+        if len(fields) != 2 or not fields[1].isdigit():
+            raise ValueError(f"line {number}: want `<path> <count>`: {raw!r}")
+        if fields[0] in allowed:
+            raise ValueError(f"line {number}: {fields[0]} twice")
+        allowed[fields[0]] = int(fields[1])
+    return allowed
+
+
+def judge(counts, allowed, what, hint):
+    """Why `counts` breaks the ratchet `allowed`, a line a file: `what` names
+    the counted thing, `hint` says what to do instead."""
+    errors = []
+    for path in sorted(set(counts) | set(allowed)):
+        count, limit = counts.get(path, 0), allowed.get(path, 0)
+        if count > limit:
+            errors.append(f"{path}: {count} {what}, {limit} allowed: {hint}")
+        elif count < limit:
+            errors.append(f"{path}: {count} {what}, under its baseline line of {limit}: lower it")
+    return errors
+
+
+def lowered(counts, allowed, moved=None):
+    """`allowed` lowered to `counts`, files at zero dropped; never raised. A
+    renamed file (`moved`, new path to old) carries its line."""
+    allowed = follow(allowed, moved or {})
+    kept = {path: min(limit, counts.get(path, 0)) for path, limit in allowed.items()}
+    return {path: count for path, count in kept.items() if count}

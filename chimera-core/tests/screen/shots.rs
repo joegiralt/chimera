@@ -68,8 +68,7 @@ pub fn stack_map(ui: &mut UiState) {
 
 /// Build case `name`'s screen: a fresh UiState, the case's input, settled lerps.
 pub fn ui_for(name: &str) -> UiState {
-    let (_, setup) = CASES
-        .iter()
+    let (_, setup) = cases()
         .find(|c| c.0 == name)
         .unwrap_or_else(|| panic!("no case {name}"));
     let mut ui = UiState::new();
@@ -117,10 +116,7 @@ pub enum Overlay {
 
 /// Every case name: the screens, then the overlays.
 pub fn case_names() -> impl Iterator<Item = &'static str> {
-    CASES
-        .iter()
-        .map(|c| c.0)
-        .chain(OVERLAYS.iter().map(|o| o.0))
+    cases().map(|c| c.0).chain(OVERLAYS.iter().map(|o| o.0))
 }
 
 /// Overlay `o` on a blank screen, and the band it reports.
@@ -172,7 +168,6 @@ pub fn render(name: &str) -> Fb {
 /// Full render of `ui` with the goldens' audio and scope fixtures.
 /// Whether the first cell's value line lights `text`'s pixels and no
 /// others, a column wide.
-#[allow(dead_code)]
 pub fn first_cell_reads(shot: &Fb, text: &str) -> bool {
     cell_reads(shot, 0, text)
 }

@@ -3,8 +3,6 @@
 
 use super::*;
 
-// ── Levels ─────────────────────────────────────────────────────────────
-
 /// One held sound's level on each pair, after the output stage.
 #[derive(Clone, Copy, Debug)]
 pub struct Level {
@@ -29,7 +27,7 @@ pub fn level(patch: Patch, notes: &[u8], vel: u8, blocks: usize) -> Level {
     for blk in 0..=blocks {
         if blk == 0 {
             for &n in notes {
-                b.note(n, Some(vel));
+                b.note(MidiNote::new(n).unwrap(), Some(Velocity::new(vel).unwrap()));
             }
         }
         b.render(&mut tape);
@@ -107,7 +105,7 @@ pub fn p1_left(patch: Patch, notes: &[u8], vel: u8, blocks: usize) -> Vec<f32> {
     let mut b = Bench::new(patch, PartParams::default(), FxParams::OFF);
     let mut tape = Tape::default();
     for &n in notes {
-        b.note(n, Some(vel));
+        b.note(MidiNote::new(n).unwrap(), Some(Velocity::new(vel).unwrap()));
     }
     for _ in 0..blocks {
         b.render(&mut tape);

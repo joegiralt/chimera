@@ -207,7 +207,10 @@ struct Level {
 
 /// `Grains::IDLE`'s image: in bank 2 with the code that copies it (an
 /// anonymous constant would land in bank 1, 424 B).
-#[cfg_attr(feature = "bank2", unsafe(link_section = ".bank2.rodata.stretch_idle"))]
+#[cfg_attr(
+    all(feature = "bank2", target_os = "none"),
+    unsafe(link_section = ".bank2.rodata.stretch_idle")
+)]
 pub static IDLE_NOTE: Grains = Grains::IDLE;
 
 /// A STRETCH note's state.

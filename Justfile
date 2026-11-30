@@ -17,6 +17,9 @@ bench_all := "bench-algo,bench-routing,bench-memory,bench-stress,bench-orbit"
 # Where cargo builds: the checks read the ELF from there, not a fixed
 # target/ (private #379).
 target_dir := env_var_or_default("CARGO_TARGET_DIR", "target")
+# nm's hex addresses as numbers in any awk (macOS's and mawk have neither
+# gawk's hex reader nor hex constants): `hex($1)`, `hex("08100000")`.
+awk_hex := 'function hex(digits,  n, i) { n = 0; digits = tolower(digits); for (i = 1; i <= length(digits); i++) n = n * 16 + index("0123456789abcdef", substr(digits, i, 1)) - 1; return n }'
 
 # Build desktop simulator
 desktop:
@@ -108,7 +111,7 @@ _editor-wasm crate out:
     name="$(basename "$out")"
     mkdir -p "$(dirname "$out")"
     cp "target-wasm/wasm32-unknown-unknown/wasm/$(echo {{crate}} | tr - _).wasm" "$out"
-    size() { echo "$name $1: $(stat -c %s "$out") bytes, $(gzip -9c "$out" | wc -c) gzipped"; }
+    size() { echo "$name $1: $(($(wc -c < "$out"))) bytes, $(($(gzip -9c "$out" | wc -c))) gzipped"; }
     size built
     bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
     "$bin/llvm-strip" "$out"
@@ -373,75 +376,75 @@ check-door-placed elf:
     #!/usr/bin/env bash
     set -euo pipefail
     syms=$(rust-nm -C {{elf}})
-    orbit=()
-    if grep -q 'chimera_engine::orbit::door::' <<< "$syms"; then orbit=('chimera_engine::orbit::door::' 'ui::orbit::raster::' 'ui::orbit::draw::cell_text$' 'ui::orbit::draw::viz_key$'); fi
-    nrpn=()
+    # One list, never empty when expanded: stock macOS bash 3.2 calls an
+    # empty array unbound under `set -u`.
+    pats=()
+    if grep -q 'chimera_engine::orbit::door::' <<< "$syms"; then pats+=('chimera_engine::orbit::door::' 'ui::orbit::raster::' 'ui::orbit::draw::cell_text$' 'ui::orbit::draw::viz_key$'); fi
     # A text symbol: a gate on any symbol also trips on rodata alone.
-    if grep -qE ' [tT] .*chimera_engine::nrpn::' <<< "$syms"; then nrpn=('chimera_engine::nrpn::'); fi
+    if grep -qE ' [tT] .*chimera_engine::nrpn::' <<< "$syms"; then pats+=('chimera_engine::nrpn::'); fi
     # USB audio's stream (ADR 0248), where `usb-audio` links it (every
     # shipping build, ADR 0256): whatever of it the inliner leaves out of
     # USB MIDI's door poll.
-    if grep -qE ' [tT] .*(usb_audio::door::|chimera_midi::uac::)' <<< "$syms"; then nrpn+=('(usb_audio::door::|chimera_midi::uac::)'); fi
-    pipe=()
+    if grep -qE ' [tT] .*(usb_audio::door::|chimera_midi::uac::)' <<< "$syms"; then pats+=('(usb_audio::door::|chimera_midi::uac::)'); fi
     # The pipe's layers inline into `DinPipe::feed`; any left out of line
     # are checked too.
     if grep -q 'midi_in::DinPipe' <<< "$syms"; then
-        pipe=('midi_in::DinPipe>::door_feed$' 'midi_in::DinPipe>::door_idle$' 'midi_in::DinPipe>::')
+        pats+=('midi_in::DinPipe>::door_feed$' 'midi_in::DinPipe>::door_idle$' 'midi_in::DinPipe>::')
         for p in 'midi_in::Counted' 'chimera_midi::stream::' 'chimera_midi::ctl::' 'chimera_midi::sense::' 'chimera_midi::sysex::'; do
-            if grep -qE " [tT] .*$p" <<< "$syms"; then pipe+=("$p"); fi
+            if grep -qE " [tT] .*$p" <<< "$syms"; then pats+=("$p"); fi
         done
     fi
     # The MIDI UI's door entries always link; whatever of `ui::midi` the
     # inliner leaves out of them is checked too, and MIDI MAP's entries
     # (`hear_in`, `map_in`) where `midi-map` links them.
-    midi_ui=('ui::UiState>::hand_in$')
+    pats+=('ui::UiState>::hand_in$')
     for p in 'ui::midi::' 'ui::pointing::' 'ui::UiState>::hear_in$' 'ui::UiState>::map_in$' 'ui::UiState>::focus_note$' 'ui::UiState>::out_in$' 'chimera_midi::take::' 'chimera_midi::law::' 'chimera_midi::rel::' 'chimera_midi::learn::' 'chimera_midi::out::'; do
-        if grep -qE " [tT] .*$p" <<< "$syms"; then midi_ui+=("$p"); fi
+        if grep -qE " [tT] .*$p" <<< "$syms"; then pats+=("$p"); fi
     done
     # DRUM's voice groups (ADR 0280): the door's entry always links, the
     # count where the inliner leaves it out of them.
-    midi_ui+=('ui::kit_groups::')
-    if grep -qE ' [tT] .*drum::groups::' <<< "$syms"; then midi_ui+=('drum::groups::'); fi
+    pats+=('ui::kit_groups::')
+    if grep -qE ' [tT] .*drum::groups::' <<< "$syms"; then pats+=('drum::groups::'); fi
     # MAX VOICES and RESERVE (ADR 0281): the door's entry; and what the
     # linker script pins beside it, where it has a symbol of its own (the
     # toast check's instance, the rule when not inlined).
-    midi_ui+=('ui::part_voices::')
+    pats+=('ui::part_voices::')
     # SMART EQ's band (ADR 0296): the door's entry.
-    midi_ui+=('ui::smart_eq::')
-    if grep -qE ' [tT] .*ToastTimer>::shows' <<< "$syms"; then midi_ui+=('ToastTimer>::shows'); fi
-    if grep -qE ' [tT] .*Shares>::refusal' <<< "$syms"; then midi_ui+=('Shares>::refusal'); fi
-    for pat in "${orbit[@]}" "${nrpn[@]}" "${pipe[@]}" "${midi_ui[@]}" 'midi_map::codec::' 'va::osc::door::' 'va::osc::solo::' 'part_eq::dsp::' 'va::lbfm::render_loop' 'VaEngine>::render_loopfm' 'chimera_engine::lfo_glyph::draw::' 'voice_fx::fuzz::Fuzz' 'voice_fx::look::render' 'filter::clean::Clean>::fed$' 'filter::dirty::Dirty>::fed$' 'filter::ladder::Ladder>::fed$' 'filter::k2040::K2040>::fed::' 'filter::sem::kern::' 'ui::jog::Jog>::pass' 'va::noise::kern::' 'dsp::delay::grain::' 'dsp::delay::tape::' 'dsp::chorus::kern::' 'dsp::grain::core::' 'voice::gate::kern::' 'voice::depth::kern::' 'dsp::modal::kern::' 'dsp::modal::bowed::render_bowed$' 'StringVoice>::render$' 'StringVoice>::colour$' 'algo::engine::kern::' 'algo::kernel::Kernel>::render_ops::' 'ui::pit_tuner::calc::' 'ui::walk::machine_edit_in' 'ui::walk::tape_note_in' 'ui::walk::tape_held_in' 'ui::walk::tape_fmt_in' 'ui::walk::law_text_in' 'ui::walk::delay_note_in' 'ui::walk::readout_word_in' 'ui::walk::tape_writes_in' 'ui::walk::band_note_in' 'stretch::grain::Grains>::on' 'randomize::kern::' 'console::ed::' 'ui::notes::' 'part_peaks::kern::' 'ui::part_meter::' 'rev::duck::run' 'comp_key::kern::' 'Instrument>::clear_avail_in$' 'Instrument>::admit_sym_in$' 'Instrument>::strike_ready_in$' 'Instrument>::ringing_kits_in$' 'Instrument>::follows_in$'; do
-        grep -E " [tT] .*$pat" <<< "$syms" | awk -v pat="$pat" '{ n++; a = strtonum("0x" $1); o = (a - 0x08100000) % 0x40000; if (a < 0x08100000 || a >= 0x08200000) { print "not in bank 2: " $0 > "/dev/stderr"; bad = 1 } else if (a - 0x08100000 >= 0x80000 && (o < 0x400 || o >= 0x3FFE0)) { print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print pat ": nothing linked" > "/dev/stderr"; exit bad || !n }'
+    pats+=('ui::smart_eq::')
+    if grep -qE ' [tT] .*ToastTimer>::shows' <<< "$syms"; then pats+=('ToastTimer>::shows'); fi
+    if grep -qE ' [tT] .*Shares>::refusal' <<< "$syms"; then pats+=('Shares>::refusal'); fi
+    for pat in "${pats[@]}" 'midi_map::codec::' 'va::osc::door::' 'va::osc::solo::' 'part_eq::dsp::' 'va::lbfm::render_loop' 'VaEngine>::render_loopfm' 'chimera_engine::lfo_glyph::draw::' 'voice_fx::fuzz::Fuzz' 'voice_fx::look::render' 'filter::clean::Clean>::fed$' 'filter::dirty::Dirty>::fed$' 'filter::ladder::Ladder>::fed$' 'filter::k2040::K2040>::fed::' 'filter::sem::kern::' 'ui::jog::Jog>::pass' 'va::noise::kern::' 'dsp::delay::grain::' 'dsp::delay::tape::' 'dsp::chorus::kern::' 'dsp::grain::core::' 'voice::gate::kern::' 'voice::depth::kern::' 'dsp::modal::kern::' 'dsp::modal::bowed::render_bowed$' 'StringVoice>::render$' 'StringVoice>::colour$' 'algo::engine::kern::' 'algo::kernel::Kernel>::render_ops::' 'ui::pit_tuner::calc::' 'ui::walk::machine_edit_in' 'ui::walk::tape_note_in' 'ui::walk::tape_held_in' 'ui::walk::tape_fmt_in' 'ui::walk::law_text_in' 'ui::walk::delay_note_in' 'ui::walk::readout_word_in' 'ui::walk::tape_writes_in' 'ui::walk::band_note_in' 'stretch::grain::Grains>::on' 'randomize::kern::' 'console::ed::' 'ui::notes::' 'part_peaks::kern::' 'ui::part_meter::' 'rev::duck::run' 'comp_key::kern::' 'Instrument>::clear_avail_in$' 'Instrument>::admit_sym_in$' 'Instrument>::strike_ready_in$' 'Instrument>::ringing_kits_in$' 'Instrument>::follows_in$'; do
+        grep -E " [tT] .*$pat" <<< "$syms" | awk -v pat="$pat" '{{awk_hex}} { n++; a = hex($1); o = (a - hex("08100000")) % hex("40000"); if (a < hex("08100000") || a >= hex("08200000")) { print "not in bank 2: " $0 > "/dev/stderr"; bad = 1 } else if (a - hex("08100000") >= hex("80000") && (o < hex("400") || o >= hex("3FFE0"))) { print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print pat ": nothing linked" > "/dev/stderr"; exit bad || !n }'
     done
     # So is the self-update (ADR 0344), wherever the board's door links it
     # (not in the bench builds, which have no `card-put`): its checks, handoff
     # and status lines.
     if grep -qE ' [tT] .*chimera_board::selfupdate::' <<< "$syms"; then
-        grep -E ' [tT] .*(console::selfupdate::|chimera_board::selfupdate::)' <<< "$syms" | awk '{ a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "self-update outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+        grep -E ' [tT] .*(console::selfupdate::|chimera_board::selfupdate::)' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "self-update outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     fi
     # ed is pinned to the S4 group (ADR 0272), not anywhere in bank 2.
-    grep -E ' [tT] .*console::ed::' <<< "$syms" | awk '{ a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "ed outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    grep -E ' [tT] .*console::ed::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "ed outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So is MIDI MAP's pointing, where `midi-map` links it (ADR 0288).
-    awk '/ [tT] .*ui::pointing::/ { a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "pointing outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
+    awk '{{awk_hex}} / [tT] .*ui::pointing::/ { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "pointing outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
     # So are VA's solos and their table (ADR 0283).
-    grep -E ' [tT] .*va::osc::solo::' <<< "$syms" | awk '{ a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "VA solo outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    grep -E ' [tT] .*va::osc::solo::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "VA solo outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So is the Parts' EQ's block (ADR 0284).
-    grep -E ' [tT] .*part_eq::dsp::' <<< "$syms" | awk '{ a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "part EQ outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    grep -E ' [tT] .*part_eq::dsp::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "part EQ outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So are 0.4's tester cells' words (ADR 0292), PRT's meters (ADR 0293)
     # and the reverb's duck (ADR 0295).
-    grep -E ' [tT] .*(ui::notes::|part_peaks::kern::|ui::part_meter::|rev::duck::)' <<< "$syms" | awk '{ a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "tester work outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    grep -E ' [tT] .*(ui::notes::|part_peaks::kern::|ui::part_meter::|rev::duck::)' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "tester work outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So is batch E's SYMP pacing and DRUM bills (ADR 0320).
-    grep -E ' [tT] .*Instrument>::(clear_avail_in|admit_sym_in|strike_ready_in|follows_in|ringing_kits_in)$' <<< "$syms" | awk '{ n++; a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "sym_admit outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "sym_admit: nothing linked" > "/dev/stderr"; exit bad || !n }'
+    grep -E ' [tT] .*Instrument>::(clear_avail_in|admit_sym_in|strike_ready_in|follows_in|ringing_kits_in)$' <<< "$syms" | awk '{{awk_hex}} { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "sym_admit outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "sym_admit: nothing linked" > "/dev/stderr"; exit bad || !n }'
     # So is the compressor's KEY (ADR 0303).
-    grep -E ' [tT] .*comp_key::kern::' <<< "$syms" | awk '{ n++; a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "comp KEY outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "comp KEY: nothing linked" > "/dev/stderr"; exit bad || !n }'
+    grep -E ' [tT] .*comp_key::kern::' <<< "$syms" | awk '{{awk_hex}} { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "comp KEY outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "comp KEY: nothing linked" > "/dev/stderr"; exit bad || !n }'
     # So is the delay's tempo sync, engine and UI (ADR 0302).
-    grep -E ' [tT] .*(dsp::delay::sync::|ui::delay_sync::)' <<< "$syms" | awk '{ n++; a = strtonum("0x" $1); if (a < 0x08180400 || a >= 0x081BFFE0) { print "delay sync outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "delay sync: nothing linked" > "/dev/stderr"; exit bad || !n }'
+    grep -E ' [tT] .*(dsp::delay::sync::|ui::delay_sync::)' <<< "$syms" | awk '{{awk_hex}} { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "delay sync outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "delay sync: nothing linked" > "/dev/stderr"; exit bad || !n }'
     # And no solo code of theirs sits in bank 1: the quiet pulse's or its runs' (ADR 0283).
     # (awk alone: when all of it is inlined into `solo::play` there is none, and grep would fail.)
-    awk '/ [tT] .*PulseQuiet/ { a = strtonum("0x" $1); if (a < 0x08100000 || a >= 0x08200000) { print "VA solo code in bank 1: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
+    awk '{{awk_hex}} / [tT] .*PulseQuiet/ { a = hex($1); if (a < hex("08100000") || a >= hex("08200000")) { print "VA solo code in bank 1: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
     # Nor any of batch E's SYMP pacing or DRUM fold out of line in bank 1:
     # they inline into admission's door entries (ADR 0320).
-    awk '/ [tT] .*(DrumEngine>::runs$|DrumEngine>::follow_state$|SymPool>::pre_clear$|KsString>::clear_some$|Voice>::sym_pre_clear$|Voice>::drum_runs$|Voice>::sym_strike_adds$|Voice>::drum_follow_extra$)/ { a = strtonum("0x" $1); if (a < 0x08100000 || a >= 0x08200000) { print "pacing or fold code in bank 1: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
+    awk '{{awk_hex}} / [tT] .*(DrumEngine>::runs$|DrumEngine>::follow_state$|SymPool>::pre_clear$|KsString>::clear_some$|Voice>::sym_pre_clear$|Voice>::drum_runs$|Voice>::sym_strike_adds$|Voice>::drum_follow_extra$)/ { a = hex($1); if (a < hex("08100000") || a >= hex("08200000")) { print "pacing or fold code in bank 1: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
 
 # ITCM's state (ADR 0266, 0286): CPU-only, never a DMA's. Only the
 # residents tools/itcm-residents.txt lists lie in `[__sitcm, __eitcm)`, and
@@ -452,7 +455,7 @@ check-itcm elf:
 check-no-gate bin:
     #!/usr/bin/env bash
     set -euo pipefail
-    n=$(grep -a -c -e BANK2-GATE-BUILD -e SLOT-GATE-BUILD -e 'PULL NOW' "{{bin}}") || [ $? -eq 1 ]
+    n=$(LC_ALL=C grep -a -c -e BANK2-GATE-BUILD -e SLOT-GATE-BUILD -e 'PULL NOW' "{{bin}}") || [ $? -eq 1 ]
     if [ "${n:-0}" != 0 ]; then echo "{{bin}} is a bank2-gate build: never ship it" >&2; exit 1; fi
 
 # Stock bootloader SD flash erases sectors 1..size/128K+1: a .bin of 917,504 B
@@ -461,7 +464,7 @@ check-no-gate bin:
 check-bin-size bin:
     #!/usr/bin/env bash
     set -euo pipefail
-    n=$(stat -c %s "{{bin}}")
+    n=$(($(wc -c < "{{bin}}")))
     if [ "$n" -ge 917504 ]; then echo "{{bin}} is $n B: the stock bootloader's SD flash would erase itself at 917,504 B or more" >&2; exit 1; fi
     echo "{{bin}}: $n B, $((917504 - n)) B under the SD-flash limit"
 
@@ -494,12 +497,12 @@ check-slots elf bk2:
     set -euo pipefail
     {{utils}} check-slots {{bk2}}
     syms=$(rust-nm -C {{elf}})
-    sym() { awk -v s="$1" '$3 == s { print strtonum("0x" $1) }' <<< "$syms"; }
+    sym() { awk -v s="$1" '{{awk_hex}} $3 == s { print hex($1) }' <<< "$syms"; }
     for gap in "__bank2_lo_end 0x08180000" "__bank2_s4_end 0x081BFFE0" "__bank2_s6_end 0x081FFFE0"; do
         read -r name to <<< "$gap"
         from=$(sym "$name"); to=$((to))
         [ -n "$from" ] || { echo "{{elf}}: $name missing: not the 1 MB bank2.x layout (ADR 0272)" >&2; exit 1; }
-        n=$(head -c $((to - 0x08100000)) {{bk2}} | tail -c $((to - from)) | tr -d '\377' | wc -c)
+        n=$(($(head -c $((to - 0x08100000)) {{bk2}} | tail -c $((to - from)) | LC_ALL=C tr -d '\377' | wc -c)))
         if [ "$n" != 0 ]; then echo "{{bk2}}: $n B not 0xFF from $name to $(printf %#x $to): lld's fill did not hold" >&2; exit 1; fi
     done
     # The stubs are data to the ELF (objdump shows .word): their code bytes
@@ -513,8 +516,8 @@ check-slots elf bk2:
             | awk '/^ *[0-9a-f]+:/ { sub(/^ *[0-9a-f]+:[ \t]*/, ""); sub(/[ \t]*@.*/, ""); gsub(/\t/, " "); printf "%s; ", $0 }')
         if [ "$ops" != "$want" ]; then echo "{{bk2}}: the stub at +$off decodes to: $ops" >&2; exit 1; fi
     done
-    awk '{ a = strtonum("0x" $1); o = (a - 0x08100000) % 0x40000; name = $3; for (i = 4; i <= NF; i++) name = name " " $i }
-        a >= 0x08180000 && a < 0x08200000 && (o < 0x400 || o >= 0x3FFE0) && name !~ /^(__slot_(mixer|edit)|__bank2_.*|\$.*|.*::SLOT_(MIXER|EDIT)(_END)?)$/ {
+    awk '{{awk_hex}} { a = hex($1); o = (a - hex("08100000")) % hex("40000"); name = $3; for (i = 4; i <= NF; i++) name = name " " $i }
+        a >= hex("08180000") && a < hex("08200000") && (o < hex("400") || o >= hex("3FFE0")) && name !~ /^(__slot_(mixer|edit)|__bank2_.*|\$.*|.*::SLOT_(MIXER|EDIT)(_END)?)$/ {
             print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 }
         END { exit bad }' <<< "$syms"
     echo "{{bk2}}: slots, fill and stubs ok"
@@ -552,8 +555,8 @@ release version *flags:
     {{utils}} bank2-seal --check "$out/CHIMERA.BIN" "$out/CHIMERA.BK2"
     for b in "$out/CHIMERA.BIN" "$out/CHIMERA.BK2"; do just check-bin-paths "$b"; done
     # No .bk2 under a .bin name: only the .bk2 starts CHIMERA2.
-    if head -c 8 "$out/CHIMERA.BIN" | grep -qa CHIMERA2; then echo "CHIMERA.BIN is a .bk2" >&2; exit 1; fi
-    head -c 8 "$out/CHIMERA.BK2" | grep -qa CHIMERA2 || { echo "CHIMERA.BK2 is not a .bk2" >&2; exit 1; }
+    if head -c 8 "$out/CHIMERA.BIN" | LC_ALL=C grep -qa CHIMERA2; then echo "CHIMERA.BIN is a .bk2" >&2; exit 1; fi
+    head -c 8 "$out/CHIMERA.BK2" | LC_ALL=C grep -qa CHIMERA2 || { echo "CHIMERA.BK2 is not a .bk2" >&2; exit 1; }
     # The factory set: the card's CHIMERA folder as a tester copies it, one
     # root: the public build's Sounds and demo projects, TAPE's Sounds and
     # the sources they play in TAPES, the engine maps in MAPS (fresh from the param
@@ -652,13 +655,14 @@ check $CHIMERA_STAMP_CLEAN="1":
 
 # `check`, a part at a time, as CI runs it in jobs of its own; each sets
 # CHIMERA_STAMP_CLEAN itself. The Python tools' tests (headers and the
-# export's scan among them), against a fake unit.
+# secrets scan among them), against a fake unit.
 check-tools $CHIMERA_STAMP_CLEAN="1":
     python3 -m unittest discover -s tools -p 'test_*.py'
     just file-size
 
 # The host tests: every crate's, each feature set's, the doors', the
-# dosfstools cross-checks, the desktop and the fuzz crates compiled.
+# dosfstools cross-checks, the firmware's features', the desktop and the
+# fuzz crates compiled.
 check-host $CHIMERA_STAMP_CLEAN="1":
     cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
     cargo test -p chimera-core -p chimera-engine --features master-tape
@@ -672,25 +676,32 @@ check-host $CHIMERA_STAMP_CLEAN="1":
     cargo test -p chimera-core --test all_pages_walk_test -- --ignored
     # WALK's kept glyph styles (ADR 0209): host only, never in firmware.
     cargo test -p chimera-core --features walk-styles --test tape_walk_glyph_test
-    # TAPE's UI with bank 2 closed, through the host's own door (ADR 0175).
-    cargo test -p chimera-core --features bank2 --test tape_closed_ui_test
+    # bank 2's doors through the host's own (`--features bank2`).
+    just test-bank2
     cargo test -p chimera-core --features bank2-gate --test console_parse_test --test console_answer_test --test bank2_status_test --test bank2_close_test --test self_update_test
-    # TAPE's, the reverb's, VA FM's and solos' (and the solos fuzzed against their pairs), the LFO raster's, FUZZ's, FB's, SEM's, GRAIN's, the VCA gate's, ALGO's and the streamed loads' bank-1 sides through the host's own door.
-    cargo test -p chimera-engine --features bank2,test-support --test tape_proxy_test --test reverb_proxy_test --test va_proxy_test --test va_solo_door_test --test va_solo_fuzz_test --test lfo_proxy_test --test fuzz_proxy_test --test fed_proxy_test --test sem_proxy_test --test stream_door_test --test glyph_door_test --test grain_proxy_test --test gate_proxy_test --test depth_proxy_test --test algo_door_test --test modal_door_test --test midi_door_test
-    # ORBIT's runner and pages through the host's own door: open it plays as before the move, closed nothing (ADR 0208); a closed door keeps each Part's map record for its saves (private #815).
-    cargo test -p chimera-core --features bank2 --test orbit_door_test --test part_eq_door_test --test part_peaks_door_test --test stereo_door_test --test comp_key_door_test --test randomize_door_test --test drum_groups_door_test --test part_voices_door_test --test feel_door_test --test algo_pages_door_test --test midi_ui_door_test --test midi_map_door_test --test midi_boot_door_test --test ed_door_test --test mpe_closed_door_test --test bindings_codec_test --test replace_guard_test --test controller_page_test --test library_ui_test --test exclusive_state_test
-    # A DRUM Part's kit in the library and its status through the host's own door, open and closed (ADR 0305).
-    cargo test -p chimera-core --features bank2 --test kit_library_test --test kit_library_closed_test
     just test-fat-tools
+    # TAPE's load tests under the firmware's own feature set.
+    just test-firmware-features
     cargo test -p chimera-desktop
     cargo build -p chimera-desktop --no-default-features
     # The fuzz targets compile, so none rots unnoticed (private #505).
-    cargo check --manifest-path chimera-core/fuzz/Cargo.toml --bins
-    cargo check --manifest-path chimera-desktop/fuzz/Cargo.toml --bins
-    cargo check --manifest-path chimera-midi/fuzz/Cargo.toml --bins
+    for dir in */fuzz/; do cargo check --manifest-path "$dir/Cargo.toml" --bins || exit 1; done
     # Every host crate at once, features unified as a workspace build sees
     # them (bank 2's proxies in); the firmware crates build only for the target.
     cargo check --workspace --exclude chimera-stm32 --exclude chimera-board --exclude chimera-bootloader
+
+# The host tests through bank 2's own host door (`--features bank2`), the
+# lines a Mach-O host refused (chimera#4); `just test-bank2 --no-run` builds
+# them only (CI's macOS job).
+test-bank2 *flags:
+    # TAPE's UI with bank 2 closed, through the host's own door (ADR 0175).
+    cargo test -p chimera-core --features bank2 --test tape_closed_ui_test {{flags}}
+    # TAPE's, the reverb's, VA FM's and solos' (and the solos fuzzed against their pairs), the LFO raster's, FUZZ's, FB's, SEM's, GRAIN's, the VCA gate's, ALGO's and the streamed loads' bank-1 sides through the host's own door.
+    cargo test -p chimera-engine --features bank2,test-support --test tape_proxy_test --test reverb_proxy_test --test va_proxy_test --test va_solo_door_test --test va_solo_fuzz_test --test lfo_proxy_test --test fuzz_proxy_test --test fed_proxy_test --test sem_proxy_test --test stream_door_test --test glyph_door_test --test grain_proxy_test --test gate_proxy_test --test depth_proxy_test --test algo_door_test --test modal_door_test --test midi_door_test {{flags}}
+    # ORBIT's runner and pages through the host's own door: open it plays as before the move, closed nothing (ADR 0208); a closed door keeps each Part's map record for its saves (private #815).
+    cargo test -p chimera-core --features bank2 --test orbit_door_test --test part_eq_door_test --test part_peaks_door_test --test stereo_door_test --test comp_key_door_test --test randomize_door_test --test drum_groups_door_test --test part_voices_door_test --test feel_door_test --test algo_pages_door_test --test midi_ui_door_test --test midi_map_door_test --test midi_boot_door_test --test ed_door_test --test mpe_closed_door_test --test bindings_codec_test --test replace_guard_test --test controller_page_test --test library_ui_test --test exclusive_state_test {{flags}}
+    # A DRUM Part's kit in the library and its status through the host's own door, open and closed (ADR 0305).
+    cargo test -p chimera-core --features bank2 --test kit_library_test --test kit_library_closed_test {{flags}}
 
 # The shipping firmware sets in release, each held to its bank budgets,
 # ITCM and door placement; the jump stub and chimera-theory on the target.
@@ -763,10 +774,11 @@ tear-matrix:
 # interrupt reaches no small-profile code (ADR 0108); each run three times
 # under different hash seeds, all alike. Checked for the default,
 # no-default, orbit, bank2-gate, every bench set (`bench_sets`) and sd-probe feature
-# sets (sd-probe has no interrupts: frames only).
+# sets (sd-probe has no interrupts: frames only); `just stack-check orbit`
+# checks only `--features orbit` (CI's every push).
 # Needs the llvm-tools rustup component; a missing llvm-objdump or an
 # unreadable ELF fails the recipe instead of passing silently.
-stack-check:
+stack-check *features:
     #!/usr/bin/env bash
     set -euo pipefail
     bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
@@ -777,6 +789,7 @@ stack-check:
     sets=("" "--no-default-features" "--features orbit" "--features bank2-gate")
     for f in {{bench_sets}}; do sets+=("--no-default-features --features $f"); done
     sets+=("--no-default-features --features sd-probe")
+    if [ -n "{{features}}" ]; then sets=("--features {{features}}"); fi
     for features in "${sets[@]}"; do
         cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf $features
         test -r "$elf"
@@ -789,7 +802,7 @@ stack-check:
             exit 1
         fi
         if [[ "$features" != *sd-probe* ]]; then
-            addr() { "$nm" "$elf" | awk -v s="$1" '$3 == s { print strtonum("0x" $1) }'; }
+            addr() { "$nm" "$elf" | awk -v s="$1" '{{awk_hex}} $3 == s { print hex($1) }'; }
             echo "stack-depth (features: ${features:-default})"
             # Three hash seeds, one answer (private #582): the walk's order never moves it.
             stack=$(( $(addr _stack_start) - $(addr _stack_end) ))
@@ -847,25 +860,36 @@ test-fat-tools:
 # and the single-letter names' ratchet
 clippy: clippy-main clippy-bench idents
 
-# Clippy on the host crates and the shipping firmware sets
+# Clippy on the host crates and the shipping firmware sets (CI runs it on
+# every pull request), the jump stub among them. Each run also force-warns
+# the lint ratchets' lints; tools/lint_ratchet.py keeps their records and
+# holds each file to its baseline (ADR 0348; `LINTS_LOWER=1` lowers them).
 clippy-main:
-    cargo clippy -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit --all-targets -- -D warnings
-    cargo clippy -p chimera-core -p chimera-engine --features master-tape --all-targets -- -D warnings
-    cargo clippy -p chimera-screen --all-targets -- -D warnings
-    cargo clippy -p chimera-tape-wasm --all-targets -- -D warnings
-    cargo clippy -p chimera-core -p chimera-engine --no-default-features --all-targets -- -D warnings
-    cargo clippy -p chimera-desktop --no-default-features --all-targets -- -D warnings
-    cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf -- -D warnings
-    cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features -- -D warnings
-    cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit -- -D warnings
-    cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features bank2-gate -- -D warnings
-    cargo clippy -p chimera-core --features bank2-gate --all-targets -- -D warnings
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
+    run=0
+    # host|firmware, then cargo clippy's arguments.
+    lint() { side=$1; shift; run=$((run + 1)); cargo clippy --message-format=json-diagnostic-rendered-ansi "$@" -- -D warnings $(python3 -I tools/lint_ratchet.py --flags "$side") | python3 -I tools/lint_ratchet.py --tee "$out/$side-$run.json"; }
+    lint host -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit --all-targets
+    lint host -p chimera-core -p chimera-engine --features master-tape --all-targets
+    lint host -p chimera-screen --all-targets
+    lint host -p chimera-tape-wasm --all-targets
+    lint host -p chimera-core -p chimera-engine --no-default-features --all-targets
+    lint host -p chimera-desktop --no-default-features --all-targets
+    lint firmware -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf
+    lint firmware -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features
+    lint firmware -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit
+    lint firmware -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features bank2-gate
+    lint host -p chimera-core --features bank2-gate --all-targets
     # bank2's tests, the door's proxies among them (private #811, private #1018).
-    cargo clippy -p chimera-core --features bank2,test-support --all-targets -- -D warnings
-    cargo clippy -p chimera-engine --features bank2,test-support --all-targets -- -D warnings
-    cargo clippy -p chimera-core --features walk-styles --test tape_walk_glyph_test -- -D warnings
+    lint host -p chimera-core --features bank2,test-support --all-targets
+    lint host -p chimera-engine --features bank2,test-support --all-targets
+    lint host -p chimera-core --features walk-styles --test tape_walk_glyph_test
+    lint firmware -p chimera-bootloader --target thumbv7em-none-eabihf
+    python3 -I tools/lint_ratchet.py "$out"/firmware-*.json --host "$out"/host-*.json
 
-# Clippy on every bench area, the SD probe, usb-console alone and the jump stub
+# Clippy on every bench area, the SD probe and usb-console alone
 clippy-bench:
     for f in {{bench_sets}}; do cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features "$f" -- -D warnings || exit 1; done
     # Every bench area at once: too big to link, but no area's code is dead.
@@ -874,7 +898,6 @@ clippy-bench:
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features sd-probe -- -D warnings
     # usb-console alone: `stats` answers from no reader
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features usb-console -- -D warnings
-    cargo clippy -p chimera-bootloader --target thumbv7em-none-eabihf -- -D warnings
 
 # No single-letter names (ADR 0342): clippy's `min_ident_chars` (`i` and `j`
 # allowed in clippy.toml) over the host crates, bank 2's proxies, the ORBIT
@@ -1025,15 +1048,6 @@ flash-fault:
 headers:
     python3 -I tools/headers.py
 
-# The public tree (ADR 0330): HEAD's files into <dir>, no history, the
-# private paths left out, home paths rewritten, then scanned for emails,
-# tokens, keys, hostnames and audio or bank data; any hit fails. Re-exports
-# only into a dir an earlier export wrote (its .oss-export marker).
-# `--drop editor/` leaves out a part published elsewhere.
-oss-export dir *flags:
-    python3 -I tools/oss_export.py export "{{dir}}" {{flags}}
-    python3 -I tools/oss_export.py refs "{{dir}}"
-
 # Copy the stock bootloader (0x08000000, 128 KB) to ~/chimera-backups with a
 # .sha256, never over an existing file. Upload only: it never writes the
 # unit. Needs DFU (the console's `dfu` or the BOOT0 jumper). Never commit the
@@ -1047,7 +1061,7 @@ backup-bootloader:
     trap 'rm -f "$out"; exit 1' ERR INT TERM  # a failed or interrupted read leaves no partial backup
     python3 tools/chimera-usb.py to-dfu
     dfu-util -a0 -d 0483:df11 -s 0x08000000:131072 -U "$out"
-    test "$(stat -c %s "$out")" -eq 131072
+    test "$(($(wc -c < "$out")))" -eq 131072
     trap - ERR INT TERM
     cd ~/chimera-backups && sha256sum "$(basename "$out")" > "$(basename "$out").sha256"
     echo "$out"
@@ -1058,22 +1072,27 @@ flash-sd-probe:
     just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-sd-probe
     dfu-util -a0 -d 0x0483:0xdf11 -D target/chimera-sd-probe.bin -s 0x8020000:leave
 
-# Coverage-guided fuzz of the Sound and project decoders, the library peek, seeded with the
-# v1 fixtures and NEW, so ORBIT's records are in the corpus from the start
-# (and both map records, 0x001E and 0x001F, in the Sound seeds),
-# and of the TAPE importer's WAV reader, seeded with small WAVs; the TX81Z
-# bank parser and map first, from an empty corpus (never a real bank)
-# (needs nightly and cargo-fuzz)
-fuzz:
-    cd chimera-desktop/fuzz && cargo +nightly fuzz run parse_tx -- -max_total_time=300
-    mkdir -p chimera-core/fuzz/corpus/decode_sound chimera-core/fuzz/corpus/decode_project
+# Coverage-guided fuzz, every target of every fuzz crate (`cargo fuzz list`)
+# for `secs` each: the Sound and project decoders and the library peek,
+# seeded with the v1 fixtures and NEW, so ORBIT's records are in the corpus
+# from the start (and both map records, 0x001E and 0x001F, in the Sound
+# seeds); the TAPE importer's WAV reader, seeded with small WAVs; the TX81Z
+# bank parser and map, and the MIDI byte parser with its controller layer,
+# from an empty corpus (never a real bank). Needs cargo-fuzz; the toolchain is
+# rust-toolchain.toml's (a nightly).
+fuzz secs="300":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p chimera-core/fuzz/corpus/decode_sound chimera-core/fuzz/corpus/decode_project chimera-desktop/fuzz/corpus/read_wav
     cp chimera-core/tests/fixtures/v1/*.snd chimera-core/fuzz/seeds/decode_sound/*.snd chimera-core/fuzz/corpus/decode_sound/
     cp chimera-core/tests/fixtures/v1/project.prj chimera-core/fuzz/corpus/decode_project/
     cp chimera-core/tests/fixtures/v1/orbit.prj chimera-core/fuzz/seeds/decode_project/*.prj chimera-core/fuzz/corpus/decode_project/
-    cd chimera-core/fuzz && for t in decode_sound decode_project peek_library; do cargo +nightly fuzz run $t -- -max_total_time=300; done
-    mkdir -p chimera-desktop/fuzz/corpus/read_wav
     cp chimera-desktop/fuzz/seeds/read_wav/*.wav chimera-desktop/fuzz/corpus/read_wav/
-    cd chimera-desktop/fuzz && cargo +nightly fuzz run read_wav -- -max_total_time=300
+    for dir in */fuzz/; do
+        for target in $(cd "$dir" && cargo fuzz list); do
+            (cd "$dir" && cargo fuzz run "$target" -- -max_total_time={{secs}})
+        done
+    done
 
 # chimera-utils (ADR 0098): Chimera's DSP against external references, on
 # the host, built in the `utils` profile. Paths from the environment

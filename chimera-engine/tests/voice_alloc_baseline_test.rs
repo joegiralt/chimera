@@ -11,7 +11,10 @@
 //! With no limit, and with every Part capped at the whole pool, the two
 //! must never differ.
 
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "the old allocator as it was, kept for the comparison"
+)]
 #[path = "baseline/voice_alloc_33794f79.rs"]
 mod old;
 

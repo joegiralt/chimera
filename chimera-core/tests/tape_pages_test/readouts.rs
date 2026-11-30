@@ -39,7 +39,7 @@ fn reads_matches_the_audio() {
         let render = |p: P| {
             let mut e = fresh();
             e.seed(1);
-            e.note_on(60, &p, &v, SR);
+            e.note_on(60, &p, &v, common::SR);
             let mut out = Vec::new();
             let mut b = [0.0; BLOCK_SIZE];
             for n in 0..300 {
@@ -47,7 +47,7 @@ fn reads_matches_the_audio() {
                     position: if n < 150 { p.position } else { 0.7 },
                     ..p
                 };
-                e.render(&mut b, &q, &v, SR);
+                e.render(&mut b, &q, &v, common::SR);
                 out.extend_from_slice(&b);
                 if n == 200 {
                     e.note_off();
@@ -174,7 +174,7 @@ fn no_four_tapes() {
         for b in chain.blocks {
             for d in core::iter::once(b.def).chain(b.sub_pages.iter().copied()) {
                 assert_ne!(d.short, "TAPE", "{}", d.name);
-                assert_ne!(upper(d.name), "TAPE", "{}", d.name);
+                assert_ne!(d.name.to_ascii_uppercase(), "TAPE", "{}", d.name);
             }
         }
     }

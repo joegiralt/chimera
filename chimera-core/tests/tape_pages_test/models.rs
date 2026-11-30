@@ -134,3 +134,87 @@ fn scrub_finger_jogs() {
     feed(&mut ui, Input::default().at(1_016));
     assert_eq!(ui.params().tape.position, 1.0 / 128.0);
 }
+
+/// The model page: TAPE, AGE and WOW in the same cells on every machine,
+/// then what else the machine reads: WALK's TRON, XFADE and RETRIG.
+#[test]
+fn model_page_cells() {
+    let play = ["TRON", "XFADE", "RETRIG"];
+    let want: [(Way, [&str; 3]); 7] = [
+        (Way::One, play),
+        (Way::Loop, play),
+        (Way::Ping, play),
+        (Way::Tron, play),
+        (Way::Scrub, ["KEY", "--", "--"]),
+        (Way::Stretch, ["GRAIN", "SPRAY", "END"]),
+        (Way::Wave, ["--", "--", "--"]),
+    ];
+    let pages = ["WALK", "WALK", "WALK", "WALK", "SCRUB", "STRCH", "WAVE"];
+    for ((way, cells), page) in want.into_iter().zip(pages) {
+        let mut ctx = ctx_on(way);
+        ctx.unpitched = false;
+        let got = labels(&TAPE_MODEL, &ctx);
+        assert_eq!(got[..3], ["TAPE", "AGE", "WOW"], "{way:?}");
+        assert_eq!(got[3..], cells, "{way:?}");
+        for (index, cell) in machine(way.machine()).cells.iter().enumerate() {
+            assert_eq!(
+                view::view(&TAPE_MODEL, index + 3, &ctx).addr(),
+                Some(tape(cell.id))
+            );
+            if way == Way::Stretch {
+                // STRETCH dims the other TYPE's (ADR 0204).
+                let live = live_on(way);
+                let other = TapeEngine::stretch_only(live.params.tape.kind, cell.id).is_some();
+                assert_eq!(
+                    view::dimmed(tape(cell.id), &live),
+                    other,
+                    "{way:?} {}",
+                    cell.label
+                );
+            }
+        }
+        for (index, id) in [(0, P::TAPE), (1, P::AGE), (2, P::WOW)] {
+            assert_eq!(view::view(&TAPE_MODEL, index, &ctx).addr(), Some(tape(id)));
+            assert!(!view::dimmed(tape(id), &live_on(way)), "{way:?} {id:?}");
+        }
+        let models = Models {
+            tape: way.machine(),
+            ..Models::default()
+        };
+        assert_eq!(page_label(&TAPE_MODEL, models), page, "{way:?}");
+        assert_eq!(page_label(&TAPE_DECK, models), "DECK");
+    }
+}
+
+/// MODEL reads the machine's page name, which fits a cell's bar (STRETCH
+/// doesn't); the header spells it out. The machines are verbs (ADR 0203).
+#[test]
+fn model_names_fit_the_cell() {
+    assert_eq!(MODEL_NAMES, ["WALK", "STRCH", "SCRUB", "WAVE"]);
+    for (machine, name) in MACHINES.iter().zip(MODEL_NAMES) {
+        assert_eq!(machine.page, name);
+        let width = draw::text_width(&theme::FONT_VALUE, name, 0);
+        assert!(width <= theme::CELL_BAR_W, "{name}: {width} px");
+    }
+    let full = ["WALK", "STRETCH", "SCRUB", "WAVE"];
+    for (kind, want) in TapeMachine::ALL.into_iter().zip(full) {
+        let models = Models {
+            tape: kind,
+            ..Models::default()
+        };
+        let header = chimera_core::ui::components::header_text(
+            chimera_core::ui::components::Head::Sound(chimera_core::project::PartId::ALL[0]),
+            &TAPE_MODEL,
+            models,
+            chimera_core::dsp::filter::FilterKind::Svf,
+            "",
+            chimera_core::part::DacPair::P1,
+            None,
+        );
+        assert_eq!(header.name.as_str(), want);
+    }
+    for name in DIRECTION_NAMES {
+        let width = draw::text_width(&theme::FONT_VALUE, name, 0);
+        assert!(width <= theme::CELL_COL_W - 4, "{name}: {width} px");
+    }
+}

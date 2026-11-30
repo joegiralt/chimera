@@ -369,13 +369,14 @@ impl Pool {
             if !drained && !owed.contains(s) {
                 continue;
             }
-            // SAFETY (ADR 0087's retire): a drained source was retired, its
+            // ADR 0087's retire: a drained source was retired, its
             // hole closed under an acked gate that moved it, its table row
             // emptied two blocks ago and no voice held it since, so the
             // audio holds nothing of its row; an owed row's pool row was
             // never published. A card read in flight holds it (private #597): left,
             // and freed on a later pass.
             let freed = match streams.filter(|_| cfg!(feature = "tape")) {
+                // SAFETY: the retire above: the audio holds nothing of `s`'s row.
                 Some(reg) => unsafe { reg.clear(s) },
                 None => true,
             };

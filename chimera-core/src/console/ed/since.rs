@@ -498,7 +498,10 @@ impl RoutesCopy {
 /// MAP's copy: what its lines read when last reported, hashed. The rows
 /// (with the header and the card's maps) whole on any change; learn alone. None
 /// without `midi-map`.
-#[cfg_attr(not(feature = "midi-map"), allow(dead_code))]
+#[cfg_attr(
+    not(feature = "midi-map"),
+    expect(dead_code, reason = "only midi-map's edits fill it")
+)]
 struct MapCopy {
     seen: Option<MapSeen>,
 }
@@ -506,7 +509,10 @@ struct MapCopy {
 /// MAP's lines as last reported: what the rows and learn's line read,
 /// hashed (`map::rows_hash`, `learn_hash`).
 #[derive(Clone, Copy)]
-#[cfg_attr(not(feature = "midi-map"), allow(dead_code))]
+#[cfg_attr(
+    not(feature = "midi-map"),
+    expect(dead_code, reason = "only midi-map's edits fill it")
+)]
 struct MapSeen {
     rows: u32,
     learn: u32,

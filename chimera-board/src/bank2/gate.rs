@@ -80,7 +80,7 @@ pub fn install<D: ChimeraDisplay>(
     display: &mut D,
     seal: &Seal,
     buf: &mut [u8; 512],
-    plan: &SlotPlan,
+    plan: SlotPlan,
 ) -> Result<Header, InstallFail> {
     let cpu_hz = flash.cpu_hz;
     let d = RefCell::new(display);
@@ -95,7 +95,7 @@ pub fn install<D: ChimeraDisplay>(
         at: Phase::Erasing,
         cpu_hz,
     };
-    chimera_image::install_with(&mut pulling, staged, seal, buf, &mut shown, plan)
+    chimera_image::install_with(&mut pulling, staged, seal, buf, &mut shown, &plan)
 }
 
 /// The phase under DON'T POWER OFF, held at each mark.

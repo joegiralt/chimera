@@ -18,7 +18,6 @@ use crate::dsp::va::stability::{JitterScale, WrapJitter};
 /// and listed (`VarOsc::listed_steps`, up to `PM_JUMPS` a block; past them
 /// corrected as ever), never marked.
 #[inline(never)]
-#[allow(clippy::too_many_arguments)]
 pub fn osc1_steps(
     o: &mut VarOsc,
     out: &mut [f32; BLOCK_SIZE],
@@ -44,7 +43,10 @@ pub fn osc1_steps(
 /// `VarOsc::run`'s listing instance with the sub's flips (`PH`, `FLIP`, no
 /// `MOD`): AM's OSC 1 only.
 #[inline(never)]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+)]
 pub(super) fn run<
     A: Kind,
     B: Kind,

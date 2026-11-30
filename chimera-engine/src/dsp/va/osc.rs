@@ -70,7 +70,10 @@ pub const GPL_CHECK: &str = "clean room: Ambika manual (architecture) only; MI f
 pub const R: f32 = 0.2;
 
 /// The sine fold's RMS at SHAPE k/16 (lerped), before its gain `R / rms`.
-#[allow(clippy::approx_constant)] // 0.7071 is the table's 4-digit entry
+#[expect(
+    clippy::approx_constant,
+    reason = "0.7071 is the table's 4-digit entry"
+)]
 pub const SINE_RMS: [f32; 17] = [
     0.7071, 0.7052, 0.7090, 0.7171, 0.7279, 0.7398, 0.7512, 0.7607, 0.7668, 0.7686, 0.7650, 0.7558,
     0.7409, 0.7209, 0.6974, 0.6731, 0.6517,

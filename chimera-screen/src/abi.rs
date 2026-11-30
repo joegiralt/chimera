@@ -22,6 +22,10 @@
 //! dropped or moved: the module's instance owns it. Each buffer is a fixed
 //! array inside it, so a pointer stays valid for the instance's life; JS
 //! reads or writes it only between calls (wasm32 is one thread).
+#![expect(
+    clippy::unnecessary_safety_comment,
+    reason = "each export's SAFETY text is its unsafe no_mangle's"
+)]
 
 use crate::{Addr, Board, Fb, Mirror, PageNo, Region, Shown, Slot};
 use chimera_core::console::Schema;

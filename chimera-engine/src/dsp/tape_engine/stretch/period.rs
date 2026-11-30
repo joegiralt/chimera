@@ -44,7 +44,10 @@ struct Slot {
     val: AtomicU32,
 }
 
-#[allow(clippy::declare_interior_mutable_const)]
+#[expect(
+    clippy::declare_interior_mutable_const,
+    reason = "an array's initializer: each slot gets its own copy"
+)]
 const EMPTY: Slot = Slot {
     key: AtomicU32::new(0),
     val: AtomicU32::new(0),
@@ -461,7 +464,7 @@ mod tests {
                 r ^= r << 13;
                 r ^= r >> 17;
                 r ^= r << 5;
-                r as i32 as f32 / 2_147_483_648.0
+                r as i32 as f32 / crate::dsp::TWO_POW_31
             })
             .collect();
         let h = held(|t| 0.5 * noise[(t * 48_000.0) as usize], 48_000, 8_000);

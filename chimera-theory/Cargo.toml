@@ -10,3 +10,6 @@ libm = "0.2"
 [dev-dependencies]
 libm = "0.2"
 proptest = { version = "1", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

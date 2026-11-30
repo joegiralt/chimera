@@ -35,7 +35,7 @@ const NONE: [u8; OPS] = [0; OPS];
 
 fn op(hz: f32, gain: f32, wave: WaveId) -> OpBlock {
     OpBlock {
-        inc: (hz / SR * 4_294_967_296.0) as u32,
+        inc: (hz / SR * chimera_core::dsp::TWO_POW_32) as u32,
         gain_from: gain * SAMPLE_SCALE,
         gain_to: gain * SAMPLE_SCALE,
         feedback: 0.0,
@@ -525,7 +525,7 @@ impl Model {
                             st.newest = k;
                             st.fire_now = false;
                         }
-                        let t_new = ph as f32 * (1.0 / 4_294_967_296.0);
+                        let t_new = ph as f32 * (1.0 / chimera_core::dsp::TWO_POW_32);
                         let mut y = 0.0f32;
                         for k in 0..2 {
                             let newest = st.newest;
@@ -560,7 +560,7 @@ impl Model {
                         *r ^= *r << 13;
                         *r ^= *r >> 17;
                         *r ^= *r << 5;
-                        let x = g * (*r as i32 as f32 * (1.0 / 2_147_483_648.0));
+                        let x = g * (*r as i32 as f32 * (1.0 / chimera_core::dsp::TWO_POW_31));
                         let (y1, y2) = &mut self.poles[op];
                         *y1 += x - c * *y1;
                         *y2 += c * (*y1 - *y2);

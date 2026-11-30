@@ -19,7 +19,10 @@ pub struct Plain {
     quiet: bool,
 }
 
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one source per voice, built in place: boxing needs a heap"
+)]
 enum Source {
     Sine(Swept),
     /// The pulse, its pitch, sweep (octaves) and sweep's fall, and a

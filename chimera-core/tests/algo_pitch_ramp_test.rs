@@ -49,7 +49,10 @@ fn lfo_on_pitch(amount: i8) -> ModState {
 /// three-term recurrence `y[n+1] + y[n−1] = 2·cos ω·y[n]`; `None` near a
 /// zero crossing, where the ratio is noise. A host test: f64's clamp
 /// links no firmware.
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a host test: f64::clamp's formatting costs no flash here"
+)]
 fn omega(y: &[f32], n: usize, floor: f32) -> Option<f64> {
     let (a, b, c) = (y[n - 1] as f64, y[n] as f64, y[n + 1] as f64);
     (b.abs() > floor as f64).then(|| ((a + c) / (2.0 * b)).clamp(-1.0, 1.0).acos())

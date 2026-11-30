@@ -208,7 +208,7 @@ impl DinPipe {
                         }
                         continue;
                     }
-                    let mut to = self.auto.voice(c, &v);
+                    let mut to = self.auto.voice(c, v);
                     while to != 0 {
                         let c = Channel::clamped(to.trailing_zeros() as u8);
                         to &= to - 1;
@@ -238,7 +238,7 @@ impl DinPipe {
                     }
                 }
                 Parsed::Event(Event::Mode(c, m)) => {
-                    let mut to = self.auto.mode(c, &m);
+                    let mut to = self.auto.mode(c, m);
                     while to != 0 {
                         let c = Channel::clamped(to.trailing_zeros() as u8);
                         to &= to - 1;

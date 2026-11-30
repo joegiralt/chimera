@@ -5,8 +5,8 @@ use super::*;
 
 #[test]
 fn midi_stop_stays_stopped() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 100, 120);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(100), Bpm::clamped(120));
     r.play(true);
     r.block();
     let mut fired = Fired::new();
@@ -58,8 +58,8 @@ fn midi_stop_stays_stopped() {
 /// B6 joins it in phase.
 #[test]
 fn b6_gates_orbit_under_an_external_clock() {
-    let steps = [4, 3, 5, 7, 16];
-    let mut r = rig(steps, 50, 120);
+    let steps = ring_steps([4, 3, 5, 7, 16]);
+    let mut r = rig(steps, Pct::clamped(50), Bpm::clamped(120));
     r.rt(0, RealTime::Start);
     r.block();
     assert!(r.view().running, "the DAW's Start plays ORBIT");
@@ -103,7 +103,7 @@ fn b6_gates_orbit_under_an_external_clock() {
         );
         let mine: Vec<_> = fired.iter().filter(|f| f.0 == i).collect();
         for w in mine.windows(2) {
-            let next = if w[0].2 + 1 == n {
+            let next = if w[0].2 + 1 == n.get() {
                 (w[0].1 + 1, 0)
             } else {
                 (w[0].1, w[0].2 + 1)

@@ -107,6 +107,10 @@ const EMPTY: u8 = 0;
 const WRITING: u8 = 1;
 const READY: u8 = 2;
 static BEDS_STATE: AtomicU8 = AtomicU8::new(EMPTY);
+#[expect(
+    clippy::unnecessary_safety_comment,
+    reason = "the SAFETY text is the unsafe link_section's"
+)]
 // SAFETY: 8.5 KiB, NOLOAD in D2 beside the UI: garbage at boot, which
 // is sound as it is `MaybeUninit`, reached only by address, and read
 // only once Ready, after `fill_beds` built it in place.

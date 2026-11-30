@@ -12,7 +12,14 @@
 //! is.
 
 // Without `midi-map` the door never reads a map: none of this runs.
-#![cfg_attr(not(feature = "midi-map"), allow(dead_code, unused_imports))]
+#![cfg_attr(
+    not(feature = "midi-map"),
+    expect(
+        dead_code,
+        unused_imports,
+        reason = "the MIDI MAP page builds only with midi-map"
+    )
+)]
 
 use chimera_hal::store::{Store, StoreError, VolumeId};
 
@@ -548,30 +555,19 @@ pub fn shadowed(own: &MidiMap, b: &Binding) -> bool {
 #[cfg(all(test, feature = "midi-map"))]
 mod tests {
     use super::*;
-    use crate::addr::{BlockRef, ParamAddr};
-    use crate::midi_map::{Input, Mappable};
-    use crate::params::FilterParams;
-
-    fn row(cc: u8) -> Binding {
-        let t = ParamAddr::new(BlockRef::Filter, FilterParams::CUTOFF);
-        let mut m = MidiMap::EMPTY;
-        m.learn(Input::cc(cc).unwrap(), Mappable::new(t).unwrap())
-            .unwrap();
-        m.entries()[0]
-    }
 
     /// The editor's rename carries its map's mark in the job, the last
-    /// variant, and the job is no wider for it than a drop.
+    /// variant. The job is 24 bytes, RenameOf's Part, name and mark (22)
+    /// and the tag, and `Option` adds nothing: a wider payload grows the
+    /// UI state's `job` and fails here.
     #[test]
-    fn a_marked_rename_is_a_job_no_wider_than_a_drop() {
+    fn a_marked_rename_is_a_job_of_24_bytes() {
         let p = PartId::ALL[0];
         let was = MapMark::of(SoundName::new("EC4").unwrap());
         let to = SoundName::new("YOURS").unwrap();
         let j = CtlJob::RenameOf(p, to, was);
         assert!(matches!(j, CtlJob::RenameOf(q, n, m) if q == p && n == to && m == was));
-        assert_eq!(
-            core::mem::size_of::<CtlJob>(),
-            core::mem::size_of_val(&CtlJob::Drop(p, row(21)))
-        );
+        assert_eq!(core::mem::size_of::<CtlJob>(), 24);
+        assert_eq!(core::mem::size_of::<Option<CtlJob>>(), 24);
     }
 }

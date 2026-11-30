@@ -269,7 +269,10 @@ struct Marked<'a> {
 /// `BANK2_INSTALLING` back for the install. Refused: BKP14R 0 and region 2
 /// `Read` (`after_refusal`), so nothing can be written.
 #[cfg(feature = "bank2")]
-#[cfg_attr(feature = "sd-probe", allow(dead_code))]
+#[cfg_attr(
+    feature = "sd-probe",
+    expect(dead_code, reason = "the SD probe installs nothing")
+)]
 pub(crate) fn slot_guard(
     rtc: &pac::rtc::RegisterBlock,
     flash: &mut FlashBank2,
@@ -295,7 +298,10 @@ pub(crate) fn slot_guard(
 /// After the guard refused: region 2 `Read`, so `FlashBank2` refuses every
 /// erase and program (`writable`).
 #[cfg(feature = "bank2")]
-#[cfg_attr(feature = "sd-probe", allow(dead_code))]
+#[cfg_attr(
+    feature = "sd-probe",
+    expect(dead_code, reason = "the SD probe installs nothing")
+)]
 pub(crate) fn after_refusal() -> Mpu2 {
     set_mpu(Mpu2::Read);
     mpu()
@@ -490,7 +496,7 @@ pub fn boot_install(
             return Some(Bank2Status::SlotForeign(s));
         }
     };
-    let (_, now) = write_staged(&mut bank2, &mut staged, display, &h, &seal, &plan);
+    let (_, now) = write_staged(&mut bank2, &mut staged, display, &h, &seal, plan);
     marker.bank2_mark(0);
     Some(now)
 }
@@ -521,7 +527,10 @@ fn hold_refusal(buttons: chimera_core::board::Hc165Pins, cpu_hz: u32) {
 /// bank 2 as the door then judged it. The boot's install and the console's,
 /// one copy.
 #[cfg(feature = "bank2")]
-#[cfg_attr(feature = "sd-probe", allow(dead_code))]
+#[cfg_attr(
+    feature = "sd-probe",
+    expect(dead_code, reason = "the SD probe installs nothing")
+)]
 #[inline(never)]
 fn write_staged(
     flash: &mut FlashBank2,
@@ -529,7 +538,7 @@ fn write_staged(
     display: &mut impl chimera_hal::ChimeraDisplay,
     h: &chimera_image::Header,
     seal: &chimera_image::Seal,
-    plan: &SlotPlan,
+    plan: SlotPlan,
 ) -> (
     Result<chimera_image::Header, chimera_image::InstallFail>,
     Bank2Status,
@@ -542,7 +551,7 @@ fn write_staged(
             d: display,
             at: chimera_image::Phase::Erasing,
         };
-        chimera_image::install_with(flash, staged, seal, &mut buf, &mut shown, plan)
+        chimera_image::install_with(flash, staged, seal, &mut buf, &mut shown, &plan)
     };
     #[cfg(feature = "bank2-gate")]
     let r = gate::install(flash, staged, display, seal, &mut buf, plan);
@@ -556,7 +565,10 @@ fn write_staged(
 /// The install's phase under DON'T POWER OFF (a gate build's is
 /// `gate::Shown`).
 #[cfg(all(feature = "bank2", not(feature = "bank2-gate")))]
-#[cfg_attr(feature = "sd-probe", allow(dead_code))]
+#[cfg_attr(
+    feature = "sd-probe",
+    expect(dead_code, reason = "the SD probe installs nothing")
+)]
 struct Shown<'a, D> {
     d: &'a mut D,
     at: chimera_image::Phase,
@@ -823,7 +835,7 @@ pub fn run_install(
             return refuse(Bank2Refusal::SlotForeign(s));
         }
     };
-    let (r, now) = write_staged(&mut bank2, &mut staged, display, &h, &seal, &plan);
+    let (r, now) = write_staged(&mut bank2, &mut staged, display, &h, &seal, plan);
     crate::dfu::set_bank2_mark(rtc, 0);
     ui.set_bank2(now);
     let after = audio();

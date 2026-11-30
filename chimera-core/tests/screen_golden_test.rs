@@ -222,13 +222,14 @@ const GOLDENS: &[(&str, u64)] = &[
     // THEME's PAGES ROW (ADR 0145): every other screen is recorded under
     // STACK (`screen::ui_for`). FLT's three pages, RES's three, MOD at E2
     // with `>`, OSC at D1R with both arrows and at OP6 with `<`, AMP bare.
-    // Re-recorded: the row's pages in full words (`ROW_WORDS`).
+    // Re-recorded: the row's pages in full words (`ROW_WORDS`), OSC's operators
+    // `OP1`–`OP6` (ADR 0319).
     ("row_flt", 0x51ab20fe12e65d68),
     ("row_res", 0x52e7d782b213fed2),
     ("row_mod", 0x7c2b4f04fda6fd7a),
     ("row_osc_mid", 0xcb54bff6693a9f55),
-    ("row_osc_last", 0x25dd4ab306c968e1),
-    ("row_osc_ops", 0x28902bd73b5f0e34),
+    ("row_osc_last", 0xbb77ca69f09ff1f4),
+    ("row_osc_ops", 0x5e809ed9b565cb8d),
     ("row_amp", 0xd04051edfa5af421),
     // New: VA OSC1 and OSC2 under STACK and ROW; the ROW bar says OSC1 / OSC2, not OSCILLATOR n.
     ("va_osc1", 0x04f0a670e078dcdc),

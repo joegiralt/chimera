@@ -3,6 +3,10 @@
 
 //! The wasm exports (the table in the crate's doc): plain `extern "C"`
 //! over the one `Shell`.
+#![expect(
+    clippy::unnecessary_safety_comment,
+    reason = "each export's SAFETY text is its unsafe no_mangle's"
+)]
 
 use core::cell::RefCell;
 

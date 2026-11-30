@@ -3,6 +3,11 @@
 
 use super::*;
 
+/// The selected ring, as an index.
+fn sel(ui: &UiState) -> chimera_core::orbit::RingIdx {
+    ui.location().orbit().unwrap().ring()
+}
+
 /// The NOTES line's figure: a pool of 3 on 5 hits comes round in 15, and
 /// in 30 walked over one octave more (spec § 3.4).
 #[test]

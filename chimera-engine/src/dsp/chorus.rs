@@ -5,6 +5,7 @@
 //! triangle LFO and two read taps, the normal one on the left and one on
 //! the inverted LFO on the right. The mono sum does not cancel.
 //!
+//! At unity RATE and DEPTH:
 //! Mode I:  triangle LFO at 0.513 Hz, depth ~1.7ms
 //! Mode II: triangle LFO at 0.863 Hz, depth ~2.3ms
 //! Mode I+II: both lines; each side averages its two taps
@@ -98,9 +99,10 @@ impl DiskCode for ChorusMode {
 pub struct ChorusParams {
     /// Mode: 0=off, 1=Juno I, 2=Juno II, 3=Both, 4=flanger, 5=phaser
     pub mode: u8,
-    /// Rate multiplier (0.5..2.0, centered at 1.0)
+    /// Rate, 0..1: the Juno rates × `0.5 + 1.5·rate` (0.5× to 2.0×,
+    /// 1.25× at the default 0.5, unity at 1/3)
     pub rate: f32,
-    /// Depth multiplier (0.5..2.0, centered at 1.0)
+    /// Depth, 0..1: the Juno depths × `0.5 + 1.5·depth`, as RATE
     pub depth: f32,
     /// Dry/wet mix (0..1)
     pub mix: f32,
@@ -502,7 +504,7 @@ mod kern {
         let rate = 0.5 + params.rate * 1.5;
         let ms = sample_rate as f32 / 1000.0;
         let base = 3.6 * ms;
-        let turns = |hz: f32| (hz / sample_rate as f32 * 4_294_967_296.0) as u32;
+        let turns = |hz: f32| (hz / sample_rate as f32 * crate::dsp::TWO_POW_32) as u32;
         let (inc_i, inc_ii) = (turns(0.513 * rate), turns(0.863 * rate));
         // FLANGER's LFO 1/16 to 2 Hz, PHASER's 1/8 to 4 Hz, five octaves
         // over RATE (classic pedals' ranges).
@@ -681,7 +683,7 @@ mod tests {
     fn mode_ii_at_full_depth_never_clamps_its_inverted_tap() {
         let (sr, ms) = (48_000.0f32, 48.0f32);
         let (base, depth) = (3.6 * ms, 2.3 * 2.0 * ms);
-        let inc = (0.863 * 2.0 / sr * 4_294_967_296.0) as u32;
+        let inc = (0.863 * 2.0 / sr * crate::dsp::TWO_POW_32) as u32;
         let mut line = BbdLine::new();
         let mut sum = None;
         for n in 0..30_000u32 {

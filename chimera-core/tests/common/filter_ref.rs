@@ -21,7 +21,6 @@ use std::ops::{Add, Div, Mul, Sub};
 /// width. Tasks 8 and 9 may widen it only to take their type in, with the
 /// reason in § Measured. DIRTY rings at −2.8 dBFS untrimmed and is trimmed
 /// into it, as CLEAN's modes are (Task 9 fix round).
-#[allow(dead_code)] // not every test binary reads it
 pub const OSC_BAND_DB: (f32, f32) = (-12.0, -4.0);
 
 /// `sat_c1` in f64.
@@ -343,7 +342,6 @@ pub fn a_track(from: f32, to: f32) -> Vec<f64> {
 
 /// The bound grid's inputs (spec test 8): silence, a full-scale saw, a
 /// square at fs/4, white noise ±1 and impulses of ±10.
-#[allow(dead_code)]
 pub fn grid_input(which: usize, i: usize) -> f32 {
     match which {
         0 => 0.0,
@@ -372,7 +370,6 @@ pub fn grid_input(which: usize, i: usize) -> f32 {
 
 /// Total harmonic distortion of `y`, a tone of `f0` Hz: harmonics 2–10
 /// against the fundamental, as a fraction (one DFT bin each).
-#[allow(dead_code)]
 pub fn thd(y: &[f32], f0: f32, fs: f32) -> f64 {
     let amp = |f: f32| 10f64.powf(f64::from(mag_db(y, f, fs)) / 20.0);
     let h: f64 = (2..=10).map(|n| amp(f0 * n as f32).powi(2)).sum();

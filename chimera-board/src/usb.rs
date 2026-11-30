@@ -561,7 +561,10 @@ struct ChipUnit<'a> {
     /// builds, which measure and take no files (their FLASH is full).
     #[cfg_attr(
         not(all(feature = "card-put", not(feature = "bench"))),
-        allow(dead_code)
+        expect(
+            dead_code,
+            reason = "only `card-put` builds outside the bench take files"
+        )
     )]
     files: &'a mut SdStore,
     /// A Sound `put` or `rm` reached the card: the library's page goes

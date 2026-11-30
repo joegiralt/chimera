@@ -234,6 +234,7 @@ fn a_read_holds_its_row() {
     // SAFETY: no voice holds source 3 but the read's hold.
     assert!(!unsafe { rig.reg.clear(id(3)) }, "held by the read");
     land(&mut card, s);
+    // SAFETY: as above, and the read has landed.
     assert!(unsafe { rig.reg.clear(id(3)) }, "free once it ends");
 }
 

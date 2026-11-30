@@ -109,3 +109,19 @@ fn pool_source_round_trips() {
     }
     assert_eq!(q.pool().source_used(), Cost::default());
 }
+
+/// `[Plain, 1]` and 96 zero bytes; zlib's CRC-32 agrees.
+const PLAIN_ZEROS: u32 = 0x3930_09AA;
+
+/// `[Transwave, 2]` and the bytes 0..96; zlib's CRC-32 agrees.
+const TRANSWAVE_RAMP: u32 = 0x2617_6512;
+
+/// The stems are an on-card contract: a `Plain` and a `Transwave` CRC,
+/// pinned. A change to the prefix, its order, or the hash renames every
+/// `.SRC` on every card.
+#[test]
+fn source_crcs_are_pinned() {
+    let ramp: Vec<u8> = (0..96u8).collect();
+    assert_eq!(source_crc(WholeShape::Plain, 1, &[0; 96]), PLAIN_ZEROS);
+    assert_eq!(source_crc(WholeShape::Transwave, 2, &ramp), TRANSWAVE_RAMP);
+}

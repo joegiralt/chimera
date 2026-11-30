@@ -307,7 +307,7 @@ impl Tape {
         // The wow's read point at the block's two ends, ramped across it:
         // at 6 Hz a block is 0.008 turns, so the ramp is within 0.001
         // samples of the sines. Both sides share the transport.
-        let turns = |hz: f32| (hz / fs * 4_294_967_296.0) as u32;
+        let turns = |hz: f32| (hz / fs * crate::dsp::TWO_POW_32) as u32;
         let to_f = |p: u32| (p >> 8) as f32 * (1.0 / 16_777_216.0);
         let swing = |w: u32, f: u32| 0.7 * sin_turns(to_f(w)) + 0.3 * sin_turns(to_f(f));
         let at0 = WOW_BASE + l.wow * WOW_SWING * swing(self.wow_phase, self.flutter_phase);
@@ -421,7 +421,6 @@ impl Tape {
     /// Pass 3: level compensation, de-emphasis, head bump, roll-off, the
     /// parallel blend with the dry tap, and, `FADE` on, the engage fade.
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
     fn pass_out<const FADE: bool, const RAMP: bool>(
         &mut self,
         pair: &mut [f32; 2 * BLOCK_SIZE],

@@ -247,6 +247,10 @@ impl Instrument {
 
     /// `handle_from_with`, a streamed note starting through its voice's
     /// port from `ports` (slice 1 § 7.1).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "a streamed note-on, its steps in the order the audio takes them; splitting it is chimera#30"
+    )]
     pub fn handle_streamed<P: VoicePorts>(
         &mut self,
         ev: NoteEvent,

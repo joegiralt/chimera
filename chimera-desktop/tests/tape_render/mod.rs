@@ -3,7 +3,7 @@
 
 //! A TAPE Sound through the whole instrument, raw levels (ab-method: no
 //! normalisation), for the PLAY tests and the listening page.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::hw::SampleBudget;

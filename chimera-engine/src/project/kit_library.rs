@@ -179,7 +179,7 @@ const SLOT: crate::bank2::DoorSlot<KitDoor> =
     unsafe { crate::bank2::DoorSlot::new(crate::bank2::KIT_DOOR_ADDR) };
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.door.kit")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.kit"))]
 #[used]
 static KIT_DOOR: KitDoor = KitDoor::OWN;
 

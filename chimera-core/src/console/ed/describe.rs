@@ -215,9 +215,11 @@ impl Cell {
         let default = init
             .and_then(|s| init_value(s, addr))
             .unwrap_or(spec.default);
+        // Exact, as `ed get` prints (private #1035): the editor steps and
+        // clamps on these bits.
         for v in [spec.min, spec.max, spec.step, default] {
             w.write_char(' ')?;
-            num(w, v)?;
+            super::exact::stored(w, v)?;
         }
         w.write_char(' ')?;
         flags(addr.param(), w)?;
@@ -252,7 +254,8 @@ fn flags(a: ParamAddr, w: &mut dyn Write) -> fmt::Result {
     Ok(())
 }
 
-/// `v` to seven decimals, trailing zeros dropped. Core's float `Display`
+/// `v` to seven decimals, trailing zeros dropped: a display's place
+/// (`val`'s normalized value), never a stored one. Core's float `Display`
 /// is 20 KB of bank 1 this module can't be placed out of.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.describe.num"))]
 pub(super) fn num(w: &mut dyn Write, v: f32) -> fmt::Result {

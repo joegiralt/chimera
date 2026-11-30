@@ -142,6 +142,10 @@ impl Default for ThirdSlots {
 
 impl ThirdSlots {
     #[cfg(not(loom))]
+    #[expect(
+        clippy::large_stack_arrays,
+        reason = "the unit's statics: a const initializer, built at compile time; only the desktop builds one at run time"
+    )]
     pub const fn new() -> ThirdSlots {
         ThirdSlots {
             bytes: [const { UnsafeCell::new([0; SLOT_BYTES]) }; STREAM_VOICES],
@@ -211,6 +215,10 @@ impl Default for Rings {
 
 impl Rings {
     #[cfg(not(loom))]
+    #[expect(
+        clippy::large_stack_arrays,
+        reason = "the unit's statics: a const initializer, built at compile time; only the desktop builds one at run time"
+    )]
     pub const fn new() -> Rings {
         Rings {
             rings: [const { Ring::new() }; STREAM_VOICES],

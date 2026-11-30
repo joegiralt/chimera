@@ -61,7 +61,7 @@ impl LawBlock {
     #[cfg_attr(feature = "probe", inline(never))]
     fn new(law: FormantLaw, drive: Drive, c: f32, sr: f32) -> LawBlock {
         // c ≤ ½: under 2^31.
-        let inc = (c * 4_294_967_296.0) as u32;
+        let inc = (c * crate::dsp::TWO_POW_32) as u32;
         let shift = law.fc / (c * sr);
         let pm = GrainPm::new(law.slack, false);
         LawBlock {

@@ -5,7 +5,7 @@
 //! through `chimera_core` on a `CutDisk`: each call on a fresh store, as
 //! after a power cycle.
 // Each test binary uses its own part of this module.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use crate::image::{Cut, CutDisk, RamDisk};
 use crate::probe::{Probed, log, probed};

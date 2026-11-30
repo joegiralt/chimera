@@ -3,27 +3,46 @@
 
 //! The FLT pages are honest (filter-routing spec § Tests "Knobs are
 //! honest", "Route knobs").
+
 #[path = "../common/mod.rs"]
 mod common;
-use chimera_core::project::PartId;
-use chimera_core::ui::animation::UiTick;
-use common::Rig;
-
 #[path = "../screen/mod.rs"]
 mod screen;
 
 use chimera_core::addr::{BlockRef, ParamAddr};
+use chimera_core::block::Block;
 use chimera_core::dsp::algo::waves::WaveId;
+use chimera_core::dsp::filter::{FilterKind, FilterMode, kind_change};
 use chimera_core::modulation::{FixedCol, MAX_MOD_DESTS, ModSource};
 use chimera_core::params::EngineType;
+use chimera_core::params::FILTER_SPECS;
 use chimera_core::params::FilterParams;
+use chimera_core::preset::Sound;
+use chimera_core::project::PartId;
+use chimera_core::taps::Jack;
+use chimera_core::ui::animation::UiTick;
 use chimera_core::ui::block_registry::FILTER;
+use chimera_core::ui::block_registry::FILTER_MOD;
+use chimera_core::ui::filter_panel::{self, PanelTarget};
+use chimera_core::ui::filter_panel::{
+    JackSlot, RouteView, jack_amount, keybd_step, knob, repatch, route_amount, set_jack_amount,
+};
+use chimera_core::ui::mod_grid::{self, MatrixState};
 use chimera_core::ui::nav::chain_def_for;
 use chimera_core::ui::renderer::amount_of;
 use chimera_core::ui::{PrimeStatus, UiState};
 use chimera_core::{MidiNote, Velocity};
 use chimera_hal::{BLOCK_SIZE, ButtonId, EncoderId};
+use common::Rig;
 use screen::*;
+
+mod clicks;
+mod jacks;
+mod kinds;
+mod knobs;
+mod labels;
+mod matrix;
+mod panels;
 
 const CUTOFF: ParamAddr = ParamAddr::new(BlockRef::Filter, FilterParams::CUTOFF);
 
@@ -80,33 +99,3 @@ fn back_to_flt(ui: &mut UiState, sub: bool) {
         feed(ui, Input::press(ButtonId::Edit));
     }
 }
-
-/// `back_to_flt`, then down to FLT › JACK (MOD, FX, JACK).
-fn to_jacks(ui: &mut UiState) {
-    back_to_flt(ui, true);
-    feed(ui, Input::press(ButtonId::Edit));
-    feed(ui, Input::press(ButtonId::Edit));
-}
-
-use chimera_core::block::Block;
-use chimera_core::dsp::filter::{FilterKind, FilterMode, kind_change};
-use chimera_core::params::FILTER_SPECS;
-use chimera_core::ui::filter_panel::{self, PanelTarget};
-
-// ── Task 12: the jacks, the per-type panels, FM3 and QM as cell views ──
-
-use chimera_core::preset::Sound;
-use chimera_core::taps::Jack;
-use chimera_core::ui::block_registry::FILTER_MOD;
-use chimera_core::ui::filter_panel::{
-    JackSlot, RouteView, jack_amount, keybd_step, knob, repatch, route_amount, set_jack_amount,
-};
-use chimera_core::ui::mod_grid::{self, MatrixState};
-
-mod clicks;
-mod jacks;
-mod kinds;
-mod knobs;
-mod labels;
-mod matrix;
-mod panels;

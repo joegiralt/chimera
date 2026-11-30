@@ -333,6 +333,10 @@ impl Outbox {
         notes: RingMask::EMPTY,
     };
 
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "bank 1 is frozen: by value grows ORBIT's 8 B (chimera#30)"
+    )]
     fn is_empty(&self) -> bool {
         *self == Outbox::EMPTY
     }

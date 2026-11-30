@@ -256,9 +256,11 @@ enum Word {
 }
 
 /// `w`'s text in `WORDS`; checked, never failing (`WORDS` is UTF-8).
-/// Matches, not `unwrap_or_default`: a core instance would be bank 1's.
 #[inline(always)]
-#[allow(clippy::manual_unwrap_or_default)]
+#[expect(
+    clippy::manual_unwrap_or_default,
+    reason = "matches, not unwrap_or_default: its generic instance would land in bank 1"
+)]
 fn word(w: Word) -> &'static str {
     let (at, len) = match w {
         Word::Bits14 => (0, 10),

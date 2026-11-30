@@ -57,7 +57,7 @@ fn every_kind_keeps_its_mode_in_its_list() {
 
 /// Every KIND change, from every mode of every built kind: MODE stays if
 /// the new kind has it, else lands on the new kind's `default_mode()`, never
-/// its `modes()[0]` (Task 4 review F1). With CLEAN alone the fallback can't
+/// its `modes()[0]`. With CLEAN alone the fallback can't
 /// run; it runs once a kind lacks one of another's modes: DIRTY HP2 →
 /// CLEAN must land on LP4, not LP1.
 #[test]

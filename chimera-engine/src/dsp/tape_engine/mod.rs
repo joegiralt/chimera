@@ -27,7 +27,14 @@
 //! it links `off`'s silent stand-in. With `bank2` (the firmware's) the
 //! engine, `TapeDeck`, is linked into bank 2 and bank 1 plays it through
 //! `proxy` (ADR 0137). The params, sources and UI helpers stay either way.
-#![cfg_attr(not(feature = "tape"), allow(dead_code, unused_imports))]
+#![cfg_attr(
+    not(feature = "tape"),
+    expect(
+        dead_code,
+        unused_imports,
+        reason = "TAPE's engine builds only with tape"
+    )
+)]
 
 pub mod age;
 mod desc;
@@ -547,7 +554,10 @@ enum Round {
 /// under 1 KB (`proxy`).
 #[cfg(feature = "tape")]
 #[derive(Clone, Copy)]
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one machine per voice, built in place: boxing needs a heap"
+)]
 enum MachineState {
     One(Once),
     Loop,

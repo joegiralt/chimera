@@ -4,6 +4,17 @@
 //! Music theory as const data: pitch classes, intervals, scales, chords,
 //! snapping and names; Scala tunings (`tuning`). No heap; `libm` alone.
 #![no_std]
+// The M7's stack (chimera#3, thresholds in clippy.toml): no big local
+// array, no big value copied into a call, no small one behind a pointer;
+// tests run on the host.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::large_stack_arrays,
+        clippy::large_types_passed_by_value,
+        clippy::trivially_copy_pass_by_ref
+    )
+)]
 
 pub mod tuning;
 

@@ -49,7 +49,10 @@ pub(crate) struct BillAt {
 #[repr(C)]
 pub struct AdmitDoor {
     bill: fn(&Instrument, PartId, &AudioShared, &GateView<'_>, BillAt) -> Option<Paid>,
-    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "a door's entry: its type is the call's signature, spelled once in the door"
+    )]
     pick: fn(
         &mut Instrument,
         PickAt,

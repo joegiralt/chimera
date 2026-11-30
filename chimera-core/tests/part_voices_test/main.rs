@@ -25,11 +25,26 @@ use chimera_core::hw::{AUDIO_BUDGET_PERCENT, Cost, MAX_PARTS, MAX_VOICES, Sample
 use chimera_core::part::PartMode::Poly;
 use chimera_core::part::PartParams;
 use chimera_core::project::{PartId, Project};
+use chimera_core::ui::block_registry as reg;
+use chimera_core::ui::busy::ToastStep;
+use chimera_core::ui::held::{self, Reason};
+use chimera_core::ui::{UiState, draw, theme, view};
 use chimera_core::voice_alloc::{Alloc, Allocator, Steal, VoiceIdx, VoiceSet};
 use chimera_core::voice_limit::{
     Asked, Booked, Limits, MaxVoices, Refusal, Reserve, Shares, VoiceCap, VoiceCount, VoiceLimit,
 };
+use chimera_hal::{ButtonId, EncoderId};
 use common::drum::{PLAY_BUDGET, drum_hits, drum_rig};
+use screen::{Input, feed};
+
+mod bounds;
+mod drum_cap;
+mod instrument;
+mod max_voices;
+mod mixer_page;
+mod reserves;
+mod saved;
+mod shed;
 
 const BUDGET: SampleBudget =
     SampleBudget::for_cpu((8_000 * 4_800_000 / AUDIO_BUDGET_PERCENT as u64) as u32);
@@ -98,23 +113,3 @@ fn reserved(p: usize, r: u8) -> (usize, Asked) {
         },
     )
 }
-
-// ---------------------------------------------------------------------------
-// MIXER › PRT › VOICES
-// ---------------------------------------------------------------------------
-
-use chimera_core::ui::block_registry as reg;
-use chimera_core::ui::busy::ToastStep;
-use chimera_core::ui::held::{self, Reason};
-use chimera_core::ui::{UiState, draw, theme, view};
-use chimera_hal::{ButtonId, EncoderId};
-use screen::{Input, feed};
-
-mod bounds;
-mod drum_cap;
-mod instrument;
-mod max_voices;
-mod mixer_page;
-mod reserves;
-mod saved;
-mod shed;

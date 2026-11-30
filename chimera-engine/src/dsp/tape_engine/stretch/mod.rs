@@ -25,7 +25,10 @@ use super::{Macros, Probe};
 
 /// A STRETCH note: its TYPE's state.
 #[derive(Clone, Copy, Debug)]
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one stretch per note, built in place: boxing needs a heap"
+)]
 pub enum Note {
     Classic(classic::Stretch),
     Grain(grain::Grains),
@@ -33,7 +36,10 @@ pub enum Note {
 
 /// `Note`'s idle image, CLASSIC's: in bank 2 with the code that copies it
 /// (an anonymous constant would land in bank 1).
-#[cfg_attr(feature = "bank2", unsafe(link_section = ".bank2.rodata.stretch_note"))]
+#[cfg_attr(
+    all(feature = "bank2", target_os = "none"),
+    unsafe(link_section = ".bank2.rodata.stretch_note")
+)]
 pub static IDLE: Note = Note::Classic(classic::Stretch::IDLE);
 
 impl Note {

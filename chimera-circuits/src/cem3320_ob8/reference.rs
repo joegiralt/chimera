@@ -115,7 +115,10 @@ impl Reference {
     }
 
     /// Residuals `F(z)` and Jacobian.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a reference model: one argument per parameter of the model it checks"
+    )]
     fn eval(
         &self,
         z: &[f64; NU],

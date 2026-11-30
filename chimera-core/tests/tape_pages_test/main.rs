@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! TAPE's pages (spec § 3, ADR 0093, TAPE Task 15, ADR 0178): the chain
+//! TAPE's pages (spec § 3, ADR 0093, ADR 0178): the chain
 //! SRC · DECK · DRV · FLT · AMP · MOD opening on DECK, DECK holding MODEL
 //! and every knob that moves the machine's glyph, the model page the rest
 //! and TAPE, AGE and WOW, and `tape_engine::reads` dimming what a machine
@@ -51,7 +51,6 @@ mod models;
 mod readouts;
 
 type P = TapeEngineParams;
-const SR: u32 = 48_000;
 
 fn ctx_on(m: Way) -> SlotCtx {
     SlotCtx::read(&sound_on(m).params, chimera_core::addr::Op::A)
@@ -88,8 +87,4 @@ fn ui_at_deck() -> chimera_core::ui::UiState {
     plus(&mut ui, 1); // SRC · DECK
     assert_eq!(page_def_id(&ui), TAPE_DECK.id);
     ui
-}
-
-fn upper(s: &str) -> String {
-    s.to_ascii_uppercase()
 }

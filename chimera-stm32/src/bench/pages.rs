@@ -231,6 +231,10 @@ pub(super) static WARM_FIRST: core::sync::atomic::AtomicU32 = core::sync::atomic
 pub(super) static WARM_SECOND: core::sync::atomic::AtomicU32 =
     core::sync::atomic::AtomicU32::new(0);
 
+#[expect(
+    clippy::unnecessary_safety_comment,
+    reason = "the SAFETY text is the unsafe link_section's"
+)]
 // SAFETY: ".uninit" is NOLOAD, so this holds garbage at boot; sound
 // because it is `MaybeUninit` and `warm_twice` writes it before any read.
 // In AXI, out of D2 (full beside ALGO's kernel rows).

@@ -3,10 +3,6 @@
 
 use super::*;
 
-// ---------------------------------------------------------------------------
-// Through the instrument
-// ---------------------------------------------------------------------------
-
 fn writer() -> MutexGuard<'static, KitWriter> {
     static W: OnceLock<Mutex<KitWriter>> = OnceLock::new();
     let mut w = W

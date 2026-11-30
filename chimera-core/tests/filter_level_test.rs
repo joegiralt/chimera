@@ -428,7 +428,7 @@ fn crossing_unity_does_not_step() {
     let (mut b, level) = bench(WaveId::W1, 0.32, 0.0);
     // B♭2: 100 ms is 11.65 periods, so the events fall at every phase (at
     // A2's 11.00 each would meet the sine where it was).
-    b.note(46, Some(127));
+    b.note(MidiNote::new(46).unwrap(), Some(Velocity::MAX));
     let mut tape = Tape::default();
     let (mut events, mut lit) = (Vec::new(), 0.0f32);
     for blk in 0..START + 20 * EVERY + 80 {
@@ -630,8 +630,11 @@ fn part_meter_is_the_max_over_its_voices() {
         .expect("OP A's VELOCITY");
     b.set(&vs, vs.spec.max);
     b.set(&level, 1.0);
-    b.note(45, Some(82));
-    b.note(57, Some(104));
+    b.note(MidiNote::new(45).unwrap(), Some(Velocity::new(82).unwrap()));
+    b.note(
+        MidiNote::new(57).unwrap(),
+        Some(Velocity::new(104).unwrap()),
+    );
     let mut tape = Tape::default();
     let mut most = [0.0f32; 8];
     // The UI takes the meter every block, then every fourth: it reads the

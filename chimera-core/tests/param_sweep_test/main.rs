@@ -39,6 +39,7 @@ use chimera_core::dsp::voice_fx::params::{FxType, VoiceFxParams};
 use chimera_core::hw::DAC_PAIRS;
 use chimera_core::params::{FilterParams, OutParams, PitchParams};
 use chimera_core::part::{DacPair, PartParams};
+use chimera_core::{MidiNote, Velocity};
 use common::sweep::*;
 
 mod defects;

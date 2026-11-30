@@ -14,7 +14,10 @@
 
 // The workspace bans float `clamp` for the firmware's flash (it links float
 // formatting); this crate never ships in it.
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "host models: f32::clamp's formatting costs no flash here"
+)]
 
 pub mod util;
 

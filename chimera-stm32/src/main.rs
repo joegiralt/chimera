@@ -1,8 +1,21 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// No printing (chimera#3): `no_std` has no `println!` today; this guards
+// a future std build.
+#![deny(clippy::print_stdout, clippy::print_stderr)]
 #![no_std]
+// The M7's stack (chimera#3, thresholds in clippy.toml): no big local
+// array, no big value copied into a call, no small one behind a pointer.
+#![deny(
+    clippy::large_stack_arrays,
+    clippy::large_types_passed_by_value,
+    clippy::trivially_copy_pass_by_ref
+)]
 #![no_main]
+// A dependency linked twice is flash spent twice (chimera#3; clippy.toml
+// lists the ones Chimera can't remove).
+#![deny(clippy::multiple_crate_versions)]
 
 #[cfg(all(feature = "bench", feature = "sd-probe"))]
 compile_error!("bench and sd-probe both take over after boot: pick one");
@@ -108,7 +121,10 @@ fn bench(
 /// A bench `StreamCard`'s frames, `n` for each of `streamed`: bank 1's, as
 /// the `dyn Fn` vtable bank 1 holds of it is (ADR 0194).
 #[cfg(feature = "bench")]
-#[cfg_attr(not(feature = "bench-tape"), allow(dead_code))]
+#[cfg_attr(
+    not(feature = "bench-tape"),
+    expect(dead_code, reason = "only bench-tape counts streamed frames")
+)]
 fn streamed_frames(
     streamed: &[chimera_engine::project::SourceId],
     n: u32,

@@ -138,14 +138,17 @@ pub enum Stop {
     Never,
 }
 
+/// One run of a read: the source it reads and where it stops.
+pub type Leg<'a> = (SourceView<'a>, Stop);
+
 /// A block's reads: each run's view and where it stops (past the runs,
 /// silence: the gain is 0 there), then what LOOP's next pass reads, which
 /// a fade's second head and a wrap read: the loop-start head, or a
 /// prefetched wrap's Ready slots, up to two (`second_at`). A row held
 /// whole is one run that never stops.
 pub struct Reads<'a> {
-    runs: [(SourceView<'a>, Stop); 2],
-    seconds: [(SourceView<'a>, Stop); 2],
+    runs: [Leg<'a>; 2],
+    seconds: [Leg<'a>; 2],
     /// The next pass's reads are held, from their start: the second head
     /// reads no silence, but past `short`'s read if a slot it takes over
     /// to hasn't landed yet.
@@ -221,13 +224,12 @@ impl<'a> Reads<'a> {
     /// `from..=to` read from the spans `ready`: one holding both, or one
     /// holding `from` and one taking over before its last read holding
     /// `to`; that one not landed yet, silence past `a`'s last read (`short`).
-    #[allow(clippy::type_complexity)]
     fn wrapped(
         ready: [Option<Span<'a>>; crate::stream::ring::SLOTS],
         from: u32,
         to: u32,
         silent: SourceView<'a>,
-    ) -> Option<([(SourceView<'a>, Stop); 2], Option<u32>)> {
+    ) -> Option<([Leg<'a>; 2], Option<u32>)> {
         let all = || ready.iter().flatten();
         let a = all()
             .filter(|s| s.holds(from))
@@ -251,7 +253,7 @@ impl<'a> Reads<'a> {
     }
 
     /// The second head's view at read `h`, and where it stops.
-    pub fn second_at(&self, h: u32) -> (SourceView<'a>, Stop) {
+    pub fn second_at(&self, h: u32) -> Leg<'a> {
         match self.seconds[0] {
             (_, Stop::At(s)) if h >= s => self.seconds[1],
             x => x,
@@ -259,7 +261,7 @@ impl<'a> Reads<'a> {
     }
 
     /// Run `k`'s view and stop; past the runs, silence.
-    pub fn run(&self, k: usize) -> (SourceView<'a>, Stop) {
+    pub fn run(&self, k: usize) -> Leg<'a> {
         self.runs.get(k).copied().unwrap_or_else(|| {
             let v = &self.runs[0].0;
             (SourceView::silent(v.desc(), v.file_frames()), Stop::Never)

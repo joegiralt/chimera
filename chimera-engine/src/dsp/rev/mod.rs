@@ -18,6 +18,11 @@ pub mod room;
 mod switch;
 pub mod sync;
 
+/// A crossfade running, as an engine reports it: its delays (`D`, the
+/// lengths' array) from and to, and PRE-DLY's from and to; `None` once it
+/// has landed.
+pub type Fade<D> = Option<(D, D, (u16, u16))>;
+
 use core::mem::MaybeUninit;
 
 use chimera_hal::BLOCK_SIZE;
@@ -156,6 +161,7 @@ const QUAD_WANDERS: [Wander; STAGES] = {
 };
 
 impl Reverb {
+    #[cfg(not(target_os = "none"))]
     pub fn new() -> Self {
         Self {
             arena: ReverbArena::new(),
@@ -653,7 +659,6 @@ impl Reverb {
 /// engine. Its smeared allpasses never crossfade: no SIZE move to rest
 /// for. The cap is in the knobs, and each loop's in the engine. Returns
 /// the paths and the depth `Reverb` reports.
-#[allow(clippy::too_many_arguments)]
 fn run_loop<const L: usize, const S: usize>(
     e: &mut LoopEngine<L, S>,
     arena: &mut ReverbArena,
@@ -837,6 +842,7 @@ fn ramp(out: &mut Stereo, g0: f32, step: f32) {
     }
 }
 
+#[cfg(not(target_os = "none"))]
 impl Default for Reverb {
     fn default() -> Self {
         Self::new()

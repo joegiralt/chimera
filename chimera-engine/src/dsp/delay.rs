@@ -677,7 +677,7 @@ impl Transport {
         let capstan = sin_turns(self.capstan_phase);
         // `max`/`min`, not `clamp`: `b` is never NaN, and they skip the
         // FPU's flag round trip.
-        #[allow(clippy::manual_clamp)]
+        #[expect(clippy::manual_clamp, reason = "max/min, not clamp: NaN clamps too")]
         let jitter = (b * tap.jitter_gain).max(-1.0).min(1.0);
         let flutter = 0.5 * capstan + 0.5 * jitter;
         // MECH 0 adds two exact zeros: today's delay at WOW 0, bit for bit.
@@ -786,6 +786,7 @@ impl Eased {
     }
 }
 
+#[cfg(not(target_os = "none"))]
 impl Default for TapeDelay {
     fn default() -> Self {
         Self::new()
@@ -793,6 +794,11 @@ impl Default for TapeDelay {
 }
 
 impl TapeDelay {
+    #[cfg(not(target_os = "none"))]
+    #[expect(
+        clippy::large_stack_arrays,
+        reason = "host and tests only: the firmware builds it in place (`init_in_place`)"
+    )]
     pub fn new() -> Self {
         Self {
             buffer: [0; MAX_DELAY_SAMPLES],

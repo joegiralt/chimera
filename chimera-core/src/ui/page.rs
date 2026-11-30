@@ -1,12 +1,9 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use crate::addr::{BlockRead, BlockRef, Blocks, Op, ParamAddr};
-use crate::dsp::algo::params::{AlgoOpParams, AlgoParams};
-use crate::dsp::modulator::EnvSlot;
-use crate::dsp::voice_fx::params::VoiceFxParams;
-use crate::params::{EnvParams, FilterParams, OutParams};
+use crate::addr::{BlockRead, Blocks, Op, ParamAddr};
 use crate::ui::block_def::{BlockDef, SlotBinding};
+#[cfg(any(debug_assertions, feature = "test-support"))]
 use crate::ui::block_registry::{self as reg, DEMO_BLOCKS};
 use crate::ui::nav::Location;
 
@@ -31,7 +28,9 @@ pub enum PageId {
     /// A leaf page with no bound slots, by `BlockDef::id`: the pages read
     /// no values, so only the def tells them apart.
     System(u16),
-    /// A DEMO page, by `BlockDef::id`.
+    /// A DEMO page, by `BlockDef::id`: debug builds and tests, as the
+    /// tree's DEMO rows.
+    #[cfg(any(debug_assertions, feature = "test-support"))]
     Demo(u16),
 }
 
@@ -76,23 +75,32 @@ impl PageId {
         {
             return None;
         }
-        Some(if DEMO_BLOCKS.iter().any(|b| core::ptr::eq(b.def, def)) {
-            PageId::Demo(def.id)
-        } else {
-            PageId::System(def.id)
-        })
+        #[cfg(any(debug_assertions, feature = "test-support"))]
+        if DEMO_BLOCKS.iter().any(|b| core::ptr::eq(b.def, def)) {
+            return Some(PageId::Demo(def.id));
+        }
+        Some(PageId::System(def.id))
     }
 
     /// The parameter bound to encoder `idx` on this page, if any.
     pub fn binding(&self, idx: usize) -> Option<ParamAddr> {
-        let table: &[ParamAddr] = match *self {
-            PageId::Demo(id) if id == reg::DEMO_WAVES.id => &DEMO_WAVES,
-            PageId::Demo(id) if id == reg::DEMO_SHAPES.id => &DEMO_SHAPES,
-            PageId::Demo(id) if id == reg::DEMO_MOTION.id => &DEMO_MOTION,
-            PageId::Demo(id) if id == reg::DEMO_FM.id => &DEMO_FM,
+        self.table().get(idx).copied()
+    }
+
+    /// The page's encoder bindings: a DEMO page's borrowed params, none
+    /// on any other leaf.
+    fn table(self) -> &'static [ParamAddr] {
+        match self {
+            #[cfg(any(debug_assertions, feature = "test-support"))]
+            PageId::Demo(id) if id == reg::DEMO_WAVES.id => &demo::DEMO_WAVES,
+            #[cfg(any(debug_assertions, feature = "test-support"))]
+            PageId::Demo(id) if id == reg::DEMO_SHAPES.id => &demo::DEMO_SHAPES,
+            #[cfg(any(debug_assertions, feature = "test-support"))]
+            PageId::Demo(id) if id == reg::DEMO_MOTION.id => &demo::DEMO_MOTION,
+            #[cfg(any(debug_assertions, feature = "test-support"))]
+            PageId::Demo(id) if id == reg::DEMO_FM.id => &demo::DEMO_FM,
             _ => &[],
-        };
-        table.get(idx).copied()
+        }
     }
 
     /// Read 6 normalized (0..1) encoder values from params for this page.
@@ -139,35 +147,44 @@ impl PageId {
     }
 }
 
-/// Demo pages borrow params from several blocks (spec §5: `envelopes[1]` is
-/// addressed as `Env(Env2)`).
-const DEMO_WAVES: [ParamAddr; 6] = [
-    ParamAddr::new(BlockRef::VoiceFx, VoiceFxParams::P1),
-    ParamAddr::new(BlockRef::VoiceFx, VoiceFxParams::P2),
-    ParamAddr::new(BlockRef::VoiceFx, VoiceFxParams::P3),
-    ParamAddr::new(BlockRef::VoiceFx, VoiceFxParams::MIX),
-    ParamAddr::new(BlockRef::Filter, FilterParams::RESONANCE),
-    ParamAddr::new(BlockRef::Out, OutParams::PAN),
-];
-const DEMO_SHAPES: [ParamAddr; 6] = [
-    ParamAddr::new(BlockRef::Out, OutParams::VOLUME),
-    ParamAddr::new(BlockRef::Filter, FilterParams::CUTOFF),
-    ParamAddr::new(BlockRef::Out, OutParams::PAN),
-    ParamAddr::new(BlockRef::Filter, FilterParams::LEVEL),
-    ParamAddr::new(BlockRef::Filter, FilterParams::RESONANCE),
-    ParamAddr::new(BlockRef::VoiceFx, VoiceFxParams::MIX),
-];
-const DEMO_MOTION: [ParamAddr; 6] = [
-    ParamAddr::new(BlockRef::Env(EnvSlot::Env1), EnvParams::ATTACK),
-    ParamAddr::new(BlockRef::Env(EnvSlot::Env1), EnvParams::DECAY),
-    ParamAddr::new(BlockRef::Env(EnvSlot::Env1), EnvParams::SUSTAIN),
-    ParamAddr::new(BlockRef::Env(EnvSlot::Env1), EnvParams::RELEASE),
-    ParamAddr::new(BlockRef::Env(EnvSlot::Env2), EnvParams::ATTACK),
-    ParamAddr::new(BlockRef::Env(EnvSlot::Env2), EnvParams::DECAY),
-];
-const DEMO_FM: [ParamAddr; 4] = [
-    ParamAddr::new(BlockRef::Algo, AlgoParams::ALG_A),
-    ParamAddr::new(BlockRef::AlgoOp(Op::A), AlgoOpParams::FEEDBACK),
-    ParamAddr::new(BlockRef::AlgoOp(Op::B), AlgoOpParams::FEEDBACK),
-    ParamAddr::new(BlockRef::AlgoOp(Op::C), AlgoOpParams::FEEDBACK),
-];
+/// DEMO pages' encoders, params borrowed from several blocks (spec §5:
+/// `envelopes[1]` is addressed as `Env(Env2)`).
+#[cfg(any(debug_assertions, feature = "test-support"))]
+mod demo {
+    use crate::addr::{BlockRef, Op, ParamAddr};
+    use crate::dsp::algo::params::{AlgoOpParams, AlgoParams};
+    use crate::dsp::modulator::EnvSlot;
+    use crate::dsp::voice_fx::params::VoiceFxParams;
+    use crate::params::{EnvParams, FilterParams, OutParams};
+
+    pub(super) const DEMO_WAVES: [ParamAddr; 6] = [
+        ParamAddr::new(BlockRef::VoiceFx, VoiceFxParams::P1),
+        ParamAddr::new(BlockRef::VoiceFx, VoiceFxParams::P2),
+        ParamAddr::new(BlockRef::VoiceFx, VoiceFxParams::P3),
+        ParamAddr::new(BlockRef::VoiceFx, VoiceFxParams::MIX),
+        ParamAddr::new(BlockRef::Filter, FilterParams::RESONANCE),
+        ParamAddr::new(BlockRef::Out, OutParams::PAN),
+    ];
+    pub(super) const DEMO_SHAPES: [ParamAddr; 6] = [
+        ParamAddr::new(BlockRef::Out, OutParams::VOLUME),
+        ParamAddr::new(BlockRef::Filter, FilterParams::CUTOFF),
+        ParamAddr::new(BlockRef::Out, OutParams::PAN),
+        ParamAddr::new(BlockRef::Filter, FilterParams::LEVEL),
+        ParamAddr::new(BlockRef::Filter, FilterParams::RESONANCE),
+        ParamAddr::new(BlockRef::VoiceFx, VoiceFxParams::MIX),
+    ];
+    pub(super) const DEMO_MOTION: [ParamAddr; 6] = [
+        ParamAddr::new(BlockRef::Env(EnvSlot::Env1), EnvParams::ATTACK),
+        ParamAddr::new(BlockRef::Env(EnvSlot::Env1), EnvParams::DECAY),
+        ParamAddr::new(BlockRef::Env(EnvSlot::Env1), EnvParams::SUSTAIN),
+        ParamAddr::new(BlockRef::Env(EnvSlot::Env1), EnvParams::RELEASE),
+        ParamAddr::new(BlockRef::Env(EnvSlot::Env2), EnvParams::ATTACK),
+        ParamAddr::new(BlockRef::Env(EnvSlot::Env2), EnvParams::DECAY),
+    ];
+    pub(super) const DEMO_FM: [ParamAddr; 4] = [
+        ParamAddr::new(BlockRef::Algo, AlgoParams::ALG_A),
+        ParamAddr::new(BlockRef::AlgoOp(Op::A), AlgoOpParams::FEEDBACK),
+        ParamAddr::new(BlockRef::AlgoOp(Op::B), AlgoOpParams::FEEDBACK),
+        ParamAddr::new(BlockRef::AlgoOp(Op::C), AlgoOpParams::FEEDBACK),
+    ];
+}

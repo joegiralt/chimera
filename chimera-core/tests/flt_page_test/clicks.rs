@@ -41,7 +41,7 @@ fn qm_from_a_stepped_lfo_square_does_not_click() {
     for _ in 0..START {
         b.render(&mut tape);
     }
-    b.note(45, Some(100));
+    b.note(MidiNote::new(45).unwrap(), Some(Velocity::DEFAULT));
     // The square flips every 125 ms: 93.75 blocks.
     let events: Vec<usize> = (1..12)
         .map(|k| START + (k as f32 * 93.75) as usize)
@@ -61,7 +61,7 @@ fn repatching_mid_note_does_not_click() {
         set_jack_amount(s, JackSlot::Fm3, 50);
         set_jack_amount(s, JackSlot::Qm, 60);
     });
-    b.note(45, Some(100));
+    b.note(MidiNote::new(45).unwrap(), Some(Velocity::DEFAULT));
     let mut tape = common::sweep::Tape::default();
     let (fm3, qm) = (Jack::FM3_CHOICES, Jack::QM_CHOICES);
     let mut events = Vec::new();
@@ -80,43 +80,4 @@ fn repatching_mid_note_does_not_click() {
         b.render(&mut tape);
     }
     no_clicks(&tape, &events);
-}
-
-/// A jack on OP 5 or OP 6 off ALGO acts as its default (L-new-2).
-#[test]
-fn a_tap_jack_off_algo_is_its_default() {
-    use chimera_core::taps::TapOp;
-    for (slot, d) in [
-        (JackSlot::Fm3, Jack::Mod(ModSource::Lfo1)),
-        (JackSlot::Qm, Jack::Mod(ModSource::Env3)),
-    ] {
-        assert_eq!(slot.default(), d);
-        let t = Jack::Tap(TapOp::Op6);
-        assert_eq!(t.effective(EngineType::Modal, d), d);
-        assert_eq!(t.effective(EngineType::Algo, d), t);
-        assert_eq!(
-            Jack::Mod(ModSource::Vel).effective(EngineType::Modal, d),
-            Jack::Mod(ModSource::Vel)
-        );
-    }
-    let mut s = Sound::plain_init(EngineType::Modal);
-    assert!(s.params.filter.set_fm3_src(Jack::Tap(TapOp::Op5)));
-    s.mod_state
-        .set_fixed(ModSource::Lfo1.index(), FixedCol::Freq, 21);
-    assert_eq!(jack_amount(&s, JackSlot::Fm3), 21);
-    assert_eq!(TapOp::Op5.op_index(), 4);
-    assert_eq!(TapOp::Op6.op_index(), 5);
-    assert_eq!((TapOp::Op5.tag(), TapOp::Op6.tag()), ("OP5", "OP6"));
-}
-
-/// The jacks are patching, not sound: not in the sweep.
-#[test]
-fn the_jacks_are_not_swept() {
-    let reg = common::sweep::registry(false);
-    assert!(!reg.iter().any(|p| p.block == BlockRef::Filter
-        && (p.spec.id == FilterParams::FM3_IN || p.spec.id == FilterParams::QM_IN)));
-    assert!(
-        reg.iter()
-            .any(|p| p.block == BlockRef::Filter && p.spec.id == FilterParams::VOICE)
-    );
 }

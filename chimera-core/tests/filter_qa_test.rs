@@ -21,6 +21,7 @@ use chimera_core::params::EngineType;
 use chimera_core::part::PartParams;
 use chimera_core::preset::Sound;
 use chimera_core::taps::TapOp;
+use chimera_core::{MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
 use common::sweep::{BPS, Bench, Patch, Tape, db, within_ceiling};
 
@@ -50,10 +51,10 @@ fn play(b: &mut Bench, notes: &[(u8, usize, usize)], blocks: usize) -> Tape {
     for i in 0..blocks {
         for &(n, on, off) in notes {
             if i == on {
-                b.note(n, Some(100));
+                b.note(MidiNote::new(n).unwrap(), Some(Velocity::DEFAULT));
             }
             if i == off {
-                b.note(n, None);
+                b.note(MidiNote::new(n).unwrap(), None);
             }
         }
         b.render(&mut t);
@@ -155,11 +156,11 @@ fn taps_on_algo() {
                     let mut t = Tape::default();
                     for i in 0..end {
                         match i {
-                            0 => b.note(48, Some(100)),
+                            0 => b.note(MidiNote::new(48).unwrap(), Some(Velocity::DEFAULT)),
                             _ if i == jump && amt == 0 => {
                                 b.edit_sound(|s| s.params.taps.set(op, col, 127))
                             }
-                            _ if i == off => b.note(48, None),
+                            _ if i == off => b.note(MidiNote::new(48).unwrap(), None),
                             _ => {}
                         }
                         b.render(&mut t);
@@ -501,10 +502,10 @@ fn sem_controls_qa() {
         let mut t = Tape::default();
         for i in 0..end {
             if i == 0 {
-                b.note(48, Some(100));
+                b.note(MidiNote::new(48).unwrap(), Some(Velocity::DEFAULT));
             }
             if i == off {
-                b.note(48, None);
+                b.note(MidiNote::new(48).unwrap(), None);
             }
             if (turn_at..turn_at + 256).contains(&i) {
                 let k = i - turn_at;
@@ -521,9 +522,9 @@ fn sem_controls_qa() {
         let mut u = Tape::default();
         for i in 0..end {
             match i {
-                0 => j.note(48, Some(100)),
+                0 => j.note(MidiNote::new(48).unwrap(), Some(Velocity::DEFAULT)),
                 _ if i == turn_at => j.turn_sound(|s| set(s, 1.0)),
-                _ if i == off => j.note(48, None),
+                _ if i == off => j.note(MidiNote::new(48).unwrap(), None),
                 _ => {}
             }
             j.render(&mut u);

@@ -171,6 +171,10 @@ static B64: [u8; 256] = {
 };
 
 /// One base64 quad: its bytes and how many. Padding only in the last.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "bank 1 is frozen: by value grows it 8-24 B (chimera#30)"
+)]
 fn quad(q: &[u8; 4], last: bool) -> Option<([u8; 3], usize)> {
     let pad = match q {
         [_, _, b'=', b'='] => 2,

@@ -129,7 +129,6 @@ fn whole(held: &[u8], _rate: u16, p: &TapeEngineParams, note: u8, blocks: usize)
 
 /// The same, streamed: its heads in the table, the rest read off `card`
 /// through the card model at `latency`.
-#[allow(clippy::too_many_arguments)]
 fn streamed(
     card: &Path,
     head: &SourceHead,

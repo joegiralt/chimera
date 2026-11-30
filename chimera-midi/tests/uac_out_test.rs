@@ -290,7 +290,7 @@ fn level_changes_ease_across_a_block() {
     let mut c = Counts::default();
     let mut g = uac_out::Fade::new();
     r.push(RING - 1, |_| [1 << 30, 1 << 30]);
-    let half = (1 << 30) as f32 / 2_147_483_648.0;
+    let half: f32 = 0.5; // 1 << 30 as Q31
     let mut out = [0.0f32; 2 * BLOCK];
     uac_out::play(&r, &mut d, &mut c, &mut g, 1.0, &mut out);
     let mut out = [0.0f32; 2 * BLOCK];

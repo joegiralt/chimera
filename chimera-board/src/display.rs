@@ -143,11 +143,13 @@ pub struct Stm32Display<SPI, DC, RST, CS> {
     /// out; the framebuffer keeps the canonical palette.
     palette: Palette,
     /// The panel's mode as read back (ADR 0326); no check in `sd-probe`.
-    #[cfg_attr(feature = "sd-probe", allow(dead_code))]
+    #[cfg_attr(
+        feature = "sd-probe",
+        expect(dead_code, reason = "the SD probe draws no health")
+    )]
     health: Health,
     cpu_hz: u32,
     /// THEME's GAMMA as last pushed, for a re-init to push again.
-    #[cfg_attr(feature = "sd-probe", allow(dead_code))]
     gamma: Gamma,
 }
 

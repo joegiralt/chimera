@@ -616,7 +616,7 @@ fn steady_two_pole_rms(width: f32, seed: u32) -> f32 {
         st ^= st << 13;
         st ^= st >> 17;
         st ^= st << 5;
-        let x = k_n * (st as i32) as f32 / 2_147_483_648.0;
+        let x = k_n * (st as i32) as f32 / chimera_core::dsp::TWO_POW_31;
         y1 += c * (x - y1);
         y2 += c * (y1 - y2);
         if i >= settle {

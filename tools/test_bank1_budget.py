@@ -95,7 +95,7 @@ class TheFile(unittest.TestCase):
         bench = re.search(r'^bench_sets := "([^"]*)"', just, re.M).group(1).split()
         # `check`'s header may carry parameters (`$CHIMERA_STAMP_CLEAN`).
         start = re.search(r"^check(?: [^\n]*)?:$", just, re.M).start()
-        check = just[start : just.index("\nstack-check:")]
+        check = just[start : re.search(r"^stack-check(?: [^\n]*)?:$", just, re.M).start()]
         # Walk check's firmware builds: each bank-2 build is measured by the
         # next `just check-bank1`, under its own name, before another set is
         # built. A new build line without its guard fails here.

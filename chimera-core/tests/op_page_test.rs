@@ -22,6 +22,7 @@ use chimera_core::ui::block_registry::{ALGO_CHAIN, ALGO_FEEDBACK, ALGO_OP_PAGES,
 use chimera_core::ui::op_page::{band_curve, grain_curve, shown};
 use chimera_core::ui::view::{SlotCtx, view};
 use chimera_core::ui::{UiState, draw, part_page, theme};
+use chimera_core::{MidiNote, Velocity};
 use chimera_hal::testkit::MemStore;
 use chimera_hal::{ButtonId, EncoderId};
 use common::sweep::{Bench, Patch};
@@ -228,14 +229,15 @@ impl Live {
 
     fn hold_note(&mut self, n: u8) {
         self.release();
-        self.bench.note(n, Some(100));
+        self.bench
+            .note(MidiNote::new(n).unwrap(), Some(Velocity::DEFAULT));
         self.held = Some(n);
         self.run(SETTLE);
     }
 
     fn release(&mut self) {
         if let Some(n) = self.held.take() {
-            self.bench.note(n, None);
+            self.bench.note(MidiNote::new(n).unwrap(), None);
         }
     }
 

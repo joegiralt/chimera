@@ -360,7 +360,7 @@ const SLOT: chimera_engine::bank2::DoorSlot<MidiUiDoor> =
     unsafe { chimera_engine::bank2::DoorSlot::new(chimera_engine::bank2::MIDI_UI_DOOR_ADDR) };
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.door.midi_ui")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.midi_ui"))]
 #[used]
 static MIDI_UI_DOOR: MidiUiDoor = MidiUiDoor::OWN;
 

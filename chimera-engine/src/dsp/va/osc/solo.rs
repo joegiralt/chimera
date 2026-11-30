@@ -46,7 +46,10 @@ pub struct SoloEntry(SoloRender);
 
 impl SoloEntry {
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the block kernel's inputs, read where they live: bundling them would only be unpacked here"
+    )]
     pub fn render(
         &self,
         run: SoloRun,
@@ -95,7 +98,10 @@ impl SoloDoor {
 
     /// AM's corrected render (`VaEngine::render_am_kinks`); without
     /// `bank2`, AM calls it directly.
-    #[cfg_attr(not(feature = "bank2"), allow(dead_code))]
+    #[cfg_attr(
+        not(feature = "bank2"),
+        expect(dead_code, reason = "AM's path plays from bank 2")
+    )]
     #[inline(always)]
     pub(in crate::dsp::va) fn am(
         &self,
@@ -115,7 +121,7 @@ const SLOT: crate::bank2::DoorSlot<SoloDoor> =
     unsafe { crate::bank2::DoorSlot::new(crate::bank2::VA_SOLO_DOOR_ADDR) };
 
 #[cfg(feature = "bank2")]
-#[unsafe(link_section = ".bank2.door.va_solo")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2.door.va_solo"))]
 #[used]
 static SOLO_DOOR: SoloDoor = SoloDoor::OWN;
 
@@ -209,7 +215,6 @@ impl Drop for ForcePairs {
 /// A plain render's solo: OSC 1's instance (`<true, true>`, recording,
 /// flipping) or OSC 2's (`<false, false>`), the saw with the pulse quiet.
 #[inline(never)]
-#[allow(clippy::too_many_arguments)]
 fn play(
     run: SoloRun,
     at: OnAnchor<'_>,
