@@ -55,6 +55,9 @@ pub(crate) struct BoardDoor {
     /// A TAPE source's room on the card, before its `put` (private #769).
     #[cfg(feature = "card-put")]
     pub(crate) make_room: crate::sd::MakeRoom,
+    /// `stats`' stream lines (`card_dma::tally`).
+    #[cfg(feature = "usb-console")]
+    pub(crate) tally: fn(&mut crate::card_dma::IrqMark, u64) -> chimera_core::console::StreamTally,
 }
 
 // The board's slot is 0x80 bytes, up to the UI's table.
@@ -80,6 +83,8 @@ static BOARD_DOOR: BoardDoor = BoardDoor {
     panel_stats: crate::display::stats_lines,
     #[cfg(feature = "card-put")]
     make_room: crate::sd::make_room,
+    #[cfg(feature = "usb-console")]
+    tally: crate::card_dma::tally,
 };
 
 /// `BOARD_DOOR`'s slot.

@@ -433,7 +433,7 @@ pub(crate) type MakeRoom =
 /// the source is there already, sealed. A card that fails says so to the
 /// `put`. Bank 2's (`BoardDoor::make_room`).
 #[cfg(all(feature = "bank2", feature = "card-put"))]
-#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_put.make_room"))]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_board.make_room"))]
 pub(crate) fn make_room(
     store: &mut SdStore,
     request: &Result<chimera_core::console::Request, chimera_core::console::Refusal>,

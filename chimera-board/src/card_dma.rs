@@ -165,8 +165,13 @@ impl IrqMark {
 }
 
 /// `stats`' stream lines at `wall` (`WallClock`'s cycles): the IRQ's
-/// share since `mark`, which moves to now.
+/// share since `mark`, which moves to now. Bank 2's, as the streams' work
+/// is (`BoardDoor::tally`): closed, nothing streams and none are printed.
 #[cfg(feature = "usb-console")]
+#[cfg_attr(
+    all(target_os = "none", feature = "bank2"),
+    unsafe(link_section = ".bank2_board.tally")
+)]
 pub fn tally(mark: &mut IrqMark, wall: u64) -> chimera_core::console::StreamTally {
     use chimera_core::console::{PerMille, StreamTally};
     use chimera_hal::units::Millis;

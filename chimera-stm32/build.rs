@@ -466,8 +466,9 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // The panel's health check (ADR 0326, `BoardDoor::panel`): the read and
     // `tend` (`.bank2_panel.*`) and the check's logic, and a TAPE source's
     // room on the card before its `put` (`BoardDoor::make_room`,
-    // `.bank2_put.*`). An S4 group.
-    let panel = "    *(.bank2_put .bank2_put.*);\n    *(.bank2_panel .bank2_panel.* .text.*11chimera_hal5panel4tend*
+    // `.bank2_board.*`), and `stats`' stream lines (`BoardDoor::tally`). An
+    // S4 group.
+    let panel = "    *(.bank2_board .bank2_board.*);\n    *(.bank2_panel .bank2_panel.* .text.*11chimera_hal5panel4tend*
       .text.*11chimera_hal5panel6Health5judge* .text.*11chimera_hal5panel6Health3due*);\n";
     // S4 groups.
     let delay_sync = "    *(.text.*5delay4sync* .rodata.*5delay4sync*
