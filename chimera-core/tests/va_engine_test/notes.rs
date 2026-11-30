@@ -105,11 +105,14 @@ fn bills_follow_the_mode() {
             mode,
             ..VaParams::default()
         };
-        assert_eq!(VaEngine::cost(&p), VaEngine::mode_cost(mode));
+        // FM's turns under the default saw OSC 2 (ADR 0357)
+        let steps = if mode == VaMode::Fm { 70 } else { 0 };
+        let playing = VaEngine::mode_cost(mode) + Cost(steps);
+        assert_eq!(VaEngine::cost(&p), playing);
         with_engine(|e| {
             assert_eq!(e.playing_cost(), None);
             e.note_on(A4, &p, part(0), SR);
-            assert_eq!(e.playing_cost(), Some(VaEngine::mode_cost(e.mode())));
+            assert_eq!(e.playing_cost(), Some(playing));
             assert_eq!(e.mode(), mode);
         });
     }

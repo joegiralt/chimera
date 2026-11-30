@@ -227,7 +227,7 @@ fn noise_off_is_bit_identical() {
             }
         }
     }
-    assert_eq!(h, 0x822e_87e3_5cd8_723d, "hash {h:#018x}");
+    assert_eq!(h, 0xc544_f957_b731_928c, "hash {h:#018x}");
 }
 
 /// A modulated CRSE written raw: NaN lands on 0 semitones, the far ends on

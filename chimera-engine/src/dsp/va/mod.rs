@@ -7,6 +7,7 @@
 
 pub mod blep;
 pub mod combine;
+mod fm;
 pub mod lbfm;
 mod modes;
 pub mod noise;
@@ -85,6 +86,11 @@ pub const COST_BITS: Cost = Cost(540);
 /// crossed either way at the 0.45 cap, a divide a crossing) + 134.4 + 29.4
 /// + 77.8 (5.1 of it the modulator's scaling) + 29.9 + 95 = 575.8.
 pub const COST_FM: Cost = Cost(590); // 0.4 unit: FM top 751 against 741 (ADR 0343)
+/// FM under a stepped OSC 2 (WAVE2 past the triangle), over `COST_FM`
+/// (ADR 0357, counted, not read on the unit): OSC 1's instance taking
+/// turns +14.5, OSC 2 marking its steps +3.3, six turns a block 31.9, their
+/// marks 3.8 and the marks' move 8.3 = 61.8.
+pub const COST_FM_STEPS: Cost = Cost(70);
 /// LOOPFM: 84.7 (OSC 1's `render_loop`: its round with the closed form's
 /// divide, the wrap at the 0.45 cap with the jitter's draw; the scale
 /// ramps per block) + 70.1 (OSC 2's) + 37.8 + 52.9 (no VarOsc runs: the
@@ -275,10 +281,13 @@ pub const SYNC_MASTER_HZ: f32 = 7_000.0;
 /// A MODE duck's gain over one block, if one runs.
 type Gain = Option<&'static [f32; BLOCK_SIZE]>;
 
-/// `render_loopfm` as the door carries it (ADR 0163, LOOPFM's whole render).
 /// AM's render as the door carries it (`VaEngine::render_am_kinks`).
 pub type AmRender = fn(&mut VaEngine, &mut [f32; BLOCK_SIZE], &Lanes, Gain);
 
+/// FM's, with its index `ix` (`VaEngine::render_fm`).
+pub type FmRender = fn(&mut VaEngine, &mut [f32; BLOCK_SIZE], &Lanes, Gain, (f32, f32));
+
+/// `render_loopfm` as the door carries it (ADR 0163, LOOPFM's whole render).
 pub type LoopFmRender = fn(&mut VaEngine, &mut [f32; BLOCK_SIZE], &Lanes, Gain, f32, [f32; 2]);
 
 /// The MODE duck's length each way, two blocks.
@@ -680,7 +689,16 @@ impl VaEngine {
     }
 
     pub fn cost(p: &VaParams) -> Cost {
-        Self::mode_cost(p.mode)
+        Self::mode_cost(p.mode) + Self::steps_cost(p.mode, p.wave[1])
+    }
+
+    /// What OSC 2's steps add at WAVE2 `wave`: FM's turns (ADR 0357).
+    fn steps_cost(m: VaMode, wave: f32) -> Cost {
+        if m == VaMode::Fm && wave > osc::TRI {
+            COST_FM_STEPS
+        } else {
+            Cost::ZERO
+        }
     }
 
     /// NOISE's pass a sample, per KIND, when it plays (ADR 0197).
@@ -693,9 +711,13 @@ impl VaEngine {
         }
     }
 
-    /// The playing MODE's bill, while a note sounds.
+    /// The bill of the playing MODE at its playing WAVE2, while a note
+    /// sounds.
     pub fn playing_cost(&self) -> Option<Cost> {
-        self.active.then(|| Self::mode_cost(self.playing))
+        // before its first block, the costlier
+        let wave = self.wave[1].value().unwrap_or(1.0);
+        self.active
+            .then(|| Self::mode_cost(self.playing) + Self::steps_cost(self.playing, wave))
     }
 
     /// A glide steal's ratio now, 1 at rest.

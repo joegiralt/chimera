@@ -27,7 +27,7 @@ impl VaEngine {
     #[inline(never)]
     pub(super) fn render_am(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
         #[cfg(feature = "bank2")]
-        if osc::solo::through_am(|t| t.am(self, out, l, gain)).is_none() {
+        if osc::solo::through_whole(|t| t.am(self, out, l, gain)).is_none() {
             self.run(out, l, PlainMode::Am, gain);
         }
         #[cfg(not(feature = "bank2"))]
@@ -39,7 +39,7 @@ impl VaEngine {
     /// marks, its wraps and sub flips, are the block's), and the operator's
     /// corrector (`AmKinks`) steps and bends the product at each, one
     /// sample late. Bank 2's (`*8VaEngine15render_am_kinks*`), reached
-    /// through the solos' table (`osc::solo::through_am`).
+    /// through the solos' table (`osc::solo::through_whole`).
     #[inline(never)]
     pub fn render_am_kinks(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
         let Self {
@@ -143,66 +143,6 @@ impl VaEngine {
     #[inline(never)]
     pub(super) fn render_max(&mut self, out: &mut [f32; BLOCK_SIZE], l: &Lanes, gain: Gain) {
         self.run(out, l, PlainMode::Max, gain);
-    }
-
-    /// FM (private #601): OSC 2 plain, at unit peak times the index `ix` (from,
-    /// to), drives OSC 1's read rate `inc·(1 + I·b)` through zero; the
-    /// operator plays OSC 1 alone, with the sub and the chain gain.
-    #[inline(never)]
-    pub(super) fn render_fm(
-        &mut self,
-        out: &mut [f32; BLOCK_SIZE],
-        l: &Lanes,
-        gain: Gain,
-        ix: (f32, f32),
-    ) {
-        let Self {
-            osc: [o1, o2],
-            stab,
-            jit,
-            osc2: b,
-            marks: mk,
-            ..
-        } = self;
-        let js = JitterScale::new(l.d);
-        o2.render::<BLOCK_SIZE, false, false, false, false>(
-            b,
-            mk,
-            &l.osc[1],
-            &mut jit[1],
-            &mut jitter_draw(stab, JitterScale::new(l.d)),
-            &ZEROS,
-            (0.0, 0.0),
-        );
-        let s = 1.0 / l.pk.b;
-        let (mut x, dx) = (ix.0 * s, step_of(ix, BLOCK_SIZE) * s);
-        for v in b.iter_mut() {
-            x += dx;
-            *v *= x;
-        }
-        // OSC 1's MOD render is bank 2's with `bank2` (ADR 0163). Closed,
-        // the voice is silent and OSC 1 waits as it was.
-        let mut osc1 = |f: &osc::door::ModEntry| {
-            f.render(o1, out, mk, &l.osc[0], &mut jit[0], stab, js, b, (1.0, 0.0))
-        };
-        #[cfg(feature = "bank2")]
-        if crate::bank2::DOOR_CELL
-            .with(|d| osc1(&d.va.osc1_mod))
-            .is_none()
-        {
-            out.fill(0.0);
-            return;
-        }
-        #[cfg(not(feature = "bank2"))]
-        osc1(&osc::door::OSC1_MOD);
-        #[cfg(any(test, feature = "test-support"))]
-        {
-            self.backwards = self.osc2.iter().any(|&v| v < -1.0);
-        }
-        match gain {
-            Some(g) => self.operator::<true>(out, l, VaMode::Fm, g),
-            None => self.operator::<false>(out, l, VaMode::Fm, &DUCK_UP[1]),
-        }
     }
 
     /// LOOPFM (private #613) at BLEND `x` and each oscillator's WAVE `wave`: each

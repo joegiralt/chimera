@@ -416,6 +416,10 @@ struct Blk {
     flip: f32,
 }
 
+/// The triangle's anchor on WAVE: above it the wave holds a saw or a
+/// pulse, which step.
+pub const TRI: f32 = Wave::Tri.anchor().get();
+
 /// "No wrap" in a wrap buffer (a wrap's `t` is in 0..=1).
 pub const NO_WRAP: f32 = -1.0;
 
@@ -473,6 +477,16 @@ struct Leg {
     rd: f32,
     held: f32,
     acc: f32,
+}
+
+/// OSC 2's step as OSC 1's read takes it (`door::jump`), `t` samples ago:
+/// PHASE's `jump` of the read in cycles, or FM's of its rate, cycles a
+/// sample before and after it (`rates`).
+#[derive(Clone, Copy)]
+struct Turn {
+    t: f32,
+    jump: f32,
+    rates: [f32; 2],
 }
 
 #[derive(Clone, Copy, Debug)]

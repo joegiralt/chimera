@@ -41,7 +41,8 @@ fn va_bills_each_mode() {
         (Ring, 540, [7, 6, 7, 7]),
         (Xor, 550, [7, 5, 7, 7]),
         (Bits, 540, [7, 6, 7, 7]),
-        (Fm, 590, [7, 5, 7, 7]),
+        // FM under WAVE2's saw (INIT's), its turns billed (ADR 0357).
+        (Fm, 660, [6, 5, 6, 6]),
         // AM with its product corrected (private #660, ADR 0321).
         (Am, 630, [7, 5, 6, 6]),
         (Max, 550, [7, 5, 7, 7]),
@@ -59,6 +60,23 @@ fn va_bills_each_mode() {
         let voice = Voice::cost(&p, &ModState::new()).0;
         assert_eq!(voice, bill + 83 + 78, "{mode:?}");
         assert_eq!(at(voice), voices, "{mode:?}");
+    }
+}
+
+/// FM's turns bill only under a stepped OSC 2 (ADR 0357): WAVE2 past the
+/// triangle, or a route on it; a sine or a triangle bills FM as before.
+#[test]
+fn fm_bills_its_turns_under_a_stepped_modulator() {
+    use chimera_core::addr::{BlockRef, ParamAddr};
+    use chimera_core::dsp::va::{VaMode, VaParams};
+    let mut p = va_sound(VaMode::Fm);
+    let wave2 = ParamAddr::new(BlockRef::Va, VaParams::WAVE2);
+    let routed = routes(&[(ModSource::Lfo1, wave2, 64)]);
+    for (wave, bill) in [(0.0, 590), (1.0 / 3.0, 590), (0.34, 660), (1.0, 660)] {
+        p.va.wave[1] = wave;
+        assert_eq!(EngineSlot::cost(&p, &ModState::new()), Cost(bill), "{wave}");
+        // a route on WAVE2 bills its own 80 too
+        assert_eq!(EngineSlot::cost(&p, &routed), Cost(660 + 80), "{wave}");
     }
 }
 

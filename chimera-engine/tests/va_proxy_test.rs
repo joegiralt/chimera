@@ -70,8 +70,8 @@ fn print(blocks: &[[f32; BLOCK_SIZE]]) -> u64 {
 /// called in place; SOFT SYNC's at `52b48dd7`, OSC 2's reversing render
 /// called in place; LOOPFM's re-recorded for its curve, private #683).
 const BEFORE: [(VaMode, u8, u64); 6] = [
-    (VaMode::Fm, 48, 0x69d1_9009_2f94_a263),
-    (VaMode::Fm, 84, 0xe30a_41c6_2610_2b05),
+    (VaMode::Fm, 48, 0x3b7d_9185_e087_727d),
+    (VaMode::Fm, 84, 0x9a1e_be72_991c_653b),
     (VaMode::LoopFm, 48, 0x620a_6450_4bc7_8c8d),
     (VaMode::LoopFm, 84, 0x1a58_7bd1_ec9e_d042),
     (VaMode::SoftSync, 48, 0x08e9_a681_9062_1129),

@@ -19,7 +19,8 @@ use crate::dsp::drum::engine::DrumEngine;
 use crate::dsp::drum::types::KernelBill;
 use crate::dsp::modal::{Halo, ModalEngine, ModalParams, Model, ResonatorMode, SymPool};
 use crate::dsp::tape_engine::{COST_WAVE_LEVEL, LEVEL_CENTS, TapeEngine, TapeMachine};
-use crate::dsp::va::{VA_OUT_GAIN, VaEngine, VaParams};
+use crate::dsp::va::osc::TRI;
+use crate::dsp::va::{COST_FM_STEPS, VA_OUT_GAIN, VaEngine, VaMode, VaParams};
 use crate::hw::Cost;
 use crate::in_place::{in_place_enum, move_out};
 use crate::modulation::{ModSource, ModState, amount_scale};
@@ -625,6 +626,7 @@ impl EngineSlot {
                 VaEngine::cost(&p.va)
                     + when(noise_billed(p, mods), VaEngine::noise_cost(p.va.noise_kind))
                     + when(wave_routed(mods), COST_WAVE_MOVE)
+                    + when(fm_steps_routed(p, mods), COST_FM_STEPS)
             }
             // With no kit to read (`Voice::drum_cost` reads one).
             EngineType::Drum => KernelBill::MAX_COST,
@@ -649,6 +651,13 @@ fn wave_routed(mods: &ModState) -> bool {
     [VaParams::WAVE1, VaParams::WAVE2]
         .into_iter()
         .any(|q| mods.moves_addr(ParamAddr::new(BlockRef::Va, q)))
+}
+
+/// FM's OSC 2 at a continuous WAVE2 a route can move to a stepped one.
+fn fm_steps_routed(p: &ParamSnapshot, mods: &ModState) -> bool {
+    p.va.mode == VaMode::Fm
+        && p.va.wave[1] <= TRI
+        && mods.moves_addr(ParamAddr::new(BlockRef::Va, VaParams::WAVE2))
 }
 
 /// VA's NOISE plays: LEVEL above 0, or a route moves it (ADR 0197).

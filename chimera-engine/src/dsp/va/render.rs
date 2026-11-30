@@ -4,7 +4,7 @@
 use chimera_hal::BLOCK_SIZE;
 
 use super::combine::{Peaks, am_gain, am_reach, ring_gain};
-use super::osc::{Ramps, SubEdge, wave_reach};
+use super::osc::{self, Ramps, SubEdge, wave_reach};
 use super::params::{VaMode, VaParams};
 use super::stability::depth;
 use super::{
@@ -150,7 +150,11 @@ impl VaEngine {
                 let (i0, di) = l.osc[0].inc;
                 let inc = i0.max(i0 + di * BLOCK_SIZE as f32);
                 let (from, to) = self.fm.step(fm_index(unit(p.amount), inc));
-                self.render_fm(out, &l, gain, (from.min(fm_cap(inc)), to))
+                let ix = (from.min(fm_cap(inc)), to);
+                // bank 2's; closed, silent, both oscillators as they were
+                if osc::solo::through_whole(|t| t.fm(self, out, &l, gain, ix)).is_none() {
+                    out.fill(0.0);
+                }
             }
             VaMode::LoopFm => {
                 let (x, wave) = (unit(p.amount), [unit(p.wave[0]), unit(p.wave[1])]);

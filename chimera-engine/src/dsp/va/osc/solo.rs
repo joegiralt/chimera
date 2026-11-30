@@ -75,12 +75,13 @@ const MAGIC: Magic = Magic(0xB2A5_0283);
 /// The solos' table, at its own slot after the door (`VA_SOLO_DOOR_ADDR`,
 /// `bank2.x`), and AM's corrected render beside it (private #660: the main door's
 /// table has no room left). Its entries are private, called only through
-/// `through` and `through_am`.
+/// `through` and `through_whole`.
 #[repr(C)]
 pub struct SoloDoor {
     magic: Magic,
     solo: SoloEntry,
     am: crate::dsp::va::AmRender,
+    fm: crate::dsp::va::FmRender,
 }
 
 impl SoloDoor {
@@ -88,6 +89,7 @@ impl SoloDoor {
         magic: MAGIC,
         solo: SoloEntry(play),
         am: crate::dsp::va::VaEngine::render_am_kinks,
+        fm: crate::dsp::va::VaEngine::render_fm,
     };
 
     /// The plain renders' solo (`play`).
@@ -111,6 +113,19 @@ impl SoloDoor {
         gain: crate::dsp::va::Gain,
     ) {
         (self.am)(e, out, l, gain)
+    }
+
+    /// FM's render (`VaEngine::render_fm`).
+    #[inline(always)]
+    pub(in crate::dsp::va) fn fm(
+        &self,
+        e: &mut crate::dsp::va::VaEngine,
+        out: &mut [f32; BLOCK_SIZE],
+        l: &crate::dsp::va::Lanes,
+        gain: crate::dsp::va::Gain,
+        ix: (f32, f32),
+    ) {
+        (self.fm)(e, out, l, gain, ix)
     }
 }
 
@@ -155,10 +170,10 @@ pub fn through<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
     }
 }
 
-/// `f` on the table for AM's render: `through`'s, but never forced to
-/// pairs (AM's oscillators are always its listing pairs).
+/// `f` on the table for AM's render or FM's: `through`'s, but never forced
+/// to pairs (they play no solo).
 #[inline(always)]
-pub fn through_am<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
+pub fn through_whole<R>(f: impl FnOnce(&SoloDoor) -> R) -> Option<R> {
     #[cfg(all(feature = "bank2", target_os = "none"))]
     {
         crate::bank2::DOOR_CELL.with_slot(SLOT, f)

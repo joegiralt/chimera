@@ -6,7 +6,7 @@ use super::Correction;
 #[cfg(any(test, feature = "test-support"))]
 use super::EDGE_LOG;
 use super::ramps::{floor, frac};
-use super::{Blk, Edges, JUMP, Kind, Leg, Lin, NO_WRAP, PM_JUMPS, Ramps, VarOsc, door};
+use super::{Blk, Edges, JUMP, Kind, Leg, Lin, NO_WRAP, PM_JUMPS, Ramps, Turn, VarOsc, door};
 use crate::dsp::clampf;
 use crate::dsp::va::blep::{blamp_into, blamp6_into, blep_into};
 use crate::dsp::va::stability::WrapJitter;
@@ -137,9 +137,15 @@ impl VarOsc {
                 // moved up to the jump, the jump, then set back so the
                 // sample's own motion and crossings play the rest
                 let x = self.pm_scale.0 + self.pm_scale.1 * (i + 1) as f32;
-                // the read's rate around it, as below
+                // the read's rate after it, as below, and before it (FM's
+                // modulator steps the rate, `km.0`; PHASE's the read)
+                let step = x * mk[i][1];
                 let r = ie * (dir + km.0 * m[i]) + km.1 * m[i];
-                let tj = (JUMP - 1.0 - mk[i][0], x * mk[i][1], r - floor(r + 0.5));
+                let turn = Turn {
+                    t: JUMP - 1.0 - mk[i][0],
+                    jump: km.1 * step,
+                    rates: [r - km.0 * ie * step, r].map(|r| r - floor(r + 0.5)),
+                };
                 let mut st = Leg {
                     u,
                     h,
@@ -147,7 +153,7 @@ impl VarOsc {
                     held,
                     acc,
                 };
-                door::jump::<A, B>(self, &mut st, tj, &od, (ca, cb));
+                door::jump::<A, B>(self, &mut st, turn, &od, (ca, cb));
                 Leg {
                     u,
                     h,

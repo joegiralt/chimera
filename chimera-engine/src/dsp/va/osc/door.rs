@@ -13,8 +13,8 @@
 
 use chimera_hal::BLOCK_SIZE;
 
-use super::super::blep::blep_into;
-use super::{Blk, Kind, Leg, Lin, PM_JUMPS, Ramps, VarOsc, ZEROS, frac};
+use super::super::blep::{blamp_into, blep_into};
+use super::{Blk, Kind, Leg, Lin, PM_JUMPS, Ramps, Turn, VarOsc, ZEROS, frac};
 use crate::dsp::va::stability::Stability;
 use crate::dsp::va::stability::{JitterScale, WrapJitter};
 
@@ -59,7 +59,6 @@ impl ModEntry {
     }
 }
 
-pub const OSC1_MOD: ModEntry = ModEntry(osc1_mod);
 pub const OSC2_REV: ModEntry = ModEntry(osc2_rev);
 pub const OSC1_PHASE: ModEntry = ModEntry(osc1_phase);
 pub const OSC2_STEPS: ModEntry = ModEntry(osc2_steps);
@@ -68,8 +67,6 @@ pub const OSC2_STEPS: ModEntry = ModEntry(osc2_steps);
 #[cfg(feature = "bank2")]
 #[repr(C)]
 pub struct VaDoor {
-    /// OSC 1's recording, flipping `MOD` instance: FM `k = (1, 0)`.
-    pub osc1_mod: ModEntry,
     /// LOOPFM's whole render (`VaEngine::render_loopfm`, with
     /// `lbfm::render_loop`).
     loopfm: crate::dsp::va::LoopFmRender,
@@ -83,7 +80,6 @@ pub struct VaDoor {
 
 #[cfg(feature = "bank2")]
 pub const DOOR: VaDoor = VaDoor {
-    osc1_mod: OSC1_MOD,
     loopfm: crate::dsp::va::VaEngine::render_loopfm,
     osc2_rev: OSC2_REV,
     osc1_phase: OSC1_PHASE,
@@ -222,7 +218,7 @@ pub fn osc2_steps(
 pub(super) fn jump<A: Kind, B: Kind>(
     o: &mut VarOsc,
     s: &mut Leg,
-    (t, jj, rr): (f32, f32, f32),
+    turn: Turn,
     od: &[f32; 4],
     (ca, cb): ([Lin; 3], [Lin; 3]),
 ) {
@@ -234,6 +230,11 @@ pub(super) fn jump<A: Kind, B: Kind>(
         }
     };
     let bias = |l: Lin| if A::BIAS && B::BIAS { -0.0 } else { l.v };
+    let Turn {
+        t,
+        jump: jj,
+        rates: [rr, after],
+    } = turn;
     let a = 1.0 - t;
     let mut rep = [0.0f32; 2];
     for k in 0..4 {
@@ -278,12 +279,20 @@ pub(super) fn jump<A: Kind, B: Kind>(
     if o.apply(t, y1 - y0, 0.0) {
         blep_into(ha.0, ha.1, t, y1 - y0);
     }
-    for k in 0..4 {
-        if edged(k) {
-            u[k] -= (rr - od[k]) * a;
+    if after != rr {
+        // FM's: the read's rate steps, the output's slope with it
+        let d = A::slope(va, rd, [u[0], u[1]]) + B::slope(vb, rd, [u[2], u[3]]);
+        let slope = d * (after - rr);
+        if o.apply(t, 0.0, slope) {
+            blamp_into(ha.0, ha.1, t, slope);
         }
     }
-    s.rd = rd - rr * a;
+    for k in 0..4 {
+        if edged(k) {
+            u[k] -= (after - od[k]) * a;
+        }
+    }
+    s.rd = rd - after * a;
 }
 
 /// `VarOsc::run`'s `MOD` instances, and PHASE's (`PH`).
