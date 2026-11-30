@@ -27,8 +27,8 @@ pub enum Press {
 }
 
 /// A frame's presses of the keys that tap and hold. EDIT's, the one that
-/// confirms, is only ever read off the keys (`Presses::of`), so no one
-/// makes a yes of none:
+/// confirms, is read off a frame's keys (`Presses::of`), never a flag
+/// someone sets:
 ///
 /// ```compile_fail,E0451
 /// use chimera_engine::confirm::Presses;
