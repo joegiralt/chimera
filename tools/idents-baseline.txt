@@ -232,7 +232,7 @@ chimera-core/src/ui/prime.rs 5
 chimera-core/src/ui/project_io.rs 8
 chimera-core/src/ui/prompts.rs 13
 chimera-core/src/ui/push.rs 1
-chimera-core/src/ui/region.rs 12
+chimera-core/src/ui/region.rs 11
 chimera-core/src/ui/render.rs 43
 chimera-core/src/ui/renderer.rs 39
 chimera-core/src/ui/renderer/cells.rs 47
