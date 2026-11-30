@@ -43,7 +43,7 @@ impl ChimeraDisplay for Screen {
     fn flush(&mut self) {}
     fn flush_region(&mut self, _: u16, _: u16) {}
     fn pixel_buffer(&mut self) -> &mut [u16] {
-        unimplemented!("drawn through DrawTarget only")
+        panic!("drawn through DrawTarget only")
     }
 }
 

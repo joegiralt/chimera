@@ -26,3 +26,6 @@ name = "chimera-flasher"
 path = "src/main.rs"
 test = false
 required-features = ["image"]
+
+[lints]
+workspace = true

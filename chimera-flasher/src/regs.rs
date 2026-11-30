@@ -5,12 +5,25 @@
 //! place they are read and written.
 
 use core::arch::asm;
-use core::ptr::{read_volatile, write_volatile};
+use core::ptr::{
+    read_volatile, with_exposed_provenance, with_exposed_provenance_mut, write_volatile,
+};
 
 use chimera_image::bank1::BackupReg;
 
 /// A peripheral register's address.
 pub type Reg = u32;
+
+/// `reg` as an address: `usize` is 32 bits on this chip, and no other
+/// builds this.
+pub const fn address(reg: Reg) -> usize {
+    usize::from_ne_bytes(reg.to_ne_bytes())
+}
+
+/// `index` as an offset from a `Reg`.
+pub const fn offset(index: usize) -> Reg {
+    Reg::from_ne_bytes(index.to_ne_bytes())
+}
 
 pub const DWT_CYCCNT: Reg = 0xE000_1004;
 const DWT_CTRL: Reg = 0xE000_1000;
@@ -35,7 +48,7 @@ pub mod iwdg {
 /// H7, as the PAC lays them out).
 pub const fn backup(reg: BackupReg) -> Reg {
     const BKP0R: Reg = 0x5800_4000 + 0x50;
-    BKP0R + 4 * reg.index() as u32
+    BKP0R + 4 * offset(reg.index())
 }
 
 /// FLASH bank 1's registers (bank 2's are these + 0x100).
@@ -94,12 +107,12 @@ pub mod spi {
 pub fn read(reg: Reg) -> u32 {
     // SAFETY: every `Reg` here is a fixed, word-aligned register of this
     // chip (or a bank-1 flash word), and the flasher owns the chip.
-    unsafe { read_volatile(reg as *const u32) }
+    unsafe { read_volatile(with_exposed_provenance::<u32>(address(reg))) }
 }
 
 pub fn write(reg: Reg, value: u32) {
     // SAFETY: as `read`.
-    unsafe { write_volatile(reg as *mut u32, value) }
+    unsafe { write_volatile(with_exposed_provenance_mut(address(reg)), value) }
 }
 
 pub fn modify(reg: Reg, change: impl FnOnce(u32) -> u32) {
@@ -109,12 +122,12 @@ pub fn modify(reg: Reg, change: impl FnOnce(u32) -> u32) {
 /// An SPI data register a byte at a time: one 8-bit frame.
 pub fn write_byte(reg: Reg, value: u8) {
     // SAFETY: as `read`; TXDR takes byte writes.
-    unsafe { write_volatile(reg as *mut u8, value) }
+    unsafe { write_volatile(with_exposed_provenance_mut(address(reg)), value) }
 }
 
 pub fn read_byte(reg: Reg) -> u8 {
     // SAFETY: as `read`; RXDR takes byte reads.
-    unsafe { read_volatile(reg as *const u8) }
+    unsafe { read_volatile(with_exposed_provenance::<u8>(address(reg))) }
 }
 
 /// DSB, so a flash word's eight writes are out before the poll.
@@ -135,15 +148,14 @@ pub fn cycle_counter_on() {
 pub fn masked_read(addr: u32) -> [u8; 32] {
     modify(scb::CCR, |value| value | scb::BFHFNMIGN);
     let mut data = [0u8; 32];
-    // SAFETY: FAULTMASK set and cleared around eight word loads from a
+    // SAFETY: FAULTMASK set around the eight word loads below, from a
     // bank-1 flash word; nothing else runs.
-    unsafe {
-        asm!("cpsid f", "dsb", "isb", options(nostack, preserves_flags));
-        for (index, quad) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            *quad = read_volatile((addr + 4 * index as u32) as *const u32).to_le_bytes();
-        }
-        asm!("dsb", "cpsie f", options(nostack, preserves_flags));
+    unsafe { asm!("cpsid f", "dsb", "isb", options(nostack, preserves_flags)) };
+    for (index, quad) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        *quad = read(addr + 4 * offset(index)).to_le_bytes();
     }
+    // SAFETY: as above: FAULTMASK cleared once the loads are done.
+    unsafe { asm!("dsb", "cpsie f", options(nostack, preserves_flags)) };
     modify(scb::CCR, |value| value & !scb::BFHFNMIGN);
     data
 }

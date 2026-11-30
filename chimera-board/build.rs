@@ -8,6 +8,7 @@
 //! `selfupdate`'s `include_bytes!`. Host builds get an empty file.
 
 use std::env;
+use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -16,10 +17,10 @@ use chimera_image::flasher::seal_blob;
 
 const TARGET: &str = "thumbv7em-none-eabihf";
 
-fn main() {
-    let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("flasher.bin");
-    let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
-    let root = manifest.parent().expect("the workspace");
+fn main() -> Result<(), Box<dyn Error>> {
+    let out = PathBuf::from(env::var("OUT_DIR")?).join("flasher.bin");
+    let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
+    let root = manifest.parent().ok_or("no workspace")?;
     for dir in [
         "chimera-flasher",
         "chimera-image/src",
@@ -32,8 +33,8 @@ fn main() {
     let wanted = env::var("TARGET").is_ok_and(|target| target == TARGET)
         && env::var_os("CARGO_FEATURE_BANK2").is_some();
     if !wanted {
-        fs::write(&out, []).expect("an empty flasher");
-        return;
+        fs::write(&out, [])?;
+        return Ok(());
     }
     let target_dir = root.join("target").join("flasher");
     // A gate build's flasher carries the gate's card fault (G6).
@@ -60,15 +61,15 @@ fn main() {
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_TARGET_DIR")
         .env_remove("CARGO_BUILD_TARGET")
-        .status()
-        .expect("cargo for the flasher");
+        .status()?;
     assert!(status.success(), "the flasher's build failed");
     // Linked `--oformat=binary` (its build.rs): the ITCM image from 0x400.
     let image = target_dir
         .join(TARGET)
         .join("release")
         .join("chimera-flasher");
-    let mut blob = fs::read(&image).expect("the flasher's image");
-    seal_blob(&mut blob).expect("the flasher's header, and at most BLOB_MAX");
-    fs::write(&out, &blob).expect("flasher.bin");
+    let mut blob = fs::read(&image)?;
+    seal_blob(&mut blob).ok_or("the flasher has no header, or is over BLOB_MAX")?;
+    fs::write(&out, &blob)?;
+    Ok(())
 }

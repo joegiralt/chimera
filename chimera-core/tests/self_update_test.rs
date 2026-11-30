@@ -108,7 +108,7 @@ fn idle() -> Bank1Unit {
 }
 
 fn text(answer: &Bank1Answer) -> String {
-    String::from_utf8(answer.text[..usize::from(answer.len)].to_vec()).unwrap()
+    String::from_utf8(answer.text[..answer.len].to_vec()).unwrap()
 }
 
 #[test]
@@ -149,7 +149,10 @@ fn a_whole_paired_image_checks_into_its_runs() {
         .iter()
         .map(|(_, blocks)| blocks.get())
         .sum();
-    assert!(blocks >= 912_288u32.div_ceil(512));
+    assert!(
+        blocks >= 912_288u32.div_ceil(512),
+        "the runs hold the whole image"
+    );
 }
 
 #[test]
@@ -256,7 +259,7 @@ fn the_same_image_is_already_installed_unless_asked_again() {
 fn written(write: impl FnOnce(&mut chimera_core::console::Bank1Answer)) -> String {
     let mut out = bank1_answer();
     write(&mut out);
-    String::from_utf8(out.text[..usize::from(out.len)].to_vec()).unwrap()
+    String::from_utf8(out.text[..out.len].to_vec()).unwrap()
 }
 
 #[test]

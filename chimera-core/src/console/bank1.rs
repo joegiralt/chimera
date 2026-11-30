@@ -20,20 +20,17 @@ pub const BANK1_ANSWER_MAX: usize = 96;
 #[derive(Clone, Copy, Debug)]
 pub struct Bank1Answer {
     pub text: [u8; BANK1_ANSWER_MAX],
-    pub len: u8,
+    pub len: usize,
     pub plan: Option<Plan>,
     pub title: Option<Version>,
 }
 
 impl core::fmt::Write for Bank1Answer {
     fn write_str(&mut self, text: &str) -> core::fmt::Result {
-        let at = usize::from(self.len);
-        let room = self
-            .text
-            .get_mut(at..at + text.len())
-            .ok_or(core::fmt::Error)?;
+        let end = self.len + text.len();
+        let room = self.text.get_mut(self.len..end).ok_or(core::fmt::Error)?;
         room.copy_from_slice(text.as_bytes());
-        self.len += text.len() as u8;
+        self.len = end;
         Ok(())
     }
 }

@@ -34,7 +34,10 @@ const USAGE: &str = if cfg!(feature = "bank2-gate") {
 const REFUSED: &str = "ERR bank1: ";
 // The usage refusal, the longest answer, fits the answer's buffer with
 // its newline.
-const _: () = assert!(REFUSED.len() + USAGE.len() < super::BANK1_ANSWER_MAX);
+const _: () = assert!(
+    REFUSED.len() + USAGE.len() < super::BANK1_ANSWER_MAX,
+    "the usage refusal fits with its newline"
+);
 
 /// `bank1 install|dry <size> <crc>`, and the gate's `--same`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -183,7 +186,16 @@ impl From<Bank1Refusal> for NotRun {
 fn card(error: StoreError) -> NotRun {
     match error {
         StoreError::NotFound => NotRun::Refused(Bank1Refusal::Nothing),
-        error => NotRun::Refused(Bank1Refusal::Card(error)),
+        StoreError::NoCard
+        | StoreError::Unsupported(_)
+        | StoreError::Full
+        | StoreError::Timeout
+        | StoreError::VolumeChanged(_)
+        | StoreError::Corrupt
+        | StoreError::ReadOnly
+        | StoreError::Io
+        | StoreError::Busy
+        | StoreError::Streaming => NotRun::Refused(Bank1Refusal::Card(error)),
     }
 }
 
@@ -212,7 +224,7 @@ impl SealCount {
     fn feed(&mut self, bytes: &[u8]) {
         let Some(seal) = self.seal else { return };
         for &byte in bytes {
-            self.window = (self.window >> 8) | (u64::from(byte) << 56);
+            self.window = (self.window >> 8_u32) | (u64::from(byte) << 56_u32);
             self.seen = self.seen.saturating_add(1);
             if self.seen >= 8 && self.window == seal {
                 self.count += 1;
@@ -261,18 +273,18 @@ pub fn check<S: Store + ?Sized>(
     let mut image = CardImage::at(store, vol, BANK1_IMAGE);
     let mut offset = 0;
     while offset < have {
-        let take = (have - offset).min(CHUNK as u32) as usize;
-        let bytes = &mut chunk[..take];
+        let take = usize::try_from(have - offset).map_or(CHUNK, |left| left.min(CHUNK));
+        let bytes = chunk.get_mut(..take).ok_or(card(StoreError::Io))?;
         if image.read(offset, bytes).is_err() {
             return Err(card(image.error().unwrap_or(StoreError::Io)));
         }
-        if offset == 0 {
-            head.copy_from_slice(&bytes[..8]);
+        if let (0, Some(first)) = (offset, bytes.first_chunk()) {
+            head = *first;
         }
         crc.update(bytes);
         installed_count.feed(bytes);
         staged_count.feed(bytes);
-        offset += take as u32;
+        offset = offset.saturating_add(u32::try_from(take).unwrap_or(u32::MAX));
     }
     let crc = ImageCrc::of(&crc);
     if crc != arg.crc {
@@ -318,7 +330,15 @@ fn staged_pairing<S: Store + ?Sized>(
     let seal = Seal::new(head.seal).ok_or(Bank1Refusal::Unpaired)?;
     match judge(&mut CardImage::new(store, vol), &seal) {
         Verdict::Good(header) => Ok(Pairing::Staged(header.version)),
-        verdict => Err(Bank1Refusal::Staged(Bank2Status::from_verdict(&verdict)).into()),
+        verdict @ (Verdict::Empty
+        | Verdict::Torn
+        | Verdict::Foreign
+        | Verdict::Format(_)
+        | Verdict::Corrupt
+        | Verdict::Unreadable
+        | Verdict::Stale { .. }) => {
+            Err(Bank1Refusal::Staged(Bank2Status::from_verdict(&verdict)).into())
+        }
     }
 }
 
@@ -398,7 +418,7 @@ pub fn answer() -> Bank1Answer {
 /// An answer of `text`, a whole line.
 pub fn said(text: &str) -> Bank1Answer {
     let mut out = answer();
-    let _ = out.write_str(text);
+    out.write_str(text).ok();
     out
 }
 
@@ -456,7 +476,7 @@ pub fn run_answer<S: Store + ?Sized>(
         return refused(Bank1Refusal::Card(StoreError::Corrupt));
     };
     let mut out = answer();
-    let _ = write_ready(arg, &mut out);
+    write_ready(arg, &mut out).ok();
     out.plan = Some(plan);
     // The image's own version where it is known: the staged `.bk2` it
     // pairs with is its release's. Paired with bank 2 in flash, the

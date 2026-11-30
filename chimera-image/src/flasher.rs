@@ -21,7 +21,10 @@ pub const BLOB_MAX: u32 = 12 * 1024;
 pub const ITCM_PLAN: u32 = 0x0000_E000;
 /// The flasher's stack top: ITCM's end.
 pub const ITCM_STACK_TOP: u32 = 0x0001_0000;
-const _: () = assert!(ITCM_BLOB + BLOB_MAX <= ITCM_PLAN);
+const _: () = assert!(
+    ITCM_BLOB + BLOB_MAX <= ITCM_PLAN,
+    "the blob ends under its plan"
+);
 
 /// The blob's header, right after its 16 core vectors.
 pub const BLOB_HEADER_AT: usize = 16 * 4;
@@ -34,28 +37,25 @@ const BLOB_CRC_AT: usize = BLOB_HEADER_AT + 16;
 /// are the build's to fill (`seal_blob`).
 pub const BLOB_HEADER: [u8; BLOB_HEADER_LEN] = {
     let mut header = [0u8; BLOB_HEADER_LEN];
-    let mut index = 0;
-    while index < 8 {
-        header[index] = BLOB_MAGIC[index];
-        index += 1;
-    }
+    header.split_at_mut(8).0.copy_from_slice(&BLOB_MAGIC);
     header
 };
 
-/// The blob's CRC-32, its CRC field read as zero.
-fn blob_crc(blob: &[u8]) -> u32 {
+/// The blob's CRC-32, its CRC field read as zero. `None` without one.
+fn blob_crc(blob: &[u8]) -> Option<u32> {
     let mut crc = Crc32::new();
-    crc.update(&blob[..BLOB_CRC_AT]);
+    crc.update(blob.get(..BLOB_CRC_AT)?);
     crc.update(&[0; 4]);
-    crc.update(&blob[BLOB_CRC_AT + 4..]);
-    crc.finish()
+    crc.update(blob.get(BLOB_CRC_AT + 4..)?);
+    Some(crc.finish())
 }
 
 /// Inline: the machine outliner would share its repeated call from a bank-1
 /// outline, which may not reach into bank 2 (ADR 0251).
 #[inline(always)]
-fn u32_at(bytes: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
+    let word = bytes.get(at..)?.first_chunk()?;
+    Some(u32::from_le_bytes(*word))
 }
 
 /// Fills a linked blob's length and CRC. `None` if it has no header or is
@@ -67,17 +67,21 @@ pub fn seal_blob(blob: &mut [u8]) -> Option<()> {
     if blob.get(BLOB_HEADER_AT..BLOB_HEADER_AT + 8)? != BLOB_MAGIC {
         return None;
     }
-    blob[BLOB_LEN_AT..BLOB_LEN_AT + 4].copy_from_slice(&len.to_le_bytes());
-    let crc = blob_crc(blob);
-    blob[BLOB_CRC_AT..BLOB_CRC_AT + 4].copy_from_slice(&crc.to_le_bytes());
+    blob.get_mut(BLOB_LEN_AT..BLOB_LEN_AT + 4)?
+        .copy_from_slice(&len.to_le_bytes());
+    let crc = blob_crc(blob)?;
+    blob.get_mut(BLOB_CRC_AT..BLOB_CRC_AT + 4)?
+        .copy_from_slice(&crc.to_le_bytes());
     Some(())
 }
 
 /// A copied blob is whole: its magic, length and CRC.
 pub fn blob_ok(blob: &[u8]) -> bool {
-    blob.len() >= BLOB_HEADER_AT + BLOB_HEADER_LEN
-        && blob[BLOB_HEADER_AT..BLOB_HEADER_AT + 8] == BLOB_MAGIC
-        && u32_at(blob, BLOB_LEN_AT) as usize == blob.len()
+    let Some(header) = blob.get(BLOB_HEADER_AT..BLOB_HEADER_AT + BLOB_HEADER_LEN) else {
+        return false;
+    };
+    header.starts_with(&BLOB_MAGIC)
+        && u32_at(blob, BLOB_LEN_AT) == u32::try_from(blob.len()).ok()
         && u32_at(blob, BLOB_CRC_AT) == blob_crc(blob)
 }
 
@@ -150,7 +154,10 @@ pub const WARN: Band = Band {
     height: 112,
 };
 // The failure's blank leaves the bar alone.
-const _: () = assert!(WARN.y + WARN.height <= BAR.y);
+const _: () = assert!(
+    WARN.y + WARN.height <= BAR.y,
+    "the warning's band is clear of the bar"
+);
 
 /// An RGB565 colour as the panel takes it: the theme's palette applied,
 /// in the panel's byte order.
@@ -185,7 +192,10 @@ pub const PLAN_MAGIC: [u8; 8] = *b"CHFPLAN1";
 pub const PLAN_LEN: usize = 0x12C;
 const RUNS_AT: usize = 0x28;
 const PLAN_CRC_AT: usize = RUNS_AT + 8 * MAX_RUNS;
-const _: () = assert!(PLAN_CRC_AT + 4 == PLAN_LEN);
+const _: () = assert!(
+    PLAN_CRC_AT + 4 == PLAN_LEN,
+    "the CRC is the plan's last word"
+);
 
 impl Plan {
     /// `None` unless the file's runs hold all of `len`'s blocks.
@@ -263,19 +273,23 @@ impl Plan {
             self.crc.get(),
             self.cpu.get(),
             self.spi_kernel.get(),
-            runs.len() as u32,
+            // At most `MAX_RUNS`.
+            u32::try_from(runs.len()).unwrap_or(u32::MAX),
         ];
-        for (index, word) in words.into_iter().enumerate() {
-            bytes[0x0C + 4 * index..0x10 + 4 * index].copy_from_slice(&word.to_le_bytes());
+        let (slots, _) = bytes[0x0C..0x20].as_chunks_mut::<4>();
+        for (slot, word) in slots.iter_mut().zip(words) {
+            *slot = word.to_le_bytes();
         }
         let colours = [colours.track, colours.fill, colours.alert, colours.bg];
-        for (index, PanelRgb565(value)) in colours.into_iter().enumerate() {
-            bytes[0x20 + 2 * index..0x22 + 2 * index].copy_from_slice(&value.to_le_bytes());
+        let (slots, _) = bytes[0x20..RUNS_AT].as_chunks_mut::<2>();
+        for (slot, PanelRgb565(value)) in slots.iter_mut().zip(colours) {
+            *slot = value.to_le_bytes();
         }
-        for (index, (lba, blocks)) in runs.iter().enumerate() {
-            let at = RUNS_AT + 8 * index;
-            bytes[at..at + 4].copy_from_slice(&lba.get().to_le_bytes());
-            bytes[at + 4..at + 8].copy_from_slice(&blocks.get().to_le_bytes());
+        let (slots, _) = bytes[RUNS_AT..PLAN_CRC_AT].as_chunks_mut::<8>();
+        for (slot, (lba, blocks)) in slots.iter_mut().zip(runs) {
+            let (first, count) = slot.split_at_mut(4);
+            first.copy_from_slice(&lba.get().to_le_bytes());
+            count.copy_from_slice(&blocks.get().to_le_bytes());
         }
         let mut crc = Crc32::new();
         crc.update(&bytes[..PLAN_CRC_AT]);
@@ -287,7 +301,7 @@ impl Plan {
     pub fn decode(bytes: &[u8; PLAN_LEN]) -> Option<(Plan, BarColours)> {
         let mut crc = Crc32::new();
         crc.update(&bytes[..PLAN_CRC_AT]);
-        if bytes[..8] != PLAN_MAGIC || u32_at(bytes, PLAN_CRC_AT) != crc.finish() {
+        if bytes[..8] != PLAN_MAGIC || u32_at(bytes, PLAN_CRC_AT)? != crc.finish() {
             return None;
         }
         let mode = match bytes[0x08] {
@@ -296,36 +310,35 @@ impl Plan {
             _ => return None,
         };
         let pull = PullAt::from_code(bytes[0x09])?;
-        let run_count = u32_at(bytes, 0x1C) as usize;
+        let run_count = usize::try_from(u32_at(bytes, 0x1C)?).ok()?;
         if run_count == 0 || run_count > MAX_RUNS {
             return None;
         }
         let mut runs = Runs::new();
         for index in 0..run_count {
             let at = RUNS_AT + 8 * index;
-            let blocks = BlockCount::new(u32_at(bytes, at + 4))?;
-            runs.push(Lba::new(u32_at(bytes, at)), blocks);
+            let blocks = BlockCount::new(u32_at(bytes, at + 4)?)?;
+            runs.push(Lba::new(u32_at(bytes, at)?), blocks);
         }
-        let half = |index: usize| {
-            PanelRgb565(u16::from_le_bytes([
-                bytes[0x20 + 2 * index],
-                bytes[0x21 + 2 * index],
-            ]))
+        let (halves, _) = bytes[0x20..RUNS_AT].as_chunks::<2>();
+        let &[track, fill, alert, bg] = halves else {
+            return None;
         };
+        let colour = |half| PanelRgb565(u16::from_le_bytes(half));
         let plan = Plan::new(
             mode,
-            ImageLen::new(u32_at(bytes, 0x0C))?,
-            ImageCrc::new(u32_at(bytes, 0x10)),
-            Hz::new(u32_at(bytes, 0x14)),
-            Hz::new(u32_at(bytes, 0x18)),
+            ImageLen::new(u32_at(bytes, 0x0C)?)?,
+            ImageCrc::new(u32_at(bytes, 0x10)?),
+            Hz::new(u32_at(bytes, 0x14)?),
+            Hz::new(u32_at(bytes, 0x18)?),
             runs.finish().ok()?,
         )?
         .with_pull(pull);
         let colours = BarColours {
-            track: half(0),
-            fill: half(1),
-            alert: half(2),
-            bg: half(3),
+            track: colour(track),
+            fill: colour(fill),
+            alert: colour(alert),
+            bg: colour(bg),
         };
         Some((plan, colours))
     }

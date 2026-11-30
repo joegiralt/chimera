@@ -7,13 +7,26 @@
 //! at 0xE000 and runs `chimera_flasher::run` on SPI2 (the card), FLASH
 //! bank 1, the IWDG, SPI1 (the screen) and RTC_BKP15R/16R (17R in a gate
 //! build). Raw registers, RM0433's addresses: no PAC, nothing outside ITCM.
+// No printing (chimera#3): `no_std` has no `println!` today; this guards
+// a future std build.
+#![deny(clippy::print_stdout, clippy::print_stderr)]
 #![no_std]
+// The M7's stack (chimera#3, thresholds in clippy.toml): no big local
+// array, no big value copied into a call, no small one behind a pointer.
+#![deny(
+    clippy::large_stack_arrays,
+    clippy::large_types_passed_by_value,
+    clippy::trivially_copy_pass_by_ref
+)]
 #![no_main]
+// A dependency linked twice is flash spent twice (chimera#3; clippy.toml
+// lists the ones Chimera can't remove).
+#![deny(clippy::multiple_crate_versions)]
 
 mod regs;
 
 use core::panic::PanicInfo;
-use core::ptr::{read_volatile, write_volatile};
+use core::ptr::{read_volatile, with_exposed_provenance, write_volatile};
 use core::sync::atomic::{AtomicBool, Ordering};
 
 use embedded_hal::delay::DelayNs;
@@ -78,20 +91,19 @@ unsafe extern "C" {
 /// blob copied whole and nothing else running.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn flasher_reset() -> ! {
-    // SAFETY: the linker's .bss bounds, word aligned, inside ITCM and this
-    // blob's own; nothing has read .bss yet.
-    unsafe {
-        let mut word = &raw mut __sbss;
-        while word < &raw mut __ebss {
-            write_volatile(word, 0);
-            word = word.add(1);
-        }
+    let mut word = &raw mut __sbss;
+    while word < &raw mut __ebss {
+        // SAFETY: between the linker's .bss bounds, word aligned, inside
+        // ITCM and this blob's own; nothing has read .bss yet.
+        unsafe { write_volatile(word, 0) };
+        word = word.wrapping_add(1);
     }
     regs::caches_and_mpu_off();
     regs::cycle_counter_on();
     // SAFETY: the plan the handoff wrote at its fixed address, read as
     // bytes; `decode` checks every one.
-    let bytes = unsafe { read_volatile(ITCM_PLAN as *const [u8; PLAN_LEN]) };
+    let bytes: [u8; PLAN_LEN] =
+        unsafe { read_volatile(with_exposed_provenance(regs::address(ITCM_PLAN))) };
     let Some((plan, colours)) = Plan::decode(&bytes) else {
         backup_mark(Bank1Mark::Aborted(AbortWhy::Plan));
         reset();
@@ -186,7 +198,7 @@ const BACKUP_POLLS: u32 = 100_000;
 /// after it can't lose it.
 fn backup_write(reg: Reg, value: u32) {
     regs::write(reg, value);
-    let _ = (0..BACKUP_POLLS).any(|_| {
+    let _: bool = (0..BACKUP_POLLS).any(|_| {
         Dwt.kick();
         regs::read(reg) == value
     });
@@ -280,7 +292,7 @@ impl Spi2 {
         regs::write(base + spi::CR1, spi::SSI);
         regs::modify(base + spi::CFG1, |value| {
             let cleared = value & !(spi::RXDMAEN | spi::TXDMAEN | spi::MBR_MASK | spi::DSIZE_MASK);
-            cleared | (u32::from(mbr.bits()) << 28) | spi::DSIZE_8
+            cleared | (u32::from(mbr.bits()) << 28_u32) | spi::DSIZE_8
         });
         regs::modify(base + spi::CFG2, |value| {
             let cleared = value & !(spi::LSBFRST | spi::COMM_MASK);
@@ -292,15 +304,9 @@ impl Spi2 {
     }
 }
 
-/// The fastest divider whose SCK is at most `hz`, else /256, the slowest.
+/// The fastest divider whose SCK is at most `sck`, else /256, the slowest.
 fn mbr_at_most(kernel: Hz, sck: Hz) -> Mbr {
-    let kernel = kernel.get();
-    match Mbr::fastest(kernel, sck.get()).or(Mbr::fastest(kernel, kernel >> 8)) {
-        Some(mbr) => mbr,
-        // `kernel >> 8` is always reached by /256: before any erase, so
-        // the fault path's reset is safe.
-        None => panic!(),
-    }
+    Mbr::fastest(kernel.get(), sck.get()).unwrap_or(Mbr::SLOWEST)
 }
 
 impl SpiBus for Spi2 {
@@ -356,7 +362,10 @@ impl Flash for BankOne {
         regs::write(flash::CCR1, CCR_CLEAR);
         regs::write(flash::CR1, program_cr(regs::read(flash::CR1)));
         for (index, quad) in data.as_chunks::<4>().0.iter().enumerate() {
-            regs::write(word.get() + 4 * index as u32, u32::from_le_bytes(*quad));
+            regs::write(
+                word.get() + 4 * regs::offset(index),
+                u32::from_le_bytes(*quad),
+            );
         }
         regs::barrier();
     }
@@ -429,7 +438,7 @@ impl Paint for Panel {
         Self::send(true, &[0x2B]);
         Self::send(false, &[yh, yl, zh, zl]);
         Self::send(true, &[0x2C]);
-        let pixels = u32::from(band.width) * u32::from(band.height);
+        let pixels = usize::from(band.width) * usize::from(band.height);
         let pins = gpio::GPIOD + gpio::BSRR;
         regs::write(pins, 1 << 8);
         regs::write(pins, 1 << (10 + 16));
@@ -441,7 +450,9 @@ impl Paint for Panel {
         let mut left = pixels;
         while left > 0 {
             let count = left.min(32);
-            Self::put(&row[..2 * count as usize]);
+            if let Some(bytes) = row.get(..2 * count) {
+                Self::put(bytes);
+            }
             left -= count;
             Dwt.kick();
         }
@@ -489,11 +500,10 @@ mod gate {
         }
 
         fn read(&mut self, lba: Lba, blocks: &mut [Block]) -> Result<(), CardError> {
-            let first = lba.get();
-            let count = blocks.len() as u32;
+            let ends = lba.get() + regs::offset(blocks.len());
             if self
                 .lba
-                .is_some_and(|at| (first..first + count).contains(&at.get()))
+                .is_some_and(|at| (lba.get()..ends).contains(&at.get()))
             {
                 self.hits += 1;
                 let fails = match self.how {

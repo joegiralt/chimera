@@ -57,7 +57,9 @@ impl<P: Paint> Bar for Screen<P> {
                 0
             }
         };
-        let to = (u32::from(BAR.width) * u32::from(done.get()) / 1000) as u16;
+        let to = u32::from(BAR.width) * u32::from(done.get()) / 1000;
+        // At most the width: `done` is at most 1000.
+        let to = u16::try_from(to).unwrap_or(BAR.width);
         self.columns(drawn, to, self.colours.fill);
         self.drawn = Some(to.max(drawn));
     }

@@ -5,7 +5,7 @@
 //! microseconds (`cpu_hz` 1 MHz): every call costs some, an erase a
 //! second, so the watchdog gap is measured as the chip would see it.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only some of these")]
 
 use std::cell::Cell;
 use std::rc::Rc;

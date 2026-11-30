@@ -426,7 +426,7 @@ fn a_power_cut_at_any_op_never_leaves_a_bootable_partial_image() {
         rig.flash.erase_us = 200;
         rig.flash.cut = Some(cut);
         let plan = rig.plan(Mode::Install);
-        let _ = rig.go(&plan);
+        let _: Outcome = rig.go(&plan);
         let left = rig.flash.snapshot.clone().expect("cut reached");
         let verdict = boots(&left, &rig.old, &rig.new);
         assert_eq!(verdict, Boots::Never, "cut at op {cut} of {total}");
@@ -452,7 +452,7 @@ fn sweep_rig(cut: Option<usize>, torn_keeps_head: bool) -> Rig {
     rig.flash.cut = cut;
     rig.flash.torn_keeps_head = torn_keeps_head;
     let plan = rig.plan(Mode::Install);
-    let _ = rig.go(&plan);
+    let _: Outcome = rig.go(&plan);
     rig
 }
 

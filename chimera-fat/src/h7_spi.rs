@@ -52,6 +52,9 @@ impl BurstLen {
 pub struct Mbr(u8);
 
 impl Mbr {
+    /// /256.
+    pub const SLOWEST: Mbr = Mbr(7);
+
     /// The smallest divider whose SCK is at most `max_hz`.
     pub const fn fastest(kernel_hz: u32, max_hz: u32) -> Option<Self> {
         let mut m = 0;

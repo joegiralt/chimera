@@ -348,9 +348,7 @@ pub fn answer(
         // Bank 2's (`BoardDoor::self_update`): its whole answer.
         Ok(Request::Bank1(_)) => {
             return match unit.bank1() {
-                Some(said) => {
-                    t.0.put(said.text.get(..usize::from(said.len)).unwrap_or(&[]))
-                }
+                Some(said) => t.0.put(said.text.get(..said.len).unwrap_or(&[])),
                 None => t.0.put(b"ERR bank1: needs bank 2 open, update by DFU\n"),
             };
         }

@@ -20,13 +20,13 @@ pub const BANK1_END: u32 = 0x0810_0000;
 pub const BANK1_MAX: u32 = BANK1_END - BANK1_BASE;
 pub const SECTOR_LEN: u32 = 128 * 1024;
 
-const _: () = assert!(BANK1_MAX == 7 * SECTOR_LEN);
+const _: () = assert!(BANK1_MAX == 7 * SECTOR_LEN, "S1 to S7");
 
 /// A bank-1 sector the self-update may erase. There is no S0: the
 /// bootloader's sector can't be named.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Bank1Sector {
-    S1 = 1,
+    S1,
     S2,
     S3,
     S4,
@@ -48,17 +48,26 @@ impl Bank1Sector {
 
     /// FLASH_CR1.SNB's value.
     pub const fn index(self) -> u8 {
-        self as u8
+        match self {
+            Bank1Sector::S1 => 1,
+            Bank1Sector::S2 => 2,
+            Bank1Sector::S3 => 3,
+            Bank1Sector::S4 => 4,
+            Bank1Sector::S5 => 5,
+            Bank1Sector::S6 => 6,
+            Bank1Sector::S7 => 7,
+        }
     }
 
     /// Bytes from `BANK1_BASE` to the sector's start.
-    pub const fn offset(self) -> u32 {
-        (self.index() as u32 - 1) * SECTOR_LEN
+    pub fn offset(self) -> u32 {
+        (u32::from(self.index()) - 1) * SECTOR_LEN
     }
 }
 
 /// One flash word's bytes: what a program writes at once.
-pub type FlashWordBytes = [u8; FLASH_WORD as usize];
+pub type FlashWordBytes = [u8; 32];
+const _: () = assert!(FLASH_WORD == 32, "FlashWordBytes is a flash word");
 
 /// A flash word in bank 1's firmware area, 32-byte aligned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,8 +157,9 @@ impl ImageLen {
 
     /// The sectors the image spans, S1 first.
     pub fn sectors(self) -> impl Iterator<Item = Bank1Sector> {
-        let last = (self.0 - 1) / SECTOR_LEN;
-        Bank1Sector::ALL.into_iter().take(last as usize + 1)
+        Bank1Sector::ALL
+            .into_iter()
+            .take_while(move |sector| sector.offset() < self.0)
     }
 
     /// The image bytes inside `sector`, as offsets from `BANK1_BASE`.
@@ -226,17 +236,21 @@ pub const fn vectors_valid(head: &[u8; 8]) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BackupReg {
     /// The flasher's `Bank1Mark`.
-    Mark = 15,
+    Mark,
     /// The mark's CRC.
-    MarkCrc = 16,
+    MarkCrc,
     /// A gate build's armed card fault (`GateCardFail`), written by its
     /// handoff and read once by its flasher; nothing else reads it.
-    GateCardFail = 17,
+    GateCardFail,
 }
 
 impl BackupReg {
     pub const fn index(self) -> usize {
-        self as usize
+        match self {
+            BackupReg::Mark => 15,
+            BackupReg::MarkCrc => 16,
+            BackupReg::GateCardFail => 17,
+        }
     }
 }
 
@@ -244,9 +258,9 @@ impl BackupReg {
 /// read it, sector 3's first block fails one more read, or every read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GateCardFail {
-    None = 0,
-    Once = 1,
-    Always = 2,
+    None,
+    Once,
+    Always,
 }
 
 impl GateCardFail {
@@ -254,7 +268,11 @@ impl GateCardFail {
     pub const BLOCK: FileBlock = FileBlock::new(2 * SECTOR_LEN / 512);
 
     pub const fn word(self) -> u32 {
-        self as u32
+        match self {
+            GateCardFail::None => 0,
+            GateCardFail::Once => 1,
+            GateCardFail::Always => 2,
+        }
     }
 
     pub const fn read(word: u32) -> Self {
@@ -269,7 +287,7 @@ impl GateCardFail {
 /// Why a flasher run stopped before it erased anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AbortWhy {
-    Plan = 1,
+    Plan,
     Blob,
     CardInit,
     CardRead,
@@ -290,6 +308,20 @@ impl AbortWhy {
         AbortWhy::Flash,
         AbortWhy::Fault,
     ];
+
+    /// Its code in the mark's low byte.
+    const fn code(self) -> u32 {
+        match self {
+            AbortWhy::Plan => 1,
+            AbortWhy::Blob => 2,
+            AbortWhy::CardInit => 3,
+            AbortWhy::CardRead => 4,
+            AbortWhy::Crc => 5,
+            AbortWhy::Vectors => 6,
+            AbortWhy::Flash => 7,
+            AbortWhy::Fault => 8,
+        }
+    }
 
     /// `status`'s word.
     pub const fn word(self) -> &'static str {
@@ -329,7 +361,7 @@ impl Bank1Mark {
                 Bank1Mark::Writing => 0x100,
                 Bank1Mark::Done(_) => 0x200,
                 Bank1Mark::Dry(_) => 0x300,
-                Bank1Mark::Aborted(why) => 0x400 | why as u32,
+                Bank1Mark::Aborted(why) => 0x400 | why.code(),
             }
     }
 
@@ -354,7 +386,7 @@ impl Bank1Mark {
             3 if word & 0xFF == 0 => Some(Bank1Mark::Dry(crc)),
             4 => AbortWhy::ALL
                 .into_iter()
-                .find(|why| *why as u32 == word & 0xFF)
+                .find(|why| why.code() == word & 0xFF)
                 .map(Bank1Mark::Aborted),
             _ => None,
         }
@@ -373,8 +405,9 @@ pub struct StagedHead {
 
 impl StagedHead {
     pub fn read(header: &[u8; 256]) -> Option<Self> {
-        let commit = COMMIT_OFF as usize;
-        let committed = header[commit..commit + 32]
+        let commit = usize::try_from(COMMIT_OFF).ok()?;
+        let committed = header
+            .get(commit..commit + 32)?
             .as_chunks::<4>()
             .0
             .iter()

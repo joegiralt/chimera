@@ -7,6 +7,17 @@
 //! sector 1 erased first, the vector table programmed last. The register
 //! shell (`main.rs`, feature `image`) only moves bytes and bits.
 #![no_std]
+// The M7's stack (chimera#3, thresholds in clippy.toml): no big local
+// array, no big value copied into a call, no small one behind a pointer;
+// tests run on the host.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::large_stack_arrays,
+        clippy::large_types_passed_by_value,
+        clippy::trivially_copy_pass_by_ref
+    )
+)]
 
 pub mod clock;
 pub mod run;

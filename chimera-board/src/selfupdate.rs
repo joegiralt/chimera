@@ -13,7 +13,9 @@
 //! resets the unit, or holds a red bar until the power goes.
 
 use core::fmt::{self, Write};
-use core::ptr::{read_volatile, write_volatile};
+use core::ptr::{
+    read_volatile, with_exposed_provenance, with_exposed_provenance_mut, write_volatile,
+};
 
 use chimera_core::console::{
     Bank1Answer, Bank1Refusal, Bank1Unit, Bank1Verb, EdLine, SelfUpdateState,
@@ -44,11 +46,18 @@ const SPI_KERNEL: Hz = Hz::new(100_000_000);
 /// The chip's 96-bit unique ID (RM0433 § 61.1).
 const UID: u32 = 0x1FF1_E800;
 
-/// RTC_BKPxR `index`, through the PAC (BKP0R is at RTC + 0x50 on the H7).
-fn backup(index: usize) -> *mut u32 {
-    // SAFETY: the RTC's fixed register block; only its address is taken.
-    let rtc = unsafe { &*pac::RTC::ptr() };
-    rtc.bkpr[index].as_ptr()
+/// `at` as an address or a length: `usize` is 32 bits on this chip, and no
+/// other builds this.
+const fn address(at: u32) -> usize {
+    usize::from_ne_bytes(at.to_ne_bytes())
+}
+
+/// The RTC's registers, for its backup ones (RTC_BKPxR, BKP0R at RTC + 0x50
+/// on the H7).
+fn rtc() -> &'static pac::rtc::RegisterBlock {
+    // SAFETY: the RTC's fixed register block; only its backup registers
+    // are used here, the ones `dfu` and `BackupReg` name.
+    unsafe { &*pac::RTC::ptr() }
 }
 
 const MARK: usize = BackupReg::Mark.index();
@@ -72,14 +81,14 @@ impl SelfUpdateDoor {
 
 #[cfg(feature = "bank2-gate")]
 mod gate {
-    use core::sync::atomic::{AtomicU8, Ordering};
+    use core::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 
     use chimera_core::console::Bank1Answer;
     use chimera_image::bank1::{BackupReg, GateCardFail};
     use chimera_image::flasher::PullAt;
 
     static PULL: AtomicU8 = AtomicU8::new(0);
-    static CARD_FAIL: AtomicU8 = AtomicU8::new(0);
+    static CARD_FAIL: AtomicU32 = AtomicU32::new(0);
 
     /// The plan's code for `at`; 0 (`PullAt::None`) is disarmed.
     pub(super) fn arm_pull(at: PullAt) {
@@ -87,7 +96,7 @@ mod gate {
     }
 
     pub(super) fn arm_card_fail(how: GateCardFail) {
-        CARD_FAIL.store(how.word() as u8, Ordering::Relaxed);
+        CARD_FAIL.store(how.word(), Ordering::Relaxed);
     }
 
     /// The armed hold, spent by this install's plan; a refused install
@@ -104,16 +113,18 @@ mod gate {
 
     /// The armed card fault, spent: into BKP17R for the gate's flasher.
     pub(super) fn hand_card_fail() {
-        let how = u32::from(CARD_FAIL.swap(0, Ordering::Relaxed));
-        super::backup_write(BackupReg::GateCardFail.index(), how);
+        const CARD_FAIL_AT: usize = BackupReg::GateCardFail.index();
+        let how = CARD_FAIL.swap(0, Ordering::Relaxed);
+        super::backup_write(&super::rtc().bkpr[CARD_FAIL_AT], how);
     }
 }
 
 /// CRC-32 of bank 1's first `len` bytes, as flash holds them.
 fn flash_crc(len: ImageLen) -> ImageCrc {
+    let base = with_exposed_provenance(address(BANK1_BASE));
     // SAFETY: bank 1's firmware area, readable flash this firmware runs
     // from, `len` at most its size.
-    let bytes = unsafe { core::slice::from_raw_parts(BANK1_BASE as *const u8, len.get() as usize) };
+    let bytes = unsafe { core::slice::from_raw_parts(base, address(len.get())) };
     let mut crc = Crc32::new();
     crc.update(bytes);
     ImageCrc::of(&crc)
@@ -125,10 +136,10 @@ fn flash_crc(len: ImageLen) -> ImageCrc {
 fn bar_colours(display: &crate::Display) -> BarColours {
     let canonical = [theme::ACCENT_SOFT, theme::ACCENT, theme::ALERT, theme::BG]
         .map(|colour| colour.into_storage());
-    let mut bytes = [0u8; 8];
-    display.frame().palette.map_into(&canonical, &mut bytes);
-    let [track, fill, alert, bg] = [0, 1, 2, 3]
-        .map(|index| PanelRgb565(u16::from_be_bytes([bytes[2 * index], bytes[2 * index + 1]])));
+    let mut pairs = [[0u8; 2]; 4];
+    let panel = display.frame().palette;
+    panel.map_into(&canonical, pairs.as_flattened_mut());
+    let [track, fill, alert, bg] = pairs.map(|pair| PanelRgb565(u16::from_be_bytes(pair)));
     BarColours {
         track,
         fill,
@@ -184,46 +195,57 @@ fn handoff(display: &mut crate::Display, answer: &Bank1Answer) -> ! {
 /// ITCM, and the branch.
 fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
     cortex_m::interrupt::disable();
-    // SAFETY: from here this function owns the chip: interrupts are off,
-    // and every register written is a fixed one of RM0433's map, written
-    // to stop what it drives. Nothing returns to the firmware.
-    unsafe {
-        // The last run's outcome goes: a run that ends with no mark (a
-        // lock-up, a reset before the flasher's first write) then reads as
-        // none, never as the run before it.
-        backup_write(MARK, 0);
-        backup_write(MARK_CRC, 0);
-        #[cfg(feature = "bank2-gate")]
-        gate::hand_card_fail();
-        quiesce();
-        let core = cortex_m::Peripherals::steal();
-        // The caches and the MPU are the flasher's to turn off: ITCM is
-        // neither cached nor behind the MPU's regions.
-        let itcm = ITCM_BLOB as *mut u8;
-        for (index, &byte) in FLASHER.iter().enumerate() {
-            write_volatile(itcm.add(index), byte);
-        }
-        let copied = core::slice::from_raw_parts(ITCM_BLOB as *const u8, FLASHER.len());
-        if !blob_ok(copied) {
-            backup_write(MARK_CRC, 0);
-            backup_write(
-                MARK,
-                chimera_image::bank1::Bank1Mark::Aborted(chimera_image::bank1::AbortWhy::Blob)
-                    .word(),
-            );
-            soft_reset();
-        }
-        let place = ITCM_PLAN as *mut u8;
-        for (index, &byte) in plan.iter().enumerate() {
-            write_volatile(place.add(index), byte);
-        }
-        backup_write(INTENT, SOFT_INTENT);
-        cortex_m::asm::dsb();
-        cortex_m::asm::isb();
-        core.SCB.vtor.write(ITCM_BLOB);
-        let entry = read_volatile((ITCM_BLOB + 4) as *const u32);
-        cortex_m::asm::bootstrap(ITCM_STACK_TOP as *const u32, entry as *const u32)
+    // From here this function owns the chip: interrupts are off, and every
+    // register written is a fixed one of RM0433's map, written to stop what
+    // it drives. Nothing returns to the firmware.
+    //
+    // The last run's outcome goes: a run that ends with no mark (a lock-up,
+    // a reset before the flasher's first write) then reads as none, never
+    // as the run before it.
+    backup_write(&rtc().bkpr[MARK], 0);
+    backup_write(&rtc().bkpr[MARK_CRC], 0);
+    #[cfg(feature = "bank2-gate")]
+    gate::hand_card_fail();
+    // SAFETY: interrupts off, and nothing returns to the firmware.
+    unsafe { quiesce() };
+    // SAFETY: as above: this function owns the chip.
+    let core = unsafe { cortex_m::Peripherals::steal() };
+    // The caches and the MPU are the flasher's to turn off: ITCM is
+    // neither cached nor behind the MPU's regions.
+    let itcm = with_exposed_provenance_mut::<u8>(address(ITCM_BLOB));
+    for (index, &byte) in FLASHER.iter().enumerate() {
+        // SAFETY: inside ITCM's blob area (`BLOB_MAX`, under the plan),
+        // whose resident state is dead now.
+        unsafe { write_volatile(itcm.wrapping_add(index), byte) };
     }
+    // SAFETY: the bytes just written, nothing writing them after.
+    let copied = unsafe { core::slice::from_raw_parts(itcm, FLASHER.len()) };
+    if !blob_ok(copied) {
+        backup_write(&rtc().bkpr[MARK_CRC], 0);
+        backup_write(
+            &rtc().bkpr[MARK],
+            chimera_image::bank1::Bank1Mark::Aborted(chimera_image::bank1::AbortWhy::Blob).word(),
+        );
+        soft_reset();
+    }
+    let place = with_exposed_provenance_mut::<u8>(address(ITCM_PLAN));
+    for (index, &byte) in plan.iter().enumerate() {
+        // SAFETY: the plan's `PLAN_LEN` bytes of ITCM, above the blob and
+        // under the flasher's stack; their resident state is dead now.
+        unsafe { write_volatile(place.wrapping_add(index), byte) };
+    }
+    backup_write(&rtc().bkpr[INTENT], SOFT_INTENT);
+    cortex_m::asm::dsb();
+    cortex_m::asm::isb();
+    // SAFETY: interrupts off; the blob's own vector table, 1 KB aligned.
+    unsafe { core.SCB.vtor.write(ITCM_BLOB) };
+    // SAFETY: the blob's reset vector, just copied and checked.
+    let entry = unsafe { read_volatile(with_exposed_provenance::<u32>(address(ITCM_BLOB + 4))) };
+    let stack = with_exposed_provenance(address(ITCM_STACK_TOP));
+    let entry = with_exposed_provenance(address(entry));
+    // SAFETY: ITCM's end as the stack, the checked blob's reset handler as
+    // the entry; nothing returns.
+    unsafe { cortex_m::asm::bootstrap(stack, entry) }
 }
 
 /// SysTick and every NVIC line off; the SAIs, every DMA, BDMA and MDMA
@@ -242,15 +264,16 @@ unsafe fn quiesce() {
     }
     // SAFETY: the caller's: the instrument is stopped, and these blocks
     // are only written to stop it.
-    let (core, dp) = unsafe { (cortex_m::Peripherals::steal(), pac::Peripherals::steal()) };
-    // SAFETY: SysTick off and every NVIC line disabled and unpended, as the
-    // caller's: nothing is served again.
-    unsafe {
-        core.SYST.csr.write(0);
-        for bank in 0..8 {
-            core.NVIC.icer[bank].write(u32::MAX);
-            core.NVIC.icpr[bank].write(u32::MAX);
-        }
+    let core = unsafe { cortex_m::Peripherals::steal() };
+    // SAFETY: as above.
+    let dp = unsafe { pac::Peripherals::steal() };
+    // SAFETY: SysTick off, as the caller's: nothing is served again.
+    unsafe { core.SYST.csr.write(0) };
+    for (disable, unpend) in core.NVIC.icer.iter().zip(&core.NVIC.icpr).take(8) {
+        // SAFETY: as above: 32 NVIC lines disabled.
+        unsafe { disable.write(u32::MAX) };
+        // SAFETY: as above: the same lines unpended.
+        unsafe { unpend.write(u32::MAX) };
     }
     const EN: u32 = 1;
     const SAIEN: u32 = 1 << 16;
@@ -290,17 +313,12 @@ unsafe fn quiesce() {
 
 /// `status`'s lines.
 fn status(out: &mut dyn Write) -> fmt::Result {
-    // SAFETY: the backup registers and the unique ID, read only.
-    let state = unsafe {
-        SelfUpdateState {
-            mark: read_volatile(backup(MARK)),
-            crc: read_volatile(backup(MARK_CRC)),
-            uid: [
-                read_volatile(UID as *const u32),
-                read_volatile((UID + 4) as *const u32),
-                read_volatile((UID + 8) as *const u32),
-            ],
-        }
+    // SAFETY: one of the unique ID's three words, read only.
+    let uid = |at: u32| unsafe { read_volatile(with_exposed_provenance(address(at))) };
+    let state = SelfUpdateState {
+        mark: rtc().bkpr[MARK].read().bits(),
+        crc: rtc().bkpr[MARK_CRC].read().bits(),
+        uid: [uid(UID), uid(UID + 4), uid(UID + 8)],
     };
     self_update_status(&state, out)
 }
@@ -309,19 +327,17 @@ fn status(out: &mut dyn Write) -> fmt::Result {
 /// into the RTC's domain, and a reset right after one loses it.
 const BACKUP_POLLS: u32 = 100_000;
 
-/// Backup register `index` written and read back until it holds, the
+/// Backup register `reg` written and read back until it holds, the
 /// watchdog fed while it waits.
-fn backup_write(index: usize, value: u32) {
+fn backup_write(reg: &pac::rtc::BKPR, value: u32) {
     // SAFETY: IWDG1's key register, written only its refresh key.
     let iwdg = unsafe { &*pac::IWDG::ptr() };
-    // SAFETY: one of this module's backup registers (`backup`).
-    unsafe {
-        write_volatile(backup(index), value);
-        let _ = (0..BACKUP_POLLS).any(|_| {
-            iwdg.kr.write(|key| key.key().bits(IWDG_REFRESH));
-            read_volatile(backup(index)) == value
-        });
-    }
+    reg.write(|bits| bits.bits(value));
+    let _: bool = (0..BACKUP_POLLS).any(|_| {
+        // SAFETY: the refresh key, the one key written.
+        iwdg.kr.write(|key| unsafe { key.key().bits(IWDG_REFRESH) });
+        reg.read().bits() == value
+    });
 }
 
 /// IWDG1's refresh key (RM0433 § 47).
@@ -329,6 +345,6 @@ const IWDG_REFRESH: u16 = 0xAAAA;
 
 /// A reset with the soft intent set: the old firmware, untouched.
 fn soft_reset() -> ! {
-    backup_write(INTENT, SOFT_INTENT);
+    backup_write(&rtc().bkpr[INTENT], SOFT_INTENT);
     cortex_m::peripheral::SCB::sys_reset()
 }
