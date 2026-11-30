@@ -1082,9 +1082,11 @@ fuzz secs="300":
     cp chimera-core/tests/fixtures/v1/project.prj chimera-core/fuzz/corpus/decode_project/
     cp chimera-core/tests/fixtures/v1/orbit.prj chimera-core/fuzz/seeds/decode_project/*.prj chimera-core/fuzz/corpus/decode_project/
     cp chimera-desktop/fuzz/seeds/read_wav/*.wav chimera-desktop/fuzz/corpus/read_wav/
+    # A prebuilt cargo-fuzz defaults to its own triple (musl: no sanitizer).
+    host="$(rustc -vV | sed -n 's/^host: //p')"
     for dir in */fuzz/; do
         for target in $(cd "$dir" && cargo fuzz list); do
-            (cd "$dir" && cargo fuzz run "$target" -- -max_total_time={{secs}})
+            (cd "$dir" && cargo fuzz run --target "$host" "$target" -- -max_total_time={{secs}})
         done
     done
 
