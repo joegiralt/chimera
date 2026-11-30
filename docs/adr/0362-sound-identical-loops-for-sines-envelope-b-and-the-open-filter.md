@@ -27,7 +27,7 @@ A bill follows a unit row (ADR 0262), and each of these has none yet. The table'
 
 ## Consequences
 - **Sound:** every golden and hash bit for bit, TINZ's among them. A fully open LP4 now gives a −0 as it came (it gave +0 beside a positive cascade), which nothing after it can hear, and a cascade gone to infinity no longer reaches it (`lp4_wide_open_keeps_every_bit`).
-- **Flash:** bank 1 is under its lines (ORBIT −600, default −800, about; the PR has the exact figures). Bank 2's lines rise about 17.5 KB with ADR 0361's.
+- **Flash:** bank 1 is under its lines (ORBIT −600, default −800, about; the PR has the exact figures). Bank 2's lines rise about 18.9 KB with ADR 0361's.
 - **Layout:** ALGO's kernel sits at new addresses in the same bank. The instruction cache's conflicts can only be read on the unit.
 
 ## Hardware checks owed
