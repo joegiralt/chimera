@@ -412,13 +412,15 @@ Two reviews of the carried PR (chimera#21) changed the build. Where §§ 5–8 a
 - **The handoff calls `installing::draw`;** bank 1's `installing` is as on main.
 - **The self-update links only with `card-put`,** so the bench sets carry none of it.
 - **The guard and checks are the core's `run_answer`,** host-tested for busy, unsaved, a fragmented file and a card error mid-check.
-- **Sizes** (`CHIMERA_STAMP_CLEAN=1`, public main → this branch): 
+- **After merging main c11bedc9 (2026-11-30),** ADR 0348's lints apply: a checked access where an index could panic (its failure a card or write retry, which no plan reaches), named conversions for `as`, one unsafe operation a block. Merged alone, the blob was byte for byte 52dcad33's; with the lint edits it is not, so G1's runs at 52dcad33 don't cover it. The flasher's host tests run in `just check-host`, its clippy in `just clippy-main`.
+- **Sizes** (`CHIMERA_STAMP_CLEAN=1`, public main c11bedc9 → this branch):
 
   | Set | Bank 1 | Bank 2 used | Blob |
   |---|---|---|---|
-  | default | 896,904 → 898,176 (+1,272) | 647,328 → 663,296 (+15,968) | 10,672 B |
-  | orbit | 912,160 → 913,480 (+1,320) | 680,544 → 696,448 (+15,904) | 10,672 B |
-  | bank2-gate | 901,680 → 902,576 (+896) | 647,296 → 663,904 (+16,608) | 10,808 B |
+  | default | 893,592 → 894,816 (+1,224) | 647,264 → 663,392 (+16,128) | 10,956 B |
+  | orbit | 908,816 → 910,096 (+1,280) | 680,448 → 696,544 (+16,096) | 10,956 B |
+  | bank2-gate | 898,392 → 899,384 (+992) | 647,232 → 663,936 (+16,704) | 11,132 B |
 
+  At 52dcad33, over main 7606cac2: bank 1 898,176 (+1,272) / 913,480 (+1,320) / 902,576 (+896), blob 10,672 B (gate 10,808 B).
   As carried, before the review: bank 1 898,136 / 913,224 / 902,736, bank 2 664,416 / 697,600 / 665,088, blob 10,204 B. The blob's ceiling is 12,288 B.
 - **The flasher's stack** (0xE12C–0x10000, ~7.9 KB, above the plan) has no depth check: the blob links as the raw image, so `just stack-check` has no ELF of it. Its frames are small (embedded-sdmmc's included); an overflow would reach `.bss` (`WRITING`), and a write-phase fault would then reset instead of halting, into the same black-screen recovery.
