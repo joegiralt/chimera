@@ -22,7 +22,7 @@ SOURCE turned through every source in the pool and every file on the card, whate
 
 ## Consequences
 - The first turn over a card with many plain files on WAVE reads each head in turn (16 are kept), BUSY over it.
-- Flash, with the 0.4.1 UI bugs beside it (private #401, private #456, private #631, private #803, private #945, private #1078) and before ADR 0351: bank 2 +992 B on default, ORBIT and bank2-gate, nearly all in `ui::notes`' S4 group (ORBIT's S0-S3 keeps 992 B free, from 1,120); bank 1 -184, -120 and -184 B.
+- Flash, with the 0.4.1 UI bugs beside it (private #401, private #456, private #631, private #803, private #945, private #1078) and before ADR 0351: bank 2 +1,472, +1,408 and +1,504 B on default, ORBIT and bank2-gate, nearly all in `ui::notes`' S4 group (ORBIT's S0-S3 keeps 960 B free, from 1,120); bank 1 -48, +56 and -40 B.
 - The rule sits in bank 2 (`ui::notes::silent`), the turn's in `source_cell::card`; with bank 2 closed SOURCE doesn't turn, as before.
 
 ## Sources
