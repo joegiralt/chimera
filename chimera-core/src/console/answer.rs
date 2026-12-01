@@ -259,6 +259,8 @@ impl<O: Out> Write for Text<'_, O> {
 }
 
 /// The whole answer, terminal line included. `Unit::stats` is read only for `stats`.
+// Out of line: inlined into the board's `service` it costs bank 1 ~1.3 KB.
+#[inline(never)]
 pub fn answer(
     req: Result<Request, Refusal>,
     unit: &mut impl Unit,

@@ -424,13 +424,13 @@ Two reviews of the carried PR (chimera#21) changed the build. Where §§ 5–8 a
 - **The self-update links only with `card-put`,** so the bench sets carry none of it.
 - **The guard and checks are the core's `run_answer`,** host-tested for busy, unsaved, a fragmented file and a card error mid-check.
 - **After merging main c11bedc9 (2026-11-30),** ADR 0348's lints apply: a checked access where an index could panic (its failure a card or write retry, which no plan reaches), named conversions for `as`, one unsafe operation a block. Merged alone, the blob was byte for byte 52dcad33's; with the lint edits it is not, so G1's runs at 52dcad33 don't cover it. The flasher's host tests run in `just check-host`, its clippy in `just clippy-main`.
-- **After merging ba73cc27 (chimera#38, 2026-12-01),** the blob is byte for byte 8fda67ea's (default and gate); the handoff is a new build of the same source. The 15 s UI check (ADR 0353) covers the checks and the put through the card's clock, and the handoff stops SysTick, so the flasher kicks the IWDG alone as before. `Store::runs` now reads the file's last block once (private #710): an image the card's end cuts short is refused as `Corrupt`, before the checks read it.
+- **After merging ba73cc27 (chimera#38, 2026-12-01),** the blob is byte for byte 8fda67ea's (default and gate); the handoff is a new build of the same source. The 15 s UI check (ADR 0353) covers the checks and the put through the card's clock, and the handoff stops SysTick, so the flasher kicks the IWDG alone as before. `Store::runs` now reads the file's last block once (private #710): an image the card's end cuts short is refused as `Corrupt`, before the checks read it. `console::answer` is `#[inline(never)]`: inlined into `Usb::service`, it cost bank 1 ~1.3 KB more (default +2,576, ORBIT +2,592), for 672 B less of `main`'s stack. The owner accepted the sizes below on 2026-12-01.
 - **Sizes** (`CHIMERA_STAMP_CLEAN=1`, ba73cc27 → this branch):
 
   | Set | Bank 1 | Bank 2 used | Blob |
   |---|---|---|---|
-  | default | 892,512 → 895,088 (+2,576) | 670,592 → 686,688 (+16,096) | 10,956 B |
-  | orbit | 907,688 → 910,280 (+2,592) | 703,840 → 719,968 (+16,128) | 10,956 B |
+  | default | 892,512 → 893,776 (+1,264) | 670,592 → 686,688 (+16,096) | 10,956 B |
+  | orbit | 907,688 → 908,952 (+1,264) | 703,840 → 719,968 (+16,128) | 10,956 B |
   | bank2-gate | 896,792 → 898,032 (+1,240) | 670,592 → 687,296 (+16,704) | 11,132 B |
 
   At 8fda67ea, over main c11bedc9: bank 1 894,816 (+1,224) / 910,096 (+1,280) / 899,384 (+992), bank 2 663,392 (+16,128) / 696,544 (+16,096) / 663,936 (+16,704), the same blobs.
