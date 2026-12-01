@@ -1100,7 +1100,7 @@ chimera-engine/src/dsp/modal/chords.rs 7
 chimera-engine/src/dsp/modal/dispersion.rs 23
 chimera-engine/src/dsp/modal/ensemble.rs 14
 chimera-engine/src/dsp/modal/loop_parts.rs 23
-chimera-engine/src/dsp/modal/mod.rs 17
+chimera-engine/src/dsp/modal/mod.rs 16
 chimera-engine/src/dsp/modal/note.rs 19
 chimera-engine/src/dsp/modal/params.rs 17
 chimera-engine/src/dsp/modal/rings.rs 7

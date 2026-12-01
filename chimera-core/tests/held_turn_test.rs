@@ -105,7 +105,7 @@ fn progress(still: &[f32], turned: &[f32], other: &[f32]) -> Vec<Option<f32>> {
         .collect()
 }
 
-/// A glide's largest step a sample, of the whole turn. Measured 2.9e-3 to
+/// A glide's largest step a sample, of the whole turn. Measured 2.1e-3 to
 /// 6.7e-3 (the filter and blocker after it, divided out, ripple); a
 /// block's ramp 1.8e-2 and up, a staircase of blocks 5.7e-2, a step 1.
 const STEP_LIMIT: f32 = 1e-2;
@@ -213,7 +213,7 @@ fn lasts(
 ) -> usize {
     let mut rig = Rig::new([sound, Sound::plain_init(EngineType::Algo)]);
     rig.key(0, key, true);
-    (0..8_000)
+    (0..12_000)
         .find(|&block| {
             if let Some((param, to)) = turns(block) {
                 set(rig.sound(0), BlockRef::Modal, param, to);
@@ -275,6 +275,37 @@ fn a_dip_never_ends_a_held_note() {
                 }
             }
         }
+    }
+}
+
+/// HALO nudged by 1 % under a note whose key is let go: the halo it hides
+/// is as silent as what is heard (its DC, which the blocker takes, rings on
+/// for seconds on high keys), so the voice ends within 5 % of the block it
+/// would have (BODY's dry at 1, 3.5 dB, is not in the halo's judge).
+#[test]
+fn a_nudge_never_holds_a_silent_voice() {
+    for (key, damp) in [
+        (36, 0.6),
+        (60, 0.6),
+        (72, 0.6),
+        (84, 0.4),
+        (84, 0.6),
+        (96, 0.6),
+        (108, 0.6),
+        (84, 0.8),
+    ] {
+        let mut sound = ringing(ResonatorMode::Sympathetic);
+        sound.params.modal.damp = damp;
+        sound.params.envelopes[0].release = 1.0;
+        let whole = lasts(sound.clone(), (key, Some(30)), |_| None);
+        let nudged = lasts(sound, (key, Some(30)), |block| {
+            (block == 20).then_some((ModalParams::HALO, 0.99))
+        });
+        println!("key {key} DAMP {damp}: {nudged} of {whole}");
+        assert!(
+            nudged.abs_diff(whole) * 20 <= whole,
+            "key {key} DAMP {damp}: {nudged} of {whole}"
+        );
     }
 }
 

@@ -494,11 +494,11 @@ impl ModalEngine {
     /// More on a STRING note BODY was turned under, to its end (ADR 0360):
     /// `Body::glide` is 47 instructions a sample against 45 at rest, and
     /// about 30 and a divide a block: 4.2.
-    pub const TURNED_STRING: u8 = 5;
+    pub const TURNED_STRING: Cost = Cost(5);
     /// SYMP's, BODY, COUPLE or HALO turned: a gliding COUPLE's drive is 5.5
     /// instructions a sample against 3.4, HALO's 5.5 against 4.5, 72 a
-    /// block each, `peak_of` 74, and BODY's: 14.6.
-    pub const TURNED_SYMPATHETIC: u8 = 15;
+    /// block each, `peak_of` 132, and BODY's: 16.0.
+    pub const TURNED_SYMPATHETIC: Cost = Cost(20);
 
     /// `p`'s model, as the voice plays it from its next note-on.
     pub fn cost(p: &ModalParams) -> Cost {
@@ -524,17 +524,16 @@ impl ModalEngine {
     /// What the sounding note costs: its note-on's model, MODES and
     /// ensemble, BODY as it plays, and a turned knob.
     pub fn playing_cost(&self) -> Option<Cost> {
-        self.active.then(|| match &self.model {
-            ModelSlot::Bank(b) => Self::bank_cost(b.resolution),
-            ModelSlot::String(v) => {
-                Self::COST_STRING + Self::extras(v.runs()) + Cost(u32::from(v.turned))
-            }
-            ModelSlot::Bowed(_) => Self::COST_BOWED,
-            ModelSlot::Sympathetic(v) => {
-                Self::COST_SYMPATHETIC
-                    + Self::extras(v.main.runs())
-                    + Cost(u32::from(v.main.turned))
-            }
+        self.active.then(|| {
+            let (model, turned, main) = match &self.model {
+                ModelSlot::Bank(bank) => return Self::bank_cost(bank.resolution),
+                ModelSlot::Bowed(_) => return Self::COST_BOWED,
+                ModelSlot::String(v) => (Self::COST_STRING, Self::TURNED_STRING, &**v),
+                ModelSlot::Sympathetic(v) => {
+                    (Self::COST_SYMPATHETIC, Self::TURNED_SYMPATHETIC, &v.main)
+                }
+            };
+            model + Self::extras(main.runs()) + when(main.turned, turned)
         })
     }
 
@@ -739,6 +738,11 @@ mod kern {
     ) {
         e.block(output, params, sample_rate, pool);
     }
+}
+
+/// `cost` where `on`, else nothing: no branch, `playing_cost` is inlined.
+fn when(on: bool, cost: Cost) -> Cost {
+    Cost(cost.0 * u32::from(on))
 }
 
 /// Each model's output gain (ADR 0058, 0063), at the voice's VCA: its

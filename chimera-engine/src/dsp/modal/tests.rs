@@ -104,6 +104,24 @@ fn a_moving_gain_is_a_ramp() {
     }
 }
 
+/// COUPLE's drive: whole at rest, a straight ramp over a block it moves in.
+#[test]
+fn the_halos_drive_is_a_ramp() {
+    use super::sympathetic::{COUPLE_GAIN, drive};
+    let mut couple = super::live::Live::FRESH;
+    let main = [1.0; BLOCK_SIZE];
+    let mut input = [0.0; BLOCK_SIZE];
+    assert!(!drive(&mut couple, 1.0, &main, &mut input));
+    assert!(input.iter().all(|&x| x == COUPLE_GAIN));
+    input = [0.0; BLOCK_SIZE];
+    assert!(drive(&mut couple, 0.0, &main, &mut input));
+    let step = (COUPLE_GAIN * couple.now() - COUPLE_GAIN) / 64.0;
+    assert!((input[0] - COUPLE_GAIN - step).abs() < 1e-6, "{}", input[0]);
+    for two in input.windows(2) {
+        assert!((two[1] - two[0] - step).abs() < 1e-6, "{two:?}");
+    }
+}
+
 #[test]
 fn model_slot_layout_matches_repr() {
     for (from, first) in MODES.into_iter().enumerate() {

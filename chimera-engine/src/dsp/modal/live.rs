@@ -16,7 +16,8 @@ const _: () = assert!(
 const LIVE_LAND: f32 = 1e-3;
 
 /// A live setting as the note plays it: its bits over `NO_SETTING`'s, so
-/// a fresh note's is all zeros, as memory starts.
+/// a fresh note's is all zeros, as memory starts (a NaN's cost the sets'
+/// init about 450 bytes of bank 1).
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Live(u32);
 

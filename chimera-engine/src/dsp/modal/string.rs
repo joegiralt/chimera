@@ -9,7 +9,6 @@ use core::cell::Cell;
 use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
-use super::ModalEngine;
 use super::body::Body;
 use super::dispersion::{DISPERSION_STAGES, Dispersion};
 use super::ensemble::{ENS_HEADS, Ensemble};
@@ -631,8 +630,8 @@ pub(super) struct StringVoice {
     stiff: bool,
     /// BODY was turned under this note (`quiet_span`).
     body_turned: bool,
-    /// What its turned knobs bill more, cycles a sample (`TURNED_STRING`).
-    pub(super) turned: u8,
+    /// BODY was, or COUPLE or HALO on SYMP's: billed (`TURNED_STRING`).
+    pub(super) turned: bool,
     /// The STRUCTURE the chain is at, slewing to the eased one.
     structure: f32,
     /// The loop's period, samples, as last tuned.
@@ -711,7 +710,7 @@ impl StringVoice {
             addr_of_mut!((*p).period).write(INIT_LEN as f32);
             addr_of_mut!((*p).body).write(Body::new(SAMPLE_RATE));
             addr_of_mut!((*p).body_turned).write(false);
-            addr_of_mut!((*p).turned).write(0);
+            addr_of_mut!((*p).turned).write(false);
             addr_of_mut!((*p).body_at).write(Live::FRESH);
             addr_of_mut!((*p).loudest).write(0.0);
             addr_of_mut!((*p).ens).write(Ensemble::default());
@@ -765,7 +764,7 @@ impl StringVoice {
         self.disp.reset();
         self.body.reset();
         (self.body_at, self.loudest) = (Live::FRESH, 0.0);
-        (self.body_turned, self.turned) = (false, 0);
+        (self.body_turned, self.turned) = (false, false);
         self.ens = ens;
         self.ens_mix = ens_mix;
         self.passes = color_passes(color) as u8;
@@ -928,12 +927,7 @@ impl StringVoice {
         match self.body_at.step(amount) {
             None => self.body.process_block(buf, Body::mix(amount)),
             Some(moved) => {
-                self.body_turned = true;
-                self.turned = if self.stiff {
-                    ModalEngine::TURNED_STRING
-                } else {
-                    ModalEngine::TURNED_SYMPATHETIC
-                };
+                (self.body_turned, self.turned) = (true, true);
                 self.body.glide(buf, moved);
             }
         }

@@ -303,15 +303,52 @@ pub(super) fn add_gliding(
     }
 }
 
-/// The peak of `wave`, near enough: every fourth sample, the halo's strings
-/// ringing far slower. Out of line: only a HALO turned down comes here.
+/// A main string of at most this period, samples, swings through half a
+/// cycle in a block.
+const SWINGS: f32 = 2.0 * 64.0;
+
+/// The halo's peak, near enough, from every fifth sample, on a main string
+/// of `period` samples. Where a block holds half a cycle it is half the
+/// swing, without the DC: the voice's blocker takes that from what is
+/// heard, and the loops ring it for seconds over a high key's. A lower
+/// key's rings no longer than its note, and a block holds too little of
+/// its swing: the peak as it is. Out of line: only a HALO turned down comes
+/// here.
 #[inline(never)]
-fn peak_of(wave: &[f32; BLOCK_SIZE]) -> f32 {
-    let mut peak = 0.0_f32;
-    for x in wave.iter().step_by(4) {
-        peak = peak.max(x.abs());
+fn peak_of(wave: &[f32; BLOCK_SIZE], period: f32) -> f32 {
+    let (mut low, mut high) = (f32::MAX, f32::MIN);
+    for x in wave.iter().step_by(5) {
+        (low, high) = (low.min(*x), high.max(*x));
     }
-    peak
+    if period <= SWINGS {
+        0.5 * (high - low)
+    } else {
+        high.max(-low)
+    }
+}
+
+/// The halo strings' `input`, the main string at COUPLE, which glides to
+/// `setting`: whether it moved. Out of line, in S4: S0-S3 is full.
+#[inline(never)]
+pub(super) fn drive(
+    couple: &mut Live,
+    setting: f32,
+    main: &[f32; BLOCK_SIZE],
+    input: &mut [f32; BLOCK_SIZE],
+) -> bool {
+    match couple.step(setting) {
+        None => {
+            let coupling = COUPLE_GAIN * setting;
+            for (i, x) in input.iter_mut().zip(main.iter()) {
+                *i = x * coupling;
+            }
+            false
+        }
+        Some(moved) => {
+            add_gliding(moved, COUPLE_GAIN, main, input);
+            true
+        }
+    }
 }
 
 /// Each halo string's T60 over the main string's.
@@ -338,18 +375,7 @@ pub(super) fn render_sympathetic(
         let halo = halo_params(set, macros);
         // The main string drives each halo string at its write position.
         let mut input = [0.0_f32; BLOCK_SIZE];
-        match set.couple.step(params.couple) {
-            None => {
-                let coupling = COUPLE_GAIN * params.couple;
-                for (i, x) in input.iter_mut().zip(output.iter()) {
-                    *i = x * coupling;
-                }
-            }
-            Some(moved) => {
-                main.turned = ModalEngine::TURNED_SYMPATHETIC;
-                add_gliding(moved, COUPLE_GAIN, output, &mut input);
-            }
-        }
+        main.turned |= drive(&mut set.couple, params.couple, output, &mut input);
         let mut sum = [0.0_f32; BLOCK_SIZE];
         let halo = set.strings.iter_mut().zip(&mut set.pending).zip(&halo);
         for ((sym, pending), p) in halo {
@@ -363,13 +389,13 @@ pub(super) fn render_sympathetic(
                 }
             }
             Some(moved) => {
-                main.turned = ModalEngine::TURNED_SYMPATHETIC;
+                main.turned = true;
                 add_gliding(moved, HALO_GAIN, &sum, output);
             }
         }
         main.loudest = main.loudest.max(set.level.now());
         if set.level.now() < main.loudest {
-            hidden = HALO_GAIN * main.loudest * peak_of(&sum);
+            hidden = HALO_GAIN * main.loudest * peak_of(&sum, set.main);
         }
     }
     main.colour(output, params.body);

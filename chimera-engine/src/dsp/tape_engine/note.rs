@@ -224,8 +224,9 @@ impl TapeDeck {
         }
     }
 
-    /// Out of line: only a turned knob comes here.
+    /// Out of line, for size: a block where the knob turned comes here.
     #[inline(never)]
+    #[optimize(size)]
     fn turn_drag(&mut self, drag: f32, sample_rate: u32) {
         (self.drag, self.fade_k) = (drag, tron::release_k(drag, sample_rate));
         if let Some(sc) = self.scrub_mut() {
