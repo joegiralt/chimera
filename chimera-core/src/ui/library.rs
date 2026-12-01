@@ -511,6 +511,7 @@ impl UiState {
 
     /// A library refusal: its words; a file or card that moved drops the
     /// page.
+    #[inline(never)]
     pub(super) fn lib_note(&mut self, n: LibNote) {
         if matches!(
             n,

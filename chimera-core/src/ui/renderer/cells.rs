@@ -310,11 +310,10 @@ pub(super) fn alg_pick(f: &Frame) -> Option<(bool, Option<u8>)> {
 #[inline(never)]
 fn param_text(f: &Frame, i: usize, view: &View, v: f32) -> FmtBuf {
     if let Some(by) = f.meters.expression().lowered()
-        && view.addr() == Some(PART_LEVEL)
+        && matches!(view, View::Param { addr, .. } if *addr == PART_LEVEL)
     {
         let mut buf = FmtBuf::new();
-        core::fmt::Write::write_str(&mut buf, "EXP ").ok();
-        crate::ui::fmt::fixed(&mut buf, f32::from(by.get()), 0, "");
+        core::fmt::Write::write_fmt(&mut buf, format_args!("EXP {}", by.get())).ok();
         return buf;
     }
     cell_text::param_text(&f.cell(), i, view, v)

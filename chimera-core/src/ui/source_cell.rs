@@ -888,6 +888,7 @@ pub fn loads_words(cost: Cost) -> crate::project::Line {
 }
 
 /// A card row that doesn't fit: `WON'T FIT · NEEDS 41K, 12K FREE`.
+#[inline(always)]
 pub fn wont_fit_words(cost: Cost, free: Cost) -> crate::project::Line {
     let mut l = crate::project::Line::new("WON'T FIT · ");
     let needs = crate::project::PoolFull { needs: cost, free };
