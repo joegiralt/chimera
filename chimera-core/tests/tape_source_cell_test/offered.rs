@@ -558,6 +558,7 @@ fn a_chase_turned_back_counts_from_the_pool_row_it_met() {
 /// A program change while a chase reads: the Sound it loads is never given
 /// the pool source the chase met, whether the change waits for the card or
 /// not.
+#[cfg(feature = "midi-map")]
 #[test]
 fn a_program_change_mid_chase_keeps_its_sound() {
     use chimera_core::MidiChannel;

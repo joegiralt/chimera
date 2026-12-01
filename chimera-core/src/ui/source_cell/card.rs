@@ -230,8 +230,8 @@ impl SourceCell {
 
     /// `part`'s machine plays card file `head` of `size` B.
     #[inline(always)]
-    fn offers(&self, p: &Project, part: PartId, head: &SourceHead, size: u32) -> bool {
-        let tape = &p.part(part).sound.params.tape;
+    fn offers(&self, project: &Project, part: PartId, head: &SourceHead, size: u32) -> bool {
+        let tape = &project.part(part).sound.params.tape;
         let cost = card_cost(size).unwrap_or_default();
         silent::offers_card(tape, cost, Some(head))
     }

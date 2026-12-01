@@ -41,6 +41,8 @@ fn toast(ui: &mut UiState) -> Option<String> {
 /// An instrument and a box, Parts 1 and 2 TAPE with no source, each Part on
 /// its own channel.
 fn rig() -> (InstRig, Box<UiState>) {
+    // Bank 2's, where a build links it (`bank2`).
+    chimera_core::bank2::DOOR_CELL.open_host_if_linked();
     let mut rig = InstRig::with_budget(SampleBudget::for_cpu(CPU_HZ_REV_V));
     let mut ui = Box::new(UiState::new());
     load_init(&mut ui, EngineType::Tape);
