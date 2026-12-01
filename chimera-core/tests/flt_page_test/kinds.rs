@@ -4,10 +4,11 @@
 use super::*;
 
 /// The UI's stand-ins (spec § UI): VEL stands in at 1, a B slot at ½; the
-/// CUTOFF bar moves by the octave law at that value. From 20 Hz, so no
+/// CUTOFF animator moves by the octave law at that value, and with it
+/// FLT's mark: the bar reads the set value (ADR 0351). From 20 Hz, so no
 /// offset here reaches the top.
 #[test]
-fn stand_ins_move_the_cutoff_bar() {
+fn stand_ins_move_the_cutoff_mark() {
     use chimera_core::dsp::modulator::EnvType;
     use chimera_core::modulation::amount_scale;
     let mut ui = on_flt(EngineType::Algo);
@@ -15,7 +16,7 @@ fn stand_ins_move_the_cutoff_bar() {
     ui.update(UiTick::for_test());
     let base = ui.renderer.anim[5].target();
     let spec = CUTOFF.spec().unwrap();
-    let bar = |ui: &mut UiState, src: ModSource, amount: i8| {
+    let mark = |ui: &mut UiState, src: ModSource, amount: i8| {
         ui.mod_state_mut()
             .set_fixed(src.index(), FixedCol::Freq, amount);
         ui.update(UiTick::for_test());
@@ -25,12 +26,16 @@ fn stand_ins_move_the_cutoff_bar() {
     };
     let vel = spec.offset_normalized(base, amount_scale(100));
     assert!(vel > base && vel < 1.0);
-    assert_eq!(bar(&mut ui, ModSource::Vel, 100), vel, "VEL at 1");
+    assert_eq!(mark(&mut ui, ModSource::Vel, 100), vel, "VEL at 1");
 
     assert_eq!(ui.params().envelopes[2].env_type, EnvType::B);
     let half = spec.offset_normalized(base, 0.5 * amount_scale(127));
     assert!(half > base && half < 1.0);
-    assert_eq!(bar(&mut ui, ModSource::Env3, 127), half, "ENV 3 (B) at 1/2");
+    assert_eq!(
+        mark(&mut ui, ModSource::Env3, 127),
+        half,
+        "ENV 3 (B) at 1/2"
+    );
 }
 
 /// Spec § Tests "Kinds and modes", over every built kind.

@@ -387,22 +387,40 @@ pub(super) fn stress_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
     hold(clocks);
     show_phases(rec, &[("ST1", sp1), ("ST2", sp2)]);
     hold(clocks);
-    // The awake bill's wakes (ADR 0261's readings), keys first, SIZE still: a live
-    // note that wakes the reverb, a send swept up under the chord; with
-    // `orbit`, ORBIT playing through both and its refusals counted.
-    let (still, _) = rig.stress(true, still_reverb, &[], false, None);
-    let (note, _) = rig.stress(true, still_reverb, &[], false, Some(wake_note));
-    let (send, _) = rig.stress(true, still_reverb, &[], false, Some(wake_send));
+    // The awake bill's wakes (ADR 0361), from the bus asleep, SIZE still and
+    // every Part's keys held to the budget: none, a live note whose Part's
+    // reverb send opens with it, every send of Part 6 opened under the
+    // chord; with `orbit`, ORBIT playing through all three and its refusals
+    // counted.
+    let mut run = |delay_up, at| {
+        let after = if delay_up { REPEAT_AT } else { WAKE_AT };
+        let wake = Wake {
+            delay_up,
+            after,
+            at,
+        };
+        rig.stress(false, still_reverb, &[], false, Some(wake)).0
+    };
+    let (still, note, send) = (
+        run(false, wake_none),
+        run(false, wake_note),
+        run(false, wake_send),
+    );
+    // REV SEND raised under a delay that sounds, GRAIN set at rest.
+    let (rev_send, grain) = (run(true, wake_none), run(false, wake_grain));
     rec.clear();
     rec.heading("WAKE");
     let row = |r: &Stress| (r.worst, r.most, r.refused, r.billed);
     let ((a, av, ar, ab), (n, nv, nr, nb), (w, wv, wr, wb)) = (row(&still), row(&note), row(&send));
+    let ((rv, rvv, rvr, rvb), (gn, gv, gr, gb)) = (row(&rev_send), row(&grain));
     show_lines(
         rec,
         [
             format_args!("STILL {a}/{budget} {av}V R{ar} B{ab}"),
             format_args!("WAKE NOTE {n}/{budget} {nv}V R{nr} B{nb}"),
             format_args!("WAKE SEND {w}/{budget} {wv}V R{wr} B{wb}"),
+            format_args!("WAKE REVS {rv}/{budget} {rvv}V R{rvr} B{rvb}"),
+            format_args!("WAKE GRAIN {gn}/{budget} {gv}V R{gr} B{gb}"),
         ]
         .into_iter(),
     );
@@ -444,6 +462,11 @@ pub(super) fn reverb_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
     // awake (the delay without REV SEND); each alone asleep.
     let (o, h) = (SendLevel::OFF, SendLevel::new(0.5));
     let asleep = rig.time_bus_awake(worst_steady, [o, o, o]);
+    let tail = [
+        rig.time_bus_tail(tail::<0>),
+        rig.time_bus_tail(tail::<38>),
+        rig.time_bus_tail(tail::<122>),
+    ];
     let alone = [
         rig.time_bus_awake(worst_steady, [h, o, o]),
         rig.time_bus_awake(worst_dry_delay, [o, h, o]),
@@ -462,6 +485,7 @@ pub(super) fn reverb_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
         rec,
         [
             format_args!("BUS ASLEEP {asleep}"),
+            format_args!("TAIL D0 {} D38 {} D122 {}", tail[0], tail[1], tail[2]),
             format_args!("AWAKE CHO {ac} DLY {ad} REV {ar}"),
             format_args!("ASLEEP CHO {wc} DLY {wd} REV {wr}"),
         ]

@@ -259,7 +259,7 @@ impl Instrument {
         src: &GateView<'_>,
         ports: &mut P,
     ) {
-        self.fade_replaced(shared);
+        self.before_notes(shared);
         match ev.kind {
             NoteKind::On(vel) => {
                 let live = from == NoteOrigin::Live;
@@ -285,10 +285,13 @@ impl Instrument {
                 self.drum_on(ev, heard, shared, from, src);
                 for (q, part) in PartId::ALL.into_iter().zip(&shared.parts) {
                     let p = q.index();
-                    if part.mix.channel != heard
-                        || part.params.engine() == EngineType::Drum
-                        || self.refuses(p, shared, src)
-                    {
+                    if part.mix.channel != heard || part.params.engine() == EngineType::Drum {
+                        continue;
+                    }
+                    if self.refuses(p, shared, src) {
+                        if live {
+                            crate::played::refused(q);
+                        }
                         continue;
                     }
                     let mode = part.mix.mode();

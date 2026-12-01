@@ -76,6 +76,18 @@ pub(super) fn worst_dry_delay(s: &mut AudioShared, b: u32) {
     s.fx.delay.rev_send = SendLevel::OFF;
 }
 
+/// `worst_steady` fed for `TAIL_FED` blocks, then ringing out at DAMP
+/// `STEP` / 128 (ADR 0361's TAIL rows).
+#[cfg(feature = "bench-stress")]
+pub(super) fn tail<const STEP: u8>(shared: &mut AudioShared, block: u32) {
+    worst_steady(shared, block);
+    (shared.fx.reverb.time, shared.fx.reverb.damping) = (0.5, f32::from(STEP) / 128.0);
+    let send = SendLevel::new(if block < TAIL_FED { 0.5 } else { 0.0 });
+    for part in shared.parts.iter_mut() {
+        part.params.out.sends = [send; FX_SENDS];
+    }
+}
+
 /// The delay at its worst under TYPE GRAIN: SIZE and DENSITY 1 (every
 /// grain playing), PITCH +12, TEXTURE ½.
 pub(super) fn worst_grain(s: &mut AudioShared) {

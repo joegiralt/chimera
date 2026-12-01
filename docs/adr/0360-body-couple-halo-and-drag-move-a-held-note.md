@@ -1,7 +1,7 @@
 # 0360. Let BODY, COUPLE, HALO and DRAG move a held note
 
-- **Status:** Proposed (2026-11-30)
-- **Deciders:** owner (asked that these bugs be fixed in 0.4.1), firmware (which knobs)
+- **Status:** Accepted (2026-12-01)
+- **Deciders:** owner (asked that these bugs be fixed in 0.4.1; accepted which knobs move and which stay), firmware (which knobs)
 - **Supersedes in part:** [0112](0112-every-parameter-declares-its-motion.md) point 7 (BODY, COUPLE, HALO and DRAG leave the note-on list)
 
 ## Context
@@ -33,7 +33,7 @@ ADR 0112 declared a set of MODAL and TAPE parameters note-on and left whether th
 - A released tail under a newly loaded Sound takes that Sound's BODY, COUPLE and HALO, gliding, as it takes its other knobs (ADR 0316); where they stayed the old note's. A Sound on another engine brings its stored MODAL defaults. A re-strike or a glide steal follows them too.
 - HALO at 0 from the note's start hides nothing: turned up after the main string is gone, it finds the note over.
 - RAM: TAPE's deck grows 4 bytes; MODAL's none.
-- Flash: bank 1 is 152 bytes smaller (ORBIT 136), no line raised: the strike no longer works out BODY's mix or COUPLE's and HALO's gains (the first block does, in bank 2). Bank 2 grows 2.2 KB: the gliding paths and the halo's drive in the S4 groups (`check-door-placed`), 0.5 KB in S0-S3 (ORBIT keeps 1,824 bytes free of 2,336).
+- Flash: bank 1 is 160 bytes smaller (ORBIT 144, bank2-gate 168), no line raised: the strike no longer works out BODY's mix or COUPLE's and HALO's gains (the first block does, in bank 2). Bank 2 grows 2.2 KB: the gliding paths and the halo's drive in the S4 groups (`check-door-placed`), 0.5 KB in S0-S3.
 
 ## Sources
 - private #423, private #419; ADR 0112, 0115, 0118, 0316.

@@ -60,10 +60,6 @@ impl SourceState {
         if let Some(why) = pool.absence(id) {
             return SourceState::Absent(why);
         }
-        // Only TAPE streams: no scan, no words in a build without it.
-        if cfg!(feature = "tape") && pool.streams().is_some_and(|reg| reg.damaged(id)) {
-            return SourceState::Damaged;
-        }
         let Some(rate) = SourceRate::new(r.rate) else {
             return SourceState::Absent(Absence::Missing);
         };
@@ -79,6 +75,12 @@ impl SourceState {
             Some(_) if p.machine == TapeMachine::Wave => SourceState::NotWaveTable,
             None if pool.streamed(r) => match tape_engine::needs_ram(p) {
                 Some(n) => SourceState::NeedsRam(n),
+                // Only TAPE streams: no scan, no words in a build without it.
+                None if cfg!(feature = "tape")
+                    && pool.streams().is_some_and(|reg| reg.damaged(id)) =>
+                {
+                    SourceState::Damaged
+                }
                 None => held.streaming(p.tape > 0.0),
             },
             _ => SourceState::ZonesOnTron,

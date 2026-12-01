@@ -357,7 +357,7 @@ impl Project {
 
     /// Part `p`'s expression (CC 11, ADR 0263): played, never saved.
     #[optimize(size)]
-    pub fn set_expression(&mut self, p: PartId, v: u8) {
+    pub fn set_expression(&mut self, p: PartId, v: crate::part::Expression) {
         self.bump();
         self.perf.parts[p.index()].expression = v;
     }

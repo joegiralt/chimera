@@ -42,8 +42,9 @@ pub enum Response {
     /// CLEAN's NOTCH1: `(1 + s²/4)/(s² + ks + 1)`, a zero at 2 × FREQ and
     /// the treble 12 dB down.
     Notch2x,
-    /// NOTCH2: notches at 0.414 × and 2.414 × FREQ, Q raising the peak
-    /// between them.
+    /// NOTCH2: `(1 + A)/(1 − fb·A)` over four all-passes
+    /// `A = ((1 − s)/(1 + s))⁴`, notches at 0.414 × and 2.414 × FREQ, Q
+    /// (`notch2_fb`) raising the lobes between them.
     DoubleNotch,
     /// The 2040's LP4 and LADDER's LP4: `1/((1 + s)⁴ + k)`, the pass band
     /// lowered by `1/(1 + k)` as RES rises.
@@ -115,17 +116,6 @@ impl Response {
     }
 }
 
-/// 0..1: how far into a notch drawn at `at` column `t` is (cos-shaped,
-/// a twelfth of the plot each side).
-fn dip(t: f32, at: f32) -> f32 {
-    let d = ((t - at) * 6.0).abs();
-    if d < 0.5 {
-        0.5 + 0.5 * libm::cosf(d * 2.0 * core::f32::consts::PI)
-    } else {
-        0.0
-    }
-}
-
 /// The lowest FREQ column the curve is drawn for (a FREQ of 0 would put
 /// every column at infinity).
 const MIN_CUTOFF: f32 = 0.01;
@@ -147,7 +137,9 @@ fn den4(w: f32, k: f32) -> f32 {
 /// The response's gain in dB at `w` × FREQ, from the filter's own transfer
 /// function (the analog prototype of the coefficients in `dsp::filter`; the
 /// TPT and Chamberlin forms follow it to a fraction of a dB below a few kHz).
-/// NOTCH2 is drawn by `response_y`'s schematic instead.
+/// It has no Hz, so the warp is left out, and NOTCH2's one sample in its
+/// feedback: over 1 kHz NOTCH2's notches are nearer together than drawn
+/// (`the_notch2_picture_leaves_out_the_warp`).
 fn mag_db(r: Response, w: f32, reso: f32) -> f32 {
     use crate::dsp::filter::{FilterMode as M, clean, ladder};
     let k = clean::clean_k(reso);
@@ -189,7 +181,17 @@ fn mag_db(r: Response, w: f32, reso: f32) -> f32 {
             (z * z, den2(w, crate::dsp::filter::sem::sem_k_tap(reso)))
         }
         Response::SemBand => (w2, den2(w, crate::dsp::filter::sem::sem_k_tap(reso))),
-        Response::DoubleNotch => return 0.0,
+        Response::DoubleNotch => {
+            // `A = e^−jφ`, `φ = 8·atan w`: `cos φ` by double angles.
+            let double = |cos: f32| 2.0 * cos * cos - 1.0;
+            let cos = double(double((1.0 - w2) / (1.0 + w2)));
+            let fb = clean::notch2_fb(k);
+            let trim = clean::trim(M::Phaser, k);
+            (
+                trim * trim * (2.0 + 2.0 * cos),
+                1.0 - 2.0 * fb * cos + fb * fb,
+            )
+        }
     };
     // A ring at the onset is off the plot, not infinite.
     10.0 * libm::log10f(num.max(1e-12) / den.max(1e-6))
@@ -198,21 +200,11 @@ fn mag_db(r: Response, w: f32, reso: f32) -> f32 {
 /// The curve's y at column `t` (0..1 across the plot) for `cutoff` and
 /// `reso`. The plot is linear in Hz, so k × FREQ sits at k × `cutoff`; the
 /// transfer-function responses are drawn at their real gain, 2.04 px a dB
-/// below the pass line, and clamp at the plot's edges. Only NOTCH2's pair of
-/// notches is schematic. CLEAN's output trim (its RES 1 level) is not drawn:
-/// the pass band stays on the 0 dB line.
+/// below the pass line, and clamp at the plot's edges. CLEAN's output trim
+/// (its RES 1 level) is not drawn, the pass band staying on the 0 dB line,
+/// but NOTCH2's, which holds its loudness at every RES, is.
 pub fn response_y(t: f32, cutoff: f32, reso: f32, r: Response) -> i32 {
-    let span = (PLOT_BASE - FILTER_PASS_Y) as f32;
-    let peak_h = (FILTER_PASS_Y - PLOT_TOP) as f32;
-    // `h` px down at FREQ (up if negative), in a notch's shape.
-    let bump = |h: f32| h * dip(t, cutoff);
-    let y = match r {
-        Response::DoubleNotch => {
-            let n = dip(t, 0.414 * cutoff).max(dip(t, 2.414 * cutoff));
-            FILTER_PASS_Y as f32 - bump(peak_h * reso) * (1.0 - n) + span * n
-        }
-        _ => FILTER_PASS_Y as f32 - mag_db(r, t / cutoff.max(MIN_CUTOFF), reso) * PX_PER_DB,
-    };
+    let y = FILTER_PASS_Y as f32 - mag_db(r, t / cutoff.max(MIN_CUTOFF), reso) * PX_PER_DB;
     (y as i32).clamp(PLOT_TOP, PLOT_BASE)
 }
 

@@ -326,7 +326,8 @@ pub(super) fn peak_of(wave: &[f32; BLOCK_SIZE], mean: &mut f32) -> f32 {
 }
 
 /// The halo strings' `input`, the main string at COUPLE, which glides to
-/// `setting`: whether it moved. Out of line, in S4: S0-S3 is full.
+/// `setting`: whether it moved. Out of line, in S4, with
+/// the gliding paths.
 #[inline(never)]
 pub(super) fn drive(
     couple: &mut Live,

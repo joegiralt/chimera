@@ -231,6 +231,16 @@ impl Rig<'_> {
         self.bus(each, true, sends, DRY_WARM)
     }
 
+    /// BUS ASLEEP after a tail: every send at ½ for the first blocks, then
+    /// 0, the effects' steady settings, warmed past the longest tail's end
+    /// (the settings let none ring past 6 s), so each effect rests as it
+    /// does after it played (ADR 0361).
+    #[cfg(feature = "bench-stress")]
+    #[inline(never)]
+    pub(super) fn time_bus_tail(&mut self, each: fn(&mut AudioShared, u32)) -> u32 {
+        self.bus(each, true, [SendLevel::new(0.5); FX_SENDS], TAIL_WARM)
+    }
+
     /// `time_bus` with six `a16_a17` voices on Part 1 rendered, untimed,
     /// by `Instrument::render` before every block: their cache traffic
     /// sits between the FX blocks, as in the running synth.
@@ -346,6 +356,16 @@ impl Rig<'_> {
         let (sound, knobs) = loading();
         let mut count = [Loads::NONE; MAX_PARTS];
         publish_new(shared, sound, knobs, &mut count);
+        // A wake is from sleep: nothing sends till it, and the keys fill
+        // what the bus asleep leaves.
+        if wake.is_some() {
+            for part in shared.parts.iter_mut() {
+                part.params.out.sends = [SendLevel::OFF; FX_SENDS];
+            }
+            if wake.is_some_and(|w| w.delay_up) {
+                shared.parts[MAX_PARTS - 1].params.out.sends[1] = SendLevel::new(0.5);
+            }
+        }
         if keys_first {
             hold_notes(inst, shared, MAX_PARTS - 1);
         }
@@ -357,7 +377,10 @@ impl Rig<'_> {
         };
         let mut out = [[DacSample::ZERO; BLOCK_SIZE * 2]; DacPair::ALL.len()];
         // A TYPE other than QUAD warms through the switch to it.
-        let warm = WARM_BLOCKS + SWITCH_WARM;
+        let warm = match wake {
+            Some(_) => DRY_WARM,
+            None => WARM_BLOCKS + SWITCH_WARM,
+        };
         let (mut worst, mut most, mut orbit, mut t0) = (0u32, 0usize, 0u32, 0u32);
         // The knobs' ease (probe slot 9): the most in a block, and in the
         // costliest block.
@@ -374,11 +397,17 @@ impl Rig<'_> {
             }
             if b == warm + 1 && !keys_first {
                 hold_notes(inst, shared, MAX_PARTS - 1);
+                // Every Part's keys: the pool to its budget.
+                if wake.is_some() {
+                    for part in 0..MAX_PARTS - 1 {
+                        hold_notes(inst, shared, part);
+                    }
+                }
             }
-            if b == warm + WAKE_AT
-                && let Some(w) = wake
+            if let Some(w) = wake
+                && b == warm + w.after
             {
-                w(inst, shared);
+                (w.at)(inst, shared);
             }
             if b == warm {
                 refused = inst.allocator().refused();
@@ -403,6 +432,9 @@ impl Rig<'_> {
             }
             worst_bus(shared, b);
             rev(shared, b);
+            if wake.is_some_and(|w| b < warm + w.after) {
+                shared.fx.delay.rev_send = SendLevel::OFF;
+            }
             let start = DWT::cycle_count();
             #[cfg(feature = "orbit")]
             let boundary = {
@@ -433,15 +465,14 @@ impl Rig<'_> {
                 if c > worst {
                     knob_peak = k;
                     // What the bill counts while this block runs: the
-                    // voices, the bus, the reverb TYPE's extra, the knobs
-                    // and ORBIT's own work.
+                    // voices, the bus and its TYPE's extra, the knobs and
+                    // ORBIT's own work.
                     #[cfg(feature = "orbit")]
                     let orbit = OrbitRunner::COST.0;
                     #[cfg(not(feature = "orbit"))]
                     let orbit = 0;
-                    let rev = extra_cost(shared.fx.reverb.kind).0;
                     let reserved =
-                        FxBus::COST.0 + rev + Knobs::RESERVE.0 + LfoClock::RESERVE.0 + orbit;
+                        inst.bus_cost().0 + Knobs::RESERVE.0 + LfoClock::RESERVE.0 + orbit;
                     billed = (inst.allocator().sounding_cost().0 + reserved) * BLOCK_SIZE as u32;
                 }
                 worst = worst.max(c);

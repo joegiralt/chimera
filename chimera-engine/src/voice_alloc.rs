@@ -585,6 +585,13 @@ impl Allocator {
             .sum()
     }
 
+    /// `sounding_cost` without the knob glides: what shedding can bring
+    /// down, a block's fades with it.
+    #[inline(always)]
+    pub(crate) fn steady_cost(&self) -> Cost {
+        self.slots.iter().map(VoiceSlot::shed_cost).sum()
+    }
+
     /// `live_cost` without the knob glides: a turn never sheds.
     fn steady_live_cost(&self) -> Cost {
         self.slots

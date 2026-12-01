@@ -586,7 +586,7 @@ fn a_pedal_on_another_part_keeps_the_held_choke() {
             true,
         );
     }
-    assert_eq!(ui.project().part(PartId::ALL[1]).expression(), 70);
+    assert_eq!(ui.project().part(PartId::ALL[1]).expression().get(), 70);
     assert_ne!(ui.project().rev(), rev, "the pedal moved the revision");
     assert!(ui.held_choice().is_some(), "still held");
     feed(&mut ui, Input::turn(EncoderId::B, 1));

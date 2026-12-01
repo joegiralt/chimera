@@ -39,6 +39,7 @@ impl UiState {
             {
                 part_meter::Shown::On {
                     parts: self.project.perf().parts(),
+                    at: self.active_part,
                     zones: self.midi.mpe,
                     dt: part_meter::Ms(animation::FRAME_MS as u16),
                 }
@@ -68,7 +69,8 @@ impl UiState {
         self.matrix_state.set_fx(ctx.fx);
         let sound = &self.project.part(at).sound;
 
-        // Apply mod offsets for display — makes bars and vizzes animate with modulation.
+        // Apply mod offsets for display — makes vizzes animate with modulation;
+        // the bars draw the set values (ADR 0351).
         // Skip the LFO tick entirely when no modulation is active.
         if !sound.mod_state.is_empty() {
             // The display LFO ticks once per UI frame. `process` steps its

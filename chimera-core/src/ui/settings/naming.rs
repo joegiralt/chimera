@@ -106,10 +106,10 @@ impl Naming {
     }
 
     pub fn input(&mut self, c: &impl Controls, p: &Presses) -> Option<NamingOut> {
-        if p.menu == Some(Press::Tap) || p.seq == Some(Press::Tap) {
+        if p.menu() == Some(Press::Tap) || p.seq() == Some(Press::Tap) {
             return Some(NamingOut::Cancel);
         }
-        if p.edit {
+        if p.edit() {
             return Some(match Name::new(self.text().trim_matches(' ')) {
                 Ok(n) => NamingOut::Save(n),
                 Err(_) => NamingOut::Empty,

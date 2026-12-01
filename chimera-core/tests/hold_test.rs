@@ -199,12 +199,7 @@ fn plain(g: &mut HoldGates, c: &impl Controls) -> Presses {
     )
 }
 
-const NONE: Presses = Presses {
-    menu: None,
-    seq: None,
-    edit: false,
-    ring: [None; RINGS],
-};
+const NONE: Presses = Presses::NONE;
 
 #[test]
 fn mix_held_mutes_a_menu_tap() {
@@ -242,8 +237,8 @@ fn seq_tap_is_muted_by_mix() {
     let mut g = HoldGates::new();
     plain(&mut g, &stub(0, press(0), Edges::default(), press(0)));
     let p = plain(&mut g, &stub(100, held(), Edges::default(), release(100)));
-    assert_eq!(p.seq, None);
-    assert_eq!(p.menu, None);
+    assert_eq!(p.seq(), None);
+    assert_eq!(p.menu(), None);
 }
 
 // Frames as the harness's `tap` and `hold` feed them.
@@ -261,12 +256,12 @@ fn harness_hold_gives_one_hold_and_tap_one_tap() {
         Input::release(b).at(HOLD_MS + 33),
     ]);
     assert_eq!(
-        h.iter().filter_map(|p| p.menu).collect::<Vec<_>>(),
+        h.iter().filter_map(|p| p.menu()).collect::<Vec<_>>(),
         [Press::Hold]
     );
     let t = run(&[Input::press(b).at(0), Input::release(b).at(100)]);
     assert_eq!(
-        t.iter().filter_map(|p| p.menu).collect::<Vec<_>>(),
+        t.iter().filter_map(|p| p.menu()).collect::<Vec<_>>(),
         [Press::Tap]
     );
 }
@@ -275,7 +270,8 @@ fn harness_hold_gives_one_hold_and_tap_one_tap() {
 #[test]
 fn b_gates_tap_and_hold() {
     let b = ButtonId::B3;
-    let ring = |ps: Vec<Presses>| -> Vec<Option<Press>> { ps.iter().map(|p| p.ring[2]).collect() };
+    let ring =
+        |ps: Vec<Presses>| -> Vec<Option<Press>> { ps.iter().map(|p| p.ring()[2]).collect() };
     let t = run(&[Input::press(b).at(0), Input::release(b).at(HOLD_MS - 1)]);
     assert_eq!(ring(t.clone()), [None, Some(Press::Tap)]);
     let h = run(&[
@@ -286,7 +282,11 @@ fn b_gates_tap_and_hold() {
     assert_eq!(ring(h.clone()), [None, Some(Press::Hold), None]);
     for p in t.iter().chain(&h) {
         assert_eq!(
-            (p.menu, p.seq, [p.ring[0], p.ring[1], p.ring[3], p.ring[4]]),
+            (
+                p.menu(),
+                p.seq(),
+                [p.ring()[0], p.ring()[1], p.ring()[3], p.ring()[4]]
+            ),
             (None, None, [None; 4])
         );
     }
@@ -305,7 +305,7 @@ fn mix_b_is_only_a_mute() {
             Input::release(b).at(1633),
         ]
     };
-    assert!(run(&frames()).iter().all(|p| p.ring == [None; RINGS]));
+    assert!(run(&frames()).iter().all(|p| p.ring() == [None; RINGS]));
 
     #[cfg(feature = "orbit")]
     {
@@ -388,7 +388,7 @@ fn a_sub_frame_mix_menu_chord_is_muted() {
         &mut g,
         &stub(1033, tap(1000, 1004), tap(1010, 1020), Edges::default()),
     );
-    assert_eq!(p.menu, Some(Press::Tap));
+    assert_eq!(p.menu(), Some(Press::Tap));
 }
 
 /// private #289 (review): MIX held from an earlier frame and let go after MENU's
@@ -444,5 +444,5 @@ fn mix_let_go_after_menus_press_in_its_frame_mutes_menu() {
         &mut g,
         &stub(1400, Edges::default(), release(1400), Edges::default()),
     );
-    assert_eq!(p.menu, Some(Press::Tap));
+    assert_eq!(p.menu(), Some(Press::Tap));
 }

@@ -206,8 +206,9 @@ pub fn closed_text(
     .then_some(NEEDS_UPDATE)
 }
 
-/// What the header of a Part playing `engine` warns under `bank2`: a TAPE
-/// or MODAL Part is silent while its engine can't play (ADR 0141, 0215).
+/// What the header of a Part playing `engine` warns under `bank2`: an
+/// ALGO, TAPE or MODAL Part is silent while its engine can't play (ADR
+/// 0141, 0212, 0215).
 /// Beside the context and the page, the header has room for the last word
 /// only.
 pub fn closed_part(
@@ -215,8 +216,12 @@ pub fn closed_part(
     bank2: Option<Bank2Status>,
 ) -> Option<&'static str> {
     use crate::params::EngineType;
-    (closed(bank2) && matches!(engine, EngineType::Tape | EngineType::Modal))
-        .then_some(NEEDS_UPDATE_CELL)
+    (closed(bank2)
+        && matches!(
+            engine,
+            EngineType::Algo | EngineType::Tape | EngineType::Modal
+        ))
+    .then_some(NEEDS_UPDATE_CELL)
 }
 
 /// The UI's table in bank 2 (ADR 0175), at `UI_DOOR_ADDR`: TAPE's cells
@@ -273,7 +278,7 @@ pub struct UiDoor {
     roll: fn(&mut Sound, &crate::randomize::Randomize),
     /// Each Part's TUNING made its table (`ui::tuning`, ADR 0240).
     tuning: fn(&mut crate::ui::UiState, &mut crate::storage::Card, &mut dyn Store),
-    tuning_note: fn(
+    part_note: fn(
         &crate::ui::tuning::Tuned,
         ParamId,
         crate::project::PartId,
@@ -342,7 +347,7 @@ impl UiDoor {
         pit_paint: crate::ui::pit_tuner::calc::paint_in,
         roll: crate::randomize::kern::roll,
         tuning: crate::ui::tuning::work_in,
-        tuning_note: crate::ui::tuning::note_in,
+        part_note: crate::ui::notes::silent::part_note,
         feel: crate::ui::feel::ask_in,
         groups: crate::ui::kit_groups::ask_in,
         voices: crate::ui::part_voices::ask_in,
@@ -456,14 +461,14 @@ impl UiDoor {
     }
 
     #[inline(always)]
-    pub(crate) fn tuning_note(
+    pub(crate) fn part_note(
         &self,
         t: &crate::ui::tuning::Tuned,
         id: ParamId,
         p: crate::project::PartId,
         part: &crate::preset::Part,
     ) -> Option<crate::project::Line> {
-        (self.tuning_note)(t, id, p, part)
+        (self.part_note)(t, id, p, part)
     }
 
     #[inline(always)]

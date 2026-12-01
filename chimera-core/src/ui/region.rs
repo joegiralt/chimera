@@ -62,7 +62,7 @@ pub enum RegionData {
         /// one-based, a DRUM pad's page its pad and machine; 0 for none.
         names: u16,
     },
-    /// The focus band: which slot, its animated value, and any pending
+    /// The focus band: which slot, its set value, eased, and any pending
     /// prime-status message (private issue #21) shown in the value's place.
     Focus {
         page: PageKey,
@@ -73,8 +73,6 @@ pub enum RegionData {
         status: Option<PrimeStatus>,
         /// `glyph::anim_key`: the clock while the glyph animates.
         anim: u32,
-        /// The slot's set value (quantized): a glyph may draw it, not `value`.
-        set: u16,
         /// What a still glyph draws from other params (`Gauge::outside_key`).
         gauge: u32,
         /// What the band shows from outside its slot (ORBIT's readings, a
@@ -199,7 +197,6 @@ impl RegionData {
             look,
             status,
             anim: 0,
-            set: 0,
             gauge: 0,
             text: 0,
             hints: false,
@@ -211,14 +208,6 @@ impl RegionData {
     /// glyph's frame moved.
     pub fn without_anim(self) -> Self {
         self.animated(0)
-    }
-
-    /// A focus band keyed on its slot's set value too.
-    pub fn with_set(mut self, set: u16) -> Self {
-        if let Self::Focus { set: s, .. } = &mut self {
-            *s = set;
-        }
-        self
     }
 
     /// A focus band keyed on what its glyph reads from other params.
@@ -377,7 +366,6 @@ impl RegionData {
             look: Look::Live,
             status: None,
             anim: u32::MAX,
-            set: SENTINEL,
             gauge: u32::MAX,
             text: u32::MAX,
             hints: false,
