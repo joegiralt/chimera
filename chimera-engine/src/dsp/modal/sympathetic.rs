@@ -311,10 +311,14 @@ const MEAN_POLE: f32 = 0.08;
 /// rings on in the loops for seconds over some notes. Out of line: only a
 /// HALO turned down comes here.
 #[inline(never)]
-fn peak_of(wave: &[f32; BLOCK_SIZE], mean: &mut f32) -> f32 {
+pub(super) fn peak_of(wave: &[f32; BLOCK_SIZE], mean: &mut f32) -> f32 {
     let (mut peak, mut sum) = (0.0_f32, 0.0_f32);
     for x in wave.iter().step_by(5) {
-        peak = peak.max((x - *mean).abs());
+        // not `max`, whose NaN handling triples it; a NaN is no peak
+        let level = (x - *mean).abs();
+        if level > peak {
+            peak = level;
+        }
         sum += x;
     }
     *mean += MEAN_POLE * (sum * (1.0 / 13.0) - *mean);

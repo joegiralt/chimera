@@ -100,6 +100,8 @@ impl Loudest {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::block::GlideMs;
+    use crate::dsp::knobs::coeff;
 
     /// A loudest setting is over those more than a step under it, never
     /// over itself.
@@ -118,8 +120,6 @@ mod tests {
             }
         }
     }
-    use crate::block::GlideMs;
-    use crate::dsp::knobs::coeff;
 
     /// Its glide is the Part's knobs' 30 ms.
     #[test]

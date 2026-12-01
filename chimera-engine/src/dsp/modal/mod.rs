@@ -420,12 +420,12 @@ const fn models_are_exclusive() -> bool {
         <= (largest.next_multiple_of(align) + align + shared).next_multiple_of(align)
 }
 
+const _: () = assert!(models_are_exclusive());
+
 /// `cost` where `on`, else nothing: no branch, `playing_cost` is inlined.
 fn when(on: bool, cost: Cost) -> Cost {
     Cost(cost.0 * u32::from(on))
 }
-
-const _: () = assert!(models_are_exclusive());
 
 impl ModalEngine {
     /// Cycles/sample per model (ADR 0013), at the chain's LP24. Host
@@ -503,8 +503,8 @@ impl ModalEngine {
     pub const TURNED_STRING: Cost = Cost(5);
     /// SYMP's, BODY, COUPLE or HALO turned: a gliding COUPLE's drive is 5.5
     /// instructions a sample against 3.4, HALO's 5.5 against 4.5, 72 a
-    /// block each, `peak_of` 100, and BODY's: 15.2.
-    pub const TURNED_SYMPATHETIC: Cost = Cost(16);
+    /// block each, `peak_of` 155 as it runs, and BODY's: 16.6.
+    pub const TURNED_SYMPATHETIC: Cost = Cost(17);
 
     /// `p`'s model, as the voice plays it from its next note-on.
     pub fn cost(p: &ModalParams) -> Cost {

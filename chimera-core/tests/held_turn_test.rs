@@ -311,8 +311,8 @@ fn a_nudge_never_holds_a_silent_voice() {
 }
 
 /// A turn's bill is held: with four STRING notes' 5 each spare, none is
-/// shed; with nothing spare, one is, the newest. The notes it leaves are
-/// turned already, so turning on sheds no more.
+/// shed; with nothing spare, one is. The notes it leaves are billed turned
+/// already, so turning back sheds no more.
 #[test]
 fn a_turn_sheds_only_where_its_bill_has_no_room() {
     use chimera_core::hw::SampleBudget;

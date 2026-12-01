@@ -122,6 +122,17 @@ fn the_halos_drive_is_a_ramp() {
     }
 }
 
+/// A halo gone NaN has no peak, and leaves none after it: it holds no voice.
+#[test]
+fn a_nan_halo_has_no_peak() {
+    use super::sympathetic::peak_of;
+    let mut mean = 0.0;
+    assert_eq!(peak_of(&[0.5; BLOCK_SIZE], &mut mean), 0.5);
+    for wave in [f32::NAN, f32::INFINITY - f32::INFINITY, 0.5, 0.5] {
+        assert_eq!(peak_of(&[wave; BLOCK_SIZE], &mut mean), 0.0, "{wave}");
+    }
+}
+
 #[test]
 fn model_slot_layout_matches_repr() {
     for (from, first) in MODES.into_iter().enumerate() {
