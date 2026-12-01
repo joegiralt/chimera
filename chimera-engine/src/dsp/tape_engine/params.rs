@@ -177,10 +177,7 @@ impl Way {
     /// Some shape it doesn't play (`plays`).
     #[inline(always)]
     pub fn picky(self) -> bool {
-        match self {
-            Way::Wave | Way::Tron => true,
-            Way::One | Way::Loop | Way::Ping | Way::Scrub | Way::Stretch => false,
-        }
+        !(self.plays(Shape::Plain) && self.plays(Shape::Transwave) && self.plays(Shape::ZoneSet))
     }
 
     pub const fn of(m: TapeMachine, d: Direction, tron: Tron) -> Way {

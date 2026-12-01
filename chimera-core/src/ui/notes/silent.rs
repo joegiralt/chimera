@@ -23,7 +23,9 @@ use crate::storage::{SourceHead, SourceRef, Stem};
 use crate::ui::UiState;
 use crate::ui::busy::Toast;
 use crate::ui::fmt::FmtBuf;
-use crate::ui::source_cell::{HeadCache, SourceRow, UiFrames, held, refusal_words, wont_fit_words};
+use crate::ui::source_cell::{
+    HeadCache, Listed, SourceRow, UiFrames, held, refusal_words, wont_fit_words,
+};
 use crate::ui::tuning::{self, Tuned};
 use crate::ui::view::SourceState;
 
@@ -194,6 +196,7 @@ pub(crate) fn offered(
     part: PartId,
     at: Option<Stem>,
     heads: &HeadCache,
+    card: &Listed,
 ) -> Offered {
     let sound = &project.part(part).sound;
     let tape = &sound.params.tape;
@@ -215,7 +218,8 @@ pub(crate) fn offered(
             SourceRow::Card { stem, cost } => {
                 let here = matches!(at, Some(at) if at == stem);
                 let head = heads.get(stem);
-                (here, offers_card(tape, cost, head.as_ref()))
+                let offered = offers_card(tape, cost, head.as_ref());
+                (here, offered && !card.refuses(stem, tape.way()))
             }
             SourceRow::Divider => continue,
         };

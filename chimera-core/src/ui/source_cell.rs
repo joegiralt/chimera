@@ -17,7 +17,7 @@ use core::num::NonZeroU32;
 use chimera_hal::card_bus::CardFault;
 use chimera_hal::store::{ReadSink, Store, StoreError};
 
-use crate::dsp::tape_engine::params::TapeEngineParams;
+use crate::dsp::tape_engine::params::{TapeEngineParams, Way};
 #[cfg(feature = "tape")]
 use crate::dsp::tape_engine::read::head_table;
 use crate::dsp::tape_engine::{NeedsRam, Seeks};
@@ -461,20 +461,72 @@ pub(crate) enum Landing {
     Card(Stem),
 }
 
-/// The way SOURCE was turned.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Toward {
-    Prev,
-    Next,
+/// A turn over the rows, with a file's head to read before it can go on:
+/// the detents still to go from that file (below 0: back), it one of them
+/// if it plays, and where SOURCE is back if nothing that way does.
+#[derive(Clone, Copy)]
+pub(crate) struct Chase {
+    detents: i16,
+    last: Option<Landing>,
 }
 
-impl Toward {
+/// The card as listed, what its files read so far can't play on (read once
+/// a listing and machine), and the turn over it waiting on a head.
+#[derive(Clone, Copy)]
+pub(crate) struct Listed {
+    tapes: TapeList,
+    way: Way,
+    /// A bit a file of `tapes`: its shape doesn't play on `way`.
+    refused: [u32; MAX_TAPES / 32],
+    chase: Option<Chase>,
+}
+
+impl Listed {
     #[inline(always)]
-    fn of(delta: i8) -> Toward {
-        if delta < 0 {
-            Toward::Prev
-        } else {
-            Toward::Next
+    fn new(tapes: TapeList) -> Listed {
+        Listed {
+            tapes,
+            way: Way::One,
+            refused: [0; MAX_TAPES / 32],
+            chase: None,
+        }
+    }
+
+    /// `stem`'s word and bit in `refused`, if it is listed.
+    #[inline(always)]
+    fn bit(&self, stem: Stem) -> Option<(usize, u32)> {
+        let mut at = 0;
+        for &(listed, _) in self.tapes.files() {
+            if listed == stem {
+                return Some((at / 32, 1 << (at % 32)));
+            }
+            at += 1;
+        }
+        None
+    }
+
+    /// File `stem` was read, and its shape doesn't play on `way`.
+    #[inline(always)]
+    pub(crate) fn refuses(&self, stem: Stem, way: Way) -> bool {
+        match (self.way == way, self.bit(stem)) {
+            (true, Some((word, bit))) => match self.refused.get(word) {
+                Some(word) => word & bit != 0,
+                None => false,
+            },
+            (true, None) | (false, _) => false,
+        }
+    }
+
+    /// `refuses` from now on.
+    #[inline(always)]
+    fn refuse(&mut self, stem: Stem, way: Way) {
+        if self.way != way {
+            (self.way, self.refused) = (way, [0; MAX_TAPES / 32]);
+        }
+        if let Some((word, bit)) = self.bit(stem)
+            && let Some(word) = self.refused.get_mut(word)
+        {
+            *word |= bit;
         }
     }
 }
@@ -482,15 +534,9 @@ impl Toward {
 /// What a queued head read is for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HeadFor {
-    /// The row's name, and whether its shape plays: SOURCE, turned
-    /// `toward`, is on it with `left` detents to go, this row one of them
-    /// if it plays. If it doesn't, nor anything past it, SOURCE is back on
-    /// `last`.
-    Name {
-        toward: Toward,
-        left: u8,
-        last: Option<Landing>,
-    },
+    /// The row's name, and whether its shape plays: the chase goes on
+    /// (`Listed::chase`).
+    Name,
     /// The row's name alone: SOURCE is back on it.
     Label,
     /// A pick: the name, and ROOT and PERIOD for the Part.
@@ -533,7 +579,7 @@ pub struct SourceCell {
     pub memo: SourceMemo,
     heads: HeadCache,
     /// `None`: listed again at the next turn.
-    card: Option<TapeList>,
+    card: Option<Listed>,
     /// The card row the cell is on, on that Part: (stem, size).
     at: Option<(PartId, Stem, u32)>,
     job: Option<SourceJob>,

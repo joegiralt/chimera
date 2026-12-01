@@ -402,3 +402,128 @@ fn a_fast_turn_reaches_the_last_playable_row() {
     rig.turn(8);
     assert_eq!(rig.s.reads.len(), 1, "{:?}", rig.s.reads);
 }
+
+/// Card files as listed: `plain, first, plain, second, plain` around two
+/// wave tables.
+fn mixed() -> (Vec<(SourceHead, Vec<u8>)>, [(SourceHead, Vec<u8>); 2]) {
+    let mut tables = [wave_table(40, "SAW"), wave_table(41, "SQUARE")];
+    tables.sort_by_key(|table| stem(table).get());
+    let (low, high) = (stem(&tables[0]).get(), stem(&tables[1]).get());
+    let files = plain(1, |stem| stem < low)
+        .into_iter()
+        .chain([tables[0].clone()])
+        .chain(plain(1, |stem| low < stem && stem < high))
+        .chain([tables[1].clone()])
+        .chain(plain(1, |stem| stem > high))
+        .collect();
+    (files, tables)
+}
+
+/// A detent before every pass of the chase: no file is stepped over
+/// unread, and the detents add up.
+#[test]
+fn a_spinning_knob_steps_over_no_unread_file() {
+    let spin = |turns: &[i8]| {
+        let (files, _) = mixed();
+        let mut rig = Rig::new(&files);
+        rig.tape(|t| t.machine = TapeMachine::Wave);
+        for &delta in turns {
+            feed(&mut rig.ui, Input::turn(EncoderId::A, delta));
+            rig.work();
+        }
+        while rig.ui.card_pending() {
+            rig.work();
+        }
+        card_row(&rig)
+    };
+    let (_, [first, second]) = mixed();
+    assert_eq!(spin(&[1]), Some(stem(&first)), "one");
+    assert_eq!(spin(&[1, 1]), Some(stem(&second)), "two, one a pass");
+    assert_eq!(spin(&[1; 8]), Some(stem(&second)), "to the end");
+    assert_eq!(spin(&[1, 1, -1]), Some(stem(&first)), "two on, one back");
+    assert_eq!(spin(&[1, -1]), None, "on and back: where it was");
+    assert_eq!(spin(&[-1; 5]), Some(stem(&first)), "from the end");
+    assert_eq!(spin(&[2, -1, -1, 1]), Some(stem(&first)));
+}
+
+/// Files read and found unplayable aren't read again, more of them than
+/// heads kept, until the card is listed again; another machine plays them.
+#[test]
+fn an_unplayable_file_is_read_once() {
+    let table = wave_table(40, "SAW");
+    let at = stem(&table).get();
+    let files: Vec<_> = plain(20, |stem| stem > at)
+        .into_iter()
+        .chain([table.clone()])
+        .collect();
+    let mut rig = Rig::new(&files);
+    rig.tape(|t| t.machine = TapeMachine::Wave);
+    rig.turn(1);
+    rig.turn(1);
+    assert_eq!(card_row(&rig), Some(stem(&table)));
+    rig.s.reads.clear();
+    for _ in 0..3 {
+        rig.turn(1);
+        assert_eq!(card_row(&rig), Some(stem(&table)));
+    }
+    assert_eq!(rig.s.reads, [], "nothing past it plays: known");
+    // Another machine plays them.
+    rig.tape(|t| t.set_way(Way::One));
+    rig.turn(1);
+    assert!(
+        card_row(&rig).is_some_and(|row| row != stem(&table)),
+        "WALK"
+    );
+    rig.tape(|t| t.machine = TapeMachine::Wave);
+    // Listed again, they are read again.
+    feed(&mut rig.ui, Input::press(ButtonId::Plus));
+    feed(&mut rig.ui, Input::press(ButtonId::Minus));
+    rig.turn(1);
+    rig.s.reads.clear();
+    rig.turn(1);
+    assert!(!rig.s.reads.is_empty(), "listed again");
+}
+
+/// A file whose head won't read is never the row SOURCE comes back to, and
+/// the rows past it are still reached.
+#[test]
+fn an_unreadable_file_is_no_row_to_come_back_to() {
+    let table = wave_table(40, "SAW");
+    let at = stem(&table).get();
+    let bad = plain(1, |stem| stem > at);
+    let files = [table.clone(), bad[0].clone()];
+    let mut rig = Rig::new(&files);
+    rig.tape(|t| t.machine = TapeMachine::Wave);
+    rig.turn(1);
+    assert_eq!(card_row(&rig), Some(stem(&table)));
+    for _ in 0..3 {
+        rig.s.fail_reads = true;
+        rig.turn(1);
+        assert_eq!(rig.band(), READ_FAILED);
+        rig.s.fail_reads = false;
+        rig.turn(1);
+        assert_eq!(card_row(&rig), Some(stem(&table)), "back on what plays");
+    }
+    // A table past it.
+    let (files, [first, second]) = mixed();
+    let mut rig = Rig::new(&files);
+    rig.tape(|t| t.machine = TapeMachine::Wave);
+    rig.turn(1);
+    assert_eq!(card_row(&rig), Some(stem(&first)));
+    rig.s.fail_reads = true;
+    rig.turn(1);
+    rig.s.fail_reads = false;
+    rig.turn(1);
+    assert_eq!(card_row(&rig), Some(stem(&second)), "past it");
+}
+
+/// `Way::picky` is `plays` over every shape.
+#[test]
+fn picky_is_what_plays_refuses() {
+    for way in Way::ALL {
+        let refuses = (0..=u8::MAX)
+            .filter_map(Shape::from_code)
+            .any(|shape| !way.plays(shape));
+        assert_eq!(way.picky(), refuses, "{way:?}");
+    }
+}
