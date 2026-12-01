@@ -232,7 +232,7 @@ fn a_turn_mutes_seq() {
     ];
     for (e, seq, now) in frames {
         let p = g.step(&SeqFrame { seq: e, now }, seq);
-        assert_eq!(p.seq, None::<Press>, "at {now} ms");
+        assert_eq!(p.seq(), None::<Press>, "at {now} ms");
     }
 }
 
@@ -268,12 +268,15 @@ fn an_untouched_seq_hold_still_holds() {
     let f = |seq, now| SeqFrame { seq, now };
     let held = SeqHold::Held;
     assert_eq!(
-        g.step(&f(seq_edges(true, Some(0), None), 0), held).seq,
+        g.step(&f(seq_edges(true, Some(0), None), 0), held).seq(),
         None
     );
-    assert_eq!(g.step(&f(seq_edges(true, None, None), 499), held).seq, None);
     assert_eq!(
-        g.step(&f(seq_edges(true, None, None), 500), held).seq,
+        g.step(&f(seq_edges(true, None, None), 499), held).seq(),
+        None
+    );
+    assert_eq!(
+        g.step(&f(seq_edges(true, None, None), 500), held).seq(),
         Some(Press::Hold)
     );
 }

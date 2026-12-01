@@ -166,16 +166,12 @@ impl HoldGates {
             let e = c.edges(b);
             *out = g.step(e, now, mix(e) || edit);
         }
-        let chord = m.down || PART_BUTTONS.iter().any(|&b| c.edges(b).down);
         let (menu, seq_e) = (c.edges(ButtonId::Menu), c.edges(ButtonId::Seq));
-        Presses {
-            edit: c.edges(ButtonId::Edit).pressed_at.is_some() && !chord,
-            menu: self.menu.step(menu, now, mix(menu)),
-            seq: self
-                .seq
-                .step(seq_e, now, mix(seq_e) || seq == SeqHold::Turned),
-            ring,
-        }
+        let menu = self.menu.step(menu, now, mix(menu));
+        let seq = self
+            .seq
+            .step(seq_e, now, mix(seq_e) || seq == SeqHold::Turned);
+        Presses::of(c, menu, seq, ring)
     }
 }
 

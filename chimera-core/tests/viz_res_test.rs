@@ -30,13 +30,18 @@ const SHAPE_TOL_PX: f32 = 3.0;
 const WARP_TOL_PX: f32 = 6.0;
 
 fn spectrum(kind: FilterKind, mode: FilterMode, fc: f32, res: f32) -> Vec<f64> {
+    spectrum_of(N, kind, mode, fc, res)
+}
+
+/// `spectrum` from `len` samples.
+fn spectrum_of(len: usize, kind: FilterKind, mode: FilterMode, fc: f32, res: f32) -> Vec<f64> {
     let mut p = FilterParams::default();
     p.set_kind(kind);
     assert!(p.set_mode(mode));
     (p.cutoff, p.resonance) = (fc, res);
     let mut f = Filter::new();
-    let mut re = Vec::with_capacity(N);
-    for b in 0..N / BLOCK_SIZE {
+    let mut re = Vec::with_capacity(len);
+    for b in 0..len / BLOCK_SIZE {
         let mut buf = [0.0f32; BLOCK_SIZE];
         if b == 0 {
             buf[0] = 0.01;
@@ -44,9 +49,9 @@ fn spectrum(kind: FilterKind, mode: FilterMode, fc: f32, res: f32) -> Vec<f64> {
         f.process(&mut buf, &p, SR, &FilterMods::NONE);
         re.extend(buf.iter().map(|&v| f64::from(v)));
     }
-    let mut im = vec![0.0; N];
+    let mut im = vec![0.0; len];
     fft(&mut re, &mut im);
-    (0..N / 2)
+    (0..len / 2)
         .map(|i| 20.0 * (re[i].hypot(im[i]) / 0.01).log10())
         .collect()
 }
@@ -215,6 +220,82 @@ fn the_drawn_curve_is_the_engines_across_the_plot() {
                     SHAPE_TOL_PX
                 };
                 assert!(worst <= tol, "{name} {fc} Hz RES {res}: {worst} px");
+            }
+        }
+    }
+}
+
+/// How far NOTCH2's picture is from the engine, as the plot lays it out:
+/// the worst column in px (both clamped off the notches' floor, where a
+/// column is all slope), and the lower notch in × FREQ.
+fn notch2_error(fc: f32, res: f32) -> (f32, f64) {
+    const LONG: usize = 1 << 19;
+    let notch2 = Response::of(FilterKind::Svf, FilterMode::Phaser);
+    let cutoff = 1.0 / 3.0;
+    let gain = spectrum_of(LONG, FilterKind::Svf, FilterMode::Phaser, fc, res);
+    let hz_of = |bin: usize| bin as f64 * f64::from(SR) / LONG as f64;
+    let floor = (viz::PLOT_BASE - 40) as f32;
+    let mut worst = 0.0f32;
+    for col in 1..COLS {
+        let across = col as f32 / (COLS - 1) as f32;
+        let hz = f64::from(across / cutoff) * f64::from(fc);
+        let bin = (hz * LONG as f64 / f64::from(SR)).round() as usize;
+        // The engine ends at Nyquist; the plot goes on to 3 × FREQ.
+        let Some(&gain) = gain.get(bin) else { break };
+        let want = viz::FILTER_PASS_Y as f32 - gain as f32 * PX_PER_DB;
+        let drawn = viz::response_y(across, cutoff, res, notch2) as f32;
+        let on_plot = |y: f32| chimera_core::dsp::clampf(y, PLOT_TOP as f32, floor);
+        worst = worst.max((on_plot(drawn) - on_plot(want)).abs());
+    }
+    let lower = (1..LONG / 2)
+        .filter(|&bin| (0.1..1.0).contains(&(hz_of(bin) / f64::from(fc))))
+        .min_by(|&left, &right| gain[left].total_cmp(&gain[right]))
+        .unwrap();
+    (worst, hz_of(lower) / f64::from(fc))
+}
+
+/// NOTCH2's picture is the engine's response, notches, lobes and level
+/// (private #631): within 5 px (2.5 dB) of it over the whole plot for FREQ
+/// to 1 kHz, RES 0 to 1, warp and all.
+#[test]
+fn the_notch2_picture_is_the_engines() {
+    for fc in [20.0, 100.0, 500.0, 1000.0] {
+        for res in [0.0, 0.5, 1.0] {
+            let (worst, lower) = notch2_error(fc, res);
+            println!("NOTCH2 {fc} Hz RES {res}: worst {worst:.1} px, notch {lower:.3}");
+            assert!(worst <= 5.0, "{fc} Hz RES {res}: {worst} px");
+            assert!((lower - 0.414).abs() < 0.01, "{fc} Hz RES {res}: {lower}");
+        }
+    }
+}
+
+/// What the picture can't show: it has no Hz (its axis is × FREQ), so over
+/// 1 kHz it leaves out the warp, which brings the notches together, and
+/// the feedback's one sample. Pinned: the lower notch, drawn at 0.414 ×
+/// FREQ, stays within 2 % at 4 kHz and is at 0.47 × at 10 kHz and 0.70 ×
+/// at 20 kHz; the upper one, drawn at 2.414 ×, goes past the engine's
+/// Nyquist. It stays on the plot at the knobs' ends.
+#[test]
+fn the_notch2_picture_leaves_out_the_warp() {
+    for (fc, notch) in [
+        (2000.0, 0.416),
+        (4000.0, 0.422),
+        (10_000.0, 0.470),
+        (20_000.0, 0.699),
+    ] {
+        for res in [0.0, 0.5, 1.0] {
+            let (worst, lower) = notch2_error(fc, res);
+            println!("NOTCH2 {fc} Hz RES {res}: worst {worst:.1} px, notch {lower:.3}");
+            assert!((lower - notch).abs() < 0.005, "{fc} Hz RES {res}: {lower}");
+        }
+    }
+    let notch2 = Response::of(FilterKind::Svf, FilterMode::Phaser);
+    for cutoff in [0.0, 1.0] {
+        for res in [0.0, 1.0] {
+            for col in 0..COLS {
+                let across = col as f32 / (COLS - 1) as f32;
+                let y = viz::response_y(across, cutoff, res, notch2);
+                assert!((PLOT_TOP..=viz::PLOT_BASE).contains(&y));
             }
         }
     }

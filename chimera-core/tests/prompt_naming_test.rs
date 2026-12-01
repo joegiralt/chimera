@@ -28,12 +28,21 @@ use chimera_core::ui::{UiState, theme};
 use chimera_hal::{ButtonId, Controls, EncoderId};
 use screen::*;
 
-const NO_PRESS: Presses = Presses {
-    menu: None,
-    seq: None,
-    edit: false,
-    ring: [None; chimera_core::orbit::RINGS],
-};
+const NO_PRESS: Presses = Presses::NONE;
+
+/// The gates' presses over `frames`: the last frame's.
+fn pressed(frames: &[Input]) -> Presses {
+    let mut gates = HoldGates::new();
+    frames.iter().fold(NO_PRESS, |_, keys| {
+        let seq = SeqKey::of(keys.edges(ButtonId::Seq), keys.edges(ButtonId::Mix));
+        gates.step(keys, SeqHold::of(seq, SeqTurn::Untouched))
+    })
+}
+
+/// EDIT's press.
+fn edit_press() -> Presses {
+    pressed(&[Input::press(ButtonId::Edit).at(0)])
+}
 
 fn turn(e: EncoderId, d: i8) -> Input {
     Input::turn(e, d)
@@ -83,10 +92,7 @@ fn edit_confirms_and_menu_and_seq_cancel_on_release() {
 #[test]
 fn edit_with_a_turn_confirms_the_pick_shown() {
     let mut c = Choice::<R>::new();
-    let edit = Presses {
-        edit: true,
-        ..NO_PRESS
-    };
+    let edit = edit_press();
     assert_eq!(
         c.input(1, &edit).map(Answer::picked),
         Some(Some(R::SavePartFirst))
@@ -319,10 +325,7 @@ fn edit(n: &mut Naming, i: Input) -> Option<NamingOut> {
 }
 
 fn save(n: &mut Naming) -> Option<NamingOut> {
-    let p = Presses {
-        edit: true,
-        ..NO_PRESS
-    };
+    let p = edit_press();
     n.input(&Input::default(), &p)
 }
 
@@ -367,10 +370,10 @@ fn naming_trims_and_refuses_empty() {
     edit(&mut n, turn(EncoderId::E, -1));
     assert_eq!(n.text(), "");
     assert_eq!(save(&mut n), Some(NamingOut::Empty));
-    let menu = Presses {
-        menu: Some(chimera_core::ui::hold::Press::Tap),
-        ..NO_PRESS
-    };
+    let menu = pressed(&[
+        Input::press(ButtonId::Menu).at(0),
+        Input::release(ButtonId::Menu).at(100),
+    ]);
     assert_eq!(n.input(&Input::default(), &menu), Some(NamingOut::Cancel));
 }
 

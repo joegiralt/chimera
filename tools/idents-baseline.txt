@@ -232,7 +232,7 @@ chimera-core/src/ui/prime.rs 5
 chimera-core/src/ui/project_io.rs 8
 chimera-core/src/ui/prompts.rs 13
 chimera-core/src/ui/push.rs 1
-chimera-core/src/ui/region.rs 12
+chimera-core/src/ui/region.rs 11
 chimera-core/src/ui/render.rs 43
 chimera-core/src/ui/renderer.rs 39
 chimera-core/src/ui/renderer/cells.rs 47
@@ -259,7 +259,7 @@ chimera-core/src/ui/settings/view/strip.rs 23
 chimera-core/src/ui/smart_eq.rs 32
 chimera-core/src/ui/smart_view.rs 13
 chimera-core/src/ui/source_cell.rs 60
-chimera-core/src/ui/source_cell/card.rs 37
+chimera-core/src/ui/source_cell/card.rs 36
 chimera-core/src/ui/splash.rs 2
 chimera-core/src/ui/system.rs 16
 chimera-core/src/ui/tape_glyph.rs 5
@@ -279,7 +279,7 @@ chimera-core/src/ui/view/resolve.rs 30
 chimera-core/src/ui/view/source.rs 21
 chimera-core/src/ui/viz.rs 20
 chimera-core/src/ui/viz/envelopes.rs 39
-chimera-core/src/ui/viz/filter_plot.rs 40
+chimera-core/src/ui/viz/filter_plot.rs 37
 chimera-core/src/ui/viz/mix.rs 15
 chimera-core/src/ui/walk.rs 47
 chimera-core/tests/addr_test.rs 10
@@ -1264,7 +1264,7 @@ chimera-engine/src/params.rs 7
 chimera-engine/src/params/filter.rs 8
 chimera-engine/src/params/out.rs 4
 chimera-engine/src/params/pitch.rs 1
-chimera-engine/src/part.rs 10
+chimera-engine/src/part.rs 8
 chimera-engine/src/part_eq/bill.rs 2
 chimera-engine/src/part_eq/door.rs 2
 chimera-engine/src/part_eq/dsp.rs 26

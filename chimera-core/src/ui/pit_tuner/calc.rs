@@ -388,9 +388,11 @@ pub fn shown(r: Readout, size: TextSize) -> Shown {
     Shown { back, lines, key }
 }
 
-/// The door's entry, once a frame: `played`'s last note taken for its
-/// Part, then, on PIT, the edited Part's corner.
+/// The door's entry, once a frame: a refused key said (`notes::silent`),
+/// `played`'s last note taken for its Part, then, on PIT, the edited
+/// Part's corner.
 pub fn pass_in(ui: &mut UiState) {
+    crate::ui::notes::silent::refused_key(ui);
     let on = matches!(ui.page_def().viz, VizType::Tuner);
     let t = &mut ui.tuner;
     let heard = t.heard();

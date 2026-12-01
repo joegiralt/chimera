@@ -114,13 +114,15 @@ fn too_big_loop_streams_with_two_heads() {
     );
 }
 
-/// A source too big for the arena that the Part plays in a way that needs
-/// it whole: refused with the Part's reason, nothing published.
+/// SOURCE on a card row too big for the arena, then the Part turned to a
+/// way that needs it whole: refused with the Part's reason, nothing
+/// published.
 fn refused(f: impl FnOnce(&mut TapeEngineParams), words: &str) {
     let b = bed(3);
     let mut rig = Rig::new(std::slice::from_ref(&b));
-    rig.tape(f);
+    rig.tape(|t| t.set_way(Way::One));
     rig.turn(1);
+    rig.tape(f);
     let pool = rig.ui.project().pool();
     let (free, count) = (pool.free(), pool.source_count());
     rig.load();
