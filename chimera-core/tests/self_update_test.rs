@@ -305,12 +305,12 @@ fn status_names_the_capability_the_unit_and_the_last_run() {
         let state = SelfUpdateState {
             mark,
             crc: 0x1A2B_3C4D,
-            uid: [0x0034_002B, 0x3138_510A, 0x3736_3337],
+            uid: [0x0012_00AB, 0xDEAD_BEEF, 0x0000_0001],
         };
         self_update_status(&state, &mut text).unwrap();
         text
     };
-    assert_eq!(lines(0), "selfupdate 1\nunit 0034002b3138510a37363337\n");
+    assert_eq!(lines(0), "selfupdate 1\nunit 001200abdeadbeef00000001\n");
     assert!(lines(Bank1Mark::Done(ImageCrc::new(0)).word()).ends_with("bank1 last ok 1a2b3c4d\n"));
     assert!(
         lines(Bank1Mark::Dry(ImageCrc::new(0)).word()).ends_with("bank1 last dry ok 1a2b3c4d\n")
