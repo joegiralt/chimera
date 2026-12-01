@@ -340,7 +340,7 @@ G1 is the gate that matters most and costs nothing: it proves the handoff, the b
 **Owed on this PR's head, none passed there, in this order** (2026-11-30; the earlier builds' runs in §§ 12–13 don't carry over, as the blob's bytes and the handoff changed):
 
 1. **G1:** `bank1 dry` ×5 with a TAPE stream playing.
-2. **One real install with the shipping blob:** a plain `bank1 install` of the ORBIT build, whose image isn't a multiple of 32 B, so its padded last word is written and checked (the default build's is a multiple and never takes that path). The first erase, program, read-back, whole CRC and vector word by this binary.
+2. **One real install with the shipping blob:** a plain `bank1 install` of the ORBIT build, whose image isn't a multiple of 32 B, so its padded last word is written and checked (nor is the default build's, at 893,776 B). The first erase, program, read-back, whole CRC and vector word by this binary.
 3. **G6:** `card-fail once` (the install succeeds), then `always` (red bar, recovery).
 4. **G7:** pulls at `erased`, `mid` and `vectors`, and one during the dry run.
 
