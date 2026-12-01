@@ -15,8 +15,10 @@ use fakes::{
     FakeBar, FakeCard, FakeClock, FakeFlash, FakeMarks, Op, Time, crc, image, plan, runs_for,
 };
 
-/// The release-sized image, and the one on the unit before.
-const LEN: usize = 912_288;
+/// ORBIT's image, and the one on the unit before: 24 over a multiple of 32.
+const LEN: usize = 908_952;
+/// The default build's: 16 over.
+const DEFAULT_LEN: usize = 893_776;
 
 struct Rig {
     time: Time,
@@ -246,7 +248,7 @@ fn a_sector_that_never_takes_fails_after_three_tries() {
 
 #[test]
 fn odd_lengths_pad_with_ff_and_span_their_sectors() {
-    for len in [32, 33, 513, 131_072, 131_073, 917_503] {
+    for len in [32, 33, 513, 131_072, 131_073, DEFAULT_LEN, LEN, 917_503] {
         let mut rig = Rig::new(len, 2.min(len.div_ceil(512) as u32));
         let plan = rig.plan(Mode::Install);
         assert_eq!(rig.go(&plan), Outcome::Done, "{len}");
@@ -434,6 +436,31 @@ fn a_power_cut_at_any_op_never_leaves_a_bootable_partial_image() {
 }
 
 #[test]
+fn a_power_cut_around_the_padded_last_word_never_boots() {
+    // The release images, each ending in a padded word: every erase, the
+    // 4 ops before the padded word, its own and the 4 after, and the last 2.
+    for len in [DEFAULT_LEN, LEN] {
+        let padded = u32::try_from(len / 32 * 32).expect("in bank 1");
+        assert!(!len.is_multiple_of(32));
+        let mut clean = cut_rig(len, None, false);
+        assert_eq!(boots(&clean.flash.mem, &clean.old, &clean.new), Boots::New);
+        let ops = std::mem::take(&mut clean.flash.ops);
+        assert_eq!(count(&ops, Op::Program(padded)), 1, "{len}");
+        let at = ops.iter().position(|op| *op == Op::Program(padded));
+        let at = at.expect("the padded word is programmed");
+        let cuts = (0..ops.len()).filter(|&cut| {
+            matches!(ops[cut], Op::Erase(_)) || cut.abs_diff(at) <= 4 || cut + 2 >= ops.len()
+        });
+        for cut in cuts {
+            let rig = cut_rig(len, Some(cut), false);
+            let left = rig.flash.snapshot.as_ref().expect("cut reached");
+            let verdict = boots(left, &rig.old, &rig.new);
+            assert_eq!(verdict, Boots::Never, "{len}: cut at op {cut}");
+        }
+    }
+}
+
+#[test]
 fn a_bank_that_wont_unlock_aborts_with_nothing_started() {
     let mut rig = Rig::new(LEN, 2);
     rig.flash.unlock_fails = true;
@@ -446,7 +473,11 @@ fn a_bank_that_wont_unlock_aborts_with_nothing_started() {
 
 /// The power-cut sweep's run: two sectors and a bit, in three runs.
 fn sweep_rig(cut: Option<usize>, torn_keeps_head: bool) -> Rig {
-    let len = 2 * 131_072 + 1_000;
+    cut_rig(2 * 131_072 + 1_000, cut, torn_keeps_head)
+}
+
+/// A run of a `len` image in three runs, cut at op `cut`.
+fn cut_rig(len: usize, cut: Option<usize>, torn_keeps_head: bool) -> Rig {
     let mut rig = Rig::new(len, 3);
     rig.flash.erase_us = 200;
     rig.flash.cut = cut;
