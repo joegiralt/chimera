@@ -123,11 +123,11 @@ impl FxBus {
     /// master tape counts only in the build that runs it (ADR 0055). Each
     /// benched BUS row plus the settings' eases, run every block (ADR
     /// 0061): 6.5 instructions a sample, × 1.46 × 1.1 = 10.4 by ADR 0056's
-    /// host method. A setting moving is the UI's doing, never a route's, so what its ease costs
-    /// while it moves (up to 50 instructions a sample, a delay TIME
-    /// crossfade under a MIX ramp) is brief and sits in the headroom.
-    /// Without the tape it is the BUS+V row as read: BUS with six voices
-    /// rendered between its blocks, its eases running.
+    /// host method. A setting moving is the UI's doing, never a route's, so
+    /// what its ease costs while it moves (up to 50 instructions a sample,
+    /// a delay TIME crossfade under a MIX ramp) is brief and sits in the
+    /// headroom. Without the tape it is the BUS+V row as read: BUS with six
+    /// voices rendered between its blocks, its eases running.
     pub const COST_NO_TAPE: Cost = Cost(1255); // BUS+V 1251, the 0.4 unit 2026-11-25, bench-stress, rev V at 480 MHz, 096d58f2, rounded up (ADR 0343; the re-billed build then read 1255, ADR 0361); was 1190 from BUS+V 1186, measured 2026-10-26, bench, rev V at 480 MHz, 4eae5d81, the TailGate in it, rounded up (ADR 0218); was 1204 from BUS+V 1188, measured 2026-10-04, bench, rev V at 480 MHz, 2431fedc (BUS 1118: six A16+17 voices' cache traffic between its blocks); + 15.3 the reverb's TailGate (9.5 instructions a sample, ADR 0056), rounded up
     pub const COST_TAPE: Cost = Cost(1494); // BUS 1468, measured 2026-09-29, bench, rev V at 480 MHz, 87c2930 (tape in); + 10.4 (ADR 0061) + 15.3 the reverb's TailGate (ADR 0056) = 1493.7; rounded up
     #[cfg(not(feature = "master-tape"))]

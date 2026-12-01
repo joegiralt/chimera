@@ -279,6 +279,53 @@ fn a_silent_parts_closing_send_takes_no_voice() {
     }
 }
 
+/// A silent Part swaps its send and starts a note in one block: its old
+/// send's ease is up again under the note, so the effect it fed waits for
+/// its room as a woken one does (the third review's t1).
+#[test]
+fn a_send_swapped_under_its_first_note_waits_for_room() {
+    let swap = |rig: &mut InstRig| {
+        open_send(rig, 3, Fx::Delay, 0.0);
+        open_send(rig, 3, Fx::Reverb, 0.5);
+        rig.note_on(3, 60);
+    };
+    let play = |hz| {
+        let mut rig = rested(hz);
+        open_send(&mut rig, 3, Fx::Delay, 0.5);
+        rig.render(12);
+        for note in [48, 52, 55, 59] {
+            rig.note_on(0, note);
+        }
+        rig.render(8);
+        rig
+    };
+    // Room for the note beside the reverb, none for the delay with it.
+    let mut filled = play(CPU_HZ_REV_V);
+    swap(&mut filled);
+    let both = filled.inst.bus_cost().0;
+    assert_eq!(
+        both,
+        bus_cost(FxSet::EMPTY.with(Fx::Reverb)).0,
+        "the note's bus"
+    );
+    let mut rig = play(hz_for(booked(&filled)));
+    let before = sounding(&rig);
+    swap(&mut rig);
+    let mut waited = 0;
+    loop {
+        rig.render(1);
+        if rig.inst.held_sends().is_empty() {
+            break;
+        }
+        assert_eq!(rig.fx.resting(), FxSet::ALL, "ran while held");
+        waited += 1;
+        assert!(waited < 8, "never opened");
+    }
+    assert!(waited > 0, "ran over the budget");
+    assert!(booked(&rig) <= budget(&rig), "over the budget awake");
+    assert!(before > 0, "nothing sounded");
+}
+
 /// Each effect woken alone and all at once, the pool full: its send stays
 /// shut, its state at rest, till what sounds fits its bill; then it opens.
 #[test]

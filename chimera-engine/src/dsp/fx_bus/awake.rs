@@ -242,6 +242,11 @@ impl Wake {
         }
     }
 
+    /// The bill let `dropped` go: fed again this block, each is newly fed.
+    pub fn drop_fed(&mut self, dropped: FxSet) {
+        self.wanted = self.wanted.without(dropped);
+    }
+
     pub const fn held(&self) -> FxSet {
         self.held
     }

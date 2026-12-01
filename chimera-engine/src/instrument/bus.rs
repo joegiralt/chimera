@@ -76,6 +76,7 @@ impl Instrument {
         let others = Cost(self.bus_cost.0.saturating_sub(before.0));
         self.bus_cost = after + others;
         self.mix.wake.bill(Billed { on, delay, ..was });
+        self.mix.wake.drop_fed(was.on.without(on));
         self.costed = 0;
     }
 
