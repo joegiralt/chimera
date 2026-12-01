@@ -340,8 +340,13 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // ALGO's block (ADR 0212): `algo::engine::kern`, the render the door
     // calls with `AlgoEngine::block` inlined, and the kernel it runs,
     // `algo::kernel`, text and rodata.
-    let algo = "    *(.text.*4algo6engine4kern* .rodata.*4algo6engine4kern* .text.*4algo6kernel* .rodata.*4algo6kernel*);
+    let algo = "    *(.text.*4algo6engine4kern* .rodata.*4algo6engine4kern*);
 ";
+    // Its kernel, `algo::kernel`, an S4 group (ADR 0362): S0-S3 is full on
+    // ORBIT.
+    let kernel = "    *(.text.*4algo6kernel* .rodata.*4algo6kernel*);\n";
+    // Envelope B's block for the VCA (ADR 0362): `modulator::func::kern`.
+    let fill = "    *(.text.*9modulator4func4kern* .rodata.*9modulator4func4kern*);\n";
     // ORBIT (ADR 0208, private #741). The runner: `orbit::door` in the engine, the
     // door's entries, and what only they reach: the block's steps
     // (`orbit::engine`), MUTATE, the walk, the runner's own block and load,
@@ -493,9 +498,9 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     let tron = "    *(.text.*11tape_engine7run_out* .rodata.*11tape_engine7run_out*);\n";
     // A Part's first note's room (ADR 0343, `AdmitDoor::make_room`):
     // `instrument::room`; an S4 group (S0-S3 is full on ORBIT).
-    let room = "    *(.text.*10instrument4room* .rodata.*10instrument4room*);\n";
+    let room = "    *(.text.*10instrument4room* .rodata.*10instrument4room*);\n    *(.text.*10instrument3bus* .rodata.*10instrument3bus*);\n";
     let s4 = format!(
-        "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}"
+        "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}"
     );
     fs::write(
         out_dir.join("bank2.x"),

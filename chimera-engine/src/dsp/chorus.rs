@@ -25,6 +25,7 @@
 use crate::block::{Block, Change, DiskCode, ParamId, ParamSpec, Smoothing, ValFmt, apply_code};
 use crate::dsp::Stereo;
 use crate::dsp::ease::{Ease, at, ease_coeff, step_of};
+use crate::dsp::fx_bus::awake::Rest;
 use chimera_hal::BLOCK_SIZE;
 use core::mem::MaybeUninit;
 
@@ -340,7 +341,7 @@ struct Phaser {
     a: [f32; 2],
 }
 
-crate::in_place::field_list!(JunoChorus => JunoChorus { line_i, line_ii, weight, depth, zeros, phase, phaser, fed });
+crate::in_place::field_list!(JunoChorus => JunoChorus { line_i, line_ii, weight, depth, zeros, phase, phaser, fed, rest });
 crate::in_place::field_list!(BbdLine => BbdLine { buffer, write_pos, lfo_phase });
 crate::in_place::field_list!(Phaser => Phaser { s, y, a });
 
@@ -363,6 +364,9 @@ pub struct JunoChorus {
     /// FLANGER or PHASER heard a sound since the last clear: the lines or
     /// the all-passes may hold a fed-back tail until `TAIL`.
     fed: bool,
+    /// Whether the last block took the idle skip, and the next may run
+    /// (ADR 0361).
+    rest: Rest,
 }
 
 impl Default for JunoChorus {
@@ -386,14 +390,27 @@ impl JunoChorus {
                 a: [0.0; 2],
             },
             fed: false,
+            rest: Rest::Awake,
         }
+    }
+
+    /// The last block took the idle skip: the next does on a +0 send,
+    /// whatever MIX, DEPTH or RATE do (ADR 0361).
+    pub fn rests(&self) -> bool {
+        self.rest.rests()
+    }
+
+    /// Kept at rest, silent and unmoving, or let go (`Rest::hold`).
+    pub fn hold(&mut self, held: bool) {
+        self.rest = self.rest.hold(held);
     }
 
     pub fn init_in_place(slot: &mut MaybeUninit<Self>) -> &mut Self {
         // SAFETY: every field (two `BbdLine { buffer: [f32; N], write_pos:
         // usize, lfo_phase: u32 }`, five `Ease { f32, bool }`, two `u32`, a
-        // `Phaser` of `f32` arrays and a `bool`) is valid as zero bytes, and zero is exactly `new()`'s state; `write_bytes`
-        // covers the whole slot.
+        // `Phaser` of `f32` arrays, a `bool` and a `Rest`, whose 0 is
+        // `Awake`) is valid as zero bytes, and zero is exactly `new()`'s
+        // state; `write_bytes` covers the whole slot.
         unsafe {
             slot.as_mut_ptr().write_bytes(0, 1);
             slot.assume_init_mut()
@@ -458,6 +475,7 @@ mod kern {
 
         /// The (left, right) coefficients across a block ending at LFO `phase`
         /// with DEPTH ×`dm`: (start, per-sample step), and moves `a` to the end.
+        #[inline(never)]
         fn ramp(&mut self, phase: u32, dm: f32, sample_rate: u32) -> ([f32; 2], [f32; 2]) {
             let swing = 0.5 * PH_OCTAVES * dm * tri(phase);
             let coef = |oct: f32| {
@@ -484,6 +502,10 @@ mod kern {
         sample_rate: u32,
         out: &mut Stereo,
     ) {
+        if c.rest == Rest::Held {
+            *out = Stereo::SILENT;
+            return;
+        }
         let mode = ChorusMode::from_u8(params.mode);
         // Each TYPE's share of the return (I, II, FLANGER, PHASER): I+II
         // averages the two lines.
@@ -525,16 +547,27 @@ mod kern {
             c.phaser.y = [0.0; 2];
             c.fed = false;
         }
-        if silent
-            && steady
+        // So does one whose weights or DEPTH move (ADR 0361): +0 taps ×
+        // weights that are never negative, summed; the all-passes, all +0,
+        // stay so.
+        let idle = silent
             && !c.fed
             && mix.is_finite()
+            && dp.0.is_finite()
+            && dp.1.is_finite()
             && c.zeros >= MAX_CHORUS_DELAY as u32
-            && crate::dsp::may_skip()
-        {
+            && crate::dsp::may_skip();
+        c.rest = Rest::after(idle);
+        if idle {
             c.line_i.skip(BLOCK_SIZE, inc_i);
             c.line_ii.skip(BLOCK_SIZE, inc_ii);
-            c.phase = c.phase.wrapping_add(inc_n.wrapping_mul(BLOCK_SIZE as u32));
+            // A move among OFF, I and II leaves FLANGER's and PHASER's LFO.
+            if steady || on(2) || on(3) {
+                c.phase = c.phase.wrapping_add(inc_n.wrapping_mul(BLOCK_SIZE as u32));
+            }
+            if !steady && on(3) {
+                c.phaser.ramp(c.phase, 0.5 + dp.1 * 1.5, sample_rate);
+            }
             c.zeros = c.zeros.saturating_add(BLOCK_SIZE as u32);
             *out = Stereo::SILENT;
             crate::dsp::skipped(crate::dsp::Skip::Chorus);
@@ -695,6 +728,53 @@ mod tests {
             let s = delay(l) + delay(r);
             let s0 = *sum.get_or_insert(s);
             assert!((s - s0).abs() < 0.05, "sample {n}: taps' sum {s} vs {s0}");
+        }
+    }
+
+    /// A resting block is the full block under any move of MIX, DEPTH, RATE
+    /// or TYPE: the heads, the LFOs and the all-passes' coefficients.
+    #[test]
+    fn a_moving_rest_is_the_full_block() {
+        use crate::dsp::NEVER_SKIP;
+        use core::sync::atomic::Ordering;
+        let fresh = || {
+            let mut chorus = JunoChorus::new();
+            chorus.zeros = MAX_CHORUS_DELAY as u32;
+            chorus
+        };
+        let (mut resting, mut full) = (fresh(), fresh());
+        let silence = [0.0; BLOCK_SIZE];
+        for block in 0..4_000u32 {
+            let wave = |period: u32| (block % period) as f32 / period as f32;
+            let params = ChorusParams {
+                mode: (block / 97 % 6) as u8,
+                rate: wave(53),
+                depth: wave(31),
+                mix: wave(13),
+            };
+            let (mut left, mut right) = (Stereo::SILENT, Stereo::SILENT);
+            resting.process_wet(&silence, &params, 48_000, &mut left);
+            NEVER_SKIP.store(true, Ordering::Relaxed);
+            full.process_wet(&silence, &params, 48_000, &mut right);
+            NEVER_SKIP.store(false, Ordering::Relaxed);
+            if block == 0 {
+                // The first block lands, steady: ADR 0214's skip runs the
+                // LFO on there, where the full block leaves it.
+                full.phase = resting.phase;
+            }
+            let bits = |s: &Stereo| [s.l, s.r].map(|c| c.map(f32::to_bits));
+            assert_eq!(bits(&left), bits(&right), "block {block}");
+            let state = |chorus: &JunoChorus| {
+                (
+                    [&chorus.line_i, &chorus.line_ii].map(|l| (l.write_pos, l.lfo_phase)),
+                    chorus.phase,
+                    chorus.phaser.a.map(f32::to_bits),
+                    chorus.weight,
+                    chorus.depth,
+                )
+            };
+            assert_eq!(state(&resting), state(&full), "block {block}, {params:?}");
+            assert!(full.line_i.buffer.iter().all(|s| s.to_bits() == 0));
         }
     }
 }

@@ -19,7 +19,7 @@ mod noise;
 mod run;
 
 pub use blocks::{FormantBlock, KindBlock, NoiseBlock, OpBlock};
-use blocks::{is_table, silent, tables};
+use blocks::{is_table, reads_one, silent, tables};
 #[cfg(any(test, feature = "test-support"))]
 use formant::formant_tick_ref;
 use formant::{FormantRamps, run_formant, run_moving};
@@ -234,11 +234,13 @@ impl Kernel {
         if blk.plan.delayed == 0 {
             // A block whose ops gain from the no-PM loop gets its own
             // `render_ops`: the arm alone cost every other loop in it a
-            // register reload.
-            if skip_pm_gains(blk) {
-                self.render_ops::<true>(blk, &STEADY, env, out, taps);
+            // register reload. One of single-table ops too (ADR 0362).
+            if reads_one(&blk.ops) {
+                self.render_ops::<true, true>(blk, &STEADY, env, out, taps);
+            } else if skip_pm_gains(blk) {
+                self.render_ops::<true, false>(blk, &STEADY, env, out, taps);
             } else {
-                self.render_ops::<false>(blk, &STEADY, env, out, taps);
+                self.render_ops::<false, false>(blk, &STEADY, env, out, taps);
             }
         } else {
             self.render_samples(blk, &STEADY, env, out, taps);
@@ -259,7 +261,7 @@ impl Kernel {
         taps: &mut TapRows,
     ) {
         if blk.plan.delayed == 0 {
-            self.render_ops::<false>(blk, dinc, env, out, taps);
+            self.render_ops::<false, false>(blk, dinc, env, out, taps);
         } else {
             self.render_samples(blk, dinc, env, out, taps);
         }
@@ -269,7 +271,7 @@ impl Kernel {
     /// its whole block in turn with its state and link weights in
     /// registers. The same operations in the same order as
     /// `render_samples`, so the output is identical.
-    fn render_ops<const FREE: bool>(
+    fn render_ops<const FREE: bool, const ONE: bool>(
         &mut self,
         blk: &KernelBlock,
         dinc: &[i32; OPS],
@@ -374,7 +376,7 @@ impl Kernel {
                 macro_rules! pair {
                     ($($n:literal $m:literal)*) => {
                         match (n, m) {
-                            $(($n, $m) => run_pair::<$n, $m>(
+                            $(($n, $m) => run_pair::<$n, $m, ONE>(
                                 (&mut x, from_fn(link), ea, da),
                                 (&mut y, from_fn(link_b), eb, db),
                                 out,
@@ -396,14 +398,14 @@ impl Kernel {
                 let e = &mut env[a];
                 match n {
                     0 if FREE && x.feedback == 0.0 => {
-                        run_one::<0, false>(&mut x, from_fn(link), e, d, out)
+                        run_one::<0, false, ONE>(&mut x, from_fn(link), e, d, out)
                     }
-                    0 => run_one::<0, true>(&mut x, from_fn(link), e, d, out),
-                    1 => run_one::<1, true>(&mut x, from_fn(link), e, d, out),
-                    2 => run_one::<2, true>(&mut x, from_fn(link), e, d, out),
-                    3 => run_one::<3, true>(&mut x, from_fn(link), e, d, out),
-                    4 => run_one::<4, true>(&mut x, from_fn(link), e, d, out),
-                    _ => run_one::<5, true>(&mut x, from_fn(link), e, d, out),
+                    0 => run_one::<0, true, ONE>(&mut x, from_fn(link), e, d, out),
+                    1 => run_one::<1, true, ONE>(&mut x, from_fn(link), e, d, out),
+                    2 => run_one::<2, true, ONE>(&mut x, from_fn(link), e, d, out),
+                    3 => run_one::<3, true, ONE>(&mut x, from_fn(link), e, d, out),
+                    4 => run_one::<4, true, ONE>(&mut x, from_fn(link), e, d, out),
+                    _ => run_one::<5, true, ONE>(&mut x, from_fn(link), e, d, out),
                 }
                 k += 1;
             }

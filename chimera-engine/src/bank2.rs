@@ -177,6 +177,10 @@ pub struct Bank2Door {
     /// side).
     #[cfg(feature = "bank2")]
     pub depth: crate::dsp::voice::depth::DepthDoor,
+    /// Envelope B's block for the VCA (ADR 0362; `FuncGen::fill` is bank
+    /// 1's side).
+    #[cfg(feature = "bank2")]
+    pub fill: crate::dsp::modulator::func::FillDoor,
 }
 
 // The table fits before the board's slot (the link would fail later, and
@@ -233,6 +237,7 @@ static DOOR: Bank2Door = Bank2Door {
     algo: crate::dsp::algo::engine::AlgoDoor::DOOR,
     midi: crate::midi_in::MidiDoor::DOOR,
     depth: crate::dsp::voice::depth::DepthDoor::DOOR,
+    fill: crate::dsp::modulator::func::FillDoor::DOOR,
 };
 
 #[cfg(feature = "bank2")]
