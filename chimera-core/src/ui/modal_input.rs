@@ -266,10 +266,11 @@ impl UiState {
         }
     }
 
-    /// MIX + PLUS on SOURCE's card row: none beside a library load or a
-    /// SOURCE card job, one passing over files among them, and it says so.
+    /// MIX + PLUS on SOURCE's card row: none beside a SOURCE card job, one
+    /// passing over files among them, and it says so. (A library load takes
+    /// the key before it.)
     pub(super) fn load_source(&mut self, part: PartId) {
-        if self.lib.busy() || self.src.busy() {
+        if self.src.busy() {
             self.card_busy();
         } else {
             self.src.load(&mut self.project, part);
