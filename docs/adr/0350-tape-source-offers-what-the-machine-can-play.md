@@ -21,7 +21,7 @@ SOURCE turned through every source in the pool and every file on the card, whate
 - **Load a playable source on a MODEL change** (private #1082's second part): it writes the Sound and needs the factory wave tables on the card; not a fix to the list.
 
 ## Consequences
-- The first turn over a card with many plain files on WAVE reads each head in turn, BUSY over it. What was found unplayable is remembered for that machine until the card is listed again, so no later turn reads it.
+- The first turn over a card with many plain files on WAVE reads each head in turn, BUSY over it. What was found unplayable is remembered until the card is listed again or another machine refuses a file, so no later turn reads it.
 - Detents turned under BUSY add up, so no row is stepped over unread. A file whose head won't read stops the turn on it with its words; the next turn goes on from it, and SOURCE never comes back to it.
 - A fast turn reaches that last row because it counts the rows that play: on WAVE and TRON it reads each unread file it meets; on the rest any file may play, and it reads only the one it lands on.
 - Flash: bank 2's lines in `tools/bank2-budget.txt` name this ADR, for it and the 0.4.1 UI bugs beside it.
