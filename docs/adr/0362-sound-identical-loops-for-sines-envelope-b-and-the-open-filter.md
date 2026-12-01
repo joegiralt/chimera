@@ -1,6 +1,6 @@
 # 0362. Cheaper sound-identical loops: one table for a sine, Envelope B's block in bank 2, no blend on an open LP4
 
-- **Status:** Proposed (2026-11-30)
+- **Status:** Accepted (2026-12-01)
 - **Deciders:** firmware, for the owner's review (private #1036)
 
 ## Context

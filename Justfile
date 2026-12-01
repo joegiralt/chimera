@@ -424,9 +424,9 @@ check-door-placed elf:
     grep -E ' [tT] .*va::osc::solo::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "VA solo outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So is the Parts' EQ's block (ADR 0284).
     grep -E ' [tT] .*part_eq::dsp::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "part EQ outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
-    # So are 0.4's tester cells' words (ADR 0292), PRT's meters (ADR 0293)
-    # and the reverb's duck (ADR 0295).
-    grep -E ' [tT] .*(ui::notes::|part_peaks::kern::|ui::part_meter::|rev::duck::)' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "tester work outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    # So are 0.4's tester cells' words (ADR 0292), PRT's meters (ADR 0293),
+    # the reverb's duck (ADR 0295) and SOURCE's walk (ADR 0350).
+    grep -E ' [tT] .*(ui::notes::|part_peaks::kern::|ui::part_meter::|rev::duck::|SourceCell>::walk$)' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "tester work outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So is batch E's SYMP pacing and DRUM bills (ADR 0320).
     grep -E ' [tT] .*Instrument>::(clear_avail_in|admit_sym_in|strike_ready_in|follows_in|ringing_kits_in)$' <<< "$syms" | awk '{{awk_hex}} { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "sym_admit outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "sym_admit: nothing linked" > "/dev/stderr"; exit bad || !n }'
     # So is the compressor's KEY (ADR 0303).

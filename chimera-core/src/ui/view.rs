@@ -33,8 +33,8 @@ pub use notes::{
     DELAY_GRAIN_ONLY, DELAY_NOTE, DELAY_TAPE_ONLY, DELAY_TIME, FADE_ASIDE, FADE_HOLD_ONLY,
     RETRIG_ONCE_ONLY, RETRIG_TRON_OFF, RULE_OFF, TUNING, WOW_AT_REST, XFADE_CAPPED,
     XFADE_LOOP_ONLY, XFADE_NO_SEAM, band_note, clash_note, delay_note, dimmed, groups_note,
-    is_dimmed, kit_or_voices_note, matrix_hint, ratio_note, readout_word, tape_note, tape_routed,
-    tonal_note, tuning_note, voices_note,
+    is_dimmed, kit_or_voices_note, matrix_hint, part_note, ratio_note, readout_word, tape_note,
+    tape_routed, tonal_note, voices_note,
 };
 pub use resolve::{edits_pad, is_reverb_panel, shown_fmt, view};
 pub use source::SourceState;

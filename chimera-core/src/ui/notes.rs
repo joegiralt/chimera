@@ -12,8 +12,10 @@
 //! chains (ADR 0300). The compressor's KEY (ADR 0303): what each choice
 //! listens to, on MST's status line. The chorus's FLANGER and PHASER
 //! glyphs (ADR 0324, `chorus`).
+//! Why a Part is silent or quiet (`silent`).
 
 pub mod chorus;
+pub mod silent;
 
 use crate::addr::{BlockRef, Op, ParamAddr};
 use crate::block::ParamId;
@@ -407,12 +409,16 @@ enum W {
     KeyHigh,
     KeyHit,
     KeyPart,
+    Expression,
+    Control,
+    NoSource,
+    NotLoaded,
 }
 
 /// Each word with its text, in `W`'s order (checked below): one table, so
 /// a word and its text can't part. Read only at compile time: the bytes
 /// reach the build through `WORDS` alone.
-const TABLE: [(W, &str); 24] = [
+const TABLE: [(W, &str); 28] = [
     (W::Vca, "VCA:"),
     (W::Replaces, "ROUTES REPLACE CONTOUR"),
     (W::SumStarts, "SUM STARTS AT AMP BASE"),
@@ -437,6 +443,10 @@ const TABLE: [(W, &str); 24] = [
     (W::KeyHigh, "HEARS ALL BUT THE BASS"),
     (W::KeyHit, "EVERY HIT PUSHES IT ALIKE"),
     (W::KeyPart, "DUCKS ALL BUT ITSELF"),
+    (W::Expression, "EXPRESSION "),
+    (W::Control, " (CC 11)"),
+    (W::NoSource, "NO SOURCE: PICK ONE, MIX + PLUS LOADS IT"),
+    (W::NotLoaded, "NOT LOADED \u{b7} MIX + PLUS LOADS IT"),
 ];
 
 // Row `i` is word `i`: `word` indexes the table by `W`.
@@ -950,7 +960,7 @@ mod tests {
         assert_eq!(op_name(AlgoOpParams::LEVEL), None);
         assert_eq!(RATE_SCALE, "HIGH NOTES, FASTER ENVELOPES");
         assert_eq!(D1_HOLDS, "DECAY 1 RATE 0: NEVER REACHED");
-        assert_eq!(WORDS.len(), 181 + 68 + 57 + 21 + 108);
+        assert_eq!(WORDS.len(), 181 + 68 + 57 + 21 + 108 + 92);
         assert_eq!(
             STEREO_WIDTH.as_ptr(),
             WORDS[151..].as_ptr(),

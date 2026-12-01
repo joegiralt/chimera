@@ -20,7 +20,7 @@ use crate::ui::cell_text::CellCx;
 use crate::ui::components::{self, Head};
 use crate::ui::dungeon_map;
 use crate::ui::glyph::{
-    BRAID_PARAMS, Braid, BraidPart, CompositeId, Cube, CubePart, FocusGlyph, Gauge, REVERB_PARAMS,
+    BRAID_PARAMS, Braid, BraidPart, CompositeId, Cube, CubePart, Gauge, REVERB_PARAMS,
     RINGS_PARAMS, Reads, Rings, RingsPart, TAPE_GLYPH_PARAMS, Tail, VA_MIX_PARAMS, VaGlyph, VaMix,
 };
 use crate::ui::hint;
@@ -207,11 +207,11 @@ impl<'a> Frame<'a> {
 
 /// Full-screen renderer. Composites header, visualization, parameters, and dungeon map.
 pub struct Renderer {
-    /// Animated display values for the 6 encoders (normalized 0..1).
+    /// The 6 slots' values, eased, under the modulation the UI stands in
+    /// (normalized 0..1): what the vizzes and FLT's mark draw.
     pub anim: [AnimatedValue; 6],
     /// The same slots' set values, eased, with no modulation: what the
-    /// glyphs that ignore modulation draw (CROSSFADER, and the composites
-    /// through `eased_set`).
+    /// cells and the focus band draw (ADR 0351).
     pub set: [AnimatedValue; 6],
     /// Animated scroll offset for dungeon map sub-page branches (in pixels).
     pub branch_scroll: AnimatedValue,
@@ -354,7 +354,9 @@ impl Renderer {
         let label = band_label(f, &view::view(f.def, i, &f.ctx));
         // The focused cell's pickup hint rides with its text (§ 8.3).
         let pickup = f.pickup.map_or(0, |h| h.as_ptr() as usize as u32);
-        region::settings_key(&[text.as_str().as_bytes(), label.as_str().as_bytes()]) ^ pickup
+        // LEVEL's cell and band follow the Part's expression (private #945).
+        let by = u32::from(f.meters.expression().get());
+        region::settings_key(&[text.as_str().as_bytes(), label.as_str().as_bytes()]) ^ pickup ^ by
     }
 
     /// The matrix amount as printed (the target's `amount_of`).
@@ -370,14 +372,7 @@ impl Renderer {
         }
         let view = view::view(f.def, f.focus, &f.ctx);
         let (fmt, glyph, focused) = (view.fmt(), view.glyph(), view.addr());
-        let value = match glyph {
-            FocusGlyph::Crossfader
-            | FocusGlyph::Staff
-            | FocusGlyph::Wave
-            | FocusGlyph::Stability
-            | FocusGlyph::Feedback => self.set[f.focus].current(),
-            _ => self.anim[f.focus].current(),
-        };
+        let value = self.set[f.focus].current();
         let frame = f.clock.frame();
         let text = value_text(f, f.focus, self.set[f.focus].target());
         let g = super::glyph::gauge(glyph, value, fmt, |reads| match reads {

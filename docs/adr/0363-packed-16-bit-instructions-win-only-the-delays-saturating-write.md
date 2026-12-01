@@ -1,6 +1,6 @@
 # 0363. Of the Cortex-M7's packed 16-bit instructions, take only SSAT for the delay's line write
 
-- **Status:** Proposed (2026-11-30)
+- **Status:** Accepted (2026-12-01)
 - **Deciders:** firmware, for the owner's review (private #380)
 
 ## Context

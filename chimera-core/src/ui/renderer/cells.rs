@@ -42,13 +42,13 @@ impl Renderer {
             }
             _ => {}
         }
-        for i in 0..self.anim.len() {
+        for (i, set) in self.set.iter().enumerate() {
             let v = view::view(f.def, i, &f.ctx);
             if v == View::Empty {
                 components::cell(display, i, top, None, f.text);
                 continue;
             }
-            let value = self.anim[i].current();
+            let value = set.current();
             let mut buf = FmtBuf::new();
             match v {
                 // The cell keeps a readout's first words: `POLY`, not
@@ -63,12 +63,12 @@ impl Renderer {
                 // A column wide: NEEDS UPDATE's last word (the band reads it whole).
                 _ if v
                     .addr()
-                    .and_then(|a| crate::bank2::closed_text(a, self.set[i].target(), f.bank2))
+                    .and_then(|a| crate::bank2::closed_text(a, set.target(), f.bank2))
                     .is_some() =>
                 {
                     let _ = core::fmt::Write::write_str(&mut buf, crate::bank2::NEEDS_UPDATE_CELL);
                 }
-                _ => buf = param_text(f, i, &v, self.set[i].target()),
+                _ => buf = param_text(f, i, &v, set.target()),
             }
             // A name wider than the column keeps its first word: `SOFT`,
             // not `SOFT SYNC` (the focus band reads it whole); a pad's
@@ -95,7 +95,7 @@ impl Renderer {
                 look: look(f, i),
                 motion: v.addr().and_then(|a| a.spec()).map(|s| s.motion()),
                 mini: (v.addr() == Some(PLACE)).then(|| components::MiniGlyph::Place {
-                    post: self.set[i].current() >= 0.5,
+                    post: set.current() >= 0.5,
                 }),
             };
             let w = components::cell(display, i, top, Some(&c), f.text);
@@ -302,10 +302,20 @@ pub(super) fn alg_pick(f: &Frame) -> Option<(bool, Option<u8>)> {
         })
 }
 
-/// A param's text at display value `v` (`cell_text::param_text`), out of
-/// line as it was: a caller builds no `CellCx`.
+/// A cell's text of its param at display value `v`
+/// (`cell_text::param_text`), out of line as it was: a caller builds no
+/// `CellCx`. LEVEL reads the expression (CC 11) that plays it down: it is
+/// saved nowhere, so nothing else on the panel says it (private #945). The
+/// focus band keeps LEVEL's number, and says why.
 #[inline(never)]
 fn param_text(f: &Frame, i: usize, view: &View, v: f32) -> FmtBuf {
+    if let Some(by) = f.meters.expression().lowered()
+        && matches!(view, View::Param { addr, .. } if *addr == PART_LEVEL)
+    {
+        let mut buf = FmtBuf::new();
+        core::fmt::Write::write_fmt(&mut buf, format_args!("EXP {}", by.get())).ok();
+        return buf;
+    }
     cell_text::param_text(&f.cell(), i, view, v)
 }
 
@@ -330,7 +340,8 @@ pub(super) fn strips_key(strips: &[viz::Strip], selected: usize) -> u32 {
 /// The matrix page shows the selected amount through this display slot.
 pub const MATRIX_AMOUNT_SLOT: usize = 4;
 
-/// Amount −127..127 as a 0..1 display value (0 at the centre).
+/// MIXER › PRT's LEVEL.
+const PART_LEVEL: ParamAddr = ParamAddr::new(BlockRef::Part, crate::part::PartParams::LEVEL);
 /// The filter LEVEL, whose cell (FLT › FX's INPUT) carries the clip LED.
 const LEVEL: ParamAddr = ParamAddr::new(BlockRef::Filter, crate::params::FilterParams::LEVEL);
 const PLACE: ParamAddr = ParamAddr::new(
@@ -388,6 +399,7 @@ pub fn led_key(f: &Frame) -> u32 {
     }
 }
 
+/// Amount −127..127 as a 0..1 display value (0 at the centre).
 pub fn amount_value(amount: i8) -> f32 {
     0.5 + amount as f32 / 254.0
 }

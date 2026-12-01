@@ -1,6 +1,6 @@
 # 0361. Bill the bus by the effects awake; hold a resting effect's send until its room is made
 
-- **Status:** Proposed (2026-11-30)
+- **Status:** Accepted (2026-12-01)
 - **Deciders:** firmware, for the owner's review (private #504, private #1036's first lever); supersedes ADR 0261's decision 1, completes its decision 3
 
 ## Context

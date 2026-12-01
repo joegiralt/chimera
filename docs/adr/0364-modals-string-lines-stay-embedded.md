@@ -1,6 +1,6 @@
 # 0364. MODAL's string lines stay embedded in the voice
 
-- **Status:** Proposed (2026-11-30)
+- **Status:** Accepted (2026-12-01)
 - **Deciders:** firmware, for the owner's review (private #1089)
 
 ## Context
