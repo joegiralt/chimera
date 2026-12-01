@@ -352,7 +352,7 @@ impl SourceCell {
         match job {
             SourceJob::List(part, delta) => {
                 let listed = TapeList::list(s, r);
-                self.card = Some(Listed::new(listed.unwrap_or(TapeList::EMPTY)));
+                self.card = Some(Listed::new(listed.as_ref().unwrap_or(&TapeList::EMPTY)));
                 self.note = listed.err().map(said);
                 self.turn_in(p, part, delta);
             }

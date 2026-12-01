@@ -483,9 +483,9 @@ pub(crate) struct Listed {
 
 impl Listed {
     #[inline(always)]
-    fn new(tapes: TapeList) -> Listed {
+    fn new(tapes: &TapeList) -> Listed {
         Listed {
-            tapes,
+            tapes: *tapes,
             way: Way::One,
             refused: [0; MAX_TAPES / 32],
             chase: None,
@@ -495,12 +495,10 @@ impl Listed {
     /// `stem`'s word and bit in `refused`, if it is listed.
     #[inline(always)]
     fn bit(&self, stem: Stem) -> Option<(usize, u32)> {
-        let mut at = 0;
-        for &(listed, _) in self.tapes.files() {
+        for (at, &(listed, _)) in self.tapes.files().iter().enumerate() {
             if listed == stem {
                 return Some((at / 32, 1 << (at % 32)));
             }
-            at += 1;
         }
         None
     }

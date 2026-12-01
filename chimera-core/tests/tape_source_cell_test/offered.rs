@@ -7,6 +7,9 @@
 use super::*;
 use chimera_core::dsp::tape_engine::wave::frame_len;
 
+/// A source file: its head and its samples.
+type File = (SourceHead, Vec<u8>);
+
 /// A wave table of 8 frames.
 fn wave_table(seed: u8, name: &str) -> (SourceHead, Vec<u8>) {
     let (mut head, data) = source(seed, 8 * frame_len(512), name);
@@ -405,7 +408,7 @@ fn a_fast_turn_reaches_the_last_playable_row() {
 
 /// Card files as listed: `plain, first, plain, second, plain` around two
 /// wave tables.
-fn mixed() -> (Vec<(SourceHead, Vec<u8>)>, [(SourceHead, Vec<u8>); 2]) {
+fn mixed() -> (Vec<File>, [File; 2]) {
     let mut tables = [wave_table(40, "SAW"), wave_table(41, "SQUARE")];
     tables.sort_by_key(|table| stem(table).get());
     let (low, high) = (stem(&tables[0]).get(), stem(&tables[1]).get());
