@@ -228,29 +228,33 @@ impl SourceCell {
         matches!(self.at, Some((on, at, _)) if on == part && at == stem)
     }
 
-    /// Card row `head` of `size` B read as SOURCE came onto it, in a chase:
-    /// one of its detents if `part`'s machine plays it. Then on.
+    /// `part`'s machine plays card file `head` of `size` B.
     #[inline(always)]
-    fn named_in(&mut self, p: &mut Project, part: PartId, head: &SourceHead, size: u32) {
+    fn offers(&self, p: &Project, part: PartId, head: &SourceHead, size: u32) -> bool {
+        let tape = &p.part(part).sound.params.tape;
+        let cost = card_cost(size).unwrap_or_default();
+        silent::offers_card(tape, cost, Some(head))
+    }
+
+    /// Card row `head` read as SOURCE came onto it, in a chase: one of its
+    /// detents if `part`'s machine `plays` it. Then on.
+    #[inline(always)]
+    fn named_in(&mut self, p: &mut Project, part: PartId, head: &SourceHead, plays: bool) {
         let Some(card) = &mut self.card else { return };
         let Some(Chase { detents, last }) = card.chase else {
             return;
         };
         let stem = head.sref.stem();
-        let tape = &p.part(part).sound.params.tape;
-        let cost = card_cost(size).unwrap_or_default();
-        let (detents, last, now) = match silent::offers_card(tape, cost, Some(head)) {
-            true => {
-                self.heads.put(*head);
-                (
-                    detents - detents.signum(),
-                    Some(Landing::Card(stem)),
-                    Stands::Here,
-                )
-            }
+        let way = p.part(part).sound.params.tape.way();
+        let (detents, last, now) = match plays {
+            true => (
+                detents - detents.signum(),
+                Some(Landing::Card(stem)),
+                Stands::Here,
+            ),
             false => {
-                if !tape.way().plays(head.shape) {
-                    card.refuse(stem, tape.way());
+                if !way.plays(head.shape) {
+                    card.refuse(stem, way);
                 }
                 (detents, last, Stands::Passing)
             }
@@ -366,9 +370,11 @@ impl SourceCell {
                 to,
             } => match read_head(s, r, stem, size) {
                 Ok(h) => {
-                    // A chase's: kept once it is known to play there.
+                    // A chase's that doesn't play there isn't kept. One call:
+                    // two would put `put` in bank 1.
                     let chased = to == HeadFor::Name && self.stands(part, stem);
-                    if !chased {
+                    let plays = !chased || self.offers(p, part, &h, size);
+                    if plays {
                         self.heads.put(h);
                     }
                     let sound = &p.part(part).sound;
@@ -387,7 +393,7 @@ impl SourceCell {
                             self.load_in(p, part);
                         }
                         // Read, it can't play there: on to the next that may.
-                        HeadFor::Name if chased => self.named_in(p, part, &h, size),
+                        HeadFor::Name if chased => self.named_in(p, part, &h, plays),
                         HeadFor::Pick | HeadFor::Load | HeadFor::Name | HeadFor::Label => {}
                     }
                 }
