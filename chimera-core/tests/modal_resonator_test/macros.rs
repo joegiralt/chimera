@@ -151,9 +151,10 @@ fn modes_change_keeps_sounding_notes_and_their_bill() {
     assert_eq!(rig.held_model_extra(&string), Cost(over), "plays 16 modes");
 }
 
-/// BODY and the ensemble latch at note-on, and so does their bill: an edit
-/// that turns them off under a sounding note bills them until it ends, and
-/// one that turns them on bills them at once, from the params.
+/// The ensemble latches at note-on, and so does its bill: an edit that
+/// turns it off under a sounding note bills it until it ends. BODY is live
+/// (ADR 0360): turned off, it is billed until it has landed. Either turned
+/// on is billed at once, from the params.
 #[test]
 fn body_and_ensemble_keep_their_bill() {
     let mods = ModState::new();
@@ -166,15 +167,37 @@ fn body_and_ensemble_keep_their_bill() {
         let mut rig = Rig::new(SR);
         rig.note_on(note, vel, &on);
         let mut block = [0.0; BLOCK_SIZE];
-        rig.render(&mut block, &off, &mods);
+        rig.render(&mut block, &on, &mods);
         assert_eq!(
             rig.held_model_extra(&off),
             ModalEngine::BODY + ModalEngine::ENSEMBLE,
-            "{mode:?}"
+            "{mode:?}: both still play"
+        );
+        let turned = match mode {
+            ResonatorMode::String => ModalEngine::TURNED_STRING,
+            ResonatorMode::Modal | ResonatorMode::Bowed | ResonatorMode::Sympathetic => {
+                ModalEngine::TURNED_SYMPATHETIC
+            }
+        };
+        // BODY glides to 0 (30 ms), billed until it lands, and its turn to
+        // the note's end (ADR 0360)
+        rig.render(&mut block, &off, &mods);
+        assert_eq!(
+            rig.held_model_extra(&off),
+            ModalEngine::BODY + ModalEngine::ENSEMBLE + turned,
+            "{mode:?}: BODY is on its way"
+        );
+        for _ in 0..200 {
+            rig.render(&mut block, &off, &mods);
+        }
+        assert_eq!(
+            rig.held_model_extra(&off),
+            ModalEngine::ENSEMBLE + turned,
+            "{mode:?}: BODY landed"
         );
         assert_eq!(rig.held_model_extra(&on), Cost::ZERO, "{mode:?}");
-        // Turned on mid-note: the note plays without them, and is billed
-        // for them anyway.
+        // Turned on mid-note: the note plays without the ensemble, and is
+        // billed for both.
         let mut rig = Rig::new(SR);
         rig.note_on(note, vel, &off);
         rig.render(&mut block, &on, &mods);

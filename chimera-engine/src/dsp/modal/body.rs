@@ -4,6 +4,9 @@
 //! BODY on STRING and SYMP: three fixed resonances on the output, outside
 //! the loop, so they colour the note without moving it (private #10, ADR 0056).
 
+use chimera_hal::BLOCK_SIZE;
+
+use super::live::{BLOCK_SHARE, Move};
 use super::rings::Svf;
 
 /// BODY's dry and wet gains (`Body::mix`).
@@ -47,13 +50,23 @@ impl Body {
     }
 
     /// BODY `amount`'s dry and wet gains, `(x + amount·wet) / (1 +
-    /// amount/2)` as two products: once a note, not a divide a sample.
+    /// amount/2)` as two products: once a block, not a divide a sample.
     pub fn mix(amount: f32) -> BodyMix {
         let n = 1.0 / (1.0 + 0.5 * amount);
         BodyMix {
             dry: n,
             wet: amount * n,
         }
+    }
+
+    /// The three resonances of `x`, each peaking at its gain.
+    #[inline(always)]
+    fn resonate(&mut self, x: f32) -> f32 {
+        let mut wet = 0.0;
+        for (m, (_, _, g)) in self.modes.iter_mut().zip(BODY_MODES) {
+            wet += g * m.process_bp_normalized(x);
+        }
+        wet
     }
 
     /// `x` through the body at `mix`. Each band-pass peaks at its gain,
@@ -63,11 +76,27 @@ impl Body {
         if !mix.runs() {
             return x;
         }
-        let mut wet = 0.0;
-        for (m, (_, _, g)) in self.modes.iter_mut().zip(BODY_MODES) {
-            wet += g * m.process_bp_normalized(x);
-        }
+        let wet = self.resonate(x);
         mix.dry * x + mix.wet * wet
+    }
+
+    /// `process` over `buf` while BODY moves, its mix ramped over the block
+    /// and its state held in registers. At 0 the resonances are cleared, so
+    /// a later turn up starts from silence.
+    #[inline(never)]
+    pub(super) fn glide(&mut self, buf: &mut [f32; BLOCK_SIZE], moved: Move) {
+        let (mut mix, to) = (Self::mix(moved.from), Self::mix(moved.to));
+        let dry = (to.dry - mix.dry) * BLOCK_SHARE;
+        let wet = (to.wet - mix.wet) * BLOCK_SHARE;
+        let mut body = *self;
+        for x in buf {
+            (mix.dry, mix.wet) = (mix.dry + dry, mix.wet + wet);
+            *x = mix.dry * *x + mix.wet * body.resonate(*x);
+        }
+        *self = body;
+        if moved.to <= 0.0 {
+            self.reset();
+        }
     }
 
     /// `process` over `buf`, in place, its state held in registers.
@@ -119,6 +148,42 @@ mod tests {
         assert!(peak <= 2.0, "peak {peak}");
         // It colours: the first resonance stands above the dry level.
         assert!(gain_at(&h, 102.0) > 1.2, "{}", gain_at(&h, 102.0));
+    }
+
+    /// A turn to 0 leaves the resonances silent: a later turn up of a silent
+    /// string rings nothing left over from before.
+    #[test]
+    fn a_turn_to_zero_clears_the_resonances() {
+        let mut body = Body::new(SR);
+        let ring = |x: f32| [x; BLOCK_SIZE];
+        body.process_block(&mut ring(1.0), Body::mix(1.0));
+        body.glide(
+            &mut ring(1.0),
+            Move {
+                from: 1e-3,
+                to: 0.0,
+            },
+        );
+        let mut up = ring(0.0);
+        body.glide(&mut up, Move { from: 0.0, to: 1.0 });
+        assert!(up.iter().all(|&x| x == 0.0), "{up:?}");
+    }
+
+    /// A moving BODY's dry gain is a straight ramp over its block, from
+    /// where it was to where it goes: DC, which no resonance passes.
+    #[test]
+    fn a_moving_bodys_gain_is_a_ramp() {
+        let mut body = Body::new(SR);
+        let mut out = [1e-3_f32; BLOCK_SIZE];
+        // the resonances held silent: only the dry gain
+        body.modes = [Svf::new(); 3];
+        body.glide(&mut out, Move { from: 0.0, to: 1.0 });
+        let dry: Vec<f32> = out.iter().map(|y| y / 1e-3).collect();
+        let step = (Body::mix(1.0).dry - 1.0) / 64.0;
+        assert!((dry[63] - Body::mix(1.0).dry).abs() < 1e-3, "{}", dry[63]);
+        for two in dry.windows(2) {
+            assert!((two[1] - two[0] - step).abs() < 1e-4, "{two:?}");
+        }
     }
 
     #[test]

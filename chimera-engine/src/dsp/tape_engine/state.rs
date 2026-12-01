@@ -65,6 +65,7 @@ impl TapeDeck {
             rel: 1.0,
             rel_k: 1.0,
             fade_k: 1.0,
+            drag: 0.0,
             at_root: false,
             fade: None,
             event: 0,

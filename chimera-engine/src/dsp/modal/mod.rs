@@ -44,6 +44,7 @@ mod bowed;
 mod chords;
 mod dispersion;
 mod ensemble;
+mod live;
 mod loop_parts;
 mod note;
 mod params;
@@ -68,6 +69,7 @@ use crate::hw::{Cost, SAMPLE_RATE};
 use crate::in_place::{in_place_enum, uninit_at};
 use crate::sym_alloc::{Lease, SYM_SLOTS, SymAlloc};
 use bowed::BowHair;
+use live::Live;
 use loop_parts::{DC_HZ, Release};
 use rings::{CosineOsc, Svf};
 use string::{KsRenderParams, KsString, RING_BYTES, StringVoice};
@@ -201,9 +203,9 @@ pub struct SympatheticSet {
     glides: [Glide; NUM_SYMPATHETIC],
     /// The main string's period at the last retune, samples.
     main: f32,
-    /// COUPLE's and HALO's gains, latched at note-on.
-    coupling: f32,
-    level: f32,
+    /// COUPLE and HALO as the note plays them.
+    couple: Live,
+    level: Live,
     /// Each sympathetic string's last output, not yet stored: it is stored
     /// with the next sample's coupled input (`KsString::tick_coupled`).
     pending: [f32; NUM_SYMPATHETIC],
@@ -221,7 +223,7 @@ struct HaloCache {
 }
 
 crate::in_place::field_list!(SympatheticSet => SympatheticSet {
-    strings, chord, ratios, glides, main, coupling, level, pending, halo,
+    strings, chord, ratios, glides, main, couple, level, pending, halo,
 });
 
 /// Sympathetic's sets, one per slot of `SymAlloc`, which lends them to
@@ -417,7 +419,13 @@ const fn models_are_exclusive() -> bool {
     size_of::<ModalEngine>()
         <= (largest.next_multiple_of(align) + align + shared).next_multiple_of(align)
 }
+
 const _: () = assert!(models_are_exclusive());
+
+/// `cost` where `on`, else nothing: no branch, `playing_cost` is inlined.
+fn when(on: bool, cost: Cost) -> Cost {
+    Cost(cost.0 * u32::from(on))
+}
 
 impl ModalEngine {
     /// Cycles/sample per model (ADR 0013), at the chain's LP24. Host
@@ -489,6 +497,15 @@ impl ModalEngine {
     /// SYMP's main string).
     pub const ENSEMBLE: Cost = Cost(140);
 
+    /// More on a STRING note BODY was turned under, to its end (ADR 0360):
+    /// `Body::glide` is 47 instructions a sample against 45 at rest, and
+    /// about 30 and a divide a block: 4.2.
+    pub const TURNED_STRING: Cost = Cost(5);
+    /// SYMP's, BODY, COUPLE or HALO turned: a gliding COUPLE's drive is 5.5
+    /// instructions a sample against 3.4, HALO's 5.5 against 4.5, 72 a
+    /// block each, `peak_of` 155 as it runs, and BODY's: 16.6.
+    pub const TURNED_SYMPATHETIC: Cost = Cost(17);
+
     /// `p`'s model, as the voice plays it from its next note-on.
     pub fn cost(p: &ModalParams) -> Cost {
         let extras = || Self::extras((p.body > 0.0, p.ens_mix > 0.0));
@@ -506,18 +523,22 @@ impl ModalEngine {
 
     /// BODY's and the ensemble's bill, each if it runs.
     fn extras((body, ens): (bool, bool)) -> Cost {
-        let on = |runs, c: Cost| if runs { c } else { Cost::ZERO };
-        on(body, Self::BODY) + on(ens, Self::ENSEMBLE)
+        when(body, Self::BODY) + when(ens, Self::ENSEMBLE)
     }
 
-    /// What the sounding note costs: its note-on's model, MODES, BODY and
-    /// ensemble.
+    /// What the sounding note costs: its note-on's model, MODES and
+    /// ensemble, BODY as it plays, and a turned knob.
     pub fn playing_cost(&self) -> Option<Cost> {
-        self.active.then(|| match &self.model {
-            ModelSlot::Bank(b) => Self::bank_cost(b.resolution),
-            ModelSlot::String(v) => Self::COST_STRING + Self::extras(v.runs()),
-            ModelSlot::Bowed(_) => Self::COST_BOWED,
-            ModelSlot::Sympathetic(v) => Self::COST_SYMPATHETIC + Self::extras(v.main.runs()),
+        self.active.then(|| {
+            let (model, turned, main) = match &self.model {
+                ModelSlot::Bank(bank) => return Self::bank_cost(bank.resolution),
+                ModelSlot::Bowed(_) => return Self::COST_BOWED,
+                ModelSlot::String(v) => (Self::COST_STRING, Self::TURNED_STRING, &**v),
+                ModelSlot::Sympathetic(v) => {
+                    (Self::COST_SYMPATHETIC, Self::TURNED_SYMPATHETIC, &v.main)
+                }
+            };
+            model + Self::extras(main.runs()) + when(main.turned, turned)
         })
     }
 

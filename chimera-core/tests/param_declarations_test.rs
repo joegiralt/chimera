@@ -263,6 +263,10 @@ fn the_params_their_dsp_smooths_are_the_reviewed_list() {
 }
 
 const OWN_IN_SOUND: &[&str] = &[
+    // The model glides these 30 ms (ADR 0360).
+    "Modal BODY",
+    "Modal COUPLE",
+    "Modal HALO",
     // The op envelope: a rate bends the stage it is in (`set_coefs`), D1L
     // moves DECAY 1's target, RS rescales the rates.
     "AlgoOp(A) AR",
@@ -336,6 +340,8 @@ const OWN_IN_SOUND: &[&str] = &[
     "Out REVERB",
     // WIDTH: the Part's stage eases it over 20 ms (ADR 0294).
     "Out WIDTH",
+    // A time: it bends FADE's release and SCRUB's pull (ADR 0360).
+    "TapeEngine DRAG",
     // STRETCH's grains read these as each starts (ADR 0204).
     "TapeEngine LENGTH",
     "TapeEngine GRAIN",

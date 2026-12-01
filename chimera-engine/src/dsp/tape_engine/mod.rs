@@ -708,6 +708,8 @@ pub struct TapeDeck {
     rel: f32,
     rel_k: f32,
     fade_k: f32,
+    /// The DRAG it and SCRUB's pull are worked out for.
+    drag: f32,
     /// `params::at_root` at note-on: ONE under SLICE NOTE, the note picks
     /// the slice and plays at ROOT. The deck's one SLICE NOTE test.
     at_root: bool,

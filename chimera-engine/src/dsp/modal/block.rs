@@ -128,6 +128,9 @@ impl ModalEngine {
             (m.structure != was.structure, chord, first),
         );
 
+        // What a live knob turned under the note may hide of it: a held
+        // note never ends for a dip (ADR 0360). Nothing, unturned.
+        let (mut span, mut hidden) = (1.0_f32, 0.0_f32);
         // Whether the model is still exciting itself: silent or not, the
         // note sounds on.
         let exciting = match &mut self.model {
@@ -152,7 +155,8 @@ impl ModalEngine {
             }
             ModelSlot::String(v) => {
                 v.set_ensemble();
-                render_string(v, output, &m, (f0, w0));
+                render_string(v, output, &m, (f0, w0), params.body);
+                span = v.quiet_span();
                 false
             }
             ModelSlot::Bowed(b) => {
@@ -169,7 +173,8 @@ impl ModalEngine {
                 let v = &mut **v;
                 v.main.set_ensemble();
                 let set = pool.halo(&v.halo);
-                render_sympathetic(&mut v.main, set, output, &m, (f0, w0));
+                hidden = render_sympathetic(&mut v.main, set, output, (&m, params), (f0, w0));
+                span = v.main.quiet_span();
                 false
             }
         };
@@ -184,7 +189,8 @@ impl ModalEngine {
         // Silent 60 dB under the note's peak, as DAMP's T60 counts: a quiet
         // high note rings as long as a loud low one. Never under
         // `SILENT_FLOOR`.
-        if max_level <= (self.peak * SILENT_REL).max(SILENT_FLOOR) && !exciting {
+        let judged = (max_level * span).max(hidden);
+        if judged <= (self.peak * SILENT_REL).max(SILENT_FLOOR) && !exciting {
             self.silence_counter += 1;
             if self.silence_counter > 10 {
                 self.active = false;
@@ -200,9 +206,15 @@ const SILENT_REL: f32 = 0.001;
 /// And under this whatever its peak: −120 dB.
 const SILENT_FLOOR: f32 = 1e-6;
 
-fn render_string(v: &mut StringVoice, output: &mut [f32; BLOCK_SIZE], m: &Macros, f0: (f32, f32)) {
+fn render_string(
+    v: &mut StringVoice,
+    output: &mut [f32; BLOCK_SIZE],
+    m: &Macros,
+    f0: (f32, f32),
+    body: f32,
+) {
     v.render(&main_string(m, f0), output);
-    v.colour(output);
+    v.colour(output, body);
 }
 
 /// The block's STRING or SYMP main string at `f0` Hz, `w` rad/sample:

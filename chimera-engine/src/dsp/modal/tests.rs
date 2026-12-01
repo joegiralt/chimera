@@ -70,7 +70,7 @@ fn the_halo_is_no_darker_than_the_main_string() {
 }
 
 /// COUPLE and HALO at their defaults give today's fixed 0.025 and 0.15,
-/// latched at note-on.
+/// whole from a note's first block.
 #[test]
 fn couple_and_halo_default_to_todays_mix() {
     let mut pool = SymPool::boxed();
@@ -78,11 +78,59 @@ fn couple_and_halo_default_to_todays_mix() {
     let mut p = sym_params();
     (p.couple, p.halo) = (0.25, 0.25);
     e.note_on(48, 100, &p, SR, &mut pool);
+    let mut block = [0.0; BLOCK_SIZE];
+    e.render(&mut block, &p, SR, &mut pool);
     let ModelSlot::Sympathetic(m) = &e.model else {
         unreachable!()
     };
     let set = &pool.sets[set_of(m).index()];
-    assert_eq!((set.coupling, set.level), (0.025, 0.15));
+    let played = (
+        super::sympathetic::COUPLE_GAIN * set.couple.now(),
+        super::sympathetic::HALO_GAIN * set.level.now(),
+    );
+    assert_eq!(played, (0.025, 0.15));
+}
+
+/// A moving COUPLE's or HALO's gain is a straight ramp over its block.
+#[test]
+fn a_moving_gain_is_a_ramp() {
+    let mut out = [0.0; BLOCK_SIZE];
+    let moved = super::live::Move { from: 0.2, to: 0.6 };
+    super::sympathetic::add_gliding(moved, 0.5, &[1.0; BLOCK_SIZE], &mut out);
+    assert!((out[0] - 0.1 - 0.2 / 64.0).abs() < 1e-6, "{}", out[0]);
+    assert!((out[63] - 0.3).abs() < 1e-5, "{}", out[63]);
+    for two in out.windows(2) {
+        assert!((two[1] - two[0] - 0.2 / 64.0).abs() < 1e-6, "{two:?}");
+    }
+}
+
+/// COUPLE's drive: whole at rest, a straight ramp over a block it moves in.
+#[test]
+fn the_halos_drive_is_a_ramp() {
+    use super::sympathetic::{COUPLE_GAIN, drive};
+    let mut couple = super::live::Live::FRESH;
+    let main = [1.0; BLOCK_SIZE];
+    let mut input = [0.0; BLOCK_SIZE];
+    assert!(!drive(&mut couple, 1.0, &main, &mut input));
+    assert!(input.iter().all(|&x| x == COUPLE_GAIN));
+    input = [0.0; BLOCK_SIZE];
+    assert!(drive(&mut couple, 0.0, &main, &mut input));
+    let step = (COUPLE_GAIN * couple.now() - COUPLE_GAIN) / 64.0;
+    assert!((input[0] - COUPLE_GAIN - step).abs() < 1e-6, "{}", input[0]);
+    for two in input.windows(2) {
+        assert!((two[1] - two[0] - step).abs() < 1e-6, "{two:?}");
+    }
+}
+
+/// A halo gone NaN has no peak, and leaves none after it: it holds no voice.
+#[test]
+fn a_nan_halo_has_no_peak() {
+    use super::sympathetic::peak_of;
+    let mut mean = 0.0;
+    assert_eq!(peak_of(&[0.5; BLOCK_SIZE], &mut mean), 0.5);
+    for wave in [f32::NAN, f32::INFINITY - f32::INFINITY, 0.5, 0.5] {
+        assert_eq!(peak_of(&[wave; BLOCK_SIZE], &mut mean), 0.0, "{wave}");
+    }
 }
 
 #[test]

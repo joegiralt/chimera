@@ -44,8 +44,8 @@ const fn unit(
 const TAPE: crate::glyph::FocusGlyph = crate::glyph::FocusGlyph::Tape;
 
 /// The five macros are modulatable (read every block, eased), and START,
-/// latched by ONE's and TRON's first block; the rest is read at note-on or
-/// at a wrap. ROOT and PERIOD have no cell: a pick
+/// latched by ONE's and TRON's first block; DRAG is live; the rest is read
+/// at note-on or at a wrap. ROOT and PERIOD have no cell: a pick
 /// copies them from the source.
 pub static TAPE_ENGINE_SPECS: [ParamSpec; 24] = [
     // The neutral is WALK in DIRECTION LOOP.
@@ -103,7 +103,8 @@ pub static TAPE_ENGINE_SPECS: [ParamSpec; 24] = [
     .short("XFD")
     .ident("XFADE")
     .glyph(TAPE),
-    unit(9, "DRAG", 0.3, false, Smoothing::NoteOn)
+    // A time: it bends the release (FADE) or the finger's pull.
+    unit(9, "DRAG", 0.3, false, Smoothing::Own)
         .ident("DRAG")
         .glyph(TAPE),
     ParamSpec::choice(
