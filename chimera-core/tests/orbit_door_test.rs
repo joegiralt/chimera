@@ -170,13 +170,19 @@ fn midi_clock(mut rig: OrbitRig) -> Hashes {
 
 /// The songs' hashes, as main played them before ORBIT moved (5a2e50e7).
 /// The audio of the songs the master tape stage (`master-tape`) changes:
-/// dense's sum is loud enough to reach it.
-const MASTER_TAPE_AUDIO: [(&str, u64); 1] = [("dense", DENSE_MASTER_TAPE_AUDIO)];
+/// dense's sum is loud enough to reach it, and its bus bills whole (ADR
+/// 0361), so fixture and midi_clock are admitted as ADR 0343 had them.
+const MASTER_TAPE_AUDIO: [(&str, u64); 3] = [
+    ("fixture", 14452077723643099289),
+    ("dense", DENSE_MASTER_TAPE_AUDIO),
+    ("midi_clock", 11906094997882255537),
+];
 const DENSE_MASTER_TAPE_AUDIO: u64 = 10962893205964539993;
 
 // Events re-pinned after Task 1: the type rename moved the Debug text (Key/Channel); view and audio are identical.
 // Fixture's, dense's and midi_clock's audio re-pinned with ADR 0343's bills and share:
-// their notes are admitted otherwise than 0.4 admitted them. With no budget in the way every song's
+// their notes are admitted otherwise than 0.4 admitted them; again with the
+// bus billed by what is awake (ADR 0361). With no budget in the way every song's
 // audio is 0.4's bit for bit (init 9854053139712201217, fixture
 // 10384387778418183061, dense 5840889551685404145, midi_clock
 // 12730830347656552525, on both).
@@ -195,7 +201,7 @@ const WANT: [(&str, Hashes); 4] = [
         Hashes {
             events: 14975909431943274182,
             view: 1229182318731282432,
-            audio: 14452077723643099289,
+            audio: 15971897362130718941,
             ons: 32,
         },
     ),
@@ -204,7 +210,7 @@ const WANT: [(&str, Hashes); 4] = [
         Hashes {
             events: 10289365257650624116,
             view: 4960121372176126917,
-            audio: 8199130779328651533,
+            audio: 9794769860227295381,
             ons: 47,
         },
     ),
@@ -213,7 +219,7 @@ const WANT: [(&str, Hashes); 4] = [
         Hashes {
             events: 7189842878401238995,
             view: 8363854142273624929,
-            audio: 11906094997882255537,
+            audio: 9572824533099946957,
             ons: 27,
         },
     ),
@@ -279,8 +285,6 @@ fn orbit_plays_as_it_did_before_the_move() {
     for ((name, got), (want_name, want)) in got.into_iter().zip(WANT) {
         assert_eq!(name, want_name);
         assert!(got.ons > 0, "{name}: ORBIT played nothing");
-        // The master tape stage (ADR 0055) colours a sum loud enough to
-        // reach it: only dense's.
         let taped = MASTER_TAPE_AUDIO.iter().find(|(song, _)| *song == name);
         let want = match taped {
             Some(&(_, audio)) if cfg!(feature = "master-tape") => Hashes { audio, ..want },

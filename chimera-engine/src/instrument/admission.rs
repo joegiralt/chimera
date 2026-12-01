@@ -14,6 +14,7 @@ use chimera_theory::Note;
 
 use super::{AudioShared, Instrument, NoteOrigin, Paid};
 use crate::MidiNote;
+use crate::dsp::fx_bus::FxBus;
 use crate::hw::{Cost, MAX_VOICES};
 use crate::params::EngineType;
 use crate::part::PartMode;
@@ -67,10 +68,11 @@ pub struct AdmitDoor {
     strike_ready: StrikeReady,
     ringing_kits: fn(&Instrument) -> [crate::dsp::drum::sound::KitBill; crate::hw::MAX_PARTS],
     follows: fn(&Instrument) -> [Cost; MAX_VOICES],
-    fade_replaced: fn(&mut Instrument, &AudioShared),
+    before_notes: fn(&mut Instrument, &AudioShared),
     ramps: fn(&AudioShared) -> super::part_sound::Ramps,
     streams: fn(&AudioShared, &GateView<'_>) -> bool,
     make_room: fn(&mut Instrument, PickAt, Cost) -> Option<VoiceIdx>,
+    open_block: fn(&mut Instrument, &mut FxBus, &AudioShared, super::bus::Billing),
 }
 
 /// `AdmitDoor::strike_ready`'s entry.
@@ -107,8 +109,8 @@ impl AdmitDoor {
     }
 
     #[inline(always)]
-    pub(crate) fn fade_replaced(&self, i: &mut Instrument, shared: &AudioShared) {
-        (self.fade_replaced)(i, shared)
+    pub(crate) fn before_notes(&self, i: &mut Instrument, shared: &AudioShared) {
+        (self.before_notes)(i, shared)
     }
 
     #[inline(always)]
@@ -130,6 +132,17 @@ impl AdmitDoor {
         cost: Cost,
     ) -> Option<VoiceIdx> {
         (self.make_room)(inst, at, cost)
+    }
+
+    #[inline(always)]
+    pub(crate) fn open_block(
+        &self,
+        inst: &mut Instrument,
+        fx: &mut FxBus,
+        shared: &AudioShared,
+        billing: super::bus::Billing,
+    ) {
+        (self.open_block)(inst, fx, shared, billing)
     }
 
     #[inline(always)]
@@ -206,10 +219,11 @@ impl Instrument {
         strike_ready: Self::strike_ready_in,
         ringing_kits: Self::ringing_kits_in,
         follows: Self::follows_in,
-        fade_replaced: Self::fade_replaced_in,
+        before_notes: Self::before_notes_in,
         ramps: Self::ramps_in,
         streams: Self::streams_in,
         make_room: Self::make_room_in,
+        open_block: Self::open_block_in,
     };
 
     /// Whether any Part plays TAPE on a streamed source: its notes may

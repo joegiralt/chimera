@@ -549,8 +549,8 @@ impl AlgoEngine {
                 gain_to,
                 feedback: feedback_cycles(live.feedback[i]),
                 kind: KindBlock::Table {
-                    lo: table_of(self.kinds[i]).table(lo),
-                    hi: table_of(self.kinds[i]).table(lo + 1),
+                    lo: table_of(self.kinds[i]).mip(lo),
+                    hi: table_of(self.kinds[i]).mip(lo + 1),
                     xfade_from,
                     xfade_to,
                 },

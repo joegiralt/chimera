@@ -259,7 +259,7 @@ impl Instrument {
         src: &GateView<'_>,
         ports: &mut P,
     ) {
-        self.fade_replaced(shared);
+        self.before_notes(shared);
         match ev.kind {
             NoteKind::On(vel) => {
                 let live = from == NoteOrigin::Live;

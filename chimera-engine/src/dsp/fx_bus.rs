@@ -18,7 +18,6 @@ use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
 use crate::comp_key::Pairs;
-use crate::dsp::Stereo;
 use crate::dsp::chorus::{ChorusMode, ChorusParams, JunoChorus};
 use crate::dsp::comp::{CompParams, MasterComp};
 use crate::dsp::delay::{DelayParams, TapeDelay};
@@ -31,8 +30,12 @@ use crate::dsp::reverb::ReverbParams;
 #[cfg(feature = "master-tape")]
 use crate::dsp::tape::Tape;
 use crate::dsp::tape::TapeParams;
+use crate::dsp::{SendLevel, Stereo};
 use crate::hw::{Cost, DAC_PAIRS, FX_BUS_BUDGET};
 use crate::in_place::uninit_at;
+
+pub mod awake;
+use awake::{Fx, FxSet, RevSend, WakeStep};
 
 /// Sends per part, in this order: chorus, delay, reverb.
 pub const FX_SENDS: usize = 3;
@@ -114,18 +117,18 @@ impl Default for FxBus {
 
 impl FxBus {
     /// The whole bus at its worst settings, with the Instrument's mixing
-    /// and the output limiter; reserved from the voice budget whether or
-    /// not an effect is on. The bench's BUS row runs `mix_parts`, so it
-    /// times the limiter too (ADR 0050); the master tape counts only in
-    /// the build that runs it (ADR 0055). Each benched BUS row plus the
-    /// settings' eases, run every block (ADR 0061): 6.5 instructions a
-    /// sample, × 1.46 × 1.1 = 10.4 by ADR 0056's host method. A setting
-    /// moving is the UI's doing, never a route's, so what its ease costs
-    /// while it moves (up to 50 instructions a sample, a delay TIME
-    /// crossfade under a MIX ramp) is brief and sits in the headroom.
-    /// Without the tape it is the BUS+V row as read: BUS with six voices
-    /// rendered between its blocks, its eases running.
-    pub const COST_NO_TAPE: Cost = Cost(1255); // BUS+V 1251, the 0.4 unit 2026-11-25, bench-stress, rev V at 480 MHz, 096d58f2, rounded up (ADR 0343); was 1190 from BUS+V 1186, measured 2026-10-26, bench, rev V at 480 MHz, 4eae5d81, the TailGate in it, rounded up (ADR 0218); was 1204 from BUS+V 1188, measured 2026-10-04, bench, rev V at 480 MHz, 2431fedc (BUS 1118: six A16+17 voices' cache traffic between its blocks); + 15.3 the reverb's TailGate (9.5 instructions a sample, ADR 0056), rounded up
+    /// and the output limiter: what it reserves from the voice budget with
+    /// every effect awake (`awake::bus_cost`, ADR 0361). The bench's BUS
+    /// row runs `mix_parts`, so it times the limiter too (ADR 0050); the
+    /// master tape counts only in the build that runs it (ADR 0055). Each
+    /// benched BUS row plus the settings' eases, run every block (ADR
+    /// 0061): 6.5 instructions a sample, × 1.46 × 1.1 = 10.4 by ADR 0056's
+    /// host method. A setting moving is the UI's doing, never a route's, so
+    /// what its ease costs while it moves (up to 50 instructions a sample,
+    /// a delay TIME crossfade under a MIX ramp) is brief and sits in the
+    /// headroom. Without the tape it is the BUS+V row as read: BUS with six
+    /// voices rendered between its blocks, its eases running.
+    pub const COST_NO_TAPE: Cost = Cost(1255); // BUS+V 1251, the 0.4 unit 2026-11-25, bench-stress, rev V at 480 MHz, 096d58f2, rounded up (ADR 0343; the re-billed build then read 1255, ADR 0361); was 1190 from BUS+V 1186, measured 2026-10-26, bench, rev V at 480 MHz, 4eae5d81, the TailGate in it, rounded up (ADR 0218); was 1204 from BUS+V 1188, measured 2026-10-04, bench, rev V at 480 MHz, 2431fedc (BUS 1118: six A16+17 voices' cache traffic between its blocks); + 15.3 the reverb's TailGate (9.5 instructions a sample, ADR 0056), rounded up
     pub const COST_TAPE: Cost = Cost(1494); // BUS 1468, measured 2026-09-29, bench, rev V at 480 MHz, 87c2930 (tape in); + 10.4 (ADR 0061) + 15.3 the reverb's TailGate (ADR 0056) = 1493.7; rounded up
     #[cfg(not(feature = "master-tape"))]
     pub const COST: Cost = Self::COST_NO_TAPE;
@@ -303,6 +306,32 @@ impl FxBus {
         self.limiter.process(dac, sample_rate);
         self.master_out
             .apply(dac.out_mut(), &params.comp, sample_rate);
+    }
+
+    /// The effects whose last block only moved their heads: a block on no
+    /// send leaves them there (ADR 0361).
+    pub fn resting(&self) -> FxSet {
+        FxSet::EMPTY
+            .with_if(Fx::Chorus, self.chorus.rests())
+            .with_if(Fx::Delay, self.delay.rests())
+            .with_if(Fx::Reverb, self.reverb.rests())
+    }
+
+    /// The held effects kept at rest, the rest let go: what either hears of
+    /// REV SEND starts from 0 again, as the sends do (`restart_sends`).
+    pub fn hold(&mut self, step: WakeStep) {
+        let WakeStep { held, opened } = step;
+        self.chorus.hold(held.contains(Fx::Chorus));
+        self.delay.hold(held.contains(Fx::Delay));
+        self.reverb.hold(held.contains(Fx::Reverb));
+        if held.or(opened).contains(Fx::Reverb) {
+            self.rev_send.land(0.0);
+        }
+    }
+
+    /// REV SEND at `setting`, or still easing to 0 from where it was.
+    pub fn rev_send(&self, setting: SendLevel) -> RevSend {
+        RevSend::of(setting.get() > 0.0 || self.rev_send.at() != 0.0)
     }
 
     /// The delay, for reading its fold.

@@ -12,7 +12,7 @@ use chimera_hal::BLOCK_SIZE;
 use super::{AudioShared, HeldKeys, Instrument, MixState, NoteOrigin, SYM_CLEAR_BUDGET, Streaming};
 use crate::dsp::ease::Ease;
 use crate::dsp::engines::SlotKind;
-use crate::dsp::fx_bus::FX_SENDS;
+use crate::dsp::fx_bus::{FX_SENDS, FxBus};
 use crate::dsp::knobs::{Knobs, Pace};
 use crate::dsp::lfo::LfoClock;
 use crate::dsp::modal::SymPool;
@@ -104,7 +104,7 @@ impl Instrument {
             }
             addr_of_mut!((*p).lfo_clocks).write([LfoClock::ZERO; MAX_PARTS]);
             addr_of_mut!((*p).knob_pace).write(Pace::Glide(sample_rate));
-            addr_of_mut!((*p).rev_extra).write(Cost::ZERO);
+            addr_of_mut!((*p).bus_cost).write(FxBus::COST);
             addr_of_mut!((*p).rev_bill).write(RevBill::new());
             addr_of_mut!((*p).tune_ease).write(Ease::default());
             addr_of_mut!((*p).tune).write(0.0);
@@ -169,6 +169,19 @@ impl Instrument {
         self.alloc.cost_pct(self.reserved())
     }
 
+    /// What the last block reserved for the FX bus (`bus_bill`): for the
+    /// bench and the tests.
+    pub fn bus_cost(&self) -> Cost {
+        self.bus_cost
+    }
+
+    /// The sends held shut while an effect's room is made (ADR 0361): for
+    /// the tests.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn held_sends(&self) -> crate::dsp::fx_bus::awake::FxSet {
+        self.mix.wake.held()
+    }
+
     /// Whether SMART EQ's bands run, and whose still run cut: what is
     /// billed (`SmartBill`).
     pub(super) fn smart_load(&mut self, shared: &AudioShared) -> SmartBill {
@@ -176,7 +189,7 @@ impl Instrument {
     }
 
     /// Spent outside the pool each block, so a new voice must fit beside
-    /// it: the FX bus, the reverb TYPE's extra, the knobs' reads, the LFO
+    /// it: the FX bus (`bus_cost`), the knobs' reads, the LFO
     /// clocks (ADR 0135), and while
     /// ORBIT plays its own block and a burst of note-ons (ADR 0091). It plays exactly while it hands a harmony.
     pub(super) fn reserved(&self) -> Cost {

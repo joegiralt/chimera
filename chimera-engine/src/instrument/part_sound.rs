@@ -3,7 +3,7 @@
 
 //! Batch D3's per-Part Sound work (private #14, private #164; ADR 0316): a new Sound's
 //! fade and the Parts whose fast pitch routes ramp ALGO. Bank 2's, reached
-//! only through `AdmitDoor`'s `fade_replaced` and `ramps`; `bank2.x` links
+//! only through `AdmitDoor`'s `before_notes`, `open_block` and `ramps`; `bank2.x` links
 //! this module into the S4 group beside `sym_admit`.
 
 use super::{AudioShared, Instrument};
