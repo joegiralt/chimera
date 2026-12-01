@@ -419,6 +419,12 @@ const fn models_are_exclusive() -> bool {
     size_of::<ModalEngine>()
         <= (largest.next_multiple_of(align) + align + shared).next_multiple_of(align)
 }
+
+/// `cost` where `on`, else nothing: no branch, `playing_cost` is inlined.
+fn when(on: bool, cost: Cost) -> Cost {
+    Cost(cost.0 * u32::from(on))
+}
+
 const _: () = assert!(models_are_exclusive());
 
 impl ModalEngine {
@@ -497,8 +503,8 @@ impl ModalEngine {
     pub const TURNED_STRING: Cost = Cost(5);
     /// SYMP's, BODY, COUPLE or HALO turned: a gliding COUPLE's drive is 5.5
     /// instructions a sample against 3.4, HALO's 5.5 against 4.5, 72 a
-    /// block each, `peak_of` 132, and BODY's: 16.0.
-    pub const TURNED_SYMPATHETIC: Cost = Cost(20);
+    /// block each, `peak_of` 100, and BODY's: 15.2.
+    pub const TURNED_SYMPATHETIC: Cost = Cost(16);
 
     /// `p`'s model, as the voice plays it from its next note-on.
     pub fn cost(p: &ModalParams) -> Cost {
@@ -517,8 +523,7 @@ impl ModalEngine {
 
     /// BODY's and the ensemble's bill, each if it runs.
     fn extras((body, ens): (bool, bool)) -> Cost {
-        let on = |runs, c: Cost| if runs { c } else { Cost::ZERO };
-        on(body, Self::BODY) + on(ens, Self::ENSEMBLE)
+        when(body, Self::BODY) + when(ens, Self::ENSEMBLE)
     }
 
     /// What the sounding note costs: its note-on's model, MODES and
@@ -738,11 +743,6 @@ mod kern {
     ) {
         e.block(output, params, sample_rate, pool);
     }
-}
-
-/// `cost` where `on`, else nothing: no branch, `playing_cost` is inlined.
-fn when(on: bool, cost: Cost) -> Cost {
-    Cost(cost.0 * u32::from(on))
 }
 
 /// Each model's output gain (ADR 0058, 0063), at the voice's VCA: its

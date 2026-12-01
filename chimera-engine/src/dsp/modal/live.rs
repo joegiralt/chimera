@@ -73,9 +73,51 @@ impl Live {
     }
 }
 
+/// The loudest a setting has been played at under a note, in 254ths,
+/// to the nearest: a byte, so the voice keeps its size.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Loudest(u8);
+
+impl Loudest {
+    const STEPS: f32 = 254.0;
+    /// A fresh note's.
+    pub const NONE: Self = Self(0);
+
+    /// `setting` (0..1) is played.
+    pub fn played(&mut self, setting: f32) {
+        // past 2²³ an f32 is whole, its units in the low byte
+        let [steps, ..] = (setting * Self::STEPS + 8_388_608.0).to_le_bytes();
+        self.0 = self.0.max(steps);
+    }
+
+    /// The loudest, where `setting` is under it by more than its rounding.
+    pub fn over(self, setting: f32) -> Option<f32> {
+        let loudest = f32::from(self.0) / Self::STEPS;
+        (loudest - setting > 1.5 / Self::STEPS).then_some(loudest)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A loudest setting is over those more than a step under it, never
+    /// over itself.
+    #[test]
+    fn the_loudest_is_over_what_is_under_it() {
+        for step in 0..=1_000_u16 {
+            let setting = f32::from(step) / 1_000.0;
+            let mut loudest = Loudest::NONE;
+            loudest.played(setting);
+            loudest.played(0.5 * setting);
+            assert_eq!(loudest.over(setting), None, "{setting}");
+            if let Some(over) = loudest.over(setting - 0.01) {
+                assert!((over - setting).abs() < 0.003, "{over} {setting}");
+            } else {
+                panic!("{setting} hides nothing 0.01 under it");
+            }
+        }
+    }
     use crate::block::GlideMs;
     use crate::dsp::knobs::coeff;
 

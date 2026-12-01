@@ -303,28 +303,22 @@ pub(super) fn add_gliding(
     }
 }
 
-/// A main string of at most this period, samples, swings through half a
-/// cycle in a block.
-const SWINGS: f32 = 2.0 * 64.0;
+/// The mean's one-pole a block: 10 Hz, the voice's DC blocker's.
+const MEAN_POLE: f32 = 0.08;
 
-/// The halo's peak, near enough, from every fifth sample, on a main string
-/// of `period` samples. Where a block holds half a cycle it is half the
-/// swing, without the DC: the voice's blocker takes that from what is
-/// heard, and the loops ring it for seconds over a high key's. A lower
-/// key's rings no longer than its note, and a block holds too little of
-/// its swing: the peak as it is. Out of line: only a HALO turned down comes
-/// here.
+/// The halo's peak about its carried `mean`, near enough, from every fifth
+/// sample: its DC, which the voice's blocker takes from what is heard,
+/// rings on in the loops for seconds over some notes. Out of line: only a
+/// HALO turned down comes here.
 #[inline(never)]
-fn peak_of(wave: &[f32; BLOCK_SIZE], period: f32) -> f32 {
-    let (mut low, mut high) = (f32::MAX, f32::MIN);
+fn peak_of(wave: &[f32; BLOCK_SIZE], mean: &mut f32) -> f32 {
+    let (mut peak, mut sum) = (0.0_f32, 0.0_f32);
     for x in wave.iter().step_by(5) {
-        (low, high) = (low.min(*x), high.max(*x));
+        peak = peak.max((x - *mean).abs());
+        sum += x;
     }
-    if period <= SWINGS {
-        0.5 * (high - low)
-    } else {
-        high.max(-low)
-    }
+    *mean += MEAN_POLE * (sum * (1.0 / 13.0) - *mean);
+    peak
 }
 
 /// The halo strings' `input`, the main string at COUPLE, which glides to
@@ -393,9 +387,9 @@ pub(super) fn render_sympathetic(
                 add_gliding(moved, HALO_GAIN, &sum, output);
             }
         }
-        main.loudest = main.loudest.max(set.level.now());
-        if set.level.now() < main.loudest {
-            hidden = HALO_GAIN * main.loudest * peak_of(&sum, set.main);
+        main.loudest.played(set.level.now());
+        if let Some(loudest) = main.loudest.over(set.level.now()) {
+            hidden = HALO_GAIN * loudest * peak_of(&sum, &mut main.halo_mean);
         }
     }
     main.colour(output, params.body);

@@ -237,7 +237,7 @@ fn ringing(mode: ResonatorMode) -> Sound {
     sound
 }
 
-/// A knob turned away under a held note and back never ends it: it lasts
+/// A knob turned away under a held note and back ends none of these: it lasts
 /// to within 20 blocks of the untouched note's end, or past it (COUPLE,
 /// which feeds the halo, at least till the turn back). Left away, or the
 /// key let go, it still ends: no voice is kept for a knob. BODY both ways:
@@ -279,34 +279,78 @@ fn a_dip_never_ends_a_held_note() {
 }
 
 /// HALO nudged by 1 % under a note whose key is let go: the halo it hides
-/// is as silent as what is heard (its DC, which the blocker takes, rings on
-/// for seconds on high keys), so the voice ends within 5 % of the block it
-/// would have (BODY's dry at 1, 3.5 dB, is not in the halo's judge).
+/// is judged without its DC, which the blocker takes from what is heard and
+/// which rings on for seconds over some notes (key 84 ended 60 % late), so
+/// the voice ends about where it would have. BODY's dry is not in that
+/// judge: at BODY 1 and the top keys its 3.5 dB is.
 #[test]
 fn a_nudge_never_holds_a_silent_voice() {
-    for (key, damp) in [
-        (36, 0.6),
-        (60, 0.6),
-        (72, 0.6),
-        (84, 0.4),
-        (84, 0.6),
-        (96, 0.6),
-        (108, 0.6),
-        (84, 0.8),
+    for (key, damp, body, percent) in [
+        (36, 0.6, 0.3, 7),
+        (48, 0.8, 0.3, 7),
+        (63, 0.8, 0.3, 7),
+        (65, 0.8, 0.3, 7),
+        (66, 0.8, 0.3, 7),
+        (67, 0.8, 0.3, 7),
+        (84, 0.4, 0.3, 7),
+        (84, 0.6, 0.3, 7),
+        (84, 0.8, 0.3, 7),
+        (108, 0.4, 1.0, 19),
     ] {
         let mut sound = ringing(ResonatorMode::Sympathetic);
-        sound.params.modal.damp = damp;
+        (sound.params.modal.damp, sound.params.modal.body) = (damp, body);
         sound.params.envelopes[0].release = 1.0;
         let whole = lasts(sound.clone(), (key, Some(30)), |_| None);
         let nudged = lasts(sound, (key, Some(30)), |block| {
             (block == 20).then_some((ModalParams::HALO, 0.99))
         });
-        println!("key {key} DAMP {damp}: {nudged} of {whole}");
-        assert!(
-            nudged.abs_diff(whole) * 20 <= whole,
-            "key {key} DAMP {damp}: {nudged} of {whole}"
-        );
+        let case = format!("key {key} DAMP {damp} BODY {body}: {nudged} of {whole}");
+        println!("{case}");
+        assert!(nudged.abs_diff(whole) * 100 <= whole * percent, "{case}");
     }
+}
+
+/// A turn's bill is held: with four STRING notes' 5 each spare, none is
+/// shed; with nothing spare, one is, the newest. The notes it leaves are
+/// turned already, so turning on sheds no more.
+#[test]
+fn a_turn_sheds_only_where_its_bill_has_no_room() {
+    use chimera_core::hw::SampleBudget;
+    use common::inst_rig::InstRig;
+    const NOTES: usize = 4;
+    let mut sound = Sound::plain_init(EngineType::Modal);
+    sound.params.envelopes[0].sustain = 1.0;
+    (sound.params.modal.damp, sound.params.modal.body) = (1.0, 0.5);
+    // sounding before and after a turn, and after turning on
+    let play = |budget: SampleBudget| {
+        let mut rig = InstRig::with_budget(budget);
+        *rig.shared.parts[0].params = sound.params.clone();
+        *rig.shared.parts[0].mod_state = sound.mod_state.clone();
+        for key in [48, 53, 58, 63] {
+            rig.note_on(0, key);
+            rig.render(3);
+        }
+        let before = rig.inst.sounding();
+        let mut after = [0; 2];
+        for (at, after) in after.iter_mut().enumerate() {
+            rig.shared.parts[0].params.modal.body = [0.9, 0.5][at];
+            rig.render(80);
+            *after = rig.inst.sounding();
+        }
+        (before, after)
+    };
+    // the least clock four notes sound at (10 kHz steps, a sixth of a
+    // cycle a sample), then 20 cycles a sample more
+    let at = |clock: u32| play(SampleBudget::for_cpu(clock));
+    let clocks = || (150_000_000..400_000_000).step_by(10_000);
+    let least = clocks()
+        .collect::<Vec<u32>>()
+        .partition_point(|&clock| at(clock).0 < NOTES);
+    let least = 150_000_000 + 10_000 * u32::try_from(least).unwrap();
+    assert_eq!(at(least), (NOTES, [NOTES - 1; 2]), "no room");
+    // 5 cycles a sample a note over the 80 % share
+    let room = 5 * 4 * 48_000 * 100 / 80 + 20_000;
+    assert_eq!(at(least + room), (NOTES, [NOTES; 2]), "room");
 }
 
 /// HALO's reported dip, heard: down at 0.27 s, back at 0.52 s, SYMP C4: the

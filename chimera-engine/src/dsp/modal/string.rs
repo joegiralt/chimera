@@ -12,7 +12,7 @@ use core::ptr::addr_of_mut;
 use super::body::Body;
 use super::dispersion::{DISPERSION_STAGES, Dispersion};
 use super::ensemble::{ENS_HEADS, Ensemble};
-use super::live::Live;
+use super::live::{Live, Loudest};
 use super::loop_parts::{Allpass1, LoopGain, MIN_LINE, split};
 use crate::dsp::xorshift_noise;
 use crate::hw::SAMPLE_RATE;
@@ -632,6 +632,8 @@ pub(super) struct StringVoice {
     body_turned: bool,
     /// BODY was, or COUPLE or HALO on SYMP's: billed (`TURNED_STRING`).
     pub(super) turned: bool,
+    /// SYMP's main string: the loudest HALO this note has played.
+    pub(super) loudest: Loudest,
     /// The STRUCTURE the chain is at, slewing to the eased one.
     structure: f32,
     /// The loop's period, samples, as last tuned.
@@ -639,8 +641,9 @@ pub(super) struct StringVoice {
     body: Body,
     /// BODY as the note plays it.
     body_at: Live,
-    /// SYMP's main string: the loudest HALO this note has played.
-    pub(super) loudest: f32,
+    /// SYMP's main string: the halo's mean, carried while HALO hides it
+    /// (`peak_of`).
+    pub(super) halo_mean: f32,
     /// The ensemble and ENS MIX, latched at note-on (spec § 1); MIX 0 is off.
     ens: Ensemble,
     ens_mix: f32,
@@ -685,7 +688,7 @@ impl Pending {
 }
 
 crate::in_place::field_list!(StringVoice => StringVoice {
-    string, disp, stiff, body_turned, turned, structure, period, body, body_at, loudest, ens, ens_mix, passes, adding,
+    string, disp, stiff, body_turned, turned, loudest, structure, period, body, body_at, halo_mean, ens, ens_mix, passes, adding,
     adding_len, seed,
 });
 
@@ -712,7 +715,8 @@ impl StringVoice {
             addr_of_mut!((*p).body_turned).write(false);
             addr_of_mut!((*p).turned).write(false);
             addr_of_mut!((*p).body_at).write(Live::FRESH);
-            addr_of_mut!((*p).loudest).write(0.0);
+            addr_of_mut!((*p).halo_mean).write(0.0);
+            addr_of_mut!((*p).loudest).write(Loudest::NONE);
             addr_of_mut!((*p).ens).write(Ensemble::default());
             addr_of_mut!((*p).ens_mix).write(0.0);
             addr_of_mut!((*p).passes).write(1);
@@ -763,7 +767,8 @@ impl StringVoice {
         self.string.excite(l, amplitude);
         self.disp.reset();
         self.body.reset();
-        (self.body_at, self.loudest) = (Live::FRESH, 0.0);
+        (self.body_at, self.halo_mean) = (Live::FRESH, 0.0);
+        self.loudest = Loudest::NONE;
         (self.body_turned, self.turned) = (false, false);
         self.ens = ens;
         self.ens_mix = ens_mix;
