@@ -17,7 +17,7 @@ The card is SPI2, read through `embedded_sdmmc`, and TAPE streaming already read
 - **Protocol.**
   - `bank1 install <size> <crc>` and `bank1 dry <size> <crc>` (everything up to the first erase, then a reset) run in bank 2 behind `BoardDoor::self_update`. Bank 1 holds only the verb's row (its words an `EdLine`, unread there), the answer's carrier and its closed-door answer.
   - With the door closed it refuses. Otherwise it refuses, with nothing written, on: busy, unsaved changes, no file, a card error, the size, the CRC, the vectors, no seal pairing, a staged `.bk2` that isn't `Good`, or more than 32 runs. An image already in flash answers `OK already installed`.
-  - Otherwise it answers `OK bank1 verified <size> <crc>, restarting`, and `RestartKind::Bank1` hands off once the answer is sent.
+  - Otherwise it answers `OK bank1 verified <size> <crc>, restarting`, and `Usb::service` hands off once the answer is sent.
   - `status` adds, while the door is open, `selfupdate 1`, `unit <24 hex digits>` (the chip's 96-bit unique ID, words at 0x1FF1E800, +4, +8), and `bank1 last ok|dry ok <crc>`, `aborted <why>` or `interrupted` after a flasher run, while the backup registers keep it.
   - Gate verbs `install --same`, `pull erased|mid|vectors` and `card-fail once|always` exist only under `bank2-gate`. `card-fail` lives in a gate build's flasher alone (a card wrapper armed through RTC_BKP17R); neither the run nor the plan knows of it. A refused install drops the armings.
   - It links only with `card-put`, which stages its image: the bench sets carry none of it.
@@ -57,7 +57,7 @@ The card is SPI2, read through `embedded_sdmmc`, and TAPE streaming already read
 
 ## Alternatives considered
 - **Run the flasher in place from bank 2** (read-while-write across banks): bank 2 code may still reach bank 1 (`memcpy`, `fmt`, the panic handler, outlined fragments), and proving it doesn't would need a new post-link check. A separate link proves isolation by failing to link.
-- **The whole `.bin` in RAM:** ~992 KB of RAM regions against a 917,504 B ceiling, filled while the FAT reader still uses them. There is no margin, and no safe return on failure.
+- **The whole `.bin` in RAM:** ~992 KB of RAM regions against a 917,503 B ceiling, filled while the FAT reader still uses them. There is no margin, and no safe return on failure.
 - **Stage the `.bin` in bank 2:** there is no room (0272). It would also erase the door and the flasher.
 - **The stock bootloader's SD FLASH as the route:** it needs buttons held at power-on. It is kept as the recovery.
 - **Bank swap, or our own bootloader in sector 0:** each moves or writes the bootloader (option bytes, sector 0), which is ruled out.
@@ -72,12 +72,12 @@ The card is SPI2, read through `embedded_sdmmc`, and TAPE streaming already read
 ## Consequences
 - An update from 0.4.1 on needs no DFU, no driver and no picker. 0.4.0 → 0.4.1 still goes by DFU, once, because 0.4.0 has no flasher.
 - **The vulnerable window** runs from sector 1's erase to the vector word: ~10 s typical, ~38 s worst, then the boot's `.bk2` install (0272's own window). A power cut inside it costs the bootloader-menu recovery, never the bootloader.
-- **Bank 2 grows by the blob and the door's code:** ORBIT 703,840 → 719,968 B of 1 MB (`CHIMERA_STAMP_CLEAN=1`, ba73cc27 → this PR). **Bank 1 grows by 1,264 B on ORBIT** (907,688 → 908,952; +1,264 B default, +1,240 B `bank2-gate`), against the ~600 B estimated, 8,551 B under the 917,503 B ceiling. `console::answer` is kept out of line (`#[inline(never)]`): inlined into `Usb::service`, it made the growth 2,592 B on ORBIT; the cost is 672 B of `main`'s stack. The owner accepted these figures on 2026-12-01; his acceptance of 2026-11-26 was of the private tree's growth then (912,104 → 913,232 B on ORBIT, +1,128 B), before the reviews. `tools/bank1-budget.txt` carries each set's measured line, citing this ADR.
+- **Bank 2 grows by the blob and the door's code:** ORBIT 703,840 → 719,968 B of 1 MB (`CHIMERA_STAMP_CLEAN=1`, ba73cc27 → this PR). **Bank 1 grows by 1,264 B on ORBIT** (907,688 → 908,952; +1,264 B default, +1,240 B `bank2-gate`), against the ~600 B estimated, 8,551 B under the 917,503 B ceiling. `console::answer` is kept out of line (`#[inline(never)]`): inlined into `Usb::service`, it made the growth 2,592 B on ORBIT; the cost is 672 B of `main`'s stack (the self-update as a whole takes 1,112 B of it over main, 1,096 B in `bank2-gate`). The owner accepted these figures on 2026-12-01; his acceptance of 2026-11-26 was of the private tree's growth then (912,104 → 913,232 B on ORBIT, +1,128 B), before the reviews. `tools/bank1-budget.txt` carries each set's measured line, citing this ADR.
 - **Backup-register writes are read back before any reset.** On the unit, a reset right after a write to RTC_BKPxR lost the write, so every mark now waits until its read-back holds. BKP17R carries no breadcrumbs: `bank1 last` reports the outcome.
 - No running RAM is added. At update time the flasher uses ~14 KB of ITCM, whose resident state is dead by then.
 - With the door closed, a unit can't self-update. It still runs `bank2 install`, which is the step that recovers it.
 - **N's flasher constrains N+1:**
-  - bank 1 at 0x08020000, ≤ 917,504 B;
+  - bank 1 at 0x08020000, ≤ 917,503 B;
   - the four header offsets above;
   - the two file names.
 
