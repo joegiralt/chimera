@@ -67,7 +67,7 @@ fn SysTick() {
         chimera_engine::audio_out::Heartbeat::new();
     // SAFETY: this is SysTick, `isr_tick`'s one caller.
     unsafe { chimera_board::controls::isr_tick() };
-    chimera_board::watchdog::kick_if_audio_alive(HEARTBEAT);
+    chimera_board::watchdog::kick_if_alive(HEARTBEAT);
 }
 
 #[entry]

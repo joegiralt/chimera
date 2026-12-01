@@ -12,15 +12,13 @@ use super::super::value::engine_of;
 #[cfg(feature = "midi-map")]
 use super::MapSeen;
 use super::slots::{Described, described_in};
-use super::walk::{values, values_but};
+use super::walk::{Say, values};
 use super::{
-    ClockSeen, Copy, EdSince, LineSeen, MARKS_EVERY, MIXER, Marks, MixSeen, Pass, Reading,
-    SETTINGS, Section, SetSeen,
+    Copy, EdSince, LineSeen, MARKS_EVERY, MIXER, Marks, MixSeen, Pass, Reading, SETTINGS, Section,
+    SetLine, SetSeen,
 };
-use crate::dsp::rev::sync::FoldState;
 use crate::project::PartId;
 use crate::ui::UiState;
-use crate::ui::cell_text::CellOwn;
 
 impl EdSince {
     /// Section `s`'s lines, whole when `owed` or its own rule says so;
@@ -34,14 +32,14 @@ impl EdSince {
         pass: Pass,
         w: &mut dyn Write,
     ) -> Result<bool, fmt::Error> {
-        let Reading { ui, own, clock, .. } = at;
+        let ui = at.ui;
         match s {
             Section::Part => self.part_section(owed, at, pass, w),
             Section::Routes => self.routes_section(owed, ui, pass, w),
             Section::Map => self.map_section(owed, ui, pass, w),
-            Section::Mixer => self.mixer_section(owed, ui, own, clock, pass, w),
-            Section::Orbit => self.orbit_section(owed, ui, own, clock.delay, pass, w),
-            Section::Settings => self.settings_section(owed, ui, own, clock.delay, pass, w),
+            Section::Mixer => self.mixer_section(owed, at, pass, w),
+            Section::Orbit => self.orbit_section(owed, at, pass, w),
+            Section::Settings => self.settings_section(owed, at, pass, w),
         }
     }
 
@@ -56,18 +54,29 @@ impl EdSince {
     fn settings_section(
         &mut self,
         owed: bool,
-        ui: &UiState,
-        own: &CellOwn,
-        delay: FoldState,
+        at: Reading<'_>,
         pass: Pass,
         w: &mut dyn Write,
     ) -> Result<bool, fmt::Error> {
+        let Reading {
+            ui,
+            own,
+            clock,
+            who,
+            ..
+        } = at;
+        let Some(clients) = &mut self.clients else {
+            return Ok(false);
+        };
         let c = &mut self.settings;
         let now = SetSeen {
             pages: own.ctx.pages,
             clash: own.ctx.clash,
         };
         let whole = owed || c.seen != Some(now);
+        if let Pass::Beside = pass {
+            return Ok(whole);
+        }
         if whole {
             w.write_str(SETTINGS.get())?;
         }
@@ -75,23 +84,34 @@ impl EdSince {
         let copy = Copy {
             schema: Schema::Settings,
             last: &mut c.last,
+            unsaid: clients.settings.split(who),
             described: &d,
         };
-        values(ui, own, delay, copy, !whole, pass, w)?;
+        values(ui, own, clock.delay, copy, Say::texts(!whole), pass, w)?;
         let rev = ui.project().rev();
         let marks = match c.marks {
             Some(m) if m.rev == rev || (!whole && m.age < MARKS_EVERY) => m,
             Some(_) | None => Marks::now(ui),
         };
         c.marks = Some(marks);
+        let commit = matches!(pass, Pass::Commit);
+        let mut lines = clients.lines.split(who);
+        // A line that moved, wasn't told to this client, or all of them.
+        let mut say = |line: SetLine, moved: bool| {
+            let say = whole || moved || lines.owes(line.slot());
+            if commit && say {
+                lines.said(line.slot(), moved);
+            }
+            say
+        };
         let project = LineSeen::of(|w| settings::project_line(ui, marks.project, w))?;
-        if whole || project != c.project {
+        if say(SetLine::Project, project != c.project) {
             settings::project_line(ui, marks.project, w)?;
         }
         let mut sounds = c.sounds;
         for ((p, &st), was) in PartId::ALL.into_iter().zip(&marks.sounds).zip(&mut sounds) {
             let now = LineSeen::of(|w| settings::sound_line(ui, p, st, w))?;
-            if whole || now != *was {
+            if say(SetLine::Sound(p), now != *was) {
                 settings::sound_line(ui, p, st, w)?;
             }
             *was = now;
@@ -99,7 +119,7 @@ impl EdSince {
         let mut engines = c.engines;
         for (p, was) in PartId::ALL.into_iter().zip(&mut engines) {
             let now = LineSeen::of(|w| settings::engine_line(ui, p, w))?;
-            if whole || now != *was {
+            if say(SetLine::Engine(p), now != *was) {
                 settings::engine_line(ui, p, w)?;
             }
             *was = now;
@@ -108,7 +128,7 @@ impl EdSince {
         let toast = match crate::ui::ed_cue::toast(ui) {
             Some(t) => {
                 let now = LineSeen::of(|w| settings::toast_line(t, w))?;
-                if whole || now != c.toast {
+                if say(SetLine::Toast, now != c.toast) {
                     settings::toast_line(t, w)?;
                 }
                 now
@@ -117,7 +137,7 @@ impl EdSince {
         };
         let l = ui.listing();
         let rev = l.revision();
-        if whole || c.listing != Some(rev) {
+        if say(SetLine::Listing, c.listing != Some(rev)) {
             settings::listing(l, w)?;
         }
         if let Pass::Commit = pass {
@@ -236,12 +256,17 @@ impl EdSince {
     fn mixer_section(
         &mut self,
         owed: bool,
-        ui: &UiState,
-        own: &CellOwn,
-        clock: ClockSeen,
+        at: Reading<'_>,
         pass: Pass,
         w: &mut dyn Write,
     ) -> Result<bool, fmt::Error> {
+        let Reading {
+            ui,
+            own,
+            clock,
+            who,
+            ..
+        } = at;
         let now = MixSeen {
             rev: own.ctx.rev,
             chorus: own.ctx.chorus,
@@ -251,10 +276,7 @@ impl EdSince {
             closed: ui.bank2().is_some_and(|b| !b.is_open()),
         };
         let whole = owed || self.mixer.seen != Some(now);
-        let again = match (whole, self.mixer.clock) {
-            (false, Some(was)) => was.again(clock),
-            (true, _) | (false, None) => None,
-        };
+        let again = self.mixer.clock.and_then(|was| was.again(clock));
         if let Pass::Commit = pass {
             self.mixer.seen = Some(now);
             self.mixer.clock = Some(clock);
@@ -264,16 +286,22 @@ impl EdSince {
             PanelName::Reverb.line(reverb_variant(now.rev), w)?;
             PanelName::Delay.line(describe::delay_variant(now.sync), w)?;
         }
+        let Some(clients) = &mut self.clients else {
+            return Ok(whole);
+        };
         let d = described_in(&mut self.mixer.described, Schema::Mixer);
         let copy = Copy {
             schema: Schema::Mixer,
             last: &mut self.mixer.last,
+            unsaid: clients.mixer.split(who),
             described: d,
         };
-        match again {
-            None => values(ui, own, clock.delay, copy, !whole, pass, w)?,
-            Some(a) => values_but(ui, own, clock.delay, copy, a, pass, w)?,
-        }
+        let say = match (whole, again) {
+            (true, again) => Say::All(again),
+            (false, Some(again)) => Say::Again(again),
+            (false, None) => Say::Moved,
+        };
+        values(ui, own, clock.delay, copy, say, pass, w)?;
         Ok(whole)
     }
 }

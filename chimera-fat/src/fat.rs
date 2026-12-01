@@ -11,6 +11,27 @@ use crate::volume::{Layout, Link};
 const FIRST_CLUSTER: u32 = 2;
 pub(crate) const FREE: u32 = 0;
 
+/// A cluster's number, for `Table::row`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cluster(pub u32);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ClusterCount(pub u32);
+
+/// Clusters in a row.
+#[derive(Clone, Copy)]
+struct Row {
+    first: Cluster,
+    len: ClusterCount,
+}
+
+impl Row {
+    const NONE: Row = Row {
+        first: Cluster(0),
+        len: ClusterCount(0),
+    };
+}
+
 /// A FAT 1 sector whose write reached FAT 1 but not every other copy.
 /// Only a failed `Table::flush` makes one, so no caller can name a sector
 /// to be copied over.
@@ -425,6 +446,64 @@ impl<'a, B: Blocks> Table<'a, B> {
             }
         }
         Ok(freed)
+    }
+
+    /// Where `want` lie free in a row, from `from` (as `alloc`'s) and
+    /// wrapping once, a row across `from` whole; else the longest row seen.
+    /// The FAT is read until `late`, asked at each new sector. `None` if no
+    /// free cluster was seen. Reads only.
+    // Inline: the board's bank-2 caller holds it all (private #769).
+    #[inline(always)]
+    pub fn row(
+        &mut self,
+        from: Cluster,
+        want: ClusterCount,
+        mut late: impl FnMut() -> bool,
+    ) -> Result<Option<Cluster>, FsError<B::Error>> {
+        let end = FIRST_CLUSTER + self.layout.clusters();
+        let from = if self.layout.holds(from.0) {
+            from.0
+        } else {
+            FIRST_CLUSTER
+        };
+        let mut best = Row::NONE;
+        let mut row = Row::NONE;
+        let mut sector = None;
+        let (mut cluster, mut wrapped) = (from, false);
+        // Not `alloc`'s chain of ranges: its `next` would link in bank 1.
+        // Past `from` again only while a row from before it runs on.
+        while !wrapped || cluster < from || (cluster < end && row.len.0 > 0) {
+            if cluster >= end {
+                (cluster, wrapped, row) = (FIRST_CLUSTER, true, Row::NONE);
+                continue;
+            }
+            let at = self.layout.fat_block(cluster);
+            if sector != Some(at) {
+                if late() {
+                    break;
+                }
+                sector = Some(at);
+            }
+            row = match self.entry(cluster)? == FREE {
+                true if row.len.0 > 0 => Row {
+                    len: ClusterCount(row.len.0 + 1),
+                    ..row
+                },
+                true => Row {
+                    first: Cluster(cluster),
+                    len: ClusterCount(1),
+                },
+                false => Row::NONE,
+            };
+            if row.len > best.len {
+                best = row;
+            }
+            if best.len >= want {
+                break;
+            }
+            cluster += 1;
+        }
+        Ok((best.len.0 > 0).then_some(best.first))
     }
 
     /// Free clusters in `2..clusters + 2`.

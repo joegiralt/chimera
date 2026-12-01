@@ -47,6 +47,11 @@ impl FileKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Generation(u32);
 
+/// Fresh pairs' generations this far apart, so none is what an earlier
+/// pair's saves counted up to: 65,536 saves of one pair, or as many pairs,
+/// in a run before one repeats (private #287).
+const FRESH_APART: u32 = 1 << 16;
+
 /// The next fresh pair's generation (`Generation::fresh`). The unit's one
 /// card: a static, seeded at boot.
 #[cfg(target_os = "none")]
@@ -72,17 +77,17 @@ impl Generation {
         Generation(self.0.wrapping_add(1))
     }
 
-    /// A fresh pair's first generation (private #455, ADR 0312): one after the
-    /// last fresh pair's, from a start the shell seeds at boot
-    /// (`seed_fresh`), not 1 for every file. A file deleted and put again
-    /// under the same id and name is then another generation, and a
-    /// listing's witness tells the two apart. No format change: only
+    /// A fresh pair's first generation (private #455, ADR 0312, 0355):
+    /// `FRESH_APART` after the last fresh pair's, from a start the shell
+    /// seeds at boot (`seed_fresh`), not 1 for every file. A file deleted
+    /// and put again under the same id and name is then another generation,
+    /// and a listing's witness tells the two apart. No format change: only
     /// where a pair starts counting.
     pub fn fresh() -> Self {
         #[cfg(target_os = "none")]
-        return Generation(FRESH.fetch_add(1, core::sync::atomic::Ordering::Relaxed));
+        return Generation(FRESH.fetch_add(FRESH_APART, core::sync::atomic::Ordering::Relaxed));
         #[cfg(not(target_os = "none"))]
-        Generation(FRESH.with(|n| n.replace(n.get().wrapping_add(1))))
+        Generation(FRESH.with(|n| n.replace(n.get().wrapping_add(FRESH_APART))))
     }
 
     /// The shell, at boot: where fresh pairs start this run, from
@@ -549,7 +554,7 @@ mod fresh_tests {
     use super::Generation;
 
     /// Fresh pairs start where the seed says and never repeat in a run
-    /// (private #455).
+    /// (private #455), nor what a pair's saves reach (private #287).
     #[test]
     fn fresh_pairs_count_on_from_the_seed() {
         Generation::seed_fresh(0xDEAD_BEEF);
@@ -559,6 +564,15 @@ mod fresh_tests {
         assert!(b.is_newer_than(a));
         Generation::seed_fresh(u32::MAX);
         assert_eq!(Generation::fresh().get(), u32::MAX);
-        assert_eq!(Generation::fresh().get(), 0, "wrapping");
+        assert_eq!(
+            Generation::fresh().get(),
+            super::FRESH_APART - 1,
+            "wrapping"
+        );
+        let mut saved = a;
+        for _ in 1..super::FRESH_APART {
+            saved = saved.next();
+            assert_ne!(saved, b);
+        }
     }
 }

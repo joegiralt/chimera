@@ -24,8 +24,8 @@ ADR 0112 declared a set of MODAL and TAPE parameters note-on and left whether th
 
 ## Consequences
 - RAM: TAPE's deck grows 4 bytes.
-- Flash: bank 1 +40 bytes (default and ORBIT) and +32 (bank2-gate), an exception to ADR 0198 for a bug fix; bank 2 about +1 KB. The gliding paths are out of line, MODAL's in the S4 groups.
-- S0-S3 takes about 0.5 KB of the 1,120 bytes ORBIT had free there.
+- Flash: bank 1 +32 bytes (default) and +40 (ORBIT, bank2-gate), an exception to ADR 0198 for a bug fix; bank 2 +992 bytes in each set. The gliding paths are out of line, MODAL's in the S4 groups.
+- S0-S3 takes about 0.5 KB of the 2,336 bytes ORBIT has free there.
 - Sound: a render in which none of the four is turned under a note is bit-identical.
 
 ## Sources

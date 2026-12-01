@@ -213,7 +213,10 @@ pub(super) const EASE: f32 = 0.3;
 const LIVE_GLIDE: f32 = 0.0435;
 /// A sample's share of a block's ramp.
 pub(super) const BLOCK_SHARE: f32 = 1.0 / 64.0;
-const _: () = assert!(chimera_hal::BLOCK_SIZE == 64);
+const _: () = assert!(
+    chimera_hal::BLOCK_SIZE == 64,
+    "BLOCK_SHARE and LIVE_GLIDE are a block of 64's"
+);
 /// So near its value, a glide lands on it.
 const LIVE_LAND: f32 = 1e-3;
 
