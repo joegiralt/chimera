@@ -173,11 +173,18 @@ fn body_and_ensemble_keep_their_bill() {
             ModalEngine::BODY + ModalEngine::ENSEMBLE,
             "{mode:?}: both still play"
         );
-        // BODY glides to 0 (30 ms), billed until it lands
+        let turned = Cost(u32::from(match mode {
+            ResonatorMode::String => ModalEngine::TURNED_STRING,
+            ResonatorMode::Modal | ResonatorMode::Bowed | ResonatorMode::Sympathetic => {
+                ModalEngine::TURNED_SYMPATHETIC
+            }
+        }));
+        // BODY glides to 0 (30 ms), billed until it lands, and its turn to
+        // the note's end (ADR 0360)
         rig.render(&mut block, &off, &mods);
         assert_eq!(
             rig.held_model_extra(&off),
-            ModalEngine::BODY + ModalEngine::ENSEMBLE,
+            ModalEngine::BODY + ModalEngine::ENSEMBLE + turned,
             "{mode:?}: BODY is on its way"
         );
         for _ in 0..200 {
@@ -185,7 +192,7 @@ fn body_and_ensemble_keep_their_bill() {
         }
         assert_eq!(
             rig.held_model_extra(&off),
-            ModalEngine::ENSEMBLE,
+            ModalEngine::ENSEMBLE + turned,
             "{mode:?}: BODY landed"
         );
         assert_eq!(rig.held_model_extra(&on), Cost::ZERO, "{mode:?}");

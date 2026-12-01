@@ -27,7 +27,7 @@ fn pull(drag: f32, sample_rate: u32) -> f32 {
 }
 
 impl TapeDeck {
-    /// MODEL, START, ROOT, DRAG, WOW and SLICE latch here; the head starts
+    /// MODEL, START, ROOT, WOW and SLICE latch here, DRAG starts here; the head starts
     /// at START, heading for END (spec § 2 Machines).
     pub fn note_on(
         &mut self,
@@ -218,15 +218,14 @@ impl TapeDeck {
 
     /// DRAG, turned under the note: FADE's release for the key still to
     /// come up, and SCRUB's pull. A settled one costs a compare.
-    pub(super) fn follow_drag(&mut self, p: &TapeEngineParams, sample_rate: u32) {
-        if p.drag.to_bits() != self.drag.to_bits() {
-            self.turn_drag(p.drag, sample_rate);
+    pub(super) fn follow_drag(&mut self, params: &TapeEngineParams, sample_rate: u32) {
+        if params.drag.to_bits() != self.drag.to_bits() {
+            self.turn_drag(params.drag, sample_rate);
         }
     }
 
-    /// Out of line, for size: only a turned knob comes here.
+    /// Out of line: only a turned knob comes here.
     #[inline(never)]
-    #[optimize(size)]
     fn turn_drag(&mut self, drag: f32, sample_rate: u32) {
         (self.drag, self.fade_k) = (drag, tron::release_k(drag, sample_rate));
         if let Some(sc) = self.scrub_mut() {

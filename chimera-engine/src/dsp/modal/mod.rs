@@ -44,6 +44,7 @@ mod bowed;
 mod chords;
 mod dispersion;
 mod ensemble;
+mod live;
 mod loop_parts;
 mod note;
 mod params;
@@ -68,6 +69,7 @@ use crate::hw::{Cost, SAMPLE_RATE};
 use crate::in_place::{in_place_enum, uninit_at};
 use crate::sym_alloc::{Lease, SYM_SLOTS, SymAlloc};
 use bowed::BowHair;
+use live::Live;
 use loop_parts::{DC_HZ, Release};
 use rings::{CosineOsc, Svf};
 use string::{KsRenderParams, KsString, RING_BYTES, StringVoice};
@@ -201,9 +203,9 @@ pub struct SympatheticSet {
     glides: [Glide; NUM_SYMPATHETIC],
     /// The main string's period at the last retune, samples.
     main: f32,
-    /// COUPLE's and HALO's gains, latched at note-on.
-    coupling: f32,
-    level: f32,
+    /// COUPLE and HALO as the note plays them.
+    couple: Live,
+    level: Live,
     /// Each sympathetic string's last output, not yet stored: it is stored
     /// with the next sample's coupled input (`KsString::tick_coupled`).
     pending: [f32; NUM_SYMPATHETIC],
@@ -221,7 +223,7 @@ struct HaloCache {
 }
 
 crate::in_place::field_list!(SympatheticSet => SympatheticSet {
-    strings, chord, ratios, glides, main, coupling, level, pending, halo,
+    strings, chord, ratios, glides, main, couple, level, pending, halo,
 });
 
 /// Sympathetic's sets, one per slot of `SymAlloc`, which lends them to
@@ -489,6 +491,15 @@ impl ModalEngine {
     /// SYMP's main string).
     pub const ENSEMBLE: Cost = Cost(140);
 
+    /// More on a STRING note BODY was turned under, to its end (ADR 0360):
+    /// `Body::glide` is 47 instructions a sample against 45 at rest, and
+    /// about 30 and a divide a block: 4.2.
+    pub const TURNED_STRING: u8 = 5;
+    /// SYMP's, BODY, COUPLE or HALO turned: a gliding COUPLE's drive is 5.5
+    /// instructions a sample against 3.4, HALO's 5.5 against 4.5, 72 a
+    /// block each, `peak_of` 74, and BODY's: 14.6.
+    pub const TURNED_SYMPATHETIC: u8 = 15;
+
     /// `p`'s model, as the voice plays it from its next note-on.
     pub fn cost(p: &ModalParams) -> Cost {
         let extras = || Self::extras((p.body > 0.0, p.ens_mix > 0.0));
@@ -510,14 +521,20 @@ impl ModalEngine {
         on(body, Self::BODY) + on(ens, Self::ENSEMBLE)
     }
 
-    /// What the sounding note costs: its note-on's model, MODES, BODY and
-    /// ensemble.
+    /// What the sounding note costs: its note-on's model, MODES and
+    /// ensemble, BODY as it plays, and a turned knob.
     pub fn playing_cost(&self) -> Option<Cost> {
         self.active.then(|| match &self.model {
             ModelSlot::Bank(b) => Self::bank_cost(b.resolution),
-            ModelSlot::String(v) => Self::COST_STRING + Self::extras(v.runs()),
+            ModelSlot::String(v) => {
+                Self::COST_STRING + Self::extras(v.runs()) + Cost(u32::from(v.turned))
+            }
             ModelSlot::Bowed(_) => Self::COST_BOWED,
-            ModelSlot::Sympathetic(v) => Self::COST_SYMPATHETIC + Self::extras(v.main.runs()),
+            ModelSlot::Sympathetic(v) => {
+                Self::COST_SYMPATHETIC
+                    + Self::extras(v.main.runs())
+                    + Cost(u32::from(v.main.turned))
+            }
         })
     }
 

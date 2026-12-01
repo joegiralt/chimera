@@ -17,43 +17,59 @@ use chimera_core::preset::Sound;
 use common::part_rig::Rig;
 use common::tape::{held_plain, saw_with_burst};
 
-const BLOCKS: usize = 300;
-/// The turn's block, in the note's ring.
-const TURN: usize = 60;
-
-fn modal(mode: ResonatorMode, param: ParamId, value: f32) -> Sound {
-    let mut sound = Sound::plain_init(EngineType::Modal);
-    sound.params.envelopes[0].sustain = 1.0;
-    sound.params.modal.mode = mode;
-    sound.params.modal.damp = 1.0;
-    set(&mut sound, BlockRef::Modal, param, value);
-    sound
-}
+/// A low, dark note: its own second difference is small, so a turn's
+/// step or kink stands over it.
+const KEY: u8 = 36;
+/// Blocks played, 2.1 s, and the turn's, 0.8 s in.
+const BLOCKS: usize = 1_600;
+const TURN: usize = 600;
 
 fn set(sound: &mut Sound, block: BlockRef, param: ParamId, value: f32) {
     sound.params.block_mut(block).unwrap().set(param, value);
 }
 
-/// Part 1's left mix of a note held on `sound`, `param` turned to `to` at
-/// `TURN`.
-fn held(sound: Sound, turned: Option<(ParamId, f32)>) -> Vec<f32> {
+fn modal(mode: ResonatorMode, param: ParamId, value: f32) -> Sound {
+    let mut sound = Sound::plain_init(EngineType::Modal);
+    sound.params.envelopes[0].sustain = 1.0;
+    sound.params.filter.cutoff = 20_000.0;
+    let modal = &mut sound.params.modal;
+    (modal.mode, modal.damp, modal.bright) = (mode, 1.0, 0.0);
+    (modal.couple, modal.halo, modal.body) = (1.0, 1.0, 0.3);
+    // far under SYMP's output clip
+    modal.excite = 0.02;
+    set(&mut sound, BlockRef::Modal, param, value);
+    sound
+}
+
+/// Part 1's left mix of `KEY` held on `sound` for `blocks`, `at` first each
+/// block.
+fn played(sound: Sound, blocks: usize, mut at: impl FnMut(&mut Rig, usize)) -> Vec<f32> {
     let mut rig = Rig::new([sound, Sound::plain_init(EngineType::Algo)]);
-    rig.note(0, true);
-    (0..BLOCKS)
+    rig.key(0, KEY, true);
+    (0..blocks)
         .flat_map(|block| {
-            if block == TURN
-                && let Some((param, to)) = turned
-            {
-                set(rig.sound(0), BlockRef::Modal, param, to);
-            }
+            at(&mut rig, block);
             let mix = rig.mix_bits();
             mix.into_iter().step_by(2).take(64).map(f32::from_bits)
         })
         .collect()
 }
 
+/// `played`, `param` set to what `turns` gives a block.
+fn held(sound: Sound, param: ParamId, turns: impl Fn(usize) -> Option<f32>) -> Vec<f32> {
+    played(sound, BLOCKS, |rig, block| {
+        if let Some(to) = turns(block) {
+            set(rig.sound(0), BlockRef::Modal, param, to);
+        }
+    })
+}
+
 fn rms(wave: &[f32]) -> f32 {
     (wave.iter().map(|x| x * x).sum::<f32>() / wave.len() as f32).sqrt()
+}
+
+fn less(one: &[f32], other: &[f32]) -> Vec<f32> {
+    one.iter().zip(other).map(|(a, b)| a - b).collect()
 }
 
 /// The largest second difference.
@@ -63,66 +79,276 @@ fn bend(wave: &[f32]) -> f32 {
         .fold(0.0, f32::max)
 }
 
-const CASES: [(ResonatorMode, ParamId); 4] = [
+/// The settings that are gains on what the note sounds (BODY, at low
+/// level; HALO), and the voices that read them.
+const GAINS: [(ResonatorMode, ParamId); 3] = [
     (ResonatorMode::String, ModalParams::BODY),
     (ResonatorMode::Sympathetic, ModalParams::BODY),
-    (ResonatorMode::Sympathetic, ModalParams::COUPLE),
     (ResonatorMode::Sympathetic, ModalParams::HALO),
 ];
 
-/// Turned end to end and back under a held note, each is heard, lands
-/// where a note held there sounds, and bends no more than the notes held
-/// at either end do, with the settled note's half over.
+/// How far a turn has gone, 0 to 1, a sample from the block before `TURN`
+/// on: what it has added so far over what a note held at its end has
+/// more (`None` where that is too small to divide by). BODY's dry and wet
+/// gains move on one line and HALO is one gain, so it is the gain itself.
+fn progress(still: &[f32], turned: &[f32], other: &[f32]) -> Vec<Option<f32>> {
+    let at = (TURN - 1) * 64;
+    let (added, whole) = (
+        less(&turned[at..], &still[at..]),
+        less(&other[at..], &still[at..]),
+    );
+    let floor = 0.2 * whole.iter().fold(0.0_f32, |peak, x| peak.max(x.abs()));
+    added
+        .iter()
+        .zip(&whole)
+        .map(|(a, w)| (w.abs() > floor).then_some(a / w))
+        .collect()
+}
+
+/// A glide's largest step a sample, of the whole turn. Measured 2.9e-3 to
+/// 6.7e-3 (the filter and blocker after it, divided out, ripple); a
+/// block's ramp 1.8e-2 and up, a staircase of blocks 5.7e-2, a step 1.
+const STEP_LIMIT: f32 = 1e-2;
+
+fn largest_step(gone: &[Option<f32>]) -> f32 {
+    gone.windows(2)
+        .filter_map(|two| Some((two[1]? - two[0]?).abs()))
+        .fold(0.0, f32::max)
+}
+
+/// The dips' cases: every live knob, in every voice that reads it.
+const CASES: [(ResonatorMode, ParamId); 4] = [
+    GAINS[0],
+    GAINS[1],
+    GAINS[2],
+    (ResonatorMode::Sympathetic, ModalParams::COUPLE),
+];
+
+fn measured(mode: ResonatorMode, param: ParamId, (from, to): (f32, f32)) -> (f32, f32, f32) {
+    let still = held(modal(mode, param, from), param, |_| None);
+    let turned = held(modal(mode, param, from), param, |block| {
+        (block == TURN).then_some(to)
+    });
+    let other = held(modal(mode, param, to), param, |_| None);
+    assert_eq!(still[..TURN * 64], turned[..TURN * 64], "before the turn");
+    let gone = progress(&still, &turned, &other);
+    let step = largest_step(&gone);
+    // 12 ms in: a third of the way, not all of it
+    let part = gone[64 + 10 * 64..].iter().find_map(|gone| *gone).unwrap();
+    let tail = (BLOCKS - 100) * 64;
+    let landed = rms(&less(&turned[tail..], &other[tail..])) / rms(&other[tail..]);
+    (step, part, landed)
+}
+
+/// BODY's and HALO's gain under a turn is the 30 ms glide: no step in a
+/// sample, no staircase of blocks, not over in a block; and it lands where
+/// a note held there sounds.
 #[test]
-fn body_couple_and_halo_move_a_held_note_without_a_click() {
-    for (mode, param) in CASES {
-        for (from, to) in [(0.0, 1.0), (1.0, 0.0), (0.2, 0.9)] {
-            let still = held(modal(mode, param, from), None);
-            let turned = held(modal(mode, param, from), Some((param, to)));
-            let other = held(modal(mode, param, to), None);
-            let at = TURN * 64;
-            let case = format!("{mode:?} {param:?} {from} to {to}");
-            assert_eq!(still[..at], turned[..at], "{case}: before the turn");
-            let apart: Vec<f32> = still[at..]
-                .iter()
-                .zip(&turned[at..])
-                .map(|(a, b)| a - b)
-                .collect();
-            let heard = rms(&apart) / rms(&still[at..]);
-            assert!(heard > 0.01, "{case}: {heard} heard");
-            let limit = 1.5 * bend(&still[at..]).max(bend(&other[at..])) + 1e-5;
-            let worst = bend(&turned[at - 2..]);
-            println!("{case}: heard {heard:.3}, bend {worst:.2e} of {limit:.2e}");
-            assert!(worst <= limit, "{case}: {worst} > {limit}");
+fn body_and_halo_glide_on_a_held_note() {
+    for (mode, param) in GAINS {
+        for ends in [(0.2, 0.9), (0.9, 0.2)] {
+            let case = format!("{mode:?} {param:?} {ends:?}");
+            let (step, part, landed) = measured(mode, param, ends);
+            println!("{case}: step {step:.2e}, {part:.2} of the way, {landed:.1e} off");
+            assert!(step < STEP_LIMIT, "{case}: steps {step}");
+            assert!((0.2..0.7).contains(&part), "{case}: {part} of the way");
+            assert!(landed < 1e-3, "{case}: lands {landed} off");
         }
     }
 }
 
-/// BODY turned to 0 under a note stops its resonances; turned back up, they
-/// start from silence: no click either way.
+/// What a COUPLE turn adds as it starts, its largest second difference over
+/// its own peak. COUPLE drives the halo strings, so a turn is heard
+/// through them: only its drive's own step or kink, not a gain.
+fn couple_kink((from, to): (f32, f32)) -> f32 {
+    let (mode, param) = (ResonatorMode::Sympathetic, ModalParams::COUPLE);
+    let still = held(modal(mode, param, from), param, |_| None);
+    let turned = held(modal(mode, param, from), param, |block| {
+        (block == TURN).then_some(to)
+    });
+    let added = less(&turned[(TURN - 1) * 64..], &still[(TURN - 1) * 64..]);
+    let peak = added.iter().fold(0.0_f32, |peak, x| peak.max(x.abs()));
+    bend(&added[..40 * 64]) / peak
+}
+
+/// COUPLE's drive glides as well: its turns kink half as hard as a step of
+/// it or a block's ramp would (4.9e-3 either).
 #[test]
-fn body_off_and_on_again_never_clicks() {
-    let sound = modal(ResonatorMode::String, ModalParams::BODY, 1.0);
-    let still = held(sound.clone(), None);
+fn couple_glides_on_a_held_note() {
+    for ends in [(0.0, 1.0), (1.0, 0.0), (0.2, 0.9)] {
+        let kink = couple_kink(ends);
+        println!("COUPLE {ends:?}: kink {kink:.2e}");
+        assert!(kink > 0.0, "{ends:?}: not heard");
+        assert!(kink < 3.2e-3, "{ends:?}: {kink}");
+    }
+}
+
+/// A 7-bit CC sweep, a step every other block, up and down again, is as
+/// smooth: each step glides.
+#[test]
+fn a_stepped_sweep_is_a_glide() {
+    let sweep = |block: usize| {
+        let step = block.checked_sub(TURN)? / 2;
+        (block.is_multiple_of(2) && step <= 178)
+            .then(|| 0.2 + (89 - step.abs_diff(89)) as f32 / 127.0)
+    };
+    for (mode, param) in GAINS {
+        let still = held(modal(mode, param, 0.2), param, |_| None);
+        let swept = held(modal(mode, param, 0.2), param, sweep);
+        let other = held(modal(mode, param, 0.9), param, |_| None);
+        let gone = progress(&still, &swept, &other);
+        let step = largest_step(&gone);
+        let top = gone.iter().flatten().fold(0.0_f32, |top, x| top.max(*x));
+        println!("{mode:?} {param:?}: step {step:.2e}, top {top:.2}");
+        assert!(step < STEP_LIMIT, "{mode:?} {param:?}: steps {step}");
+        assert!(top > 0.8, "{mode:?} {param:?}: reached {top}");
+    }
+}
+
+/// Blocks until a held note on `sound` ends by itself, `turns` a block.
+fn lasts(
+    sound: Sound,
+    (key, up): (u8, Option<usize>),
+    turns: impl Fn(usize) -> Option<(ParamId, f32)>,
+) -> usize {
     let mut rig = Rig::new([sound, Sound::plain_init(EngineType::Algo)]);
-    rig.note(0, true);
-    let wave: Vec<f32> = (0..BLOCKS)
-        .flat_map(|block| {
+    rig.key(0, key, true);
+    (0..8_000)
+        .find(|&block| {
+            if let Some((param, to)) = turns(block) {
+                set(rig.sound(0), BlockRef::Modal, param, to);
+            }
+            if up == Some(block) {
+                rig.key(0, key, false);
+            }
+            rig.render();
+            block > 10 && rig.inst.sounding() == 0
+        })
+        .expect("the note never ends")
+}
+
+/// A short ring, DAMP 0.4, every live knob up.
+fn ringing(mode: ResonatorMode) -> Sound {
+    let mut sound = Sound::plain_init(EngineType::Modal);
+    sound.params.envelopes[0].sustain = 1.0;
+    let modal = &mut sound.params.modal;
+    (modal.mode, modal.damp) = (mode, 0.4);
+    (modal.couple, modal.halo, modal.body) = (1.0, 1.0, 1.0);
+    sound
+}
+
+/// A knob turned away under a held note and back never ends it: it lasts
+/// to within 20 blocks of the untouched note's end, or past it (COUPLE,
+/// which feeds the halo, at least till the turn back). Left away, or the
+/// key let go, it still ends: no voice is kept for a knob. BODY both ways:
+/// turned up it takes a note clear of its resonances down.
+#[test]
+fn a_dip_never_ends_a_held_note() {
+    let away = [(1.0, 0.0); 4].into_iter().zip(CASES);
+    let body_up = [(0.0, 1.0); 2].into_iter().zip([GAINS[0], GAINS[1]]);
+    for ((home, off), (mode, param)) in away.chain(body_up) {
+        let mut sound = ringing(mode);
+        set(&mut sound, BlockRef::Modal, param, home);
+        for key in [36, 60, 84] {
+            let whole = lasts(sound.clone(), (key, None), |_| None);
+            for (down, up) in [(0.3, 0.6), (0.3, 0.9), (0.6, 0.95), (0.8, 0.97)] {
+                let case = format!("{mode:?} {param:?} {home} key {key} dip {down} to {up}");
+                let at = |share: f64| (f64::from(u16::try_from(whole).unwrap()) * share) as usize;
+                let dipped = lasts(sound.clone(), (key, None), |block| {
+                    if block == at(down) {
+                        Some((param, off))
+                    } else {
+                        (block == at(up)).then_some((param, home))
+                    }
+                });
+                println!("{case}: {dipped} of {whole}");
+                assert!(dipped > at(up), "{case}: {dipped} of {whole}");
+                if param != ModalParams::COUPLE {
+                    assert!(dipped + 20 >= whole, "{case}: {dipped} of {whole}");
+                }
+                assert!(dipped <= whole * 3 / 2, "{case}: {dipped} of {whole}");
+                for key_up in [None, Some(at(down) + 5)] {
+                    let left = lasts(sound.clone(), (key, key_up), |block| {
+                        (block == at(down)).then_some((param, off))
+                    });
+                    assert!(left <= whole * 3 / 2, "{case}: left, {left} of {whole}");
+                }
+            }
+        }
+    }
+}
+
+/// HALO's reported dip, heard: down at 0.27 s, back at 0.52 s, SYMP C4: the
+/// halo it hid is there when it comes back.
+#[test]
+fn halo_comes_back_after_a_dip() {
+    let play = |dip: bool| {
+        let mut rig = Rig::new([
+            ringing(ResonatorMode::Sympathetic),
+            Sound::plain_init(EngineType::Algo),
+        ]);
+        rig.key(0, 60, true);
+        let mut wave = Vec::new();
+        for block in 0..600 {
             match block {
-                TURN => set(rig.sound(0), BlockRef::Modal, ModalParams::BODY, 0.0),
-                BLOCK_ON => set(rig.sound(0), BlockRef::Modal, ModalParams::BODY, 1.0),
+                202 if dip => set(rig.sound(0), BlockRef::Modal, ModalParams::HALO, 0.0),
+                390 if dip => set(rig.sound(0), BlockRef::Modal, ModalParams::HALO, 1.0),
                 _ => {}
             }
             let mix = rig.mix_bits();
-            mix.into_iter().step_by(2).take(64).map(f32::from_bits)
-        })
-        .collect();
-    let at = TURN * 64;
-    assert!(bend(&wave[at..]) <= 1.5 * bend(&still[at..]) + 1e-5);
+            wave.extend(mix.into_iter().step_by(2).take(64).map(f32::from_bits));
+        }
+        wave
+    };
+    let (untouched, dipped) = (play(false), play(true));
+    let tail = 560 * 64;
+    let off = rms(&less(&dipped[tail..], &untouched[tail..])) / rms(&untouched[tail..]);
+    assert!(rms(&untouched[tail..]) > 1e-4, "the note is over");
+    assert!(off < 0.02, "{off} off the untouched note");
 }
 
-/// The glide has landed long before: 190 blocks are 250 ms.
-const BLOCK_ON: usize = TURN + 190;
+/// A released tail under a newly loaded Sound takes its BODY (ADR 0316: it
+/// lands on the new Sound's knobs), gliding there as a turn of the knob
+/// does.
+#[test]
+fn a_tail_takes_the_new_sounds_body() {
+    enum Then {
+        Keep,
+        Turn,
+        Load,
+    }
+    let init = Sound::init(EngineType::Modal);
+    let play = |then: Then| {
+        let mut old = init.clone();
+        old.params.modal.body = 1.0;
+        let mut rig = Rig::new([old, Sound::plain_init(EngineType::Algo)]);
+        rig.key(0, KEY, true);
+        let mut wave = Vec::new();
+        for block in 0..500 {
+            match (block, &then) {
+                (100, _) => rig.key(0, KEY, false),
+                (110, Then::Turn) => {
+                    let body = init.params.modal.body;
+                    set(rig.sound(0), BlockRef::Modal, ModalParams::BODY, body);
+                }
+                (110, Then::Load) => rig.load_init(0, EngineType::Modal),
+                _ => {}
+            }
+            let mix = rig.mix_bits();
+            wave.extend(mix.into_iter().step_by(2).take(64).map(f32::from_bits));
+        }
+        wave
+    };
+    let (kept, turned, loaded) = (play(Then::Keep), play(Then::Turn), play(Then::Load));
+    let at = 110 * 64;
+    assert_eq!(kept[..at], loaded[..at]);
+    assert!(rms(&loaded[at..at + 64 * 64]) > 1e-5, "the tail ended");
+    let heard = rms(&less(&kept[at..], &loaded[at..])) / rms(&kept[at..]);
+    let apart = rms(&less(&turned[at..], &loaded[at..])) / rms(&kept[at..]);
+    println!("heard {heard:.2e}, {apart:.2e} from a turn");
+    assert!(heard > 0.01, "{heard}");
+    assert!(apart < 1e-3, "{apart} from a turn");
+}
 
 /// A TRON note's release from `HELD`, DRAG `at_start` at its note-on and
 /// `later` under it.

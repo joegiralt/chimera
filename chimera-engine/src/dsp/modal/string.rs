@@ -9,9 +9,11 @@ use core::cell::Cell;
 use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
-use super::body::{Body, BodyMix};
+use super::ModalEngine;
+use super::body::Body;
 use super::dispersion::{DISPERSION_STAGES, Dispersion};
 use super::ensemble::{ENS_HEADS, Ensemble};
+use super::live::Live;
 use super::loop_parts::{Allpass1, LoopGain, MIN_LINE, split};
 use crate::dsp::xorshift_noise;
 use crate::hw::SAMPLE_RATE;
@@ -627,13 +629,19 @@ pub(super) struct StringVoice {
     disp: Dispersion,
     /// STRING's: the chain runs. SYMP's main string has none, and skips it.
     stiff: bool,
+    /// BODY was turned under this note (`quiet_span`).
+    body_turned: bool,
+    /// What its turned knobs bill more, cycles a sample (`TURNED_STRING`).
+    pub(super) turned: u8,
     /// The STRUCTURE the chain is at, slewing to the eased one.
     structure: f32,
     /// The loop's period, samples, as last tuned.
     period: f32,
     body: Body,
-    /// BODY as last played (`colour`).
-    body_mix: BodyMix,
+    /// BODY as the note plays it.
+    body_at: Live,
+    /// SYMP's main string: the loudest HALO this note has played.
+    pub(super) loudest: f32,
     /// The ensemble and ENS MIX, latched at note-on (spec § 1); MIX 0 is off.
     ens: Ensemble,
     ens_mix: f32,
@@ -678,7 +686,7 @@ impl Pending {
 }
 
 crate::in_place::field_list!(StringVoice => StringVoice {
-    string, disp, stiff, structure, period, body, body_mix, ens, ens_mix, passes, adding,
+    string, disp, stiff, body_turned, turned, structure, period, body, body_at, loudest, ens, ens_mix, passes, adding,
     adding_len, seed,
 });
 
@@ -702,7 +710,10 @@ impl StringVoice {
             addr_of_mut!((*p).structure).write(0.0);
             addr_of_mut!((*p).period).write(INIT_LEN as f32);
             addr_of_mut!((*p).body).write(Body::new(SAMPLE_RATE));
-            addr_of_mut!((*p).body_mix).write(Body::mix(0.0));
+            addr_of_mut!((*p).body_turned).write(false);
+            addr_of_mut!((*p).turned).write(0);
+            addr_of_mut!((*p).body_at).write(Live::FRESH);
+            addr_of_mut!((*p).loudest).write(0.0);
             addr_of_mut!((*p).ens).write(Ensemble::default());
             addr_of_mut!((*p).ens_mix).write(0.0);
             addr_of_mut!((*p).passes).write(1);
@@ -735,15 +746,15 @@ impl StringVoice {
     }
 
     /// A note-on: plucks `freq`, at `structure` if stiff (STRING) or with
-    /// no chain (`None`, SYMP's main string); BODY, and the ensemble at its
-    /// MIX and COLOR's passes, latched.
+    /// no chain (`None`, SYMP's main string); the ensemble at its MIX and
+    /// COLOR's passes, latched.
     #[inline(never)]
     pub(super) fn pluck(
         &mut self,
         (freq, sample_rate): (f32, u32),
         structure: Option<f32>,
         amplitude: f32,
-        (body, (ens_mix, ens)): (f32, (f32, Ensemble)),
+        (ens_mix, ens): (f32, Ensemble),
         color: f32,
     ) {
         self.stiff = structure.is_some();
@@ -753,7 +764,8 @@ impl StringVoice {
         self.string.excite(l, amplitude);
         self.disp.reset();
         self.body.reset();
-        self.body_mix = Body::mix(body);
+        (self.body_at, self.loudest) = (Live::FRESH, 0.0);
+        (self.body_turned, self.turned) = (false, 0);
         self.ens = ens;
         self.ens_mix = ens_mix;
         self.passes = color_passes(color) as u8;
@@ -783,7 +795,7 @@ impl StringVoice {
 
     /// Whether BODY and the ensemble run, as played: what the note bills.
     pub(super) fn runs(&self) -> (bool, bool) {
-        (self.body_mix.runs(), self.ens_mix > 0.0)
+        (self.body_at.now() > 0.0, self.ens_mix > 0.0)
     }
 
     /// Per block, after any retune: the heads sized to the line in use.
@@ -910,15 +922,28 @@ impl StringVoice {
         (s.frac, self.disp, self.ens) = (h.ap, h.disp, h.ens);
     }
 
-    /// `buf` through BODY at `amount`, outside the loop, in place: a turn
-    /// glides, ramped over each block.
+    /// `buf` through BODY at `amount`, outside the loop, in place; a turned
+    /// BODY glides there.
     pub(super) fn colour(&mut self, buf: &mut [f32; chimera_hal::BLOCK_SIZE], amount: f32) {
-        let to = Body::mix(amount);
-        if to == self.body_mix {
-            self.body.process_block(buf, to);
-        } else {
-            self.body_mix = self.body.glide(buf, self.body_mix, amount);
+        match self.body_at.step(amount) {
+            None => self.body.process_block(buf, Body::mix(amount)),
+            Some(moved) => {
+                self.body_turned = true;
+                self.turned = if self.stiff {
+                    ModalEngine::TURNED_STRING
+                } else {
+                    ModalEngine::TURNED_SYMPATHETIC
+                };
+                self.body.glide(buf, moved);
+            }
         }
+    }
+
+    /// How far a BODY turned under this note may have put its output below
+    /// its loudest, as a ratio; 1 unturned. BODY's gain lies between 2 (its
+    /// loudest peak, `Body::process`) and ⅔ (its dry at 1).
+    pub(super) fn quiet_span(&self) -> f32 {
+        if self.body_turned { 3.0 } else { 1.0 }
     }
 }
 

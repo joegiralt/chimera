@@ -147,9 +147,14 @@ impl Rig {
 
     /// A Sound load into `part` (INIT on ALGO), REPLACE answered.
     pub fn load(&mut self, part: usize) {
+        self.load_init(part, EngineType::Algo);
+    }
+
+    /// `load`, INIT on `engine`.
+    pub fn load_init(&mut self, part: usize, engine: EngineType) {
         let src = PartSource {
             part: PartId::ALL[part],
-            from: PartFrom::Init(EngineType::Algo),
+            from: PartFrom::Init(engine),
         };
         super::project::load_anyway(&mut self.p, self.t, src).unwrap();
     }

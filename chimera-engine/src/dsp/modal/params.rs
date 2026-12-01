@@ -208,28 +208,6 @@ pub(super) struct Macros {
 /// The share of the way to the block's value each block eases.
 pub(super) const EASE: f32 = 0.3;
 
-/// BODY's, COUPLE's and HALO's: the knobs' 30 ms a block of 64 at 48 kHz,
-/// `1 − exp(−64 / 1440)`.
-const LIVE_GLIDE: f32 = 0.0435;
-/// A sample's share of a block's ramp.
-pub(super) const BLOCK_SHARE: f32 = 1.0 / 64.0;
-const _: () = assert!(
-    chimera_hal::BLOCK_SIZE == 64,
-    "BLOCK_SHARE and LIVE_GLIDE are a block of 64's"
-);
-/// So near its value, a glide lands on it.
-const LIVE_LAND: f32 = 1e-3;
-
-/// Where a live setting at `now` is after this block on its way to `to`.
-pub(super) fn glide_live(now: f32, to: f32) -> f32 {
-    let left = to - now;
-    if left.abs() <= LIVE_LAND {
-        to
-    } else {
-        now + LIVE_GLIDE * left
-    }
-}
-
 impl Macros {
     pub fn of(p: &ModalParams) -> Self {
         Self {
@@ -373,8 +351,7 @@ const fn macro_(id: u8, label: &'static str, default: f32) -> ParamSpec {
     s
 }
 
-/// Read every block and glided by the model itself (`LIVE_GLIDE`, ADR
-/// 0360), not modulatable.
+/// Read every block and glided by the model itself (`live`, ADR 0360), not modulatable.
 const fn live(id: u8, label: &'static str, default: f32) -> ParamSpec {
     unit(id, label, default, Smoothing::Own)
 }

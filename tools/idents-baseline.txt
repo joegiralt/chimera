@@ -1107,7 +1107,7 @@ chimera-engine/src/dsp/modal/rings.rs 7
 chimera-engine/src/dsp/modal/string.rs 77
 chimera-engine/src/dsp/modal/string/pluck.rs 12
 chimera-engine/src/dsp/modal/string/tests.rs 46
-chimera-engine/src/dsp/modal/sympathetic.rs 30
+chimera-engine/src/dsp/modal/sympathetic.rs 29
 chimera-engine/src/dsp/modal/tests.rs 79
 chimera-engine/src/dsp/modulator/env_a.rs 47
 chimera-engine/src/dsp/modulator/func.rs 43
