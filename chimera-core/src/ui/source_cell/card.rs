@@ -240,11 +240,14 @@ impl SourceCell {
         let tape = &p.part(part).sound.params.tape;
         let cost = card_cost(size).unwrap_or_default();
         let (detents, last, now) = match silent::offers_card(tape, cost, Some(head)) {
-            true => (
-                detents - detents.signum(),
-                Some(Landing::Card(stem)),
-                Stands::Here,
-            ),
+            true => {
+                self.heads.put(*head);
+                (
+                    detents - detents.signum(),
+                    Some(Landing::Card(stem)),
+                    Stands::Here,
+                )
+            }
             false => {
                 if !tape.way().plays(head.shape) {
                     card.refuse(stem, tape.way());
@@ -363,7 +366,11 @@ impl SourceCell {
                 to,
             } => match read_head(s, r, stem, size) {
                 Ok(h) => {
-                    self.heads.put(h);
+                    // A chase's: kept once it is known to play there.
+                    let chased = to == HeadFor::Name && self.stands(part, stem);
+                    if !chased {
+                        self.heads.put(h);
+                    }
                     let sound = &p.part(part).sound;
                     match to {
                         HeadFor::Pick if sound.source_ref() == Some(h.sref) => {
@@ -380,9 +387,7 @@ impl SourceCell {
                             self.load_in(p, part);
                         }
                         // Read, it can't play there: on to the next that may.
-                        HeadFor::Name if self.stands(part, stem) => {
-                            self.named_in(p, part, &h, size);
-                        }
+                        HeadFor::Name if chased => self.named_in(p, part, &h, size),
                         HeadFor::Pick | HeadFor::Load | HeadFor::Name | HeadFor::Label => {}
                     }
                 }

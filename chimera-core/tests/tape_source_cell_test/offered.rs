@@ -530,3 +530,81 @@ fn picky_is_what_plays_refuses() {
         assert_eq!(way.picky(), refuses, "{way:?}");
     }
 }
+
+/// A chase past two pool tables, its card all plain: turned back while a
+/// head is read, SOURCE counts from the pool row it met, which the Part
+/// doesn't play yet.
+#[test]
+fn a_chase_turned_back_counts_from_the_pool_row_it_met() {
+    let (first, second) = (wave_table(40, "SAW"), wave_table(41, "SQUARE"));
+    for (back, want) in [(-2, &second), (-3, &first), (-9, &first), (-1, &second)] {
+        let mut rig = Rig::new(&plain(3, |_| true));
+        rig.pool(&[&first, &second]);
+        rig.tape(|t| t.machine = TapeMachine::Wave);
+        rig.turn(1);
+        assert_eq!(rig.sound().source_ref(), Some(first.0.sref));
+        // The second table, then two more: a head to read.
+        feed(&mut rig.ui, Input::turn(EncoderId::A, 3));
+        assert!(rig.ui.card_pending(), "reading");
+        feed(&mut rig.ui, Input::turn(EncoderId::A, back));
+        while rig.ui.card_pending() {
+            rig.work();
+        }
+        assert_eq!(card_row(&rig), None, "{back}");
+        assert_eq!(rig.sound().source_ref(), Some(want.0.sref), "{back}");
+    }
+}
+
+/// A program change while a chase reads: the Sound it loads is never given
+/// the pool source the chase met, whether the change waits for the card or
+/// not.
+#[test]
+fn a_program_change_mid_chase_keeps_its_sound() {
+    use chimera_core::MidiChannel;
+    use chimera_core::midi_in::{CtrlEvent, Port};
+    use chimera_core::project::SlotId;
+    use chimera_core::ui::midi_settings::MidiSettings;
+    use chimera_midi::ctl::Ctl;
+    use chimera_midi::value::{U7, U14};
+    let (first, second) = (wave_table(40, "SAW"), wave_table(41, "SQUARE"));
+    let mut rig = Rig::new(&plain(6, |_| true));
+    rig.pool(&[&first, &second]);
+    rig.ui.set_midi(MidiSettings::DEFAULT.with_program_in(true));
+    // Slot 1: another TAPE Sound, with no source.
+    let mut other = Sound::init(EngineType::Tape);
+    other.name = SoundName::new("OTHER").unwrap();
+    other.params.tape.machine = TapeMachine::Wave;
+    rig.ui
+        .project_mut()
+        .pool_store(SlotId::ALL[0], &other)
+        .unwrap();
+    rig.tape(|t| t.machine = TapeMachine::Wave);
+    rig.turn(1);
+    feed(&mut rig.ui, Input::turn(EncoderId::A, 4));
+    rig.work();
+    assert!(rig.ui.card_pending(), "reading");
+    let channel: MidiChannel = rig.ui.project().part(P1).mix.channel;
+    let change = CtrlEvent::Ctl(
+        channel,
+        Ctl::Program {
+            bank: Some(U14::from_parts(U7::ZERO, U7::ZERO)),
+            program: U7::ZERO,
+        },
+    );
+    rig.ui.hear_ccs(
+        [(Port::Din, change)].into_iter(),
+        chimera_hal::Ms(1_000),
+        true,
+    );
+    assert_eq!(rig.sound().name.as_str(), "OTHER", "loaded mid-chase");
+    for _ in 0..40 {
+        rig.work();
+        rig.ui.hear_ccs(
+            core::iter::empty::<(Port, CtrlEvent)>(),
+            chimera_hal::Ms(2_000),
+            true,
+        );
+    }
+    assert!(!rig.ui.card_pending(), "the chase ended");
+    assert_eq!(rig.sound().source_ref(), None, "its own: none");
+}

@@ -22,7 +22,7 @@ SOURCE turned through every source in the pool and every file on the card, whate
 
 ## Consequences
 - The first turn over a card with many plain files on WAVE reads each head in turn, BUSY over it. What was found unplayable is remembered until the card is listed again or another machine refuses a file, so no later turn reads it.
-- Detents turned under BUSY add up, so no row is stepped over unread. A file whose head won't read stops the turn on it with its words; the next turn goes on from it, and SOURCE never comes back to it.
+- Detents turned under BUSY add up, so no row is stepped over unread. A file whose head won't read stops the turn on it with its words; the next turn goes on from it, and no turn ends by coming back to it, though turning over it again stops on it again.
 - A fast turn reaches that last row because it counts the rows that play: on WAVE and TRON it reads each unread file it meets; on the rest any file may play, and it reads only the one it lands on.
 - Flash: bank 2's lines in `tools/bank2-budget.txt` name this ADR, for it and the 0.4.1 UI bugs beside it.
 - The rule sits in bank 2 (`ui::notes::silent`), the turn's in `source_cell::card`; with bank 2 closed SOURCE doesn't turn, as before.

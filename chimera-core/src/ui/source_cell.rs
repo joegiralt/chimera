@@ -40,8 +40,9 @@ use crate::ui::view::SourceState;
 
 /// What one UI pass reads of a card-row load, and of a head.
 pub const STEP_BYTES: u32 = 4096;
-/// Heads kept for their names (spec § 3).
-pub const HEAD_CACHE: usize = 16;
+/// Heads kept for their names (spec § 3's 16, less the one a file the
+/// machine refuses took: those aren't kept).
+pub const HEAD_CACHE: usize = 15;
 
 pub const SOURCE_MISSING: &str = "SOURCE MISSING";
 pub const NOT_ON_CARD: &str = "SOURCE NOT ON CARD";
@@ -480,6 +481,8 @@ pub(crate) struct Listed {
     refused: [u32; MAX_TAPES / 32],
     chase: Option<Chase>,
 }
+
+const _: () = assert!(MAX_TAPES.is_multiple_of(32), "`refused` has a bit a file");
 
 impl Listed {
     #[inline(always)]
