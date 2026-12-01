@@ -16,7 +16,7 @@ Four VA modes alias more than they could when an oscillator steps (a saw or puls
 | MAX (private #672) | A saw's or pulse's step swaps the larger wave | −34.5, −48.9 dB | 60 billed: 7 to 6 voices with the master tape, 7 and 5 (rev V, rev Y) as before; bank 1 +208 B |
 | FM (private #650) | A saw or pulse OSC 2 steps OSC 1's rate | −23.3, −47.3 dB in the worst cell (saw on saw, C6); worst of all after −39.7 dB, a cell 2.4 dB worse than before | 70 billed with a stepped OSC 2: 7 to 6 voices on rev V, beside ORBIT and with the master tape; bank 1 about −1,000 B |
 
-Voices at INIT's filter, by `cost_test`'s rooms. The fixes' cycles are counted on the release ELF, not read on the unit.
+Voices at INIT's filter, by `cost_test`'s rooms, every effect awake (ADR 0361). The fixes' cycles are counted on the release ELF, not read on the unit.
 
 ## Decision
 1. The four modes keep their 0.4 sound. Their aliasing is a known property of the design, not an open bug.
