@@ -147,7 +147,7 @@ fn a_refill_is_a_clear_and_a_pluck() {
         let ens = Ensemble::new(0.0, 3.0, 48_000);
         let pluck = |v: &mut StringVoice, note: u8| {
             let f = (note_to_freq(note), 48_000);
-            v.pluck(f, None, 0.7, (0.0, (0.0, ens)), 0.3);
+            v.pluck(f, None, 0.7, (0.0, ens), 0.3);
         };
         let mut a = voice();
         pluck(&mut a, first);
@@ -175,13 +175,7 @@ fn a_pluck_is_zero_mean() {
     for (note, color) in [(24, 0.0), (60, 0.8), (108, 1.0)] {
         let mut v = voice();
         let ens = Ensemble::new(0.0, 3.0, 48_000);
-        v.pluck(
-            (note_to_freq(note), 48_000),
-            None,
-            1.0,
-            (0.0, (0.0, ens)),
-            color,
-        );
+        v.pluck((note_to_freq(note), 48_000), None, 1.0, (0.0, ens), color);
         v.shape(0.2);
         let (line, len) = (v.string.line().0, v.string.delay);
         let mean = line[..len].iter().sum::<f32>() / len as f32;
@@ -233,7 +227,7 @@ fn render_is_tick_bit_for_bit() {
             let (mut fast, mut slow) = (voice(), voice());
             for v in [&mut fast, &mut slow] {
                 let ens = Ensemble::new(1.0, 3.0, 48_000);
-                v.pluck((freq, 48_000), structure, 1.0, (0.3, (ens_mix, ens)), 0.8);
+                v.pluck((freq, 48_000), structure, 1.0, (ens_mix, ens), 0.8);
                 v.shape(0.2);
             }
             for block in 0..200 {
@@ -269,7 +263,7 @@ fn a_drifted_ensemble_never_reads_past_its_reach() {
                 (note_to_freq(note), 48_000),
                 Some(0.5),
                 1.0,
-                (0.0, (1.0, ens)),
+                (1.0, ens),
                 0.8,
             );
             v.set_ensemble();
@@ -364,7 +358,7 @@ fn dispersion_stays_in_tune_and_in_bounds() {
                 (freq, 48_000),
                 Some(s),
                 1.0,
-                (0.0, (0.0, Ensemble::default())),
+                (0.0, Ensemble::default()),
                 0.8,
             );
             let (period, _, w) = loop_at(freq, 48_000);

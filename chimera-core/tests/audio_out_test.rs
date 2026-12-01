@@ -183,6 +183,54 @@ fn kicks_are_live_once_audio_and_the_tick_both_move() {
     assert!(wrap.live(1, 0), "counters wrap");
 }
 
+/// A UI loop that stops passing keeps its beat `UI_HANG` at most, across
+/// the ms clock's wrap too; a beat starts it over.
+#[test]
+fn a_hung_ui_loop_stops_the_kicks_after_its_window() {
+    use chimera_core::audio_out::{UI_HANG, UiBeat};
+    use chimera_hal::Ms;
+    const UI_HANG_MS: u32 = UI_HANG.get();
+    for start in [0, 12_345, u32::MAX - UI_HANG_MS / 2] {
+        let ui = UiBeat::new();
+        let at = |ms: u32| Ms(start.wrapping_add(ms));
+        ui.beat(at(0));
+        assert!(ui.alive(at(0)));
+        assert!(ui.alive(at(UI_HANG_MS - 1)));
+        assert!(!ui.alive(at(UI_HANG_MS)), "hung from {start}");
+        ui.beat(at(UI_HANG_MS - 1));
+        assert!(ui.alive(at(2 * UI_HANG_MS - 2)));
+    }
+}
+
+/// The UI's window outlasts every wait that beats only as it starts.
+const _: () = {
+    use chimera_core::audio_out::UI_HANG;
+    const UI_HANG_MS: u32 = UI_HANG.get();
+    assert!(
+        chimera_image::regs::ERASE_TIMEOUT_MS < UI_HANG_MS,
+        "an erase"
+    );
+    // A whole render and flush with nothing playing: an estimate, not read
+    // on the unit (the flush alone is 25 ms, 153,600 B at 50 MHz).
+    const LAP_MS: u32 = 100;
+    // The least a full voice budget leaves the UI.
+    const UI_PERCENT: u32 = 100 - chimera_core::hw::AUDIO_BUDGET_PERCENT;
+    assert!(
+        LAP_MS * 100 / UI_PERCENT < UI_HANG_MS,
+        "a lap under a full voice budget"
+    );
+    assert!(chimera_core::console::ANSWER_MS < UI_HANG_MS, "an answer");
+    assert!(
+        chimera_core::console::STALL_MS < UI_HANG_MS,
+        "a stalled answer"
+    );
+    #[cfg(feature = "card-put")]
+    assert!(
+        chimera_core::console::PUT_STALL_MS < UI_HANG_MS,
+        "a put's byte"
+    );
+};
+
 #[test]
 fn rearm_waits_for_stream_0s_wrap() {
     assert!(rearm_due(true, true));

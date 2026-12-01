@@ -132,10 +132,7 @@ impl ModalEngine {
                     (freq, sample_rate),
                     Some(m.structure),
                     vel * params.excite,
-                    (
-                        params.body,
-                        ensemble(params, rate_hz(params.ens_rate), sample_rate),
-                    ),
+                    ensemble(params, rate_hz(params.ens_rate), sample_rate),
                     params.color,
                 );
             }
@@ -170,11 +167,11 @@ impl ModalEngine {
                     (freq, sample_rate),
                     None,
                     vel * params.excite,
-                    (params.body, ens),
+                    ens,
                     params.color,
                 );
                 if let Some(set) = pool.halo(&v.halo) {
-                    set.note_on(sample_rate as f32 / freq, chord_of(m.structure), params);
+                    set.note_on(sample_rate as f32 / freq, chord_of(m.structure));
                 }
             }
         }

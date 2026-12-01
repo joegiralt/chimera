@@ -22,7 +22,7 @@ pub struct Stats {
     pub audio: AudioStats,
     pub loop_avg_us: u32,
     pub loop_peak_us: u32,
-    /// `None`: nothing streams in this build.
+    /// `None`: nothing streams in this build, or bank 2 is closed.
     pub streams: Option<StreamTally>,
     /// `None`: no USB interrupt in this build.
     pub usb: Option<UsbTally>,

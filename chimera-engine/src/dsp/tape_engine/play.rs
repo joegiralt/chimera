@@ -25,6 +25,7 @@ impl TapeDeck {
         sample_rate: u32,
         mut streams: Option<&mut StreamPort<'_, '_>>,
     ) {
+        self.follow_drag(p, sample_rate);
         let v = match self.row_of(src) {
             Some(Row::Streamed(held, d)) => {
                 self.play_streamed(out, p, (held, d, src), sample_rate, streams);

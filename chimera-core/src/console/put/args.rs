@@ -2,17 +2,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use chimera_hal::store::{Dir, FileName};
+#[cfg(feature = "source-writer")]
+use chimera_hal::units::Bytes;
 
 use super::super::{Arg, Words};
-#[cfg(feature = "source-writer")]
-use super::TAPES;
 use super::{
     BANK1, BANK2, BEDS, BEDS_MAX_BYTES, MAPS, OVER, PROJECTS, RESUME, SOUNDS, TUNING_MAX_BYTES,
     TUNINGS,
 };
 #[cfg(feature = "source-writer")]
-use crate::storage::Stem;
+use super::{PUT_MAX_BYTES, TAPES};
 use crate::storage::{AbFile, LibId, ProjectId};
+#[cfg(feature = "source-writer")]
+use crate::storage::{Stem, source_name};
 
 /// Digits only, at most `max` of them, in `radix`. Out of line: inlined
 /// at each of its four calls it doubled `PutArg::parse`.
@@ -159,6 +161,24 @@ pub struct PutArg {
     pub size: u32,
     pub crc: u32,
     pub resume: bool,
+}
+
+impl PutArg {
+    /// The TAPE source whose data this asks to write, and its size: what
+    /// the card makes room for first. `None` for any other file, a resumed
+    /// one and one `put` refuses for its size.
+    #[cfg(feature = "source-writer")]
+    #[inline(always)]
+    pub fn new_source(&self) -> Option<(FileName, Bytes)> {
+        if let PutTo::Source(stem) = self.to
+            && !self.resume
+            && self.size <= PUT_MAX_BYTES
+        {
+            Some((source_name(stem), Bytes::new(self.size)))
+        } else {
+            None
+        }
+    }
 }
 
 impl Arg for PutArg {

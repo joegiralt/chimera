@@ -89,6 +89,21 @@ fn a_tape_part_reads_needs_update_while_bank2_is_closed() {
     assert_eq!(warn(Va, Some(Empty)), None, "VA plays from bank 1");
 }
 
+/// ALGO's block and MODAL's are bank 2's too (ADR 0212, 0215): silent
+/// while it isn't open, so their Parts warn as TAPE's do (private #803).
+#[test]
+fn an_algo_or_modal_part_warns_while_bank2_is_closed() {
+    door_as_streamed();
+    for engine in [EngineType::Algo, EngineType::Modal] {
+        let closed = warn(engine, Some(Bank2Status::Empty));
+        assert_eq!(closed, Some(NEEDS_UPDATE_CELL), "{engine:?}");
+        assert_eq!(warn(engine, Some(open())), None, "{engine:?}");
+        assert_eq!(warn(engine, None), None, "{engine:?}, no bank 2");
+    }
+    let drum = warn(EngineType::Drum, Some(Bank2Status::Empty));
+    assert_eq!(drum, None, "DRUM plays from bank 1");
+}
+
 /// DECK's MODEL reads NEEDS UPDATE in the focus band, its last word in the
 /// cell; open, its model.
 #[test]

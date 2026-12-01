@@ -200,10 +200,9 @@ fn test_folder_mid_note() {
 
 // ── KS+ String: live parameter tests ────────────────────────────────
 
-/// BODY is a model-page setting, latched at note-on (spec § 1): a
-/// mid-note change leaves the sounding note alone.
+/// BODY moves a sounding note (ADR 0360).
 #[test]
-fn test_string_body_latched_at_note_on() {
+fn test_string_body_mid_note() {
     let setup = |p: &mut ParamSnapshot| {
         *p = ParamSnapshot::for_engine(EngineType::Modal);
         p.modal.mode = ResonatorMode::String;
@@ -214,12 +213,12 @@ fn test_string_body_latched_at_note_on() {
     assert!(
         kept.iter()
             .zip(&turned)
-            .all(|(a, b)| a.to_bits() == b.to_bits()),
-        "BODY moved a sounding note"
+            .any(|(a, b)| a.to_bits() != b.to_bits()),
+        "BODY left a sounding note alone"
     );
 }
 
-/// ENS DEPTH, RATE and MIX are latched at note-on too (spec § 1).
+/// ENS DEPTH, RATE and MIX are latched at note-on (spec § 1).
 #[test]
 fn test_string_ens_latched_at_note_on() {
     let setup = |p: &mut ParamSnapshot| {

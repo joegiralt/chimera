@@ -15,7 +15,7 @@ use chimera_core::dsp::algo::plan::OPS;
 use chimera_core::dsp::engines::EngineSlot;
 use chimera_core::dsp::filter::FilterKind;
 use chimera_core::dsp::filter::k2040::K2040Voice;
-use chimera_core::dsp::fx_bus::FxBus;
+use chimera_core::dsp::fx_bus::awake::{Fx, FxSet, bus_cost};
 use chimera_core::dsp::modal::ResonatorMode;
 use chimera_core::dsp::modulator::{EnvSlot, EnvType, FuncMode, LfoType};
 use chimera_core::dsp::va::noise::NoiseKind;
@@ -394,11 +394,12 @@ fn model(s: &Sound) -> u32 {
     core + filter_model(p, m) + routes_model(p, m) + rest_model(p, m)
 }
 
-/// Voices of `bill` a sample on rev V beside the bus, the control
-/// reserve and one Part's first voice (QUAD, no ORBIT): the pool caps it.
-fn voices(bill: u32) -> (u32, u32) {
+/// Voices of `bill` a sample on rev V beside the bus with `on` awake, the
+/// control reserve and one Part's first voice (QUAD, no ORBIT): the pool
+/// caps it.
+fn voices(bill: u32, on: FxSet) -> (u32, u32) {
     let room = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0
-        - FxBus::COST.0
+        - bus_cost(on).0
         - chimera_core::budget::CONTROL_RESERVE.0
         - chimera_core::budget::PART_FIRST.0;
     let n = room / bill;
@@ -431,9 +432,17 @@ fn every_factory_sound_is_billed_at_or_over_its_reading() {
         let bill = Voice::cost(&s.params, &s.mod_state).0;
         let read = model(&s);
         let margin = i64::from(bill) - i64::from(read);
-        let (v, room) = voices(bill);
+        let (v, room) = voices(bill, FxSet::ALL);
+        // The effects its own sends wake, and none (ADR 0361).
+        let own = Fx::ALL
+            .into_iter()
+            .zip(&s.params.out.sends)
+            .fold(FxSet::EMPTY, |set, (fx, send)| {
+                set.with_if(fx, send.get() > 0.0)
+            });
+        let ((sent, _), (asleep, _)) = (voices(bill, own), voices(bill, FxSet::EMPTY));
         println!(
-            "BILL\t{name}\t{:?}\tbill {bill}\tmodel {read}\tmargin {margin}\tvoices {v} ({room} by room)",
+            "BILL\t{name}\t{:?}\tbill {bill}\tmodel {read}\tmargin {margin}\tvoices {v} ({room} by room), {sent} its sends alone, {asleep} effects off",
             s.params.engine(),
         );
         let floor = KNOWN_UNDER.iter().find(|k| k.0 == name).map_or(0, |k| k.1);

@@ -3,10 +3,11 @@
 
 //! `ed since <n>`: the editor pulls what changed. `<n>` is the number of
 //! the last answer it got (`0`: nothing yet). The unit keeps, per section,
-//! a copy of what it last reported, and the last answer's number (`Gen`);
-//! if `<n>` is it, each section's live state is compared with its copy, at
-//! f32 bits, and only what differs is answered, else everything
-//! (ADR 0276, 0285, 0289). The answer:
+//! a copy of what it last reported, and each of two clients' last answer's
+//! number (`Gen`) and what it hasn't been told since (`clients`, ADR 0354);
+//! if `<n>` is a client's, each section's live state is compared with its
+//! copy, at f32 bits, and only what differs or wasn't told is answered,
+//! else everything (ADR 0276, 0285, 0289). The answer:
 //!
 //! ```text
 //! (an empty line, opening every answer holding a whole section)
@@ -57,8 +58,9 @@
 //! at its turn since the last answer (`edits::Refusals`, the newest four),
 //! in its toast's words, at the end of PART; one refused at `ERR` time is
 //! said in that answer alone. Only the followed Part's, and only while PART
-//! is a diff: a whole PART says none, and every answer to the number last
-//! issued drops them; another's leaves them (ADR 0337). The
+//! is a diff: a whole PART says none, and every answer to a client's own
+//! number drops that client's; a new client takes on those the one answered
+//! last wasn't told (ADR 0337, 0354). The
 //! number moves before the answer is written, so an answer that never
 //! reached the editor leaves it asking with a stale one: everything again.
 //!
@@ -81,7 +83,6 @@ use crate::addr::BlockRef;
 use crate::console::ANSWER_BYTES_MAX;
 use crate::dsp::chorus::ChorusMode;
 use crate::dsp::delay::{DelaySync, DelayType};
-use crate::dsp::rev::sync::FoldState;
 use crate::dsp::reverb::ReverbType;
 use crate::orbit::scene::{SCENES, SceneIdx};
 use crate::project::{PartId, PartStatus, ProjectStatus, part_status};
@@ -92,17 +93,22 @@ use chimera_engine::block::DiskCode;
 use chimera_engine::fmt_buf::{ByteCount, Fnv64};
 use chimera_engine::params::EngineType;
 
+mod clients;
+mod clock;
 mod panels;
 mod sections;
 mod slots;
 mod walk;
 
+pub(super) use clients::CLIENTS;
+use clients::{Asker, Client, Clients, SetLine};
+use clock::ClockSeen;
 use panels::{PANELS, panels, same_panels, shown_at};
 pub use panels::{PANELS_MAX, panels_used};
 pub(super) use slots::Described;
 use slots::described_in;
 pub use slots::slots_used;
-use walk::values;
+use walk::{Say, values};
 
 /// The number of an answer: never 0 (that is the editor's "I have
 /// nothing"), and under a billion so it fits the nine digits `ed since`
@@ -210,13 +216,14 @@ const fn settings_slots() -> usize {
 
 /// What an answer's sections read: the box, its cells' context, the
 /// refusals PART says, and the synced cells' clock, read once so both
-/// passes see one fold (private #1059).
+/// passes see one fold (private #1059); and whose answer it is.
 #[derive(Clone, Copy)]
 struct Reading<'a> {
     ui: &'a UiState,
     own: &'a CellOwn,
     refused: &'a Refusals,
     clock: ClockSeen,
+    who: Client,
 }
 
 lit!(
@@ -247,6 +254,9 @@ enum Pass {
     Measure,
     /// Write it, and keep what it said.
     Commit,
+    /// Count the lines beside the values and the refusals: what another
+    /// client must hear whole once this answer brings the copy up to date.
+    Beside,
 }
 
 /// A part of `since`'s answer, with its own copy and its own rule for
@@ -391,72 +401,6 @@ impl QuarterBpm {
     }
 }
 
-/// What the synced cells' texts read beyond their own values, when last
-/// reported: the reverb's (the box's `rev_text_key`: PRE-DLY's pull in
-/// HALL's plate zone, the tempo and the reverb's fold a synced cell's
-/// note reads) and the delay's fold, which its note reads (ADR 0302,
-/// `delay_sync::note_text`). A change answers the block whose texts read
-/// what moved, `again`. 8 B, as the `u64` it replaces.
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct ClockSeen {
-    /// PRE-DLY's pull, its bits.
-    pre: u32,
-    tempo: QuarterBpm,
-    rev: FoldState,
-    delay: FoldState,
-}
-
-/// The buses whose values are answered again under unchanged bits.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Again {
-    Reverb,
-    Delay,
-    Both,
-}
-
-impl Again {
-    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.again_has"))]
-    fn has(self, at: EdBlock) -> bool {
-        match (self, at) {
-            (Again::Reverb | Again::Both, EdBlock::Bus(BusBlock::Reverb))
-            | (Again::Delay | Again::Both, EdBlock::Bus(BusBlock::Delay)) => true,
-            (Again::Reverb | Again::Delay | Again::Both, _) => false,
-        }
-    }
-}
-
-impl ClockSeen {
-    /// Read once an answer (`Reading`): the tempo and the reverb's fold
-    /// from the cells' own snapshot, the delay's fold from the meter.
-    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.clock_now"))]
-    fn now(ui: &UiState, own: &CellOwn) -> ClockSeen {
-        let pre = crate::dsp::reverb::plate_pull(&ui.project().perf().fx.reverb).predelay;
-        let (t, rev) = own.rev_clock;
-        ClockSeen {
-            pre: pre.to_bits(),
-            tempo: QuarterBpm::of(t),
-            rev,
-            delay: crate::meter::delay_fold(),
-        }
-    }
-
-    /// The buses whose texts moved since `self`, if any: the delay's note
-    /// reads its fold alone, the reverb's cells the rest.
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_ed.since.clock_again")
-    )]
-    fn again(self, now: ClockSeen) -> Option<Again> {
-        let rev = (self.pre, self.tempo, self.rev) != (now.pre, now.tempo, now.rev);
-        match (rev, self.delay != now.delay) {
-            (false, false) => None,
-            (true, false) => Some(Again::Reverb),
-            (false, true) => Some(Again::Delay),
-            (true, true) => Some(Again::Both),
-        }
-    }
-}
-
 /// PART's copy: protocol 3's.
 struct PartCopy {
     seen: Option<Seen>,
@@ -466,8 +410,7 @@ struct PartCopy {
 }
 
 /// ROUTES' copy: the Part's routes as last reported, and whose. `kept`
-/// is uninit while `seen` is `None`: `EdState::new`, which bank 1 builds
-/// in place, writes no copy.
+/// is uninit while `seen` is `None`: `EdState::new` writes no copy.
 struct RoutesCopy {
     seen: Option<(PartId, EngineType)>,
     kept: MaybeUninit<Routes>,
@@ -622,7 +565,7 @@ struct OrbitKept {
 }
 
 /// ORBIT's copy, made on its first use (a set's check or an answer):
-/// `EdState::new`, which bank 1 builds in place, writes a byte for it.
+/// `EdState::new` writes a byte for it.
 struct OrbitCopy {
     /// What `describe` lists of its slots, its words.
     listed: [u32; ORBIT_WORDS],
@@ -650,11 +593,11 @@ impl OrbitCopy {
     }
 }
 
-/// What `ed since` keeps: the last answer's number, the sections it still
-/// owes whole, and each section's copy. The shell owns it, in `EdState`.
+/// What `ed since` keeps: its clients, and each section's copy, which they
+/// share. The shell owns it, in `EdState`.
 pub struct EdSince {
-    issued: Option<Gen>,
-    owed: Sections,
+    /// Made by the first answer.
+    clients: Option<Clients>,
     part: PartCopy,
     routes: RoutesCopy,
     mixer: MixerCopy,
@@ -667,8 +610,7 @@ impl EdSince {
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.new.1"))]
     pub const fn new() -> EdSince {
         EdSince {
-            issued: None,
-            owed: Sections::ALL,
+            clients: None,
             part: PartCopy {
                 seen: None,
                 last: [Bits(0); SLOTS],
@@ -729,7 +671,7 @@ impl EdSince {
         &mut self,
         held: Option<Gen>,
         ui: &UiState,
-        refused: &mut Refusals,
+        refused: &mut [Refusals; CLIENTS],
         w: &mut dyn Write,
     ) -> fmt::Result {
         self.answer_within(held, ui, refused, w, ANSWER_BYTES_MAX)
@@ -747,18 +689,29 @@ impl EdSince {
         &mut self,
         held: Option<Gen>,
         ui: &UiState,
-        refused: &mut Refusals,
+        refused: &mut [Refusals; CLIENTS],
         w: &mut dyn Write,
         max: usize,
     ) -> fmt::Result {
-        let known = held.is_some() && held == self.issued;
-        let owed = if known { self.owed } else { Sections::ALL };
+        let clients = self.clients.get_or_insert_with(Clients::new);
+        let (who, asker) = clients.asking(held);
+        let owed = match asker {
+            Asker::Current => clients.owed(who),
+            Asker::LostOne | Asker::New => Sections::ALL,
+        };
+        let [first, second] = refused;
+        let (refused, others) = match who {
+            Client::First => (first, &*second),
+            Client::Second => (second, &*first),
+        };
+        // What the client answered last wasn't told, as it may be that one
+        // (a reloaded page): never what it was (ADR 0337).
+        if asker == Asker::New {
+            *refused = *others;
+        }
         let own = ui.cell_own();
         let clock = ClockSeen::now(ui, &own);
-        let m = match self.issued {
-            Some(g) => g.next(),
-            None => Gen::FIRST,
-        };
+        let m = clients.next();
         // The empty line and the longest `OK` line, always room for both.
         let tail = "\nOK 999999999 more\n".len();
         let room = max.saturating_sub(tail);
@@ -770,6 +723,7 @@ impl EdSince {
                 own: &own,
                 refused,
                 clock,
+                who,
             };
             let w_s = self.section(s, owed.has(s), at, Pass::Measure, &mut size)?;
             if size.0 > room {
@@ -781,9 +735,11 @@ impl EdSince {
                 whole |= w_s;
             }
         }
-        self.issued = Some(m);
         // What isn't taken is owed: whole next time.
-        self.owed = Sections(Sections::ALL.0 & !take.0);
+        let left = Sections(Sections::ALL.0 & !take.0);
+        if let Some(clients) = &mut self.clients {
+            clients.issue(who, m, left);
+        }
         if whole {
             // The editor ignores an empty line. It ends a fragment a cut-off
             // answer left, so a header is never glued onto it.
@@ -796,22 +752,46 @@ impl EdSince {
                     own: &own,
                     refused,
                     clock,
+                    who,
                 };
+                self.tell_other(s, at)?;
                 self.section(s, owed.has(s), at, Pass::Commit, w)?;
             }
         }
         // Said, stale or not the followed Part's: none kept past an answer
-        // to the number last issued. A stranger's (another client, or one
-        // that lost its place) clears none: the editor's are still owed.
-        if known {
+        // to the client's own number, but one that owed it PART whole.
+        if asker == Asker::Current && !owed.has(Section::Part) {
             refused.clear();
         }
         w.write_str(OK.get())?;
         super::lit::uint(w, m.get())?;
-        if self.owed != Sections::NONE {
+        if left != Sections::NONE {
             w.write_str(MORE.get())?;
         }
         w.write_char('\n')
+    }
+
+    /// Before `section` brings the copy up to date: what moved in it beside the
+    /// values is the other client's whole.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_ed.since.tell_other")
+    )]
+    fn tell_other(&mut self, section: Section, at: Reading<'_>) -> fmt::Result {
+        if self
+            .clients
+            .as_ref()
+            .is_some_and(|clients| clients.other_listens(at.who))
+        {
+            let mut beside = ByteCount(0);
+            let moved = self.section(section, false, at, Pass::Beside, &mut beside)?;
+            if (moved || beside.0 > 0)
+                && let Some(clients) = &mut self.clients
+            {
+                clients.owe_other(at.who, section);
+            }
+        }
+        Ok(())
     }
 
     /// PART: the followed Part's panels, values and TAPE's source.
@@ -831,6 +811,7 @@ impl EdSince {
             own,
             refused,
             clock,
+            who,
         } = at;
         let delay = clock.delay;
         let known = if owed { None } else { self.part.seen };
@@ -876,6 +857,9 @@ impl EdSince {
             }
             i += 1;
         }
+        let Some(clients) = &mut self.clients else {
+            return Ok(false);
+        };
         let d = described_in(&mut self.part.described, Schema::Engine(engine));
         values(
             ui,
@@ -884,9 +868,10 @@ impl EdSince {
             Copy {
                 schema: Schema::Engine(engine),
                 last: &mut self.part.last,
+                unsaid: clients.part.split(who),
                 described: d,
             },
-            texts,
+            Say::texts(texts),
             pass,
             w,
         )?;
@@ -894,6 +879,9 @@ impl EdSince {
             w.write_str(SOURCE.get())?;
             super::lit::text(w, t.as_str())?;
             w.write_str(UNQUOTE.get())?;
+        }
+        if let Pass::Beside = pass {
+            return Ok(!texts);
         }
         // A whole PART is a new start: the refusals before it are stale.
         if same {
@@ -916,15 +904,23 @@ impl EdSince {
     fn orbit_section(
         &mut self,
         owed: bool,
-        ui: &UiState,
-        own: &CellOwn,
-        delay: FoldState,
+        at: Reading<'_>,
         pass: Pass,
         w: &mut dyn Write,
     ) -> Result<bool, fmt::Error> {
+        let Reading {
+            ui,
+            own,
+            clock,
+            who,
+            ..
+        } = at;
         if !cfg!(feature = "orbit") {
             return Ok(false);
         }
+        let Some(clients) = &mut self.clients else {
+            return Ok(false);
+        };
         let c = OrbitCopy::made(&mut self.orbit);
         let now = OrbitSeen {
             clock: ui.orbit().status.source,
@@ -959,9 +955,10 @@ impl EdSince {
         let copy = Copy {
             schema: Schema::Orbit,
             last: &mut kept.last,
+            unsaid: clients.orbit.split(who),
             described: &d,
         };
-        values(ui, own, delay, copy, !whole, pass, w)?;
+        values(ui, own, clock.delay, copy, Say::texts(!whole), pass, w)?;
         let notes = super::orbit::Notes::of(song.live());
         notes.write((!whole).then_some(&kept.notes), w)?;
         if let Pass::Commit = pass {
@@ -985,6 +982,7 @@ impl Default for EdSince {
 struct Copy<'a> {
     schema: Schema,
     last: &'a mut [Bits],
+    unsaid: clients::Split<'a>,
     described: &'a Described,
 }
 

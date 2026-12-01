@@ -10,7 +10,7 @@ use chimera_fat::FatStore;
 use chimera_fat::dir::{ShortName, Slot, lfn_checksum, parse};
 use chimera_fat::volume::{FsKind, Layout, Link, Root, first_partition, layout};
 use chimera_hal::store::{Dir, FileName, Store, StoreError, Unsupported, VolumeId};
-use chimera_hal::units::{BlockCount, FileBlock};
+use chimera_hal::units::{BlockCount, Bytes, FileBlock};
 use core::cell::RefCell;
 use embedded_sdmmc::BlockDevice;
 use image::{

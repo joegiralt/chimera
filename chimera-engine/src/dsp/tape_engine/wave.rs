@@ -34,7 +34,7 @@
 use chimera_hal::BLOCK_SIZE;
 
 use super::params::Way;
-use super::read::{Pos, Shape, SourceView};
+use super::read::{Pos, SourceView};
 use crate::dsp::algo::math::{clampf, exp2};
 
 /// A level's content stops at 0.35 N, so its step is alias-free to
@@ -135,16 +135,11 @@ pub fn next_level(log2_n: u32, step: f32, top: u32) -> u32 {
     l
 }
 
-/// WAVE plays only a `Transwave` whose frames fit its count; TRON refuses
-/// a `ZoneSet`; every other machine plays any source.
+/// `m` plays `v`: its shape (`Way::plays`), and on WAVE a table whose
+/// frames fit its count.
 pub fn playable(m: Way, v: &SourceView<'_>) -> bool {
     let d = v.desc();
-    match m {
-        Way::Wave => d.shape() == Shape::Transwave && top_of(v.frames(), d.count()).is_some(),
-        // Per-key zones are the streamed TRON's (spec § 8).
-        Way::Tron => d.shape() != Shape::ZoneSet,
-        _ => true,
-    }
+    m.plays(d.shape()) && (m != Way::Wave || top_of(v.frames(), d.count()).is_some())
 }
 
 /// The output's share at `cycles` a sample: 1 to `FADE_CYCLES`, 0 from

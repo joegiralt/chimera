@@ -413,7 +413,7 @@ check-door-placed elf:
     pats+=('ui::smart_eq::')
     if grep -qE ' [tT] .*ToastTimer>::shows' <<< "$syms"; then pats+=('ToastTimer>::shows'); fi
     if grep -qE ' [tT] .*Shares>::refusal' <<< "$syms"; then pats+=('Shares>::refusal'); fi
-    for pat in "${pats[@]}" 'midi_map::codec::' 'va::osc::door::' 'va::osc::solo::' 'part_eq::dsp::' 'va::lbfm::render_loop' 'VaEngine>::render_loopfm' 'chimera_engine::lfo_glyph::draw::' 'voice_fx::fuzz::Fuzz' 'voice_fx::look::render' 'filter::clean::Clean>::fed$' 'filter::dirty::Dirty>::fed$' 'filter::ladder::Ladder>::fed$' 'filter::k2040::K2040>::fed::' 'filter::sem::kern::' 'ui::jog::Jog>::pass' 'va::noise::kern::' 'dsp::delay::grain::' 'dsp::delay::tape::' 'dsp::chorus::kern::' 'dsp::grain::core::' 'voice::gate::kern::' 'voice::depth::kern::' 'dsp::modal::kern::' 'dsp::modal::bowed::render_bowed$' 'StringVoice>::render$' 'StringVoice>::colour$' 'algo::engine::kern::' 'algo::kernel::Kernel>::render_ops::' 'ui::pit_tuner::calc::' 'ui::walk::machine_edit_in' 'ui::walk::tape_note_in' 'ui::walk::tape_held_in' 'ui::walk::tape_fmt_in' 'ui::walk::law_text_in' 'ui::walk::delay_note_in' 'ui::walk::readout_word_in' 'ui::walk::tape_writes_in' 'ui::walk::band_note_in' 'stretch::grain::Grains>::on' 'randomize::kern::' 'console::ed::' 'ui::notes::' 'part_peaks::kern::' 'ui::part_meter::' 'rev::duck::run' 'comp_key::kern::' 'Instrument>::clear_avail_in$' 'Instrument>::admit_sym_in$' 'Instrument>::strike_ready_in$' 'Instrument>::ringing_kits_in$' 'Instrument>::follows_in$'; do
+    for pat in "${pats[@]}" 'midi_map::codec::' 'va::osc::door::' 'va::osc::solo::' 'modal::body::Body>::glide$' 'modal::sympathetic::(add_gliding|peak_of|drive)$' 'modal::live::' 'part_eq::dsp::' 'va::lbfm::render_loop' 'VaEngine>::render_loopfm' 'chimera_engine::lfo_glyph::draw::' 'voice_fx::fuzz::Fuzz' 'voice_fx::look::render' 'filter::clean::Clean>::fed$' 'filter::dirty::Dirty>::fed$' 'filter::ladder::Ladder>::fed$' 'filter::k2040::K2040>::fed::' 'filter::sem::kern::' 'ui::jog::Jog>::pass' 'va::noise::kern::' 'dsp::delay::grain::' 'dsp::delay::tape::' 'dsp::chorus::kern::' 'dsp::grain::core::' 'voice::gate::kern::' 'voice::depth::kern::' 'dsp::modal::kern::' 'dsp::modal::bowed::render_bowed$' 'StringVoice>::render$' 'StringVoice>::colour$' 'algo::engine::kern::' 'algo::kernel::Kernel>::render_ops::' 'ui::pit_tuner::calc::' 'ui::walk::machine_edit_in' 'ui::walk::tape_note_in' 'ui::walk::tape_held_in' 'ui::walk::tape_fmt_in' 'ui::walk::law_text_in' 'ui::walk::delay_note_in' 'ui::walk::readout_word_in' 'ui::walk::tape_writes_in' 'ui::walk::band_note_in' 'stretch::grain::Grains>::on' 'randomize::kern::' 'console::ed::' 'ui::notes::' 'part_peaks::kern::' 'ui::part_meter::' 'rev::duck::run' 'comp_key::kern::' 'Instrument>::clear_avail_in$' 'Instrument>::admit_sym_in$' 'Instrument>::strike_ready_in$' 'Instrument>::ringing_kits_in$' 'Instrument>::follows_in$' 'Instrument>::open_block_in$' 'modulator::func::kern::'; do
         grep -E " [tT] .*$pat" <<< "$syms" | awk -v pat="$pat" '{{awk_hex}} { n++; a = hex($1); o = (a - hex("08100000")) % hex("40000"); if (a < hex("08100000") || a >= hex("08200000")) { print "not in bank 2: " $0 > "/dev/stderr"; bad = 1 } else if (a - hex("08100000") >= hex("80000") && (o < hex("400") || o >= hex("3FFE0"))) { print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print pat ": nothing linked" > "/dev/stderr"; exit bad || !n }'
     done
     # So is the self-update (ADR 0344), its checks, handoff and status lines:
@@ -429,11 +429,13 @@ check-door-placed elf:
     awk '{{awk_hex}} / [tT] .*ui::pointing::/ { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "pointing outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }' <<< "$syms"
     # So are VA's solos and their table (ADR 0283).
     grep -E ' [tT] .*va::osc::solo::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "VA solo outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    # So are MODAL's gliding BODY, COUPLE and HALO (ADR 0360).
+    grep -E ' [tT] .*(modal::body::Body>::glide|modal::sympathetic::(add_gliding|peak_of|drive)|modal::live::Live>::turn)$' <<< "$syms" | awk '{{awk_hex}} { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "MODAL glide outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (n != 5) print "MODAL glide: want five, linked " n > "/dev/stderr"; exit bad || n != 5 }'
     # So is the Parts' EQ's block (ADR 0284).
     grep -E ' [tT] .*part_eq::dsp::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "part EQ outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
-    # So are 0.4's tester cells' words (ADR 0292), PRT's meters (ADR 0293)
-    # and the reverb's duck (ADR 0295).
-    grep -E ' [tT] .*(ui::notes::|part_peaks::kern::|ui::part_meter::|rev::duck::)' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "tester work outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
+    # So are 0.4's tester cells' words (ADR 0292), PRT's meters (ADR 0293),
+    # the reverb's duck (ADR 0295) and SOURCE's walk (ADR 0350).
+    grep -E ' [tT] .*(ui::notes::|part_peaks::kern::|ui::part_meter::|rev::duck::|SourceCell>::walk$)' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "tester work outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So is batch E's SYMP pacing and DRUM bills (ADR 0320).
     grep -E ' [tT] .*Instrument>::(clear_avail_in|admit_sym_in|strike_ready_in|follows_in|ringing_kits_in)$' <<< "$syms" | awk '{{awk_hex}} { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "sym_admit outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print "sym_admit: nothing linked" > "/dev/stderr"; exit bad || !n }'
     # So is the compressor's KEY (ADR 0303).
@@ -1093,9 +1095,11 @@ fuzz secs="300":
     cp chimera-core/tests/fixtures/v1/project.prj chimera-core/fuzz/corpus/decode_project/
     cp chimera-core/tests/fixtures/v1/orbit.prj chimera-core/fuzz/seeds/decode_project/*.prj chimera-core/fuzz/corpus/decode_project/
     cp chimera-desktop/fuzz/seeds/read_wav/*.wav chimera-desktop/fuzz/corpus/read_wav/
+    # A prebuilt cargo-fuzz defaults to its own triple (musl: no sanitizer).
+    host="$(rustc -vV | sed -n 's/^host: //p')"
     for dir in */fuzz/; do
         for target in $(cd "$dir" && cargo fuzz list); do
-            (cd "$dir" && cargo fuzz run "$target" -- -max_total_time={{secs}})
+            (cd "$dir" && cargo fuzz run --target "$host" "$target" -- -max_total_time={{secs}})
         done
     done
 

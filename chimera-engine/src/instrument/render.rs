@@ -130,17 +130,11 @@ impl Instrument {
         src: &GateView<'_>,
         ports: &mut P,
     ) {
-        // The reverb TYPE's extra, and GRAIN's (ADR 0202).
-        self.rev_extra = self.rev_bill.step(shared.fx.reverb.kind)
-            + crate::dsp::delay::extra_cost(&shared.fx.delay)
-            + crate::part_eq::bill::wash(&shared.fx.reverb, self.smart_load(shared))
-            + crate::comp_key::bill::of(shared.fx.comp.key);
         let (_, cents) = self
             .tune_ease
             .step(f32::from(shared.tune), ease_coeff(self.sample_rate.get()));
         self.tune = cents / 100.0;
-        self.fade_replaced(shared);
-        self.recost(shared);
+        self.open_block(fx, shared);
         self.restart_switched(shared);
 
         // 1. Voices into their part's mono bus. The first voice of a part is

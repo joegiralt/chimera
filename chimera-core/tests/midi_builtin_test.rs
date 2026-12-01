@@ -114,6 +114,10 @@ fn cc(c: u8, n: u8, v: u8) -> CtrlEvent {
     )
 }
 
+fn expression(cc: u8) -> chimera_core::part::Expression {
+    chimera_core::part::Expression::new(chimera_midi::value::U7::new(cc).unwrap())
+}
+
 #[test]
 fn each_cc_moves_its_cell_on_the_parts_channel() {
     let mut r = Rig::va();
@@ -394,23 +398,27 @@ fn expression_scales_level_and_is_no_edit() {
     use chimera_core::instrument::AudioShared;
     use chimera_core::part::expressed;
     let mut r = Rig::va();
-    assert_eq!(r.ui.project().part(P1).expression(), 127);
+    assert_eq!(r.ui.project().part(P1).expression(), expression(127));
     let crc = project_crc(r.ui.project());
     let level = r.stored(P1, LEVEL);
     let ev = [r.cc(P1, 11, 64)];
     r.passes(&ev, 4);
-    assert_eq!(r.ui.project().part(P1).expression(), 64);
+    assert_eq!(r.ui.project().part(P1).expression(), expression(64));
     assert_eq!(r.stored(P1, LEVEL), level, "LEVEL itself stays");
     assert_eq!(project_crc(r.ui.project()), crc, "not saved");
     let mut shared = Box::new(AudioShared::default());
     let mut knobs = Box::new(KnobPublisher::new());
     shared.update_from_project(r.ui.project(), 0, &mut knobs);
-    assert_eq!(shared.parts[0].expression, 64, "published");
+    assert_eq!(shared.parts[0].expression, expression(64), "published");
     assert_eq!(shared.parts[0].mix.level, level, "LEVEL as set");
     let e = 64.0f32 / 127.0;
-    assert_eq!(expressed(level, 64), level * (e * e), "GM's 40 log10 law");
     assert_eq!(
-        expressed(level, 127).to_bits(),
+        expressed(level, expression(64)),
+        level * (e * e),
+        "GM's 40 log10 law"
+    );
+    assert_eq!(
+        expressed(level, expression(127)).to_bits(),
         level.to_bits(),
         "127: LEVEL"
     );
@@ -437,7 +445,7 @@ fn reset_all_controllers_restores_expression() {
     let mut pipe = DinPipe::new();
     pipe.feed(&[0xB0, 11, 0], &mut out);
     r.passes(&out.0, 2);
-    assert_eq!(r.ui.project().part(P1).expression(), 0);
+    assert_eq!(r.ui.project().part(P1).expression(), expression(0));
     out.0.clear();
     pipe.feed(&[0xB0, 121, 0], &mut out);
     assert!(
@@ -446,7 +454,7 @@ fn reset_all_controllers_restores_expression() {
         out.0
     );
     r.passes(&out.0, 2);
-    assert_eq!(r.ui.project().part(P1).expression(), 127);
+    assert_eq!(r.ui.project().part(P1).expression(), expression(127));
 }
 
 /// Every built-in CC reaches the UI (none MIDI keeps: bank select, data
@@ -499,10 +507,10 @@ fn the_mix_plays_expression_into_the_sends() {
     use chimera_core::hw::{DAC_PAIRS, MAX_PARTS};
     use chimera_core::instrument::{AudioShared, DacBlocks, MixState, mix_parts};
     use chimera_hal::BLOCK_SIZE;
-    let run = |expression: u8| {
+    let run = |cc: u8| {
         let mut shared = Box::new(AudioShared::default());
         shared.parts[0].params.out.sends = [0.2, 0.3, 0.4].map(SendLevel::new);
-        shared.parts[0].expression = expression;
+        shared.parts[0].expression = expression(cc);
         let mut buses = [[0.0; BLOCK_SIZE]; MAX_PARTS];
         buses[0] = core::array::from_fn(|i| (i as f32 * 0.37).sin() * 0.5);
         let mut written = [false; MAX_PARTS];
@@ -634,12 +642,16 @@ fn reset_all_controllers_undoes_the_shifts() {
 #[test]
 fn expression_127_is_bit_exact() {
     use chimera_core::part::expressed;
-    assert_eq!(expressed(1.0, 127).to_bits(), 1.0f32.to_bits());
+    assert_eq!(expressed(1.0, expression(127)).to_bits(), 1.0f32.to_bits());
     let mut x = 0x3f00_0001u32;
     for _ in 0..10_000 {
         x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         let v = f32::from_bits(0x3000_0000 | x >> 4);
-        assert_eq!((v * expressed(1.0, 127)).to_bits(), v.to_bits(), "{v}");
-        assert_eq!(expressed(v, 127).to_bits(), v.to_bits(), "{v}");
+        assert_eq!(
+            (v * expressed(1.0, expression(127))).to_bits(),
+            v.to_bits(),
+            "{v}"
+        );
+        assert_eq!(expressed(v, expression(127)).to_bits(), v.to_bits(), "{v}");
     }
 }

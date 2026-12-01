@@ -17,7 +17,7 @@ use core::num::NonZeroU32;
 use chimera_hal::card_bus::CardFault;
 use chimera_hal::store::{ReadSink, Store, StoreError};
 
-use crate::dsp::tape_engine::params::TapeEngineParams;
+use crate::dsp::tape_engine::params::{TapeEngineParams, Way};
 #[cfg(feature = "tape")]
 use crate::dsp::tape_engine::read::head_table;
 use crate::dsp::tape_engine::{NeedsRam, Seeks};
@@ -35,12 +35,14 @@ use crate::storage::{
 };
 #[cfg(feature = "tape")]
 use crate::stream::stage::{Heads, heads_for};
+use crate::ui::notes::silent::Told;
 use crate::ui::view::SourceState;
 
 /// What one UI pass reads of a card-row load, and of a head.
 pub const STEP_BYTES: u32 = 4096;
-/// Heads kept for their names (spec § 3).
-pub const HEAD_CACHE: usize = 16;
+/// Heads kept for their names (spec § 3's 16, less the one a file the
+/// machine refuses took: those aren't kept).
+pub const HEAD_CACHE: usize = 15;
 
 pub const SOURCE_MISSING: &str = "SOURCE MISSING";
 pub const NOT_ON_CARD: &str = "SOURCE NOT ON CARD";
@@ -156,7 +158,7 @@ pub fn card_cost(size: u32) -> Option<Cost> {
     held_for_file_len(size).map(|h| Cost::of(SOURCE_HEAD + h as usize))
 }
 
-fn held(pool: &Pool, s: SourceId) -> Option<SourceRef> {
+pub(crate) fn held(pool: &Pool, s: SourceId) -> Option<SourceRef> {
     pool.source(s).filter(|e| !e.absent()).map(|e| e.r)
 }
 
@@ -453,11 +455,91 @@ impl SourceMemo {
     }
 }
 
+/// The last row a turn met that plays, or the card row it left.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Landing {
+    Pool(SourceId),
+    Card(Stem),
+}
+
+/// A turn over the rows, with a file's head to read before it can go on:
+/// the detents still to go from that file (below 0: back), it one of them
+/// if it plays, and where SOURCE is back if nothing that way does.
+#[derive(Clone, Copy)]
+pub(crate) struct Chase {
+    detents: i16,
+    last: Option<Landing>,
+}
+
+/// The card as listed, what its files read so far can't play on (read once
+/// a listing and machine), and the turn over it waiting on a head.
+#[derive(Clone, Copy)]
+pub(crate) struct Listed {
+    tapes: TapeList,
+    way: Way,
+    /// A bit a file of `tapes`: its shape doesn't play on `way`.
+    refused: [u32; MAX_TAPES / 32],
+    chase: Option<Chase>,
+}
+
+const _: () = assert!(MAX_TAPES.is_multiple_of(32), "`refused` has a bit a file");
+
+impl Listed {
+    #[inline(always)]
+    fn new(tapes: &TapeList) -> Listed {
+        Listed {
+            tapes: *tapes,
+            way: Way::One,
+            refused: [0; MAX_TAPES / 32],
+            chase: None,
+        }
+    }
+
+    /// `stem`'s word and bit in `refused`, if it is listed.
+    #[inline(always)]
+    fn bit(&self, stem: Stem) -> Option<(usize, u32)> {
+        for (at, &(listed, _)) in self.tapes.files().iter().enumerate() {
+            if listed == stem {
+                return Some((at / 32, 1 << (at % 32)));
+            }
+        }
+        None
+    }
+
+    /// File `stem` was read, and its shape doesn't play on `way`.
+    #[inline(always)]
+    pub(crate) fn refuses(&self, stem: Stem, way: Way) -> bool {
+        match (self.way == way, self.bit(stem)) {
+            (true, Some((word, bit))) => match self.refused.get(word) {
+                Some(word) => word & bit != 0,
+                None => false,
+            },
+            (true, None) | (false, _) => false,
+        }
+    }
+
+    /// `refuses` from now on.
+    #[inline(always)]
+    fn refuse(&mut self, stem: Stem, way: Way) {
+        if self.way != way {
+            (self.way, self.refused) = (way, [0; MAX_TAPES / 32]);
+        }
+        if let Some((word, bit)) = self.bit(stem)
+            && let Some(word) = self.refused.get_mut(word)
+        {
+            *word |= bit;
+        }
+    }
+}
+
 /// What a queued head read is for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HeadFor {
-    /// The row's name.
+    /// The row's name, and whether its shape plays: the chase goes on
+    /// (`Listed::chase`).
     Name,
+    /// The row's name alone: SOURCE is back on it.
+    Label,
     /// A pick: the name, and ROOT and PERIOD for the Part.
     Pick,
     /// A library load's source, too big whole: the head, then its load
@@ -498,11 +580,13 @@ pub struct SourceCell {
     pub memo: SourceMemo,
     heads: HeadCache,
     /// `None`: listed again at the next turn.
-    card: Option<TapeList>,
+    card: Option<Listed>,
     /// The card row the cell is on, on that Part: (stem, size).
     at: Option<(PartId, Stem, u32)>,
     job: Option<SourceJob>,
     note: Option<SourceNote>,
+    /// The refused key last explained: said once.
+    pub(crate) told: Option<Told>,
     /// A streamed source whose heads its Part moved off, and since how
     /// many frames.
     #[cfg(feature = "tape")]
@@ -556,17 +640,19 @@ struct Wait {
 }
 
 /// A count of UI passes, `FRAME_MS` each.
-#[cfg(feature = "tape")]
 #[derive(Clone, Copy)]
-struct UiFrames(u16);
+pub(crate) struct UiFrames(u16);
 
-#[cfg(feature = "tape")]
 impl UiFrames {
-    fn next(self) -> UiFrames {
+    pub(crate) const NONE: UiFrames = UiFrames(0);
+
+    #[inline(always)]
+    pub(crate) fn next(self) -> UiFrames {
         UiFrames(self.0.saturating_add(1))
     }
 
-    fn at_least(self, t: chimera_hal::units::Millis) -> bool {
+    #[inline(always)]
+    pub(crate) fn at_least(self, t: chimera_hal::units::Millis) -> bool {
         u32::from(self.0) * crate::ui::animation::FRAME_MS >= t.get()
     }
 }
@@ -587,6 +673,7 @@ impl SourceCell {
         at: None,
         job: None,
         note: None,
+        told: None,
         #[cfg(feature = "tape")]
         wait: None,
         #[cfg(feature = "tape")]
@@ -726,9 +813,10 @@ impl SourceCell {
         self.note = None;
     }
 
-    /// A page entered: off any card row; the card is listed again.
+    /// A page entered: off any card row; the card is listed again, and a
+    /// refused key explained again.
     pub fn leave(&mut self) {
-        (self.at, self.card) = (None, None);
+        (self.at, self.card, self.told) = (None, None, None);
     }
 
     /// A project loaded: the memory starts empty (RAM only).
@@ -847,6 +935,7 @@ pub fn loads_words(cost: Cost) -> crate::project::Line {
 }
 
 /// A card row that doesn't fit: `WON'T FIT · NEEDS 41K, 12K FREE`.
+#[inline(always)]
 pub fn wont_fit_words(cost: Cost, free: Cost) -> crate::project::Line {
     let mut l = crate::project::Line::new("WON'T FIT · ");
     let needs = crate::project::PoolFull { needs: cost, free };

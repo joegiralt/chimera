@@ -6,12 +6,15 @@
 //! note event (never per sample or block), read by the screensaver.
 //! Global, as `meter`'s: a test binary that publishes owns them.
 
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 /// Held keys, a 128-bit set a MIDI channel: word `channel * 4 + key / 32`.
 static HELD: [AtomicU32; 64] = [const { AtomicU32::new(0) }; 64];
 static LAST_IN: AtomicU32 = AtomicU32::new(0);
 static LAST_OUT: AtomicU32 = AtomicU32::new(0);
+/// The last Part that refused a live key, its index + 1, until the UI takes
+/// it; 0 for none.
+static REFUSED: AtomicUsize = AtomicUsize::new(0);
 const VALID: u32 = 1 << 31;
 
 /// The last note received: key, velocity and the Part it played.
@@ -72,6 +75,19 @@ pub fn clear_channel(channel: u8) {
     for w in &HELD[(channel as usize & 15) * 4..][..4] {
         w.store(0, Ordering::Relaxed);
     }
+}
+
+/// Audio: a live key played nothing on `part`, whose TAPE refused it
+/// (`Instrument::refuses`).
+pub fn refused(part: crate::project::PartId) {
+    REFUSED.store(part.index() + 1, Ordering::Relaxed);
+}
+
+/// The last Part that refused a live key since the last call.
+#[inline(always)]
+pub fn take_refused() -> Option<crate::project::PartId> {
+    let last = REFUSED.swap(0, Ordering::Relaxed).checked_sub(1)?;
+    crate::project::PartId::ALL.get(last).copied()
 }
 
 /// Nothing is held: the voices were killed, or no voice holds a key (a

@@ -225,9 +225,12 @@ const WARM_BLOCKS: u32 = 8;
 /// through the switch to it (15 + 4 + 15 blocks) before it is timed.
 const SWITCH_WARM: u32 = 34;
 const TIMED_BLOCKS: u32 = 64;
-/// MIX DRY's warm-up: past QUAD's 726 blocks to an idle ring.
-#[cfg(any(feature = "bench-routing", feature = "bench-stress"))]
+/// MIX DRY's and the wakes' warm-up: past QUAD's 726 blocks to an idle ring.
 const DRY_WARM: u32 = 1024;
+#[cfg(feature = "bench-stress")]
+const TAIL_FED: u32 = 128;
+#[cfg(feature = "bench-stress")]
+const TAIL_WARM: u32 = 6_000; // 8 s
 const HOLD_SECONDS: u32 = 30;
 const ROWS: usize = 10;
 /// The TAPE row only with `master-tape` (ADR 0055).

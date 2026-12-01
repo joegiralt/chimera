@@ -9,6 +9,7 @@ use chimera_hal::BLOCK_SIZE;
 
 use super::block::main_string;
 use super::chords::{CHORD_COUNT, CHORD_GLIDE_TAU, FITS, fold, period_ratios};
+use super::live::{BLOCK_SHARE, Live, Move};
 use super::loop_parts::damped;
 use super::params::{Macros, ModalParams, t60};
 use super::string::{FRESH_CLEAR_BYTES, KsRenderParams, KsString, StringVoice, lp_coeff};
@@ -164,8 +165,8 @@ impl SympatheticSet {
             addr_of_mut!((*p).glides)
                 .write([Glide::new(INIT_PERIOD, CHORD_GLIDE_TAU); NUM_SYMPATHETIC]);
             addr_of_mut!((*p).main).write(INIT_PERIOD);
-            addr_of_mut!((*p).coupling).write(0.0);
-            addr_of_mut!((*p).level).write(0.0);
+            addr_of_mut!((*p).couple).write(Live::FRESH);
+            addr_of_mut!((*p).level).write(Live::FRESH);
             addr_of_mut!((*p).pending).write([0.0; NUM_SYMPATHETIC]);
             // All zeros is a valid `HaloCache` (a false `taken`, zero
             // words and floats), and an empty one.
@@ -181,7 +182,7 @@ impl SympatheticSet {
     /// chord's glides unroll, 1.5 KB of bank 1.
     #[inline(never)]
     #[optimize(size)]
-    pub(super) fn note_on(&mut self, period: f32, chord: usize, params: &ModalParams) {
+    pub(super) fn note_on(&mut self, period: f32, chord: usize) {
         let ratios: [[f32; NUM_SYMPATHETIC]; CHORD_COUNT] = core::array::from_fn(period_ratios);
         for (i, sym) in self.strings.iter_mut().enumerate() {
             // Sympathetic strings start silent — energy comes from main. A
@@ -202,8 +203,7 @@ impl SympatheticSet {
             .map(|r| Glide::new(fold(period * r), CHORD_GLIDE_TAU));
         self.main = period;
         self.split();
-        self.coupling = 0.1 * params.couple;
-        self.level = 0.6 * params.halo;
+        (self.couple, self.level) = (Live::FRESH, Live::FRESH);
         self.pending = [0.0; NUM_SYMPATHETIC];
     }
 
@@ -275,6 +275,80 @@ impl SympatheticSet {
     }
 }
 
+/// COUPLE's drive into the halo at 1.
+pub(super) const COUPLE_GAIN: f32 = 0.1;
+/// HALO's level out of it at 1.
+pub(super) const HALO_GAIN: f32 = 0.6;
+
+/// `from` added to `into` at a moving setting's gain (`unit` at 1), ramped
+/// over the block.
+#[inline(never)]
+pub(super) fn add_gliding(
+    moved: Move,
+    unit: f32,
+    from: &[f32; BLOCK_SIZE],
+    into: &mut [f32; BLOCK_SIZE],
+) {
+    let (from_gain, to) = (unit * moved.from, unit * moved.to);
+    let step = (to - from_gain) * BLOCK_SHARE;
+    // four at a time: a gain, a load, a multiply-add and a store each
+    let mut gain = [1.0_f32, 2.0, 3.0, 4.0].map(|ahead| from_gain + ahead * step);
+    let (sums, _) = into.as_chunks_mut::<4>();
+    let (parts, _) = from.as_chunks::<4>();
+    for (sum, x) in sums.iter_mut().zip(parts) {
+        for ((sum, x), gain) in sum.iter_mut().zip(x).zip(&mut gain) {
+            *sum += x * *gain;
+            *gain += 4.0 * step;
+        }
+    }
+}
+
+/// The mean's one-pole a block: 10 Hz, the voice's DC blocker's.
+const MEAN_POLE: f32 = 0.08;
+
+/// The halo's peak about its carried `mean`, near enough, from every fifth
+/// sample: its DC, which the voice's blocker takes from what is heard,
+/// rings on in the loops for seconds over some notes. Out of line: only a
+/// HALO turned down comes here.
+#[inline(never)]
+pub(super) fn peak_of(wave: &[f32; BLOCK_SIZE], mean: &mut f32) -> f32 {
+    let (mut peak, mut sum) = (0.0_f32, 0.0_f32);
+    for x in wave.iter().step_by(5) {
+        // not `max`, whose NaN handling triples it; a NaN is no peak
+        let level = (x - *mean).abs();
+        if level > peak {
+            peak = level;
+        }
+        sum += x;
+    }
+    *mean += MEAN_POLE * (sum * (1.0 / 13.0) - *mean);
+    peak
+}
+
+/// The halo strings' `input`, the main string at COUPLE, which glides to
+/// `setting`: whether it moved. Out of line, in S4, with the gliding paths.
+#[inline(never)]
+pub(super) fn drive(
+    couple: &mut Live,
+    setting: f32,
+    main: &[f32; BLOCK_SIZE],
+    input: &mut [f32; BLOCK_SIZE],
+) -> bool {
+    match couple.step(setting) {
+        None => {
+            let coupling = COUPLE_GAIN * setting;
+            for (i, x) in input.iter_mut().zip(main.iter()) {
+                *i = x * coupling;
+            }
+            false
+        }
+        Some(moved) => {
+            add_gliding(moved, COUPLE_GAIN, main, input);
+            true
+        }
+    }
+}
+
 /// Each halo string's T60 over the main string's.
 const HALO_T60: f32 = 2.0;
 
@@ -282,38 +356,52 @@ const HALO_T60: f32 = 2.0;
 pub(super) const SYMP_ENS_RATE: f32 = 0.3;
 
 /// The main string and, with a halo, the seven it sets ringing; bare, the
-/// main string alone.
+/// main string alone. What it returns is the halo's peak at the loudest
+/// HALO the note has played, where HALO is now under it (0 unturned): a
+/// held note's ring HALO hides, for the silence judge.
 pub(super) fn render_sympathetic(
     main: &mut StringVoice,
     set: Option<&mut SympatheticSet>,
     output: &mut [f32; BLOCK_SIZE],
-    m: &Macros,
+    (macros, params): (&Macros, &ModalParams),
     f0: (f32, f32),
-) {
-    main.render(&main_string(m, f0), output);
+) -> f32 {
+    main.render(&main_string(macros, f0), output);
+    let mut hidden = 0.0_f32;
     if let Some(set) = set {
         set.glide_step();
-        let halo = halo_params(set, m);
-        let (coupling, level) = (set.coupling, set.level);
+        let halo = halo_params(set, macros);
         // The main string drives each halo string at its write position.
         let mut input = [0.0_f32; BLOCK_SIZE];
-        for (i, x) in input.iter_mut().zip(output.iter()) {
-            *i = x * coupling;
-        }
+        main.turned |= drive(&mut set.couple, params.couple, output, &mut input);
         let mut sum = [0.0_f32; BLOCK_SIZE];
         let halo = set.strings.iter_mut().zip(&mut set.pending).zip(&halo);
         for ((sym, pending), p) in halo {
             sym.run_coupled(p, &input, pending, &mut sum);
         }
-        for (s, h) in output.iter_mut().zip(&sum) {
-            *s += h * level;
+        match set.level.step(params.halo) {
+            None => {
+                let level = HALO_GAIN * params.halo;
+                for (s, h) in output.iter_mut().zip(&sum) {
+                    *s += h * level;
+                }
+            }
+            Some(moved) => {
+                main.turned = true;
+                add_gliding(moved, HALO_GAIN, &sum, output);
+            }
+        }
+        main.loudest.played(set.level.now());
+        if let Some(loudest) = main.loudest.over(set.level.now()) {
+            hidden = HALO_GAIN * loudest * peak_of(&sum, &mut main.halo_mean);
         }
     }
-    main.colour(output);
+    main.colour(output, params.body);
     // stmlib's rational clip, as BANK's (ADR 0097).
     for s in output.iter_mut() {
         *s = fast_tanh(*s);
     }
+    hidden
 }
 
 /// Each halo string's block settings: twice the main one's T60, no

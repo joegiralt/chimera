@@ -13,6 +13,7 @@ mod tape;
 use crate::block::{Block, Change, Motion, ParamId, ParamSpec, Smoothing, ValFmt};
 use crate::dsp::algo::math::inv_sqrt;
 use crate::dsp::ease::{Ease, ease_coeff};
+use crate::dsp::fx_bus::awake::Rest;
 use crate::dsp::rev::sync::{Division, FoldState, GATE_LENGTH, Tempo, index_of};
 use crate::dsp::{SendLevel, clampf};
 use crate::dsp::{sin_turns, xorshift_noise};
@@ -46,7 +47,15 @@ pub const LINE_SCALE: f32 = 16384.0;
 /// hot write clips, never wraps (ADR 0090).
 #[inline(always)]
 fn to_line(x: f32) -> i16 {
-    (x * LINE_SCALE) as i16
+    line_word(x * LINE_SCALE)
+}
+
+/// `lsb as i16`, through the M7's SSAT: the float-to-i16 cast's own
+/// saturation is float compares and a NaN select, seven instructions more
+/// (ADR 0363).
+#[inline(always)]
+fn line_word(lsb: f32) -> i16 {
+    (lsb as i32).clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16
 }
 
 /// The read never leaves the line: 500 ms plus both excursions, with the
@@ -64,6 +73,14 @@ pub enum DelayType {
 
 impl DelayType {
     pub const NAMES: [&'static str; 2] = ["TAPE", "GRAIN"];
+
+    /// What the TYPE bills over the bus.
+    pub const fn extra_cost(self) -> crate::hw::Cost {
+        match self {
+            Self::Grain => GRAIN_COST,
+            Self::Tape => crate::hw::Cost::ZERO,
+        }
+    }
 
     /// The TYPE at `v`, its index; NaN and out of range are held in it.
     pub const fn at(v: f32) -> Self {
@@ -512,10 +529,7 @@ pub const GRAIN_COST: crate::hw::Cost = crate::hw::Cost(320);
 
 /// What the delay bills over the bus: GRAIN's cost while TYPE is GRAIN.
 pub const fn extra_cost(p: &DelayParams) -> crate::hw::Cost {
-    match p.kind() {
-        DelayType::Grain => GRAIN_COST,
-        DelayType::Tape => crate::hw::Cost::ZERO,
-    }
+    p.kind().extra_cost()
 }
 
 /// `id`'s place in `DelayParams::more`, if it is there.
@@ -758,9 +772,12 @@ pub struct TapeDelay {
     /// block at a time (saturating): at `MAX_DELAY_SAMPLES` the line is all
     /// zero (`tape::run`'s idle skip).
     zeros: u32,
+    /// Whether the last block took the idle skip, and the next may run
+    /// (ADR 0361).
+    rest: Rest,
 }
 
-crate::in_place::field_list!(TapeDelay => TapeDelay { buffer, write_pos, lp_state, transport, time, next, fade, primed, aim, fold, speed, mix, feedback, saturation, tone, mechanics, grain, zeros });
+crate::in_place::field_list!(TapeDelay => TapeDelay { buffer, write_pos, lp_state, transport, time, next, fade, primed, aim, fold, speed, mix, feedback, saturation, tone, mechanics, grain, zeros, rest });
 
 /// One block's eased settings, each `(from, to)`.
 #[derive(Clone, Copy)]
@@ -819,7 +836,19 @@ impl TapeDelay {
             mechanics: Ease::default(),
             grain: grain::State::NEW,
             zeros: 0,
+            rest: Rest::Awake,
         }
+    }
+
+    /// The last block took the idle skip: the next does on a +0 send while
+    /// its settings are in range and TYPE stays TAPE (ADR 0361).
+    pub fn rests(&self) -> bool {
+        self.rest.rests()
+    }
+
+    /// Kept at rest, silent and unmoving, or let go (`Rest::hold`).
+    pub fn hold(&mut self, held: bool) {
+        self.rest = self.rest.hold(held);
     }
 
     /// TAPE's head: its delay in samples, and the samples its crossfade
@@ -838,12 +867,11 @@ impl TapeDelay {
     pub fn init_in_place(slot: &mut MaybeUninit<Self>) -> &mut Self {
         let p = slot.as_mut_ptr();
         // SAFETY: `p` is valid for writes of one `Self`. Every field is
-        // valid as zero bytes (floats, integers, `false`, `Ease`, FREE's
-        // `Aim` at note 0, no fold, and
-        // GRAIN's state, which its kernel renews before its first block)
-        // and all but the transport's seed are zero in `new()`; the
-        // transport is written whole before the slot is assumed
-        // initialised.
+        // valid as zero bytes (floats, integers, `false`, `Ease`, `Rest`'s
+        // `Awake`, FREE's `Aim` at note 0, no fold, and GRAIN's state, which
+        // its kernel renews before its first block) and all but the
+        // transport's seed are zero in `new()`; the transport is written
+        // whole before the slot is assumed initialised.
         unsafe {
             p.write_bytes(0, 1);
             addr_of_mut!((*p).transport).write(Transport::new());
@@ -950,6 +978,17 @@ fn read(buffer: &[i16; MAX_DELAY_SAMPLES], write_pos: usize, delay: f32) -> f32 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `line_word` is the cast: here a sample of every exponent, each sign,
+    /// infinities and NaNs among them; every `f32` with `STRIDE` 1 (7 s in release).
+    #[test]
+    fn the_saturating_write_is_the_cast() {
+        const STRIDE: usize = 4_093;
+        for bits in (0..=u32::MAX).step_by(STRIDE) {
+            let lsb = f32::from_bits(bits);
+            assert_eq!(line_word(lsb), lsb as i16, "{bits:#010x}");
+        }
+    }
 
     #[test]
     fn write_truncates_toward_zero_and_saturates() {

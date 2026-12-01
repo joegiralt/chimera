@@ -3,7 +3,7 @@
 
 use super::*;
 
-pub(super) const ROUTING_ROWS: usize = 94;
+pub(super) const ROUTING_ROWS: usize = 97;
 pub(super) const ROUTING_PAGE: usize = 10; // rows a ROUTING screen: ten from y 46 at `ROW_H` 25 end at 283
 
 /// A ROUTING row: its label, the Part it plays (params and matrix), set
@@ -17,6 +17,20 @@ pub(super) const STILL: Each = |_, _| {};
 pub(super) static ROUTING: [RoutingRow; ROUTING_ROWS] = [
     ("1 OP", |p| *p.params = algo(AlgoId::A1, 0b1, 0), STILL),
     ("MODS", mods, STILL),
+    // Sine operators (ADR 0362): 6 SINE − 1 SINE over five is a sine
+    // operator's term, A16+17 S the costliest sine kernel,
+    // each against ALGO's 1 OP, 6 OP and A16+17.
+    (
+        "1 SINE",
+        |p| *p.params = sines(algo(AlgoId::A1, 0b1, 0)),
+        STILL,
+    ),
+    (
+        "6 SINE",
+        |p| *p.params = sines(algo(AlgoId::A1, ALL, 0)),
+        STILL,
+    ),
+    ("A16+17 S", |p| *p.params = sines(a16_a17()), STILL),
     // Each filter type steady, and CLEAN's moving path: SVF − 1 OP is
     // CLEAN LP4's term (billed 0), NOTCH2 − 1 OP NOTCH2's, 2040 − 1 OP and
     // DIRTY − 1 OP their steady bills, CLEAN MOVE − SVF `CLEAN_MOVE_COST`.

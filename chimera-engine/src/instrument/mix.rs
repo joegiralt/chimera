@@ -8,11 +8,13 @@ use chimera_hal::BLOCK_SIZE;
 use super::{AudioShared, DacBlocks};
 use crate::comp_key::Pairs;
 use crate::dsp::ease::{Ease, GATE_BLOCKS, ease_coeff, step_of};
+use crate::dsp::fx_bus::awake::{Fx, FxSet, Wake, WakeStep};
 use crate::dsp::fx_bus::{FX_SENDS, FxBus};
 use crate::dsp::rev::sync::Tempo;
 use crate::dsp::{Gain, Stereo};
 use crate::hw::{DAC_PAIRS, MAX_PARTS};
 use crate::part::DacPair;
+use crate::project::{PartId, PartSet};
 
 /// Constant-power pan: (left, right) gains for `pan` in -1..1. Centre is
 /// -3 dB per side; hard left/right is unity on one side, exactly 0 on the
@@ -38,6 +40,9 @@ pub struct MixState {
     gains: [[Ease; MIX_GAINS]; MAX_PARTS],
     /// Each Part's DAC pair, crossfaded when OUT moves it.
     routes: [Option<Route>; MAX_PARTS],
+    /// The sends, and those held shut while an effect's room is made (ADR
+    /// 0361).
+    pub(super) wake: Wake,
 }
 
 /// A Part's DAC pair. An OUT moved while the Part sounds crossfades from
@@ -91,10 +96,36 @@ impl Route {
     }
 }
 
-/// A Part's eased gains: L, R and the three sends.
-pub(super) const MIX_GAINS: usize = 2 + FX_SENDS;
+/// A Part's eased gains: L, R and, from `SEND_GAINS`, the three sends.
+pub(super) const MIX_GAINS: usize = SEND_GAINS + FX_SENDS;
+const SEND_GAINS: usize = 2;
 
 impl MixState {
+    /// The effects `parts`' sends still feed: their eases are up.
+    #[inline]
+    pub(super) fn sends_up(&self, parts: PartSet) -> FxSet {
+        let easing = PartId::ALL.into_iter().zip(&self.gains);
+        let easing = easing.filter(|(id, _)| parts.contains(*id));
+        easing.fold(FxSet::EMPTY, |up, (_, gains)| {
+            let eases = gains[SEND_GAINS..].iter().zip(Fx::ALL);
+            eases.fold(up, |up, (ease, fx)| up.with_if(fx, ease.at() != 0.0))
+        })
+    }
+
+    /// The sends of a held or opened effect are at 0: an opened one's ease
+    /// in from there.
+    #[inline]
+    pub(super) fn restart_sends(&mut self, step: WakeStep) {
+        let shut = step.held.or(step.opened);
+        for gains in &mut self.gains {
+            for (ease, fx) in gains[SEND_GAINS..].iter_mut().zip(Fx::ALL) {
+                if shut.contains(fx) {
+                    ease.land(0.0);
+                }
+            }
+        }
+    }
+
     fn pan_gains(&mut self, p: usize, pan: f32) -> (f32, f32) {
         match self.pans[p] {
             Some((bits, g)) if bits == pan.to_bits() => g,

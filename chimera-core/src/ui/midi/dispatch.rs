@@ -141,7 +141,9 @@ impl UiState {
     fn cc_builtin(&mut self, p: PartId, ch: crate::MidiChannel, cc: u8, v: U7, now: Ms) {
         let e = self.project.part(p).sound.params.engine();
         match builtin(&self.midi, ch, cc, v, e) {
-            Builtin::Expression(v) => self.project.set_expression(p, v.get()),
+            Builtin::Expression(v) => self
+                .project
+                .set_expression(p, crate::part::Expression::new(v)),
             Builtin::Move { first, value } => {
                 if let Some(n) = U14::new(first) {
                     self.cc_canonical(p, n, DataValue::Coarse(value), now);

@@ -65,6 +65,21 @@ fn lp4_wide_open_passes_its_input_untouched() {
     }
 }
 
+/// Wide open the input is copied, bit for bit (ADR 0362): a −0 after a hot
+/// block, whose cascade still rings either side of 0, and full scale ×1e30.
+#[test]
+fn lp4_wide_open_keeps_every_bit() {
+    let mut input = noise(8 * BLOCK_SIZE);
+    for hot in &mut input[..BLOCK_SIZE] {
+        *hot *= 1e30;
+    }
+    input[2 * BLOCK_SIZE..4 * BLOCK_SIZE].fill(-0.0);
+    let played = run(&lp4(), &input, |_| 20_000.0);
+    for (at, (want, got)) in input.iter().zip(&played).enumerate() {
+        assert_eq!(got.to_bits(), want.to_bits(), "sample {at}");
+    }
+}
+
 fn rms_db(x: &[f32]) -> f32 {
     10.0 * (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).log10()
 }

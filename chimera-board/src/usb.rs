@@ -33,6 +33,7 @@ use usb_device::device::{UsbDevice, UsbDeviceState};
 use usbd_serial::SerialPort;
 
 use crate::sd::SdStore;
+use crate::ui_thread::UiThread;
 #[cfg(feature = "midi-usb")]
 use chimera_core::console::{RxHead, RxPark, StormKinds, StormWindow, trip};
 use chimera_core::errand::Errand;
@@ -162,6 +163,8 @@ pub struct UsbParts {
     pub board: BoardId,
     /// ITCM zeroed: `ed`'s state is built there (ADR 0286).
     pub itcm: crate::shared::ItcmZeroed,
+    /// The UI loop's thread.
+    pub thread: UiThread,
 }
 
 /// `dfu` answered and its `OK` flushed: only `Usb::service` makes one, and
@@ -219,6 +222,7 @@ pub struct Usb {
     board: BoardId,
     /// `key` and `turn`'s gestures, played into the controls each lap.
     hands: Hands,
+    thread: UiThread,
     /// `ed set`'s queue, applied in the UI pass, and `ed since`'s copy. In
     /// ITCM (`shared::take_ed`), not this frame: the copy of the values would
     /// take `main`'s stack. `None`: the cell was taken twice.
@@ -238,6 +242,7 @@ pub struct Unconnected {
     sweep: Option<SweepRun>,
     board: BoardId,
     itcm: crate::shared::ItcmZeroed,
+    thread: UiThread,
 }
 
 impl Unconnected {
@@ -299,6 +304,7 @@ impl Unconnected {
             board: self.board,
             hands: Hands::new(),
             ed: crate::shared::take_ed(self.itcm),
+            thread: self.thread,
         }
     }
 }
@@ -355,6 +361,7 @@ impl Usb {
             board,
             hands,
             ed,
+            thread,
             ..
         } = self;
         // One hold a lap: a storm's mask lifted (`unlock` then unmasks), the
@@ -396,6 +403,8 @@ impl Usb {
                     }
                     _ => None,
                 };
+                #[cfg(all(feature = "bank2", feature = "card-put"))]
+                let _: Option<()> = crate::bank2::board_door(|d| (d.make_room)(store, &req));
                 let sweep_ask = match req {
                     Ok(Request::Sweep(_)) => Some(chimera_core::console::ask_sweep(
                         e,
@@ -410,27 +419,29 @@ impl Usb {
                     #[cfg(feature = "bank2")]
                     Ok(Request::Bank2(chimera_core::console::Bank2Arg::Install)) => {
                         *redraw = true;
-                        Some(crate::bank2::run_install(e, store, ui, display, cpu_hz))
+                        Some(crate::bank2::run_install(
+                            e, store, ui, display, cpu_hz, *thread,
+                        ))
                     }
                     #[cfg(feature = "bank2-gate")]
                     Ok(Request::Bank2(chimera_core::console::Bank2Arg::Erase)) => {
-                        Some(crate::bank2::run_erase(e, ui, cpu_hz))
+                        Some(crate::bank2::run_erase(e, ui, cpu_hz, *thread))
                     }
                     #[cfg(feature = "bank2-gate")]
                     Ok(Request::Bank2(chimera_core::console::Bank2Arg::SlotPoke)) => {
-                        Some(crate::bank2::run_slot_poke(e, ui, cpu_hz))
+                        Some(crate::bank2::run_slot_poke(e, ui, cpu_hz, *thread))
                     }
                     #[cfg(feature = "bank2-gate")]
                     Ok(Request::Bank2(chimera_core::console::Bank2Arg::EccTear)) => {
-                        Some(crate::bank2::run_ecc_tear(e, ui, cpu_hz))
+                        Some(crate::bank2::run_ecc_tear(e, ui, cpu_hz, *thread))
                     }
                     #[cfg(feature = "bank2-gate")]
                     Ok(Request::Bank2(chimera_core::console::Bank2Arg::EraseSlots)) => {
-                        Some(crate::bank2::run_erase_slots(e, ui, cpu_hz))
+                        Some(crate::bank2::run_erase_slots(e, ui, cpu_hz, *thread))
                     }
                     #[cfg(feature = "bank2-gate")]
                     Ok(Request::Bank2(chimera_core::console::Bank2Arg::EccRead(at))) => {
-                        Some(crate::bank2::run_ecc_read(e, ui, at, cpu_hz))
+                        Some(crate::bank2::run_ecc_read(e, ui, at, cpu_hz, *thread))
                     }
                     #[cfg(feature = "bank2-gate")]
                     Ok(Request::Bank2(chimera_core::console::Bank2Arg::Pull(p))) => {
@@ -479,6 +490,7 @@ impl Usb {
                 link,
                 clock: AnswerClock::start(crate::controls::now_ms()),
                 rx: chimera_core::console::Rx::new(),
+                thread: *thread,
             };
             // A stalled answer just stops: the host tool resyncs on its next request.
             let sent = answer(req, unit, out).and_then(|()| out.flush());
@@ -584,6 +596,7 @@ struct UsbOut<'a> {
     link: &'a mut Link,
     clock: AnswerClock,
     rx: chimera_core::console::Rx,
+    thread: UiThread,
 }
 
 /// The device and its classes.
@@ -690,7 +703,7 @@ impl UsbIrq {
     fn new(seen: Counts) -> UsbIrq {
         UsbIrq {
             seen,
-            cycles: chimera_core::stream::stats::IrqCycles::new(seen.cycles),
+            cycles: chimera_core::stream::stats::IrqCycles::new(),
             read: 0,
             at: 0,
         }
@@ -698,7 +711,7 @@ impl UsbIrq {
 
     fn fold(&mut self, seen: Counts) {
         self.seen = seen;
-        self.cycles.fold(seen.cycles);
+        self.cycles.fold(Cycles::new(seen.cycles));
     }
 
     /// `stats`' USB lines at `wall` (`WallClock`'s cycles): the share

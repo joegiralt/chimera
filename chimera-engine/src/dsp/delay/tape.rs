@@ -15,6 +15,7 @@ use super::{
 };
 use crate::dsp::clampf;
 use crate::dsp::ease::{at, step_of};
+use crate::dsp::fx_bus::awake::Rest;
 use crate::dsp::rev::sync::Tempo;
 use chimera_hal::BLOCK_SIZE;
 
@@ -31,10 +32,14 @@ pub fn run(
     sample_rate: u32,
     insert: bool,
 ) -> bool {
+    if d.rest == Rest::Held {
+        buf.fill(0.0);
+        return true;
+    }
     #[cfg(any(feature = "bank2", not(target_os = "none")))]
     if params.kind() == DelayType::Grain || d.grain.share != crate::dsp::Unit::ZERO {
         // GRAIN writes the line its own way: TAPE's count starts again.
-        d.zeros = 0;
+        (d.zeros, d.rest) = (0, Rest::Awake);
         super::grain::run(d, buf, params, tempo, sample_rate, insert);
         return false;
     }
@@ -43,6 +48,12 @@ pub fn run(
     let (tap, slide) = super::sync::aim(d, params, tempo, sample_rate);
     let e = d.eased(params, sample_rate);
     if let Some(s) = slide {
+        let idle = super::sync::settle(d, buf, &tap, &e);
+        d.rest = Rest::after(idle);
+        if idle {
+            d.time = s.lands;
+            return true;
+        }
         super::sync::glide(d, buf, &tap, e, s, insert);
         return false;
     }
@@ -53,12 +64,13 @@ pub fn run(
         for _ in 0..BLOCK_SIZE {
             d.transport.advance(&tap);
         }
-        d.write_pos += BLOCK_SIZE;
-        if d.write_pos >= MAX_DELAY_SAMPLES {
-            d.write_pos -= MAX_DELAY_SAMPLES;
-        }
-        d.zeros = d.zeros.saturating_add(BLOCK_SIZE as u32);
-        crate::dsp::skipped(crate::dsp::Skip::Delay);
+        run_on(d);
+        d.rest = Rest::Resting;
+        return true;
+    }
+    let idle = super::sync::settle(d, buf, &tap, &e);
+    d.rest = Rest::after(idle);
+    if idle {
         return true;
     }
     match (d.fade > 0, e.moving()) {
@@ -87,7 +99,7 @@ fn idle(
     fs: u32,
 ) -> bool {
     if !crate::dsp::may_skip()
-        || d.zeros < MAX_DELAY_SAMPLES as u32
+        || !line_zero(d)
         || !crate::dsp::all_pos_zero(buf)
         || fs == 0
         || !(tap.base.is_finite() && tap.wow.is_finite() && tap.flutter.is_finite())
@@ -97,7 +109,7 @@ fn idle(
         return false;
     }
     let lp = d.lp_state;
-    let c = 0.2 + e.tone.0 * 0.75;
+    let c = lp_coef(e.tone.0);
     if !lp.is_finite() || (lp + c * (0.0 - lp)).to_bits() != lp.to_bits() {
         return false;
     }
@@ -106,6 +118,38 @@ fn idle(
     let mix = e.mix.0;
     let dry_gain = if insert { 1.0 - mix } else { 0.0 };
     to_line(0.0 + saturated * e.feedback.0) == 0 && (0.0 * dry_gain + 0.0 * mix).to_bits() == 0
+}
+
+/// The line is known all zero.
+#[inline(always)]
+pub(super) fn line_zero(delay: &TapeDelay) -> bool {
+    delay.zeros >= MAX_DELAY_SAMPLES as u32
+}
+
+/// A skipped block's write head and zeros.
+#[inline(always)]
+pub(super) fn run_on(delay: &mut TapeDelay) {
+    delay.write_pos += BLOCK_SIZE;
+    if delay.write_pos >= MAX_DELAY_SAMPLES {
+        delay.write_pos -= MAX_DELAY_SAMPLES;
+    }
+    delay.zeros = delay.zeros.saturating_add(BLOCK_SIZE as u32);
+    crate::dsp::skipped(crate::dsp::Skip::Delay);
+}
+
+/// A block of TIME's crossfade, over on the next head once none is left.
+#[inline(always)]
+pub(super) fn fade_on(delay: &mut TapeDelay) {
+    delay.fade -= BLOCK_SIZE as u16;
+    if delay.fade == 0 {
+        delay.time = delay.next;
+    }
+}
+
+/// TONE's low-pass coefficient in the feedback (higher, brighter).
+#[inline(always)]
+pub(super) fn lp_coef(tone: f32) -> f32 {
+    0.2 + tone * 0.75
 }
 
 /// The block: `FADE` while a TIME crossfade runs, `RAMP` while any
@@ -122,9 +166,7 @@ pub(super) fn span<const FADE: bool, const RAMP: bool, const GLIDE: bool>(
     insert: bool,
 ) {
     let ramp = |v: (f32, f32)| (v.0, step_of(v, BLOCK_SIZE));
-    // Tone: LP coefficient (higher = brighter)
-    let lp = |t: f32| 0.2 + t * 0.75;
-    let lp_coeff = ramp((lp(e.tone.0), lp(e.tone.1)));
+    let lp_coeff = ramp((lp_coef(e.tone.0), lp_coef(e.tone.1)));
     let gain = |s: f32| 1.0 + s * 3.0;
     let (g0, g1) = (gain(e.saturation.0), gain(e.saturation.1));
     let sat_gain = ramp((g0, g1));
@@ -206,10 +248,7 @@ pub(super) fn span<const FADE: bool, const RAMP: bool, const GLIDE: bool>(
         0
     };
     if FADE {
-        d.fade -= BLOCK_SIZE as u16;
-        if d.fade == 0 {
-            d.time = next;
-        }
+        fade_on(d);
     }
 }
 

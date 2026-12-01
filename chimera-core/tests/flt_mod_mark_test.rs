@@ -78,8 +78,38 @@ fn an_lfo_moves_the_mark_not_the_number_or_the_curve() {
     assert!(curves.windows(2).all(|w| w[0] == w[1]), "curve moved");
     assert!(numbers.windows(2).all(|w| w[0] == w[1]), "number moved");
     assert!(marks.windows(2).any(|w| w[0] != w[1]), "mark never moved");
-    // The animator the cell's bar reads does move; the number reads the set.
+    // The animator the mark reads does move; the number reads the set.
     assert_ne!(ui.renderer.anim[5].target(), ui.renderer.set[5].target());
+}
+
+/// Modulated, the cells and the focus band hold still, bars, numbers and
+/// gauges (ADR 0351); turned, a bar eases to its value, dirty as drawn
+/// whole.
+#[test]
+fn an_lfo_moves_no_bar() {
+    let mut ui = flt();
+    lfo_on_freq(&mut ui);
+    let cells = |fb: &Fb| rows(fb, theme::VIZ_BAND_BOTTOM, theme::CELLS_BOTTOM);
+    let mut dirty = full(&ui);
+    let perf = PerfStats::zero();
+    ui.prime_regions(&perf, None, &scope_fixture());
+    ui.update(UiTick::for_test());
+    let still = cells(&full(&ui));
+    for _ in 0..40 {
+        ui.update(UiTick::for_test());
+        assert!(cells(&full(&ui)) == still, "a bar moved");
+    }
+    feed(&mut ui, Input::turn(EncoderId::F, 40));
+    let mut bars = vec![];
+    for _ in 0..40 {
+        ui.update(UiTick::for_test());
+        ui.render_dirty_with_scope(&mut dirty, &perf, &scope_fixture());
+        let whole = full(&ui);
+        assert!(cells(&dirty) == cells(&whole), "dirty");
+        bars.push(cells(&whole));
+    }
+    bars.dedup();
+    assert!(bars.len() > 1, "the bar snapped");
 }
 
 #[test]

@@ -68,7 +68,7 @@ impl Renderer {
         viz::ModMark::of(c, mc, r, mr)
     }
 
-    /// The values a page's bars and viz draw: the set ones on FLT, whose
+    /// The values a page's viz draws: the set ones on FLT, whose
     /// modulation is `filter_mark`'s; the modulated ones elsewhere.
     pub fn eased(&self, viz: VizType) -> &[AnimatedValue; 6] {
         if viz == VizType::FilterResponse {

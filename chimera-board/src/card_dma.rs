@@ -135,23 +135,14 @@ pub static STATS: CardStats = CardStats {
 
 /// The card IRQ's cycles folded into 64 bits: the UI loop's alone.
 #[cfg(feature = "usb-console")]
-static IRQ_TOTAL: cortex_m::interrupt::Mutex<
-    core::cell::Cell<chimera_core::stream::stats::IrqCycles>,
-> = cortex_m::interrupt::Mutex::new(core::cell::Cell::new(
-    chimera_core::stream::stats::IrqCycles::new(0),
-));
+static IRQ_TOTAL: chimera_core::stream::stats::IrqCycles =
+    chimera_core::stream::stats::IrqCycles::new();
 
 /// The card IRQ's own cycles since boot, its u32 folded in: called every
 /// UI pass (`Usb::service`), far inside its 8.9 s wrap.
 #[cfg(feature = "usb-console")]
 pub fn irq_cycles() -> u64 {
-    cortex_m::interrupt::free(|cs| {
-        let c = IRQ_TOTAL.borrow(cs);
-        let mut f = c.get();
-        let t = f.fold(STREAM_STATS.irq_cycles.load(Ordering::Relaxed));
-        c.set(f);
-        t
-    })
+    IRQ_TOTAL.fold(Cycles::new(STREAM_STATS.irq_cycles.load(Ordering::Relaxed)))
 }
 
 /// The card IRQ's own cycles and the time when `stats` last read them.
@@ -174,8 +165,13 @@ impl IrqMark {
 }
 
 /// `stats`' stream lines at `wall` (`WallClock`'s cycles): the IRQ's
-/// share since `mark`, which moves to now.
+/// share since `mark`, which moves to now. Bank 2's, as the streams' work
+/// is (`BoardDoor::tally`): closed, nothing streams and none are printed.
 #[cfg(feature = "usb-console")]
+#[cfg_attr(
+    all(target_os = "none", feature = "bank2"),
+    unsafe(link_section = ".bank2_board.tally")
+)]
 pub fn tally(mark: &mut IrqMark, wall: u64) -> chimera_core::console::StreamTally {
     use chimera_core::console::{PerMille, StreamTally};
     use chimera_hal::units::Millis;

@@ -333,6 +333,47 @@ fn part_overview_redraws_as_the_level_lerps() {
     );
 }
 
+fn expression(cc: u8) -> chimera_core::part::Expression {
+    chimera_core::part::Expression::new(chimera_midi::value::U7::new(cc).unwrap())
+}
+
+/// A LEVEL an expression (CC 11) plays down reads it, as nothing else on
+/// screen does (private #945): `EXP 64` in LEVEL's cell, the focus band its
+/// number and why; moved, the cells and the band redraw.
+#[test]
+fn a_lowered_level_reads_its_expression() {
+    use chimera_core::ui::perf::PerfStats;
+    use chimera_core::ui::view::part_note;
+    let level = ParamAddr::new(BlockRef::Part, PartParams::LEVEL);
+    let part = PartId::ALL[1];
+    let mut ui = UiState::new();
+    open_mixer_part(&mut ui, ButtonId::B2);
+    turn(&mut ui, EncoderId::D, -1);
+    screen::settle(&mut ui);
+    let mut dirty = screen::render_ui(&ui);
+    let (perf, scope) = (PerfStats::zero(), screen::scope_fixture());
+    ui.prime_regions(&perf, Some(&screen::audio_fixture()), &scope);
+    let full = dirty.hash();
+    let own = ui.renderer.set[3].target();
+    let tuned = chimera_core::ui::tuning::Tuned::NEW;
+    for (by, shown) in [(64, "EXP 64"), (0, "EXP 0"), (126, "EXP 126")] {
+        ui.project_mut().set_expression(part, expression(by));
+        ui.update(UiTick::for_test());
+        let audio = screen::audio_fixture();
+        ui.render_dirty_with_audio(&mut dirty, &perf, Some(&audio), &scope);
+        assert!(screen::cell_reads(&dirty, 3, shown), "{shown}");
+        assert!(dirty.px == screen::render_ui(&ui).px, "{shown}: dirty");
+        assert_eq!(ui.renderer.set[3].target(), own, "{shown}: LEVEL's own");
+        let note = part_note(level, &tuned, part, ui.project().part(part)).expect("a note");
+        assert_eq!(note.as_str(), format!("EXPRESSION {by} (CC 11)"));
+    }
+    ui.project_mut().set_expression(part, expression(127));
+    ui.update(UiTick::for_test());
+    ui.render_dirty_with_audio(&mut dirty, &perf, Some(&screen::audio_fixture()), &scope);
+    assert_eq!(dirty.hash(), full, "LEVEL as it was");
+    assert!(part_note(level, &tuned, part, ui.project().part(part)).is_none());
+}
+
 /// FX flow node `k` (0 = CHR) is the lit pill in `fb` (INK: the map pill
 /// is the page's one accent pill).
 fn flow_lit(fb: &screen::Fb) -> Vec<usize> {

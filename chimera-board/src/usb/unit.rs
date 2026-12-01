@@ -31,6 +31,11 @@ impl Unit for ChipUnit<'_> {
             crate::controls::now_ms(),
             Cycles::new(self.cycles_per_us * 1_000),
         );
+        #[cfg(feature = "bank2")]
+        let streams = chimera_core::stream::STREAMS
+            .then(|| crate::bank2::board_door(|d| (d.tally)(self.irq, wall)))
+            .flatten();
+        #[cfg(not(feature = "bank2"))]
         let streams = chimera_core::stream::STREAMS.then(|| crate::card_dma::tally(self.irq, wall));
         Some(Stats {
             audio,

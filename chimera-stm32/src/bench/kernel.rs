@@ -154,6 +154,14 @@ pub(super) fn algo(alg: AlgoId, lit: u8, feedback: u8) -> ParamSnapshot {
     p
 }
 
+/// `params` with every operator a sine (W1): one table read each (ADR 0362).
+pub(super) fn sines(mut params: ParamSnapshot) -> ParamSnapshot {
+    for op in 0..OPS {
+        let _ = params.algo.try_set_kind(op, OpKind::Table(WaveId::W1));
+    }
+    params
+}
+
 /// ADR 0026's costliest pair, the bench's heaviest voice.
 pub(super) fn a16_a17() -> ParamSnapshot {
     algo_pair(AlgoId::A16, AlgoId::A17)

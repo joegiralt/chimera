@@ -66,6 +66,7 @@ mod sd_probe;
 mod selfupdate;
 #[cfg(not(feature = "sd-probe"))]
 pub mod shared;
+pub mod ui_thread;
 #[cfg(feature = "usb-console")]
 pub mod usb;
 #[cfg(feature = "usb-audio")]
@@ -145,6 +146,7 @@ type Backlight = stm32h7xx_hal::pwm::Pwm<pac::TIM1, 1, stm32h7xx_hal::pwm::Compl
 
 /// The unit with the display up, as both builds start.
 pub struct Board {
+    thread: ui_thread::UiThread,
     cp: cortex_m::Peripherals,
     clk: clocks::Clocks,
     display: Display,
@@ -179,7 +181,7 @@ struct SynthParts {
 #[cfg(feature = "sd-probe")]
 pub fn probe_card(mut b: Board) -> ! {
     let sd = sd::init(b.sd, &mut b.cp.DCB, &mut b.cp.DWT, &b.clocks, b.clk.cpu_hz);
-    let store = sd::take_store(sd).expect("store taken once");
+    let store = sd::take_store(sd, b.thread).expect("store taken once");
     sd_probe::run(&mut b.display, b.clk, store)
 }
 
@@ -341,6 +343,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     use controls::Stm32Controls;
 
     let Board {
+        thread,
         mut cp,
         clk,
         mut display,
@@ -383,7 +386,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     let _ = chimera_core::ui::splash::draw(&mut display);
     display.flush();
     let sd = sd::init(sd, &mut cp.DCB, &mut cp.DWT, &clocks, clk.cpu_hz);
-    let store = sd::take_store(sd).expect("store taken once");
+    let store = sd::take_store(sd, thread).expect("store taken once");
     // The rings' card side to the card IRQ, its audio side to the audio.
     // TAPE's bench lends both sides to its STREAM rows first.
     #[cfg_attr(
@@ -414,6 +417,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
             bank2.ours,
             board_id.hc165(),
             clk.cpu_hz,
+            thread,
         )
     {
         status = now;
@@ -606,7 +610,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     ui.prime_regions(&perf.stats, None, scope_r.read());
     led.set_low();
 
-    watchdog::start(iwdg, &dbgmcu, watchdog::await_live(clk.cpu_hz));
+    watchdog::start(iwdg, &dbgmcu, watchdog::await_live(clk.cpu_hz), thread);
     marker.stage(BootStage::Armed);
 
     // Step 4. On the bus only now: the loop below polls it from here on.
@@ -620,6 +624,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
 
     let mut last_tick = controls::ticks();
     loop {
+        watchdog::ui_alive_now(thread);
         // A write's quiet released 20 ms after its last write; then a
         // stuck card transfer aborted, a stranded want woken.
         if let Some(q) = sd::BUS.settle(controls::now_ms()) {
