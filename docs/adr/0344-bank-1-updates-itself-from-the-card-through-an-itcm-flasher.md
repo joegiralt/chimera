@@ -1,6 +1,6 @@
 # 0344. Update bank 1 from the card with an ITCM flasher kept in bank 2
 
-- **Status:** Proposed (2026-11-25; revised 2026-11-29 with the two reviews of the carried PR, chimera#21, and 2026-11-30 and 2026-12-01 with the merges of main). It supersedes in part [0137](0137-bank-2-holds-sealed-code-behind-one-door.md): "nothing writes … bank 1's flash registers", and "the root is listed and read, never written" for `/CHIMERA.BIN`. It adds an exception line under [0198](0198-bank-1-is-frozen-new-features-go-to-bank-2.md) point 2 (the update path)
+- **Status:** Accepted (2026-12-02; proposed 2026-11-25, revised 2026-11-29 with the two reviews of the carried PR, chimera#21, and 2026-11-30 and 2026-12-01 with the merges of main). It supersedes in part [0137](0137-bank-2-holds-sealed-code-behind-one-door.md): "nothing writes … bank 1's flash registers", and "the root is listed and read, never written" for `/CHIMERA.BIN`. It adds an exception line under [0198](0198-bank-1-is-frozen-new-features-go-to-bank-2.md) point 2 (the update path)
 - **Deciders:** owner (2026-11-25: an editor update should be connect, "update available?", yes, done, with no device picker, no driver and no buttons), firmware
 
 ## Context
