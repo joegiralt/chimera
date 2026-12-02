@@ -197,6 +197,16 @@ const _: () = assert!(
     "the CRC is the plan's last word"
 );
 
+/// The flasher's stack room, from ITCM's end down to its plan: the worst
+/// depth measured 3,516 B (`tools/stack_depth.py` over the flasher's ELF,
+/// its thread with a fault's handler on top, 2026-12-02) and stack-check's
+/// 2 KB margin, rounded up.
+pub const FLASHER_STACK: u32 = 6 * 1024;
+const _: () = assert!(
+    ITCM_STACK_TOP - (ITCM_PLAN + PLAN_LEN as u32) >= FLASHER_STACK,
+    "the flasher's stack runs into its plan"
+);
+
 impl Plan {
     /// `None` unless the file's runs hold all of `len`'s blocks.
     pub fn new(
