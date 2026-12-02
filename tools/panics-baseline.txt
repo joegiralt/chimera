@@ -201,7 +201,8 @@ chimera-engine/src/dsp/drum/sound/routes.rs 6
 chimera-engine/src/dsp/drum/types.rs 10
 chimera-engine/src/dsp/drum/types/machine.rs 9
 chimera-engine/src/dsp/drum/view.rs 15
-chimera-engine/src/dsp/filter/clean.rs 27
+chimera-engine/src/dsp/filter/clean.rs 23
+chimera-engine/src/dsp/filter/clean/open.rs 4
 chimera-engine/src/dsp/filter/dirty.rs 6
 chimera-engine/src/dsp/filter/k2040.rs 7
 chimera-engine/src/dsp/filter/kind.rs 1

@@ -1066,7 +1066,8 @@ chimera-engine/src/dsp/drum/view.rs 28
 chimera-engine/src/dsp/ease.rs 8
 chimera-engine/src/dsp/engines.rs 96
 chimera-engine/src/dsp/envelope.rs 39
-chimera-engine/src/dsp/filter/clean.rs 129
+chimera-engine/src/dsp/filter/clean.rs 113
+chimera-engine/src/dsp/filter/clean/open.rs 16
 chimera-engine/src/dsp/filter/coef.rs 12
 chimera-engine/src/dsp/filter/dirty.rs 34
 chimera-engine/src/dsp/filter/fed.rs 2
