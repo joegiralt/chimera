@@ -25,6 +25,7 @@ fn system_on(s: &mut impl Store) -> SystemSettings {
 /// theme, adds the last project, and the UI takes the theme.
 #[test]
 fn a_save_after_a_late_card_keeps_its_theme() {
+    door();
     let (mut s, owner) = owner_card();
     s.eject();
     let mut card = Card::new();
@@ -81,6 +82,7 @@ fn flaky(mem: MemStore) -> Hooked<Flaky> {
 /// stays, whether the card reads by then or not.
 #[test]
 fn a_save_after_an_unread_system_keeps_its_theme() {
+    door();
     for reads_by_then in [true, false] {
         let (mem, owner) = owner_card();
         let mut s = flaky(mem);
@@ -110,6 +112,7 @@ fn a_save_after_an_unread_system_keeps_its_theme() {
 /// and the last project still lands.
 #[test]
 fn a_failed_write_then_an_idle_system_exit_keeps_the_theme() {
+    door();
     let (mem, owner) = owner_card();
     let mut s = flaky(mem);
     let mut card = Card::new();
@@ -151,6 +154,7 @@ fn a_failed_write_then_an_idle_system_exit_keeps_the_theme() {
 /// unrelated P0000003.
 #[test]
 fn the_last_project_stays_on_its_card() {
+    door();
     let mut s = MemStore::new(1);
     let mut b = boot_system(&mut s);
     b.ui.project_mut().edit_fx().delay.mix = 0.8;
@@ -233,6 +237,7 @@ fn the_last_project_stays_on_its_card() {
 /// theme when System is left.
 #[test]
 fn the_last_project_is_no_theme_change() {
+    door();
     let mut s = MemStore::new(5);
     let mut b = boot_system(&mut s);
     b.ui.project_mut().edit_fx().delay.mix = 0.8;

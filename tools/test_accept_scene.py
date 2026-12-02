@@ -3,14 +3,10 @@
 
 """Host tests for accept_scene.py's pure parts (standard library only)."""
 
-import importlib.util
-import pathlib
 import unittest
 
-TOOLS = pathlib.Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("accept_scene", TOOLS / "accept_scene.py")
-scene = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(scene)
+import accept_scene as scene
+
 
 STATS = """load_pct 61
 peak_pct 87

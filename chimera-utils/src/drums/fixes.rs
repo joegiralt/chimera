@@ -28,7 +28,7 @@ fn r2(v: f64) -> f64 {
 }
 
 fn db(v: f64) -> f64 {
-    r2(20.0 * v.max(1e-12).log10())
+    r2(chimera_circuits::util::measure::db(v))
 }
 
 pub fn run(out: &mut Out) -> Result<Value, String> {
