@@ -34,7 +34,7 @@ chimera-releases#52 asks for DRUM VARIETY in 0.4.1 (other engines' stays 0.5) an
 - **Base keyed on the project's revision:** any edit, a CC on another Part, dropped it.
 
 ## Consequences
-- BANKS_PLACEHOLDER
+- Over ba93194b, `CHIMERA_STAMP_CLEAN=1` release builds: bank 1 +284 B (default), +252 (orbit), +260 (bank2-gate), inside the owner's 300; bank 2 +6,016, +6,112, +6,048 B, in S4-S5 (16,160 B left on default, 11,616 on orbit). ITCM +200 B, D2 +968 B (the base kit, inside [0341](0341-the-pool-is-twelve-voices-and-d2-gives-it-room.md)'s 3,024 B). The project's `KitVariety` codec is bank 2's, behind `KitDoor`: with the door closed a save writes none and a load skips it, as nothing plays it.
 - Per varied hit about 1,300 instructions (static count on the release ELF), under the 2,000-cycle gate; DWT reading on the unit owed. Nothing a sample; no bill moves.
 - The table's figures are starting values, set by ear.
 - Follow-ups: KIT VARIETY's NRPN and MIDI MAP (chimera#49), a REPEAT seed on transport start (chimera#50), voicing factory kits (chimera#51).
