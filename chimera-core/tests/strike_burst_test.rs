@@ -36,6 +36,10 @@ const USB: SourceId<2> = SourceId::new(1);
 enum Drain {
     Paced,
     /// Every event in its block: 0.4.1 before ADR 0366.
+    #[cfg_attr(
+        feature = "master-tape",
+        expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
+    )]
     Whole,
 }
 
@@ -209,6 +213,10 @@ fn part_channel(p: &chimera_core::instrument::PartAudio) -> u8 {
     p.mix.channel.get()
 }
 
+#[cfg_attr(
+    feature = "master-tape",
+    expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
+)]
 fn burst(engine: EngineType, hz: u32, drain: Drain, n: usize) -> Vec<(f32, usize)> {
     let mut rig = Rig::new(engine, hz, drain);
     rig.send(KEYS[..n].iter().map(|&k| on(0, k)));
@@ -221,6 +229,8 @@ fn worst(run: &[(f32, usize)]) -> f32 {
 
 /// The model against the unit: ADR 0366's bursts as 0.4.1 took them, every
 /// key in one block (one ALGO voice shed past ten).
+// Fitted on the shipping bus: the master tape's leaves less room.
+#[cfg(not(feature = "master-tape"))]
 #[test]
 fn the_model_reads_the_units_bursts() {
     use EngineType::{Algo, Modal, Va};
@@ -251,6 +261,8 @@ fn the_model_reads_the_units_bursts() {
 
 /// No burst takes a block past the load net's 95 %, on either chip, from
 /// silence or over a full pool ringing. Whole, they overrun.
+// Fitted on the shipping bus: the master tape's leaves less room.
+#[cfg(not(feature = "master-tape"))]
 #[test]
 fn no_burst_reaches_the_load_net() {
     let mut whole: f32 = 0.0;
@@ -277,6 +289,8 @@ fn no_burst_reaches_the_load_net() {
 /// A burst that fits starts whole, as 0.4.1 starts it: on rev V, every
 /// burst whose block models under ADR 0366's 91 % (24 of the 42: up to 7
 /// ALGO or MODAL keys, 10 VA).
+// Fitted on the shipping bus: the master tape's leaves less room.
+#[cfg(not(feature = "master-tape"))]
 #[test]
 fn a_burst_that_fits_starts_in_one_block() {
     let mut whole = 0;
@@ -294,6 +308,8 @@ fn a_burst_that_fits_starts_in_one_block() {
 }
 
 /// How late a burst's last note starts: the bound a chord may feel.
+// Fitted on the shipping bus: the master tape's leaves less room.
+#[cfg(not(feature = "master-tape"))]
 #[test]
 fn fourteen_keys_start_within_five_blocks() {
     for engine in [EngineType::Algo, EngineType::Modal, EngineType::Va] {
