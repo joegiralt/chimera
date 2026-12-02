@@ -26,7 +26,9 @@
 mod regs;
 
 use core::panic::PanicInfo;
-use core::ptr::{read_volatile, with_exposed_provenance, write_volatile};
+use core::ptr::{
+    read_volatile, with_exposed_provenance, with_exposed_provenance_mut, write_volatile,
+};
 use core::sync::atomic::{AtomicBool, Ordering};
 
 use embedded_hal::delay::DelayNs;
@@ -81,9 +83,12 @@ static mut BUFFER: [Block; 8] = [const {
     }
 }; 8];
 
+// Linker symbols: only their addresses mean anything. .bss holds several
+// statics, not one Rust allocation, so each word is written from its bare
+// address, never stepped past a 4-byte symbol.
 unsafe extern "C" {
-    static mut __sbss: u32;
-    static mut __ebss: u32;
+    static __sbss: [u32; 0];
+    static __ebss: [u32; 0];
 }
 
 /// # Safety
@@ -91,12 +96,13 @@ unsafe extern "C" {
 /// blob copied whole and nothing else running.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn flasher_reset() -> ! {
-    let mut word = &raw mut __sbss;
-    while word < &raw mut __ebss {
+    let end = (&raw const __ebss).addr();
+    let mut at = (&raw const __sbss).addr();
+    while at < end {
         // SAFETY: between the linker's .bss bounds, word aligned, inside
         // ITCM and this blob's own; nothing has read .bss yet.
-        unsafe { write_volatile(word, 0) };
-        word = word.wrapping_add(1);
+        unsafe { write_volatile(with_exposed_provenance_mut::<u32>(at), 0) };
+        at += size_of::<u32>();
     }
     regs::caches_and_mpu_off();
     regs::cycle_counter_on();
