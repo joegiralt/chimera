@@ -66,11 +66,7 @@ fn the_record_is_not_critical_and_after_the_pad_sounds() {
     assert_eq!(recs[1].1, off);
     // After the Part's last `KitSound` (0x0025).
     let offs = record_offsets(&file);
-    let before = offs
-        .iter()
-        .take_while(|&&at| at < recs[0].0)
-        .last()
-        .unwrap();
+    let before = offs.iter().rev().find(|&&at| at < recs[0].0).unwrap();
     assert_eq!(
         u16::from_le_bytes([file[*before], file[before + 1]]),
         0x0025
@@ -164,8 +160,8 @@ fn before_its_kit_is_corrupt() {
     let offs = record_offsets(&file);
     let kit_at = *offs
         .iter()
-        .filter(|&&off| off < at && u16::from_le_bytes([file[off], file[off + 1]]) == 0x0024)
-        .last()
+        .rev()
+        .find(|&&off| off < at && u16::from_le_bytes([file[off], file[off + 1]]) == 0x0024)
         .unwrap();
     let mut moved = file.clone();
     moved.drain(at..end);
