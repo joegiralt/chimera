@@ -188,8 +188,8 @@ The tool ports, and does not link, these. Each notice also sits in the code:
   The full license text is in `src/stim.rs`.
 - **PCG64** (`src/stim.rs`): Melissa O'Neill's PCG XSL-RR 128/64 (pcg-random.org).
   Apache-2.0 or MIT. Copyright 2014 Melissa O'Neill.
-- **SciPy** (`src/sig.rs`): `resample_poly`'s filter design and padding,
-  `butter`'s pole placement, `sosfilt` and `welch`. BSD-3-Clause. Copyright (c)
+- **SciPy** (`src/sig.rs`): `butter`'s pole placement, `sosfilt` and
+  `welch` (`resample_poly` is chimera-circuits'). BSD-3-Clause. Copyright (c)
   2001-2002 Enthought, Inc. 2003, SciPy Developers.
 
 References run through the contract (the MidiVerb emulator, GPL-3.0, and any
