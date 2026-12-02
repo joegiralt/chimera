@@ -16,7 +16,7 @@ use chimera_theory::{Degree, Note, snap};
 use core::num::NonZeroU32;
 use std::collections::HashSet;
 
-const SR: NonZeroU32 = match NonZeroU32::new(48_000) {
+const SR: NonZeroU32 = match NonZeroU32::new(chimera_hal::SAMPLE_RATE) {
     Some(n) => n,
     None => panic!(),
 };

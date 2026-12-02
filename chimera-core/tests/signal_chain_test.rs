@@ -7,6 +7,7 @@ use chimera_core::dsp::voice_fx::params::FxType;
 use chimera_core::modulation::ModState;
 use chimera_core::params::{FilterParams, ParamSnapshot};
 use chimera_core::{MidiNote, Velocity};
+use chimera_hal::SAMPLE_RATE;
 use common::Rig;
 use common::{fx_run, tri};
 
@@ -55,7 +56,7 @@ fn test_filter_lowpass_attenuates_high_freq() {
     }
 
     let pre_energy: f32 = buf.iter().map(|s| s * s).sum();
-    filter.process(&mut buf, &params, 48000, &FilterMods::NONE);
+    filter.process(&mut buf, &params, SAMPLE_RATE, &FilterMods::NONE);
     let post_energy: f32 = buf.iter().map(|s| s * s).sum();
 
     assert!(
@@ -79,7 +80,7 @@ fn test_filter_passes_low_freq() {
     }
 
     let pre_energy: f32 = buf.iter().map(|s| s * s).sum();
-    filter.process(&mut buf, &params, 48000, &FilterMods::NONE);
+    filter.process(&mut buf, &params, SAMPLE_RATE, &FilterMods::NONE);
     let post_energy: f32 = buf.iter().map(|s| s * s).sum();
 
     assert!(
@@ -101,7 +102,7 @@ fn test_filter_output_stable() {
     buf[0] = 1.0; // impulse
 
     for _ in 0..10 {
-        filter.process(&mut buf, &params, 48000, &FilterMods::NONE);
+        filter.process(&mut buf, &params, SAMPLE_RATE, &FilterMods::NONE);
         let max = buf.iter().map(|s| s.abs()).fold(0.0f32, f32::max);
         assert!(
             max < 100.0,
@@ -181,7 +182,7 @@ fn test_folder_adds_harmonics() {
 #[test]
 fn test_voice_silent_when_idle() {
     let empty_mod = ModState::new();
-    let mut voice = Rig::new(chimera_hal::SAMPLE_RATE);
+    let mut voice = Rig::new(SAMPLE_RATE);
     let params = ParamSnapshot::default();
     let mut output = [0.0f32; 64];
     voice.render(&mut output, &params, &empty_mod);
@@ -192,7 +193,7 @@ fn test_voice_silent_when_idle() {
 #[test]
 fn test_voice_produces_sound() {
     let empty_mod = ModState::new();
-    let mut voice = Rig::new(chimera_hal::SAMPLE_RATE);
+    let mut voice = Rig::new(SAMPLE_RATE);
     let params = tri();
     // Algo produces sound by default
 
@@ -218,8 +219,8 @@ fn test_voice_produces_sound() {
 #[test]
 fn test_voice_filter_shapes_sound() {
     let empty_mod = ModState::new();
-    let mut voice_open = Rig::new(chimera_hal::SAMPLE_RATE);
-    let mut voice_closed = Rig::new(chimera_hal::SAMPLE_RATE);
+    let mut voice_open = Rig::new(SAMPLE_RATE);
+    let mut voice_closed = Rig::new(SAMPLE_RATE);
     let mut params_open = tri();
     let mut params_closed = tri();
 
@@ -263,7 +264,7 @@ fn test_voice_filter_shapes_sound() {
 #[test]
 fn test_voice_output_bounded() {
     let empty_mod = ModState::new();
-    let mut voice = Rig::new(chimera_hal::SAMPLE_RATE);
+    let mut voice = Rig::new(SAMPLE_RATE);
     let mut params = tri();
     params.algo.ops[1].level = 70;
     params.fx.set_type(FxType::Soft);

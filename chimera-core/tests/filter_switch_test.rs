@@ -14,7 +14,7 @@ use chimera_core::params::{EngineType, FilterParams};
 use chimera_core::preset::Sound;
 use chimera_hal::BLOCK_SIZE;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const FS: f32 = SR as f32;
 /// The change's block: the note has settled (`click`'s steady window
 /// starts 40 before it).

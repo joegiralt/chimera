@@ -30,7 +30,7 @@ use chimera_core::ui::glyph::FocusGlyph;
 use chimera_core::ui::page::ValFmt;
 use chimera_core::ui::perf::PerfStats;
 use chimera_core::ui::{UiState, theme};
-use chimera_hal::EncoderId;
+use chimera_hal::{EncoderId, SAMPLE_RATE};
 use screen::*;
 
 // ── Fixtures ─────────────────────────────────────────────────────────
@@ -186,7 +186,7 @@ fn classic_rate_reads_hz() {
 /// 48 kHz, and reads it: no dead top.
 #[test]
 fn func_rate_stops_at_the_block_cap() {
-    let cap = block_rate_max(48_000);
+    let cap = block_rate_max(SAMPLE_RATE);
     assert!(
         (B_RATE.at(LFO_RISE_MAX) - cap).abs() < 0.05,
         "{}",

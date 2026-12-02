@@ -6,7 +6,7 @@
 //! were taken on origin/main f745c0a1, before GRAIN.
 
 use chimera_core::dsp::delay::{DelayParams, TapeDelay};
-use chimera_hal::BLOCK_SIZE;
+use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 
 /// Plucks every 0.3 s and a quiet noise bed, block `b`.
 fn stimulus(b: usize, rng: &mut u32) -> [f32; BLOCK_SIZE] {
@@ -65,9 +65,9 @@ fn take(wet: bool) -> u64 {
     for b in 0..1600 {
         let mut buf = stimulus(b, &mut rng);
         if wet {
-            d.process_wet(&mut buf, &params(b), 48_000);
+            d.process_wet(&mut buf, &params(b), SAMPLE_RATE);
         } else {
-            d.process(&mut buf, &params(b), 48_000);
+            d.process(&mut buf, &params(b), SAMPLE_RATE);
         }
         buf.iter().for_each(|&s| fnv(&mut h, s));
     }

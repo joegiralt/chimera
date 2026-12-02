@@ -26,7 +26,7 @@ fn b0_of(b: f32) -> f32 {
 /// period of its real part has the closed form's shape.
 #[test]
 fn loopfm_matches_the_recursion() {
-    let (fs, f0, b) = (16.0 * 48_000.0f64, 110.0f64, 0.5f64);
+    let (fs, f0, b) = (16.0 * f64::from(SR), 110.0f64, 0.5f64);
     let w0 = std::f64::consts::TAU * f0;
     let wc = w0 / (1.0 - b * b).sqrt();
     let t = 1.0 / fs;

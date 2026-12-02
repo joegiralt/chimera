@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use chimera_hal::SAMPLE_RATE;
 
 /// A 300 Hz tone held through HALL at START (SMEAR 0) while `id` moves
 /// `from` → `to`, at once or swept over `sweep_s`: the move's largest
@@ -204,7 +205,7 @@ fn hall_plate_at_10_s_falls_silent() {
         let (mut e, mut arena) = hall_engine(&p);
         let full = k.smear_ms * PER_MS;
         let mut n = Noise(0x5eed);
-        let ring = 24_000.0;
+        let ring = (SAMPLE_RATE / 2) as f32;
         let blocks = ((0.5 + 2.0 * k.rt60_s + 1.0) * ring) as usize / HALF;
         let (mut l, mut r) = ([0.0f32; HALF], [0.0; HALF]);
         let mut last = Vec::new();

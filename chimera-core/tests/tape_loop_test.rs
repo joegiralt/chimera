@@ -25,7 +25,7 @@ use chimera_core::dsp::tape_engine::{
 use chimera_hal::{BLOCK_SIZE, MidiNote};
 use common::tape::{Mach, held_plain, held_transwave, sine};
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 /// The models that play heads through a window (TRANSWAVE has its own).
 /// LOOP either way (END before START plays reversed), and the rest.
