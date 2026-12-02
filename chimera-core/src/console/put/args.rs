@@ -7,7 +7,8 @@ use chimera_hal::units::Bytes;
 
 use super::super::{Arg, Words};
 use super::{
-    BANK2, BEDS, BEDS_MAX_BYTES, MAPS, OVER, PROJECTS, RESUME, SOUNDS, TUNING_MAX_BYTES, TUNINGS,
+    BANK1, BANK2, BEDS, BEDS_MAX_BYTES, MAPS, OVER, PROJECTS, RESUME, SOUNDS, TUNING_MAX_BYTES,
+    TUNINGS,
 };
 #[cfg(feature = "source-writer")]
 use super::{PUT_MAX_BYTES, TAPES};
@@ -82,6 +83,9 @@ pub enum PutTo {
     Source(Stem),
     /// Bank 2's image, staged for `bank2 install` and the boot.
     Bank2,
+    /// Bank 1's image, `/CHIMERA.BIN`, for `bank1 install` and the stock
+    /// bootloader's FLASH (ADR 0344): whole, judged by the install.
+    Bank1,
     /// The bench's check table, replaced whole.
     Beds,
     /// A tuning's `.SCL` or `.KBM`, replaced whole.
@@ -128,6 +132,9 @@ fn put_to(p: &[u8]) -> Option<PutTo> {
     }
     if p.eq_ignore_ascii_case(BANK2) {
         return Some(PutTo::Bank2);
+    }
+    if p.eq_ignore_ascii_case(BANK1) {
+        return Some(PutTo::Bank1);
     }
     if p.eq_ignore_ascii_case(BEDS) {
         return Some(PutTo::Beds);
@@ -187,6 +194,7 @@ impl Arg for PutArg {
         let mut to = put_to(words.next()?)?;
         let size = number(words.next()?, 10, 10)?;
         if (to == PutTo::Bank2 && size > chimera_image::BANK2_LEN)
+            || (to == PutTo::Bank1 && size > chimera_image::bank1::IMAGE_MAX)
             || (to == PutTo::Beds && size > BEDS_MAX_BYTES)
             || (matches!(to, PutTo::Tuning(_) | PutTo::Map(_)) && size > TUNING_MAX_BYTES)
         {

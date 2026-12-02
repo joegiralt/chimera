@@ -58,6 +58,10 @@ pub(crate) struct BoardDoor {
     /// `stats`' stream lines (`card_dma::tally`).
     #[cfg(feature = "usb-console")]
     pub(crate) tally: fn(&mut crate::card_dma::IrqMark, u64) -> chimera_core::console::StreamTally,
+    /// The firmware area's self-update (ADR 0344): its verb, handoff and
+    /// status lines; only where `put` can stage `/CHIMERA.BIN`.
+    #[cfg(feature = "card-put")]
+    pub(crate) self_update: crate::selfupdate::SelfUpdateDoor,
 }
 
 // The board's slot is 0x80 bytes, up to the UI's table.
@@ -85,6 +89,8 @@ static BOARD_DOOR: BoardDoor = BoardDoor {
     make_room: crate::sd::make_room,
     #[cfg(feature = "usb-console")]
     tally: crate::card_dma::tally,
+    #[cfg(feature = "card-put")]
+    self_update: crate::selfupdate::SelfUpdateDoor::DOOR,
 };
 
 /// `BOARD_DOOR`'s slot.

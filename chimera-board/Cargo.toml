@@ -49,6 +49,9 @@ bank2 = ["chimera-core/bank2"]
 # Bank 2's power-pull aid: `bank2 erase`, PULL NOW holds. Never shipping.
 bank2-gate = ["bank2", "usb-console", "chimera-core/bank2-gate"]
 
+[build-dependencies]
+chimera-image = { path = "../chimera-image" }
+
 [dependencies]
 chimera-core = { path = "../chimera-core", default-features = false, features = ["stamp", "boot-waves"] }
 chimera-hal = { path = "../chimera-hal" }

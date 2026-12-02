@@ -4,9 +4,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
-# Bank 2's header, seal, judgement and the Door token: pure, no_std, no
-# dependencies. The CRC-32 lives here so the card files and the image share it.
+# Bank 2's header, seal, judgement and the Door token: pure, no_std. The
+# CRC-32 lives here so the card files and the image share it. chimera-hal
+# for the card's units in the self-update's plan (ADR 0344).
 [dependencies]
+chimera-hal = { path = "../chimera-hal" }
 
 [lints]
 workspace = true

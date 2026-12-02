@@ -162,6 +162,40 @@ fn runs_past_the_last_lba_are_corrupt() {
     );
 }
 
+/// `/CHIMERA.BIN` is the one root file the store writes (ADR 0344), on
+/// FAT16's fixed root and FAT32's cluster root alike; its runs read back
+/// raw as the flasher reads them, and every other root name stays
+/// read-only.
+#[test]
+fn the_bank1_image_is_the_one_root_file_written() {
+    use chimera_hal::store::BANK1_IMAGE;
+    for disk in [Rc::new(with_clusters(CLUSTERS, 7)), Rc::new(fat32(9))] {
+        let mut store = probed(&disk);
+        let vol = store.mount().unwrap();
+        let cluster = layout_of(&disk).cluster_bytes() as usize;
+        let body = pattern(5, 2 * cluster + 333);
+        store
+            .write(vol, BANK1_IMAGE, &mut |sink| sink.put(&body))
+            .unwrap();
+        let mut runs = Vec::new();
+        let (len, _) = store
+            .runs(vol, BANK1_IMAGE, &mut |at, blocks| runs.push((at, blocks)))
+            .unwrap();
+        assert_eq!(raw_runs(&disk, &runs, len), body);
+        let other = FileName::new(Dir::Root, b"OTHER", b"BIN").unwrap();
+        assert_eq!(
+            store.write(vol, other, &mut |sink| sink.put(b"x")),
+            Err(StoreError::ReadOnly)
+        );
+        assert_eq!(store.delete(vol, other), Err(StoreError::ReadOnly));
+        store.delete(vol, BANK1_IMAGE).unwrap();
+        assert_eq!(
+            store.runs(vol, BANK1_IMAGE, &mut |_, _| {}).map(|_| ()),
+            Err(StoreError::NotFound)
+        );
+    }
+}
+
 /// private #710: a partition table that claims blocks past the card's end
 /// refuses the file that has them, alone: no re-init, and a file the card
 /// holds whole still streams.

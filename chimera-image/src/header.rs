@@ -13,6 +13,13 @@ pub const HEADER_LEN: u32 = 256;
 pub const IMAGE_BODY: u32 = BANK2_LEN - HEADER_LEN;
 /// One flash word: the programming and body-length granule.
 pub const FLASH_WORD: u32 = 32;
+/// `FLASH_WORD` as a length.
+pub const FLASH_WORD_LEN: usize = {
+    let mut bytes = [0; size_of::<usize>()];
+    let (low, _) = bytes.split_at_mut(4);
+    low.copy_from_slice(&FLASH_WORD.to_le_bytes());
+    usize::from_le_bytes(bytes)
+};
 pub const MAGIC: [u8; 8] = *b"CHIMERA2";
 /// 2: the 1 MB image with the slots; format 1 was S0..S3 only.
 pub const FORMAT: u16 = 2;
@@ -42,13 +49,15 @@ pub const UNSEALED_HEADER: [u8; 256] = {
     b
 };
 
-const FORMAT_OFF: usize = 0x08;
+// The magic (0), the format, the seal and the commit word never move: an
+// older firmware's self-update pairs a newer `.bk2` on them (ADR 0344).
+pub(crate) const FORMAT_OFF: usize = 0x08;
 const FLAGS_OFF: usize = 0x0A;
 const LEN_OFF: usize = 0x0C;
 const CRC_OFF: usize = 0x10;
 const DOOR_OFF: usize = 0x14;
-const SEAL_OFF: usize = 0x18;
-const VERSION_OFF: usize = 0x20;
+pub(crate) const SEAL_OFF: usize = 0x18;
+pub(crate) const VERSION_OFF: usize = 0x20;
 const SPARE_OFF: usize = 0x40;
 
 /// The first 8 bytes of the body's SHA-256. Never the build's placeholder

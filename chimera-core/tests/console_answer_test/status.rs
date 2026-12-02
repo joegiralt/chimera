@@ -149,3 +149,18 @@ fn key_and_turn_queue_then_ok() {
         "ERR turn takes <encoder 1-6> <delta -64..64, not 0>\n"
     );
 }
+
+/// `bank1` with no door to answer it (bank 2 closed, or not in the build):
+/// one refusal, nothing written, and `status` names no self-update
+/// (ADR 0344).
+#[test]
+fn bank1_with_the_door_closed_refuses_and_status_says_nothing_of_it() {
+    let mut unit = Fake::new();
+    assert_eq!(
+        ask(&mut unit, "bank1 install 912288 1a2b3c4d\n"),
+        "ERR bank1: needs bank 2 open, update by DFU\n"
+    );
+    let status = ask(&mut unit, "status\n");
+    assert!(!status.contains("selfupdate"), "{status}");
+    assert!(!status.contains("\nunit "), "{status}");
+}

@@ -17,6 +17,7 @@ members = [
     "chimera-circuits",
     "chimera-screen",
     "chimera-tape-wasm",
+    "chimera-flasher",
 ]
 exclude = ["chimera-core/fuzz", "chimera-desktop/fuzz", "chimera-midi/fuzz", "vendor"]
 default-members = [
@@ -29,6 +30,7 @@ default-members = [
     "chimera-waves",
     "chimera-fat",
     "chimera-theory",
+    "chimera-flasher",
 ]
 
 # rubato's resampler with its scalar dot product and libm's sin and cos on
@@ -140,6 +142,10 @@ codegen-units = 1
 [profile.release.package.chimera-board]
 opt-level = "z"
 [profile.release.package.chimera-core]
+opt-level = "z"
+# The self-update flasher's ITCM image (ADR 0344): its own binary, so its
+# level is the whole link's; 12 KB at most (`flasher.x`, `BLOB_MAX`).
+[profile.release.package.chimera-flasher]
 opt-level = "z"
 
 # chimera-utils (ADR 0098), through its just recipes: release speed without

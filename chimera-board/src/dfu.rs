@@ -38,7 +38,7 @@ const USB_STEP: usize = 6;
 /// BKP7R..12R: `UsbRegs::words`.
 const USB_REGS: usize = 7;
 /// BKP13R: `SOFT_INTENT` before a firmware reset, cleared every boot.
-const INTENT: usize = 13;
+pub(crate) const INTENT: usize = 13;
 /// BKP14R: bank 2's mark, `BANK2_BAD`, `BANK2_INSTALLING` or a slot mark
 /// (`SLOT_TORN | torn`). The HardFault handler and both installs write it;
 /// only the boot's bank-2 judge reads it, and clears it.

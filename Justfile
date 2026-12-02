@@ -416,6 +416,13 @@ check-door-placed elf:
     for pat in "${pats[@]}" 'midi_map::codec::' 'va::osc::door::' 'va::osc::solo::' 'modal::body::Body>::glide$' 'modal::sympathetic::(add_gliding|peak_of|drive)$' 'modal::live::' 'part_eq::dsp::' 'va::lbfm::render_loop' 'VaEngine>::render_loopfm' 'chimera_engine::lfo_glyph::draw::' 'voice_fx::fuzz::Fuzz' 'voice_fx::look::render' 'filter::clean::Clean>::fed$' 'filter::dirty::Dirty>::fed$' 'filter::ladder::Ladder>::fed$' 'filter::k2040::K2040>::fed::' 'filter::sem::kern::' 'ui::jog::Jog>::pass' 'va::noise::kern::' 'dsp::delay::grain::' 'dsp::delay::tape::' 'dsp::chorus::kern::' 'dsp::grain::core::' 'voice::gate::kern::' 'voice::depth::kern::' 'dsp::modal::kern::' 'dsp::modal::bowed::render_bowed$' 'StringVoice>::render$' 'StringVoice>::colour$' 'algo::engine::kern::' 'algo::kernel::Kernel>::render_ops::' 'ui::pit_tuner::calc::' 'ui::walk::machine_edit_in' 'ui::walk::tape_note_in' 'ui::walk::tape_held_in' 'ui::walk::tape_fmt_in' 'ui::walk::law_text_in' 'ui::walk::delay_note_in' 'ui::walk::readout_word_in' 'ui::walk::tape_writes_in' 'ui::walk::band_note_in' 'stretch::grain::Grains>::on' 'randomize::kern::' 'console::ed::' 'ui::notes::' 'part_peaks::kern::' 'ui::part_meter::' 'rev::duck::run' 'comp_key::kern::' 'Instrument>::clear_avail_in$' 'Instrument>::admit_sym_in$' 'Instrument>::strike_ready_in$' 'Instrument>::ringing_kits_in$' 'Instrument>::follows_in$' 'Instrument>::open_block_in$' 'modulator::func::kern::'; do
         grep -E " [tT] .*$pat" <<< "$syms" | awk -v pat="$pat" '{{awk_hex}} { n++; a = hex($1); o = (a - hex("08100000")) % hex("40000"); if (a < hex("08100000") || a >= hex("08200000")) { print "not in bank 2: " $0 > "/dev/stderr"; bad = 1 } else if (a - hex("08100000") >= hex("80000") && (o < hex("400") || o >= hex("3FFE0"))) { print "in a slot reserve or end marker: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print pat ": nothing linked" > "/dev/stderr"; exit bad || !n }'
     done
+    # So is the self-update (ADR 0344), its checks, handoff and status lines:
+    # each module links wherever `put` does (`card-put`; no bench build).
+    if grep -qE ' [tT] .*console::put::' <<< "$syms"; then
+        for mod in 'console::selfupdate::' 'chimera_board::selfupdate::'; do
+            awk -v mod="$mod" '{{awk_hex}} $2 ~ /^[tT]$/ && index($0, mod) { n++; a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "self-update outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { if (!n) print mod ": nothing linked" > "/dev/stderr"; exit bad || !n }' <<< "$syms"
+        done
+    fi
     # ed is pinned to the S4 group (ADR 0272), not anywhere in bank 2.
     grep -E ' [tT] .*console::ed::' <<< "$syms" | awk '{{awk_hex}} { a = hex($1); if (a < hex("08180400") || a >= hex("081BFFE0")) { print "ed outside the S4 group: " $0 > "/dev/stderr"; bad = 1 } } END { exit bad }'
     # So is MIDI MAP's pointing, where `midi-map` links it (ADR 0288).
@@ -660,7 +667,7 @@ check-tools $CHIMERA_STAMP_CLEAN="1":
 # dosfstools cross-checks, the firmware's features', the desktop and the
 # fuzz crates compiled.
 check-host $CHIMERA_STAMP_CLEAN="1":
-    cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
+    cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
     cargo test -p chimera-core -p chimera-engine --features master-tape
     # The editor's glyph renderer against the console's `ed` and the sim's frame.
     cargo test -p chimera-screen
@@ -674,7 +681,7 @@ check-host $CHIMERA_STAMP_CLEAN="1":
     cargo test -p chimera-core --features walk-styles --test tape_walk_glyph_test
     # bank 2's doors through the host's own (`--features bank2`).
     just test-bank2
-    cargo test -p chimera-core --features bank2-gate --test console_parse_test --test console_answer_test --test bank2_status_test --test bank2_close_test
+    cargo test -p chimera-core --features bank2-gate --test console_parse_test --test console_answer_test --test bank2_status_test --test bank2_close_test --test self_update_test
     just test-fat-tools
     # TAPE's load tests under the firmware's own feature set.
     just test-firmware-features
@@ -825,7 +832,7 @@ loom:
 
 # Run tests
 test:
-    cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
+    cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
     cargo test -p chimera-desktop --lib --tests
     cargo test -p chimera-core --features master-tape --test screen_golden_test
     just test-fat-tools
@@ -867,7 +874,7 @@ clippy-main:
     run=0
     # host|firmware, then cargo clippy's arguments.
     lint() { side=$1; shift; run=$((run + 1)); cargo clippy --message-format=json-diagnostic-rendered-ansi "$@" -- -D warnings $(python3 -I tools/lint_ratchet.py --flags "$side") | python3 -I tools/lint_ratchet.py --tee "$out/$side-$run.json"; }
-    lint host -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits --features chimera-hal/testkit --all-targets
+    lint host -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits --features chimera-hal/testkit --all-targets
     lint host -p chimera-core -p chimera-engine --features master-tape --all-targets
     lint host -p chimera-screen --all-targets
     lint host -p chimera-tape-wasm --all-targets
@@ -883,6 +890,9 @@ clippy-main:
     lint host -p chimera-engine --features bank2,test-support --all-targets
     lint host -p chimera-core --features walk-styles --test tape_walk_glyph_test
     lint firmware -p chimera-bootloader --target thumbv7em-none-eabihf
+    # The self-update flasher's ITCM image (ADR 0344), and a gate build's.
+    lint firmware -p chimera-flasher --features image --target thumbv7em-none-eabihf
+    lint firmware -p chimera-flasher --features image,gate --target thumbv7em-none-eabihf
     python3 -I tools/lint_ratchet.py "$out"/firmware-*.json --host "$out"/host-*.json
 
 # Clippy on every bench area, the SD probe and usb-console alone
@@ -913,12 +923,13 @@ idents:
     # The lint's records only (the host crates' whole JSON is ~800 MB); a
     # failed cargo still fails the pipe.
     keep() { grep -F '"clippy::min_ident_chars"' || [ $? -eq 1 ]; }
-    cargo clippy "${lint[@]}" -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-utils -p chimera-circuits -p chimera-screen --features chimera-hal/testkit --all-targets "${flag[@]}" | keep > "$out/host.json"
+    cargo clippy "${lint[@]}" -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits -p chimera-screen --features chimera-hal/testkit --all-targets "${flag[@]}" | keep > "$out/host.json"
     cargo clippy "${lint[@]}" -p chimera-core --features bank2,test-support --all-targets "${flag[@]}" | keep > "$out/core-bank2.json"
     cargo clippy "${lint[@]}" -p chimera-engine --features bank2,test-support --all-targets "${flag[@]}" | keep > "$out/engine-bank2.json"
     cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit "${flag[@]}" | keep > "$out/orbit.json"
     cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features {{bench_all}},master-tape "${flag[@]}" | keep > "$out/bench.json"
     cargo clippy "${lint[@]}" -p chimera-bootloader --target thumbv7em-none-eabihf "${flag[@]}" | keep > "$out/bootloader.json"
+    cargo clippy "${lint[@]}" -p chimera-flasher --features image,gate --target thumbv7em-none-eabihf "${flag[@]}" | keep > "$out/flasher.json"
     python3 -I tools/idents.py "$out"/*.json
 
 # File size limits (ADR 0342): .rs files over 1,000 lines warned, over 2,000

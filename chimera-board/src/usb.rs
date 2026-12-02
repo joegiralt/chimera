@@ -396,7 +396,7 @@ impl Usb {
             // A bench `card`, `sweep`'s scan, `bank2`'s write: seconds with
             // no hold, so an errand. Outside a bench build nothing
             // measures, and none of it links.
-            let (card, sweep_ask, bank2) = link.errand(|e| {
+            let (card, sweep_ask, bank2, bank1) = link.errand(|e| {
                 let card = match req {
                     Ok(Request::Card(arg)) if cfg!(feature = "bench") => {
                         card(e, arg, stats.as_deref_mut(), store)
@@ -449,7 +449,18 @@ impl Usb {
                     }
                     _ => None,
                 };
-                (card, sweep_ask, bank2)
+                // `bank1`'s checks (ADR 0344), a FAT pass over the image:
+                // bank 2's, through the board's door; closed, no answer.
+                #[cfg(all(feature = "bank2", feature = "card-put"))]
+                let bank1 = match req {
+                    Ok(Request::Bank1(line)) => crate::bank2::board_door(|door| {
+                        (door.self_update.answer)(store, ui, &line, cpu_hz)
+                    }),
+                    _ => None,
+                };
+                #[cfg(not(all(feature = "bank2", feature = "card-put")))]
+                let bank1: Option<chimera_core::console::Bank1Answer> = None;
+                (card, sweep_ask, bank2, bank1)
             });
             let unit = &mut ChipUnit {
                 ui: &*ui,
@@ -471,6 +482,7 @@ impl Usb {
                 files: store,
                 forget: false,
                 bank2,
+                bank1,
                 hands,
                 ed: ed.as_deref_mut(),
             };
@@ -487,18 +499,34 @@ impl Usb {
             if unit.forget {
                 ui.forget_library();
             }
-            let restart = match restart_after(dfu, sweep_ask, bank2.as_ref(), sent.is_ok())? {
-                RestartKind::Dfu => Restart::Dfu(DfuAsked(())),
-                RestartKind::Sweep => Restart::Sweep(SweepAsked(())),
-                RestartKind::Bank2 => Restart::Bank2(Bank2Opened(())),
-            };
+            // `bank1`'s plan, once its OK is out (ADR 0344): the flasher
+            // runs after the drain, and never comes back.
+            #[cfg(all(feature = "bank2", feature = "card-put"))]
+            let handoff = bank1.filter(|said| sent.is_ok() && said.plan.is_some());
+            #[cfg(not(all(feature = "bank2", feature = "card-put")))]
+            let handoff: Option<chimera_core::console::Bank1Answer> = None;
+            let restart =
+                restart_after(dfu, sweep_ask, bank2.as_ref(), sent.is_ok()).map(
+                    |kind| match kind {
+                        RestartKind::Dfu => Restart::Dfu(DfuAsked(())),
+                        RestartKind::Sweep => Restart::Sweep(SweepAsked(())),
+                        RestartKind::Bank2 => Restart::Bank2(Bank2Opened(())),
+                    },
+                );
+            if restart.is_none() && handoff.is_none() {
+                return None;
+            }
             // `flush` empties the class's buffer, not the endpoint: polls
             // until the host has had time to collect the last IN packet.
             let start = crate::controls::now_ms();
             while crate::controls::now_ms().since(start) < DRAIN_MS {
                 link.with(UsbCore::poll_all);
             }
-            return Some(restart);
+            #[cfg(all(feature = "bank2", feature = "card-put"))]
+            if let Some(ready) = handoff {
+                crate::bank2::board_door(|door| (door.self_update.handoff)(display, &ready));
+            }
+            return restart;
         }
         None
     }
@@ -556,6 +584,8 @@ struct ChipUnit<'a> {
     forget: bool,
     /// `bank2 install`'s outcome, before the answer.
     bank2: Option<Bank2Answer>,
+    /// `bank1`'s answer, before the answer starts.
+    bank1: Option<chimera_core::console::Bank1Answer>,
     hands: &'a mut Hands,
     ed: Option<&'a mut chimera_core::console::EdState>,
 }

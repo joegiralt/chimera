@@ -31,6 +31,7 @@ fn help_is_the_specs_text() {
          sweep   the lost-cluster sweep at the next boot: restarts into it\n\
          flash   flash controller and bank 2, read only\n\
          bank2   bank 2: its state; bank2 install: the staged file into it\n\
+         bank1   bank1 install <size> <crc32>: /CHIMERA.BIN into bank 1\n\
          key     B1-B6 MENU MINUS PLUS MIX EDIT SEQ PUSH1-6, A+B [hold_ms]\n\
          turn    <encoder 1-6> <delta -64..64>: detents at a hand's pace\n\
          ed      editor protocol\n\

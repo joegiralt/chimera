@@ -55,9 +55,16 @@ pub enum Dir {
     Maps,
     /// The card's root: listed and read, for a dropped bank-2 image (ADR
     /// 0137). Always there; never made or removed; `write` and `delete`
-    /// refuse it (`ReadOnly`), `seal` too (`Io`).
+    /// refuse it (`ReadOnly`), `seal` too (`Io`), all but `BANK1_IMAGE`.
     Root,
 }
+
+/// `/CHIMERA.BIN`, bank 1's image for the self-update and the stock
+/// bootloader's FLASH (ADR 0344): the one root file Chimera writes.
+pub const BANK1_IMAGE: FileName = match FileName::new(Dir::Root, b"CHIMERA", b"BIN") {
+    Some(name) => name,
+    None => panic!("an 8.3 name"),
+};
 
 /// An 8.3 name in one of the `Dir`s: A-Z and 0-9 only, so it is valid on any
 /// FAT without long-name entries. A root stem may also hold `~`: the short
@@ -429,6 +436,15 @@ pub struct Extents {
     kept: usize,
 }
 
+/// The same runs, whatever the unused slots hold.
+impl PartialEq for Extents {
+    fn eq(&self, other: &Self) -> bool {
+        self.kept() == other.kept()
+    }
+}
+
+impl Eq for Extents {}
+
 impl Extents {
     pub fn runs(&self) -> u32 {
         self.kept as u32
@@ -440,7 +456,8 @@ impl Extents {
         self.runs[0].0
     }
 
-    fn kept(&self) -> &[(Lba, BlockCount)] {
+    /// The runs, in file order: (first device block, blocks).
+    pub fn kept(&self) -> &[(Lba, BlockCount)] {
         self.runs.get(..self.kept).unwrap_or_default()
     }
 

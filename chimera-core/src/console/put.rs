@@ -58,7 +58,6 @@ mod fail;
 mod incoming;
 mod session;
 
-#[cfg(feature = "source-writer")]
 pub(super) use args::number;
 pub use args::{LsArg, PutArg, PutTo};
 pub(super) use args::{map_pair, numbered, tuning};
@@ -109,6 +108,7 @@ pub(super) const SOUNDS: &[u8] = b"/CHIMERA/SOUNDS/";
 #[cfg(feature = "source-writer")]
 const TAPES: &[u8] = b"/CHIMERA/TAPES/";
 const BANK2: &[u8] = b"/CHIMERA/SYSTEM/BANK2.BK2";
+const BANK1: &[u8] = b"/CHIMERA.BIN";
 const BEDS: &[u8] = b"/CHIMERA/BENCH/BEDS.CHK";
 const TUNINGS: &[u8] = b"/CHIMERA/TUNINGS/";
 pub(super) const MAPS: &[u8] = b"/CHIMERA/MAPS/";
@@ -288,10 +288,12 @@ fn transfer<F: Files, P: Out>(
                 })
                 .and_then(|o| o.result)
         }
-        PutTo::Beds | PutTo::Tuning(_) | PutTo::Map(_) => {
+        // Bank 1's image is judged by `bank1 install`, not here (ADR 0344).
+        PutTo::Beds | PutTo::Tuning(_) | PutTo::Map(_) | PutTo::Bank1 => {
             let dir = match arg.to {
                 PutTo::Tuning(_) => Dir::Tunings,
                 PutTo::Map(_) => Dir::Maps,
+                PutTo::Bank1 => Dir::Root,
                 _ => Dir::Bench,
             };
             due.arm(files, port, 0)?;
@@ -307,6 +309,7 @@ fn transfer<F: Files, P: Out>(
                             let (a, b) = (st(s, Side::A)?, st(s, Side::B)?);
                             f.side(write_target(a, b).map_err(PutFail::File)?.0)
                         }
+                        PutTo::Bank1 => chimera_hal::store::BANK1_IMAGE,
                         _ => BEDS_FILE,
                     };
                     whole_session(s, r, dir, file, arg, port, due, |s, r, _| {
