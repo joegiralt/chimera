@@ -745,7 +745,6 @@ chimera-core/tests/reverb_loop_test/stages.rs 40
 chimera-core/tests/reverb_panel_test.rs 68
 chimera-core/tests/reverb_params_test.rs 142
 chimera-core/tests/reverb_parts_test.rs 69
-chimera-core/tests/reverb_render_test.rs 40
 chimera-core/tests/reverb_smear_depth_test.rs 39
 chimera-core/tests/reverb_smear_test.rs 35
 chimera-core/tests/reverb_switch_test.rs 76
@@ -996,11 +995,9 @@ chimera-desktop/tests/stretch_listen.rs 49
 chimera-desktop/tests/tape_convert_test.rs 57
 chimera-desktop/tests/tape_import_test.rs 51
 chimera-desktop/tests/tape_legacy_test.rs 28
-chimera-desktop/tests/tape_render/mod.rs 21
+chimera-desktop/tests/tape_render/mod.rs 19
 chimera-desktop/tests/tape_transwave_test.rs 23
-chimera-desktop/tests/tape_walk_listen.rs 37
 chimera-desktop/tests/tinz_test.rs 33
-chimera-desktop/tests/unit_proof.rs 47
 chimera-engine/src/addr.rs 19
 chimera-engine/src/audio_out.rs 9
 chimera-engine/src/bank2.rs 11
