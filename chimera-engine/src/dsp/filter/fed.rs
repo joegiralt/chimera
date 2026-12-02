@@ -39,6 +39,9 @@ pub struct OpenCall<'a, 'm> {
     pub(super) fs: u32,
 }
 pub type CleanOpen = fn(OpenCall<'_, '_>);
+/// Whether a CUTOFF route can sweep CLEAN LP4 into its open top: its bill
+/// (ADR 0371).
+pub type CleanSweeps = fn(&crate::params::ParamSnapshot, &crate::modulation::ModState) -> bool;
 
 /// The kernels' entries in the door's table.
 #[repr(C)]
@@ -49,6 +52,7 @@ pub struct FedDoor {
     pub rev2: K2040Fed,
     pub exp: K2040Fed,
     pub open: CleanOpen,
+    pub sweeps: CleanSweeps,
 }
 
 impl FedDoor {
@@ -59,13 +63,14 @@ impl FedDoor {
         rev2: K2040::fed::<voice::Rev2>,
         exp: K2040::fed::<voice::Exp>,
         open: OpenTop::call,
+        sweeps: OpenTop::sweeps,
     };
 }
 
 /// `f` on the kernels: through the door with `bank2` (`None` while it is
 /// closed), else bank 1's own.
 #[inline(always)]
-pub(super) fn through<R>(f: impl FnOnce(&FedDoor) -> R) -> Option<R> {
+pub(crate) fn through<R>(f: impl FnOnce(&FedDoor) -> R) -> Option<R> {
     #[cfg(feature = "bank2")]
     {
         crate::bank2::DOOR_CELL.with(|d| f(&d.fed))

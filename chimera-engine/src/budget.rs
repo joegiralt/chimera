@@ -10,7 +10,7 @@ use crate::dsp::algo::algorithms::AlgoId;
 use crate::dsp::algo::kinds::{Kinds, OpKind};
 use crate::dsp::algo::params::{AlgoOpParams, AlgoParams};
 use crate::dsp::algo::plan::OPS;
-use crate::dsp::filter::{CLEAN_MOVE_COST, FILTER_LEVEL_COST};
+use crate::dsp::filter::{CLEAN_MOVE_COST, CLEAN_OPEN_COST, FILTER_LEVEL_COST};
 use crate::dsp::fx_bus::FxBus;
 use crate::dsp::knobs::Knobs;
 use crate::dsp::lfo::LfoClock;
@@ -28,9 +28,15 @@ const TABLE_OP: AlgoOpParams = {
 pub const COSTLIEST_TABLE: AlgoParams =
     AlgoParams::new(AlgoId::A16, AlgoId::A17, 0, Kinds::TABLE, [TABLE_OP; OPS]);
 
-/// What a voice costs beyond its engine at the heaviest routing.
-pub const HEAVY_OVERHEAD: Cost =
-    Cost(ModRouting::HEAVY.0 + CLEAN_MOVE_COST.0 + FILTER_LEVEL_COST.0 + Voice::CHAIN_COST.0);
+/// What a voice costs beyond its engine at the heaviest routing: its
+/// CUTOFF route sweeps CLEAN LP4's open top (ADR 0371).
+pub const HEAVY_OVERHEAD: Cost = Cost(
+    ModRouting::HEAVY.0
+        + CLEAN_MOVE_COST.0
+        + CLEAN_OPEN_COST.0
+        + FILTER_LEVEL_COST.0
+        + Voice::CHAIN_COST.0,
+);
 
 /// What a sounding Part costs once, on its first voice, beside its EQ
 /// (`part_eq::bill::first_voice`): its knobs (`Knobs::COST`, ADR 0112),

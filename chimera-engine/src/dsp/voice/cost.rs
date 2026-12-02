@@ -51,9 +51,12 @@ impl Voice {
     pub fn drum_cost(p: &ParamSnapshot, mods: &ModState, kit: KitBill) -> PartBill {
         let t = FilterTerms::of(p, mods);
         let own = t.bill(p.filter.kind(), p.filter.voice, false);
+        // A pad's shape has no MODE or CUTOFF: the Part's CUTOFF route or
+        // any of the pad's may sweep LP4's open top.
+        let freq = mods.fixed_moves(FixedCol::Freq);
         let filter = kit
             .shapes()
-            .map(|(f, moves)| t.bill(f.kind(), f.voice(), moves))
+            .map(|(f, moves)| t.bill(f.kind(), f.voice(), freq || moves))
             .max()
             .unwrap_or(own);
         let routed = [OutParams::LPG, OutParams::DECAY, OutParams::STRIKE]
@@ -69,11 +72,19 @@ impl Voice {
 
     /// The filter as `p` and `mods` run it: the steady bill, the moving
     /// path once if a CUTOFF or RES route or (on ALGO) a FREQ or Q tap
-    /// moves it, `TapShape::apply` once for those taps, and LEVEL's
-    /// clipper while it can open (stored over ½, or routed). A clipper
-    /// still running after LEVEL comes back is `held_level_extra`'s.
+    /// moves it, `TapShape::apply` once for those taps, CLEAN LP4's open
+    /// top under them, FB or a CUTOFF route, and LEVEL's clipper while it
+    /// can open (stored over ½, or routed). A clipper still running after
+    /// LEVEL comes back is `held_level_extra`'s.
     pub fn filter_cost(p: &ParamSnapshot, mods: &ModState) -> Cost {
         FilterTerms::of(p, mods).bill(p.filter.kind(), p.filter.voice, false)
+    }
+
+    /// A CUTOFF route can sweep LP4 into its open top (ADR 0371): bank
+    /// 2's answer, as the band is; none while the door is closed.
+    #[inline(never)]
+    pub fn sweeps_open_top(params: &ParamSnapshot, mods: &ModState) -> bool {
+        crate::dsp::filter::fed::through(|door| (door.sweeps)(params, mods)).unwrap_or(false)
     }
 
     /// What a Part's gliding knobs add to a voice playing `p` (ADR 0117): a
@@ -340,6 +351,8 @@ struct FilterTerms {
     fb: bool,
     moving: bool,
     shaped: bool,
+    /// A CUTOFF route can sweep the Sound's LP4 into its open top.
+    sweeps: bool,
     level: bool,
 }
 
@@ -356,12 +369,15 @@ impl FilterTerms {
                 || mods.fixed_moves(FixedCol::Freq)
                 || mods.fixed_moves(FixedCol::Q),
             shaped,
+            sweeps: Voice::sweeps_open_top(p, mods),
             level: Voice::level_may_open(p, mods),
         }
     }
 
     /// The filter as `kind` (`voice` on the 2040), its moving path once
-    /// for these terms' or a pad route's (`moves`) move.
+    /// for these terms' or a pad route's (`moves`) move, and CLEAN's open
+    /// top once under FB, a tap or a route that sweeps into it (a pad's
+    /// any move, its MODE and CUTOFF unknown here).
     fn bill(&self, kind: FilterKind, voice: K2040Voice, moves: bool) -> Cost {
         let when = |on: bool, c: Cost| if on { c } else { Cost::ZERO };
         kind.cost(voice)
@@ -369,7 +385,10 @@ impl FilterTerms {
             + when(self.fb, FB_COST)
             + when(self.moving || moves, kind.move_cost())
             + when(self.shaped, TAP_SHAPE_COST)
-            + when(self.fb || self.shaped, kind.open_cost())
+            + when(
+                self.fb || self.shaped || self.sweeps || moves,
+                kind.open_cost(),
+            )
             + when(self.level, kind.level_cost())
     }
 }

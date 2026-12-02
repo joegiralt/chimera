@@ -285,8 +285,10 @@ fn the_model_bills_the_mods_row_high() {
             + FxType::Fold.cost()
             + FxType::Fold.ramp_cost()
             + LP24
-            // CUTOFF and RES routed: the moving path, once; LEVEL routed.
+            // CUTOFF and RES routed: the moving path, once, and NOTE's
+            // swing down from 20 kHz through the open top; LEVEL routed.
             + chimera_core::dsp::filter::CLEAN_MOVE_COST
+            + chimera_core::dsp::filter::CLEAN_OPEN_COST
             + chimera_core::dsp::filter::FILTER_LEVEL_COST
     );
 }
