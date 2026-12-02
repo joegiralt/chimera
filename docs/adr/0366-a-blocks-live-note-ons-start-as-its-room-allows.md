@@ -4,7 +4,7 @@
 # 0366. A block's live note-ons start as its room allows
 
 - **Status:** Proposed (2026-12-02)
-- **Deciders:** owner (the delay a chord may take, the bank 1 growth), firmware
+- **Deciders:** owner (the bank 1 growth, accepted 2026-12-02; the delay a chord may take), firmware
 - **Applies to:** `chimera-engine/src/instrument/onsets.rs`, `note_queue.rs` (`Turn`, the drains), `midi_in/program.rs` (the hold's sort), the shells' drains (`chimera-stm32/src/audio/engine.rs`, `chimera-desktop/src/audio.rs`)
 
 ## Context
@@ -33,7 +33,7 @@ The steady bills are not what's short. The unit's bench (2026-12-01) reads INIT 
 ## Consequences
 - **Timing (rev V, the model):** ALGO 10, 12, 14 keys start 8 in the first block, the rest 1.33 ms later. MODAL 14 start 8, 5, 1, the last 2.7 ms late. VA starts all 14 at once. Rev Y spreads 14 ALGO keys over four blocks (4 ms). Sound is unchanged: the host renders call `handle` directly and their goldens are bit for bit. Only start times move, and only for bursts.
 - **Expected unit peaks** (model, rev V): ALGO and MODAL at most 93 % and 92 % for 8 to 14 keys; VA as today.
-- **Bank 1** grows by the drain's peek and push-back and the door call. Measured over `10b08f49` with `CHIMERA_STAMP_CLEAN=1`: ORBIT +480 B, default +416 B, bank2-gate +456 B. That is over the frozen line's 64 B, and `tools/bank1-budget.txt` is not raised: that is the owner's decision. Bank 2: +640 B in each set.
+- **Bank 1** grows by the drain's peek and push-back and the door call. Measured over `10b08f49` with `CHIMERA_STAMP_CLEAN=1`: ORBIT +480 B, default +416 B, bank2-gate +456 B. That is over the frozen line's 64 B. The owner accepted it as an ADR 0198 exception (2026-12-02), and `tools/bank1-budget.txt` raises the three lines to these measurements, naming this ADR. The ADR stays Proposed until unit readings confirm the start costs. Bank 2: +640 B in each set.
 - Not paced: the bench's strike rows (they call `handle` directly), ORBIT, and live notes the load gate holds.
 - **Unit reads owed:** `over.py` on this build. The start costs are fitted to one Part on rev V; rev Y and multi-Part bursts are modelled, not read.
 
