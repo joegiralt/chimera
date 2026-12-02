@@ -196,7 +196,6 @@ dependencies = [
  "chimera-core",
  "chimera-hal",
  "cpal",
- "embedded-graphics",
  "embedded-graphics-core",
  "hound",
  "libm",

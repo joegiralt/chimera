@@ -10,7 +10,6 @@ chimera-hal = { path = "../chimera-hal" }
 minifb = "0.28"
 cpal = "0.15"
 midir = { version = "0.10", optional = true }
-embedded-graphics = "0.8"
 embedded-graphics-core = "0.4"
 # The TAPE importer (spec § 6), host only: WAV reading, the sinc resampler
 # and the transwave mips' FFT.
