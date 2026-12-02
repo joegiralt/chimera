@@ -608,8 +608,8 @@ impl Kit {
     }
 
     /// Pad `p`'s VARIETY scaled by the kit's: what its hits draw at.
-    pub const fn hit_variety(&self, p: PadId) -> u8 {
-        HitVariety::of(self.pads[p.index()].variety, self.variety)
+    pub fn hit_variety(&self, p: PadId) -> u8 {
+        HitVariety::of(self.pad(p).variety, self.variety)
     }
 }
 

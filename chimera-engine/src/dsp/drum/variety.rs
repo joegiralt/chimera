@@ -13,6 +13,7 @@ use super::laws::{KnobReads, Law, ValFmt, resolve_reads, spec};
 use super::types::{
     DrumHit, Gain, HitSeed, HitVariety, Knob, Machine, PulsePace, SampleRate, VariedHit,
 };
+use crate::dsp::clampf;
 
 /// How a cell moves, by its bound at pad VARIETY 127 and KIT 100 %.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -71,15 +72,26 @@ const fn hit(knob: Knob, by: Move) -> Cell {
     }
 }
 
+/// `list`'s cell `nth`, if it has one.
+const fn nth(list: &[Cell], nth_cell: usize) -> Option<Cell> {
+    match (list, nth_cell) {
+        ([first, ..], 0) => Some(*first),
+        ([_, rest @ ..], more) => nth(rest, more - 1),
+        ([], _) => None,
+    }
+}
+
 /// `list` in a row's place.
 const fn cells(list: &[Cell]) -> [Option<Cell>; MAX_CELLS] {
-    let mut out = [None; MAX_CELLS];
-    let mut at = 0;
-    while at < list.len() {
-        out[at] = Some(list[at]);
-        at += 1;
-    }
-    out
+    [
+        nth(list, 0),
+        nth(list, 1),
+        nth(list, 2),
+        nth(list, 3),
+        nth(list, 4),
+        nth(list, 5),
+        nth(list, 6),
+    ]
 }
 
 const fn pitch(cents: f32) -> Option<Cell> {
@@ -230,9 +242,11 @@ static ROWS: [Row; 12] = [
     },
 ];
 
-/// `machine`'s row.
-pub fn row_of(machine: Machine) -> &'static Row {
-    &ROWS[machine as usize]
+/// `machine`'s row; a machine without one draws nothing.
+pub fn row_of(machine: Machine) -> Option<&'static Row> {
+    ROWS.iter()
+        .zip(Machine::ALL)
+        .find_map(|(row, of)| (of == machine).then_some(row))
 }
 
 /// The draw's numbers: the hit's seed on a stream salted for VARIETY, so
@@ -258,12 +272,13 @@ impl Stream {
     fn unit(&mut self) -> f32 {
         self.at = self.at.wrapping_add(1);
         let mut bits = self.seed.wrapping_add(self.at.wrapping_mul(0x9E37_79B9));
-        bits ^= bits >> 16;
+        bits ^= bits >> 16_u32;
         bits = bits.wrapping_mul(0x7FEB_352D);
-        bits ^= bits >> 15;
+        bits ^= bits >> 15_u32;
         bits = bits.wrapping_mul(0x846C_A68B);
-        bits ^= bits >> 16;
-        (bits >> 8) as f32 / (1 << 24) as f32
+        bits ^= bits >> 16_u32;
+        // Its top 23 bits as a mantissa over 1.0: 1..2, less 1.
+        f32::from_bits(0x3F80_0000 | bits >> 9_u32) - 1.0
     }
 
     /// Triangular over −1..1: most hits near the set value, outliers rare.
@@ -329,8 +344,7 @@ fn shift(machine: Machine, reads: &mut KnobReads, cell: &Cell, by: f32) {
     let Some((lo, hi)) = ends(knob.law) else {
         return;
     };
-    let at = cell.knob as usize;
-    let was = reads.law[at];
+    let was = reads.law_of(cell.knob);
     let moved = match cell.by {
         Move::Cents(cents) if knob.fmt == ValFmt::Hz => was * libm::exp2f(cents * by / 1200.0),
         Move::Cents(cents) => was + cents * by / 100.0,
@@ -338,14 +352,13 @@ fn shift(machine: Machine, reads: &mut KnobReads, cell: &Cell, by: f32) {
         Move::Scale(share) => was * (1.0 + share * by),
         Move::Travel(share) => was + share * by * (hi - lo),
     };
-    let mut held = moved.clamp(lo.min(hi), lo.max(hi));
+    let mut held = clampf(moved, lo.min(hi), lo.max(hi));
     if let Law::Held { top, .. } = knob.law {
         held = held.min(top);
     }
-    reads.law[at] = held;
-    if let Law::Lin { .. } | Law::Held { .. } = knob.law {
-        reads.raw[at] = (held - lo) / (hi - lo);
-    }
+    let raw =
+        matches!(knob.law, Law::Lin { .. } | Law::Held { .. }).then(|| (held - lo) / (hi - lo));
+    reads.set(cell.knob, held, raw);
 }
 
 /// A hit's knob reads as drawn at `seed`, and its level's
@@ -362,7 +375,7 @@ pub fn drawn_reads(hit: &DrumHit, seed: HitSeed) -> Option<(KnobReads, f32)> {
         return None;
     }
     let machine = hit.machine();
-    let row = row_of(machine);
+    let row = row_of(machine)?;
     let scale = variety.scale();
     let drawn = draw(row, seed);
     let mut reads = KnobReads::of(machine, hit.params().knobs());

@@ -129,9 +129,16 @@ fn cutoff(pad: &mut Pad, rng: &mut Rng, amount: Amount) {
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.roll.knobs"))]
 fn knobs(machine: Machine, dim: Dim, amount: Amount, rng: &mut Rng, pad: &mut Pad) {
     let defaults = KnobSet::defaults(machine);
+    let Some(dims) = DIMS
+        .iter()
+        .zip(Machine::ALL)
+        .find_map(|(dims, of)| (of == machine).then_some(dims))
+    else {
+        return;
+    };
     for (kn, _) in Knob::ALL
         .into_iter()
-        .zip(&DIMS[machine as usize])
+        .zip(dims)
         .filter(|(_, d)| **d == Some(dim))
     {
         let centre = f32::from(defaults.get(kn).get().get());
@@ -153,7 +160,8 @@ fn roll_pad(kit: &mut Kit, base: &Kit, id: PadId, rolls: &Randomize) {
         return;
     };
     let mut pad = from;
-    let stream = |dim: u32| Rng::new(rolls.seed.get(), 16 + 4 * id.index() as u32 + dim);
+    let pad_no = u32::try_from(id.index()).unwrap_or(0);
+    let stream = |dim: u32| Rng::new(rolls.seed.get(), 16 + 4 * pad_no + dim);
     if rolls.osc != Amount::OFF {
         knobs(machine, Osc, rolls.osc, &mut stream(0), &mut pad);
     }
@@ -199,7 +207,7 @@ fn roll_pad(kit: &mut Kit, base: &Kit, id: PadId, rolls: &Randomize) {
             let floor = match route.dest() {
                 RouteDest::Cutoff => Some(0.0),
                 RouteDest::Volume => Some(-64.0),
-                _ => None,
+                RouteDest::Reso | RouteDest::LfoSpeed | RouteDest::LfoDepth => None,
             };
             cell(route, PadRouteParams::AMOUNT, rng, rolls.mods, floor);
         }
@@ -224,4 +232,7 @@ pub fn roll_kit(kit: &mut Kit, base: &Kit, selected: PadId, rolls: &Randomize) {
     }
 }
 
-const _: () = assert!(DIMS.len() == Machine::ALL.len());
+const _: () = assert!(
+    DIMS.len() == Machine::ALL.len(),
+    "a row of DIMS for every machine"
+);

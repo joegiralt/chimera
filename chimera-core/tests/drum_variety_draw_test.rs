@@ -57,7 +57,7 @@ fn every_cell_stays_in_bounds_and_most_hits_near_the_set_value() {
         for machine in Machine::ALL {
             let h = hit(machine, 254, true);
             let plain = KnobReads::of(machine, &KnobSet::defaults(machine));
-            let row = row_of(machine);
+            let row = row_of(machine).unwrap();
             let cells: Vec<_> = row
                 .pitch
                 .iter()
@@ -136,7 +136,7 @@ fn every_cell_stays_in_bounds_and_most_hits_near_the_set_value() {
 #[test]
 fn a_tonal_note_never_moves_pitch() {
     for machine in Machine::ALL {
-        let Some(pitch) = row_of(machine).pitch else {
+        let Some(pitch) = row_of(machine).unwrap().pitch else {
             continue;
         };
         let h = hit(machine, 254, false);
@@ -165,7 +165,7 @@ fn no_hit_changes_its_bill_and_the_level_only_falls() {
             seed = seed.next();
             let v = vary(&h, seed, SampleRate::HW).unwrap();
             assert_eq!(v.params.pace(SampleRate::HW), pace, "{machine:?}");
-            let floor = 10f32.powf(-2.0 * row_of(machine).level_db / 20.0) * 0.999;
+            let floor = 10f32.powf(-2.0 * row_of(machine).unwrap().level_db / 20.0) * 0.999;
             assert!(
                 (floor..=1.0).contains(&v.gain.get()),
                 "{machine:?} gain {}",

@@ -65,7 +65,10 @@ pub struct KitView {
     parts: [PartView; MAX_PARTS],
 }
 
-const _: () = assert!(core::mem::size_of::<KitView>() == 10_344);
+const _: () = assert!(
+    core::mem::size_of::<KitView>() == 10_344,
+    "the kit view's size, `memory_budget_test`'s"
+);
 
 #[expect(
     clippy::unnecessary_safety_comment,

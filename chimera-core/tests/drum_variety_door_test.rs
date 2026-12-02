@@ -52,7 +52,6 @@ fn closed_plays_and_rolls_as_set_open_varies_and_rolls() {
     assert_eq!(play(&mut w, &varied), plain, "closed, every hit as set");
     DOOR_CELL.open_host();
     assert_ne!(play(&mut w, &varied), plain, "open, the hits vary");
-    drop(w);
 
     let mut ui = Box::new(screen::stack_ui());
     screen::init_part_engine(&mut ui, P1, EngineType::Drum);

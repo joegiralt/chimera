@@ -77,11 +77,12 @@ pub(crate) fn put_kit_variety(
         return Ok(());
     };
     let mut b = [0; VARIETY_BYTES];
-    for (p, out) in PadId::ALL.into_iter().zip(&mut b) {
+    let [pads @ .., scale] = &mut b;
+    for (p, out) in PadId::ALL.into_iter().zip(pads.iter_mut()) {
         *out = k.pad(p).variety().get().get();
     }
-    b[PadId::ALL.len()] = k.variety().percent();
-    if b[..PadId::ALL.len()].iter().all(|&v| v == 0) && k.variety() == KitVariety::DEFAULT {
+    *scale = k.variety().percent();
+    if pads.iter().all(|&v| v == 0) && k.variety() == KitVariety::DEFAULT {
         return Ok(());
     }
     w.put(RecordTag::KitVariety, &b)

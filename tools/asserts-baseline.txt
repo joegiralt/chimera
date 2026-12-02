@@ -194,7 +194,6 @@ chimera-engine/src/dsp/drum/kernel/mod.rs 2
 chimera-engine/src/dsp/drum/params.rs 2
 chimera-engine/src/dsp/drum/sound.rs 5
 chimera-engine/src/dsp/drum/types/machine.rs 1
-chimera-engine/src/dsp/drum/view.rs 1
 chimera-engine/src/dsp/engines.rs 3
 chimera-engine/src/dsp/filter/k2040.rs 10
 chimera-engine/src/dsp/filter/kind.rs 1

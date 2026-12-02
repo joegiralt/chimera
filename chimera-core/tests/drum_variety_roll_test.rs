@@ -108,7 +108,11 @@ fn a_roll_keeps_what_plays_the_pad_and_its_tuning() {
                 Machine::PlainImpulse => &[Knob::A, Knob::C, Knob::D, Knob::G],
                 Machine::ToneClap => &[Knob::C],
                 Machine::BodyShaker | Machine::PlainNoise => &[],
-                _ => &[Knob::A],
+                Machine::ToneKick
+                | Machine::ToneTom
+                | Machine::MetalHat
+                | Machine::MetalJingle
+                | Machine::PlainSine => &[Knob::A],
             };
             for &kn in kept {
                 assert_eq!(got.knobs().get(kn), was.knobs().get(kn), "{m:?} {kn:?}");

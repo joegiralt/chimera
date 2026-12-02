@@ -12,6 +12,10 @@ use chimera_midi::value::U7;
 
 use crate::dsp::Unit;
 
+mod reads;
+
+pub use reads::KnobReads;
+
 use super::types::{
     Gain, Hz, Kernel, Knob, KnobSet, KnobValue, Machine, PerSecond, Ratio, Seconds, Semis,
     Transpose,
@@ -678,33 +682,6 @@ impl KernelParams {
 
 // ------------------------------------------------------------- resolve
 
-/// A machine's knobs as `resolve` reads them: each through its law (`law`,
-/// 0 where the machine has none) and as its raw 0..1 (`raw`, for a nested
-/// second law). VARIETY's draw moves these between the laws and the
-/// params (ADR 0372), so derived cells move with their knob.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct KnobReads {
-    pub law: [f32; 8],
-    pub raw: [f32; 8],
-}
-
-impl KnobReads {
-    /// `knobs` on `machine`: every knob through its law, in one loop (one
-    /// call to `Law::at` for every machine's reads).
-    pub fn of(machine: Machine, knobs: &KnobSet) -> KnobReads {
-        let laws = spec(machine);
-        let mut reads = KnobReads {
-            law: [0.0; 8],
-            raw: [0.0; 8],
-        };
-        for (at, kn) in Knob::ALL.into_iter().enumerate() {
-            reads.law[at] = laws.knob(kn).map_or(0.0, |s| s.law.at(knobs.get(kn)));
-            reads.raw[at] = knobs.get(kn).unit().get();
-        }
-        reads
-    }
-}
-
 /// A machine's knobs as its laws read them.
 struct Read<'a> {
     #[cfg(test)]
@@ -719,7 +696,7 @@ struct Read<'a> {
 impl<'a> Read<'a> {
     fn new(machine: Machine, knobs: &'a KnobSet, reads: KnobReads) -> Read<'a> {
         #[cfg(not(test))]
-        let _ = machine;
+        let _: Machine = machine;
         Read {
             #[cfg(test)]
             m: spec(machine),
@@ -734,13 +711,13 @@ impl<'a> Read<'a> {
     /// below hold that no resolve reads one).
     fn at(&self, kn: Knob) -> f32 {
         self.check(kn);
-        self.r.law[kn as usize]
+        self.r.law_of(kn)
     }
 
     /// The knob's raw 0..1, for a nested second law on it.
     fn u(&self, kn: Knob) -> f32 {
         self.check(kn);
-        self.r.raw[kn as usize]
+        self.r.raw_of(kn)
     }
 
     #[cfg(test)]

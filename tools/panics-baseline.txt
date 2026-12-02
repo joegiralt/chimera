@@ -191,7 +191,7 @@ chimera-engine/src/dsp/drum/groups.rs 2
 chimera-engine/src/dsp/drum/kernel/metal.rs 1
 chimera-engine/src/dsp/drum/kernel/mod.rs 1
 chimera-engine/src/dsp/drum/kernel/tone.rs 9
-chimera-engine/src/dsp/drum/laws.rs 7
+chimera-engine/src/dsp/drum/laws.rs 6
 chimera-engine/src/dsp/drum/params.rs 5
 chimera-engine/src/dsp/drum/sound.rs 7
 chimera-engine/src/dsp/drum/sound/bill.rs 2

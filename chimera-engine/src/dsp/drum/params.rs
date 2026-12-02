@@ -178,6 +178,10 @@ pub static PAD_SPECS: [ParamSpec; 14] = [
 ];
 
 const _: () = assert!(CHOKE_NAMES.len() == ChokeGroup::ALL.len());
+const _: () = assert!(
+    KitVariety::MAX.percent() == 200 && KitVariety::DEFAULT.percent() == 100,
+    "KIT VARIETY's spec reads 0..=200, 100 by default"
+);
 const _: () = assert!(RETRIG_NAMES.len() == Retrig::ALL.len());
 
 impl Block for Pad {
@@ -282,8 +286,8 @@ pub static KIT_SPECS: [ParamSpec; 2] = [
         "KIT VARIETY",
         ValFmt::Int(KitVariety::MAX.percent()),
         0.0,
-        KitVariety::MAX.percent() as f32,
-        KitVariety::DEFAULT.percent() as f32,
+        200.0,
+        100.0,
         false,
         Motion::Stepped(Change::NoteOn),
     )
@@ -313,7 +317,7 @@ impl Block for Kit {
             self.set_tonal(t);
         }
         if id == KitParams::VARIETY {
-            self.set_variety(KitVariety::clamped(v as u8));
+            self.set_variety(KitVariety::of_cell(v));
         }
     }
 }

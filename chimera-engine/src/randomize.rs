@@ -150,7 +150,10 @@ impl Block for Randomize {
             Self::TONE => self.tone.get() as f32,
             Self::MOD => self.mods.get() as f32,
             Self::SEED => self.seed.get() as f32,
-            Self::TARGET => self.target as u8 as f32,
+            Self::TARGET => match self.target {
+                Target::Pad => 0.0,
+                Target::Kit => 1.0,
+            },
             _ => 0.0,
         }
     }

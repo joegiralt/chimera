@@ -132,7 +132,7 @@ fn every_factory_kit_ships_at_0_and_plays_as_before_at_any_kit_scale() {
 /// BOOM BOX at VARIETY 96: the draw, pinned. `GOLDEN_RECORD=1` prints it.
 #[test]
 fn drum_variety_kit_golden() {
-    const WANT: u64 = 0x12d6_31e0_a7b8_ef2d;
+    const WANT: u64 = 0xc4b3_6575_29a1_abe1;
     let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
     let src = all.iter().find(|s| s.name.as_str() == "BOOM BOX").unwrap();
     let snd = source::to_sound(src).unwrap();

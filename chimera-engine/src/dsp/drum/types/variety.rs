@@ -42,6 +42,13 @@ impl KitVariety {
         }
     }
 
+    /// A cell's stored value: the whole percent at or under it, held to
+    /// 0..=200.
+    pub fn of_cell(v: f32) -> KitVariety {
+        let pct = (0..=KitVariety::MAX.0).rev().find(|&p| f32::from(p) <= v);
+        KitVariety(pct.unwrap_or(0))
+    }
+
     /// `pct`, held to 200.
     pub const fn clamped(pct: u8) -> KitVariety {
         KitVariety(if pct > KitVariety::MAX.0 {
@@ -83,9 +90,10 @@ impl HitVariety {
         HitVariety { amount, pitch }
     }
 
-    /// `pad` × `kit`: the effective amount the UI publishes.
-    pub const fn of(pad: Variety, kit: KitVariety) -> u8 {
-        (pad.0.get() as u16 * kit.0 as u16 / 100) as u8
+    /// `pad` × `kit`: the effective amount the UI publishes, at most 254.
+    pub fn of(pad: Variety, kit: KitVariety) -> u8 {
+        let amount = u16::from(pad.0.get()) * u16::from(kit.0) / 100;
+        u8::try_from(amount).unwrap_or(u8::MAX)
     }
 
     pub const fn amount(self) -> u8 {
