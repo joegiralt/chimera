@@ -29,6 +29,7 @@ impl OpenTop {
         // is its input, so the cascade idles at rest and starts from it
         // when a knob takes CUTOFF off the top (ADR 0374).
         if mods.glide
+            && !crate::dsp::skips::forced(crate::dsp::skips::Skip::OpenTop)
             && t.is_none()
             && !mods.fb.on()
             && [raw.0, raw.1]

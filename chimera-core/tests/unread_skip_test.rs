@@ -116,4 +116,15 @@ fn the_lfo_page_never_moves_the_sound() {
     let shown = run(&mut watched, &params, &mods, 40);
     LFO_VIEW.watch(None);
     assert_eq!(quiet, shown);
+    // The watched Part's LFOs ran for its playhead; the hidden one's held.
+    assert_eq!(
+        hidden.lfo_view_phases(),
+        [0.0; 3],
+        "an unread LFO ran unwatched"
+    );
+    assert!(
+        watched.lfo_view_phases().iter().all(|&phase| phase > 0.0),
+        "the LFO page's playheads held: {:?}",
+        watched.lfo_view_phases()
+    );
 }

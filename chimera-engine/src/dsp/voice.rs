@@ -20,6 +20,7 @@ use crate::dsp::knobs::Knobs;
 use crate::dsp::lfo::{Lfo, LfoClock};
 use crate::dsp::lpg::Lpg;
 use crate::dsp::modulator::{EnvSlot, LfoSlot};
+use crate::dsp::skips::{self, Skip};
 use crate::dsp::voice_fx::VoiceFx;
 use crate::dsp::voice_fx::params::Place;
 use crate::hw::{Cost, MAX_VOICES, VOICE_CHAIN_BYTES, VOICE_RAM_BUDGET};
@@ -518,7 +519,11 @@ impl Voice {
         let src = &self.played;
         let mut mod_values = [0.0f32; MAX_MOD_SOURCES];
         let gliding = knobs.routes_read_bits();
-        let read = mod_state.sources_read() | gliding | was.bits;
+        let read = if skips::forced(Skip::Modulators) {
+            SourceBits::MAX
+        } else {
+            mod_state.sources_read() | gliding | was.bits
+        };
         let shown = matches!(self.slot, EngineSlot::Drum(_))
             || crate::instrument::LFO_VIEW.watched() == Some(ctx.part.index());
         for (s, env) in EnvSlot::ALL.iter().zip(self.envs.iter_mut()) {
@@ -591,7 +596,9 @@ impl Voice {
             // The fixed FREQ, Q and FX columns; VCA's is per sample, above.
             // None routed and none gliding out: each sum is 0, no call.
             let cols = [FixedCol::Freq, FixedCol::Q, FixedCol::Fx];
-            let unrouted = cols.iter().all(|&c| mod_state.fixed_present(c) == 0) && gliding == 0;
+            let unrouted = !skips::forced(Skip::FixedColumns)
+                && cols.iter().all(|&c| mod_state.fixed_present(c) == 0)
+                && gliding == 0;
             for c in cols.into_iter().filter(|_| !unrouted) {
                 let off = knobs.fixed_sum(mod_state, c, &mod_values);
                 let a = c.addr();

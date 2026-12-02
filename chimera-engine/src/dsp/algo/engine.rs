@@ -491,9 +491,13 @@ impl AlgoEngine {
         let level = level_gains(live);
         let cycles = self.cycles(p, sr);
         // A table operator that can't sound this block takes no pitch, mip
-        // or gain (ADR 0373): the kernel idles it at increment 0 and its
+        // or gain (ADR 0375): the kernel idles it at increment 0 and its
         // mip holds.
-        let idle = idle_ops(&self.kinds, live, &self.gain);
+        let idle = if crate::dsp::skips::forced(crate::dsp::skips::Skip::Operators) {
+            0
+        } else {
+            idle_ops(&self.kinds, live, &self.gain)
+        };
         let idles = |op: usize| idle & (1 << op) != 0;
         // Only a table reads a table: the others' mips hold. Each table's
         // pitch is taken once, for its mip and its increment.
@@ -797,7 +801,7 @@ impl AlgoEngine {
 const _: () = assert!(OPS <= 8, "idle_ops' u8 mask holds an operator a bit");
 
 /// The table operators that can't sound this block, a bit each: LEVEL 0
-/// stored and played, no route into it, and silent now (ADR 0373). Its
+/// stored and played, no route into it, and silent now (ADR 0375). Its
 /// gain stays 0, as `target_gain` gives at LEVEL 0 at any VELOCITY.
 fn idle_ops(kinds: &[OpKind; OPS], live: &AlgoLive, gain: &[f32; OPS]) -> u8 {
     let ops = kinds
