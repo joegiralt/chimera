@@ -9,70 +9,114 @@ use core::ptr::{
     read_volatile, with_exposed_provenance, with_exposed_provenance_mut, write_volatile,
 };
 
-use chimera_image::bank1::BackupReg;
+use core::ops::Add;
+
+use chimera_image::bank1::{BackupReg, Bank1Word, FlashWordBytes};
 use chimera_image::regs::address;
 
-/// A peripheral register's address.
-pub type Reg = u32;
+/// A word the flasher reads or writes: a register of RM0433's map, or one of
+/// a bank-1 flash word's eight (`quad`). Made only in this module, so
+/// `read` and `write` reach nothing else.
+#[repr(transparent)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Reg(u32);
 
-/// `index` as an offset from a `Reg`: a word size other than 32 bits
-/// doesn't build, as `address`.
-pub const fn offset(index: usize) -> Reg {
-    Reg::from_ne_bytes(index.to_ne_bytes())
+/// `index` as a `u32` offset: a word size other than 32 bits doesn't
+/// build, as `address`.
+pub const fn offset(index: usize) -> u32 {
+    u32::from_ne_bytes(index.to_ne_bytes())
 }
 
-pub const DWT_CYCCNT: Reg = 0xE000_1004;
-const DWT_CTRL: Reg = 0xE000_1000;
-const DWT_LAR: Reg = 0xE000_1FB0;
-const DEMCR: Reg = 0xE000_EDFC;
+pub const DWT_CYCCNT: Reg = Reg(0xE000_1004);
+const DWT_CTRL: Reg = Reg(0xE000_1000);
+const DWT_LAR: Reg = Reg(0xE000_1FB0);
+const DEMCR: Reg = Reg(0xE000_EDFC);
 const DEMCR_TRCENA: u32 = 1 << 24;
 
 pub mod scb {
-    pub const AIRCR: super::Reg = 0xE000_ED0C;
+    use super::Reg;
+
+    pub const AIRCR: Reg = Reg(0xE000_ED0C);
     pub const SYSRESETREQ: u32 = 0x05FA_0004;
-    pub const CCR: super::Reg = 0xE000_ED14;
+    pub const CCR: Reg = Reg(0xE000_ED14);
     pub const BFHFNMIGN: u32 = 1 << 8;
 }
 
 /// IWDG1's key register: the refresh key.
 pub mod iwdg {
-    pub const KR: super::Reg = 0x5800_4800;
+    use super::Reg;
+
+    pub const KR: Reg = Reg(0x5800_4800);
     pub const REFRESH: u32 = 0xAAAA;
 }
 
 /// An RTC backup register (RM0433 RTC_BKPxR, BKP0R at RTC + 0x50 on the
 /// H7, as the PAC lays them out).
 pub const fn backup(reg: BackupReg) -> Reg {
-    const BKP0R: Reg = 0x5800_4000 + 0x50;
-    BKP0R + 4 * offset(reg.index())
+    const BKP0R: u32 = 0x5800_4000 + 0x50;
+    Reg(BKP0R + 4 * offset(reg.index()))
 }
 
 /// FLASH bank 1's registers (bank 2's are these + 0x100).
 pub mod flash {
-    const BASE: super::Reg = 0x5200_2000;
-    pub const KEYR1: super::Reg = BASE + 0x04;
-    pub const CR1: super::Reg = BASE + 0x0C;
-    pub const SR1: super::Reg = BASE + 0x10;
-    pub const CCR1: super::Reg = BASE + 0x14;
+    use super::Reg;
+
+    const BASE: u32 = 0x5200_2000;
+    pub const KEYR1: Reg = Reg(BASE + 0x04);
+    pub const CR1: Reg = Reg(BASE + 0x0C);
+    pub const SR1: Reg = Reg(BASE + 0x10);
+    pub const CCR1: Reg = Reg(BASE + 0x14);
 }
 
 pub mod gpio {
-    pub const GPIOD: super::Reg = 0x5802_0C00;
-    pub const GPIOE: super::Reg = 0x5802_1000;
-    pub const BSRR: super::Reg = 0x18;
+    use super::{Add, Reg};
+
+    /// A GPIO port's block.
+    #[derive(Clone, Copy)]
+    pub struct Port(u32);
+    /// A register's offset in a port's block.
+    #[derive(Clone, Copy)]
+    pub struct Offset(u32);
+
+    impl Add<Offset> for Port {
+        type Output = Reg;
+        fn add(self, offset: Offset) -> Reg {
+            Reg(self.0 + offset.0)
+        }
+    }
+
+    pub const GPIOD: Port = Port(0x5802_0C00);
+    pub const GPIOE: Port = Port(0x5802_1000);
+    pub const BSRR: Offset = Offset(0x18);
 }
 
 pub mod spi {
-    pub const SPI1: super::Reg = 0x4001_3000;
-    pub const SPI2: super::Reg = 0x4000_3800;
-    pub const CR1: super::Reg = 0x00;
-    pub const CR2: super::Reg = 0x04;
-    pub const CFG1: super::Reg = 0x08;
-    pub const CFG2: super::Reg = 0x0C;
-    pub const SR: super::Reg = 0x14;
-    pub const IFCR: super::Reg = 0x18;
-    pub const TXDR: super::Reg = 0x20;
-    pub const RXDR: super::Reg = 0x30;
+    use super::{Add, Reg};
+
+    /// An SPI block.
+    #[derive(Clone, Copy)]
+    pub struct Block(u32);
+    /// A register's offset in an SPI block.
+    #[derive(Clone, Copy)]
+    pub struct Offset(u32);
+
+    impl Add<Offset> for Block {
+        type Output = Reg;
+        fn add(self, offset: Offset) -> Reg {
+            Reg(self.0 + offset.0)
+        }
+    }
+
+    pub const SPI1: Block = Block(0x4001_3000);
+    pub const SPI2: Block = Block(0x4000_3800);
+    pub const CR1: Offset = Offset(0x00);
+    pub const CR2: Offset = Offset(0x04);
+    pub const CFG1: Offset = Offset(0x08);
+    pub const CFG2: Offset = Offset(0x0C);
+    pub const SR: Offset = Offset(0x14);
+    pub const IFCR: Offset = Offset(0x18);
+    pub const TXDR: Offset = Offset(0x20);
+    pub const RXDR: Offset = Offset(0x30);
 
     pub const SPE: u32 = 1 << 0;
     pub const CSTART: u32 = 1 << 9;
@@ -101,14 +145,14 @@ pub mod spi {
 }
 
 pub fn read(reg: Reg) -> u32 {
-    // SAFETY: every `Reg` here is a fixed, word-aligned register of this
-    // chip (or a bank-1 flash word), and the flasher owns the chip.
-    unsafe { read_volatile(with_exposed_provenance::<u32>(address(reg))) }
+    // SAFETY: a `Reg` is one of this module's fixed, word-aligned
+    // registers of this chip, and the flasher owns the chip.
+    unsafe { read_volatile(with_exposed_provenance::<u32>(address(reg.0))) }
 }
 
 pub fn write(reg: Reg, value: u32) {
     // SAFETY: as `read`.
-    unsafe { write_volatile(with_exposed_provenance_mut(address(reg)), value) }
+    unsafe { write_volatile(with_exposed_provenance_mut(address(reg.0)), value) }
 }
 
 pub fn modify(reg: Reg, change: impl FnOnce(u32) -> u32) {
@@ -118,12 +162,12 @@ pub fn modify(reg: Reg, change: impl FnOnce(u32) -> u32) {
 /// An SPI data register a byte at a time: one 8-bit frame.
 pub fn write_byte(reg: Reg, value: u8) {
     // SAFETY: as `read`; TXDR takes byte writes.
-    unsafe { write_volatile(with_exposed_provenance_mut(address(reg)), value) }
+    unsafe { write_volatile(with_exposed_provenance_mut(address(reg.0)), value) }
 }
 
 pub fn read_byte(reg: Reg) -> u8 {
     // SAFETY: as `read`; RXDR takes byte reads.
-    unsafe { read_volatile(with_exposed_provenance::<u8>(address(reg))) }
+    unsafe { read_volatile(with_exposed_provenance::<u8>(address(reg.0))) }
 }
 
 /// DSB, so a flash word's eight writes are out before the poll.
@@ -138,17 +182,30 @@ pub fn cycle_counter_on() {
     modify(DWT_CTRL, |value| value | 1);
 }
 
+/// Word `index` (0..8) of bank-1 flash word `word`.
+const fn quad(word: Bank1Word, index: usize) -> Reg {
+    Reg(word.get() + 4 * offset(index))
+}
+
+/// `data` written to flash word `word`, its eight words in order (FLASH_CR1
+/// set up for programming by the caller).
+pub fn program(word: Bank1Word, data: &FlashWordBytes) {
+    for (index, bytes) in data.as_chunks::<4>().0.iter().enumerate() {
+        write(quad(word, index), u32::from_le_bytes(*bytes));
+    }
+}
+
 /// A flash word read with a double ECC error's bus fault ignored
 /// (FAULTMASK and CCR.BFHFNMIGN, as the slot guard reads bank 2, ADR
 /// 0272): the caller reads FLASH_SR1.DBECCERR after.
-pub fn masked_read(addr: u32) -> [u8; 32] {
+pub fn masked_read(word: Bank1Word) -> FlashWordBytes {
     modify(scb::CCR, |value| value | scb::BFHFNMIGN);
     let mut data = [0u8; 32];
     // SAFETY: FAULTMASK set around the eight word loads below, from a
     // bank-1 flash word; nothing else runs.
     unsafe { asm!("cpsid f", "dsb", "isb", options(nostack, preserves_flags)) };
     for (index, quad) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-        *quad = read(addr + 4 * offset(index)).to_le_bytes();
+        *quad = read(self::quad(word, index)).to_le_bytes();
     }
     // SAFETY: as above: FAULTMASK cleared once the loads are done.
     unsafe { asm!("dsb", "cpsie f", options(nostack, preserves_flags)) };
@@ -162,8 +219,8 @@ pub fn masked_read(addr: u32) -> [u8; 32] {
 pub fn caches_and_mpu_off() {
     const CCR_DC: u32 = 1 << 16;
     const CCR_IC: u32 = 1 << 17;
-    const ICIALLU: Reg = 0xE000_EF50;
-    const MPU_CTRL: Reg = 0xE000_ED94;
+    const ICIALLU: Reg = Reg(0xE000_EF50);
+    const MPU_CTRL: Reg = Reg(0xE000_ED94);
     // SAFETY: barriers only, around the cache and MPU writes.
     unsafe { asm!("dsb", "isb", options(nostack, preserves_flags)) };
     modify(scb::CCR, |value| value & !(CCR_DC | CCR_IC));

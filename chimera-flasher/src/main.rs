@@ -367,12 +367,7 @@ impl Flash for BankOne {
         assert!(word.get() >= BANK1_BASE && word.get() + 32 <= BANK1_END);
         regs::write(flash::CCR1, CCR_CLEAR);
         regs::write(flash::CR1, program_cr(regs::read(flash::CR1)));
-        for (index, quad) in data.as_chunks::<4>().0.iter().enumerate() {
-            regs::write(
-                word.get() + 4 * regs::offset(index),
-                u32::from_le_bytes(*quad),
-            );
-        }
+        regs::program(word, data);
         regs::barrier();
     }
 
@@ -394,7 +389,7 @@ impl Flash for BankOne {
 
     fn read(&mut self, word: Bank1Word) -> Option<FlashWordBytes> {
         regs::write(flash::CCR1, CCR_CLEAR);
-        let data = regs::masked_read(word.get());
+        let data = regs::masked_read(word);
         let bad = regs::read(flash::SR1) & SR_DBECCERR != 0;
         regs::write(flash::CCR1, CCR_CLEAR);
         (!bad).then_some(data)
