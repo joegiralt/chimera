@@ -402,11 +402,11 @@ chimera-core/tests/console_ed_test/sets.rs 22
 chimera-core/tests/console_ed_test/since_answers.rs 49
 chimera-core/tests/console_flash_test.rs 10
 chimera-core/tests/console_parse_test.rs 25
-chimera-core/tests/console_put_bank2_test.rs 12
-chimera-core/tests/console_put_beds_test.rs 20
-chimera-core/tests/console_put_map_test.rs 65
-chimera-core/tests/console_put_tape_test.rs 69
-chimera-core/tests/console_put_tuning_test.rs 27
+chimera-core/tests/console_put_bank2_test.rs 4
+chimera-core/tests/console_put_beds_test.rs 6
+chimera-core/tests/console_put_map_test.rs 53
+chimera-core/tests/console_put_tape_test.rs 57
+chimera-core/tests/console_put_tuning_test.rs 13
 chimera-core/tests/console_rx_test.rs 2
 chimera-core/tests/console_shell_test.rs 44
 chimera-core/tests/console_shot_test.rs 13
@@ -545,7 +545,7 @@ chimera-core/tests/instrument_test/steals.rs 37
 chimera-core/tests/keep_map_test.rs 14
 chimera-core/tests/kinds_test.rs 113
 chimera-core/tests/kit_library_closed_test.rs 17
-chimera-core/tests/kit_library_test.rs 134
+chimera-core/tests/kit_library_test.rs 117
 chimera-core/tests/knob_reads_test.rs 42
 chimera-core/tests/led_test.rs 7
 chimera-core/tests/lfo_clock_test.rs 15
@@ -556,7 +556,7 @@ chimera-core/tests/lfo_test.rs 8
 chimera-core/tests/lfo_view_test.rs 1
 chimera-core/tests/library_format_test.rs 98
 chimera-core/tests/library_load_test.rs 83
-chimera-core/tests/library_store_test.rs 107
+chimera-core/tests/library_store_test.rs 84
 chimera-core/tests/library_ui_test/console_edits.rs 18
 chimera-core/tests/library_ui_test/factory_tab.rs 21
 chimera-core/tests/library_ui_test/kit.rs 13
@@ -716,7 +716,7 @@ chimera-core/tests/project_boot_test/loads.rs 12
 chimera-core/tests/project_boot_test/main.rs 14
 chimera-core/tests/project_boot_test/pages.rs 27
 chimera-core/tests/project_boot_test/saves.rs 18
-chimera-core/tests/project_boot_test/themes.rs 26
+chimera-core/tests/project_boot_test/themes.rs 18
 chimera-core/tests/project_codec_test.rs 118
 chimera-core/tests/project_confirm_test.rs 55
 chimera-core/tests/project_marks_test.rs 73
@@ -807,7 +807,7 @@ chimera-core/tests/stability_glyph_test.rs 9
 chimera-core/tests/steal_glide_test.rs 29
 chimera-core/tests/stereo_door_test.rs 10
 chimera-core/tests/stereo_test.rs 60
-chimera-core/tests/storage_ab_test.rs 176
+chimera-core/tests/storage_ab_test.rs 117
 chimera-core/tests/storage_frame_test.rs 27
 chimera-core/tests/sym_ab_render_test.rs 6
 chimera-core/tests/sym_pool_test/bare.rs 17
@@ -819,7 +819,7 @@ chimera-core/tests/sym_pool_test/paced.rs 8
 chimera-core/tests/sym_pool_test/restarts.rs 15
 chimera-core/tests/sym_pool_test/switches.rs 20
 chimera-core/tests/system_file_test/boots.rs 8
-chimera-core/tests/system_file_test/main.rs 26
+chimera-core/tests/system_file_test/main.rs 14
 chimera-core/tests/system_file_test/old_systems.rs 32
 chimera-core/tests/system_file_test/records.rs 10
 chimera-core/tests/system_file_test/sync.rs 20
