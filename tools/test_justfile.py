@@ -198,14 +198,6 @@ class Itcm(unittest.TestCase):
         body = "\n".join(recipes()["bank2-split"])
         self.assertIn("just check-itcm {{elf}}", body)
 
-    def test_check_splits_sd_probe_as_its_flash_recipe_does(self):
-        # sd-probe links no synth and leaves ITCM empty: its split
-        # runs in `check`, so check-itcm can't break `flash-sd-probe` unseen.
-        split = "just _fw target/chimera-sd-probe --no-default-features --features sd-probe"
-        self.assertIn(split, "\n".join(recipes()["flash-sd-probe"]))
-        self.assertIn(split, "\n".join(check_body()))
-        self.assertIn("just bank2-split {{elf}} {{out}}", "\n".join(recipes()["_fw"]))
-
     def test_check_itcm_reads_the_residents_file(self):
         self.assertIn("tools/check_itcm.py", "\n".join(recipes()["check-itcm"]))
 

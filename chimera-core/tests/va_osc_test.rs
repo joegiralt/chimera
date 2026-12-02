@@ -7,7 +7,7 @@ mod common;
 
 use chimera_core::dsp::va::blep::Corrector;
 use chimera_core::dsp::va::osc::{
-    self, Correction, MAX_INC, MIN_INC, Morph, R, Unit, VarOsc, peak_bound, wave_at,
+    Correction, MAX_INC, MIN_INC, Morph, R, Unit, VarOsc, peak_bound, wave_at,
 };
 use common::spectrum::{alias_db, fundamental, peak_hz, tri_reference};
 
@@ -501,21 +501,4 @@ fn peak_bound_covers_the_wave() {
             assert!(peak_bound(m, CYCLE) <= 0.9);
         }
     }
-}
-
-#[test]
-fn provenance_is_declared() {
-    use chimera_core::dsp::provenance::Provenance;
-    assert!(
-        osc::PROVENANCE
-            .iter()
-            .any(|p| matches!(p, Provenance::Textbook { .. }))
-    );
-    assert!(
-        osc::PROVENANCE
-            .iter()
-            .any(|p| matches!(p, Provenance::Original { .. }))
-    );
-    assert!(osc::PATENT.is_empty());
-    assert!(!osc::GPL_CHECK.is_empty());
 }

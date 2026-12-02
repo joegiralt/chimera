@@ -67,7 +67,7 @@ Everything in this repository that is not listed above was written for Chimera b
 - Wave tables and recipes (`chimera-waves/`, `chimera-engine/src/dsp/algo/waves.rs`): generated from Chimera's own recipes; WAVE's approach is inspired by the PPG Wave and Waldorf Microwave wavetable synths (published descriptions); no code and no tables.
 - MODAL, the physical-modelling engine (`chimera-engine/src/dsp/modal/`: `body.rs`, `ensemble.rs`, `loop_parts.rs`, `params.rs`): design inspired by Mutable Instruments Rings and Elements and by the Korg Volca Drum; the files that do hold Rings code are listed above.
 - The MODAL string (`chimera-engine/src/dsp/modal/string.rs`, the Karplus-Strong string): the author's own code from his Carcosa firmware for the Ambika (`voicecard/karplus.h`), brought in by its author. The original Ambika firmware has no Karplus-Strong engine and none of its GPL code was copied (private #56, ADR 0032).
-- VA (`chimera-engine/src/dsp/va/`: `osc.rs`, `blep.rs`, `stability.rs`, `combine.rs`, `lbfm.rs`, `noise.rs`, `osc/`): design inspired by the Mutable Instruments Ambika's architecture (from its manual); no code. Clean room; each file's `GPL_CHECK` says what was read.
+- VA (`chimera-engine/src/dsp/va/`: `osc.rs`, `blep.rs`, `stability.rs`, `combine.rs`, `lbfm.rs`, `noise.rs`, `osc/`): design inspired by the Mutable Instruments Ambika's architecture (from its manual); no code. Clean room; each file's doc comment says what was read.
 - TAPE, the sample engine (`chimera-engine/src/dsp/tape_engine/`, `tape.rs`): Chimera's own player, streaming from the card and prep. Its machines:
   - ONESHOT, LOOP, PING-PONG (`oneshot.rs`, `machine.rs`; the WALK machine): one-shot, looped and ping-pong play.
   - TRON (`tron.rs`): design inspired by the Mellotron M400's tape and run-out (from its published description); no code.
@@ -145,7 +145,7 @@ Everything in this repository that is not listed above was written for Chimera b
 
 - `tools/chimera-usb.py`: the USB console client (status, flash, put, update).
 - chimera-utils (`chimera-utils/`, host only; ADR 0098, 0100): the A/B and reference tool, its stimuli and metrics. The parts adapted from NumPy and SciPy are listed above.
-- The checks (`tools/oss_export.py`, `headers.py`, `bank1_budget.py`, `bank2_budget.py`, `check_itcm.py`, `loop_count.py`, `stack_depth.py`, `factory_zip.py`, `tools/ab/`, the `Justfile`): the secrets and personal-data scan, the licence headers and the budget guards.
+- The checks (`tools/oss_export.py`, `headers.py`, `bank1_budget.py`, `bank2_budget.py`, `check_itcm.py`, `loop_count.py`, `stack_depth.py`, `factory_zip.py`, the `Justfile`): the secrets and personal-data scan, the licence headers and the budget guards.
 - The importer (`chimera-engine/src/import/`, `chimera-desktop/src/bin/chimera-import.rs`): the host-side TX81Z patch importer (ADR 0088); a reader of a public file format, no bank bytes shipped.
 
 ### The browser editor's screen kit

@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A TAPE Sound through the whole instrument, raw levels (ab-method: no
-//! normalisation), for the PLAY tests and the listening page.
-#![allow(dead_code, reason = "each test binary uses only some of these")]
+//! normalisation), for the PLAY tests.
 
 use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::hw::SampleBudget;
@@ -128,11 +127,6 @@ pub fn rms(x: &[f32]) -> f32 {
     (x.iter().map(|v| v * v).sum::<f32>() / x.len().max(1) as f32).sqrt()
 }
 
-/// RMS of each `ms` frame of a mono render.
-pub fn frames(x: &[f32], ms: f32) -> Vec<f32> {
-    x.chunks((ms * SR / 1000.0) as usize).map(rms).collect()
-}
-
 /// The RMS of `[t0, t1)` s of a mono render, dB.
 pub fn level_in(x: &[f32], t0: f32, t1: f32) -> f32 {
     let (a, b) = ((t0 * SR) as usize, ((t1 * SR) as usize).min(x.len()));
@@ -160,19 +154,4 @@ pub fn phrase(r: u8) -> Events {
     ];
     e.extend(chord(&[r - 12, r - 5, r], 2.2, 3.2));
     e
-}
-
-/// A 32-bit float WAV, stereo when `ch` is 2.
-pub fn write_wav(path: &std::path::Path, x: &[f32], ch: u16) {
-    let spec = hound::WavSpec {
-        channels: ch,
-        sample_rate: SAMPLE_RATE,
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
-    };
-    let mut w = hound::WavWriter::create(path, spec).unwrap();
-    for &v in x {
-        w.write_sample(v).unwrap();
-    }
-    w.finalize().unwrap();
 }

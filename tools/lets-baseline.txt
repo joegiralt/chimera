@@ -203,7 +203,6 @@ chimera-desktop/tests/import_tx_test.rs 1
 chimera-desktop/tests/private_ports_test.rs 2
 chimera-desktop/tests/stream_qa.rs 5
 chimera-desktop/tests/tape_import_test.rs 2
-chimera-desktop/tests/tape_walk_listen.rs 1
 chimera-desktop/tests/tinz_test.rs 8
 chimera-engine/src/dsp/algo/params.rs 4
 chimera-engine/src/dsp/knobs/tests.rs 1

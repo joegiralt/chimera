@@ -32,14 +32,6 @@ SYNTH = """\
          U some_undefined
 """
 
-# sd-probe's: no synth, so no `take_audio`, and `.itcm` empty.
-PROBE = """\
-00000400 B __sitcm
-00000400 B __eitcm
-00008000 A AXI_MARGIN
-24000000 B chimera_board::display::FRAMEBUFFER
-"""
-
 
 class Load(unittest.TestCase):
     def test_the_file_lists_the_eight(self):
@@ -82,9 +74,6 @@ class Load(unittest.TestCase):
 class Judge(unittest.TestCase):
     def test_a_synth_build_passes(self):
         self.assertEqual(ci.judge(SYNTH, RESIDENTS), [])
-
-    def test_sd_probe_passes_with_itcm_empty(self):
-        self.assertEqual(ci.judge(PROBE, RESIDENTS), [])
 
     def test_an_unlisted_symbol_fails(self):
         bad = ci.judge(SYNTH + "00009000 b chimera_board::sd::DMA_BUF\n", RESIDENTS)
