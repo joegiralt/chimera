@@ -512,11 +512,20 @@ impl Voice {
             depth::through(|d| (d.run)(mod_state, &v, lfos));
         }
         // The modulators run every block, fading or not, from the settings
-        // the voice plays (spec § Signal flow 1).
+        // the voice plays (spec § Signal flow 1), but one no route reads:
+        // an ENV, or an LFO but on a DRUM hit's pads or the LFO page's Part
+        // (ADR 0373). It reads 0 and keeps its state till a route comes.
         let src = &self.played;
         let mut mod_values = [0.0f32; MAX_MOD_SOURCES];
+        let gliding = knobs.routes_read_bits();
+        let read = mod_state.sources_read() | gliding | was.bits;
+        let shown = matches!(self.slot, EngineSlot::Drum(_))
+            || crate::instrument::LFO_VIEW.watched() == Some(ctx.part.index());
         for (s, env) in EnvSlot::ALL.iter().zip(self.envs.iter_mut()) {
             let i = ModSource::of_env(*s).index();
+            if read & (1 << i) == 0 {
+                continue;
+            }
             let feed = gain
                 .as_mut()
                 .filter(|_| heard(i))
@@ -530,6 +539,9 @@ impl Voice {
             );
         }
         for (s, lfo) in LfoSlot::ALL.iter().zip(self.lfos.iter_mut()) {
+            if !shown && read & (1 << ModSource::of_lfo(*s).index()) == 0 {
+                continue;
+            }
             let p = &src.lfos[s.index()];
             if let Some(c) = clock {
                 lfo.follow(p, c.phases()[s.index()]);
