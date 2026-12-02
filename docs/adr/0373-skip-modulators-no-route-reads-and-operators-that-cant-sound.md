@@ -27,7 +27,7 @@ Every voice ran its three ENVs and three LFOs each block whether or not a route 
 ## Consequences
 - **Cycles (expected, counted in the PR):** about 10 to 14 an unread ENV, 3 to 4 an unread LFO, about 8 an idle operator; INIT ALGO about 62, 1 OP about 86, a typical factory ALGO Sound 30 to 45.
 - **Bills:** none lowered. Owed on the unit (rev V, 12 voices, W): bench-routing `1 OP`, `ENV1 VCA`, `A VCA`, `1 DEST`, `3 LFO`, `LFO2 DEST`, `VEL 1R`, `VEL 4R`, `VEL 7R`, `MODS`; bench-algo `1 OP`, `ALT`, `6 OP`, `FLOOR`; new rows `INIT ALGO`, `6 READ` (all six slots routed) and `5 HELD` (five silent operators with a route at 0 into their LEVEL, which keeps them prepared). `COST_BASE` and `CHAIN_COST` may then fall, with a term back for each read slot and each prepared operator.
-- **Bank 1:** the flags and the loop's tests; measured in the PR. RAM: none.
+- **Bank 1, an exception to its freeze (owner, 2026-12-02):** the skip's read mask (`sources_read`, `Knobs`' gliding bits) and its tests in `render_knobs`; with the fixed-column skip that follows, bank 1 grows +168 B on default and +200 B on ORBIT, and every set's line in `tools/bank1-budget.txt` names this ADR. Bank 2: about +480 for the idle operators. RAM: 2 B a Part (`Knobs`).
 - The LFO page's playhead keeps running for its own Part only.
 
 ## Sources
