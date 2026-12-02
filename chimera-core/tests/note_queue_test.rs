@@ -6,7 +6,7 @@
 
 use chimera_core::note_queue::{
     InEvent, MAX_NOTE_SOURCES, NOTE_OFF_RESERVE, NOTE_QUEUE_LEN, NoteEvent, NoteKind, NoteQueue,
-    NoteSources, RealTime, SourceId,
+    NoteSources, RealTime, SourceId, Turn,
 };
 use chimera_core::{MidiChannel, MidiNote, Velocity};
 use chimera_midi::stream::{Ctrl, Voice};
@@ -221,7 +221,10 @@ fn drain_pops_every_source_in_fixed_order() {
     a.push(ev(0, 60, 100));
     b.push(ev(1, 62, 0));
     let mut got = Vec::new();
-    drain.drain(|s, e| got.push((s, e)));
+    drain.drain(|s, e| {
+        got.push((s, e));
+        Turn::Now
+    });
     let note = |s, e| (s, InEvent::Note(e));
     assert_eq!(
         got,

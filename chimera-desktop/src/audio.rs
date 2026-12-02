@@ -12,9 +12,9 @@ use chimera_core::dsp::drum::view::KitWriter;
 use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::dsp::knobs::KnobPublisher;
 use chimera_core::hw::{BLOCK_SIZE, CPU_HZ_REV_V, DAC_PAIRS, SAMPLE_RATE, SampleBudget};
-use chimera_core::instrument::{AudioShared, DacBlocks, DacOut, Instrument, NoteOrigin};
+use chimera_core::instrument::{AudioShared, DacBlocks, DacOut, Instrument, NoteOrigin, Onsets};
 use chimera_core::note_queue::{
-    InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, SourceId,
+    InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, SourceId, Turn,
 };
 use chimera_core::orbit::door::OrbitPorts;
 use chimera_core::orbit::runner::{OrbitRunner, OrbitView};
@@ -373,17 +373,24 @@ impl Engine {
             |inst, reads, ports| {
                 if gate.before_block(link, inst, shared, Some(&mut *runner)) {
                     let now = runner.now();
-                    drain.drain_held(&HOLD, |src, ev| match ev {
-                        // Capture sees the raw key, before any snap.
-                        InEvent::Note(n) => {
-                            runner.live(n);
-                            inst.handle_streamed(n, shared, NoteOrigin::Live, reads, ports);
+                    let mut onsets = Onsets::default();
+                    drain.drain_held(&HOLD, |src, ev| {
+                        if inst.onset(&mut onsets, ev, shared) == Turn::Later {
+                            return Turn::Later;
                         }
-                        InEvent::Bend(b) => inst.bend(b),
-                        InEvent::Sustain(p) => inst.sustain(p),
-                        InEvent::Mode(m) => inst.channel_mode(m),
-                        InEvent::Expr(e) => inst.expr(e),
-                        InEvent::Rt(rt) => runner.realtime(src.index(), rt, now),
+                        match ev {
+                            // Capture sees the raw key, before any snap.
+                            InEvent::Note(n) => {
+                                runner.live(n);
+                                inst.handle_streamed(n, shared, NoteOrigin::Live, reads, ports);
+                            }
+                            InEvent::Bend(b) => inst.bend(b),
+                            InEvent::Sustain(p) => inst.sustain(p),
+                            InEvent::Mode(m) => inst.channel_mode(m),
+                            InEvent::Expr(e) => inst.expr(e),
+                            InEvent::Rt(rt) => runner.realtime(src.index(), rt, now),
+                        }
+                        Turn::Now
                     });
                     runner.block_ported(inst, shared, reads, ports);
                 }

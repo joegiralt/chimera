@@ -15,7 +15,9 @@ use std::sync::atomic::Ordering;
 use chimera_engine::midi_in::{
     CtrlRing, DinPipe, DinSinks, HOLD_BLOCKS, PROGRAM_IN, PROGRAM_PENDING,
 };
-use chimera_engine::note_queue::{InEvent, NoteDrain, NoteEvent, NoteKind, NoteSources, SourceId};
+use chimera_engine::note_queue::{
+    InEvent, NoteDrain, NoteEvent, NoteKind, NoteSources, SourceId, Turn,
+};
 use chimera_engine::{MidiChannel, MidiNote, Velocity};
 
 static ONE: Mutex<()> = Mutex::new(());
@@ -43,6 +45,7 @@ fn notes<const N: usize>(d: &mut NoteDrain<'_, N>) -> Vec<(u8, u8, bool)> {
                 matches!(n.kind, NoteKind::On(_)),
             ));
         }
+        Turn::Now
     });
     out
 }
@@ -78,6 +81,47 @@ fn a_full_ready_ring_never_lets_a_held_channel_through() {
     let ch1: Vec<_> = got.iter().filter(|e| e.0 == 1).collect();
     assert_eq!(ch1, [&(1, 60, true), &(1, 60, false)], "On, then Off");
     assert_eq!(got.iter().filter(|e| e.0 == 2).count(), 30, "nothing lost");
+}
+
+/// A drain that leaves notes for later (ADR 0366) leaves some in a Ready
+/// ring: the next sort takes only the room left, so nothing is lost and
+/// every source and channel keeps its order.
+#[test]
+fn a_paced_drain_loses_nothing_under_the_hold() {
+    let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let src: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
+    let (mut prods, mut drain) = src.split().unwrap();
+    let mut q = prods.take(SourceId::new(0)).unwrap();
+    let mut block = |got: &mut Vec<(u8, u8)>| {
+        let mut room = 3;
+        drain.drain_held(&HOLD, |_, e| {
+            if room == 0 {
+                return Turn::Later;
+            }
+            room -= 1;
+            if let InEvent::Note(n) = e {
+                got.push((n.channel.get(), n.note.get()));
+            }
+            Turn::Now
+        });
+    };
+    PROGRAM_PENDING.store(1 << 1, Ordering::Relaxed);
+    let mut got = Vec::new();
+    for n in 0..40 {
+        assert!(q.push(note(2 - n % 2, n, true)));
+    }
+    for _ in 0..4 {
+        block(&mut got);
+    }
+    PROGRAM_PENDING.store(0, Ordering::Relaxed);
+    for _ in 0..16 {
+        block(&mut got);
+    }
+    for c in [1, 2] {
+        let of: Vec<u8> = got.iter().filter(|e| e.0 == c).map(|e| e.1).collect();
+        let want: Vec<u8> = (0..40).filter(|n| 2 - n % 2 == c).collect();
+        assert_eq!(of, want, "channel {c}");
+    }
 }
 
 /// Review of private #891: a full hold whose oldest event's source has no Ready
@@ -117,6 +161,7 @@ fn drained(d: &mut chimera_engine::note_queue::NoteDrain<'_, 1>) -> Vec<(u8, u8)
         {
             out.push((n.channel.get(), n.note.get()));
         }
+        Turn::Now
     });
     out
 }

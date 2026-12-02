@@ -17,7 +17,7 @@ use chimera_core::dsp::voice::Voice;
 use chimera_core::hw::{CPU_HZ_REV_V, MAX_PARTS, MAX_VOICES, SampleBudget};
 use chimera_core::instrument::{AudioShared, DacOut};
 use chimera_core::note_queue::{
-    InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, SourceId,
+    InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, SourceId, Turn,
 };
 use chimera_core::params::{EngineType, ParamSnapshot, Steal};
 use chimera_core::part::DacPair;
@@ -349,6 +349,7 @@ impl Load {
                 if let InEvent::Note(n) = ev {
                     inst.handle(n, shared);
                 }
+                Turn::Now
             });
         }
         r.render(1);
@@ -578,6 +579,7 @@ mod e2e {
                     if let InEvent::Note(n) = ev {
                         r.inst.handle(n, shared);
                     }
+                    Turn::Now
                 });
             }
             r.inst.render(&mut r.fx, &mut r.dac, shared, &mut r.scope);

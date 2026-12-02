@@ -440,13 +440,26 @@ impl NoteQueue {
     /// `pop`, still packed: the drain unpacks once for both its rings.
     #[inline(always)]
     fn pop_bits(&self) -> Option<u32> {
+        let bits = self.peek_bits()?;
+        self.advance();
+        Some(bits)
+    }
+
+    /// The oldest event, left in the queue.
+    #[inline(always)]
+    fn peek_bits(&self) -> Option<u32> {
         let head = self.head.load(Ordering::Relaxed);
         if head == self.tail.load(Ordering::Acquire) {
             return None;
         }
-        let bits = self.slots[head as usize % NOTE_QUEUE_LEN].load(Ordering::Relaxed);
+        Some(self.slots[head as usize % NOTE_QUEUE_LEN].load(Ordering::Relaxed))
+    }
+
+    /// The event `peek_bits` read is taken.
+    #[inline(always)]
+    fn advance(&self) {
+        let head = self.head.load(Ordering::Relaxed);
         self.head.store(head.wrapping_add(1), Ordering::Release);
-        Some(bits)
     }
 
     /// Events dropped because the queue was full.
@@ -493,6 +506,15 @@ impl Ready {
         true
     }
 
+    /// Slots free: what a sort may push.
+    pub(crate) fn room(&self) -> usize {
+        let (head, tail) = (
+            self.head.load(Ordering::Relaxed),
+            self.tail.load(Ordering::Relaxed),
+        );
+        READY_LEN - tail.wrapping_sub(head) as usize
+    }
+
     #[inline(always)]
     fn pop_bits(&self) -> Option<u32> {
         let h = self.head.load(Ordering::Relaxed);
@@ -502,6 +524,23 @@ impl Ready {
         self.head.store(h.wrapping_add(1), Ordering::Relaxed);
         Some(self.slots[h as usize % READY_LEN].load(Ordering::Relaxed))
     }
+
+    /// The event `pop_bits` took, back at the head: both ends are the
+    /// audio thread's, so its slot is still there.
+    #[inline(always)]
+    fn unpop(&self) {
+        let h = self.head.load(Ordering::Relaxed);
+        self.head.store(h.wrapping_sub(1), Ordering::Relaxed);
+    }
+}
+
+/// What the drain's taker did with an event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Turn {
+    Now,
+    /// Not this block's: it and its source's later events stay queued, in
+    /// order (ADR 0366).
+    Later,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -542,11 +581,14 @@ impl<'a, const N: usize> NoteProducers<'a, N> {
 }
 
 impl<const N: usize> NoteDrain<'_, N> {
-    /// Every event, each with the source it came from.
-    pub fn drain(&mut self, mut f: impl FnMut(SourceId<N>, InEvent)) {
+    /// Every event `f` takes, each with the source it came from; a source
+    /// stops at the first it leaves for later.
+    pub fn drain(&mut self, mut f: impl FnMut(SourceId<N>, InEvent) -> Turn) {
         for (i, q) in self.0.queues.iter().enumerate() {
-            while let Some(ev) = q.pop() {
-                f(SourceId(i), ev);
+            while let Some(ev) = q.peek_bits().and_then(InEvent::unpack)
+                && f(SourceId(i), ev) == Turn::Now
+            {
+                q.advance();
             }
         }
     }
@@ -556,16 +598,28 @@ impl<const N: usize> NoteDrain<'_, N> {
     /// this block plays only what the hold sorted into its `ready` rings;
     /// the rest of a queue waits for the next block's sort. Only builds
     /// with the MIDI map, which hear a program change, keep a hold.
-    pub fn drain_held(&mut self, h: &ProgramHold, mut f: impl FnMut(SourceId<N>, InEvent)) {
+    pub fn drain_held(&mut self, h: &ProgramHold, mut f: impl FnMut(SourceId<N>, InEvent) -> Turn) {
         let sorted = (!h.hold.is_empty() || PROGRAM_PENDING.load(Ordering::Relaxed) != 0)
             && crate::midi_in::hold(&h.hold, &self.0.queues, &h.ready);
         for ((i, q), r) in self.0.queues.iter().enumerate().zip(&h.ready) {
-            while let Some(bits) = r
-                .pop_bits()
-                .or_else(|| if sorted { None } else { q.pop_bits() })
-            {
-                if let Some(ev) = InEvent::unpack(bits) {
-                    f(SourceId(i), ev);
+            while let Some((bits, readied)) = r.pop_bits().map(|b| (b, true)).or_else(|| {
+                if sorted {
+                    None
+                } else {
+                    q.pop_bits().map(|b| (b, false))
+                }
+            }) {
+                if let Some(ev) = InEvent::unpack(bits)
+                    && f(SourceId(i), ev) == Turn::Later
+                {
+                    // Back at the head of the source's Ready ring: from it
+                    // there, from the queue into it, emptied first.
+                    if readied {
+                        r.unpop();
+                    } else {
+                        r.push(ev);
+                    }
+                    break;
                 }
             }
         }

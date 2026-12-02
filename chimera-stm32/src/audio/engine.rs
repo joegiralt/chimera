@@ -18,8 +18,8 @@ use chimera_engine::audio_out::{Half, interleave};
 use chimera_engine::dsp::algo::engine::FormantViews;
 use chimera_engine::dsp::fx_bus::FxBus;
 use chimera_engine::hw::{BLOCK_SIZE, DAC_PAIRS, SAMPLE_RATE, SampleBudget};
-use chimera_engine::instrument::{AudioShared, DacBlocks, Instrument, NoteOrigin};
-use chimera_engine::note_queue::{InEvent, NoteDrain};
+use chimera_engine::instrument::{AudioShared, DacBlocks, Instrument, NoteOrigin, Onsets};
+use chimera_engine::note_queue::{InEvent, NoteDrain, Turn};
 use chimera_engine::orbit::door::OrbitPorts;
 use chimera_engine::part::DacPair;
 use chimera_engine::perf::load::LoadNet;
@@ -361,17 +361,24 @@ fn block<P: OrbitPorts>(r: Run<'_>, shared: &AudioShared, ports: &mut P) {
     inst.run_block_ported(sources, out, shared, ports, |inst, reads, ports| {
         if gate.before_block(&LOAD_LINK, inst, shared, orbit.runner()) {
             let now = orbit.now();
-            let play = |src: chimera_engine::note_queue::SourceId<NOTE_SOURCES>, ev| match ev {
-                // Capture sees the raw key, before any snap.
-                InEvent::Note(n) => {
-                    orbit.live(n);
-                    inst.handle_streamed(n, shared, NoteOrigin::Live, reads, ports);
+            let mut onsets = Onsets::default();
+            let play = |src: chimera_engine::note_queue::SourceId<NOTE_SOURCES>, ev| {
+                if inst.onset(&mut onsets, ev, shared) == Turn::Later {
+                    return Turn::Later;
                 }
-                InEvent::Bend(b) => inst.bend(b),
-                InEvent::Sustain(p) => inst.sustain(p),
-                InEvent::Mode(m) => inst.channel_mode(m),
-                InEvent::Expr(e) => inst.expr(e),
-                InEvent::Rt(rt) => orbit.realtime(src.index(), rt, now),
+                match ev {
+                    // Capture sees the raw key, before any snap.
+                    InEvent::Note(n) => {
+                        orbit.live(n);
+                        inst.handle_streamed(n, shared, NoteOrigin::Live, reads, ports);
+                    }
+                    InEvent::Bend(b) => inst.bend(b),
+                    InEvent::Sustain(p) => inst.sustain(p),
+                    InEvent::Mode(m) => inst.channel_mode(m),
+                    InEvent::Expr(e) => inst.expr(e),
+                    InEvent::Rt(rt) => orbit.realtime(src.index(), rt, now),
+                }
+                Turn::Now
             };
             // Only the MIDI map hears a program change (ADR 0224): without
             // it, no hold.

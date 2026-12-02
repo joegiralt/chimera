@@ -500,7 +500,7 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     let tron = "    *(.text.*11tape_engine7run_out* .rodata.*11tape_engine7run_out*);\n";
     // A Part's first note's room (ADR 0343, `AdmitDoor::make_room`):
     // `instrument::room`; an S4 group (S0-S3 is full on ORBIT).
-    let room = "    *(.text.*10instrument4room* .rodata.*10instrument4room*);\n    *(.text.*10instrument3bus* .rodata.*10instrument3bus*);\n";
+    let room = "    *(.text.*10instrument4room* .rodata.*10instrument4room*);\n    *(.text.*10instrument3bus* .rodata.*10instrument3bus*);\n    *(.text.*10instrument6onsets* .rodata.*10instrument6onsets*);\n";
     // Bank 1's self-update (ADR 0344): `console::selfupdate`'s checks and
     // answers, the board's `selfupdate` (its handoff, its status lines and
     // the flasher's ITCM image as data); reached through `BoardDoor`. An S4

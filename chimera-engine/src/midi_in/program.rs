@@ -3,7 +3,7 @@
 
 use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, Ordering};
 
-use crate::note_queue::{InEvent, MAX_NOTE_SOURCES, NoteQueue, READY_LEN, Ready, RealTime};
+use crate::note_queue::{InEvent, MAX_NOTE_SOURCES, NoteQueue, Ready, RealTime};
 
 use chimera_midi::usb::Left;
 
@@ -75,7 +75,7 @@ impl NoteHold {
         self.len.load(Ordering::Relaxed) == 0
     }
 
-    /// One block's sort (bank 2's, the door's `hold`), `ready` empty: what
+    /// One block's sort (bank 2's, the door's `hold`): what
     /// waits on a channel no longer pending first, then each source's
     /// queue, a pending channel's events kept, as many as `ready` has
     /// room for (the rest stay queued for the next block's sort: the drain
@@ -104,7 +104,11 @@ impl NoteHold {
                 len += 1;
             }
         }
-        let mut room = [READY_LEN; MAX_NOTE_SOURCES];
+        // What the drain left there for later (ADR 0366) goes first.
+        let mut room = [0; MAX_NOTE_SOURCES];
+        for (free, ring) in room.iter_mut().zip(ready) {
+            *free = Ready::room(ring);
+        }
         let mut k = 0;
         for r in 0..len {
             let (s, e) = at[r];
