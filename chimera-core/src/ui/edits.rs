@@ -458,7 +458,8 @@ impl UiState {
             random: &mut self.random,
         };
         let moved = part_page::edit(params, a, how);
-        if moved && a.block == BlockRef::Random {
+        // TARGET only says what the next turn rolls (ADR 0372).
+        if moved && a.block == BlockRef::Random && a.param != crate::randomize::Randomize::TARGET {
             self.roll();
         }
         moved
@@ -473,6 +474,19 @@ impl UiState {
         // The Part is written only once the door answers: closed, nothing
         // moves, not even the revision.
         let project = &mut self.project;
+        if project.part(part).sound.engine() == crate::params::EngineType::Drum {
+            // A DRUM Part rolls its pads, from the base kit (ADR 0372).
+            let pad = project.selected_pad(part);
+            let base = crate::randomize::KitBase::take(
+                &mut self.kit_base,
+                part,
+                project.rev(),
+                project.kit(part),
+            );
+            crate::bank2::ui_door(|d| d.roll_kit(project.kit_mut(part), base.kit(), pad, &r));
+            base.rolled(project.rev());
+            return;
+        }
         crate::bank2::ui_door(|d| d.roll(project.edit_part(part).sound, &r));
     }
 }

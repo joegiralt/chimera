@@ -174,6 +174,11 @@ impl ProjectCheck {
                 self.lossy |= self.kit.sound(p, kit)?;
                 Ok(())
             }
+            (ReadTag::Known(RecordTag::KitVariety), Context::Part(n)) => {
+                let kit = target.map(|t| t.kits.kit_mut(n));
+                self.lossy |= self.kit.variety(p, kit)?;
+                Ok(())
+            }
             (ReadTag::Known(RecordTag::Controller), Context::Part(n)) => {
                 let p = <&[u8; 16]>::try_from(p).map_err(|_| FileError::Bounds)?;
                 // A name this firmware can't hold: the Part plays none.

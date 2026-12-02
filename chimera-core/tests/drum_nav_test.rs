@@ -342,11 +342,11 @@ fn pad_pages_cells() {
     };
     assert_eq!(
         labels(&DRUM_KIT),
-        ["PAD", "MACHINE", "LEVEL", "PAN", "TONAL", "--"]
+        ["PAD", "MACHINE", "LEVEL", "PAN", "TONAL", "KIT VARIETY"]
     );
     assert_eq!(
         labels(&DRUM_KEYS),
-        ["PAD", "CHOKE", "RETRIG", "--", "--", "--"]
+        ["PAD", "CHOKE", "RETRIG", "VARIETY", "--", "--"]
     );
     // Pad 1 is TONE KICK.
     assert_eq!(

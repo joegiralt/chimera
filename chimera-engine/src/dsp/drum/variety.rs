@@ -385,32 +385,38 @@ pub fn vary(hit: &DrumHit, seed: HitSeed, sr: SampleRate) -> Option<VariedHit> {
     vary_in(hit, seed, sr, SHAPE)
 }
 
-/// `vary` in `shape`.
-pub fn vary_in(hit: &DrumHit, seed: HitSeed, sr: SampleRate, shape: Shape) -> Option<VariedHit> {
+/// A hit's knob reads as `shape` drew them at `seed`, and its level's
+/// drop in dB; `None` at VARIETY 0.
+pub fn drawn_reads(hit: &DrumHit, seed: HitSeed, shape: Shape) -> Option<(KnobReads, f32)> {
     let variety: HitVariety = hit.variety();
     if variety.is_none() {
         return None;
     }
     let machine = hit.machine();
-    let pad = hit.params();
-    let knobs = pad.knobs();
     let row = row_of(machine);
     let scale = variety.scale();
     let drawn = draw(row, shape, seed);
-    let mut reads = KnobReads::of(machine, knobs);
+    let mut reads = KnobReads::of(machine, hit.params().knobs());
     if let Some(pitch) = row.pitch.as_ref().filter(|_| variety.pitch()) {
         shift(machine, &mut reads, pitch, drawn.pitch * scale);
     }
     for (cell, place) in row.cells.iter().zip(drawn.cells) {
         shift(machine, &mut reads, cell, place * scale);
     }
-    let mut params = resolve_reads(machine, knobs, reads).transposed(hit.pitch());
+    Some((reads, row.level_db * scale * drawn.level))
+}
+
+/// `vary` in `shape`.
+pub fn vary_in(hit: &DrumHit, seed: HitSeed, sr: SampleRate, shape: Shape) -> Option<VariedHit> {
+    let (reads, drop_db) = drawn_reads(hit, seed, shape)?;
+    let machine = hit.machine();
+    let pad = hit.params();
+    let mut params = resolve_reads(machine, pad.knobs(), reads).transposed(hit.pitch());
     // IMPULSE's pitch may move its pulses' pace, which bills (ADR 0287):
     // such a hit keeps its knobs.
     if machine == Machine::PlainImpulse && params.pace(sr) != pace_as_set(hit, sr) {
         params = hit.kernel_params();
     }
-    let drop_db = row.level_db * scale * drawn.level;
     Some(VariedHit {
         params,
         gain: Gain::new(libm::exp2f(-drop_db / DB_PER_OCTAVE)),

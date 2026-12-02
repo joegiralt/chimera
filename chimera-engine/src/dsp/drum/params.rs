@@ -21,7 +21,8 @@ use super::sound::{
     RouteDest, RouteSource,
 };
 use super::types::{
-    ChokeGroup, Kit, Knob, KnobSet, KnobValue, Machine, Pad, PadId, PadMachine, Pan, Tonal,
+    ChokeGroup, Kit, KitVariety, Knob, KnobSet, KnobValue, Machine, Pad, PadId, PadMachine, Pan,
+    Tonal, Variety,
 };
 
 /// `PAD_SPECS`' ids.
@@ -41,6 +42,8 @@ impl PadParams {
     pub const KNOB_F: ParamId = ParamId(10);
     pub const KNOB_G: ParamId = ParamId(11);
     pub const KNOB_H: ParamId = ParamId(12);
+    /// VARIETY (ADR 0372): after the knobs, so their ids stand.
+    pub const VARIETY: ParamId = ParamId(13);
 
     /// Knob `k`'s id.
     pub const fn knob(k: Knob) -> ParamId {
@@ -94,7 +97,7 @@ const fn knob(k: Knob, label: &'static str, ident: &'static str) -> ParamSpec {
 }
 
 /// Each read at the hit: a change is heard on the next.
-pub static PAD_SPECS: [ParamSpec; 13] = [
+pub static PAD_SPECS: [ParamSpec; 14] = [
     ParamSpec::choice(
         PadParams::MACHINE.0,
         "MACHINE",
@@ -159,6 +162,19 @@ pub static PAD_SPECS: [ParamSpec; 13] = [
     knob(Knob::F, "F", "KNOB_F"),
     knob(Knob::G, "G", "KNOB_G"),
     knob(Knob::H, "H", "KNOB_H"),
+    // How far each hit strays (ADR 0372): 0 every hit as set.
+    ParamSpec::stepped(
+        PadParams::VARIETY.0,
+        "VARIETY",
+        ValFmt::Uni,
+        0.0,
+        127.0,
+        0.0,
+        false,
+        Motion::Continuous(Smoothing::NoteOn),
+    )
+    .short("VAR")
+    .ident("VARIETY"),
 ];
 
 const _: () = assert!(CHOKE_NAMES.len() == ChokeGroup::ALL.len());
@@ -181,6 +197,7 @@ impl Block for Pad {
             PadParams::PAN => f32::from(self.pan().get()),
             PadParams::CHOKE => self.choke().index() as f32,
             PadParams::RETRIG => self.retrig().index() as f32,
+            PadParams::VARIETY => f32::from(self.variety().get().get()),
             _ => 0.0,
         }
     }
@@ -225,6 +242,7 @@ impl Block for Pad {
                     self.set_retrig(r);
                 }
             }
+            PadParams::VARIETY => self.set_variety(Variety::new(u7(v))),
             _ => {}
         }
     }
@@ -235,6 +253,8 @@ pub enum KitParams {}
 
 impl KitParams {
     pub const TONAL: ParamId = ParamId(0);
+    /// KIT VARIETY (ADR 0372).
+    pub const VARIETY: ParamId = ParamId(1);
 }
 
 /// TONAL's names, by code (`Tonal::code`): OFF, then the pads as PAD
@@ -244,17 +264,32 @@ const TONAL_NAMES: [&str; PadId::ALL.len() + 1] = [
 ];
 
 /// TONAL (ADR 0270): which pad C1 up plays, tuned at middle C; OFF
-/// repeats the kit every octave.
-pub static KIT_SPECS: [ParamSpec; 1] = [ParamSpec::choice(
-    KitParams::TONAL.0,
-    "TONAL",
-    ValFmt::Names(&TONAL_NAMES),
-    PadId::ALL.len() as f32,
-    0.0,
-    Change::NoteOn,
-)
-.ident("TONAL")
-.glyph(crate::glyph::FocusGlyph::None)];
+/// repeats the kit every octave. KIT VARIETY (ADR 0372): every pad's
+/// VARIETY scaled, 0–200 %.
+pub static KIT_SPECS: [ParamSpec; 2] = [
+    ParamSpec::choice(
+        KitParams::TONAL.0,
+        "TONAL",
+        ValFmt::Names(&TONAL_NAMES),
+        PadId::ALL.len() as f32,
+        0.0,
+        Change::NoteOn,
+    )
+    .ident("TONAL")
+    .glyph(crate::glyph::FocusGlyph::None),
+    ParamSpec::stepped(
+        KitParams::VARIETY.0,
+        "KIT VARIETY",
+        ValFmt::Int(KitVariety::MAX.percent()),
+        0.0,
+        KitVariety::MAX.percent() as f32,
+        KitVariety::DEFAULT.percent() as f32,
+        false,
+        Motion::Stepped(Change::NoteOn),
+    )
+    .short("KIT VAR")
+    .ident("VARIETY"),
+];
 
 impl Block for Kit {
     fn specs(&self) -> &'static [ParamSpec] {
@@ -265,6 +300,7 @@ impl Block for Kit {
     fn get(&self, id: ParamId) -> f32 {
         match id {
             KitParams::TONAL => f32::from(self.tonal().code()),
+            KitParams::VARIETY => f32::from(self.variety().percent()),
             _ => 0.0,
         }
     }
@@ -275,6 +311,9 @@ impl Block for Kit {
             && let Some(t) = Tonal::from_code(v as u8)
         {
             self.set_tonal(t);
+        }
+        if id == KitParams::VARIETY {
+            self.set_variety(KitVariety::clamped(v as u8));
         }
     }
 }

@@ -26,8 +26,8 @@ pub use ctx::{EnvKind, LfoKind, Models, SlotCtx};
 pub(crate) use hints::heads_hint;
 use hints::{CHORUS_HINTS, MUTE_HINT, REV_HINTS};
 pub use hints::{
-    KEY_HINT, LEARN, LEARN_HINT, LEARN_SHORT, ONSET_HINT, PAD_HINT, PAD_NUMBERS, ROLL_HINT,
-    ROUTE_FMT, Words, cell_words, closed_words, mixer_hint,
+    KEY_HINT, KIT_VARIETY_HINT, LEARN, LEARN_HINT, LEARN_SHORT, ONSET_HINT, PAD_HINT, PAD_NUMBERS,
+    ROLL_HINT, ROUTE_FMT, VARIETY_HINT, Words, cell_words, closed_words, mixer_hint,
 };
 pub use notes::{
     DELAY_GRAIN_ONLY, DELAY_NOTE, DELAY_TAPE_ONLY, DELAY_TIME, FADE_ASIDE, FADE_HOLD_ONLY,
@@ -160,6 +160,8 @@ impl View {
             _ => {}
         }
         match self.addr() {
+            Some(hints::VARIETY) => Words::Own(VARIETY_HINT),
+            Some(hints::KIT_VARIETY) => Words::Own(KIT_VARIETY_HINT),
             // Every cell of a pad's pages steps the pad.
             Some(a) if a.block.is_pad() => Words::Pad,
             Some(ParamAddr {

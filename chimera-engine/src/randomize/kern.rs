@@ -13,6 +13,10 @@
 //! moves another's values. OUT LEVEL, PITCH, the sends and LFO 1 (the
 //! wheel's vibrato) are never touched.
 
+mod drum;
+
+pub use drum::roll_kit;
+
 use super::{Amount, Randomize};
 use crate::block::DiskCode;
 use crate::dsp::algo::algorithms::{ALGO_COUNT, AlgoId};
@@ -106,7 +110,7 @@ pub fn roll(s: &mut Sound, r: &Randomize) {
             EngineType::Va => va_osc(&mut p.va, n, &mut g(1)),
             EngineType::Modal => modal_osc(&mut p.modal, n, &mut g(1)),
             // A sample's own pitch and place: nothing safe to roll. DRUM's
-            // knobs are its pads', not the Sound's: none to roll yet.
+            // knobs are its pads' (`roll_kit`).
             EngineType::Tape | EngineType::Drum => {}
         }
     }

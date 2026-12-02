@@ -20,7 +20,7 @@ use super::super::pool::Pool;
 use super::super::sources::SourceId;
 use super::super::template::NEW_PARTS;
 use super::super::{EncodedSound, Origin, Part, PartId, Project, SlotId};
-use super::kit::{put_kit, put_kit_sounds};
+use super::kit::{put_kit, put_kit_sounds, put_kit_variety};
 use super::{CONTEXT_LEN, FX_BLOCKS, ORIGIN_INIT, ORIGIN_SLOT, fx_block};
 use crate::factory::factory_entries;
 
@@ -102,7 +102,8 @@ fn put_part_end(
     };
     w.put(RecordTag::Origin, &origin)?;
     put_kit(w, kit)?;
-    put_kit_sounds(w, kit)
+    put_kit_sounds(w, kit)?;
+    put_kit_variety(w, kit)
 }
 
 /// The pool's source refs, absent ones included, in slot order (spec

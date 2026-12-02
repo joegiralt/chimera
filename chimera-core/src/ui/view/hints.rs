@@ -72,7 +72,7 @@ impl Words {
 /// FLT's FX TYPE and PLACE) steps the pad too (`edits_pad`).
 pub fn cell_words(def: &BlockDef, v: &View, ctx: &SlotCtx) -> Words {
     match v.addr() {
-        Some(a) if def.edits_pad() && !a.block.is_pad() => Words::Pad,
+        Some(a) if def.edits_pad() && !a.block.is_pad() && a != KIT_VARIETY => Words::Pad,
         _ => v.words(ctx),
     }
 }
@@ -111,6 +111,14 @@ pub(super) const CHORUS_HINTS: [Hint; 6] = [
 ];
 
 pub(super) const MUTE_HINT: Hint = &[Gesture("MIX + B1-5", "MUTES THAT RING")];
+/// A pad's VARIETY and KIT VARIETY (ADR 0372): what each does to a hit.
+pub const VARIETY_HINT: Hint = &[Gesture("EACH HIT", "A LITTLE DIFFERENT")];
+pub const KIT_VARIETY_HINT: Hint = &[Gesture("KIT VARIETY", "SCALES EVERY PAD")];
+/// The cells they're on.
+pub const VARIETY: ParamAddr =
+    ParamAddr::new(BlockRef::Pad, crate::dsp::drum::params::PadParams::VARIETY);
+pub const KIT_VARIETY: ParamAddr =
+    ParamAddr::new(BlockRef::Kit, crate::dsp::drum::params::KitParams::VARIETY);
 /// RANDOMIZE's cells (ADR 0232): a turn rewrites the Part's Sound.
 pub const ROLL_HINT: Hint = &[Gesture("TURN", "ROLLS THE SOUND")];
 /// START and END: MIX + a turn snaps to the next onset its way (private #698).

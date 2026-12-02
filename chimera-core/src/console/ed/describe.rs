@@ -585,13 +585,14 @@ fn init_value(init: &Sound, a: EdAddr) -> Option<f32> {
 )]
 fn kit_value(n: Option<PadId>, part: PadBlock, id: crate::block::ParamId) -> Option<f32> {
     let Some(n) = n else {
-        // The kit's own: TONAL alone, read off `DEFAULT` at compile time,
-        // no `Kit` built (`Kit::init` is bank 1's, and 964 B of frame).
+        // The kit's own: TONAL and VARIETY, read off `DEFAULT` at compile
+        // time, no `Kit` built (`Kit::init` is bank 1's, and 964 B of frame).
         const TONAL: u8 = Kit::DEFAULT.tonal().code();
-        return Some(if id == KitParams::TONAL {
-            f32::from(TONAL)
-        } else {
-            0.0
+        const VARIETY: u8 = Kit::DEFAULT.variety().percent();
+        return Some(match id {
+            KitParams::TONAL => f32::from(TONAL),
+            KitParams::VARIETY => f32::from(VARIETY),
+            _ => 0.0,
         });
     };
     let pad = Kit::default_pad(n);

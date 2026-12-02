@@ -22,6 +22,9 @@ opt RANDOM.MOD 1 "SUBTLE"
 opt RANDOM.MOD 2 "MOVING"
 opt RANDOM.MOD 3 "WILD"
 param RANDOM.SEED "SEED" stepped lin 0 255 1 0 -
+param RANDOM.TARGET "TARGET" choice lin 0 1 1 0 -
+opt RANDOM.TARGET 0 "PAD"
+opt RANDOM.TARGET 1 "KIT"
 OK
 page 1 SYN of 27
 crumb "MIDI" "SYNC"

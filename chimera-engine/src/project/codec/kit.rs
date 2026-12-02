@@ -4,7 +4,9 @@
 use chimera_hal::store::StoreError;
 
 use crate::dsp::drum::sound::{PAD_SOUND_BYTES, PadSound};
-use crate::dsp::drum::types::{Kit, PAD_BYTES, Pad, PadId, PadSet, Tonal};
+use chimera_midi::value::U7;
+
+use crate::dsp::drum::types::{Kit, KitVariety, PAD_BYTES, Pad, PadId, PadSet, Tonal, Variety};
 use crate::storage::{FileError, RecordTag, RecordWriter};
 
 // The kit's four coders below are inlined: one copy in a project's
@@ -53,6 +55,51 @@ pub(crate) fn get_kit(b: &[u8], mut kit: Option<&mut Kit>) -> Option<bool> {
     }
     if let Some(k) = kit {
         k.set_tonal(tonal.unwrap_or(Tonal::Off));
+        // Until its `KitVariety` says otherwise (ADR 0372).
+        k.set_variety(KitVariety::DEFAULT);
+    }
+    Some(lossy)
+}
+
+/// A `KitVariety` payload (ADR 0372): each pad's VARIETY, then KIT
+/// VARIETY's percent.
+const VARIETY_BYTES: usize = PadId::ALL.len() + 1;
+
+/// `kit`'s `KitVariety` record, if it varies: a kit with every pad at 0
+/// and KIT VARIETY at 100 % writes none, so its file is 0.4.0's byte for
+/// byte. `None` is `Kit::DEFAULT`'s, which doesn't.
+#[inline(always)]
+pub(crate) fn put_kit_variety(
+    w: &mut RecordWriter<'_>,
+    kit: Option<&Kit>,
+) -> Result<(), StoreError> {
+    let Some(k) = kit else {
+        return Ok(());
+    };
+    let mut b = [0; VARIETY_BYTES];
+    for (p, out) in PadId::ALL.into_iter().zip(&mut b) {
+        *out = k.pad(p).variety().get().get();
+    }
+    b[PadId::ALL.len()] = k.variety().percent();
+    if b[..PadId::ALL.len()].iter().all(|&v| v == 0) && k.variety() == KitVariety::DEFAULT {
+        return Ok(());
+    }
+    w.put(RecordTag::KitVariety, &b)
+}
+
+/// A `KitVariety` payload into `kit` (if given; else only checked), and
+/// whether a save would write other bytes (a value held to its range).
+/// `None`: the wrong length, `kit` untouched.
+#[inline(always)]
+pub(crate) fn get_kit_variety(b: &[u8], kit: Option<&mut Kit>) -> Option<bool> {
+    let [pads @ .., scale] = *<&[u8; VARIETY_BYTES]>::try_from(b).ok()?;
+    let lossy = pads.iter().any(|&v| U7::new(v).is_none()) || KitVariety::new(scale).is_none();
+    if let Some(k) = kit {
+        for (p, v) in PadId::ALL.into_iter().zip(pads) {
+            k.pad_mut(p)
+                .set_variety(Variety::new(U7::new(v).unwrap_or(U7::MAX)));
+        }
+        k.set_variety(KitVariety::clamped(scale));
     }
     Some(lossy)
 }
@@ -92,12 +139,14 @@ pub(crate) fn get_kit_sound(b: &[u8]) -> Option<(PadId, PadSound, bool)> {
 pub(crate) struct KitRead {
     kit: bool,
     pads: PadSet,
+    variety: bool,
 }
 
 impl KitRead {
     pub(crate) const NONE: KitRead = KitRead {
         kit: false,
         pads: PadSet::EMPTY,
+        variety: false,
     };
 
     /// A `Kit` record, onto `kit` if given; whether a save would write
@@ -124,6 +173,16 @@ impl KitRead {
             *k.pad_mut(pad).sound_mut() = sound;
         }
         Ok(lossy)
+    }
+
+    /// A `KitVariety` record, onto `kit` if given; whether a save would
+    /// write other bytes. A second is `Corrupt`, the wrong length `Bounds`.
+    #[inline(always)]
+    pub(crate) fn variety(&mut self, p: &[u8], kit: Option<&mut Kit>) -> Result<bool, FileError> {
+        if core::mem::replace(&mut self.variety, true) {
+            return Err(FileError::Corrupt);
+        }
+        get_kit_variety(p, kit).ok_or(FileError::Bounds)
     }
 
     /// A `Kit` record was read.

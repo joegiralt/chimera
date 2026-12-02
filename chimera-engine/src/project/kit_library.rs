@@ -244,7 +244,10 @@ impl KitDoor {
     ) -> Result<bool, FileError> {
         let mine = matches!(
             e,
-            Event::Record(ReadTag::Known(RecordTag::Kit | RecordTag::KitSound), _)
+            Event::Record(
+                ReadTag::Known(RecordTag::Kit | RecordTag::KitSound | RecordTag::KitVariety),
+                _
+            )
         );
         Self::with(|d| (d.scan)(scan, e, kit)).unwrap_or(Ok(()))?;
         Ok(mine)

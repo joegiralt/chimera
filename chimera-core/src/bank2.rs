@@ -276,6 +276,7 @@ pub struct UiDoor {
     pit_paint: fn(&mut dyn Paint, &crate::ui::pit_tuner::Shown),
     /// RANDOMIZE's roll (`randomize::kern`, ADR 0232).
     roll: fn(&mut Sound, &crate::randomize::Randomize),
+    roll_kit: RollKit,
     /// Each Part's TUNING made its table (`ui::tuning`, ADR 0240).
     tuning: fn(&mut crate::ui::UiState, &mut crate::storage::Card, &mut dyn Store),
     part_note: fn(
@@ -310,6 +311,13 @@ const _: () = assert!(core::mem::size_of::<UiDoor>() <= 32 * core::mem::size_of:
 
 /// A card row's head and how it loads (`SourceCell::kind`).
 type HeadKind = (SourceHead, LoadKind);
+/// `UiDoor::roll_kit`'s entry.
+type RollKit = fn(
+    &mut crate::dsp::drum::types::Kit,
+    &crate::dsp::drum::types::Kit,
+    crate::dsp::drum::types::PadId,
+    &crate::randomize::Randomize,
+);
 
 /// The ENV 1 cells a MODEL or DIRECTION turn writes, each with its value.
 type EnvWrites = &'static [(ParamId, f32)];
@@ -346,6 +354,7 @@ impl UiDoor {
         pit: crate::ui::pit_tuner::calc::pass_in,
         pit_paint: crate::ui::pit_tuner::calc::paint_in,
         roll: crate::randomize::kern::roll,
+        roll_kit: crate::randomize::kern::roll_kit,
         tuning: crate::ui::tuning::work_in,
         part_note: crate::ui::notes::silent::part_note,
         feel: crate::ui::feel::ask_in,
@@ -479,6 +488,18 @@ impl UiDoor {
     #[inline(always)]
     pub(crate) fn roll(&self, s: &mut Sound, r: &crate::randomize::Randomize) {
         (self.roll)(s, r)
+    }
+
+    /// RANDOMIZE on DRUM (ADR 0372): `kit` rolled from `base`.
+    #[inline(always)]
+    pub(crate) fn roll_kit(
+        &self,
+        kit: &mut crate::dsp::drum::types::Kit,
+        base: &crate::dsp::drum::types::Kit,
+        pad: crate::dsp::drum::types::PadId,
+        rolls: &crate::randomize::Randomize,
+    ) {
+        (self.roll_kit)(kit, base, pad, rolls)
     }
 
     #[inline(always)]
