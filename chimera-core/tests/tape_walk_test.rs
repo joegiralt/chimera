@@ -29,6 +29,7 @@ use chimera_core::params::EngineType;
 use chimera_core::preset::Sound;
 use chimera_core::storage::{MIGRATIONS, TRANSLATIONS, decode_block};
 use chimera_hal::BLOCK_SIZE;
+use common::max_step;
 use common::tape::{held_plain, sine};
 
 const SR: u32 = chimera_hal::SAMPLE_RATE;
@@ -98,10 +99,6 @@ fn blocks(secs: f32) -> usize {
 
 fn sounding(out: &[f32]) -> usize {
     out.iter().rposition(|&y| y != 0.0).map_or(0, |i| i + 1)
-}
-
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2).fold(0.0f32, |s, w| s.max((w[1] - w[0]).abs()))
 }
 
 fn at(x: &[f32], s: f32) -> f32 {

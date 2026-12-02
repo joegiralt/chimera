@@ -265,8 +265,15 @@ impl Store for MemStore {
     }
 }
 
-/// What a test fake changes in a [`Hooked`] store: each call it leaves
-/// alone goes straight to the store.
+/// What a test fake changes in a [`Hooked`] store: `read`, `write` or
+/// `delete`; each it leaves alone goes straight to the store.
+///
+/// `Hooked` forwards `read_at`, `runs`, `seal` and `list_long` to the
+/// store too (a hand-written fake left them at the trait's defaults: `Io`,
+/// names only), and they bypass the hook: a read hook sees neither a
+/// `read_at` nor a raw read through `runs`. `read_fault`, `recover` and the
+/// sweep calls stay at the trait's defaults, so a wrapped `FatStore`'s own
+/// are hidden.
 pub trait StoreHook<S: Store = MemStore> {
     fn read(
         &mut self,
@@ -291,9 +298,8 @@ pub trait StoreHook<S: Store = MemStore> {
     }
 }
 
-/// A store with a call or two changed by `hook` (a test's fault or log):
-/// every file call is `store`'s; the fault and sweep calls keep the
-/// trait's defaults.
+/// A store with a call or two changed by `hook` (a test's fault or log);
+/// [`StoreHook`] says which calls reach it.
 pub struct Hooked<H, S = MemStore> {
     pub store: S,
     pub hook: H,

@@ -24,6 +24,7 @@ use chimera_core::dsp::tape_engine::{
 };
 use chimera_hal::BLOCK_SIZE;
 use common::tape::{Mach, held_plain, held_transwave, sine};
+use common::{max_step, peak};
 
 mod costs;
 mod floor;
@@ -63,15 +64,6 @@ fn play(
         probes.push(e.probe());
     }
     (out, probes)
-}
-
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2).fold(0.0f32, |s, w| s.max((w[1] - w[0]).abs()))
-}
-
-/// The largest |sample|.
-fn peak(x: &[f32]) -> f32 {
-    x.iter().fold(0.0f32, |m, y| m.max(y.abs()))
 }
 
 /// A full-scale sine's peak through PING-PONG's clamps: 1.05× it.

@@ -13,6 +13,7 @@ use chimera_core::modulation::ModSource;
 use chimera_core::params::{EngineType, FilterParams};
 use chimera_core::preset::Sound;
 use chimera_hal::BLOCK_SIZE;
+use common::peak;
 
 const SR: u32 = chimera_hal::SAMPLE_RATE;
 const FS: f32 = SR as f32;
@@ -84,10 +85,6 @@ fn click(y: &[f32], steady: &[f32], e: usize) -> Option<f32> {
     let trans = d2(y, e, e + 3);
     let calm = d2(y, e - 40, e - 1).max(d2(steady, e + 20, e + 60));
     (trans > CLICK_FLOOR && trans > CLICK_RATIO * calm).then_some(trans / calm.max(1e-9))
-}
-
-fn peak(y: &[f32]) -> f32 {
-    y.iter().fold(0.0f32, |m, v| m.max(v.abs()))
 }
 
 fn rms(y: &[f32]) -> f32 {

@@ -223,6 +223,7 @@ fn present_answers_without_data() {
         format!("READY\n{}OK\n", acks(&file))
     );
     let before = s.hook.0;
+    assert!(before >= file.len(), "the first put wrote the file");
     let (said, unread) = ask(&mut s, &line, &data, 0);
     assert_eq!(said, "OK PRESENT\n");
     assert_eq!(unread, data.len(), "no data read");

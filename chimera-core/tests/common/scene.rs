@@ -17,7 +17,6 @@ use chimera_core::project::{PartId, Performance};
 use chimera_core::{MidiChannel, MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
 
-pub use super::db_floored as db;
 use super::tape::{OneSource, held_plain};
 use super::{SR, scope_writer};
 
@@ -141,7 +140,7 @@ pub fn run(
             |x: &[[f32; 2 * BLOCK_SIZE]; DAC_PAIRS]| x.iter().flatten().map(|v| v * v).sum::<f32>();
         let e_out = energy(dac.out());
         r.gr.push(if prev_in > 1e-12 {
-            db((e_out / prev_in).sqrt() / OUTPUT_GAIN)
+            super::db_floored((e_out / prev_in).sqrt() / OUTPUT_GAIN)
         } else {
             0.0
         });

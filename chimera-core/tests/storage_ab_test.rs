@@ -440,6 +440,7 @@ fn newer_firmware_newest_refuses_load_and_save() {
             hook: CountWrites { writes: 0 },
         };
         save(&mut s, &sound(0)).unwrap();
+        assert_eq!(s.hook.writes, 1, "{shape:?}: the first save wrote once");
         put_raw(&mut s.store, Side::B, &newer);
         let state = run(&mut s, |s, r| {
             check_file(s, r, file().side(Side::B), &mut SoundCheck::new())

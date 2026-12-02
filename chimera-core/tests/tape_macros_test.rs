@@ -23,6 +23,7 @@ use chimera_core::dsp::tape_engine::{
 };
 use chimera_hal::BLOCK_SIZE;
 use common::XorShift;
+use common::max_step;
 use common::tape::{Mach, fft, held_plain, held_transwave, sine};
 
 const SR: u32 = chimera_hal::SAMPLE_RATE;
@@ -687,10 +688,6 @@ fn full_tape_keeps_the_clamp_and_floors() {
         );
         assert!(y.iter().all(|s| s.is_finite()));
     }
-}
-
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2).fold(0.0f32, |s, w| s.max((w[1] - w[0]).abs()))
 }
 
 /// `p` with one macro set: POSITION, MOTION, TAPE, AGE or SIZE.
