@@ -127,7 +127,7 @@ fn a_wild_kit_roll_plays_never_silent_never_deafening() {
     use chimera_core::randomize::{Amount, Randomize, Seed, Target};
     let base = Kit::DEFAULT;
     let voiced: Vec<f32> = PadId::ALL.iter().map(|&p| pad_peak(&base, p)).collect();
-    for seed in [3, 17, 42, 77, 128, 200, 231, 255] {
+    for seed in 0..48 {
         let wild = Amount::new(3);
         let rolls = Randomize {
             osc: wild,
