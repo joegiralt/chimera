@@ -895,6 +895,19 @@ mod open {
             let gr = tap_g_range(fs);
             let t = TapShape::new(mods, gr, clean_k);
             let raw = r.g;
+            // Fully open across the block, no route, tap or FB: its output
+            // is its input, so the cascade idles at rest and starts from it
+            // when a knob takes CUTOFF off the top (ADR 0374).
+            if mods.glide
+                && t.is_none()
+                && !mods.fb.on()
+                && [raw.0, raw.1]
+                    .iter()
+                    .all(|&g| top.weight(top.lifted(g)).to_bits() == 1.0f32.to_bits())
+            {
+                (clean.s1, clean.s2, clean.fbp) = ([0.0; 2], [0.0; 2], 0.0);
+                return;
+            }
             let sweeps = raw.0 != raw.1 && raw.0.max(raw.1) > top.lo;
             if t.is_some() || mods.fb.on() || sweeps {
                 clean.moved(&top, buf, r, t.as_ref(), mods.fb, gr);
@@ -913,7 +926,8 @@ mod open {
                 let dry = *buf;
                 clean.run::<2>(buf, r, None, mods.glide, Fed::OFF, fs);
                 if w == (1.0, 1.0) {
-                    // Fully open: the input, the cascade run for its states.
+                    // Fully open under a route: the input, the cascade run
+                    // for its states.
                     *buf = dry;
                 } else {
                     Clean::open(&dry, buf, w);
