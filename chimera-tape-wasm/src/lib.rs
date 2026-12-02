@@ -1,12 +1,11 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The browser editor's TAPE import: a WAV to the `.SRC` file
-//! `chimera-import tape` makes of it, byte for byte. The converter is
-//! chimera-desktop's own source files, compiled here a second time (the
-//! desktop crate holds a window, audio and MIDI that wasm32 can't build),
-//! and the file is written by `write_source` onto a `MemStore` card, as the
-//! importer writes it onto the sim's. `tape-refs` makes the reference set
+//! The TAPE importer (`tape`), `chimera-import tape`'s own (chimera-desktop
+//! re-exports it as `import::tape`), and the browser editor's TAPE import
+//! over it: a WAV to the `.SRC` file `chimera-import tape` makes of it, byte
+//! for byte. The file is written by `write_source` onto a `MemStore` card,
+//! as the importer writes it onto the sim's. `tape-refs` makes the reference set
 //! the editor's test holds this module to (`just editor-tape-refs`).
 //!
 //! | export | meaning |
@@ -22,7 +21,6 @@
 //! Every pointer is into the one `Shell`; JS reads or writes it only
 //! between calls (wasm32 is one thread). Every answer is a `Status`.
 
-#[path = "../../chimera-desktop/src/import/tape/mod.rs"]
 pub mod tape;
 
 pub mod abi;

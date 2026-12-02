@@ -4,10 +4,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
-# The browser editor's TAPE import: `chimera-import tape`'s own converter
-# (chimera-desktop's `import::tape`, the same source files) for wasm32
-# (`just editor-tape`), and `tape-refs`, the reference set the editor's test
-# holds it to. Never in a firmware.
+# The TAPE importer, `chimera-import tape`'s (chimera-desktop re-exports it),
+# for wasm32 too (`just editor-tape`), and `tape-refs`, the reference set the
+# editor's test holds it to. Never in a firmware.
 [lib]
 crate-type = ["cdylib", "rlib"]
 
@@ -16,7 +15,7 @@ name = "tape-refs"
 path = "src/bin/tape-refs.rs"
 
 [dependencies]
-# What chimera-desktop's importer takes, and no more (no window, audio or MIDI).
+# What the importer takes, and no more (no window, audio or MIDI).
 chimera-core = { path = "../chimera-core", features = ["source-writer", "host-project"] }
 chimera-hal = { path = "../chimera-hal", features = ["testkit"] }
 hound = "3.5"

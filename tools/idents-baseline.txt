@@ -961,9 +961,6 @@ chimera-desktop/src/factory_sounds/source/lines.rs 17
 chimera-desktop/src/factory_sounds/source/parse.rs 45
 chimera-desktop/src/factory_sounds/source/patch.rs 12
 chimera-desktop/src/factory_tapes.rs 97
-chimera-desktop/src/import/tape/convert.rs 34
-chimera-desktop/src/import/tape/mod.rs 39
-chimera-desktop/src/import/tape/transwave.rs 11
 chimera-desktop/src/import/tx81z.rs 41
 chimera-desktop/src/listen/credits.rs 15
 chimera-desktop/src/listen/mod.rs 17
@@ -1572,6 +1569,9 @@ chimera-stm32/src/bench/stress.rs 18
 chimera-stm32/src/bench/tape.rs 28
 chimera-stm32/src/main.rs 2
 chimera-stm32/src/midi_din.rs 6
+chimera-tape-wasm/src/tape/convert.rs 34
+chimera-tape-wasm/src/tape/mod.rs 39
+chimera-tape-wasm/src/tape/transwave.rs 11
 chimera-theory/src/labels.rs 3
 chimera-theory/src/lib.rs 83
 chimera-theory/src/snap.rs 6

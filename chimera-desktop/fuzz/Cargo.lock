@@ -195,13 +195,12 @@ version = "0.4.0"
 dependencies = [
  "chimera-core",
  "chimera-hal",
+ "chimera-tape-wasm",
  "cpal",
  "embedded-graphics",
  "embedded-graphics-core",
  "hound",
- "libm",
  "minifb",
- "rubato",
  "rustfft",
  "sha2",
 ]
@@ -249,6 +248,18 @@ name = "chimera-midi"
 version = "0.4.0"
 dependencies = [
  "usb-device",
+]
+
+[[package]]
+name = "chimera-tape-wasm"
+version = "0.4.0"
+dependencies = [
+ "chimera-core",
+ "chimera-hal",
+ "hound",
+ "libm",
+ "rubato",
+ "rustfft",
 ]
 
 [[package]]
