@@ -254,6 +254,12 @@ impl Instrument {
         (src, to): (&GateView<'_>, f32),
     ) -> bool {
         let seed = KIT_VIEW.next_seed(id);
+        // VARIETY's draw (ADR 0372), bank 2's; at 0 or closed, as set.
+        let varied = if hit.variety().is_none() {
+            None
+        } else {
+            Self::admission(|d| d.vary(hit, seed, self.sample_rate)).flatten()
+        };
         let ctx = &mut EngineCtx {
             sym: &mut self.sym,
             src,
@@ -262,7 +268,7 @@ impl Instrument {
             tune: self.tune + to,
         };
         let voice = &mut self.voices[v.index()];
-        let started = voice.strike(key, (hit, seed), vel, params, ctx);
+        let started = voice.strike(key, (hit, seed, varied.as_ref()), vel, params, ctx);
         if !held {
             voice.note_off(ctx);
         }

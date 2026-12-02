@@ -11,7 +11,7 @@
 //! isn't reading, then flips. The audio's read never waits. On the chip
 //! the UI can't run inside the audio's interrupt, so a read is never
 //! overtaken; on the desktop a lapped read (two publishes during one pad's
-//! 70 loads) reads again, at most twice more, and any bytes it ends with
+//! 71 loads) reads again, at most twice more, and any bytes it ends with
 //! are still a valid pad.
 
 use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, Ordering, fence};
@@ -27,11 +27,15 @@ use crate::MidiNote;
 pub struct KitSeq(u32);
 
 use super::sound::{KitBill, PAD_SOUND_BYTES, PadSound, kit_bill};
-use super::types::{DrumHit, HitSeed, Kit, KitNote, PAD_BYTES, Pad, PadId, PadSet, Tonal};
+use super::types::{
+    DrumHit, HitSeed, HitVariety, Kit, KitNote, PAD_BYTES, Pad, PadId, PadSet, Tonal,
+};
 
 /// A pad in the view: its 13 bytes (`Pad::to_bytes`), then its sound's 57
-/// (`PadSound::to_bytes`).
-const VIEW_BYTES: usize = PAD_BYTES + PAD_SOUND_BYTES;
+/// (`PadSound::to_bytes`), then its hits' VARIETY (`Kit::hit_variety`).
+const VIEW_BYTES: usize = PAD_BYTES + PAD_SOUND_BYTES + 1;
+/// The VARIETY byte's place.
+const VARIETY_AT: usize = PAD_BYTES + PAD_SOUND_BYTES;
 
 /// One Part's kit, selected pad and live hits.
 struct PartView {
@@ -56,12 +60,12 @@ struct PartView {
     slots: [[[AtomicU8; VIEW_BYTES]; PadId::ALL.len()]; 2],
 }
 
-/// Every Part's `PartView` (10,200 B).
+/// Every Part's `PartView` (10,344 B).
 pub struct KitView {
     parts: [PartView; MAX_PARTS],
 }
 
-const _: () = assert!(core::mem::size_of::<KitView>() == 10_200);
+const _: () = assert!(core::mem::size_of::<KitView>() == 10_344);
 
 #[expect(
     clippy::unnecessary_safety_comment,
@@ -126,12 +130,14 @@ impl KitView {
     /// `None` on a NONE pad: no hit (ADR 0318).
     pub fn hit(&self, part: PartId, note: MidiNote) -> Option<DrumHit> {
         let v = &self.parts[part.index()];
-        let (pad, pitch) = self.note(part, note).pad();
+        let kit_note = self.note(part, note);
+        let (pad, pitch) = kit_note.pad();
         let (_, b) = v.read(pad);
         let d = Kit::default_pad(pad);
         let sound = PadSound::from_bytes(core::array::from_fn(|i| b[PAD_BYTES + i]), d.sound());
         let p = Pad::from_bytes(core::array::from_fn(|i| b[i]), &d).with_sound(sound);
-        DrumHit::new(pad, p, pitch)
+        let variety = HitVariety::new(b[VARIETY_AT], matches!(kit_note, KitNote::Pad(_)));
+        DrumHit::new(pad, p, pitch).map(|h| h.with_variety(variety))
     }
 
     /// Audio: the pad `note` strikes on `part`'s kit, a NONE pad's too.
@@ -250,7 +256,8 @@ impl KitWriter {
         let b = PadId::ALL.map(|p| {
             let (pad, mut b) = (kit.pad(p), [0; VIEW_BYTES]);
             b[..PAD_BYTES].copy_from_slice(&pad.to_bytes());
-            b[PAD_BYTES..].copy_from_slice(&pad.sound().to_bytes());
+            b[PAD_BYTES..VARIETY_AT].copy_from_slice(&pad.sound().to_bytes());
+            b[VARIETY_AT] = kit.hit_variety(p);
             b
         });
         // Only this writer stores it; odd is a garbage boot value.

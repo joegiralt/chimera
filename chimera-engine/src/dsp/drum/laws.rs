@@ -677,31 +677,53 @@ impl KernelParams {
 
 // ------------------------------------------------------------- resolve
 
+/// A machine's knobs as `resolve` reads them: each through its law (`law`,
+/// 0 where the machine has none) and as its raw 0..1 (`raw`, for a nested
+/// second law). VARIETY's draw moves these between the laws and the
+/// params (ADR 0372), so derived cells move with their knob.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct KnobReads {
+    pub law: [f32; 8],
+    pub raw: [f32; 8],
+}
+
+impl KnobReads {
+    /// `knobs` on `machine`: every knob through its law, in one loop (one
+    /// call to `Law::at` for every machine's reads).
+    pub fn of(machine: Machine, knobs: &KnobSet) -> KnobReads {
+        let laws = spec(machine);
+        let mut reads = KnobReads {
+            law: [0.0; 8],
+            raw: [0.0; 8],
+        };
+        for (at, kn) in Knob::ALL.into_iter().enumerate() {
+            reads.law[at] = laws.knob(kn).map_or(0.0, |s| s.law.at(knobs.get(kn)));
+            reads.raw[at] = knobs.get(kn).unit().get();
+        }
+        reads
+    }
+}
+
 /// A machine's knobs as its laws read them.
 struct Read<'a> {
     #[cfg(test)]
     m: &'static MachineSpec,
     k: &'a KnobSet,
-    /// Every knob through its law, in one loop (0 where the machine has
-    /// none): one call to `Law::at` for every machine's reads.
-    v: [f32; 8],
+    r: KnobReads,
     /// Tests: the knobs read that the machine lacks, a bit each.
     #[cfg(test)]
     missing: core::cell::Cell<u8>,
 }
 
 impl<'a> Read<'a> {
-    fn new(machine: Machine, k: &'a KnobSet) -> Read<'a> {
-        let m = spec(machine);
-        let mut v = [0.0; 8];
-        for (v, kn) in v.iter_mut().zip(Knob::ALL) {
-            *v = m.knob(kn).map_or(0.0, |s| s.law.at(k.get(kn)));
-        }
+    fn new(machine: Machine, knobs: &'a KnobSet, reads: KnobReads) -> Read<'a> {
+        #[cfg(not(test))]
+        let _ = machine;
         Read {
             #[cfg(test)]
-            m,
-            k,
-            v,
+            m: spec(machine),
+            k: knobs,
+            r: reads,
             #[cfg(test)]
             missing: core::cell::Cell::new(0),
         }
@@ -711,13 +733,13 @@ impl<'a> Read<'a> {
     /// below hold that no resolve reads one).
     fn at(&self, kn: Knob) -> f32 {
         self.check(kn);
-        self.v[kn as usize]
+        self.r.law[kn as usize]
     }
 
     /// The knob's raw 0..1, for a nested second law on it.
     fn u(&self, kn: Knob) -> f32 {
         self.check(kn);
-        self.k.get(kn).unit().get()
+        self.r.raw[kn as usize]
     }
 
     #[cfg(test)]
@@ -733,7 +755,12 @@ impl<'a> Read<'a> {
 
 /// The pad's knobs as its machine's kernel params.
 pub fn resolve(machine: Machine, knobs: &KnobSet) -> KernelParams {
-    read(machine, &Read::new(machine, knobs))
+    resolve_reads(machine, knobs, KnobReads::of(machine, knobs))
+}
+
+/// `resolve` from reads already taken (`KnobReads::of`), moved or not.
+pub fn resolve_reads(machine: Machine, knobs: &KnobSet, reads: KnobReads) -> KernelParams {
+    read(machine, &Read::new(machine, knobs, reads))
 }
 
 fn read(machine: Machine, r: &Read) -> KernelParams {
@@ -979,7 +1006,7 @@ mod tests {
     fn resolves_read_only_their_knobs() {
         for m in Machine::ALL {
             let k = KnobSet::defaults(m);
-            let r = Read::new(m, &k);
+            let r = Read::new(m, &k, KnobReads::of(m, &k));
             read(m, &r);
             assert_eq!(r.missing.get(), 0, "{m:?} reads a knob it lacks");
         }
