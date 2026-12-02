@@ -52,6 +52,13 @@ fn last_on_card(s: &mut impl Store) -> Option<ProjectId> {
     SystemSync::boot(&mut Card::new(), s).1.last_project
 }
 
+/// Bank 2's door open, as the unit opens it before the UI and NEW: under
+/// `bank2` a closed one writes and reads no Sound's map. The cell is the
+/// process's, so each test opens it before its first project.
+fn door() {
+    chimera_core::bank2::DOOR_CELL.open_host_if_linked();
+}
+
 /// `p` saved as `P000000n`, outside any UI.
 fn put_project(s: &mut impl Store, p: &mut Project, n: u32) {
     let f = at(s, n);

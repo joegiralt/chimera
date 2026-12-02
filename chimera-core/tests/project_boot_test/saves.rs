@@ -5,6 +5,7 @@ use super::*;
 
 #[test]
 fn save_writes_the_last_project() {
+    door();
     let mut s = MemStore::new(1);
     let mut b = boot_system(&mut s);
     b.ui.project_mut().edit_fx().delay.mix = 0.8;
@@ -48,6 +49,7 @@ fn save_writes_the_last_project() {
 /// so the next boot isn't PROJECT NOT FOUND; deleting another leaves it.
 #[test]
 fn delete_forgets_the_last_project() {
+    door();
     let mut s = MemStore::new(1);
     let mut b = boot_system(&mut s);
     let (f3, f4) = (at(&mut s, 3), at(&mut s, 4));
@@ -123,6 +125,7 @@ fn save_system(s: &mut MemStore, want: &SystemSettings) {
 /// it).
 #[test]
 fn delete_forgets_on_the_card_it_deletes_from() {
+    door();
     let mut s = MemStore::new(1);
     let mut b = boot_system(&mut s);
     let f3 = at(&mut s, 3);
@@ -152,6 +155,7 @@ fn delete_forgets_on_the_card_it_deletes_from() {
 /// The project lands, SYSTEM's write fails: the toast is the save's.
 #[test]
 fn a_failed_system_write_keeps_the_saved_toast() {
+    door();
     let mut s = NoSystemWrites(MemStore::new(1));
     let mut b = boot_system(&mut s);
     b.ui.project_mut().edit_fx().delay.mix = 0.8;

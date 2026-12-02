@@ -705,6 +705,8 @@ test-bank2 *flags:
     cargo test -p chimera-core --features bank2 --test orbit_door_test --test part_eq_door_test --test part_peaks_door_test --test stereo_door_test --test comp_key_door_test --test randomize_door_test --test drum_groups_door_test --test part_voices_door_test --test feel_door_test --test algo_pages_door_test --test midi_ui_door_test --test midi_map_door_test --test midi_boot_door_test --test ed_door_test --test mpe_closed_door_test --test bindings_codec_test --test replace_guard_test --test controller_page_test --test library_ui_test --test exclusive_state_test {{flags}}
     # A DRUM Part's kit in the library and its status through the host's own door, open and closed (ADR 0305).
     cargo test -p chimera-core --features bank2 --test kit_library_test --test kit_library_closed_test {{flags}}
+    # Boot's last project and a load's record, door open as on the unit: a closed one drops the Sounds' maps.
+    cargo test -p chimera-core --features bank2 --test project_boot_test {{flags}}
 
 # The shipping firmware sets in release, each held to its bank budgets,
 # ITCM and door placement; the jump stub and chimera-theory on the target.

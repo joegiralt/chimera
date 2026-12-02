@@ -6,6 +6,7 @@ use super::*;
 /// Boot on the loaded project's own Part: its engine, page and values.
 #[test]
 fn boot_shows_the_loaded_part() {
+    door();
     let mut s = MemStore::new(1);
     let (mut p, _) = modal_project();
     put_project(&mut s, &mut p, 4);
@@ -67,6 +68,7 @@ fn load_file(b: &mut Booted, s: &mut MemStore, n: u32) {
 /// Algo page index it booted on (ADR 0066).
 #[test]
 fn boot_onto_a_modal_part_lands_on_res() {
+    door();
     let mut s = MemStore::new(1);
     let (mut p, _) = modal_project();
     put_project(&mut s, &mut p, 4);
@@ -86,6 +88,7 @@ fn boot_onto_a_modal_part_lands_on_res() {
 
 #[test]
 fn a_load_that_changes_the_engine_lands_on_its_home() {
+    door();
     let mut s = MemStore::new(1);
     let (mut p, _) = modal_project();
     put_project(&mut s, &mut p, 4);
@@ -97,6 +100,7 @@ fn a_load_that_changes_the_engine_lands_on_its_home() {
 
 #[test]
 fn a_same_engine_load_keeps_the_page() {
+    door();
     let mut s = MemStore::new(1);
     let (mut p, _) = full();
     put_project(&mut s, &mut p, 5);
@@ -116,6 +120,7 @@ fn a_same_engine_load_keeps_the_page() {
 /// file and SYSTEM's last project stay as they were.
 #[test]
 fn a_busy_refusal_is_no_load() {
+    door();
     use chimera_core::project::SourceRef;
     let mut s = MemStore::new(1);
     let (mut p, _) = full();
