@@ -26,7 +26,7 @@ use chimera_core::ui::animation::UiTick;
 use chimera_core::ui::busy::{Toast, ToastStep};
 use chimera_core::ui::theme_settings::Bright;
 use chimera_hal::store::{ByteSink, Dir, FileName, ReadSink, Store, StoreError, VolumeId};
-use chimera_hal::testkit::MemStore;
+use chimera_hal::testkit::{Hooked, MemStore, StoreHook};
 use common::codec_util::encode_project;
 
 mod boot;

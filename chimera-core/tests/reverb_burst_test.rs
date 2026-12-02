@@ -22,6 +22,7 @@ use chimera_core::dsp::reverb::{KnobMemory, ReverbParams, ReverbType};
 use chimera_core::ui::glyph::tail_shape;
 use chimera_hal::BLOCK_SIZE;
 use common::SR;
+use common::max_step;
 use common::rev::{
     MS, Noise, blocks, check_knobs_ease, check_level_plan, check_no_slap, check_noise_floor,
     check_settles_on_pitch, check_sustained_loudness, corr, end_20db_ms, knobs_120, peak_ms,
@@ -613,13 +614,6 @@ impl Rig {
 
 fn sine(n: usize) -> f32 {
     0.3 * (std::f32::consts::TAU * 200.0 * n as f32 / (SR / 2) as f32).sin()
-}
-
-/// The largest sample-to-sample step of `x`.
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2)
-        .map(|w| (w[1] - w[0]).abs())
-        .fold(0.0, f32::max)
 }
 
 /// PRE-DLY (GATE) and ONSET (REVERSE) move every tap at once: one

@@ -14,6 +14,7 @@ use chimera_core::params::{EngineType, FilterParams, ParamSnapshot};
 use chimera_core::voice_alloc::VoiceIdx;
 use chimera_core::{MidiNote, Velocity};
 use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
+use common::peak;
 use common::rig::{Rig, Src};
 
 const KINDS: [FilterKind; 5] = FilterKind::BUILT;
@@ -58,10 +59,6 @@ fn run_with(
         out.extend_from_slice(&buf);
     }
     out
-}
-
-fn peak(x: &[f32]) -> f32 {
-    x.iter().fold(0.0f32, |m, v| m.max(v.abs()))
 }
 
 #[test]

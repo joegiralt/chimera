@@ -30,7 +30,7 @@ use chimera_core::storage::{
     encode_library_sound, write_file,
 };
 use chimera_hal::store::{ByteSink, Dir, FileName, ReadSink, Store, StoreError, VolumeId};
-use chimera_hal::testkit::MemStore;
+use chimera_hal::testkit::{Hooked, MemStore, StoreHook};
 use chimera_midi::value::U7;
 use common::codec_util::{VecSink, fix_crc, record_offsets};
 
@@ -651,41 +651,18 @@ fn a_kit_with_pad_sounds_missing_takes_the_sounds() {
 /// MemStore, each library file's second `KitSound` rewritten as its
 /// first pad's as it is written: a file whose Sound is whole and whose
 /// kit is not.
-struct BadKit(MemStore);
+struct BadKit;
 
-impl Store for BadKit {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.0.mount()
-    }
-    fn list(
-        &mut self,
-        v: VolumeId,
-        d: Dir,
-        f: &mut dyn FnMut(FileName, u32),
-    ) -> Result<(), StoreError> {
-        self.0.list(v, d, f)
-    }
-    fn read(&mut self, v: VolumeId, f: FileName, s: &mut dyn ReadSink) -> Result<(), StoreError> {
-        self.0.read(v, f, s)
-    }
-    fn read_at(
-        &mut self,
-        v: VolumeId,
-        f: FileName,
-        at: u32,
-        s: &mut dyn ReadSink,
-    ) -> Result<(), StoreError> {
-        self.0.read_at(v, f, at, s)
-    }
+impl StoreHook for BadKit {
     fn write(
         &mut self,
-        v: VolumeId,
-        f: FileName,
-        b: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
+        store: &mut MemStore,
+        vol: VolumeId,
+        file: FileName,
+        body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
     ) -> Result<u32, StoreError> {
         let mut sink = VecSink(Vec::new());
-        b(&mut sink)?;
+        body(&mut sink)?;
         let mut bytes = sink.0;
         let pads: Vec<usize> = record_offsets(&bytes)
             .into_iter()
@@ -697,17 +674,7 @@ impl Store for BadKit {
             bytes[second + 4] = bytes[first + 4];
             fix_crc(&mut bytes);
         }
-        self.0
-            .write(v, f, &mut |s: &mut dyn ByteSink| s.put(&bytes))
-    }
-    fn delete(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
-        self.0.delete(v, f)
-    }
-    fn make_dir(&mut self, v: VolumeId, d: Dir) -> Result<(), StoreError> {
-        self.0.make_dir(v, d)
-    }
-    fn seal(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
-        self.0.seal(v, f)
+        store.write(vol, file, &mut |s: &mut dyn ByteSink| s.put(&bytes))
     }
 }
 
@@ -718,13 +685,18 @@ impl Store for BadKit {
 fn a_saves_read_back_checks_the_kit() {
     let (mut p, _) = drum_project();
     edit_kit(&mut p, P1);
-    let mut st = BadKit(card());
+    let mut st = Hooked {
+        store: card(),
+        hook: BadKit,
+    };
     let name = SoundName::new("BAD KIT").unwrap();
     let out = save_library_part(&mut Card::new(), &mut st, &p, P1, name, &ST).out;
     assert_eq!(out.unwrap_err(), LibNote::File(FileError::Corrupt));
-    let v = st.0.mount().unwrap();
+    let v = st.store.mount().unwrap();
     let mut left = 0;
-    st.0.list(v, Dir::Sounds, &mut |_, _| left += 1).unwrap();
+    st.store
+        .list(v, Dir::Sounds, &mut |_, _| left += 1)
+        .unwrap();
     assert_eq!(left, 0, "the failed save's file is deleted");
     // Another engine's Part has no kit to spoil: it saves.
     assert!(

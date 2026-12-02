@@ -17,8 +17,8 @@ use chimera_core::ui::midi_settings::MidiSettings;
 use chimera_core::ui::theme_settings::{
     Accent, Black, Bright, Gamma, PadFollow, Pages, Saver, TextSize, ThemeSettings,
 };
-use chimera_hal::store::{ByteSink, Dir, FileName, ReadSink, Store, StoreError, VolumeId};
-use chimera_hal::testkit::MemStore;
+use chimera_hal::store::{Dir, FileName, ReadSink, Store, StoreError, VolumeId};
+use chimera_hal::testkit::{Hooked, MemStore, StoreHook};
 use common::codec_util::{
     SYSTEM_FIXTURE, SYSTEM_MIDI_FIXTURE, fix_crc, record_offsets, system_file,
     system_fixture_settings, system_midi_fixture_settings,
@@ -124,75 +124,47 @@ enum Fail {
 
 /// Fails read number `at` of SYSTEM.A; every other read goes through.
 struct ReadFails {
-    inner: MemStore,
     reads: u32,
     at: u32,
     how: Fail,
 }
 
 impl ReadFails {
-    fn new(inner: MemStore, at: u32, how: Fail) -> Self {
-        ReadFails {
-            inner,
-            reads: 0,
-            at,
-            how,
+    fn new(inner: MemStore, at: u32, how: Fail) -> Hooked<Self> {
+        Hooked {
+            store: inner,
+            hook: ReadFails { reads: 0, at, how },
         }
     }
 }
 
-impl Store for ReadFails {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.inner.mount()
-    }
-    fn list(
-        &mut self,
-        v: VolumeId,
-        d: Dir,
-        f: &mut dyn FnMut(FileName, u32),
-    ) -> Result<(), StoreError> {
-        self.inner.list(v, d, f)
-    }
+impl StoreHook for ReadFails {
     fn read(
         &mut self,
-        v: VolumeId,
-        f: FileName,
+        store: &mut MemStore,
+        vol: VolumeId,
+        file: FileName,
         sink: &mut dyn ReadSink,
     ) -> Result<(), StoreError> {
-        if f != AbFile::SYSTEM.side(Side::A) {
-            return self.inner.read(v, f, sink);
+        if file != AbFile::SYSTEM.side(Side::A) {
+            return store.read(vol, file, sink);
         }
         self.reads += 1;
         if self.reads != self.at {
-            return self.inner.read(v, f, sink);
+            return store.read(vol, file, sink);
         }
-        let mut c = Collect(Vec::new());
-        self.inner.read(v, f, &mut c)?;
+        let mut whole = Collect(Vec::new());
+        store.read(vol, file, &mut whole)?;
         match self.how {
             Fail::Io => Err(StoreError::Io),
             Fail::Tampered => {
-                let last = c.0.len() - 1;
-                c.0[last] ^= 0x01;
-                let _ = sink.begin(c.0.len() as u32);
-                let _ = sink.chunk(&c.0);
+                let last = whole.0.len() - 1;
+                whole.0[last] ^= 0x01;
+                let _ = sink.begin(whole.0.len() as u32);
+                let _ = sink.chunk(&whole.0);
                 Ok(())
             }
         }
-    }
-    fn write(
-        &mut self,
-        v: VolumeId,
-        f: FileName,
-        b: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
-    ) -> Result<u32, StoreError> {
-        self.inner.write(v, f, b)
-    }
-    fn delete(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
-        self.inner.delete(v, f)
-    }
-    fn make_dir(&mut self, v: VolumeId, d: Dir) -> Result<(), StoreError> {
-        self.inner.make_dir(v, d)
     }
 }
 

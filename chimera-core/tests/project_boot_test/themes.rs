@@ -47,55 +47,34 @@ fn a_save_after_a_late_card_keeps_its_theme() {
     assert_eq!(set, now);
 }
 
-/// SYSTEM reads time out until `.1` is set.
-struct Flaky(MemStore, bool);
+/// SYSTEM reads time out until `reads` is set.
+struct Flaky {
+    reads: bool,
+}
 
-impl Store for Flaky {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.0.mount()
-    }
-
-    fn list(
-        &mut self,
-        v: VolumeId,
-        d: Dir,
-        f: &mut dyn FnMut(FileName, u32),
-    ) -> Result<(), StoreError> {
-        self.0.list(v, d, f)
-    }
-
+impl StoreHook for Flaky {
     fn read(
         &mut self,
-        v: VolumeId,
+        store: &mut MemStore,
+        vol: VolumeId,
         file: FileName,
         sink: &mut dyn ReadSink,
     ) -> Result<(), StoreError> {
-        if !self.1
+        if !self.reads
             && [Side::A, Side::B]
                 .map(|s| AbFile::SYSTEM.side(s))
                 .contains(&file)
         {
             return Err(StoreError::Timeout);
         }
-        self.0.read(v, file, sink)
+        store.read(vol, file, sink)
     }
+}
 
-    fn write(
-        &mut self,
-        v: VolumeId,
-        file: FileName,
-        body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
-    ) -> Result<u32, StoreError> {
-        self.0.write(v, file, body)
-    }
-
-    fn delete(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
-        self.0.delete(v, f)
-    }
-
-    fn make_dir(&mut self, v: VolumeId, d: Dir) -> Result<(), StoreError> {
-        self.0.make_dir(v, d)
+fn flaky(mem: MemStore) -> Hooked<Flaky> {
+    Hooked {
+        store: mem,
+        hook: Flaky { reads: false },
     }
 }
 
@@ -106,10 +85,10 @@ fn a_save_after_an_unread_system_keeps_its_theme() {
     door();
     for reads_by_then in [true, false] {
         let (mem, owner) = owner_card();
-        let mut s = Flaky(mem, false);
+        let mut s = flaky(mem);
         let mut card = Card::new();
         let (mut sync, mut set, _) = SystemSync::boot(&mut card, &mut s);
-        s.1 = reads_by_then;
+        s.hook.reads = reads_by_then;
         let mut ui = Box::new(UiState::new());
         ui.project_mut().edit_fx().delay.mix = 0.8;
         let f = at(&mut s, 3);
@@ -121,7 +100,7 @@ fn a_save_after_an_unread_system_keeps_its_theme() {
             save_to(ui.project(), f),
         );
         assert_eq!(ui.step_toast(0), show("SAVED"), "the project landed");
-        let now = system_on(&mut s.0);
+        let now = system_on(&mut s.store);
         assert_eq!(now.theme, owner.theme, "reads: {reads_by_then}");
         let last = reads_by_then.then_some(id(3));
         assert_eq!(now.last_project, last, "reads: {reads_by_then}");
@@ -135,7 +114,7 @@ fn a_save_after_an_unread_system_keeps_its_theme() {
 fn a_failed_write_then_an_idle_system_exit_keeps_the_theme() {
     door();
     let (mem, owner) = owner_card();
-    let mut s = Flaky(mem, false);
+    let mut s = flaky(mem);
     let mut card = Card::new();
     let (mut sync, mut set, _) = SystemSync::boot(&mut card, &mut s);
     let mut ui = Box::new(UiState::new());
@@ -148,7 +127,7 @@ fn a_failed_write_then_an_idle_system_exit_keeps_the_theme() {
         &mut set,
         save_to(ui.project(), f),
     );
-    s.1 = true;
+    s.hook.reads = true;
     screen::tap(&mut ui, chimera_hal::ButtonId::Menu);
     ui.sync_system(
         chimera_core::errand::Errand::HOST,
@@ -165,7 +144,7 @@ fn a_failed_write_then_an_idle_system_exit_keeps_the_theme() {
         &mut s,
         &mut set,
     );
-    let now = system_on(&mut s.0);
+    let now = system_on(&mut s.store);
     assert_eq!((now.theme, now.last_project), (owner.theme, Some(id(3))));
     assert_eq!(ui.theme(), owner.theme);
 }

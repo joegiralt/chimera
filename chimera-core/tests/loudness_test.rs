@@ -12,6 +12,7 @@ use chimera_core::dsp::tape_engine::TapeModel;
 use chimera_core::params::EngineType;
 use chimera_core::project::{PartId, Performance};
 use chimera_hal::SAMPLE_RATE;
+use common::db_floored;
 use common::scene::*;
 
 const HOLD: usize = 750;
@@ -69,8 +70,8 @@ fn loudness_table() {
             let r = run(&perf, &notes, vel, HOLD, TOTAL, src.as_deref());
             println!(
                 "| {name} | {what} | {:.1} | {:.1} | {:.2} | {:.1} |",
-                db(r.peak(2)),
-                db(r.rms(2)),
+                db_floored(r.peak(2)),
+                db_floored(r.rms(2)),
                 r.pre.iter().fold(0.0f32, |m, &x| m.max(x)),
                 r.gr.iter().skip(2).fold(0.0f32, |m, &x| m.min(x))
             );
@@ -80,8 +81,8 @@ fn loudness_table() {
     let r = run(&p, &notes, 127, HOLD, TOTAL, None);
     println!(
         "| DENSE 6 parts | 24 notes v127 | {:.1} | {:.1} | {:.2} | {:.1} |",
-        db(r.peak(2)),
-        db(r.rms(2)),
+        db_floored(r.peak(2)),
+        db_floored(r.rms(2)),
         r.pre.iter().fold(0.0f32, |m, &x| m.max(x)),
         r.gr.iter().skip(2).fold(0.0f32, |m, &x| m.min(x))
     );
@@ -95,12 +96,12 @@ fn peak_of(perf: &Performance, notes: &[(usize, u8)], vel: u8, src: Option<&[u8]
 /// note is at least that loud and under the ceiling.
 #[test]
 fn a_single_init_note_reaches_the_target() {
-    let algo = db(peak_of(&init_perf(EngineType::Algo), &[(0, C4)], 100, None));
+    let algo = db_floored(peak_of(&init_perf(EngineType::Algo), &[(0, C4)], 100, None));
     println!("ALGO INIT C4 v100: {algo:.1} dBFS");
     assert!((-12.5..=-8.0).contains(&algo), "{algo}");
     for (name, perf, src) in engines().into_iter().take(4) {
-        let p = db(peak_of(&perf, &[(0, C4)], 100, src.as_deref()));
-        assert!((-12.5..=db(CEILING)).contains(&p), "{name}: {p:.1}");
+        let p = db_floored(peak_of(&perf, &[(0, C4)], 100, src.as_deref()));
+        assert!((-12.5..=db_floored(CEILING)).contains(&p), "{name}: {p:.1}");
     }
 }
 
@@ -137,7 +138,7 @@ fn the_dense_all_parts_scene_stays_under_full_scale() {
 fn envelope_sd(e: &[f32], range: core::ops::Range<usize>) -> f32 {
     let v: Vec<f32> = e[range]
         .chunks(16)
-        .map(|w| db((w.iter().sum::<f32>() / w.len() as f32).sqrt()))
+        .map(|w| db_floored((w.iter().sum::<f32>() / w.len() as f32).sqrt()))
         .collect();
     let mean = v.iter().sum::<f32>() / v.len() as f32;
     (v.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / v.len() as f32).sqrt()
@@ -261,6 +262,6 @@ fn render_demo() {
     for (name, perf, notes, vel, hold, total) in takes {
         let r = run(&perf, &notes, vel, hold, total, None);
         wav24(&dir.join(format!("{name}_{tag}.wav")), &r.out[0]);
-        println!("{name} {tag}: peak {:.1} dBFS", db(r.peak(0)));
+        println!("{name} {tag}: peak {:.1} dBFS", db_floored(r.peak(0)));
     }
 }

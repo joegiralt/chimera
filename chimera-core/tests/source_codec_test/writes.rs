@@ -95,13 +95,13 @@ fn write_source_refuses_what_tape_cant_play() {
 fn write_source_verifies_before_sealing() {
     let (h, data) = source(7, 1_000, "GARBLE");
     let mut s = odd();
-    s.garble = true;
+    s.hook.garble = true;
     let r = Card::new()
         .run(&mut s, |s, r| write_source(s, r, &h, &data))
         .unwrap()
         .result;
     assert_eq!(r, Err(SaveError::File(FileError::BadCrc)));
-    s.garble = false;
+    s.hook.garble = false;
     let r = Card::new()
         .run(&mut s, |s, r| write_source(s, r, &h, &data))
         .unwrap()

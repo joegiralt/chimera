@@ -36,6 +36,7 @@ use chimera_core::storage::{MIGRATIONS, TRANSLATIONS, decode_block};
 use chimera_core::ui::jog::Jog;
 use chimera_core::{MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
+use common::max_step;
 use common::rig::Rig;
 use common::tape::{held_plain, held_transwave, saw_with_burst, sine};
 
@@ -67,10 +68,6 @@ fn play(e: &mut TapeEngine, p: &P, v: &SourceView<'_>, blocks: usize) -> (Vec<f3
         probes.push(e.probe());
     }
     (out, probes)
-}
-
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2).fold(0.0f32, |s, w| s.max((w[1] - w[0]).abs()))
 }
 
 /// Samples until the engine went quiet for good: one past the last
