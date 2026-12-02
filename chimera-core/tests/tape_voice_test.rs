@@ -26,6 +26,7 @@ use chimera_core::project::SourceId;
 use chimera_core::voice_alloc::VoiceIdx;
 use chimera_core::{MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
+use common::peak;
 use common::rig::Src;
 use common::tape::{held_plain, saw_with_burst};
 use common::{Rig, SR, step};
@@ -48,10 +49,6 @@ fn play(v: &mut Rig, p: &ParamSnapshot, m: &ModState, blocks: usize) -> Vec<f32>
         out.extend_from_slice(&b);
     }
     out
-}
-
-fn peak(x: &[f32]) -> f32 {
-    x.iter().fold(0.0f32, |m, s| m.max(s.abs()))
 }
 
 #[test]

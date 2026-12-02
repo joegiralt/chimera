@@ -8,6 +8,7 @@
 //! alone.
 #[path = "../common/mod.rs"]
 mod common;
+use common::max_step;
 use common::{SR, peak, scope_writer};
 
 use chimera_core::dsp::engines::SlotKind;
@@ -59,13 +60,6 @@ fn sym() -> ParamSnapshot {
 
 fn bits(b: &[f32; BLOCK_SIZE]) -> Bits {
     b.map(f32::to_bits)
-}
-
-/// The largest |x[n] − x[n−1]|.
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2)
-        .map(|w| (w[1] - w[0]).abs())
-        .fold(0.0, f32::max)
 }
 
 /// An `Instrument` whose Part `i` listens on channel `i`, with no CPU

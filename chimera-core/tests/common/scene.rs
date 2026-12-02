@@ -17,6 +17,7 @@ use chimera_core::project::{PartId, Performance};
 use chimera_core::{MidiChannel, MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
 
+pub use super::db_floored as db;
 use super::tape::{OneSource, held_plain};
 use super::{SR, scope_writer};
 
@@ -168,10 +169,6 @@ pub fn chimera_source(slot: usize) -> Vec<u8> {
     let peak = left.iter().fold(1e-6f32, |m, x| m.max(x.abs()));
     let s: Vec<f32> = left.iter().map(|x| x * 0.9 / peak).collect();
     held_plain(&s, 48_000)
-}
-
-pub fn db(x: f32) -> f32 {
-    20.0 * x.max(1e-9).log10()
 }
 
 pub fn tape_model(perf: &mut Performance, part: usize, m: TapeModel) {

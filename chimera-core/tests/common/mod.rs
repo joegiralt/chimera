@@ -509,6 +509,23 @@ pub fn rms(x: &[f32]) -> f32 {
     (x.iter().map(|&s| s as f64 * s as f64).sum::<f64>() / x.len() as f64).sqrt() as f32
 }
 
+/// The largest step between neighbouring samples.
+pub fn max_step(x: &[f32]) -> f32 {
+    x.windows(2)
+        .map(|w| (w[1] - w[0]).abs())
+        .fold(0.0, f32::max)
+}
+
+/// An amplitude ratio in dB; silence is −∞.
+pub fn db(x: f32) -> f32 {
+    20.0 * x.log10()
+}
+
+/// `db` floored at 1e-9: silence is −180 dB.
+pub fn db_floored(x: f32) -> f32 {
+    20.0 * x.max(1e-9).log10()
+}
+
 /// RMS of `a − b`.
 pub fn rms_diff(a: &[f32], b: &[f32]) -> f32 {
     assert_eq!(a.len(), b.len());

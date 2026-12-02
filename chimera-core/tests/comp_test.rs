@@ -7,6 +7,7 @@ mod common;
 use chimera_core::dsp::comp::{CompParams, MasterComp, Ratio, STEP};
 use chimera_hal::BLOCK_SIZE;
 use common::SR;
+use common::db;
 
 const PAIRS: usize = 3;
 
@@ -51,10 +52,6 @@ fn pair1(x: Vec<f32>) -> [Vec<f32>; 2 * PAIRS] {
     let mut ch: [Vec<f32>; 2 * PAIRS] = core::array::from_fn(|_| vec![0.0; n]);
     ch[0] = x;
     ch
-}
-
-fn db(x: f32) -> f32 {
-    20.0 * x.log10()
 }
 
 /// THRESH −20 dB, RATIO's choice `r`, default timing, MIX 1.

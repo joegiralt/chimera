@@ -38,6 +38,7 @@ use chimera_core::params::{EngineType, ParamSnapshot};
 use chimera_core::{MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
 use common::orbit::write_wav;
+use common::peak;
 use common::rev::{pitch_per_pass_cents, run, tone};
 use common::{Rig, SR};
 
@@ -117,10 +118,6 @@ fn play(p: &ParamSnapshot, notes: &[Note], seconds: f32) -> Vec<f32> {
         }
     }
     out
-}
-
-fn peak(x: &[f32]) -> f32 {
-    x.iter().fold(0.0f32, |m, s| m.max(s.abs()))
 }
 
 /// `x` scaled to peak at `dbfs`.
