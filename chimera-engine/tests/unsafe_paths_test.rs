@@ -41,36 +41,38 @@ fn noise(seed: &mut u32) -> f32 {
 /// Miri's leak check passes.
 static SCOPE: Mutex<Option<ScopeWriter>> = Mutex::new(None);
 
-/// A chord of `s`, held and let go; whether anything sounded.
-fn play(s: &Sound) -> bool {
+/// A chord of `sound`, held and let go; whether anything sounded.
+fn play(sound: &Sound) -> bool {
     let mut shared = Box::<AudioShared>::default();
-    *shared.parts[0].params = s.params.clone();
-    *shared.parts[0].mod_state = s.mod_state.clone();
+    *shared.parts[0].params = sound.params.clone();
+    *shared.parts[0].mod_state = sound.mod_state.clone();
     let mut inst = Box::new(Instrument::new(
         SAMPLE_RATE,
         SampleBudget::for_cpu(CPU_HZ_REV_V),
     ));
     let (mut fx, mut dac) = (Box::new(FxBus::new()), Box::new(DacBlocks::new()));
-    let mut scope = SCOPE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut scope = SCOPE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let scope = scope
         .get_or_insert_with(|| ScopeWriter::new(Box::leak(Box::new(scope_buffer())).split().0));
-    let ev = |n: u8, kind| NoteEvent {
+    let ev = |key: u8, kind| NoteEvent {
         channel: MidiChannel::new(0).unwrap(),
-        note: MidiNote::new(n).unwrap(),
+        note: MidiNote::new(key).unwrap(),
         kind,
     };
     let notes = [36u8, 55, 64, 79];
     let mut heard = false;
-    for b in 0..HELD + TAIL {
-        for n in notes {
-            if b == 0 {
-                inst.handle(ev(n, NoteKind::On(Velocity::new(100).unwrap())), &shared);
-            } else if b == HELD {
-                inst.handle(ev(n, NoteKind::Off), &shared);
+    for block in 0..HELD + TAIL {
+        for key in notes {
+            if block == 0 {
+                inst.handle(ev(key, NoteKind::On(Velocity::new(100).unwrap())), &shared);
+            } else if block == HELD {
+                inst.handle(ev(key, NoteKind::Off), &shared);
             }
         }
         inst.render(&mut fx, &mut dac, &shared, scope);
-        heard |= inst.part_bus(0).iter().any(|&x| x != 0.0);
+        heard |= inst.part_bus(0).iter().any(|&sample| sample != 0.0);
     }
     heard
 }
@@ -81,12 +83,12 @@ fn every_engine_and_factory_sound_plays() {
         .into_iter()
         .map(Sound::init)
         .chain((0..FACTORY_LEN).filter_map(factory_sound));
-    for (i, s) in sounds.enumerate() {
-        let engine = s.params.engine();
+    for (index, sound) in sounds.enumerate() {
+        let engine = sound.params.engine();
         // TAPE plays no source here, and DRUM no kit (its kernels' own
         // tests strike them): both render, silent.
         let quiet = matches!(engine, EngineType::Tape | EngineType::Drum);
-        assert!(play(&s) || quiet, "sound {i} ({engine:?}) silent");
+        assert!(play(&sound) || quiet, "sound {index} ({engine:?}) silent");
     }
 }
 
@@ -97,11 +99,11 @@ fn every_reverb_type_runs_from_its_zero_byte_build() {
     let mut slot = Box::new(MaybeUninit::<Reverb>::uninit());
     Reverb::init_in_place(&mut slot);
     // SAFETY: `init_in_place` built a valid reverb in the box.
-    let mut r = unsafe { Box::from_raw(Box::into_raw(slot).cast::<Reverb>()) };
+    let mut reverb = unsafe { Box::from_raw(Box::into_raw(slot).cast::<Reverb>()) };
     let mut seed = 3;
     let mut heard = [false; ReverbType::ALL.len()];
-    for (t, &kind) in ReverbType::ALL.iter().enumerate() {
-        let p = ReverbParams {
+    for (at, &kind) in ReverbType::ALL.iter().enumerate() {
+        let params = ReverbParams {
             kind,
             smear: 0.5,
             mix: 0.7,
@@ -110,10 +112,17 @@ fn every_reverb_type_runs_from_its_zero_byte_build() {
         for _ in 0..PER_TYPE {
             let send: [f32; BLOCK_SIZE] = core::array::from_fn(|_| noise(&mut seed));
             let mut out = Stereo::SILENT;
-            r.process(&send, &p, p.mix, Tempo::DEFAULT, SAMPLE_RATE, &mut out);
-            heard[t] |= out.l.iter().chain(&out.r).any(|&x| x != 0.0);
+            reverb.process(
+                &send,
+                &params,
+                params.mix,
+                Tempo::DEFAULT,
+                SAMPLE_RATE,
+                &mut out,
+            );
+            heard[at] |= out.l.iter().chain(&out.r).any(|&sample| sample != 0.0);
         }
-        assert_eq!(r.running(), kind);
+        assert_eq!(reverb.running(), kind);
     }
-    assert!(heard.iter().all(|&h| h), "{heard:?}");
+    assert!(heard.iter().all(|&each| each), "{heard:?}");
 }
