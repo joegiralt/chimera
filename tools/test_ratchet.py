@@ -4,16 +4,11 @@
 """Host tests for ratchet.py, the lists against their merge base
 (standard library only)."""
 
-import importlib.util
 import os
-import pathlib
 import unittest
 from unittest import mock
 
-TOOLS = pathlib.Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("ratchet", TOOLS / "ratchet.py")
-ratchet = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(ratchet)
+import ratchet
 
 
 class Compare(unittest.TestCase):

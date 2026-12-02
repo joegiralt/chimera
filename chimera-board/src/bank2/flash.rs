@@ -109,16 +109,11 @@ pub(super) fn wait(start: u32, limit: u32) -> Result<(), FlashFail> {
 }
 
 impl FlashBank2 {
-    #[cfg_attr(
-        feature = "sd-probe",
-        expect(unused_variables, reason = "the SD probe has no watchdog")
-    )]
     pub fn new(cpu_hz: u32, thread: UiThread) -> Self {
         DOOR_CELL.close();
         set_mpu(Mpu2::Write);
         FlashBank2 {
             cpu_hz,
-            #[cfg(not(feature = "sd-probe"))]
             thread,
             clock: crate::clocks::counting(),
         }
@@ -183,7 +178,6 @@ unsafe impl Flash for FlashBank2 {
     /// against `ERASE_TIMEOUT_MS`. No retry.
     fn erase(&mut self, s: Bank2Sector) -> Result<(), FlashFail> {
         // An install erases up to eight, each up to `ERASE_TIMEOUT_MS`.
-        #[cfg(not(feature = "sd-probe"))]
         crate::watchdog::ui_alive_now(self.thread);
         let start = DWT::cycle_count();
         self.ready()?;

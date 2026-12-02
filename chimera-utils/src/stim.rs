@@ -420,7 +420,7 @@ fn rbj(f0: f64, q: f64, highpass: bool) -> Sos {
     ]
 }
 
-/// `snare`: `tools/ab/stimuli.py`'s dry snare, 300 ms: a body falling
+/// `snare`: the SMEAR A/B's dry snare, 300 ms: a body falling
 /// 190 → 160 Hz (τ 20 ms) decaying τ 50 ms at 0.6, plus a uniform noise
 /// rattle decaying τ 70 ms at 0.8. Seed 343 (the PCG64 draw, not Python's
 /// Mersenne Twister: the same recipe, other noise).

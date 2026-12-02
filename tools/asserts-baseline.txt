@@ -130,7 +130,6 @@ chimera-core/tests/project_status_cache_test.rs 1
 chimera-core/tests/project_store_test.rs 1
 chimera-core/tests/prompt_naming_test.rs 3
 chimera-core/tests/randomize_test.rs 1
-chimera-core/tests/reverb_render_test.rs 2
 chimera-core/tests/reverb_smear_depth_test.rs 1
 chimera-core/tests/reverb_test.rs 1
 chimera-core/tests/routing_test.rs 1
@@ -173,7 +172,6 @@ chimera-core/tests/viz_res_test.rs 1
 chimera-desktop/src/factory_tapes.rs 1
 chimera-desktop/tests/engine_clicks_test.rs 1
 chimera-desktop/tests/stream_qa.rs 1
-chimera-desktop/tests/unit_proof.rs 1
 chimera-engine/src/addr.rs 2
 chimera-engine/src/bank2.rs 4
 chimera-engine/src/block.rs 2

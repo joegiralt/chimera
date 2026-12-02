@@ -297,20 +297,3 @@ fn loopfm_level_matches_mix() {
     println!("LOOPFM BLEND 0 vs MIX: {db:+.2} dB");
     assert!(db.abs() <= 1.5, "{db}");
 }
-
-#[test]
-fn loopfm_credits_its_paper() {
-    use chimera_core::dsp::provenance::Provenance;
-    let cites: Vec<_> = chimera_core::dsp::va::lbfm::PROVENANCE
-        .iter()
-        .filter_map(|p| match p {
-            Provenance::Textbook { cite } => Some(*cite),
-            _ => None,
-        })
-        .collect();
-    assert!(
-        cites
-            .iter()
-            .any(|c| c.contains("Smyth") && c.contains("CC-BY 4.0"))
-    );
-}

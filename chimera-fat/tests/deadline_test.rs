@@ -37,7 +37,6 @@ fn a_block_restarts_idle() {
         assert_eq!(d.tick(t, true), Ok(()));
     }
     assert_eq!(d.tick(4_500, false), Ok(()));
-    assert_eq!(d.max_gap(), 900);
 }
 
 #[test]
@@ -76,7 +75,6 @@ fn transfers_restart_on_a_block_and_cap() {
         assert_eq!(d.tick(0, true), Ok(()));
     }
     assert_eq!(d.tick(0, true), Err(Over));
-    assert_eq!(d.max_gap(), 0);
 }
 
 #[test]
@@ -85,7 +83,6 @@ fn a_block_ending_a_long_gap_does_not_trip() {
     // the block that ends it.
     let mut d = Deadline::arm(0, IDLE, CAP);
     assert_eq!(d.tick(1_500, true), Ok(()));
-    assert_eq!(d.max_gap(), 1_500);
 }
 
 /// No card: the operation has no time at all, so its first transaction

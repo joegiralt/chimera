@@ -27,8 +27,11 @@ pub struct AmpGate {
     gain: f32,
 }
 
+/// The block's peak, a `vmaxnm` a sample (`maxnm`: the same bits as
+/// `f32::max` here, every `|s|` being +0 or more).
 fn peak(x: &[f32; BLOCK_SIZE]) -> f32 {
-    x.iter().fold(0.0f32, |m, s| m.max(libm::fabsf(*s)))
+    x.iter()
+        .fold(0.0f32, |m, s| crate::dsp::maxnm(m, libm::fabsf(*s)))
 }
 
 impl AmpGate {

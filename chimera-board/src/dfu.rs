@@ -9,18 +9,15 @@
 //! boot count, who wrote the marker and the last jump's RCC_RSR, for
 //! `status`'s `boot` line.
 
-#[cfg(all(not(feature = "sd-probe"), feature = "usb-console"))]
+#[cfg(feature = "usb-console")]
 use chimera_core::boot::FROM_CONSOLE;
 use chimera_core::boot::UsbRegs;
 use chimera_core::boot::{self, BootAction, BootSeen, BootStage, ROM_DFU_BASE};
-#[cfg(not(feature = "sd-probe"))]
 use chimera_core::boot::{DFU_MAGIC, FROM_MENU, RomDfu};
 #[cfg(feature = "usb-console")]
 use chimera_core::boot::{UsbState, UsbStep};
 use chimera_core::reset::ResetCause;
-#[cfg(not(feature = "sd-probe"))]
 use chimera_core::reset::SOFT_INTENT;
-#[cfg(not(feature = "sd-probe"))]
 use chimera_core::ui::settings::replace::said::Said;
 use stm32h7xx_hal::pac;
 
@@ -62,7 +59,7 @@ pub fn set_bank2_mark(rtc: &pac::rtc::RegisterBlock, v: u32) {
 /// the mark before it reads bank 2. Raw registers only. Returns only if
 /// the mark did not land (no DBP): a reset would then fault again every
 /// boot, so the handler halts instead.
-#[cfg(all(feature = "bank2", not(feature = "sd-probe")))]
+#[cfg(feature = "bank2")]
 pub fn mark_fault_and_reset() {
     // SAFETY: the RTC's fixed register block, its backup registers only;
     // the caller, a fault handler, halts or resets after. DBP and
@@ -98,10 +95,8 @@ impl Checked {
 }
 
 /// The marker's register, writable: what `enter` needs.
-#[cfg(not(feature = "sd-probe"))]
 pub struct Marker(pac::RTC);
 
-#[cfg(not(feature = "sd-probe"))]
 impl Marker {
     pub fn new(_: Checked, rtc: pac::RTC) -> Marker {
         Marker(rtc)
@@ -154,7 +149,6 @@ impl Marker {
 }
 
 /// Why `enter` may run: a proof, never a flag.
-#[cfg(not(feature = "sd-probe"))]
 pub enum DfuFrom {
     /// SEQ on OS UPGRADE's `ENTER DFU`.
     Menu(Said<RomDfu>),
@@ -276,7 +270,6 @@ fn jump(cp: &mut cortex_m::Peripherals) -> ! {
 }
 
 /// Writes who asked to BKP2R and `DFU_MAGIC` to BKP0R, then resets.
-#[cfg(not(feature = "sd-probe"))]
 pub fn enter(m: &Marker, from: DfuFrom) -> ! {
     let tag = match from {
         DfuFrom::Menu(_) => FROM_MENU,
