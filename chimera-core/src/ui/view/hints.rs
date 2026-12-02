@@ -114,7 +114,7 @@ pub(super) const MUTE_HINT: Hint = &[Gesture("MIX + B1-5", "MUTES THAT RING")];
 /// A pad's VARIETY and KIT VARIETY (ADR 0372): the pad step, as every
 /// cell of their pages, and what each does to a hit.
 pub const VARIETY_HINT: Hint = &[Gesture("MIX + -/+", "PAD"), Gesture("", "EACH HIT DIFFERS")];
-pub const KIT_VARIETY_HINT: Hint = &[Gesture("MIX + -/+", "PAD"), Gesture("", "SCALES EVERY PAD")];
+pub const KIT_VARIETY_HINT: Hint = &[Gesture("MIX + -/+", "PAD"), Gesture("", "SCALES ALL PADS")];
 /// The cells they're on.
 pub const VARIETY: ParamAddr =
     ParamAddr::new(BlockRef::Pad, crate::dsp::drum::params::PadParams::VARIETY);

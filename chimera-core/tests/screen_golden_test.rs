@@ -678,7 +678,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("drum_kit_tonal_clap", 0xe8831ce361a2dad9),
     // drum_keys re-recorded for ADR 0280: CHOKE's hint line reads GROUPS 8/8.
     ("drum_keys", 0x435ed4eb88fa816e),
-    ("drum_kit_variety", 0xc9a48395de088f7c),
+    ("drum_kit_variety", 0x7dd99287ef32563c),
     ("drum_keys_variety", 0xb08e070631828ce6),
     ("drum_keys_ninth", 0x4ac3747ca1153900),
     ("drum_mch_kick", 0x7ae0bddf1c94b338),
