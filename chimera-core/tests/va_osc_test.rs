@@ -11,7 +11,7 @@ use chimera_core::dsp::va::osc::{
 };
 use common::spectrum::{alias_db, fundamental, peak_hz, tri_reference};
 
-const SR: f32 = 48_000.0;
+const SR: f32 = chimera_hal::SAMPLE_RATE as f32;
 const C1: f32 = 32.703;
 const C2: f32 = 65.406;
 const C4: f32 = 261.626;

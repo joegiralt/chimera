@@ -10,6 +10,7 @@ use core::f32::consts::LOG2_10;
 
 use crate::block::{Block, ParamId};
 use crate::dsp::clampf;
+use crate::dsp::halfband::RING_HZ;
 use crate::dsp::rev::loop_engine::{Spread, TapCount};
 use crate::dsp::rev::parts::lg2;
 use crate::dsp::rev::sync::{
@@ -247,7 +248,7 @@ fn unit(p: f32) -> f32 {
 }
 
 /// QUAD's ring runs at 24 kHz on the chip: its table's samples, in ms.
-const RING_MS: f32 = 1000.0 / 24_000.0;
+const RING_MS: f32 = 1000.0 / RING_HZ;
 
 /// What the engine plays, from the knobs (spec § Each TYPE's knobs):
 /// QUAD's laws, or the TYPE's `Ranges` row (HALL's through its plate
@@ -424,7 +425,7 @@ fn quad_knobs(p: &ReverbParams) -> EngineKnobs {
     let length_ms = trip as f32 * RING_MS;
     EngineKnobs {
         length_ms,
-        rt60_s: ring::rt60(c.time, step, 24_000.0),
+        rt60_s: ring::rt60(c.time, step, RING_HZ),
         damp_hz: damp_hz(c.damp),
         // `ring::smear_depth`'s law, on the trip already summed.
         smear_ms: unit(p.smear) * ring::SMEAR_SHARE * length_ms,

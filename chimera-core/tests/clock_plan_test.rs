@@ -7,7 +7,7 @@ use chimera_core::clock_plan::{
 };
 
 const HSE: u32 = 8_000_000;
-const FS: u32 = 48_000;
+const FS: u32 = chimera_hal::SAMPLE_RATE;
 
 fn ppm(fs: f64) -> f64 {
     (fs - FS as f64) / FS as f64 * 1e6

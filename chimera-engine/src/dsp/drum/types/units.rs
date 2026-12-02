@@ -65,7 +65,7 @@ pub struct PerSecond(f32);
 
 impl PerSecond {
     pub const fn new(v: f32) -> PerSecond {
-        PerSecond(clampf(v, 0.0, 48_000.0))
+        PerSecond(clampf(v, 0.0, SampleRate::HW.hz()))
     }
 
     pub const fn get(self) -> f32 {
@@ -89,7 +89,7 @@ impl SampleRate {
         self.0
     }
 
-    pub fn hz(self) -> f32 {
+    pub const fn hz(self) -> f32 {
         self.0 as f32
     }
 }

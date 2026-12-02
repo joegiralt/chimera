@@ -385,7 +385,7 @@ fn a_send_on_new_is_heard() {
     let e = perf.edit(chimera_core::project::PartId::ALL[0]);
     e.mix.output = chimera_core::part::DacPair::P3;
     e.sound.params.out.sends = [0.0, 0.0, 0.5].map(SendLevel::new);
-    let blocks = 24_000 / BLOCK_SIZE;
+    let blocks = SR as usize / 2 / BLOCK_SIZE;
     let r = run(&perf, &[(0, 60)], 100, blocks, blocks, None);
     let p1 = &r.out[0];
     let rms = (p1.iter().map(|x| x * x).sum::<f32>() / p1.len() as f32).sqrt();

@@ -18,7 +18,7 @@ use chimera_core::dsp::rev::sync::{DivKind, FoldState, Tempo};
 use chimera_core::storage::{RecordBuf, decode_block, encode_block};
 use chimera_hal::BLOCK_SIZE;
 
-const FS: u32 = 48_000;
+const FS: u32 = chimera_hal::SAMPLE_RATE;
 
 /// The place of `1/den` of `kind` in the notes.
 fn note(den: u8, kind: DivKind) -> DelayNote {

@@ -23,7 +23,7 @@ use chimera_core::dsp::tape_engine::{
 use chimera_hal::BLOCK_SIZE;
 use common::tape::held_plain;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const FS: f32 = SR as f32;
 const B: usize = BLOCK_SIZE;
 /// C4's period at 48 kHz, frames: the sources' YIN reading.

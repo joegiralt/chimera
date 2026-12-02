@@ -14,6 +14,7 @@ use chimera_core::dsp::modal::{ModalParams, ResonatorMode};
 use chimera_core::dsp::tape_engine::{TapeEngineParams, Way};
 use chimera_core::params::EngineType;
 use chimera_core::preset::Sound;
+use chimera_hal::SAMPLE_RATE;
 use common::part_rig::Rig;
 use common::tape::{held_plain, saw_with_burst};
 
@@ -349,7 +350,7 @@ fn a_turn_sheds_only_where_its_bill_has_no_room() {
     let least = 150_000_000 + 10_000 * u32::try_from(least).unwrap();
     assert_eq!(at(least), (NOTES, [NOTES - 1; 2]), "no room");
     // 5 cycles a sample a note over the 80 % share
-    let room = 5 * 4 * 48_000 * 100 / 80 + 20_000;
+    let room = 5 * 4 * SAMPLE_RATE * 100 / 80 + 20_000;
     assert_eq!(at(least + room), (NOTES, [NOTES; 2]), "room");
 }
 

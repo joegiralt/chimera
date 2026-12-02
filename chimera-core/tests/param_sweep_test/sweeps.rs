@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use chimera_hal::SAMPLE_RATE;
 
 // ── Tests ──────────────────────────────────────────────────────────────
 
@@ -633,7 +634,7 @@ fn a_high_bank_note_is_not_harsh() {
     let bank = Patch::ModalInit(ResonatorMode::Modal);
     let x = p1_left(bank, &[72], 100, BPS);
     let p = power(&x[2400..48_000], 8192);
-    let hz = |k: usize| k as f64 * 48_000.0 / 8192.0;
+    let hz = |k: usize| k as f64 * SAMPLE_RATE as f64 / 8192.0;
     let f0 = 523.25;
     let band = |lo: f64, hi: f64| -> f64 {
         p.iter()
@@ -643,7 +644,7 @@ fn a_high_bank_note_is_not_harsh() {
             .sum()
     };
     let (hf, fund) = (
-        band(8000.0, 24_000.0),
+        band(8000.0, SAMPLE_RATE as f64 / 2.0),
         band(f0 / 2f64.sqrt(), f0 * 2f64.sqrt()),
     );
     let db = 10.0 * (hf / fund).log10();

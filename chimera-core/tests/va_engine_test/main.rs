@@ -30,7 +30,7 @@ mod scrolls;
 mod tuning;
 mod wave_tracking;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const B: usize = BLOCK_SIZE;
 const A3: u8 = 57;
 const A4: u8 = 69;

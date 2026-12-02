@@ -46,7 +46,7 @@ mod tron_model;
 mod warble_runs;
 mod windows;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const B: usize = BLOCK_SIZE;
 type P = TapeEngineParams;
 

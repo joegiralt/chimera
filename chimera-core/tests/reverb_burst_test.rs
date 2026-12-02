@@ -152,7 +152,7 @@ fn scheduler_moves_at_most_four_taps_by_120() {
     let b = landed.expect("every tap at its target within 1 s");
     println!(
         "{windows} crossfades; landed in {} ms",
-        (b + 1) * HALF * 1000 / 24_000
+        (b + 1) * HALF * 1000 / (SR as usize / 2)
     );
     assert!(windows > 0);
 }
@@ -612,7 +612,7 @@ impl Rig {
 }
 
 fn sine(n: usize) -> f32 {
-    0.3 * (std::f32::consts::TAU * 200.0 * n as f32 / 24_000.0).sin()
+    0.3 * (std::f32::consts::TAU * 200.0 * n as f32 / (SR / 2) as f32).sin()
 }
 
 /// The largest sample-to-sample step of `x`.

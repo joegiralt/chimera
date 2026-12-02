@@ -197,7 +197,6 @@ dependencies = [
  "chimera-hal",
  "chimera-tape-wasm",
  "cpal",
- "embedded-graphics",
  "embedded-graphics-core",
  "hound",
  "minifb",

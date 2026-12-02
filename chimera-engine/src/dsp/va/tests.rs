@@ -8,7 +8,7 @@ use std::vec::Vec;
 use super::*;
 use crate::block::Block;
 
-const SR: u32 = 48_000;
+const SR: u32 = crate::hw::SAMPLE_RATE;
 
 fn with_engine<R>(f: impl FnOnce(&mut VaEngine) -> R) -> R {
     let mut slot = Box::new(MaybeUninit::<VaEngine>::uninit());

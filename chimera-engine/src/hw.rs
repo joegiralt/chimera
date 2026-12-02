@@ -9,6 +9,8 @@ use core::ops::{Add, Mul};
 
 pub use chimera_hal::units::Cycles;
 pub use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
+/// `SAMPLE_RATE` as f32: through `SampleRate`, so no cast of its own.
+pub const SAMPLE_RATE_HZ: f32 = crate::dsp::drum::types::SampleRate::HW.hz();
 
 pub const MAX_VOICES: usize = 12;
 /// The pool before the twelve (ADR 0341): free voices are taken from these

@@ -308,7 +308,6 @@ dependencies = [
  "chimera-midi",
  "chimera-tape-wasm",
  "cpal",
- "embedded-graphics",
  "embedded-graphics-core",
  "hound",
  "midir",

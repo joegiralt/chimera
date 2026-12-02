@@ -21,7 +21,7 @@ use chimera_engine::dsp::va::{Played, VaEngine, VaMode, VaParams};
 use chimera_engine::project::PartId;
 use chimera_hal::BLOCK_SIZE;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const BLOCKS: usize = 200;
 
 /// WAVE's anchors, by name.

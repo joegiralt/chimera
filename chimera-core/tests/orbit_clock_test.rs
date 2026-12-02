@@ -3,9 +3,10 @@
 
 use chimera_core::orbit::clock::{Bpm, InternalClock, Phase, Position, step_at, step_start};
 use chimera_core::orbit::euclid::Steps;
+use chimera_hal::SAMPLE_RATE;
 use core::num::NonZeroU32;
 
-const SR: NonZeroU32 = match NonZeroU32::new(48_000) {
+const SR: NonZeroU32 = match NonZeroU32::new(chimera_hal::SAMPLE_RATE) {
     Some(n) => n,
     None => panic!(),
 };
@@ -34,7 +35,7 @@ fn internal_clock_never_drifts() {
     let clock = InternalClock::start(0, Bpm::new(97).unwrap(), SR);
     let bars = 97 * 60 / 4 + 1; // one hour
     for n in 0..bars as u64 {
-        let want = (n * 48_000 * 240 * 2 + 97) / (97 * 2);
+        let want = (n * u64::from(SAMPLE_RATE) * 240 * 2 + 97) / (97 * 2);
         let at = Position {
             bar: n as u32,
             phase: Phase::ZERO,
@@ -117,7 +118,7 @@ fn mid_bar_bpm_change_round_trips() {
     assert_eq!(clock.position(line), next);
     assert!(clock.position(line - 1) < next);
     // the rest of the bar takes (1 - phase) of a bar at 143 BPM
-    let want = (1.0 - p.phase.get() as f64 / 4294967296.0) * 48_000.0 * 240.0 / 143.0;
+    let want = (1.0 - p.phase.get() as f64 / 4294967296.0) * f64::from(SAMPLE_RATE) * 240.0 / 143.0;
     assert!(((line - 300_001) as f64 - want).abs() <= 1.0);
 }
 
@@ -127,7 +128,7 @@ fn mid_bar_bpm_change_round_trips() {
 #[test]
 fn midi_clock_hour_without_clock_holds_before_the_next_tick() {
     use chimera_core::orbit::clock::MidiClock;
-    let sr = 48_000u64;
+    let sr = u64::from(SAMPLE_RATE);
     let mut m = MidiClock::new(NonZeroU32::new(sr as u32).unwrap());
     assert!(m.start(0, 0));
     for k in 1..=25 {
@@ -151,7 +152,7 @@ fn midi_clock_hour_without_clock_holds_before_the_next_tick() {
 #[test]
 fn a_dropped_clock_never_moves_the_held_tempo() {
     use chimera_core::orbit::clock::MidiClock;
-    let sr = 48_000u64;
+    let sr = u64::from(SAMPLE_RATE);
     let tick = sr * 60 / (120 * 24);
     let mut worst = 0.0f64;
     // The lost Clock at each place in a beat's window.
@@ -177,7 +178,7 @@ fn a_dropped_clock_never_moves_the_held_tempo() {
 /// held tempo in BPM after each, `None` before it settles.
 fn held_bpm(ticks: &[u64]) -> Vec<Option<f64>> {
     use chimera_core::orbit::clock::MidiClock;
-    let sr = 48_000u64;
+    let sr = u64::from(SAMPLE_RATE);
     let mut m = MidiClock::new(NonZeroU32::new(sr as u32).unwrap());
     ticks
         .iter()
@@ -193,7 +194,7 @@ fn stepped(from: f64, to: f64, secs: f64) -> (Vec<u64>, usize) {
     let mut t = 0.0;
     let mut v = vec![];
     for bpm in [from, to] {
-        let dt = 48_000.0 * 60.0 / (bpm * 24.0);
+        let dt = f64::from(SAMPLE_RATE) * 60.0 / (bpm * 24.0);
         for _ in 0..(secs * bpm * 24.0 / 60.0) as usize {
             v.push(t as u64);
             t += dt;
@@ -229,7 +230,7 @@ fn a_step_to_half_or_twice_the_tempo_is_followed() {
 /// ticks, as isolated as one lost, and no tempo change either.
 #[test]
 fn two_dropped_clocks_in_a_row_never_move_the_held_tempo() {
-    let tick = 48_000u64 * 60 / (120 * 24);
+    let tick = u64::from(SAMPLE_RATE) * 60 / (120 * 24);
     let mut worst = 0.0f64;
     for lost in 24 * 20..24 * 21 {
         let ticks: Vec<u64> = (0..24 * 60u64)

@@ -24,7 +24,7 @@ use chimera_core::ui::view::{SlotCtx, view};
 use chimera_core::ui::{UiState, draw, part_page, theme};
 use chimera_core::{MidiNote, Velocity};
 use chimera_hal::testkit::MemStore;
-use chimera_hal::{ButtonId, EncoderId};
+use chimera_hal::{ButtonId, EncoderId, SAMPLE_RATE};
 use common::sweep::{Bench, Patch};
 use screen::*;
 
@@ -283,7 +283,7 @@ fn the_viz_follows_the_live_voice() {
     assert!(w.viz_fc() > high * 1.9, "{} vs {high}", w.viz_fc());
     // Released and rung out: the stored params at C4 again.
     w.release();
-    w.run(48_000 / 64 * 4);
+    w.run(SAMPLE_RATE as usize / 64 * 4);
     assert!(!w.ui.formant_view().sounding);
     assert_eq!(w.viz_fc(), resting);
 }

@@ -35,9 +35,9 @@ fn tan_accurate_beats_fast_tan_everywhere_and_is_tight_to_10k() {
 #[test]
 fn g_of_clamps_at_0_497() {
     assert_eq!(g_of(30_000.0, FS), tan_accurate(0.497));
-    assert_eq!(g_of(24_000.0, FS), tan_accurate(0.497));
+    assert_eq!(g_of(FS / 2.0, FS), tan_accurate(0.497));
     let mut prev = 0.0f32;
-    for hz in 20..=24_000 {
+    for hz in 20..=SR / 2 {
         let g = g_of(hz as f32, FS);
         assert!(g.is_finite() && g >= prev, "{hz} Hz: {g} after {prev}");
         prev = g;
@@ -151,7 +151,7 @@ fn clean_k_law_has_its_onset_at_0_95() {
     assert!((clean_k(1.0) + 0.10526).abs() < 1e-4, "{}", clean_k(1.0));
     // No divide nears zero, even at RES 1 (spec § CLEAN's DSP).
     let k = clean_k(1.0);
-    for hz in 20..=24_000 {
+    for hz in 20..=SR / 2 {
         let g = g_of(hz as f32, FS);
         assert!(1.0 + k * g + g * g >= 0.997, "{hz} Hz");
     }

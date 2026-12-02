@@ -280,7 +280,7 @@ use chimera_core::{MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
 use common::{Rig, clicks, goertzel};
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 /// 0.1 s: every test tone sits on a 10 Hz bin.
 const WIN: usize = 4800;
 /// The DC blocker has settled (0.1 s at 5 Hz) many times over by then.

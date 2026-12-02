@@ -20,7 +20,7 @@ use chimera_core::{MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
 use common::{InstRig, Rig};
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 fn fx_with(vol: f32, pan: f32) -> FxParams {
     FxParams {

@@ -13,7 +13,7 @@ use chimera_engine::dsp::va::{NoiseKind, VaEngine, VaMode, VaParams};
 use chimera_engine::project::PartId;
 use chimera_hal::BLOCK_SIZE;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const BLOCKS: usize = 200;
 
 /// A door MODE's runs, a sub, STABILITY's jitter, the duck both ways (MIX

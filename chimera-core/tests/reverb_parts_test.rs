@@ -22,6 +22,9 @@ use std::cell::RefCell;
 use std::f64::consts::TAU;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+/// The ring rate: half the bus rate, through the 2:1 halfband.
+const RING: f32 = (SR / 2) as f32;
+
 struct Noise(u32);
 
 impl Noise {
@@ -150,7 +153,6 @@ fn xfade_blends_linearly_over_720_and_lands() {
 
 #[test]
 fn wander_is_smooth_bounded_and_decorrelated() {
-    const RING: f32 = 24_000.0;
     const HALF: usize = 32;
     let seeds = wander_seeds::<4>(0x5EED_0343);
     let blocks = (120.0 * RING) as usize / HALF;
@@ -191,7 +193,7 @@ fn wander_is_smooth_bounded_and_decorrelated() {
 #[test]
 fn ease_lands_and_never_snaps() {
     let k = ease_k(0.02);
-    let most = 1.0 - (-64.0f32 / (0.02 * 48_000.0)).exp() + 1e-6;
+    let most = 1.0 - (-64.0f32 / (0.02 * SR as f32)).exp() + 1e-6;
     let mut e = Ease::default();
     assert_eq!(e.step(0.0, k), (0.0, 0.0));
     let (from, mut v) = e.step(1.0, k);
@@ -209,10 +211,10 @@ fn ease_lands_and_never_snaps() {
 
 #[test]
 fn one_pole_is_the_tone_filters_coefficient() {
-    let a = one_pole(1_000.0, 24_000.0);
-    let want = 1.0 - (-TAU * 1_000.0 / 24_000.0).exp();
+    let a = one_pole(1_000.0, RING);
+    let want = 1.0 - (-TAU * 1_000.0 / f64::from(RING)).exp();
     assert!((a as f64 - want).abs() < 1e-5, "{a} vs {want}");
-    assert!(one_pole(0.0, 24_000.0).abs() < 1e-7);
+    assert!(one_pole(0.0, RING).abs() < 1e-7);
 }
 
 #[test]
@@ -379,7 +381,7 @@ impl Comb {
     fn new(len: u16) -> Self {
         let (mut xf, mut wob) = (Xfade::default(), Wander::new(wander_seeds::<1>(7)[0], 0.0));
         (xf.from, xf.to) = (len, len);
-        wob.set_rate(2.0, 24_000.0);
+        wob.set_rate(2.0, RING);
         let line = Box::new([0; RING_LEN]);
         Comb {
             line,

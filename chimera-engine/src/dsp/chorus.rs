@@ -26,7 +26,7 @@ use crate::block::{Block, Change, DiskCode, ParamId, ParamSpec, Smoothing, ValFm
 use crate::dsp::Stereo;
 use crate::dsp::ease::{Ease, at, ease_coeff, step_of};
 use crate::dsp::fx_bus::awake::Rest;
-use chimera_hal::BLOCK_SIZE;
+use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 use core::mem::MaybeUninit;
 
 const MAX_CHORUS_DELAY: usize = 2048; // ~42ms at 48kHz, plenty for chorus
@@ -331,7 +331,7 @@ const PH_OCTAVES: f32 = 2.5;
 /// Samples of a silent send after which a fed-back tail is below −400 dB
 /// (FLANGER's 5.25 ms at 0.6 a trip; PHASER's slowest pole 0.99) and the
 /// lines and the all-passes are cleared: f32 never decays to +0 alone.
-const TAIL: u32 = 24_000;
+const TAIL: u32 = SAMPLE_RATE / 2;
 
 /// PHASER's two chains: the all-passes' states, the last outputs (the
 /// feedback) and the coefficients at the last block's end.
@@ -714,7 +714,8 @@ mod tests {
     /// floor: the two taps stay mirror images, their delays' sum fixed.
     #[test]
     fn mode_ii_at_full_depth_never_clamps_its_inverted_tap() {
-        let (sr, ms) = (48_000.0f32, 48.0f32);
+        let sr = SAMPLE_RATE as f32;
+        let ms = sr / 1000.0;
         let (base, depth) = (3.6 * ms, 2.3 * 2.0 * ms);
         let inc = (0.863 * 2.0 / sr * crate::dsp::TWO_POW_32) as u32;
         let mut line = BbdLine::new();
@@ -753,9 +754,9 @@ mod tests {
                 mix: wave(13),
             };
             let (mut left, mut right) = (Stereo::SILENT, Stereo::SILENT);
-            resting.process_wet(&silence, &params, 48_000, &mut left);
+            resting.process_wet(&silence, &params, SAMPLE_RATE, &mut left);
             NEVER_SKIP.store(true, Ordering::Relaxed);
-            full.process_wet(&silence, &params, 48_000, &mut right);
+            full.process_wet(&silence, &params, SAMPLE_RATE, &mut right);
             NEVER_SKIP.store(false, Ordering::Relaxed);
             if block == 0 {
                 // The first block lands, steady: ADR 0214's skip runs the

@@ -23,7 +23,7 @@ mod kicks;
 mod reverb_return;
 mod sides;
 
-const FS: u32 = 48_000;
+const FS: u32 = chimera_hal::SAMPLE_RATE;
 type Buses = [[f32; BLOCK_SIZE]; MAX_PARTS];
 /// A Part's signal at sample `n`, `None` while its bus is unwritten.
 type Gen = Box<dyn Fn(usize) -> Option<f32>>;
