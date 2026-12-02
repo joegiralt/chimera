@@ -34,10 +34,20 @@ A first cut (3f85db41, a 94 % threshold, the bookings re-read at every note-on) 
 
 ## Consequences
 - **Timing (rev V, the model):** ALGO 8 to 14 keys start 7 in the first block and the rest over the next two (14 keys: 7, 6, 1, the last 2.7 ms late). MODAL 14 start 7, 5, 2. VA 12 and 14 start 11, then the rest 1.33 ms later. Rev Y spreads 14 ALGO keys over five blocks (5.3 ms). Sound is unchanged: the host renders call `handle` directly and their goldens are bit for bit. Only start times move, and only for bursts.
-- **Expected unit peaks** (model, rev V): at most 90 % for ALGO, 88 % for MODAL and 91 % for VA. The model read 6 to 8 points over the first cut's ALGO and MODAL readings, so the unit should read lower.
+- **Read on the unit** (rev V, 2026-12-02, a369abe5, one INIT Part, effects off, the same bursts; worst block in % of the deadline; no overrun and no shed in any):
+
+  | Keys at once | ALGO before → after | MODAL before → after | VA before → after |
+  |---|---|---|---|
+  | 4 | 55 → 53–54 | 59 → 58–60 | 49 → 47–50 |
+  | 8 | 93 → 84 | 91 → 77 | 82 → 83 |
+  | 10 | 97 (shed) → 84–85 | 107–109 (overrun) → 77–78 | 85 → 74–86 |
+  | 12 | 98–101 (overrun) → 84 | 122 (overrun) → 81–82 | 82–87 → 89 |
+  | 14 | 104 (overrun) → 84 | 124 (overrun) → 78–82 | 90 → 89 |
+
+  The same 14 keys 20 ms apart read 68–72 %, as before. The model's peaks (ALGO 90 %, MODAL 88 %, VA 91 %) sit 0 to 10 points over these readings. VA at 12 and 14 keys is 6 points under the net.
 - **Bank 1** grows by the drain's push-back and the door call. Measured over `10b08f49` with `CHIMERA_STAMP_CLEAN=1`: ORBIT +288 B, default +224 B, bank2-gate +272 B (the first cut's +480, +416 and +456 fell with the cheaper check). That is over the frozen line's 64 B. The owner accepted the first cut's growth as an ADR 0198 exception (2026-12-02), and `tools/bank1-budget.txt` holds the three lines at these measurements, naming this ADR. Bank 2: +1,120 B in each set (`tools/bank2-budget.txt`). The ADR stays Proposed until unit readings confirm the start costs.
 - Not paced: the bench's strike rows (they call `handle` directly), ORBIT, and live notes the load gate holds.
-- **Unit reads owed:** `over.py` on this build, VA first. The start costs are fitted to one Part on rev V; rev Y and multi-Part bursts are modelled, not read.
+- **Unit reads owed:** the start costs are fitted to one Part on rev V. Rev Y and multi-Part bursts are modelled, not read. Still owed: `accept_scene.py` and bench-stress's WAKE rows on this build.
 
 ## Sources
-ADR 0026, 0091, 0099, 0224, 0262, 0273, 0311, 0341, 0343. Unit logs 2026-12-01/02 (`08-over-041`, `10-over-040`, `15-bench-algo`, `17-bench-routing`, `24-over-strikes`).
+ADR 0026, 0091, 0099, 0224, 0262, 0273, 0311, 0341, 0343. Unit logs 2026-12-01/02 (`08-over-041`, `10-over-040`, `15-bench-algo`, `17-bench-routing`, `24-over-strikes`, `27-over-strikes2`).
