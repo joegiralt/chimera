@@ -7,8 +7,8 @@ use std::boxed::Box;
 use std::vec::Vec;
 
 use super::bank::render_modal;
-use super::block::main_string;
-use super::string::{FRESH_CLEAR_BYTES, lp_coeff};
+use super::block::{Damping, main_string};
+use super::string::{FRESH_CLEAR_BYTES, KsRenderParams, lp_coeff};
 use super::sympathetic::halo_bright;
 use super::*;
 use crate::sym_alloc::SymSlot;
@@ -695,4 +695,44 @@ fn bowed_clears_the_ring_it_wrote() {
         unreachable!()
     };
     assert!(b.string.line().0.iter().all(|&x| x == 0.0));
+}
+
+/// The main string's kept ring plays `main_string` bit for bit, block on
+/// block: held, BRIGHT moving alone, then DAMP, f0 and w each moved alone,
+/// each a ring the last one is not. A key without any of the three plays
+/// a stale ring here and fails.
+#[test]
+fn the_kept_ring_plays_main_string_bit_for_bit() {
+    let bits = |kept: KsRenderParams| (kept.lp.to_bits(), kept.gain.get().to_bits());
+    let at = |damp: f32, bright: f32| {
+        Macros::of(&ModalParams {
+            damp,
+            bright,
+            ..Default::default()
+        })
+    };
+    let (hz, rad) = (130.81_f32, TAU * 130.81 / 48_000.0);
+    let steps = [
+        (at(0.5, 0.5), (hz, rad)),
+        (at(0.5, 0.5), (hz, rad)),
+        (at(0.5, 0.9), (hz, rad)),
+        (at(0.9, 0.9), (hz, rad)),
+        (at(0.9, 0.9), (2.0 * hz, rad)),
+        (at(0.9, 0.9), (2.0 * hz, 2.0 * rad)),
+        (at(0.9, 0.9), (2.0 * hz, 2.0 * rad)),
+        (at(0.5, 0.5), (hz, rad)),
+    ];
+    let mut kept = Damping::NONE;
+    let mut last = None;
+    for (step, (macros, f0)) in steps.iter().enumerate() {
+        let want = bits(main_string(macros, *f0));
+        assert_eq!(bits(kept.main_string(macros, *f0)), want, "step {step}");
+        // Each move is heard: a stale ring would differ.
+        let held = step > 0
+            && steps[step - 1].0.damp == macros.damp
+            && steps[step - 1].0.bright == macros.bright;
+        let held = held && steps[step - 1].1 == *f0;
+        assert_eq!(last == Some(want), held, "step {step}");
+        last = Some(want);
+    }
 }
