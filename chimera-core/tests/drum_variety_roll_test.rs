@@ -7,10 +7,9 @@
 //! same seed, amounts and base always roll the same kit. Every roll starts
 //! from the base, so every amount back at OFF restores it.
 
-use chimera_core::dsp::drum::types::{Kit, Knob, KnobValue, Machine, PadId, PadMachine, Variety};
-use chimera_core::project::PartId;
+use chimera_core::dsp::drum::types::{Kit, Knob, Machine, PadId, PadMachine, Variety};
 use chimera_core::randomize::kern::roll_kit;
-use chimera_core::randomize::{Amount, KitBase, Randomize, Seed, Target};
+use chimera_core::randomize::{Amount, Randomize, Seed, Target};
 use chimera_midi::value::U7;
 
 fn rolls(amount: u8, seed: u8, target: Target) -> Randomize {
@@ -146,27 +145,4 @@ fn every_amount_off_restores_the_base() {
     let mut kit = rolled(&rolls(3, 9, Target::Kit), PadId::ALL[0]);
     roll_kit(&mut kit, &from, PadId::ALL[0], &rolls(0, 9, Target::Kit));
     assert_eq!(kit, from);
-}
-
-/// The base holds while the kit is still its last roll, and a new one
-/// starts after any other edit or on another Part.
-#[test]
-fn the_base_holds_until_the_kit_is_edited() {
-    let (p1, p2) = (PartId::ALL[0], PartId::ALL[1]);
-    let mut held = None;
-    let first = base();
-    let held_base = KitBase::take(&mut held, p1, 10, &first);
-    assert_eq!(*held_base.kit(), first);
-    held_base.rolled(11);
-    // The rolled kit at revision 11: still the same base.
-    let mut later = first;
-    later
-        .pad_mut(PadId::ALL[0])
-        .knobs_mut()
-        .set(Knob::B, KnobValue::new(U7::new(3).unwrap()));
-    assert_eq!(*KitBase::take(&mut held, p1, 11, &later).kit(), first);
-    // Edited since (revision 12): the kit as it is.
-    assert_eq!(*KitBase::take(&mut held, p1, 12, &later).kit(), later);
-    // Another Part: its own.
-    assert_eq!(*KitBase::take(&mut held, p2, 12, &first).kit(), first);
 }

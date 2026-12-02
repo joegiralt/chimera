@@ -7,6 +7,8 @@
 
 mod kern;
 
+pub(crate) use kern::kit_crc;
+
 use chimera_hal::store::StoreError;
 
 use crate::dsp::drum::types::{Kit, PadSet};

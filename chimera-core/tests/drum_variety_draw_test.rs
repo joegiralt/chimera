@@ -71,7 +71,7 @@ fn every_cell_stays_in_bounds_and_most_hits_near_the_set_value() {
                 seed = seed.next();
                 let (reads, drop) = drawn_reads(&struck, seed).unwrap();
                 assert!(
-                    (0.0..=2.0 * row.level_db + 1e-4).contains(&drop),
+                    (0.0..=2.0 * (row.level_db + row.lift_db) + 1e-4).contains(&drop),
                     "{machine:?} drop {drop}"
                 );
                 for kn in Knob::ALL {
@@ -165,7 +165,8 @@ fn no_hit_changes_its_bill_and_the_level_only_falls() {
             seed = seed.next();
             let varied = vary(&struck, seed, SampleRate::HW).unwrap();
             assert_eq!(varied.params.pace(SampleRate::HW), pace, "{machine:?}");
-            let floor = 10f32.powf(-2.0 * row_of(machine).unwrap().level_db / 20.0) * 0.999;
+            let row = row_of(machine).unwrap();
+            let floor = 10f32.powf(-2.0 * (row.level_db + row.lift_db) / 20.0) * 0.999;
             assert!(
                 (floor..=1.0).contains(&varied.gain.get()),
                 "{machine:?} gain {}",

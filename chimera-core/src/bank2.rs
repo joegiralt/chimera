@@ -158,6 +158,9 @@ pub fn closed_text(
         ParamAddr::new(BlockRef::Va, VaParams::NOISE_KIND),
         ParamAddr::new(BlockRef::Delay, crate::dsp::delay::DelayParams::TYPE),
         ParamAddr::new(BlockRef::Chorus, crate::dsp::chorus::ChorusParams::MODE),
+        // DRUM VARIETY draws in bank 2 (ADR 0372): closed, every hit as set.
+        crate::ui::view::VARIETY,
+        crate::ui::view::KIT_VARIETY,
     ];
     let va_mode = || {
         addr == ParamAddr::new(BlockRef::Va, VaParams::MODE)

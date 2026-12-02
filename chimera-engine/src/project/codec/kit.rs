@@ -178,14 +178,15 @@ impl KitRead {
     }
 
     /// A `KitVariety` record, onto `kit` if given; whether a save would
-    /// write other bytes. A second is `Corrupt`, the wrong length `Bounds`.
+    /// write other bytes. Before its `Kit` (whose read would undo it) or a
+    /// second is `Corrupt`, the wrong length `Bounds`.
     #[inline(always)]
     pub(crate) fn variety(
         &mut self,
         payload: &[u8],
         kit: Option<&mut Kit>,
     ) -> Result<bool, FileError> {
-        if core::mem::replace(&mut self.variety, true) {
+        if !self.kit || core::mem::replace(&mut self.variety, true) {
             return Err(FileError::Corrupt);
         }
         get_kit_variety(payload, kit).ok_or(FileError::Bounds)

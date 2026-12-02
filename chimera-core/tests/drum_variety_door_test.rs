@@ -11,7 +11,7 @@
 mod common;
 mod screen;
 
-use chimera_core::bank2::DOOR_CELL;
+use chimera_core::bank2::{Bank2Status, DOOR_CELL, NEEDS_UPDATE, closed_text};
 use chimera_core::dsp::drum::types::{Kit, PadId, Variety};
 use chimera_core::dsp::drum::view::KitWriter;
 use chimera_core::params::EngineType;
@@ -42,6 +42,16 @@ fn play(writer: &mut KitWriter, kit: &Kit) -> Vec<f32> {
 
 #[test]
 fn closed_plays_and_rolls_as_set_open_varies_and_rolls() {
+    // Closed, both cells say so rather than store a VARIETY nothing plays.
+    for cell in [
+        chimera_core::ui::view::VARIETY,
+        chimera_core::ui::view::KIT_VARIETY,
+    ] {
+        assert_eq!(
+            closed_text(cell, 64.0, Some(Bank2Status::Empty)),
+            Some(NEEDS_UPDATE)
+        );
+    }
     let mut writer = KitWriter::take().unwrap();
     let mut varied = Kit::DEFAULT;
     for pad in PadId::ALL {
@@ -62,6 +72,10 @@ fn closed_plays_and_rolls_as_set_open_varies_and_rolls() {
     feed(&mut ui, Input::press(ButtonId::B1));
     to_leaf(&mut ui, &["PART", "RANDOMIZE"]);
     let base = *ui.project().kit(P1);
+    assert!(
+        ui.slot_ctx_for_test().drum,
+        "SETTINGS reads a DRUM Part as DRUM"
+    );
 
     DOOR_CELL.close();
     let rev = ui.project().rev();
@@ -104,6 +118,14 @@ fn closed_plays_and_rolls_as_set_open_varies_and_rolls() {
         "a KIT roll starts from the base"
     );
 
+    // An edit elsewhere (another Part's Sound) keeps the base: it keys on
+    // the kit's own records.
+    ui.project_mut()
+        .edit_part(PartId::ALL[1])
+        .sound
+        .params
+        .out
+        .volume = 0.5;
     // Every amount back at OFF: the base again.
     for enc in [EncoderId::A, EncoderId::B, EncoderId::C, EncoderId::D] {
         feed(&mut ui, Input::turn(enc, -3));

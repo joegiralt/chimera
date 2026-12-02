@@ -31,6 +31,7 @@ pub use guard::{
 };
 pub(crate) use ids::bounded_index;
 pub use ids::{PartId, PartSet, SlotId};
+pub(crate) use kit_library::kit_crc;
 #[cfg(feature = "bank2")]
 pub use kit_library::kit_door_ok;
 pub use kit_library::{

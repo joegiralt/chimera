@@ -178,32 +178,32 @@ impl Block for Randomize {
 /// The kit as it was when RANDOMIZE's rolls on a DRUM Part began (ADR
 /// 0372): every roll starts from it, so every amount back at OFF restores
 /// it and SEED browses rolls of one kit. It holds while the kit is still
-/// its last roll (the project's revision then); any other edit, or
-/// another Part, starts a new one. Never stored.
+/// its last roll (its records' CRC then), whatever else is edited; an
+/// edit of the kit, or another Part, starts a new one. Never stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KitBase {
     part: crate::project::PartId,
-    rev: u32,
+    rolled: crate::project::KitCrc,
     kit: crate::dsp::drum::types::Kit,
 }
 
 impl KitBase {
-    /// The base for Part `part`, whose kit is `kit` at revision `rev`:
+    /// The base for Part `part`, whose kit is `kit` with CRC `now`:
     /// `held`'s if the kit is still its last roll, else `kit` as it is.
     /// Inlined: its one caller is bank 2's (`kern::roll_part`).
     #[inline(always)]
     pub fn take<'a>(
         held: &'a mut Option<KitBase>,
         part: crate::project::PartId,
-        rev: u32,
+        now: crate::project::KitCrc,
         kit: &crate::dsp::drum::types::Kit,
     ) -> &'a mut KitBase {
-        if held.is_some_and(|b| b.part != part || b.rev != rev) {
+        if held.is_some_and(|base| base.part != part || base.rolled != now) {
             *held = None;
         }
         held.get_or_insert(KitBase {
             part,
-            rev,
+            rolled: now,
             kit: *kit,
         })
     }
@@ -213,9 +213,9 @@ impl KitBase {
         &self.kit
     }
 
-    /// The kit was rolled: it is the base's own up to revision `rev`.
+    /// The kit was rolled to records of CRC `now`: its base's still.
     #[inline(always)]
-    pub fn rolled(&mut self, rev: u32) {
-        self.rev = rev;
+    pub fn rolled(&mut self, now: crate::project::KitCrc) {
+        self.rolled = now;
     }
 }

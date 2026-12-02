@@ -516,7 +516,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // Part 3's LIVE SNAP leaf (plan Task 15).
     ("settings_part_live_snap", 0x78c80cf3c4c1cc6a),
     // Part 1's RANDOMIZE, SEED 42 (ADR 0232).
-    ("settings_part_randomize", 0xb4c632668628fc76),
+    ("settings_part_randomize", 0x952fa34601d4bbb2),
     // SETTINGS › ORBIT and its SAVE TO PROJ (plan Task 17); the crumb
     // `SCENE n` (fix round 1).
     ("settings_orbit", 0xf0d520f40ac7f0bb),
@@ -669,15 +669,17 @@ const GOLDENS: &[(&str, u64)] = &[
     // 0270's TONAL cell; drum_kit_machine's MACHINE reads BELL, its short;
     // drum_more's band draws the focused MACHINE's icon, large;
     // drum_kit_tonal's band says MIX + -/+ PAD, which steps the pad there.
-    ("drum_kit", 0xddb195814bebbe92),
-    ("drum_kit_hint", 0x4ce03c5956e74cc9),
-    ("drum_kit_machine", 0x20f4ff115b4452c1),
+    ("drum_kit", 0x60683ef2c8e06a3d),
+    ("drum_kit_hint", 0x27cdc6830f32e982),
+    ("drum_kit_machine", 0xc684307c92055b6a),
     // ADR 0318: pad 1 on NONE, MACHINE touched.
-    ("drum_kit_none", 0xa2a3ee93ecf7415c),
-    ("drum_kit_tonal", 0x10bae4b20f5bd6a3),
-    ("drum_kit_tonal_clap", 0x813aad261f264f0a),
+    ("drum_kit_none", 0x1b35e286ce0c05cf),
+    ("drum_kit_tonal", 0x6de5052691997de0),
+    ("drum_kit_tonal_clap", 0xe8831ce361a2dad9),
     // drum_keys re-recorded for ADR 0280: CHOKE's hint line reads GROUPS 8/8.
     ("drum_keys", 0x435ed4eb88fa816e),
+    ("drum_kit_variety", 0xc9a48395de088f7c),
+    ("drum_keys_variety", 0xb08e070631828ce6),
     ("drum_keys_ninth", 0x4ac3747ca1153900),
     ("drum_mch_kick", 0x7ae0bddf1c94b338),
     ("drum_mch_noise", 0xf5461cef3ef044be),

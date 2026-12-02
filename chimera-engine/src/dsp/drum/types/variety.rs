@@ -43,12 +43,16 @@ impl KitVariety {
     }
 
     /// A cell's stored value: the whole percent at or under it, held to
-    /// 0..=200.
+    /// 0..=200, built a bit at a time (no float-to-int cast).
     pub fn of_cell(stored: f32) -> KitVariety {
-        let pct = (0..=KitVariety::MAX.0)
-            .rev()
-            .find(|&pct| f32::from(pct) <= stored);
-        KitVariety(pct.unwrap_or(0))
+        let held = crate::dsp::clampf(stored, 0.0, f32::from(KitVariety::MAX.0));
+        let mut pct = 0_u8;
+        for bit in [128_u8, 64, 32, 16, 8, 4, 2, 1] {
+            if f32::from(pct + bit) <= held {
+                pct += bit;
+            }
+        }
+        KitVariety(pct)
     }
 
     /// `pct`, held to 200.

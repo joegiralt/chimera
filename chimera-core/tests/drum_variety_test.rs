@@ -156,3 +156,71 @@ fn a_wild_kit_roll_plays_never_silent_never_deafening() {
         }
     }
 }
+
+/// The loudest hit through the full engine (design § 9): over 48 hits
+/// at pad 127, at KIT 100 % and 200 %, the loudest varied hit peaks at
+/// most 0.5 dB over the loudest hit as set. The level only falls, and a
+/// hard draw gives back what its F cells lift (`Row::lift_db`). The
+/// loudest, not hit by hit: a noisy machine's peak moves a few dB with
+/// its grains' places alone.
+#[test]
+fn the_loudest_varied_hit_stays_within_half_a_db_of_the_hit_as_set() {
+    use chimera_core::dsp::drum::types::{ChokeGroup, KnobSet, Machine, Pad, Pan};
+    use chimera_core::dsp::tape_engine::params::Retrig;
+    const HITS: usize = 48;
+    const EVERY: usize = 60;
+    let loudest = |played: &Kit| -> f32 {
+        let (out, _) = render(played, &[0], EVERY, HITS * EVERY);
+        out.iter().fold(0f32, |most, sample| most.max(sample.abs()))
+    };
+    for machine in Machine::ALL {
+        let mut as_set = Kit::DEFAULT;
+        *as_set.pad_mut(PadId::ALL[0]) = Pad::new(
+            machine,
+            KnobSet::defaults(machine),
+            U7::MAX,
+            Pan::CENTRE,
+            ChokeGroup::Off,
+            Retrig::Cut,
+        );
+        let plain = loudest(&as_set);
+        for pct in [100, 200] {
+            let mut varied = as_set;
+            varied
+                .pad_mut(PadId::ALL[0])
+                .set_variety(Variety::new(U7::MAX));
+            varied.set_variety(KitVariety::new(pct).unwrap());
+            let over = 20.0 * (loudest(&varied) / plain).log10();
+            assert!(
+                over <= 0.5,
+                "{machine:?} at KIT {pct} %: {over:+.2} dB over as set"
+            );
+        }
+    }
+}
+
+/// The view's hit carries its pitch flag (ADR 0372): a kit note's pitch
+/// may move, a TONAL note's never; its amount is pad × KIT.
+#[test]
+fn a_tonal_note_strikes_with_its_pitch_fixed() {
+    use chimera_core::MidiNote;
+    use chimera_core::dsp::drum::types::Tonal;
+    let mut tonal = kit(100, 150);
+    tonal.set_tonal(Tonal::Pad(PadId::ALL[0]));
+    let mut writer = common::drum::locked(&WRITER);
+    let _rig = drum_rig(&mut writer, PLAY_BUDGET, &Kit::DEFAULT, &tonal);
+    let struck = |note: u8| {
+        KIT_VIEW
+            .hit(PartId::ALL[0], MidiNote::new(note).unwrap())
+            .unwrap()
+            .variety()
+    };
+    for note in [0, 5, 11] {
+        assert!(struck(note).pitch(), "kit note {note}");
+        assert_eq!(struck(note).amount(), 150);
+    }
+    for note in [12, 60, 100] {
+        assert!(!struck(note).pitch(), "TONAL note {note}");
+        assert_eq!(struck(note).amount(), 150);
+    }
+}

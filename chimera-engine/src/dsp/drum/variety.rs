@@ -10,9 +10,7 @@
 //! as set.
 
 use super::laws::{KnobReads, Law, ValFmt, resolve_reads, spec};
-use super::types::{
-    DrumHit, Gain, HitSeed, HitVariety, Knob, Machine, PulsePace, SampleRate, VariedHit,
-};
+use super::types::{DrumHit, Gain, HitSeed, HitVariety, Knob, Machine, SampleRate, VariedHit};
 use crate::dsp::clampf;
 
 /// How a cell moves, by its bound at pad VARIETY 127 and KIT 100 %.
@@ -43,6 +41,10 @@ pub struct Cell {
 pub struct Row {
     /// The most a hit's level drops, dB: the set level is the loudest hit.
     pub level_db: f32,
+    /// What a hard draw's F cells add to the hit's peak at 127 (measured,
+    /// `drum_variety_test`), dB: a hit gives it back as hard as it draws,
+    /// so no hit peaks past the hit as set.
+    pub lift_db: f32,
     /// PITCH's cell: never on a TONAL note.
     pub pitch: Option<Cell>,
     /// In place, not a slice: a slice's constant is anonymous, and lands
@@ -107,6 +109,7 @@ static ROWS: [Row; 12] = [
     // TONE KICK
     Row {
         level_db: 2.0,
+        lift_db: 2.5,
         pitch: pitch(15.0),
         cells: cells(&[
             cell(B, Scale(0.12)),
@@ -119,6 +122,7 @@ static ROWS: [Row; 12] = [
     // TONE SNARE
     Row {
         level_db: 2.5,
+        lift_db: 0.0,
         pitch: pitch(20.0),
         cells: cells(&[
             cell(B, Scale(0.12)),
@@ -132,6 +136,7 @@ static ROWS: [Row; 12] = [
     // TONE TOM
     Row {
         level_db: 2.0,
+        lift_db: 0.0,
         pitch: pitch(15.0),
         cells: cells(&[
             cell(B, Scale(0.12)),
@@ -144,6 +149,7 @@ static ROWS: [Row; 12] = [
     // TONE CLAP: SPREAD is the flam.
     Row {
         level_db: 2.5,
+        lift_db: 0.0,
         pitch: None,
         cells: cells(&[
             cell(B, Scale(0.15)),
@@ -157,6 +163,7 @@ static ROWS: [Row; 12] = [
     // TONE COWBELL: never BUMP, which bills (ADR 0287).
     Row {
         level_db: 2.0,
+        lift_db: 0.0,
         pitch: pitch(8.0),
         cells: cells(&[
             cell(B, Scale(0.10)),
@@ -169,6 +176,7 @@ static ROWS: [Row; 12] = [
     // TONE CYMBAL
     Row {
         level_db: 2.0,
+        lift_db: 0.0,
         pitch: pitch(10.0),
         cells: cells(&[
             cell(B, Scale(0.15)),
@@ -182,6 +190,7 @@ static ROWS: [Row; 12] = [
     // METAL HAT
     Row {
         level_db: 3.0,
+        lift_db: 0.0,
         pitch: pitch(20.0),
         cells: cells(&[
             cell(B, Scale(0.20)),
@@ -194,6 +203,7 @@ static ROWS: [Row; 12] = [
     // METAL JINGLE
     Row {
         level_db: 2.5,
+        lift_db: 0.5,
         pitch: pitch(10.0),
         cells: cells(&[
             cell(B, Scale(0.15)),
@@ -207,6 +217,7 @@ static ROWS: [Row; 12] = [
     // BODY SHAKER
     Row {
         level_db: 3.0,
+        lift_db: 0.0,
         pitch: None,
         cells: cells(&[
             cell(B, Scale(0.15)),
@@ -221,6 +232,7 @@ static ROWS: [Row; 12] = [
     // PLAIN SINE
     Row {
         level_db: 2.0,
+        lift_db: 0.0,
         pitch: pitch(10.0),
         cells: cells(&[
             cell(B, Scale(0.12)),
@@ -231,12 +243,14 @@ static ROWS: [Row; 12] = [
     // PLAIN NOISE
     Row {
         level_db: 2.5,
+        lift_db: 0.0,
         pitch: None,
         cells: cells(&[cell(A, Scale(0.15)), hit(B, Travel(0.06))]),
     },
     // PLAIN IMPULSE: never SWEEP, SWEEP TIME or WIDTH, which bill.
     Row {
         level_db: 2.0,
+        lift_db: 0.0,
         pitch: pitch(10.0),
         cells: cells(&[cell(B, Scale(0.12))]),
     },
@@ -288,12 +302,14 @@ impl Stream {
 }
 
 /// A hit's draw: each cell's place in −1..=1 of its bound (pitch's apart),
-/// and its level's 0..=1 of the row's drop.
+/// its level's 0..=1 of the row's drop, and how hard (0..=1) of its lift.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Draw {
     pub pitch: f32,
     pub cells: [f32; MAX_CELLS],
     pub level: f32,
+    /// The shared "how hard", 0 for a soft half.
+    pub hard: f32,
 }
 
 /// `row`'s draw from `seed` (ADR 0372): one shared "how hard" draw moves
@@ -316,11 +332,13 @@ pub fn draw(row: &Row, seed: HitSeed) -> Draw {
         };
     }
     // Hardest at 0 dB, softest at the row's drop.
-    let level = (1.0 - with_hit(&mut stream)) / 2.0;
+    let level_draw = with_hit(&mut stream);
+    let level = (1.0 - level_draw) / 2.0;
     Draw {
         pitch,
         cells,
         level,
+        hard: level_draw.max(0.0),
     }
 }
 
@@ -385,7 +403,8 @@ pub fn drawn_reads(hit: &DrumHit, seed: HitSeed) -> Option<(KnobReads, f32)> {
     for (cell, place) in row.cells.iter().flatten().zip(drawn.cells) {
         shift(machine, &mut reads, cell, place * scale);
     }
-    Some((reads, row.level_db * scale * drawn.level))
+    let drop_db = scale * (row.level_db * drawn.level + row.lift_db * drawn.hard);
+    Some((reads, drop_db))
 }
 
 /// `hit`'s params and level as struck at `seed`; `None` at VARIETY 0: the
@@ -400,8 +419,11 @@ pub fn vary(hit: &DrumHit, seed: HitSeed, sr: SampleRate) -> Option<VariedHit> {
     let mut params = resolve_reads(machine, pad.knobs(), reads).transposed(hit.pitch());
     // IMPULSE's pitch may move its pulses' pace, which bills (ADR 0287):
     // such a hit keeps its knobs.
-    if machine == Machine::PlainImpulse && params.pace(sr) != pace_as_set(hit, sr) {
-        params = hit.kernel_params();
+    if machine == Machine::PlainImpulse {
+        let as_set = hit.kernel_params();
+        if params.pace(sr) != as_set.pace(sr) {
+            params = as_set;
+        }
     }
     Some(VariedHit {
         params,
@@ -411,7 +433,3 @@ pub fn vary(hit: &DrumHit, seed: HitSeed, sr: SampleRate) -> Option<VariedHit> {
 
 /// 20·log10(2): dB a doubling.
 const DB_PER_OCTAVE: f32 = 6.020_6;
-
-fn pace_as_set(hit: &DrumHit, sr: SampleRate) -> PulsePace {
-    hit.kernel_params().pace(sr)
-}

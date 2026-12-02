@@ -130,6 +130,20 @@ impl Knob {
     pub const MAIN: [Knob; 6] = [Knob::A, Knob::B, Knob::C, Knob::D, Knob::E, Knob::F];
     /// MORE's two.
     pub const MORE: [Knob; 2] = [Knob::G, Knob::H];
+
+    /// Its place in `ALL`.
+    pub const fn index(self) -> usize {
+        match self {
+            Knob::A => 0,
+            Knob::B => 1,
+            Knob::C => 2,
+            Knob::D => 3,
+            Knob::E => 4,
+            Knob::F => 5,
+            Knob::G => 6,
+            Knob::H => 7,
+        }
+    }
 }
 
 /// A knob's stored position, 0..=127.

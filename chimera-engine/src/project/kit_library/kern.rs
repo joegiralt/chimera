@@ -25,10 +25,11 @@ pub(super) fn put(kit: &Kit, w: &mut RecordWriter<'_>) -> Result<KitCrc, StoreEr
     Ok(kit_crc(Some(kit)))
 }
 
-/// `None` is `Kit::DEFAULT`'s.
+/// `None` is `Kit::DEFAULT`'s. RANDOMIZE's base kit keys on it too
+/// (`randomize::KitBase`, ADR 0372).
 #[inline(never)]
 #[optimize(size)]
-fn kit_crc(kit: Option<&Kit>) -> KitCrc {
+pub(crate) fn kit_crc(kit: Option<&Kit>) -> KitCrc {
     KitCrc(records_crc(&[], |w| {
         put_kit(w, kit)?;
         put_kit_sounds(w, kit)?;

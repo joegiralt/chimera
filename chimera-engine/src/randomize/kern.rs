@@ -162,10 +162,11 @@ pub fn roll_part(
         return;
     }
     let pad = project.selected_pad(part);
-    let base = super::KitBase::take(held, part, project.rev(), project.kit(part));
+    let now = crate::project::kit_crc(Some(project.kit(part)));
+    let base = super::KitBase::take(held, part, now, project.kit(part));
     let from = *base.kit();
     roll_kit(project.kit_mut(part), &from, pad, rolls);
-    base.rolled(project.rev());
+    base.rolled(crate::project::kit_crc(Some(project.kit(part))));
 }
 
 /// Stock's envelope families: ENV's 1, 2 and 3.

@@ -284,7 +284,7 @@ pub static KIT_SPECS: [ParamSpec; 2] = [
     ParamSpec::stepped(
         KitParams::VARIETY.0,
         "KIT VARIETY",
-        ValFmt::Int(KitVariety::MAX.percent()),
+        ValFmt::Percent(KitVariety::MAX.percent()),
         0.0,
         200.0,
         100.0,

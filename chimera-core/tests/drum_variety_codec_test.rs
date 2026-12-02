@@ -152,3 +152,36 @@ fn a_wrong_length_is_bounds_and_a_second_is_corrupt() {
     fix_crc(&mut twice);
     assert_eq!(decode(&twice, &mut back), Err(FileError::Corrupt));
 }
+
+/// A `KitVariety` before its Part's `Kit` is `Corrupt`: the kit's read
+/// would undo it.
+#[test]
+fn before_its_kit_is_corrupt() {
+    let file = encode(&varied());
+    let (at, payload) = records(&file)[0].clone();
+    let end = at + 4 + payload.len();
+    let rec = file[at..end].to_vec();
+    let offs = record_offsets(&file);
+    let kit_at = *offs
+        .iter()
+        .filter(|&&off| off < at && u16::from_le_bytes([file[off], file[off + 1]]) == 0x0024)
+        .last()
+        .unwrap();
+    let mut moved = file.clone();
+    moved.drain(at..end);
+    moved.splice(kit_at..kit_at, rec);
+    fix_crc(&mut moved);
+    let (mut back, _) = Project::boxed();
+    assert_eq!(decode(&moved, &mut back), Err(FileError::Corrupt));
+}
+
+/// KIT VARIETY's cell writes the whole percent at or under it, held to
+/// 0..=200.
+#[test]
+fn the_kit_cell_holds_its_percent() {
+    assert_eq!(KitVariety::of_cell(150.7).percent(), 150);
+    assert_eq!(KitVariety::of_cell(0.0).percent(), 0);
+    assert_eq!(KitVariety::of_cell(-3.0).percent(), 0);
+    assert_eq!(KitVariety::of_cell(200.0).percent(), 200);
+    assert_eq!(KitVariety::of_cell(999.0).percent(), 200);
+}

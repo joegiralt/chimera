@@ -49,6 +49,8 @@ pub enum ValFmt {
     Int(u8),
     /// Discrete integer 0..N shown one-based, 1..N+1 (MIDI channel).
     OneBased(u8),
+    /// Discrete integer 0..N shown as a percent (`100%`): KIT VARIETY.
+    Percent(u8),
     /// Discrete integer −N..=N shown with a sign (`-3`, `0`, `+3`).
     Signed(u8),
     /// N + 1 steps of a tenth, shown to one decimal (`0.0` to N / 10):
@@ -97,7 +99,9 @@ impl ValFmt {
                 &[0.0, 100.0 / 127.0, 1.0]
             }
             // Discrete: shift-encoder jumps to 0 or max
-            ValFmt::Int(_) | ValFmt::OneBased(_) | ValFmt::Names(_) => &[0.0, 1.0],
+            ValFmt::Int(_) | ValFmt::OneBased(_) | ValFmt::Percent(_) | ValFmt::Names(_) => {
+                &[0.0, 1.0]
+            }
             ValFmt::Signed(_) => &[0.0, 0.5, 1.0],
             // `ParamSpec::snap_target` steps Tenths by whole numbers.
             ValFmt::Tenths(_) => &[0.0, 1.0],
@@ -129,6 +133,7 @@ impl ValFmt {
             self,
             ValFmt::Int(_)
                 | ValFmt::OneBased(_)
+                | ValFmt::Percent(_)
                 | ValFmt::Names(_)
                 | ValFmt::Signed(_)
                 | ValFmt::Tenths(_)
@@ -138,7 +143,7 @@ impl ValFmt {
     /// Max integer value (only meaningful for the discrete variants).
     pub fn max_int(self) -> u8 {
         match self {
-            ValFmt::Int(n) | ValFmt::OneBased(n) | ValFmt::Tenths(n) => n,
+            ValFmt::Int(n) | ValFmt::OneBased(n) | ValFmt::Percent(n) | ValFmt::Tenths(n) => n,
             ValFmt::Signed(n) => n.saturating_mul(2),
             ValFmt::Names(names) => names.len().saturating_sub(1) as u8,
             ValFmt::Uni
@@ -519,6 +524,7 @@ impl ParamSpec {
             | ValFmt::Bi
             | ValFmt::Int(_)
             | ValFmt::OneBased(_)
+            | ValFmt::Percent(_)
             | ValFmt::Signed(_)
             | ValFmt::Names(_)
             | ValFmt::Pan

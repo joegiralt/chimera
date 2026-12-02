@@ -33,25 +33,17 @@ impl KnobReads {
 
     /// Knob `kn` through its law.
     pub fn law_of(&self, kn: Knob) -> f32 {
-        slot(kn)
-            .and_then(|at| self.law.get(at))
-            .copied()
-            .unwrap_or(0.0)
+        self.law.get(kn.index()).copied().unwrap_or(0.0)
     }
 
     /// Knob `kn`'s raw 0..1.
     pub fn raw_of(&self, kn: Knob) -> f32 {
-        slot(kn)
-            .and_then(|at| self.raw.get(at))
-            .copied()
-            .unwrap_or(0.0)
+        self.raw.get(kn.index()).copied().unwrap_or(0.0)
     }
 
     /// Knob `kn` read as `law`, and as `raw` if a linear law follows it.
     pub fn set(&mut self, kn: Knob, law: f32, raw: Option<f32>) {
-        let Some(at) = slot(kn) else {
-            return;
-        };
+        let at = kn.index();
         if let Some(read) = self.law.get_mut(at) {
             *read = law;
         }
@@ -59,9 +51,4 @@ impl KnobReads {
             *read = raw;
         }
     }
-}
-
-/// `kn`'s place in the reads: `Knob::ALL`'s order.
-fn slot(kn: Knob) -> Option<usize> {
-    Knob::ALL.iter().position(|&each| each == kn)
 }

@@ -26,8 +26,9 @@ pub use ctx::{EnvKind, LfoKind, Models, SlotCtx};
 pub(crate) use hints::heads_hint;
 use hints::{CHORUS_HINTS, MUTE_HINT, REV_HINTS};
 pub use hints::{
-    KEY_HINT, KIT_VARIETY_HINT, LEARN, LEARN_HINT, LEARN_SHORT, ONSET_HINT, PAD_HINT, PAD_NUMBERS,
-    ROLL_HINT, ROUTE_FMT, VARIETY_HINT, Words, cell_words, closed_words, mixer_hint,
+    KEY_HINT, KIT_VARIETY, KIT_VARIETY_HINT, LEARN, LEARN_HINT, LEARN_SHORT, ONSET_HINT, PAD_HINT,
+    PAD_NUMBERS, RANDOM_TARGET, ROLL_HINT, ROLL_KIT_HINT, ROUTE_FMT, TARGET_HINT, VARIETY,
+    VARIETY_HINT, Words, cell_words, closed_words, mixer_hint,
 };
 pub use notes::{
     DELAY_GRAIN_ONLY, DELAY_NOTE, DELAY_TAPE_ONLY, DELAY_TIME, FADE_ASIDE, FADE_HOLD_ONLY,
@@ -192,6 +193,8 @@ impl View {
             {
                 Words::Own(KEY_HINT)
             }
+            Some(hints::RANDOM_TARGET) => Words::Own(TARGET_HINT),
+            Some(a) if a.block == BlockRef::Random && ctx.drum => Words::Own(ROLL_KIT_HINT),
             Some(a) if a.block == BlockRef::Random => Words::Own(ROLL_HINT),
             Some(a) if cfg!(feature = "midi-map") && Mappable::new(a).is_some() => Words::Learn,
             _ => Words::Plain,
