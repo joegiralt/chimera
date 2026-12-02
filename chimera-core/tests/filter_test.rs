@@ -14,7 +14,7 @@ use chimera_core::ui::block_registry::{FILTER, FILTER_MOD};
 use chimera_core::ui::view::SlotCtx;
 use chimera_hal::BLOCK_SIZE;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 #[test]
 fn mode_is_typed_and_stays_in_the_svf_list() {

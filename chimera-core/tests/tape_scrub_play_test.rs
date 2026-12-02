@@ -26,7 +26,7 @@ use chimera_core::ui::jog::Jog;
 use chimera_hal::BLOCK_SIZE;
 use common::tape::{held_plain, sine};
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const B: usize = BLOCK_SIZE;
 type P = TapeEngineParams;
 

@@ -13,7 +13,7 @@ use chimera_core::ui::viz::{self, PLOT_TOP, Response};
 use chimera_hal::BLOCK_SIZE;
 use common::filter_ref::fft;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const FC: f32 = 1000.0;
 const N: usize = 1 << 15;
 /// The viz's scale: 98 px for 48 dB.

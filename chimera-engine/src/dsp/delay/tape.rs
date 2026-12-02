@@ -452,7 +452,7 @@ mod tests {
             &mut buf,
             &DelayParams::DEFAULT,
             crate::dsp::rev::sync::Tempo::DEFAULT,
-            48_000,
+            chimera_hal::SAMPLE_RATE,
             false,
         );
         NEVER_SKIP.store(false, Ordering::Relaxed);

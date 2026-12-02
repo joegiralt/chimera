@@ -175,7 +175,7 @@ pub const LEVEL_CENTS: f32 = 620.0;
 pub const INC_MAX: f32 = Inc::MAX.get();
 /// A note's first samples ramp from 0 (1 ms), so a START inside a waveform
 /// never steps.
-pub const NOTE_ON_RAMP: u32 = 48;
+pub const NOTE_ON_RAMP: u32 = SAMPLE_RATE / 1000;
 /// PING-PONG's clamp fade: a head outside new bounds moves inside over 5 ms.
 /// A LOOP flip at XFADE 0 takes it too, so a flip never clicks.
 pub const CLAMP_FADE_S: f32 = 0.005;

@@ -117,7 +117,7 @@ use common::codec_util::{decode, encode, sound_file as file};
 use common::filter_ref::rms_db;
 use common::sweep::{BPS, Bench, Patch, Tape};
 
-const FS: f64 = 48_000.0;
+const FS: f64 = chimera_hal::SAMPLE_RATE as f64;
 const TAU: f64 = 2.0 * std::f64::consts::PI;
 
 /// The gate alone at LPG `a`, DECAY `d`, STRIKE `s`: `x` through it, its
@@ -278,7 +278,7 @@ fn lpg_at_one_is_the_labs_plaits_port() {
 /// the gate nulls the f64 port across DECAYs and notes.
 #[test]
 fn strike_at_one_is_plaits_ping() {
-    let n = 48_000;
+    let n = SR as usize;
     for (d, note) in [(0.3, 48), (0.5, 60), (0.8, 72), (0.1, 36)] {
         let x = tone_saw(220.0, n);
         let y = gate(1.0, d, 1.0, &x, None, note);
@@ -702,7 +702,7 @@ fn the_knobs_never_zipper() {
 /// beyond the sine's own (design rule: never steppy).
 #[test]
 fn the_gate_sweeps_smoothly() {
-    let n = 48_000;
+    let n = SR as usize;
     let half = [0.5f32; BLOCK_SIZE];
     for which in 0..3 {
         let mut g = Lpg::NEW;

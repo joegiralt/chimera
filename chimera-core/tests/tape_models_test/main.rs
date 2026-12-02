@@ -31,7 +31,7 @@ mod ping_pong;
 mod scrub_finger;
 mod scrub_motion;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 /// The bills (spec § 5) the shortest-loop timings are held under.
 const LOOP_BILL: f64 = 450.0;
 const PING_PONG_BILL: f64 = 490.0;

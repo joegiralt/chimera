@@ -17,7 +17,7 @@ use chimera_core::project::PartId;
 use chimera_hal::BLOCK_SIZE;
 use common::spectrum::{alias_db_lattice, fundamental, peak_hz};
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const B: usize = BLOCK_SIZE;
 const C4: u8 = 60;
 const A4: u8 = 69;

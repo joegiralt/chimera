@@ -24,7 +24,7 @@ use chimera_core::dsp::tape_engine::{
     Wow,
 };
 use chimera_core::storage::twelve::pack12;
-use chimera_hal::BLOCK_SIZE;
+use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 use common::XorShift;
 use common::tape::{held_plain, held_transwave};
 
@@ -85,12 +85,12 @@ fn reads_stay_in_row() {
         let mut slot = MaybeUninit::uninit();
         let e = TapeEngine::init_in_place(&mut slot);
         e.set_pitch(4_800.0 * unit(&mut rng) - 2_400.0);
-        e.note_on(rng.below(128) as u8, &p, &v, 48_000);
+        e.note_on(rng.below(128) as u8, &p, &v, SAMPLE_RATE);
         let mut b = [0.0; BLOCK_SIZE];
         let reach = v.frames() + INC_MAX as u32;
         assert!(p.model() != TapeModel::Transwave || b.iter().all(|&y| y == 0.0));
         for _ in 0..4 {
-            e.render(&mut b, &p, &v, 48_000);
+            e.render(&mut b, &p, &v, SAMPLE_RATE);
             assert!(b.iter().all(|y| y.is_finite()), "run {run}: {p:?}");
             let pr = e.probe();
             assert!(
@@ -136,12 +136,12 @@ fn transwave_reads_stay_in_row() {
         let mut slot = MaybeUninit::uninit();
         let e = TapeEngine::init_in_place(&mut slot);
         e.set_pitch(4_800.0 * unit(&mut rng) - 2_400.0);
-        e.note_on(rng.below(128) as u8, &p, &v, 48_000);
+        e.note_on(rng.below(128) as u8, &p, &v, SAMPLE_RATE);
         let mut b = [0.0; BLOCK_SIZE];
         for k in 0..8 {
             // A pitch route anywhere in ±24 st, block by block.
             e.set_pitch(4_800.0 * unit(&mut rng) - 2_400.0);
-            e.render(&mut b, &p, &v, 48_000);
+            e.render(&mut b, &p, &v, SAMPLE_RATE);
             assert!(b.iter().all(|y| y.is_finite()), "run {run}, block {k}");
             let pr = e.probe();
             assert!(pr.head < count as u32, "run {run}: {pr:?}");
@@ -181,7 +181,7 @@ fn scrub_reversing_at_a_crawl_stays_finite() {
         let e = TapeEngine::init_in_place(&mut slot);
         e.without_transport();
         e.set_pitch(-4_800.0 * unit(&mut rng));
-        e.note_on(rng.below(12) as u8, &p, &v, 48_000);
+        e.note_on(rng.below(12) as u8, &p, &v, SAMPLE_RATE);
         let mut b = [0.0; BLOCK_SIZE];
         for k in 0..400 {
             match rng.below(6) {
@@ -194,7 +194,7 @@ fn scrub_reversing_at_a_crawl_stays_finite() {
                 }
                 _ => {}
             }
-            e.render(&mut b, &p, &v, 48_000);
+            e.render(&mut b, &p, &v, SAMPLE_RATE);
             assert!(b.iter().all(|y| y.is_finite()), "run {run}, block {k}");
         }
     }
@@ -283,7 +283,7 @@ fn mid_note_changes_stay_finite_and_bounded() {
             let e = TapeEngine::init_in_place(&mut slot);
             e.seed(run);
             e.set_pitch(pitch(&mut rng));
-            e.note_on(rng.below(128) as u8, &p, &v, 48_000);
+            e.note_on(rng.below(128) as u8, &p, &v, SAMPLE_RATE);
             let mut b = [0.0; BLOCK_SIZE];
             for k in 0..150 {
                 let op = rng.below(12);
@@ -297,10 +297,10 @@ fn mid_note_changes_stay_finite_and_bounded() {
                     3 => p.motion = -p.motion,
                     4 => e.set_pitch(pitch(&mut rng)),
                     5 => e.note_off(),
-                    6 => e.glide_to(rng.below(128) as u8, (48_000, 0.01 * unit(&mut rng))),
+                    6 => e.glide_to(rng.below(128) as u8, (SAMPLE_RATE, 0.01 * unit(&mut rng))),
                     7 => {
                         e.set_pitch(pitch(&mut rng));
-                        e.note_on(rng.below(128) as u8, &p, &v, 48_000);
+                        e.note_on(rng.below(128) as u8, &p, &v, SAMPLE_RATE);
                     }
                     8 => {
                         p.size = edge(&mut rng);
@@ -309,7 +309,7 @@ fn mid_note_changes_stay_finite_and_bounded() {
                     9 => p.position = edge(&mut rng),
                     _ => {}
                 }
-                e.render(&mut b, &p, &v, 48_000);
+                e.render(&mut b, &p, &v, SAMPLE_RATE);
                 let worst = b.iter().fold(0.0f32, |m, y| m.max(y.abs()));
                 assert!(
                     worst.is_finite() && worst <= BOUND,

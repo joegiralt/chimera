@@ -100,7 +100,7 @@ fn fm_alias_gate() {
                         };
                         let on = gate(|_| {});
                         let off = gate(VaEngine::uncorrected);
-                        let fits = carson < 24_000.0 && w1 < SAW;
+                        let fits = carson < SR as f32 / 2.0 && w1 < SAW;
                         let at = format!("{note} {crse:+} {w1:.3} {w2:.3} {blend}");
                         let tag = if fits { "" } else { " exception" };
                         println!("{at}: {on:.1} / {off:.1} ({carson:.0}){tag}");

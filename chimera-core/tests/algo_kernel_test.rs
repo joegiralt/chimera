@@ -22,7 +22,7 @@ use chimera_core::dsp::algo::waves::{MIP0_TOP_HZ, Table, WaveId, mip_position};
 use chimera_core::taps::TapRows;
 use chimera_hal::BLOCK_SIZE;
 
-const SR: f32 = 48_000.0;
+const SR: f32 = chimera_hal::SAMPLE_RATE as f32;
 const HOLD: EnvRates = EnvRates {
     ar: 31,
     d1r: 0,

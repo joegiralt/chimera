@@ -18,7 +18,7 @@ use chimera_hal::BLOCK_SIZE;
 use common::codec_util::{decode, encode, filter_payload, sound_file as file};
 use common::filter_ref::{mag_db, rms_db};
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const FS: f32 = SR as f32;
 
 fn params(bp: bool, fc: f32, res: f32, morph: f32, level: f32) -> FilterParams {
@@ -53,10 +53,10 @@ fn sine(amp: f32, f: f32) -> impl Fn(usize) -> f32 {
 /// The output's level at `f` over gain, dB, for a sine of `amp`: half a
 /// second to settle, then whole periods read.
 fn gain_db(p: &FilterParams, amp: f32, f: f32) -> f32 {
-    let n = 48_000;
+    let n = SR as usize;
     let y = render(p, n, sine(amp, f));
     let per = FS / f;
-    let take = ((24_000.0 / per).floor() * per) as usize;
+    let take = ((FS / 2.0 / per).floor() * per) as usize;
     mag_db(&y[n - take..], f, FS) - 20.0 * amp.log10()
 }
 
@@ -261,7 +261,7 @@ fn level_drives_and_lights_the_led() {
 /// −70 dB (no zipper, a design rule).
 #[test]
 fn sweeps_never_zipper() {
-    let n = 48_000;
+    let n = SR as usize;
     for which in 0..3 {
         let mut f = Filter::new();
         let mut p = params(false, 1000.0, 0.5, 0.0, 0.5);

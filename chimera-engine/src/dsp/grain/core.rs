@@ -740,7 +740,7 @@ mod tests {
 
     fn sched(steal: Option<Steal>) -> Sched {
         Sched {
-            rate: Rate::hz(480.0, 48_000),
+            rate: Rate::hz(480.0, chimera_hal::SAMPLE_RATE),
             texture: Unit::ZERO,
             steal,
         }

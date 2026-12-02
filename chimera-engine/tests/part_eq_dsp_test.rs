@@ -12,7 +12,7 @@ use chimera_engine::project::PartId;
 use chimera_hal::BLOCK_SIZE;
 use core::f32::consts::PI;
 
-const FS: u32 = 48_000;
+const FS: u32 = chimera_hal::SAMPLE_RATE;
 type Buses = [[f32; BLOCK_SIZE]; MAX_PARTS];
 
 /// Plays `blocks` blocks of `x(n)` on Part 0 (and its side, if `side`)

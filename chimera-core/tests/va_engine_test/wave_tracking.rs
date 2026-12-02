@@ -15,7 +15,7 @@ fn wave_tracks(k: usize, s: f32) -> f64 {
     let y = take(A4, base, SWEEP_LEN, |b, p| p.wave[k] = ramp_at(b, 0.0, 1.0));
     let n = y.len();
     // the engine's phase, replayed in f32: STAB 1 starts it at 0
-    let inc = 440.0f32 * (1.0 / 48_000.0f32);
+    let inc = 440.0f32 * (1.0 / SR as f32);
     let mut phase = vec![0.0f64];
     let mut p = 0.0f32;
     for _ in 0..n {

@@ -14,7 +14,7 @@ use chimera_core::params::{EngineType, ParamSnapshot};
 use chimera_core::{MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 pub fn mods(routes: &[(ModSource, ParamAddr, i8)]) -> ModState {
     let mut ms = ModState::with_sources(MAX_MOD_SOURCES);

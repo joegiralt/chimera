@@ -5,6 +5,7 @@ extern crate std;
 use super::*;
 use crate::dsp::modal::loop_parts::allpass_phase_delay;
 use crate::dsp::note_to_freq;
+use crate::hw::SAMPLE_RATE;
 use crate::in_place::by_value;
 use std::boxed::Box;
 
@@ -144,9 +145,9 @@ fn a_refill_is_a_clear_and_a_pluck() {
         .into_iter()
         .flat_map(|c| [(c, None), (c, Some(2000.0))])
     {
-        let ens = Ensemble::new(0.0, 3.0, 48_000);
+        let ens = Ensemble::new(0.0, 3.0, SAMPLE_RATE);
         let pluck = |v: &mut StringVoice, note: u8| {
-            let f = (note_to_freq(note), 48_000);
+            let f = (note_to_freq(note), SAMPLE_RATE);
             v.pluck(f, None, 0.7, (0.0, ens), 0.3);
         };
         let mut a = voice();
@@ -154,7 +155,7 @@ fn a_refill_is_a_clear_and_a_pluck() {
         if let Some(p) = fit {
             a.string.fit(p);
         }
-        a.repluck(note_to_freq(second), 48_000);
+        a.repluck(note_to_freq(second), SAMPLE_RATE);
         let mut b = voice();
         pluck(&mut b, second);
         let (la, lb) = (a.string.line(), b.string.line());
@@ -174,8 +175,14 @@ fn a_refill_is_a_clear_and_a_pluck() {
 fn a_pluck_is_zero_mean() {
     for (note, color) in [(24, 0.0), (60, 0.8), (108, 1.0)] {
         let mut v = voice();
-        let ens = Ensemble::new(0.0, 3.0, 48_000);
-        v.pluck((note_to_freq(note), 48_000), None, 1.0, (0.0, ens), color);
+        let ens = Ensemble::new(0.0, 3.0, SAMPLE_RATE);
+        v.pluck(
+            (note_to_freq(note), SAMPLE_RATE),
+            None,
+            1.0,
+            (0.0, ens),
+            color,
+        );
         v.shape(0.2);
         let (line, len) = (v.string.line().0, v.string.delay);
         let mean = line[..len].iter().sum::<f32>() / len as f32;
@@ -189,7 +196,7 @@ fn a_pluck_is_zero_mean() {
 #[test]
 fn a_streamed_pluck_is_the_shaped_pluck() {
     for note in [31, 48, 96] {
-        let l = loop_at(note_to_freq(note), 48_000);
+        let l = loop_at(note_to_freq(note), SAMPLE_RATE);
         for beta in [0.0, 0.13, 0.5] {
             for passes in [0, 1, 7] {
                 let (mut a, mut b) = (voice(), voice());
@@ -226,8 +233,8 @@ fn render_is_tick_bit_for_bit() {
         for (structure, ens_mix) in [(None, 0.0), (Some(0.7), 0.0), (None, 0.5), (Some(1.0), 1.0)] {
             let (mut fast, mut slow) = (voice(), voice());
             for v in [&mut fast, &mut slow] {
-                let ens = Ensemble::new(1.0, 3.0, 48_000);
-                v.pluck((freq, 48_000), structure, 1.0, (ens_mix, ens), 0.8);
+                let ens = Ensemble::new(1.0, 3.0, SAMPLE_RATE);
+                v.pluck((freq, SAMPLE_RATE), structure, 1.0, (ens_mix, ens), 0.8);
                 v.shape(0.2);
             }
             for block in 0..200 {
@@ -258,9 +265,9 @@ fn a_drifted_ensemble_never_reads_past_its_reach() {
     for note in [31, 60, 96] {
         let (mut fast, mut slow) = (voice(), voice());
         for v in [&mut fast, &mut slow] {
-            let ens = Ensemble::new(1.0, 6.0, 48_000);
+            let ens = Ensemble::new(1.0, 6.0, SAMPLE_RATE);
             v.pluck(
-                (note_to_freq(note), 48_000),
+                (note_to_freq(note), SAMPLE_RATE),
                 Some(0.5),
                 1.0,
                 (1.0, ens),
@@ -355,13 +362,13 @@ fn dispersion_stays_in_tune_and_in_bounds() {
         let freq = note_to_freq(note);
         for s in [0.0, 0.5, 1.0] {
             v.pluck(
-                (freq, 48_000),
+                (freq, SAMPLE_RATE),
                 Some(s),
                 1.0,
                 (0.0, Ensemble::default()),
                 0.8,
             );
-            let (period, _, w) = loop_at(freq, 48_000);
+            let (period, _, w) = loop_at(freq, SAMPLE_RATE);
             let d = v.string.delay();
             assert!((MIN_LINE..=MAX_LINE).contains(&d), "{note} {s}: {d}");
             let a = Dispersion::coeff(s, period);

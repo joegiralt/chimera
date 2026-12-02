@@ -50,7 +50,7 @@ macro_rules! unroll {
 }
 
 /// The ring rate the lengths are laid out at.
-const FS: f32 = 24_000.0;
+const FS: f32 = crate::dsp::halfband::RING_HZ;
 /// Ring samples a millisecond.
 pub const PER_MS: f32 = FS / 1000.0;
 

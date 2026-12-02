@@ -123,7 +123,7 @@ impl Ensemble {
 mod tests {
     use super::*;
 
-    const SR: u32 = 48_000;
+    const SR: u32 = crate::hw::SAMPLE_RATE;
 
     /// Every head stays in `[2, delay − 2]`, or at 2 on a loop too short to
     /// swing (F7), and its older tap short of `reach`; `set` a block apart,

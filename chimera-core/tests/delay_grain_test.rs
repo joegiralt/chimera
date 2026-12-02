@@ -16,7 +16,7 @@ use chimera_core::dsp::delay::{DelayParams, DelayType, LINE_SCALE, MAX_DELAY_SAM
 use chimera_hal::BLOCK_SIZE;
 
 const N: usize = MAX_DELAY_SAMPLES;
-const FS: u32 = 48_000;
+const FS: u32 = chimera_hal::SAMPLE_RATE;
 
 fn rng(seed: u32) -> Rng {
     Rng::seeded(core::num::NonZeroU32::new(seed).unwrap())
