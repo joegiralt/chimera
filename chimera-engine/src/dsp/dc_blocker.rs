@@ -57,10 +57,11 @@ impl DcBlocker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hw::SAMPLE_RATE;
 
     /// |H(ω)| at `w` of a blocker at `hz`.
     fn gain(hz: f32, w: f64) -> f64 {
-        let dc = DcBlocker::new(hz, 48_000);
+        let dc = DcBlocker::new(hz, SAMPLE_RATE);
         let (r, g) = (dc.r as f64, dc.g as f64);
         // H = g·(1 − e^{−jω}) / (1 − r·e^{−jω})
         let (c, s) = (w.cos(), w.sin());
@@ -87,14 +88,19 @@ mod tests {
     /// at E1 (41 Hz).
     #[test]
     fn five_hz_keeps_the_bass() {
-        let db = |hz: f64| 20.0 * gain(5.0, core::f64::consts::TAU * hz / 48_000.0).log10();
+        let db = |hz: f64| {
+            20.0 * gain(5.0, core::f64::consts::TAU * hz / f64::from(SAMPLE_RATE)).log10()
+        };
         assert!(db(20.0) > -0.3, "{}", db(20.0));
         assert!(db(41.2) > -0.07, "{}", db(41.2));
     }
 
     #[test]
     fn run_is_process_bit_for_bit() {
-        let (mut a, mut b) = (DcBlocker::new(5.0, 48_000), DcBlocker::new(5.0, 48_000));
+        let (mut a, mut b) = (
+            DcBlocker::new(5.0, SAMPLE_RATE),
+            DcBlocker::new(5.0, SAMPLE_RATE),
+        );
         let mut buf: [f32; 64] = core::array::from_fn(|i| 0.3 + (i as f32 * 0.21).sin());
         let want: [f32; 64] = core::array::from_fn(|i| a.process(buf[i]));
         b.run(&mut buf);

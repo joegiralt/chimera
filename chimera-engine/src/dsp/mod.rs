@@ -295,7 +295,11 @@ pub struct Hz(f32);
 
 impl Hz {
     pub const fn new(v: f32) -> Hz {
-        Hz(clampf(v, 0.0, 24_000.0))
+        Hz(clampf(
+            v,
+            0.0,
+            crate::dsp::drum::types::SampleRate::HW.hz() / 2.0,
+        ))
     }
 
     pub const fn get(self) -> f32 {

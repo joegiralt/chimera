@@ -540,7 +540,7 @@ impl VarOsc {
         pm_scale: (0.0, 0.0),
         pm_jumps: 0,
         pm_at: [0; PM_JUMPS as usize],
-        inv_sr: 1.0 / 48_000.0,
+        inv_sr: 1.0 / crate::dsp::drum::types::SampleRate::HW.hz(),
         #[cfg(any(test, feature = "test-support"))]
         correction: Correction::On,
         held: 0.0,

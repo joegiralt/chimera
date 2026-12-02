@@ -589,13 +589,14 @@ mod kern {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hw::SAMPLE_RATE;
 
     /// Per block, the cycling forms repeat no faster than the block rate ÷ 8
     /// (spec § Rates, gap 8's ruling); per sample, and in one-shot forms,
     /// nothing is clamped.
     #[test]
     fn cycles_repeat_no_faster_than_the_clamp() {
-        let sr = 48_000;
+        let sr = SAMPLE_RATE;
         let max = block_rate_max(sr) / sr as f32; // cycles per sample
         let fastest = |f| {
             let mut p = FuncParams {
@@ -629,7 +630,7 @@ mod tests {
                 ..FuncParams::ENV
             };
             p.set_func(f);
-            let c = BCoefs::new(&p, &Slides::default(), 48_000, false);
+            let c = BCoefs::new(&p, &Slides::default(), SAMPLE_RATE, false);
             let mut g = FuncGen::new();
             g.set(&c);
             if key {
@@ -653,7 +654,7 @@ mod tests {
         ] {
             let mut p = FuncParams::ENV;
             p.set_func(f);
-            let c = BCoefs::new(&p, &Slides::default(), 48_000, false);
+            let c = BCoefs::new(&p, &Slides::default(), SAMPLE_RATE, false);
             let mut g = FuncGen::new();
             g.set(&c);
             g.enter_env(0.0, false);

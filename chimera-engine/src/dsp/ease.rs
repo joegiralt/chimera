@@ -135,10 +135,11 @@ pub fn step_of((from, to): (f32, f32), len: usize) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hw::SAMPLE_RATE;
 
     #[test]
     fn an_ease_lands_first_then_glides() {
-        let k = ease_coeff(48_000);
+        let k = ease_coeff(SAMPLE_RATE);
         let mut e = Ease::default();
         assert_eq!(e.step(0.5, k), (0.5, 0.5));
         let (from, to) = e.step(1.0, k);

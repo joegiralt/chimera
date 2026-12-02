@@ -91,7 +91,7 @@ chimera-engine/src/dsp/drum/view.rs 2
 chimera-engine/src/dsp/filter/coef.rs 1
 chimera-engine/src/dsp/grain/core.rs 2
 chimera-engine/src/dsp/lfo.rs 1
-chimera-engine/src/dsp/mod.rs 11
+chimera-engine/src/dsp/mod.rs 10
 chimera-engine/src/dsp/modulator/func.rs 6
 chimera-engine/src/dsp/rev/burst.rs 2
 chimera-engine/src/dsp/rev/parts.rs 3

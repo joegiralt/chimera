@@ -260,7 +260,7 @@ pub(crate) mod rig {
 
     pub fn sine(b: usize, amp: f32, hz: f32) -> [f32; BLOCK_SIZE] {
         core::array::from_fn(|i| {
-            let t = (b * BLOCK_SIZE + i) as f32 / 48_000.0;
+            let t = (b * BLOCK_SIZE + i) as f32 / crate::hw::SAMPLE_RATE as f32;
             amp * libm::sinf(core::f32::consts::TAU * hz * t)
         })
     }
