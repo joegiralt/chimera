@@ -80,11 +80,26 @@ pub(super) fn worst_dry_delay(s: &mut AudioShared, b: u32) {
 /// `STEP` / 128 (ADR 0361's TAIL rows).
 #[cfg(feature = "bench-stress")]
 pub(super) fn tail<const STEP: u8>(shared: &mut AudioShared, block: u32) {
+    tail_beside::<STEP, 0>(shared, block);
+}
+
+/// `tail`, with the effects in `KEEP` (bit 1 the chorus, 2 the delay) still
+/// fed after it, REV SEND 0: the reverb rests after its tail beside them
+/// (ADR 0367's TAIL CHO, DLY and CD rows).
+#[cfg(feature = "bench-stress")]
+pub(super) fn tail_beside<const STEP: u8, const KEEP: u8>(shared: &mut AudioShared, block: u32) {
     worst_steady(shared, block);
     (shared.fx.reverb.time, shared.fx.reverb.damping) = (0.5, f32::from(STEP) / 128.0);
-    let send = SendLevel::new(if block < TAIL_FED { 0.5 } else { 0.0 });
+    let fed = block < TAIL_FED;
+    if !fed && KEEP != 0 {
+        shared.fx.delay.rev_send = SendLevel::OFF;
+    }
+    let sends = core::array::from_fn(|fx| {
+        let kept = KEEP & (1 << fx) != 0;
+        SendLevel::new(if fed || kept { 0.5 } else { 0.0 })
+    });
     for part in shared.parts.iter_mut() {
-        part.params.out.sends = [send; FX_SENDS];
+        part.params.out.sends = sends;
     }
 }
 

@@ -17,6 +17,8 @@ pub(super) struct Stress {
     pub(super) billed: u32,
     /// Notes refused over the timed blocks: ORBIT's, with `orbit`.
     pub(super) refused: u32,
+    /// The timed block the costliest came in.
+    pub(super) at: u32,
 }
 
 /// A STRESS run's wake (ADR 0261's readings).
@@ -30,6 +32,26 @@ pub(super) struct Wake {
 }
 #[cfg(feature = "bench-stress")]
 pub(super) const WAKE_AT: u32 = 100;
+/// A wake's keys, one every `KEY_EVERY` warm blocks: past a steal's fade.
+pub(super) const KEY_EVERY: u32 = 8;
+
+/// A wake run's warm block `block`: Parts 1–5's six keys each, one at a
+/// time after Part 6's, so the pool fills to its budget as playing fills
+/// it and no strike lands in the timed blocks (ADR 0367).
+#[inline(never)]
+pub(super) fn spread_key(inst: &mut Instrument, shared: &AudioShared, block: u32) {
+    let key = block / KEY_EVERY;
+    let part = (key / 6) as usize;
+    if !block.is_multiple_of(KEY_EVERY) || part >= MAX_PARTS - 1 {
+        return;
+    }
+    let ev = NoteEvent {
+        channel: shared.parts[part].mix.channel,
+        note: MidiNote::new(36 + 12 * (key % 6) as u8).unwrap_or(MidiNote::A4),
+        kind: NoteKind::On(Velocity::DEFAULT),
+    };
+    inst.handle_with(ev, shared, &NO_POOL);
+}
 /// Past the delay's first repeat (TIME 500 ms, 375 blocks), so it sounds.
 #[cfg(feature = "bench-stress")]
 pub(super) const REPEAT_AT: u32 = 600;
