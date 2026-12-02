@@ -21,6 +21,7 @@ use chimera_core::dsp::tape_engine::{
     STRETCH_DEFAULTS, StretchKnobs, StretchType, TapeEngine, TapeEngineParams, TapeMachine, Way,
 };
 use chimera_hal::BLOCK_SIZE;
+use common::db_floored;
 use common::tape::held_plain;
 
 const SR: u32 = chimera_hal::SAMPLE_RATE;
@@ -116,10 +117,6 @@ fn saw(secs: f32) -> Vec<f32> {
         .collect()
 }
 
-fn db(x: f32) -> f32 {
-    20.0 * x.max(1e-9).log10()
-}
-
 fn rms(x: &[f32]) -> f32 {
     (x.iter().map(|v| v * v).sum::<f32>() / x.len().max(1) as f32).sqrt()
 }
@@ -137,14 +134,14 @@ fn fall(x: &[f32], d: f32) -> f32 {
         .fold((0, 0.0f32), |a, (i, &v)| if v > a.1 { (i, v) } else { a });
     f[i..]
         .iter()
-        .position(|&v| db(v) < db(p) - d)
+        .position(|&v| db_floored(v) < db_floored(p) - d)
         .map_or(f32::INFINITY, |k| (i + k) as f32 * 0.01)
 }
 
 /// The splice tremolo: the RMS of 10 ms frames' dB about a 0.2 s moving
 /// mean, over `[t0, t1)` s.
 fn ripple(x: &[f32], t0: f32, t1: f32) -> f32 {
-    let f: Vec<f32> = frames(x, 10.0).iter().map(|&v| db(v)).collect();
+    let f: Vec<f32> = frames(x, 10.0).iter().map(|&v| db_floored(v)).collect();
     let (a, b) = ((t0 * 100.0) as usize, ((t1 * 100.0) as usize).min(f.len()));
     let mut acc = (0.0, 0);
     for i in a.max(10)..b.saturating_sub(10) {
@@ -287,7 +284,7 @@ fn one_times_is_the_source() {
         let b = play(&|_| stretch(1.25, 0.0, true), &v, 60, 1.2);
         let n = (1.1 * FS) as usize;
         let d: Vec<f32> = (0..n).map(|i| a[i] - b[i]).collect();
-        let null = db(rms(&d)) - db(rms(&a[..n]));
+        let null = db_floored(rms(&d)) - db_floored(rms(&a[..n]));
         eprintln!("null {null:.1} dB");
         assert!(null < -40.0, "null {null:.1} dB");
         let c = play(
@@ -296,7 +293,7 @@ fn one_times_is_the_source() {
             60,
             1.2,
         );
-        let dl = db(rms(&c[..n])) - db(rms(&a[..n]));
+        let dl = db_floored(rms(&c[..n])) - db_floored(rms(&a[..n]));
         eprintln!("SPRAY's level {dl:+.2} dB");
         assert!(dl.abs() < 0.5, "SPRAY's level {dl:+.2} dB");
     }
@@ -312,7 +309,7 @@ fn level_holds_stretched() {
     for secs in [2.0, 4.0, 8.0] {
         for spray in [0.0, STRETCH_DEFAULTS.spray, 1.0] {
             let x = play(&|_| stretch(secs, spray, false), &v, 60, 1.0);
-            let dl = db(rms(&x[(0.1 * FS) as usize..])) - db(a);
+            let dl = db_floored(rms(&x[(0.1 * FS) as usize..])) - db_floored(a);
             eprintln!("{secs} s SPRAY {spray}: {dl:+.2} dB");
             assert!(dl.abs() < 1.0, "{secs} s SPRAY {spray}: {dl:+.2} dB");
         }
@@ -418,7 +415,11 @@ fn end_holds_or_stops() {
             assert!(ended < 1.3, "STOP ends at {ended}");
             assert_eq!(late, 0.0);
         } else {
-            assert!(db(late) > -20.0, "HOLD sounds at 2 s: {}", db(late));
+            assert!(
+                db_floored(late) > -20.0,
+                "HOLD sounds at 2 s: {}",
+                db_floored(late)
+            );
             assert!((ended - (1.0 + HOLD_S)).abs() < 0.4, "HOLD ends at {ended}");
         }
     }
@@ -454,7 +455,7 @@ fn speed_0_freezes() {
     assert!(h.iter().all(|&x| x == h[0]), "the pointer moved");
     let r = ripple(&out, 1.0, 3.9);
     assert!(r < 0.5, "frozen ripple {r}");
-    assert!(db(rms(&out[(3.0 * FS) as usize..])) > -20.0);
+    assert!(db_floored(rms(&out[(3.0 * FS) as usize..])) > -20.0);
 }
 
 /// NaN or out-of-range params play finite samples.
@@ -709,7 +710,10 @@ fn unpitched_tones_hold_their_level() {
             let (lo, hi) = f
                 .iter()
                 .fold((f32::MAX, 0.0f32), |(l, h), &r| (l.min(r), h.max(r)));
-            let (lo, hi) = (db(lo) - db(want), db(hi) - db(want));
+            let (lo, hi) = (
+                db_floored(lo) - db_floored(want),
+                db_floored(hi) - db_floored(want),
+            );
             eprintln!("{name} SPEED {motion} START {start} SPRAY {spray}: {lo:+.1} .. {hi:+.1} dB");
             if !(lo > -3.0 && hi < 3.0) {
                 bad.push(format!("{name} SPEED {motion} START {start} SPRAY {spray}"));

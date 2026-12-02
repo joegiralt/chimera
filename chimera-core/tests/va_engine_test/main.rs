@@ -19,6 +19,7 @@ use chimera_core::hw::Cost;
 use chimera_core::project::PartId;
 use chimera_core::voice_alloc::VoiceIdx;
 use chimera_hal::BLOCK_SIZE;
+use common::peak;
 use common::spectrum::{alias_db, alias_db_lattice, peak_hz, tri_reference};
 
 mod audible;
@@ -124,10 +125,6 @@ fn sine() -> VaParams {
 
 fn rms(x: &[f32]) -> f64 {
     (x.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>() / x.len() as f64).sqrt()
-}
-
-fn peak(x: &[f32]) -> f32 {
-    x.iter().fold(0.0f32, |m, v| m.max(v.abs()))
 }
 
 /// The largest second difference from block 2 on.
