@@ -62,7 +62,9 @@ fn filter_bills_each_type_and_mode() {
 /// a CUTOFF or RES route, a FREQ or a Q tap. Each figure is the moving
 /// loop with its block (and `ramps`' fill) less the steady one, counted:
 /// CLEAN LP4 150 − 75, the 2040 REV2 170 − 110 (EXP 190 − 135), DIRTY's
-/// one loop 0; `TapShape::apply` 48.45 instructions, 80.
+/// one loop 0; `TapShape::apply` 48.45 instructions, 80. At INIT's 20 kHz
+/// an LFO on CUTOFF sweeps CLEAN LP4's open top: its loop bills once, for
+/// the sweep and the taps alike (ADR 0371).
 #[test]
 fn the_moving_path_bills_once() {
     use chimera_core::dsp::filter::{CLEAN_MOVE_COST, K2040_MOVE_COST};
@@ -86,7 +88,7 @@ fn the_moving_path_bills_once() {
         assert_eq!(Voice::filter_cost(&p, &cutoff_lfo(0)), steady, "{k:?} 0");
         assert_eq!(
             Voice::filter_cost(&p, &cutoff_lfo(64)),
-            steady + mv,
+            steady + mv + k.open_cost(),
             "{k:?}"
         );
         let mut res = ModState::with_sources(8);
@@ -301,4 +303,66 @@ fn dirty_bills_nothing_over_lp24() {
             assert_eq!(Voice::cost(&p, &mods), clean, "{m:?} {v:?}");
         }
     }
+}
+
+/// ADR 0371: a CUTOFF route that can sweep CLEAN LP4 into its open top
+/// bills the band's loop, `CLEAN_OPEN_COST`. The bench's ENV TOP (1 OP,
+/// LP4 at 16 kHz, ENV 2 BURST CYC into CUTOFF at 127) reads 798 on the
+/// 0.4.1 unit (rev V at 480 MHz, 10b08f49, 12 voices), billed 596 before.
+#[test]
+fn a_cutoff_route_into_the_open_top_bills_its_loop() {
+    use chimera_core::dsp::filter::{CLEAN_OPEN_COST, FB_COST};
+    use chimera_core::dsp::modulator::{EnvForm, EnvType, Func};
+    use chimera_core::modulation::CUTOFF;
+    assert_eq!(CLEAN_OPEN_COST, Cost(225));
+    let mut params = ParamSnapshot::for_engine(EngineType::Algo);
+    for (idx, op) in params.algo.ops.iter_mut().enumerate() {
+        op.level = if idx == 0 { 99 } else { 0 };
+    }
+    assert!(params.filter.set_mode(FilterMode::Lp24));
+    params.filter.cutoff = 16_000.0;
+    let env = &mut params.envelopes[1];
+    env.env_type = EnvType::B;
+    env.func.set_func(Func::Burst(EnvForm::Cycle));
+    env.func.shape = 0.8;
+    let route = |source: ModSource, amount: i8| {
+        let mut mods = ModState::with_sources(MAX_MOD_SOURCES);
+        assert!(mods.set_route_addr(source.index(), CUTOFF, amount));
+        mods
+    };
+    let env_top = route(ModSource::Env2, 127);
+    let bill = Voice::cost(&params, &env_top);
+    assert!(bill >= Cost(798), "ENV TOP: {bill:?}");
+    let swept = Voice::filter_cost(&params, &env_top);
+    let unswept = Cost(swept.0 - CLEAN_OPEN_COST.0);
+    // LP2 has no open top.
+    let mut lp2 = params.clone();
+    assert!(lp2.filter.set_mode(FilterMode::Lp12));
+    assert_eq!(Voice::filter_cost(&lp2, &env_top), unswept, "LP2");
+    // VEL at 10 from 1 kHz reaches 1.7 kHz: under the band.
+    let mut low = params.clone();
+    low.filter.cutoff = 1_000.0;
+    assert_eq!(
+        Voice::filter_cost(&low, &route(ModSource::Vel, 10)),
+        unswept,
+        "short"
+    );
+    // At the top, ENV A pushing up holds it there; an LFO sweeps it down.
+    let mut top = params.clone();
+    top.filter.cutoff = 20_000.0;
+    top.envelopes[1].env_type = EnvType::A;
+    assert_eq!(
+        Voice::filter_cost(&top, &route(ModSource::Env2, 40)),
+        unswept,
+        "pinned"
+    );
+    assert_eq!(
+        Voice::filter_cost(&top, &route(ModSource::Env2, -40)),
+        swept
+    );
+    assert_eq!(Voice::filter_cost(&top, &route(ModSource::Lfo1, 40)), swept);
+    // Under FB too the loop bills once.
+    let mut fed = params.clone();
+    fed.filter.fb = 0.5;
+    assert_eq!(Voice::filter_cost(&fed, &env_top), swept + FB_COST);
 }

@@ -63,7 +63,9 @@ fn an_amp_hit_keeps_its_amp_bill_when_opened() {
 /// A LADDER hit with a CUTOFF route at 0 beside a VOLUME route (so its
 /// mods run), its pad republished on CLEAN with the CUTOFF route up: the
 /// hit's amounts glide up, so it runs LADDER's moving path, and books it
-/// (private #977).
+/// (private #977); the CLEAN shape it is republished on books its own,
+/// its open top in it (a pad's CUTOFF route may sweep LP4 there, ADR
+/// 0371), when that costs more.
 #[test]
 fn a_hit_whose_filter_route_rises_books_its_moving_path() {
     let at = |kind, a| {
@@ -74,7 +76,10 @@ fn a_hit_whose_filter_route_rises_books_its_moving_path() {
         })
     };
     let [before, mid, _] = rebooked(5, &at(FilterKind::Ladder, 0), &at(FilterKind::Svf, 64));
-    assert_eq!(mid, before + FilterKind::Ladder.move_cost());
+    let (ladder, clean) = (FilterKind::Ladder, FilterKind::Svf);
+    let steady = ladder.cost(chimera_core::dsp::filter::K2040Voice::Rev2);
+    let moving = (steady + ladder.move_cost()).max(clean.move_cost() + clean.open_cost());
+    assert_eq!(mid, before + Cost(moving.0 - steady.0));
 }
 
 /// Eight Part 1 hits on a budget that admits all, then two notes on the
