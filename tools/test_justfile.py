@@ -15,7 +15,7 @@ def recipes():
     column 0, its body indented."""
     out, name = {}, None
     for l in (ROOT / "Justfile").read_text().splitlines():
-        m = re.match(r"([a-z][\w-]*)( [^:]*)?:( |$)", l)
+        m = re.match(r"([a-z_][\w-]*)( [^:]*)?:( |$)", l)
         if m:
             name = m.group(1)
             out[name] = []
@@ -201,11 +201,10 @@ class Itcm(unittest.TestCase):
     def test_check_splits_sd_probe_as_its_flash_recipe_does(self):
         # sd-probe links no synth and leaves ITCM empty: its split
         # runs in `check`, so check-itcm can't break `flash-sd-probe` unseen.
-        split = "just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-sd-probe"
+        split = "just _fw target/chimera-sd-probe --no-default-features --features sd-probe"
         self.assertIn(split, "\n".join(recipes()["flash-sd-probe"]))
-        body = check_body()
-        i = next(n for n, l in enumerate(body) if "--features sd-probe" in l)
-        self.assertIn(split, "\n".join(body[i + 1 : i + 3]))
+        self.assertIn(split, "\n".join(check_body()))
+        self.assertIn("just bank2-split {{elf}} {{out}}", "\n".join(recipes()["_fw"]))
 
     def test_check_itcm_reads_the_residents_file(self):
         self.assertIn("tools/check_itcm.py", "\n".join(recipes()["check-itcm"]))

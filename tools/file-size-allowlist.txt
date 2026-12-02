@@ -1,5 +1,0 @@
-# Rust files over the 2,000-line hard limit (ADR 0342), each at its line
-# count: a ratchet that only goes down. `just check` fails if one grows, if
-# one shrank and its line was not lowered, or if one is back under 2,000
-# and still listed (`FILE_SIZE_LOWER=1 just file-size` lowers and drops).
-# Never add a file: split it (CONTRIBUTING.md, Code rules).
