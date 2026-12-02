@@ -11,7 +11,7 @@ use chimera_core::params::FilterParams;
 use chimera_core::taps::{TapLane, TapRows};
 use chimera_hal::BLOCK_SIZE;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 fn lp4() -> FilterParams {
     let p = FilterParams::default();

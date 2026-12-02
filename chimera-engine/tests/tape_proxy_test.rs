@@ -21,7 +21,7 @@ use chimera_engine::source_table::{AudioToken, SourceTable};
 use chimera_engine::storage::twelve::pack12;
 use chimera_hal::BLOCK_SIZE;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const RATE: u16 = 48_000;
 const FRAMES: usize = 9_600;
 

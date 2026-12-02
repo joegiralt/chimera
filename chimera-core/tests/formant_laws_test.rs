@@ -258,7 +258,7 @@ fn cycles_to_phase_wraps() {
 /// A grain train at `fc` Hz, one window of `len` samples per `period`.
 fn train(fc: f32, period: usize, len: usize, s: Skirt) -> Vec<f32> {
     let sr = common::SR as f32;
-    (0..48_000)
+    (0..common::SR as usize)
         .map(|n| {
             let t = (n % period) as f32;
             let x = t / len as f32;
@@ -277,7 +277,7 @@ fn the_helpers_read_a_known_train() {
     let out = train(1000.0, 218, 150, Skirt::S1);
     let grid: Vec<f32> = (1..)
         .map(|k| k as f32 * common::SR as f32 / 218.0)
-        .take_while(|&h| h < 24_000.0)
+        .take_while(|&h| h < common::SR as f32 / 2.0)
         .collect();
     assert!(
         off_grid_db(&out, &grid) < -80.0,

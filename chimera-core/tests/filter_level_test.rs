@@ -27,7 +27,7 @@ use chimera_core::storage::{
     FileKind, Generation, Header, MIGRATIONS, RecordTag, TRANSLATIONS, decode_block, write_file,
 };
 use chimera_core::{MidiNote, Velocity};
-use chimera_hal::BLOCK_SIZE;
+use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 use common::Rig;
 use common::codec_util::{VecSink, decode};
 use common::sweep::{Bench, Param, Patch, Tape, registry};
@@ -101,7 +101,7 @@ fn held_rms(filter: FilterParams) -> f32 {
     let mut p: ParamSnapshot = factory_sound(4).unwrap().params;
     p.filter = filter;
     let mods = ModState::new();
-    let mut rig = Rig::new(chimera_hal::SAMPLE_RATE);
+    let mut rig = Rig::new(SAMPLE_RATE);
     rig.note_on(MidiNote::new(48).unwrap(), Velocity::new(100).unwrap(), &p);
     let mut buf = [0.0f32; BLOCK_SIZE];
     let mut sum = 0.0f64;
@@ -221,7 +221,7 @@ fn sine_voice(blocks: usize, mods: &ModState, at: impl Fn(usize, &mut ParamSnaps
         op.level = if i == 0 { 99 } else { 0 };
     }
     (p.filter.cutoff, p.filter.resonance) = (20_000.0, 0.0);
-    let mut rig = Rig::new(chimera_hal::SAMPLE_RATE);
+    let mut rig = Rig::new(SAMPLE_RATE);
     at(0, &mut p);
     rig.note_on(MidiNote::new(45).unwrap(), Velocity::new(100).unwrap(), &p);
     let mut out = Vec::new();
@@ -338,22 +338,27 @@ fn a_fresh_filter_clips_from_its_first_sample() {
     p.level = 0.75;
     let mut warm = Clean::new();
     for _ in 0..20 {
-        warm.process(&mut [0.0; BLOCK_SIZE], &p, 48_000, &FilterMods::NONE);
+        warm.process(&mut [0.0; BLOCK_SIZE], &p, SAMPLE_RATE, &FilterMods::NONE);
     }
     let (mut a, mut b) = (sine(0.9, 3), sine(0.9, 3));
-    Clean::new().process(&mut a, &p, 48_000, &FilterMods::NONE);
-    warm.process(&mut b, &p, 48_000, &FilterMods::NONE);
+    Clean::new().process(&mut a, &p, SAMPLE_RATE, &FilterMods::NONE);
+    warm.process(&mut b, &p, SAMPLE_RATE, &FilterMods::NONE);
     assert_eq!(a, b);
     // A voice reused from a note at LEVEL ½ (gate shut) starts fresh too.
     let mut reused = Clean::new();
     let mut half = p;
     half.level = 0.5;
     for _ in 0..20 {
-        reused.process(&mut [0.0; BLOCK_SIZE], &half, 48_000, &FilterMods::NONE);
+        reused.process(
+            &mut [0.0; BLOCK_SIZE],
+            &half,
+            SAMPLE_RATE,
+            &FilterMods::NONE,
+        );
     }
     reused.reset();
     let mut c = sine(0.9, 3);
-    reused.process(&mut c, &p, 48_000, &FilterMods::NONE);
+    reused.process(&mut c, &p, SAMPLE_RATE, &FilterMods::NONE);
     assert_eq!(c, a);
 }
 
@@ -396,7 +401,7 @@ fn a_voice_reports_its_clipper_running() {
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
     p.algo = chimera_core::dsp::algo::params::AlgoParams::single(WaveId::SAW);
     p.filter.level = 0.75;
-    let mut rig = Rig::new(chimera_hal::SAMPLE_RATE);
+    let mut rig = Rig::new(SAMPLE_RATE);
     rig.note_on(MidiNote::new(45).unwrap(), Velocity::new(127).unwrap(), &p);
     let mut buf = [0.0f32; BLOCK_SIZE];
     for _ in 0..20 {
@@ -551,7 +556,7 @@ fn voice_clip(level: f32, amp: f32) -> f32 {
     p.algo = chimera_core::dsp::algo::params::AlgoParams::single(WaveId::SAW);
     p.algo.ops[0].level = (99.0 * amp) as u8;
     (p.filter.cutoff, p.filter.level) = (20_000.0, level);
-    let mut rig = Rig::new(chimera_hal::SAMPLE_RATE);
+    let mut rig = Rig::new(SAMPLE_RATE);
     rig.note_on(MidiNote::new(45).unwrap(), Velocity::new(127).unwrap(), &p);
     let mut buf = [0.0f32; BLOCK_SIZE];
     let mut most = 0.0f32;
@@ -584,7 +589,7 @@ fn led_is_zero_when_off_and_rises_with_level() {
         for b in 0..20 {
             let mut x = saw_block(b).map(|v| v / g);
             assert_eq!(
-                c.process(&mut x, &p, 48_000, &FilterMods::NONE),
+                c.process(&mut x, &p, SAMPLE_RATE, &FilterMods::NONE),
                 Clip::ZERO,
                 "LEVEL {l}"
             );
@@ -605,7 +610,7 @@ fn led_is_zero_when_off_and_rises_with_level() {
     let mut most = 0.0f32;
     for b in 0..20 {
         most = most.max(
-            c.process(&mut saw_block(b), &p, 48_000, &FilterMods::NONE)
+            c.process(&mut saw_block(b), &p, SAMPLE_RATE, &FilterMods::NONE)
                 .get(),
         );
     }

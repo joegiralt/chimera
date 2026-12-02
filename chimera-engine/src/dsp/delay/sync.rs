@@ -291,6 +291,7 @@ pub(super) fn glide(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hw::SAMPLE_RATE;
     extern crate std;
     use std::boxed::Box;
 
@@ -310,7 +311,7 @@ mod tests {
             for s in &mut buf {
                 *s = crate::dsp::xorshift_noise(&mut rng) * 0.5;
             }
-            d.play(&mut buf, &p, Tempo(120.0), 48_000);
+            d.play(&mut buf, &p, Tempo(120.0), SAMPLE_RATE);
         }
         (d, p)
     }
@@ -321,12 +322,12 @@ mod tests {
     fn a_still_glide_is_the_plain_block() {
         let (mut a, p) = warm();
         let (mut b, _) = warm();
-        let tap = Tap::new(&p, 48_000);
+        let tap = Tap::new(&p, SAMPLE_RATE);
         let input: [f32; BLOCK_SIZE] = core::array::from_fn(|i| (i as f32 * 0.37).sin() * 0.4);
         let (mut x, mut y) = (input, input);
-        let e = a.eased(&p, 48_000);
+        let e = a.eased(&p, SAMPLE_RATE);
         span::<false, true, false>(&mut a, &mut x, &tap, e, Slide::STILL, false);
-        let e = b.eased(&p, 48_000);
+        let e = b.eased(&p, SAMPLE_RATE);
         let still = Slide {
             lands: b.time,
             ..Slide::STILL
@@ -349,13 +350,13 @@ mod tests {
         let (mut d, p) = warm();
         assert_eq!((d.time, d.speed), (18_000.0, 0.0));
         d.speed = 0.01;
-        let (tap, slide) = aim(&mut d, &p, Tempo(120.0), 48_000);
+        let (tap, slide) = aim(&mut d, &p, Tempo(120.0), SAMPLE_RATE);
         let s = slide.expect("a block to stop in");
         assert_eq!((s.from, s.lands), (0.01, 18_000.0));
         assert_eq!(d.speed, 0.0);
-        let e = d.eased(&p, 48_000);
+        let e = d.eased(&p, SAMPLE_RATE);
         glide(&mut d, &mut [0.0; BLOCK_SIZE], &tap, e, s, false);
-        assert_eq!(aim(&mut d, &p, Tempo(120.0), 48_000).1, None);
+        assert_eq!(aim(&mut d, &p, Tempo(120.0), SAMPLE_RATE).1, None);
         assert_eq!((d.time, d.speed, d.fade), (18_000.0, 0.0, 0));
     }
 

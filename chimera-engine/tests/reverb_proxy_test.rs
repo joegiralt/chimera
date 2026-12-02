@@ -18,7 +18,7 @@ use chimera_engine::dsp::rev::sync::Tempo;
 use chimera_engine::dsp::reverb::{ReverbParams, ReverbType};
 use chimera_hal::BLOCK_SIZE;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const BLOCKS: usize = 6 * 80;
 
 fn noise(seed: &mut u32) -> f32 {

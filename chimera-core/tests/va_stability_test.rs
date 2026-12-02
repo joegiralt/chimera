@@ -10,14 +10,15 @@ use chimera_core::dsp::va::stability::{
     Character, DRIFT_OWN_CENTS, DRIFT_SHARED_CENTS, Depth, JITTER_CENTS, JitterScale, SALT_SCALE,
     SALT_TAU, SALT_TRIM, Seed, Stability, TRIM_CENTS, depth,
 };
+use chimera_hal::SAMPLE_RATE;
 
 const RATES: [f32; 4] = [
     44_100.0 / 64.0,
-    48_000.0 / 64.0,
+    SAMPLE_RATE as f32 / 64.0,
     96_000.0 / 64.0,
     192_000.0 / 64.0,
 ];
-const BLOCK: f32 = 48_000.0 / 64.0;
+const BLOCK: f32 = SAMPLE_RATE as f32 / 64.0;
 const C7: f32 = 2093.0;
 const C4: f32 = 261.63;
 const A2: f32 = 110.0;

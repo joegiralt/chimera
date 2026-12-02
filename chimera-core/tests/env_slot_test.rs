@@ -9,7 +9,7 @@ use chimera_core::dsp::modulator::func::Slides;
 use chimera_core::dsp::modulator::{EnvForm, EnvType, Func, FuncMode, LfoForm};
 use chimera_core::params::{EnvParams, ParamSnapshot};
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 fn a() -> EnvParams {
     EnvParams::default()

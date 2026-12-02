@@ -20,7 +20,7 @@ use chimera_hal::BLOCK_SIZE;
 use common::rev::{Noise, blocks, check_smear_bound, max_d2, run, tail_pitch_hz, tone};
 use common::{SR, fnv1a};
 
-const FS_RING: f32 = 24_000.0;
+const FS_RING: f32 = (chimera_hal::SAMPLE_RATE / 2) as f32;
 
 fn tick(
     rv: &mut Reverb,

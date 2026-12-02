@@ -7,7 +7,7 @@
 use chimera_core::dsp::halfband::{Decimator, HALF, Interpolator, ODD_TAPS};
 use chimera_hal::BLOCK_SIZE;
 
-const SR: f32 = 48_000.0;
+const SR: f32 = chimera_hal::SAMPLE_RATE as f32;
 
 fn sine(hz: f32, rate: f32, n: usize) -> Vec<f32> {
     (0..n)
@@ -86,7 +86,7 @@ fn interpolation_keeps_the_passband_and_rejects_the_image() {
         let y = interpolate(&z);
         let g = db(rms(&y), rms(&z));
         assert!(g.abs() <= 0.06, "{hz} Hz: {g} dB");
-        let image = 24_000.0 - hz as f64;
+        let image = f64::from(SR) / 2.0 - hz as f64;
         let r =
             10.0 * (goertzel(&y, image, SR as f64) / goertzel(&y, hz as f64, SR as f64)).log10();
         assert!(r <= -43.0, "{hz} Hz, image at {image} Hz: {r} dB");

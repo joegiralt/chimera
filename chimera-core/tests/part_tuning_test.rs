@@ -15,7 +15,7 @@ use std::sync::Mutex;
 use chimera_core::tuning::TUNINGS;
 use common::InstRig;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 static LOCK: Mutex<()> = Mutex::new(());
 
 fn rig() -> InstRig {

@@ -9,7 +9,7 @@ use chimera_core::dsp::modulator::func::{BCoefs, FuncGen, Slides};
 use chimera_core::dsp::modulator::{EnvForm, Func, FuncParams, LfoForm};
 use chimera_hal::BLOCK_SIZE;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 fn fnv(h: &mut u64, x: f32) {
     for byte in x.to_bits().to_le_bytes() {

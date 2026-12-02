@@ -8,7 +8,7 @@ use chimera_core::MidiNote;
 use chimera_core::dsp::algo::env::{EnvCoefs, EnvRates, OpEnv, Stage};
 use chimera_core::ui::{draw, theme, viz};
 
-const SR: f32 = 48_000.0;
+const SR: f32 = chimera_hal::SAMPLE_RATE as f32;
 
 fn rates(ar: u8, d1r: u8, d1l: u8, d2r: u8, rr: u8) -> EnvRates {
     EnvRates {

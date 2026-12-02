@@ -87,7 +87,7 @@ pub fn maxnm(a: f32, b: f32) -> f32 {
 }
 
 /// Fast sine approximation using 1024-entry LUT with linear interpolation.
-/// Input: theta in radians (any range, wraps automatically).
+/// Input: theta in radians, wrapped; the range is `fast_sin_turns`'s in turns.
 /// ~10 cycles on Cortex-M7 vs ~500 for libm::sinf.
 #[inline(always)]
 pub fn fast_sin(theta: f32) -> f32 {
@@ -95,22 +95,25 @@ pub fn fast_sin(theta: f32) -> f32 {
     fast_sin_turns(theta * INV_TAU)
 }
 
-/// `fast_sin` of `turn` whole turns (any range).
+/// `fast_sin` of `turn` whole turns, exact to the table for |turn| < 2³¹
+/// (past 2²⁴ every f32 is a whole turn, so 0). Outside that, ±inf and NaN
+/// never panic but give no meaningful value.
 #[inline(always)]
 pub fn fast_sin_turns(turn: f32) -> f32 {
-    // Normalize to 0.0..1.0
+    // Into [0, 1]: the i32 cast truncates toward zero, one less for negatives.
+    // Wrapping ops compile to the same code and only differ where the cast
+    // saturates, outside the range above.
     let mut t = turn;
-    // Fast floor: cast to i32 truncates toward zero; adjust for negatives
     t -= if t >= 0.0 {
         t as i32 as f32
     } else {
-        (t as i32 - 1) as f32
+        (t as i32).wrapping_sub(1) as f32
     };
     let idx_f = t * 1024.0;
     let idx = idx_f as usize;
     let frac = idx_f - idx as f32;
     let a = SINE_LUT[idx & 1023];
-    let b = SINE_LUT[(idx + 1) & 1023];
+    let b = SINE_LUT[idx.wrapping_add(1) & 1023];
     a + (b - a) * frac
 }
 
@@ -292,7 +295,7 @@ pub struct Hz(f32);
 
 impl Hz {
     pub const fn new(v: f32) -> Hz {
-        Hz(clampf(v, 0.0, 24_000.0))
+        Hz(clampf(v, 0.0, crate::hw::SAMPLE_RATE_HZ / 2.0))
     }
 
     pub const fn get(self) -> f32 {
@@ -421,5 +424,39 @@ mod sine_lut_tests {
             })
             .fold(0.0f32, f32::max);
         assert!(worst < 6e-6, "worst {worst}");
+    }
+
+    /// Whole turns and their fractions agree with sin up to |turn| < 2³¹,
+    /// either sign; past 2²⁴ every f32 is a whole turn.
+    #[test]
+    fn fast_sin_turns_holds_its_range() {
+        let mut turn = 1.0e-3f32;
+        while turn < 2.0e9 {
+            for each in [turn, -turn, turn + 0.25, -turn - 0.25] {
+                let reference = libm::sin(core::f64::consts::TAU * (each as f64).fract()) as f32;
+                let got = super::fast_sin_turns(each);
+                assert!(
+                    (got - reference).abs() < 6e-6,
+                    "{each}: {got} vs {reference}"
+                );
+            }
+            turn *= 1.37;
+        }
+    }
+
+    /// Outside the range nothing panics, even with overflow checks on.
+    #[test]
+    fn fast_sin_turns_never_panics() {
+        for turn in [
+            3.0e9,
+            -3.0e9,
+            f32::MAX,
+            f32::MIN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+        ] {
+            let _: f32 = super::fast_sin_turns(turn);
+        }
+        assert!(super::fast_sin_turns(f32::NAN).is_nan());
     }
 }

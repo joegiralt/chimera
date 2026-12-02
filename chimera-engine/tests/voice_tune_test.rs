@@ -8,7 +8,7 @@
 
 use chimera_engine::tuning::{VoiceTunes, keep_for};
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 #[test]
 fn a_strike_starts_on_its_offset() {

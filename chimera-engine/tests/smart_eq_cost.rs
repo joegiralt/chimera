@@ -20,7 +20,7 @@ use chimera_engine::part_eq::smart::{Amount, Band, PartKind, Role, SmartEq, Swit
 use chimera_engine::project::PartId;
 use chimera_hal::BLOCK_SIZE;
 
-const FS: u32 = 48_000;
+const FS: u32 = chimera_hal::SAMPLE_RATE;
 const BLOCKS: usize = 200_000;
 
 /// Every Part broadband (a noise each), so every band of every lower Part

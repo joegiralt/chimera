@@ -8,8 +8,9 @@ use chimera_core::MidiNote;
 use chimera_core::dsp::algo::env::{ENV_FLOOR, EnvCoefs, EnvRates, OpEnv, Stage, key_scale};
 use chimera_core::dsp::algo::math::log2;
 use chimera_core::dsp::algo::tx::d1l_level;
+use chimera_hal::SAMPLE_RATE;
 
-const SR: f32 = 48_000.0;
+const SR: f32 = chimera_hal::SAMPLE_RATE as f32;
 const HOLD: EnvRates = EnvRates {
     ar: 31,
     d1r: 0,
@@ -89,7 +90,7 @@ fn decay1_stops_at_d1l_and_d2r_zero_holds() {
     samples_in(&mut e, Stage::Attack);
     samples_in(&mut e, Stage::Decay1);
     assert_eq!(e.level(), d1l_level(10));
-    for _ in 0..48_000 {
+    for _ in 0..SAMPLE_RATE {
         e.step();
     }
     assert_eq!((e.stage(), e.level()), (Stage::Decay2, d1l_level(10)));
@@ -107,7 +108,7 @@ fn d1l_15_goes_straight_to_the_second_decay() {
     );
     samples_in(&mut e, Stage::Attack);
     assert_eq!(e.stage(), Stage::Decay2);
-    for _ in 0..48_000 {
+    for _ in 0..SAMPLE_RATE {
         e.step();
     }
     assert!(e.level() < 1.0);
