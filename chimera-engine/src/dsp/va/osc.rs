@@ -21,6 +21,18 @@
 //! sync's turns). The edges and the sine follow `read`; the clock keeps
 //! the wraps, the sub's flips and the jitter. A plain instance never
 //! touches `read` but to leave it on the clock.
+//!
+//! Sources: Tierney, Rader & Gold, "A Digital Frequency Synthesizer", IEEE
+//! Trans. Audio Electroacoustics 19(1), 1971 (phase accumulator); Esqueda,
+//! Valimaki & Bilbao, "Rounding Corners with BLAMP", DAFx-16, 2016 (a
+//! reversing read's turn as a BLAMP); Valimaki & Huovilainen, "Antialiasing
+//! oscillators in subtractive synthesis", IEEE SPM 24(2), 2007 (steps
+//! crossed at a modulated rate); Roth, Keller, Castaneda & Studer,
+//! "Alias-free oscillator synchronization via additive synthesis", DAFx-26
+//! paper 49, CC-BY 4.0 (mirrored sync, definition only); the rest
+//! AI-assisted, directed and reviewed by the maintainer.
+//!
+//! Clean room: Ambika manual (architecture) only; MI firmware not read.
 
 pub mod am;
 mod anchor;
@@ -38,33 +50,6 @@ pub use ramps::wave_reach;
 pub use wave::{peak_bound, wave_at};
 
 use crate::dsp::clampf;
-use crate::dsp::provenance::{PatentLine, Provenance};
-
-pub const PROVENANCE: &[Provenance] = &[
-    Provenance::Textbook {
-        cite: "Tierney, Rader & Gold, \"A Digital Frequency Synthesizer\", \
-               IEEE Trans. Audio Electroacoustics 19(1), 1971 (phase accumulator)",
-    },
-    Provenance::Textbook {
-        cite: "Esqueda, Valimaki & Bilbao, \"Rounding Corners with BLAMP\", DAFx-16, 2016 \
-               (a reversing read's turn as a BLAMP)",
-    },
-    Provenance::Textbook {
-        cite: "Valimaki & Huovilainen, \"Antialiasing oscillators in subtractive synthesis\", \
-               IEEE SPM 24(2), 2007 (steps crossed at a modulated rate)",
-    },
-    Provenance::Textbook {
-        cite: "Roth, Keller, Castaneda & Studer, \"Alias-free oscillator synchronization via \
-               additive synthesis\", DAFx-26 paper 49, CC-BY 4.0 (mirrored sync, definition only)",
-    },
-    Provenance::Original {
-        author: "AI-assisted, directed and reviewed by the maintainer",
-    },
-];
-
-pub const PATENT: &[PatentLine] = &[];
-
-pub const GPL_CHECK: &str = "clean room: Ambika manual (architecture) only; MI firmware not read";
 
 /// Every wave's RMS (−14 dBFS).
 pub const R: f32 = 0.2;

@@ -6,27 +6,18 @@
 //! sample. The wave is the sum of harmonics `(1 − b0²)·(−b0)^(k−1)`, a
 //! cosine at `b0 = 0` growing to a pulse as `|b0|` nears 1, always at
 //! the clock's pitch.
+//!
+//! Sources: Smyth, "Loopback Frequency Modulation Using a Time-Varying
+//! Delay Line", DAFx-26, paper 36 (CC-BY 4.0): the closed form z(n) = (b0 +
+//! e^(jw0 nT)) / (1 + b0 e^(jw0 nT)) (eq. 25); b0 set directly by our own
+//! curve; our own Rust, AI-assisted, directed and reviewed by the
+//! maintainer.
+//!
+//! Patent: not checked (loopback FM, closed form).
 
 use super::osc::{R, psin};
 use super::stability::WrapJitter;
-use crate::dsp::provenance::{Patent, PatentLine, Provenance};
 use crate::dsp::{clampf, sqrt};
-
-pub const PROVENANCE: &[Provenance] = &[
-    Provenance::Textbook {
-        cite: "Smyth, \"Loopback Frequency Modulation Using a Time-Varying Delay Line\", \
-               DAFx-26, paper 36 (CC-BY 4.0): the closed form z(n) = (b0 + e^(jw0 nT)) / \
-               (1 + b0 e^(jw0 nT)) (eq. 25); b0 set directly by our own curve; our own Rust",
-    },
-    Provenance::Original {
-        author: "AI-assisted, directed and reviewed by the maintainer",
-    },
-];
-
-pub const PATENT: &[PatentLine] = &[PatentLine {
-    technique: "loopback FM, closed form",
-    patent: Patent::NotChecked,
-}];
 
 /// log2 of the first alias's ceiling, −45 dB (0.0056).
 const LOG2_ALIAS: f32 = -7.4806;

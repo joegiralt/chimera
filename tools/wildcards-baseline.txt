@@ -144,7 +144,6 @@ chimera-core/tests/tape_machines_test/table.rs 1
 chimera-core/tests/tape_macros_test.rs 1
 chimera-core/tests/tape_pages_test/readouts.rs 1
 chimera-core/tests/tuning_files_test.rs 1
-chimera-core/tests/va_modes_test/loopfm_mode.rs 1
 chimera-core/tests/va_voice_test.rs 1
 chimera-core/tests/voice_fx_qa_test.rs 1
 chimera-desktop/src/audio.rs 1
@@ -157,7 +156,6 @@ chimera-desktop/src/factory_sounds/source.rs 2
 chimera-desktop/src/factory_sounds/source/file.rs 1
 chimera-desktop/src/factory_sounds/source/kit.rs 1
 chimera-desktop/src/factory_sounds/source/lines.rs 1
-chimera-desktop/src/import/tape/mod.rs 3
 chimera-desktop/src/listen/script.rs 2
 chimera-desktop/src/qa.rs 1
 chimera-desktop/src/store.rs 1
@@ -249,6 +247,7 @@ chimera-midi/src/stream.rs 1
 chimera-midi/src/usb.rs 1
 chimera-midi/tests/stream_test.rs 2
 chimera-stm32/src/audio/dma.rs 1
+chimera-tape-wasm/src/tape/mod.rs 3
 chimera-utils/src/bank2.rs 2
 chimera-utils/src/drums/demos.rs 1
 chimera-utils/src/drums/fixes.rs 1

@@ -19,6 +19,7 @@ use chimera_core::preset::Sound;
 use chimera_core::taps::TapRows;
 use chimera_core::{MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
+use common::peak;
 use common::spectrum::alias_db;
 use common::tape::{OneSource, held_plain, sine};
 use common::{Rig, SR, VEL, XorShift, assert_stable, clicks, goertzel};
@@ -199,10 +200,6 @@ fn chord(p: &ParamSnapshot) -> Vec<Vec<f32>> {
             out
         })
         .collect()
-}
-
-fn peak(x: &[f32]) -> f32 {
-    x.iter().fold(0.0f32, |m, v| m.max(v.abs()))
 }
 
 /// (RF 4) The 2040 at INPUT LEVEL 1 after FUZZ at full SUSTAIN, TONE and

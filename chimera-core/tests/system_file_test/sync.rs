@@ -152,7 +152,7 @@ fn transient_boot_error_writes_nothing() {
         sync.on_exit(&mut card, &mut s, &mut cur, None),
         Ok(Exit::Loaded)
     );
-    assert_eq!(sides(&mut s.inner), before, "nothing written");
+    assert_eq!(sides(&mut s.store), before, "nothing written");
     assert_eq!(cur, settings());
 
     assert!(!sync.left_system(true, &cur));
@@ -162,7 +162,7 @@ fn transient_boot_error_writes_nothing() {
         sync.on_exit(&mut card, &mut s, &mut cur, None),
         Ok(Exit::Wrote)
     );
-    assert_eq!(boot(&mut s.inner).0, cur);
+    assert_eq!(boot(&mut s.store).0, cur);
 }
 
 /// The same with a card that stays bad: nothing loads and nothing is written.

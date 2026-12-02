@@ -9,6 +9,7 @@ use core::cell::Cell;
 use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
+use super::block::Damping;
 use super::body::Body;
 use super::dispersion::{DISPERSION_STAGES, Dispersion};
 use super::ensemble::{ENS_HEADS, Ensemble};
@@ -657,6 +658,8 @@ pub(super) struct StringVoice {
     /// The noise state the fresh pluck drew from: `repluck` draws the
     /// same noise again, so the RNG moves once a note (private #233).
     seed: u32,
+    /// The loop's ring at the DAMP and pitch last played.
+    pub(super) damping: Damping,
 }
 
 /// A pluck's level waiting for `shape`, in one float, so the voice keeps
@@ -689,7 +692,7 @@ impl Pending {
 
 crate::in_place::field_list!(StringVoice => StringVoice {
     string, disp, stiff, body_turned, turned, loudest, structure, period, body, body_at, halo_mean, ens, ens_mix, passes, adding,
-    adding_len, seed,
+    adding_len, seed, damping,
 });
 
 /// The longest loop: the whole line, a one-sample fraction and the chain
@@ -723,6 +726,7 @@ impl StringVoice {
             addr_of_mut!((*p).adding).write(Pending::NONE);
             addr_of_mut!((*p).adding_len).write(0);
             addr_of_mut!((*p).seed).write(NOISE_SEED);
+            addr_of_mut!((*p).damping).write(Damping::NONE);
             slot.assume_init_mut()
         }
     }

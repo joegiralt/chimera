@@ -19,6 +19,7 @@ use chimera_core::part::DacPair;
 use chimera_core::project::PartId;
 use chimera_hal::BLOCK_SIZE;
 use common::SR;
+use common::db;
 use std::f64::consts::PI;
 
 type Out = [[f32; 2 * BLOCK_SIZE]; DAC_PAIRS];
@@ -34,10 +35,6 @@ fn weight(bus: &FxBus) -> f32 {
         Passing::Nobody => 0.0,
         Passing::Part { weight, .. } => weight.get(),
     }
-}
-
-fn db(x: f32) -> f32 {
-    20.0 * x.log10()
 }
 
 fn sine(hz: f32, amp: f32, i: usize) -> f32 {

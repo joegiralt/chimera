@@ -140,7 +140,7 @@ pub fn run(
             |x: &[[f32; 2 * BLOCK_SIZE]; DAC_PAIRS]| x.iter().flatten().map(|v| v * v).sum::<f32>();
         let e_out = energy(dac.out());
         r.gr.push(if prev_in > 1e-12 {
-            db((e_out / prev_in).sqrt() / OUTPUT_GAIN)
+            super::db_floored((e_out / prev_in).sqrt() / OUTPUT_GAIN)
         } else {
             0.0
         });
@@ -168,10 +168,6 @@ pub fn chimera_source(slot: usize) -> Vec<u8> {
     let peak = left.iter().fold(1e-6f32, |m, x| m.max(x.abs()));
     let s: Vec<f32> = left.iter().map(|x| x * 0.9 / peak).collect();
     held_plain(&s, 48_000)
-}
-
-pub fn db(x: f32) -> f32 {
-    20.0 * x.max(1e-9).log10()
 }
 
 pub fn tape_model(perf: &mut Performance, part: usize, m: TapeModel) {

@@ -4,37 +4,24 @@
 //! The seven operators and the sub's mix (spec § Combine). Each sees its
 //! inputs within their block peak bounds and stays within 0.9; XOR and
 //! BITS alias by nature and are exempt from the alias gate.
+//!
+//! Sources: Kleimola, "Audio Synthesis by Bitwise Logical Modulation",
+//! DAFx-08, 2008 (XOR); Chowning, "The Synthesis of Complex Audio Spectra
+//! by Means of Frequency Modulation", JAES 21(7), 1973 (FM; FM's
+//! through-zero linear read rate is from first principles, the Intellijel
+//! DPO an instrument reference only); Esqueda, Valimaki & Bilbao, "Rounding
+//! Corners with BLAMP", DAFx-16, 2016 (MAX: polyBLAMP on the kinks of
+//! |a - b|, first principles); the rest AI-assisted, directed and reviewed
+//! by the maintainer.
+//!
+//! Patent: not checked (XOR of two oscillators' sample words).
 
 use super::VaMode;
 use super::blep::{blamp_into, blep_into};
 use super::osc::R;
 use crate::dsp::algo::math::exp2;
-use crate::dsp::provenance::{Patent, PatentLine, Provenance};
 use crate::dsp::ring::rint;
 use crate::dsp::{clampf, sqrt};
-
-pub const PROVENANCE: &[Provenance] = &[
-    Provenance::Textbook {
-        cite: "Kleimola, \"Audio Synthesis by Bitwise Logical Modulation\", DAFx-08, 2008 (XOR)",
-    },
-    Provenance::Textbook {
-        cite: "Chowning, \"The Synthesis of Complex Audio Spectra by Means of Frequency \
-               Modulation\", JAES 21(7), 1973 (FM; FM's through-zero linear read rate is \
-               from first principles, the Intellijel DPO an instrument reference only)",
-    },
-    Provenance::Textbook {
-        cite: "Esqueda, Valimaki & Bilbao, \"Rounding Corners with BLAMP\", DAFx-16, 2016 \
-               (MAX: polyBLAMP on the kinks of |a - b|, first principles)",
-    },
-    Provenance::Original {
-        author: "AI-assisted, directed and reviewed by the maintainer",
-    },
-];
-
-pub const PATENT: &[PatentLine] = &[PatentLine {
-    technique: "XOR of two oscillators' sample words",
-    patent: Patent::NotChecked,
-}];
 
 /// Each input as a 16-bit signed word (clamped to ±1, truncated), the
 /// words XORed, and back.

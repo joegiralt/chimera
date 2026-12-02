@@ -8,6 +8,7 @@
 mod common;
 use chimera_core::MidiChannel;
 use chimera_core::note_queue::{ChannelMode, ChannelModeEvent};
+use common::max_step;
 use common::{InstRig, SR};
 
 use chimera_core::dsp::voice::Voice;
@@ -23,10 +24,6 @@ fn sounding(r: &InstRig) -> usize {
     (0..MAX_VOICES)
         .filter(|&v| r.inst.voice(v).is_active())
         .count()
-}
-
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2).fold(0.0f32, |s, w| s.max((w[1] - w[0]).abs()))
 }
 
 /// Part 1 on `from`, the chord held for 40 blocks; then `to` loads under

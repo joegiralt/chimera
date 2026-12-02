@@ -5,24 +5,15 @@
 //! scale error and per-cycle jitter, all scaled by `d = (1 − STAB)²`. At
 //! `d == 0` every output is exactly neutral, so STAB 1 is bit-identical;
 //! below it the character recalls from the (Part, slot) seed.
+//!
+//! Sources: AI-assisted, directed and reviewed by the maintainer; HF
+//! tracking and scale error model the VCO core's reset time and the
+//! exponential converter's scale (CEM3340 and SSI2130 data sheets; C7 at
+//! τ 4 µs = −14.4 cents).
+//!
+//! Clean room; no GPL source read.
 
 use crate::dsp::clampf;
-use crate::dsp::provenance::{PatentLine, Provenance};
-
-pub const PROVENANCE: &[Provenance] = &[
-    Provenance::Original {
-        author: "AI-assisted, directed and reviewed by the maintainer",
-    },
-    Provenance::CircuitModel {
-        circuit: "VCO core reset time; exponential-converter scale",
-        refs: "CEM3340 datasheet; SSI2130 datasheet",
-        check: "C7 at τ 4 µs = −14.4 cents",
-    },
-];
-
-pub const PATENT: &[PatentLine] = &[];
-
-pub const GPL_CHECK: &str = "clean room; no GPL source read";
 
 /// Cents at `d = 1`: the shared walk, each oscillator's own, the trim
 /// and the per-cycle jitter.

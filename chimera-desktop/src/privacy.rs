@@ -13,11 +13,11 @@ const BANK_EXTS: [&str; 4] = ["syx", "bnk", "mix", "wav"];
 const PRIVATE_DIR: &str = "tools/factory-sounds/private/";
 const SEEDS_DIR: &str = "chimera-desktop/fuzz/seeds/";
 
-/// `(path, reason)` for every file that must not be tracked.
-pub fn offences(files: &[(&str, &[u8])]) -> Vec<String> {
-    files
+/// `path: reason` for every path that must not be tracked.
+pub fn offences(paths: &[&str]) -> Vec<String> {
+    paths
         .iter()
-        .filter_map(|&(path, _)| reason(path).map(|r| format!("{path}: {r}")))
+        .filter_map(|&path| reason(path).map(|r| format!("{path}: {r}")))
         .collect()
 }
 

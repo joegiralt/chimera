@@ -9,36 +9,16 @@
 //! kernel (4-point polyBLAMP, Hohnerlein et al., DAFx-17, private #451) changes
 //! these kernels, both correctors and the latency the tests assume.
 //! `Corrector` is the tests' reference corrector, not the product's.
-
-use crate::dsp::provenance::{Patent, PatentLine, Provenance};
-
-pub const PROVENANCE: &[Provenance] = &[
-    Provenance::Textbook {
-        cite: "Valimaki & Huovilainen, \"Antialiasing oscillators in subtractive synthesis\", \
-               IEEE SPM 24(2), 2007 (2-point polyBLEP)",
-    },
-    Provenance::Textbook {
-        cite: "Esqueda, Valimaki & Bilbao, \"Aliasing reduction in soft-clipping algorithms\", \
-               EUSIPCO 2015 (2-point polyBLAMP)",
-    },
-    Provenance::Textbook {
-        cite: "Esqueda, Valimaki & Bilbao, \"Rounding Corners with BLAMP\", DAFx-16, 2016 \
-               (polyBLAMP at corners)",
-    },
-];
-
-pub const PATENT: &[PatentLine] = &[
-    PatentLine {
-        technique: "2-point polyBLEP",
-        patent: Patent::NotChecked,
-    },
-    PatentLine {
-        technique: "2-point polyBLAMP",
-        patent: Patent::NotChecked,
-    },
-];
-
-pub const GPL_CHECK: &str = "clean room: papers [3][4][5] only; no GPL source read";
+//!
+//! Sources: Valimaki & Huovilainen, "Antialiasing oscillators in
+//! subtractive synthesis", IEEE SPM 24(2), 2007 (2-point polyBLEP);
+//! Esqueda, Valimaki & Bilbao, "Aliasing reduction in soft-clipping
+//! algorithms", EUSIPCO 2015 (2-point polyBLAMP); Esqueda, Valimaki &
+//! Bilbao, "Rounding Corners with BLAMP", DAFx-16, 2016 (polyBLAMP at
+//! corners).
+//!
+//! Patent: not checked (2-point polyBLEP, 2-point polyBLAMP). Clean room:
+//! the papers above only; no GPL source read.
 
 /// Step residuals for the sample before and the sample after an edge `t`
 /// samples (0..1) before the later one.

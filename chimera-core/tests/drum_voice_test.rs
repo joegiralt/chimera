@@ -27,6 +27,7 @@ use chimera_core::project::PartId;
 use chimera_hal::BLOCK_SIZE;
 use chimera_midi::value::U7;
 use common::{InstRig, SR};
+use common::{db, peak};
 
 static WRITER: LazyLock<Mutex<KitWriter>> =
     LazyLock::new(|| Mutex::new(KitWriter::take().expect("the kit writer, once")));
@@ -154,10 +155,6 @@ fn short() -> PadEnv {
     )
 }
 
-fn peak(x: &[f32]) -> f32 {
-    x.iter().fold(0.0f32, |m, s| m.max(s.abs()))
-}
-
 /// Part 1's bus over `ms` after a hit on pad 1, a note-off at `off` ms,
 /// and whether a voice still sounds at the end.
 fn play(k: &Kit, ms: usize, off: Option<usize>) -> (Vec<f32>, bool) {
@@ -283,10 +280,6 @@ fn hit_peak(k: &Kit, vel: u8) -> f32 {
         p = p.max(peak(r.inst.part_bus(0)));
     }
     p
-}
-
-fn db(x: f32) -> f32 {
-    20.0 * x.log10()
 }
 
 #[test]

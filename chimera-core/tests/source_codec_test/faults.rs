@@ -12,7 +12,7 @@ fn a_card_fault_ends_the_source_reads() {
     let mut refs = Vec::new();
     for seed in 0..3 {
         let (h, d) = source(20 + seed, 600, "SRC");
-        put_source(&mut s.inner, &h, &d);
+        put_source(&mut s.store, &h, &d);
         p.source_absent(h.sref).unwrap();
         refs.push(h.sref);
     }
@@ -20,14 +20,14 @@ fn a_card_fault_ends_the_source_reads() {
         save_at(&mut Card::new(), &mut s, &mut p, 1),
         ProjectNote::Saved(_)
     ));
-    s.fail_reads = true;
+    s.hook.fail_reads = true;
     let (mut q, t) = Project::boxed();
     let vol = s.mount().unwrap();
     let id = ProjectId::new(1).unwrap();
     let go = ReplaceGuard::check(&q, t, ProjectSource::File { id, vol }).expect("no prompt");
     let out = load_project(&mut Card::new(), &mut s, &mut q, go, &LoadLink::new());
     assert!(out.swap.is_some(), "{:?}", out.note);
-    assert_eq!(s.tape_reads, 1, "one fault, no more reads");
+    assert_eq!(s.hook.tape_reads, 1, "one fault, no more reads");
     assert_eq!(q.pool().source_used(), Cost::default());
     // Reported as the card's fault, not as missing (private #372).
     for r in refs {
@@ -46,11 +46,11 @@ fn absent_sources_say_why() {
     let (mut p, _) = Project::boxed();
     let (on, d) = source(30, 600, "ON");
     let (off, _) = source(31, 600, "OFF");
-    put_source(&mut s.inner, &on, &d);
-    s.garble = true;
+    put_source(&mut s.store, &on, &d);
+    s.hook.garble = true;
     let (bad, bd) = source(32, 600, "BAD");
     let _ = Card::new().run(&mut s, |s, r| write_source(s, r, &bad, &bd));
-    s.garble = false;
+    s.hook.garble = false;
     for r in [on.sref, off.sref, bad.sref] {
         p.source_absent(r).unwrap();
     }

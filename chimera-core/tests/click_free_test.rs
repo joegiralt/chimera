@@ -6,6 +6,7 @@
 //! and scattering to variable-size output buffers.
 mod common;
 use common::Rig;
+use common::max_step;
 use common::{SR, at_model_level, clicks, tri};
 
 use chimera_core::dsp::Stereo;
@@ -421,10 +422,6 @@ fn an_engine_round_trip_leaves_no_stale_state() {
     }
     play_then_kill(&mut v, &modal, &ModState::new());
     assert!(first_blocks(&mut v, 64, p, m) == first_blocks(&mut Rig::new(SR), 64, p, m));
-}
-
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2).fold(0.0f32, |s, w| s.max((w[1] - w[0]).abs()))
 }
 
 /// private #33 M6: a Sound's engine change fades the old engine out over

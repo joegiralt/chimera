@@ -5,13 +5,9 @@
 upstream authors' lines above ours; `just headers` writes them idempotently
 (standard library only)."""
 
-import importlib.util
-import pathlib
 import unittest
 
-spec = importlib.util.spec_from_file_location("headers", pathlib.Path(__file__).with_name("headers.py"))
-headers = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(headers)
+import headers
 
 
 class Tree(unittest.TestCase):

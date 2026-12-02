@@ -11,9 +11,8 @@ Every symbol in `[__sitcm, __eitcm)` (read from the ELF) must be data
 other kind fails. Absolute symbols (`A`, `a`: linker constants such as
 `AXI_MARGIN`) are values, not storage, and are not judged. A listed
 resident linked anywhere must be inside, and one whose owner is linked
-must be there: `AUDIO` wherever `take_audio` is, not in sd-probe, which
-links no synth and leaves ITCM empty. A line of `rust-nm` output this
-can't read fails too.
+must be there: `AUDIO` wherever `take_audio` is. A line of `rust-nm`
+output this can't read fails too.
 """
 
 import pathlib

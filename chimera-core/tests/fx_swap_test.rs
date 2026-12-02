@@ -22,6 +22,7 @@ use chimera_core::dsp::tape::{TAPE_SPECS, TapeParams};
 use chimera_core::dsp::voice::Voice;
 use chimera_core::hw::DAC_PAIRS;
 use chimera_hal::BLOCK_SIZE;
+use common::max_step;
 use common::{SR, clicks};
 
 const MS: usize = SR as usize / 1000;
@@ -88,13 +89,6 @@ fn render(sig: Sig, a: &FxParams, b: &FxParams) -> Sides {
         }
     }
     sides
-}
-
-/// The largest |x[n] − x[n−1]|.
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2)
-        .map(|w| (w[1] - w[0]).abs())
-        .fold(0.0, f32::max)
 }
 
 /// The largest |x[n] − 2x[n−1] + x[n−2]|.

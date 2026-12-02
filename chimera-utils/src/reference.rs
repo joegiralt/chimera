@@ -98,9 +98,15 @@ pub fn read_channels(path: &Path) -> Result<(Vec<Vec<f64>>, u32), String> {
     Ok((chans, spec.sample_rate))
 }
 
+/// Mono 32-bit float.
 pub fn write_f32(path: &Path, x: &[f32], sr: u32) -> Result<(), String> {
+    write_f32_ch(path, x, 1, sr)
+}
+
+/// 32-bit float, `x` interleaved over `channels`.
+pub fn write_f32_ch(path: &Path, x: &[f32], channels: u16, sr: u32) -> Result<(), String> {
     let spec = hound::WavSpec {
-        channels: 1,
+        channels,
         sample_rate: sr,
         bits_per_sample: 32,
         sample_format: hound::SampleFormat::Float,

@@ -6,7 +6,7 @@ use chimera_hal::BLOCK_SIZE;
 use super::bank::render_modal;
 use super::bowed::{BOW_SPEED, friction_slope, render_bowed};
 use super::chords::chord_of;
-use super::loop_parts::damped;
+use super::loop_parts::{ring, shaped};
 use super::params::{Macros, ModalParams, t60};
 use super::string::{KsRenderParams, StringVoice, lp_coeff};
 use super::sympathetic::render_sympathetic;
@@ -213,14 +213,54 @@ fn render_string(
     f0: (f32, f32),
     body: f32,
 ) {
-    v.render(&main_string(m, f0), output);
+    let loop_params = v.damping.main_string(m, f0);
+    v.render(&loop_params, output);
     v.colour(output, body);
 }
 
 /// The block's STRING or SYMP main string at `f0` Hz, `w` rad/sample:
 /// its low-pass and gain. The fundamental
-/// rings DAMP's T60 at every pitch (`damped`).
+/// rings DAMP's T60 at every pitch (`damped`). `Damping::main_string`
+/// plays it.
+#[cfg(test)]
 pub(super) fn main_string(m: &Macros, f0: (f32, f32)) -> KsRenderParams {
-    let (lp, gain) = damped(t60(m.damp), f0, lp_coeff(m.bright));
+    let (lp, gain) = super::loop_parts::damped(t60(m.damp), f0, lp_coeff(m.bright));
     KsRenderParams { lp, gain }
+}
+
+/// The main string's ring (`ring`) at the DAMP and pitch it was taken
+/// at: `t60`'s `powf` and the ring's `expf`, which a held note asks again
+/// unchanged every block, run once for them (ADR 0368). BRIGHT's share
+/// and make-up are worked every block, as before.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Damping {
+    /// DAMP's, f0's and w's bits as taken; none before `held`.
+    key: [u32; 3],
+    held: bool,
+    ring: (f32, f32),
+}
+
+impl Damping {
+    pub(super) const NONE: Self = Self {
+        key: [0; 3],
+        held: false,
+        ring: (0.0, 0.0),
+    };
+
+    /// `main_string`'s, bit for bit: the ring taken again whenever DAMP,
+    /// f0 or w is another float. Inlined: out of line it lands in bank 1,
+    /// not in `modal::kern` (ADR 0215).
+    #[inline(always)]
+    pub(super) fn main_string(&mut self, macros: &Macros, f0: (f32, f32)) -> KsRenderParams {
+        let key = [macros.damp.to_bits(), f0.0.to_bits(), f0.1.to_bits()];
+        // Three words' differences in one test: `==` on the arrays is a
+        // `memcmp` call.
+        let moved = (key[0] ^ self.key[0]) | (key[1] ^ self.key[1]) | (key[2] ^ self.key[2]);
+        if moved != 0 || !self.held {
+            self.ring = ring(t60(macros.damp), f0);
+            (self.key, self.held) = (key, true);
+        }
+        let (lp, gain) = shaped(self.ring, lp_coeff(macros.bright));
+        KsRenderParams { lp, gain }
+    }
 }
