@@ -291,7 +291,7 @@ fn high_formants_do_not_alias() {
             let out = render_fc(fc, 216, 0, n, 800);
             let grid: Vec<f32> = (1..)
                 .map(|k| k as f32 * f0(n))
-                .take_while(|&h| h < 24_000.0)
+                .take_while(|&h| h < SR as f32 / 2.0)
                 .collect();
             // A3's folds land 40 Hz off the grid.
             let off = off_grid_db(&out[BLOCK_SIZE * 100..], &grid);
@@ -533,7 +533,7 @@ fn a_modulated_high_formant_does_not_alias() {
         // PM at ratio 1 stays on the harmonic grid.
         let grid: Vec<f32> = (1..)
             .map(|k| k as f32 * f0(n))
-            .take_while(|&h| h < 24_000.0)
+            .take_while(|&h| h < SR as f32 / 2.0)
             .collect();
         let off = off_grid_db(&out[BLOCK_SIZE * 100..], &grid);
         assert!(off < -60.0, "{frmt} {n} {level}: {off}");

@@ -13,7 +13,7 @@ use std::sync::Mutex;
 
 use chimera_engine::bank2::DOOR_CELL;
 use chimera_engine::dsp::delay::{DelayParams, DelayType, TapeDelay};
-use chimera_hal::BLOCK_SIZE;
+use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 
 static DOOR: Mutex<()> = Mutex::new(());
 
@@ -36,7 +36,7 @@ fn render(kind: DelayType) -> Vec<u32> {
     let mut out = Vec::new();
     for b in 0..200 {
         let mut buf = input(b);
-        d.process_wet(&mut buf, &p, 48_000);
+        d.process_wet(&mut buf, &p, SAMPLE_RATE);
         out.extend(buf.iter().map(|v| v.to_bits()));
     }
     out
@@ -77,7 +77,7 @@ fn chorus() -> Vec<u32> {
     let mut out = Vec::new();
     for b in 0..200 {
         let mut o = Stereo::SILENT;
-        c.process_wet(&input(b), &ChorusParams::DEFAULT, 48_000, &mut o);
+        c.process_wet(&input(b), &ChorusParams::DEFAULT, SAMPLE_RATE, &mut o);
         out.extend(o.l.iter().chain(&o.r).map(|v| v.to_bits()));
     }
     out

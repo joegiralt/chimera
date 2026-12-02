@@ -15,7 +15,7 @@ use chimera_engine::dsp::va::{VaEngine, VaMode, VaParams};
 use chimera_engine::project::PartId;
 use chimera_hal::BLOCK_SIZE;
 
-pub const SR: u32 = 48_000;
+pub const SR: u32 = chimera_hal::SAMPLE_RATE;
 /// Blocks a scene plays.
 pub const BLOCKS: usize = 160;
 /// WAVE's saw anchor, as `osc::SAW_ANCHOR` names it (a tree without the

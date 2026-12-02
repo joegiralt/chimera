@@ -588,7 +588,7 @@ impl ModalEngine {
         // `assume_init_mut`.
         unsafe {
             ModelSlot::init_in_place(uninit_at(addr_of_mut!((*p).model)), model);
-            addr_of_mut!((*p).frequency).write(220.0 / 48000.0);
+            addr_of_mut!((*p).frequency).write(220.0 / crate::hw::SAMPLE_RATE_HZ);
             addr_of_mut!((*p).pitch).write(1.0);
             addr_of_mut!((*p).slide).write(Glide::new(1.0, 1.0));
             addr_of_mut!((*p).tuned).write(1.0);

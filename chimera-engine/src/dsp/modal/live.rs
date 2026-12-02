@@ -124,7 +124,7 @@ mod tests {
     /// Its glide is the Part's knobs' 30 ms.
     #[test]
     fn a_live_setting_glides_as_the_knobs_do() {
-        let knobs = 1.0 - coeff(GlideMs::KNOB, 48_000);
+        let knobs = 1.0 - coeff(GlideMs::KNOB, crate::hw::SAMPLE_RATE);
         assert!((LIVE_GLIDE - knobs).abs() < 1e-4, "{LIVE_GLIDE} {knobs}");
         let mut live = Live::FRESH;
         assert_eq!(live.step(0.2), None, "a first block takes it whole");

@@ -244,7 +244,7 @@ fn bloom_is_its_structure_exactly() {
 
 /// `x`'s magnitude at `hz` (24 kHz), by a plain DFT.
 fn mag24(x: &[f32], hz: f64) -> f64 {
-    let w = std::f64::consts::TAU * hz / 24_000.0;
+    let w = std::f64::consts::TAU * hz / f64::from(SR / 2);
     let (mut re, mut im) = (0.0, 0.0);
     for (i, &s) in x.iter().enumerate() {
         re += s as f64 * (w * i as f64).cos();
@@ -263,7 +263,7 @@ fn cascade_is_flat_with_the_loop_open() {
         (p.size, p.diffuse, p.predelay) = (swell, 1.0, 0.0);
         let (mut e, _) = engine(&p);
         e.open_loop();
-        let (l, r) = reference(&mut e, &p, &impulse(4 * 24_000));
+        let (l, r) = reference(&mut e, &p, &impulse(4 * SR as usize / 2));
         for (side, h) in [l, r].iter().enumerate() {
             let mut f = 50.0f64;
             while f <= 10_000.0 {
@@ -346,7 +346,8 @@ fn swell_blends_its_reads() {
             }
             let k = knobs_120(&p);
             let u: [f32; HALF] = core::array::from_fn(|i| {
-                (std::f32::consts::TAU * 150.0 * (b * HALF + i) as f32 / 24_000.0).sin() * 0.25
+                (std::f32::consts::TAU * 150.0 * (b * HALF + i) as f32 / (SR / 2) as f32).sin()
+                    * 0.25
             });
             e.run(&mut arena, &u, &k, &mut l, &mut r);
             for i in 0..HALF {
@@ -394,7 +395,7 @@ fn smeared(p: ReverbParams, frozen: bool) -> impl FnMut(&Blk) -> (Blk, Blk) {
     let mut w: Vec<Wander> = (0..3)
         .map(|i| {
             let mut w = Wander::new(seeds[i], i as f32 / 4.0);
-            w.set(Wander::rate(k.rate_hz, 24_000.0));
+            w.set(Wander::rate(k.rate_hz, (SR / 2) as f32));
             w
         })
         .collect();

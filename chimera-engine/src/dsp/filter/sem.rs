@@ -529,7 +529,7 @@ mod tests {
                 "{fc} {res}: {k} vs {want}"
             );
         }
-        let g = sem_g(1000.0, 48000.0);
+        let g = sem_g(1000.0, crate::hw::SAMPLE_RATE as f32);
         assert!((g - 0.065_543_46).abs() < 1e-6, "{g}");
     }
 }

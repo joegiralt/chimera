@@ -375,6 +375,7 @@ fn curve(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hw::SAMPLE_RATE;
 
     /// `far` never skips a stage end `steps_to` would place inside the
     /// span: every stage shape, τ from 0.1 ms to past the slowest SPEED at
@@ -392,7 +393,7 @@ mod tests {
         for _ in 0..2_000_000 {
             // τ from 0.1 ms to 1000 s at 48 kHz.
             let tau = 1e-4 * fast_exp2(rnd() * 23.3);
-            let k = rc_k(tau, 48_000.0);
+            let k = rc_k(tau, SAMPLE_RATE as f32);
             let (t, end, rising) = match (rnd() * 3.0) as u32 {
                 0 => (ATTACK_TARGET, 1.0, true),
                 1 => {

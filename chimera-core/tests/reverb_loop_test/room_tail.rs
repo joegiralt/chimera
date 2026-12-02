@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use chimera_hal::SAMPLE_RATE;
 
 const DELAY_MS: [[f32; 2]; 4] = [[37.1, 57.5], [59.4, 42.3], [52.7, 41.9], [41.5, 43.6]];
 const AP_MS: [[f32; 2]; 4] = [[29.0, 13.3], [28.9, 18.4], [30.4, 16.3], [27.1, 14.2]];
@@ -124,7 +125,7 @@ fn loops_holding(loops: f32) -> Vec<[bool; 4]> {
     e.probe_loop(0);
     let k = knobs_120(&p);
     let (mut l, mut r) = ([0.0f32; HALF], [0.0; HALF]);
-    (0..(0.6 * 24_000.0) as usize / HALF)
+    (0..(0.6 * (SAMPLE_RATE / 2) as f32) as usize / HALF)
         .map(|b| {
             let u: [f32; HALF] = core::array::from_fn(|i| (b == 0 && i == 0) as u8 as f32);
             e.run(&mut arena, &u, &k, &mut l, &mut r);
@@ -315,7 +316,7 @@ fn damp_darkens_the_loop_and_tone_the_input() {
         steps.windows(2).all(|w| w[0] - w[1] < 0.03),
         "a cliff: {steps:?}"
     );
-    let pole = 1.0 - (-core::f32::consts::TAU * 9_000.0 / 24_000.0).exp();
+    let pole = 1.0 - (-core::f32::consts::TAU * 9_000.0 / (SAMPLE_RATE / 2) as f32).exp();
     assert!(
         ta(0.08) < pole + 0.01,
         "TONE 0.08: a one-pole, {}",

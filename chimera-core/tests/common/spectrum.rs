@@ -5,6 +5,7 @@
 //! alias gate, the pitch method, the fundamental and the click reference.
 //! All in f64.
 
+use chimera_hal::SAMPLE_RATE;
 use std::f64::consts::TAU;
 
 pub use super::filter_ref::fft;
@@ -68,7 +69,7 @@ pub fn alias_db(x: &[f32], sample_rate: f32, f0s: &[f32]) -> f64 {
 pub fn alias_db_lattice(x: &[f32], sample_rate: f32, f1: f32, f2: f32) -> f64 {
     let bin = f64::from(sample_rate) / GATE_N as f64;
     let (f1, f2) = (f64::from(f1), f64::from(f2));
-    let n = (24_000.0 / f1.min(f2)).ceil() as i64 + 1;
+    let n = (f64::from(SAMPLE_RATE) / 2.0 / f1.min(f2)).ceil() as i64 + 1;
     let mut mask = vec![false; GATE_N / 2];
     for i in -n..=n {
         for j in -n..=n {

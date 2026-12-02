@@ -137,7 +137,7 @@ pub fn spectrum_db(x: &[f32], n: usize) -> Vec<f32> {
 }
 
 /// The analysis mask, Hz: ±2 bins of an 8,192-point analysis (±11.7 Hz).
-const MASK_HZ: f64 = 2.0 * 48_000.0 / 8192.0;
+const MASK_HZ: f64 = 2.0 * SR as f64 / 8192.0;
 
 /// The power of 2¹⁴ samples of `x` in bins 0..N/2, with the bin width:
 /// under a 4-term Blackman–Harris, whose ±4-bin main lobe is `MASK_HZ` and
@@ -190,12 +190,12 @@ pub fn sideband_energy_db(x: &[f32], f0: f32, fm: f32) -> f32 {
     let (f0, fm) = (f64::from(f0), f64::from(fm));
     let harmonics: Vec<f64> = (0..)
         .map(|k| k as f64 * f0)
-        .take_while(|&h| h < 24_000.0)
+        .take_while(|&h| h < SR as f64 / 2.0)
         .collect();
     let sidebands: Vec<f64> = harmonics
         .iter()
         .flat_map(|&h| [h - fm, h + fm])
-        .filter(|&f| f > 0.0 && f < 24_000.0 && !near(f, &harmonics))
+        .filter(|&f| f > 0.0 && f < SR as f64 / 2.0 && !near(f, &harmonics))
         .collect();
     assert!(
         !sidebands.is_empty(),

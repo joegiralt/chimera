@@ -24,7 +24,7 @@ use chimera_core::dsp::tape_engine::{
 use chimera_hal::BLOCK_SIZE;
 use common::tape::{Mach, held_plain, saw_with_burst, sine};
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 fn fresh() -> TapeEngine {
     let mut slot = MaybeUninit::uninit();

@@ -272,6 +272,7 @@ mod kern {
 mod tests {
     extern crate std;
     use super::*;
+    use crate::hw::SAMPLE_RATE;
     use std::vec::Vec;
 
     const N: usize = BLOCK_SIZE;
@@ -297,7 +298,7 @@ mod tests {
     #[test]
     fn every_kind_at_r() {
         for k in NoiseKind::ALL {
-            for inc in [55.0 / 48_000.0, 880.0 / 48_000.0] {
+            for inc in [55.0 / SAMPLE_RATE as f32, 880.0 / SAMPLE_RATE as f32] {
                 let db = 20.0 * (rms(&noise(k, inc, 3000)) / R).log10();
                 std::eprintln!("{k:?} at {inc:.4}: {db:+.2} dB");
                 assert!(db.abs() < 0.5, "{k:?}: {db:.2} dB");
@@ -310,7 +311,7 @@ mod tests {
     #[test]
     fn no_dc() {
         for k in NoiseKind::ALL {
-            let v = noise(k, 110.0 / 48_000.0, 3000);
+            let v = noise(k, 110.0 / SAMPLE_RATE as f32, 3000);
             let m = v.iter().sum::<f32>() / v.len() as f32;
             assert!(m.abs() < 0.05 * R, "{k:?}: mean {m}");
         }
