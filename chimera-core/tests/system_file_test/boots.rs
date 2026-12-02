@@ -73,7 +73,7 @@ fn boot_pass_two_failure_keeps_defaults() {
         // Pass 2 of the side pass 1 picked.
         let mut s = ReadFails::new(inner, 2, how);
         let (got, note, _) = boot(&mut s);
-        assert_eq!(s.reads, 2, "{how:?}");
+        assert_eq!(s.hook.reads, 2, "{how:?}");
         assert_eq!(got, SystemSettings::DEFAULT, "{how:?}");
         assert_eq!(note, Some(BootNote::Error(want)), "{how:?}");
     }

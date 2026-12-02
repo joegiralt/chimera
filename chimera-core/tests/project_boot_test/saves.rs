@@ -152,7 +152,10 @@ fn delete_forgets_on_the_card_it_deletes_from() {
 /// The project lands, SYSTEM's write fails: the toast is the save's.
 #[test]
 fn a_failed_system_write_keeps_the_saved_toast() {
-    let mut s = NoSystemWrites(MemStore::new(1));
+    let mut s = Hooked {
+        store: MemStore::new(1),
+        hook: NoSystemWrites,
+    };
     let mut b = boot_system(&mut s);
     b.ui.project_mut().edit_fx().delay.mix = 0.8;
     let f = at(&mut s, 3);
@@ -168,11 +171,11 @@ fn a_failed_system_write_keeps_the_saved_toast() {
         project_status(b.ui.project(), b.ui.template()),
         ProjectStatus::Saved
     );
-    assert_eq!(last_on_card(&mut s.0), None);
+    assert_eq!(last_on_card(&mut s.store), None);
     assert_eq!(b.settings.last_project, None, "RAM mirrors the card");
 
     // Retried at the next System exit, with nothing else changed.
-    let mut s = s.0;
+    let mut s = s.store;
     screen::tap(&mut b.ui, chimera_hal::ButtonId::Menu);
     b.ui.sync_system(
         chimera_core::errand::Errand::HOST,
@@ -193,34 +196,12 @@ fn a_failed_system_write_keeps_the_saved_toast() {
 }
 
 /// Every write but SYSTEM's lands.
-struct NoSystemWrites(MemStore);
+struct NoSystemWrites;
 
-impl Store for NoSystemWrites {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.0.mount()
-    }
-
-    fn list(
-        &mut self,
-        vol: VolumeId,
-        dir: Dir,
-        f: &mut dyn FnMut(FileName, u32),
-    ) -> Result<(), StoreError> {
-        self.0.list(vol, dir, f)
-    }
-
-    fn read(
-        &mut self,
-        vol: VolumeId,
-        file: FileName,
-        sink: &mut dyn ReadSink,
-    ) -> Result<(), StoreError> {
-        self.0.read(vol, file, sink)
-    }
-
+impl StoreHook for NoSystemWrites {
     fn write(
         &mut self,
+        store: &mut MemStore,
         vol: VolumeId,
         file: FileName,
         body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
@@ -231,14 +212,6 @@ impl Store for NoSystemWrites {
         {
             return Err(StoreError::Full);
         }
-        self.0.write(vol, file, body)
-    }
-
-    fn delete(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
-        self.0.delete(vol, file)
-    }
-
-    fn make_dir(&mut self, vol: VolumeId, dir: Dir) -> Result<(), StoreError> {
-        self.0.make_dir(vol, dir)
+        store.write(vol, file, body)
     }
 }

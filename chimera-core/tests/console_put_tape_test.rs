@@ -6,26 +6,22 @@
 //! and sealed; any failure leaves no file, and a re-run is the retry.
 #![cfg(feature = "card-put")]
 
-use chimera_core::console::{
-    Console, Out, PUT_CHUNK_BYTES, PUT_CHUNK_DEADLINE_MS, Request, Stalled, put,
-};
+mod common;
+
+use chimera_core::console::{Console, PUT_CHUNK_BYTES, PUT_CHUNK_DEADLINE_MS, Request, put};
 use chimera_core::dsp::tape_engine::read::{DESC_LEN, Shape};
 use chimera_core::name::SoundName;
 use chimera_core::project::encode_new_project;
 use chimera_core::storage::{
-    Card, Crc32, FileKind, Generation, Header, RecordTag, SOURCE_DATA_MAX, SourceHead, SourceRef,
+    Card, FileKind, Generation, Header, RecordTag, SOURCE_DATA_MAX, SourceHead, SourceRef,
     WholeShape, read_source_into, source_crc, source_name, write_file,
 };
-use chimera_hal::Ms;
-use chimera_hal::store::{ByteSink, Dir, FileName, Files, ReadSink, Store, StoreError, VolumeId};
-use chimera_hal::testkit::MemStore;
-use std::collections::VecDeque;
+use chimera_hal::store::{ByteSink, Dir, FileName, ReadSink, Store, StoreError, VolumeId};
+use chimera_hal::testkit::{Hooked, MemStore, StoreHook};
+use common::put_host::{Host, crc, lines};
 
-/// A `MemStore` that `put` can cap, counting the bytes written.
-struct Mem {
-    inner: MemStore,
-    written: usize,
-}
+/// A `MemStore` counting the bytes written.
+struct Written(usize);
 
 struct Counted<'a> {
     sink: &'a mut dyn ByteSink,
@@ -39,93 +35,27 @@ impl ByteSink for Counted<'_> {
     }
 }
 
-impl Store for Mem {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.inner.mount()
-    }
-    fn list(
-        &mut self,
-        vol: VolumeId,
-        dir: Dir,
-        f: &mut dyn FnMut(FileName, u32),
-    ) -> Result<(), StoreError> {
-        self.inner.list(vol, dir, f)
-    }
-    fn read(
-        &mut self,
-        vol: VolumeId,
-        file: FileName,
-        s: &mut dyn ReadSink,
-    ) -> Result<(), StoreError> {
-        self.inner.read(vol, file, s)
-    }
-    fn read_at(
-        &mut self,
-        vol: VolumeId,
-        file: FileName,
-        offset: u32,
-        s: &mut dyn ReadSink,
-    ) -> Result<(), StoreError> {
-        self.inner.read_at(vol, file, offset, s)
-    }
+impl StoreHook for Written {
     fn write(
         &mut self,
+        store: &mut MemStore,
         vol: VolumeId,
         file: FileName,
         body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
     ) -> Result<u32, StoreError> {
-        let n = &mut self.written;
-        self.inner.write(vol, file, &mut |sink| {
+        let n = &mut self.0;
+        store.write(vol, file, &mut |sink| {
             body(&mut Counted { sink, n: &mut *n })
         })
     }
-    fn delete(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
-        self.inner.delete(vol, file)
-    }
-    fn make_dir(&mut self, vol: VolumeId, dir: Dir) -> Result<(), StoreError> {
-        self.inner.make_dir(vol, dir)
-    }
-    fn seal(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
-        self.inner.seal(vol, file)
-    }
 }
 
-impl Files for Mem {
-    fn cap(&mut self, _ms: Option<u32>) {}
-}
+type Mem = Hooked<Written>;
 
 fn mem() -> Mem {
-    Mem {
-        inner: MemStore::new(7),
-        written: 0,
-    }
-}
-
-/// The host: what it sends after the request line, and a clock in µs that
-/// moves `per_byte_us` a byte and the whole wait when nothing comes.
-struct Host {
-    input: VecDeque<u8>,
-    out: Vec<u8>,
-    us: u64,
-    per_byte_us: u64,
-}
-
-impl Out for Host {
-    fn put(&mut self, b: &[u8]) -> Result<(), Stalled> {
-        self.out.extend_from_slice(b);
-        Ok(())
-    }
-    fn recv(&mut self, wait_ms: u32) -> Option<u8> {
-        let b = self.input.pop_front();
-        self.us += match b {
-            Some(_) => self.per_byte_us,
-            None => u64::from(wait_ms) * 1_000,
-        };
-        b
-    }
-    fn now(&self) -> Ms {
-        Ms((self.us / 1_000) as u32)
+    Hooked {
+        store: MemStore::new(7),
+        hook: Written(0),
     }
 }
 
@@ -138,10 +68,9 @@ fn ask(s: &mut Mem, line: &str, data: &[u8], per_byte_us: u64) -> (String, usize
 /// `ask` with the host's clock starting at `us`.
 fn ask_from(s: &mut Mem, line: &str, data: &[u8], per_byte_us: u64, us: u64) -> (String, usize) {
     let mut host = Host {
-        input: data.iter().copied().collect(),
-        out: Vec::new(),
         us,
         per_byte_us,
+        ..Host::new(data.iter().copied())
     };
     let mut c = Console::new();
     for &b in line.as_bytes() {
@@ -153,38 +82,6 @@ fn ask_from(s: &mut Mem, line: &str, data: &[u8], per_byte_us: u64, us: u64) -> 
         }
     }
     (String::from_utf8(host.out).unwrap(), host.input.len())
-}
-
-fn crc(b: &[u8]) -> u32 {
-    let mut c = Crc32::new();
-    c.update(b);
-    c.finish()
-}
-
-fn base64(b: &[u8]) -> Vec<u8> {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = Vec::new();
-    for c in b.chunks(3) {
-        let n = c
-            .iter()
-            .enumerate()
-            .fold(0u32, |n, (i, &x)| n | u32::from(x) << (16 - 8 * i));
-        for i in 0..4 {
-            out.push(if i <= c.len() {
-                A[(n >> (18 - 6 * i) & 63) as usize]
-            } else {
-                b'='
-            });
-        }
-    }
-    out
-}
-
-/// One chunk's data as the host tool sends it: 48 bytes a line.
-fn lines(b: &[u8]) -> Vec<u8> {
-    b.chunks(48)
-        .flat_map(|c| [base64(c), b"\n".to_vec()].concat())
-        .collect()
 }
 
 /// The file as the host sends it: each chunk's lines, then `end <crc>`.
@@ -325,11 +222,11 @@ fn present_answers_without_data() {
         ask(&mut s, &line, &data, 0).0,
         format!("READY\n{}OK\n", acks(&file))
     );
-    let before = s.written;
+    let before = s.hook.0;
     let (said, unread) = ask(&mut s, &line, &data, 0);
     assert_eq!(said, "OK PRESENT\n");
     assert_eq!(unread, data.len(), "no data read");
-    assert_eq!(s.written, before, "no block written");
+    assert_eq!(s.hook.0, before, "no block written");
     loads_sealed(&mut s, &h);
 }
 
@@ -373,7 +270,7 @@ fn stem_mismatch_refused_early() {
     let other = h.sref.crc ^ 0x10;
     let (said, _) = ask(&mut s, &put_line(other, &file), &chunked(&file), 0);
     assert_eq!(said, "READY\nERR put: CRC isn't its name\n");
-    assert_eq!(s.written, 0, "refused at the head's record, before a block");
+    assert_eq!(s.hook.0, 0, "refused at the head's record, before a block");
     assert_eq!(tapes(&mut s), []);
 }
 
@@ -487,7 +384,7 @@ fn resume_is_reserved() {
     let (said, unread) = ask(&mut s, &line, &chunked(&file), 0);
     assert_eq!(said, "ERR put: no resume\n");
     assert_eq!(unread, chunked(&file).len());
-    assert_eq!(s.written, 0);
+    assert_eq!(s.hook.0, 0);
 }
 
 /// A TAPES path never takes the project protocol: no `end` line, no ACK.

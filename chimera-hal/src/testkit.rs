@@ -5,8 +5,8 @@
 extern crate std;
 
 use crate::store::{
-    ByteSink, CHUNK, Dir, FileName, FileRuns, ReadSink, RunsError, Seal, Store, StoreError,
-    VolumeId, synthetic_runs,
+    ByteSink, CHUNK, Dir, FileName, FileRuns, Files, LongEach, ReadSink, RunsError, Seal, Store,
+    StoreError, VolumeId, synthetic_runs,
 };
 use crate::units::{BlockCount, Bytes, FileBlock};
 use core::ops::ControlFlow;
@@ -125,6 +125,11 @@ impl ByteSink for Buf<'_> {
     }
 }
 
+/// No deadline to cap: RAM never stalls.
+impl Files for MemStore {
+    fn cap(&mut self, _ms: Option<u32>) {}
+}
+
 impl Store for MemStore {
     fn clear_read_fault(&mut self) {}
     fn mount(&mut self) -> Result<VolumeId, StoreError> {
@@ -154,7 +159,7 @@ impl Store for MemStore {
         &mut self,
         vol: VolumeId,
         dir: Dir,
-        f: &mut crate::store::LongEach<'_>,
+        f: &mut LongEach<'_>,
     ) -> Result<(), StoreError> {
         self.open(vol)?;
         self.has_dir(dir)?;
@@ -258,6 +263,106 @@ impl Store for MemStore {
         self.sealed.insert(file);
         Ok(())
     }
+}
+
+/// What a test fake changes in a [`Hooked`] store: each call it leaves
+/// alone goes straight to the store.
+pub trait StoreHook<S: Store = MemStore> {
+    fn read(
+        &mut self,
+        store: &mut S,
+        vol: VolumeId,
+        file: FileName,
+        sink: &mut dyn ReadSink,
+    ) -> Result<(), StoreError> {
+        store.read(vol, file, sink)
+    }
+    fn write(
+        &mut self,
+        store: &mut S,
+        vol: VolumeId,
+        file: FileName,
+        body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
+    ) -> Result<u32, StoreError> {
+        store.write(vol, file, body)
+    }
+    fn delete(&mut self, store: &mut S, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
+        store.delete(vol, file)
+    }
+}
+
+/// A store with a call or two changed by `hook` (a test's fault or log):
+/// every file call is `store`'s; the fault and sweep calls keep the
+/// trait's defaults.
+pub struct Hooked<H, S = MemStore> {
+    pub store: S,
+    pub hook: H,
+}
+
+impl<H: StoreHook<S>, S: Store> Store for Hooked<H, S> {
+    fn mount(&mut self) -> Result<VolumeId, StoreError> {
+        self.store.mount()
+    }
+    fn clear_read_fault(&mut self) {
+        self.store.clear_read_fault();
+    }
+    fn list(
+        &mut self,
+        vol: VolumeId,
+        dir: Dir,
+        each: &mut dyn FnMut(FileName, u32),
+    ) -> Result<(), StoreError> {
+        self.store.list(vol, dir, each)
+    }
+    fn list_long(
+        &mut self,
+        vol: VolumeId,
+        dir: Dir,
+        each: &mut LongEach<'_>,
+    ) -> Result<(), StoreError> {
+        self.store.list_long(vol, dir, each)
+    }
+    fn read(
+        &mut self,
+        vol: VolumeId,
+        file: FileName,
+        sink: &mut dyn ReadSink,
+    ) -> Result<(), StoreError> {
+        self.hook.read(&mut self.store, vol, file, sink)
+    }
+    fn read_at(
+        &mut self,
+        vol: VolumeId,
+        file: FileName,
+        offset: u32,
+        sink: &mut dyn ReadSink,
+    ) -> Result<(), StoreError> {
+        self.store.read_at(vol, file, offset, sink)
+    }
+    fn runs(&mut self, vol: VolumeId, file: FileName) -> Result<FileRuns, RunsError> {
+        self.store.runs(vol, file)
+    }
+    fn write(
+        &mut self,
+        vol: VolumeId,
+        file: FileName,
+        body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
+    ) -> Result<u32, StoreError> {
+        self.hook.write(&mut self.store, vol, file, body)
+    }
+    fn delete(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
+        self.hook.delete(&mut self.store, vol, file)
+    }
+    fn make_dir(&mut self, vol: VolumeId, dir: Dir) -> Result<(), StoreError> {
+        self.store.make_dir(vol, dir)
+    }
+    fn seal(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
+        self.store.seal(vol, file)
+    }
+}
+
+impl<H: StoreHook<S>, S: Store> Files for Hooked<H, S> {
+    fn cap(&mut self, _ms: Option<u32>) {}
 }
 
 struct Collect {
