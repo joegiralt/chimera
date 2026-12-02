@@ -243,7 +243,7 @@ pub(crate) mod tests {
     }
 
     /// A framebuffer for `render`, as the window's.
-    struct Fb(Vec<u16>);
+    struct Fb(Box<[u16; chimera_hal::FB_SIZE]>);
 
     impl embedded_graphics_core::geometry::OriginDimensions for Fb {
         fn size(&self) -> embedded_graphics_core::geometry::Size {
@@ -261,16 +261,7 @@ pub(crate) mod tests {
         where
             I: IntoIterator<Item = embedded_graphics_core::Pixel<Self::Color>>,
         {
-            use embedded_graphics_core::pixelcolor::raw::{RawData, RawU16};
-            let w = chimera_hal::SCREEN_WIDTH as i32;
-            for embedded_graphics_core::Pixel(p, c) in pixels {
-                if (0..w).contains(&p.x)
-                    && p.y >= 0
-                    && let Some(px) = self.0.get_mut((p.y * w + p.x) as usize)
-                {
-                    *px = RawU16::from(c).into_inner();
-                }
-            }
+            chimera_hal::draw_into_fb(&mut self.0, pixels);
             Ok(())
         }
     }
@@ -324,7 +315,7 @@ pub(crate) mod tests {
                 d.ui.location(),
                 chimera_core::ui::nav::Location::settings_at(&path, 0)
             );
-            let mut fb = Fb(vec![0; chimera_hal::FB_SIZE]);
+            let mut fb = Fb(Box::new([0; chimera_hal::FB_SIZE]));
             let scope = [0.0; SCOPE_LEN];
             let stats = PerfStats::zero();
             const N: usize = 2000;

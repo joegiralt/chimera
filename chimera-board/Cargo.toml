@@ -11,6 +11,7 @@ license.workspace = true
 midi-din = []
 perf-probe = []
 bench = ["perf-probe"]
+# Retired: only `bring_up.rs`'s last sites still name it.
 sd-probe = []
 orbit = ["chimera-core/orbit"]
 # TAPE's bench build: it drops the card bench, for FLASH (private #539). Not TAPE

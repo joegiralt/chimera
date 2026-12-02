@@ -278,7 +278,7 @@ unsafe fn shift_in(
 
 /// Any of the twelve buttons down now, read once, raw (no debounce): for
 /// the boot before the tick, which must not be running yet.
-#[cfg(all(feature = "bank2", not(feature = "sd-probe")))]
+#[cfg(feature = "bank2")]
 pub(crate) fn any_button_down(pins: Hc165Pins, cpu_hz: u32) -> bool {
     if READY.load(Ordering::Acquire) {
         return false;

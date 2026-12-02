@@ -5,6 +5,7 @@ use super::*;
 
 #[test]
 fn load_writes_the_last_project() {
+    door();
     let mut s = MemStore::new(1);
     let (mut p, _) = full();
     put_project(&mut s, &mut p, 5);
@@ -92,6 +93,7 @@ fn load_writes_the_last_project() {
 /// queues, so a load's SYSTEM write waits until the shell has published.
 #[test]
 fn a_load_publishes_before_its_system_write() {
+    door();
     let mut mem = MemStore::new(1);
     let (mut p, _) = full();
     put_project(&mut mem, &mut p, 5);
@@ -126,6 +128,7 @@ fn a_load_publishes_before_its_system_write() {
 
 #[test]
 fn replaced_ui_snaps() {
+    door();
     let mut s = MemStore::new(1);
     let (mut p, _) = modal_project();
     put_project(&mut s, &mut p, 5);

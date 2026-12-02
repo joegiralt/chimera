@@ -3,16 +3,14 @@
 
 """Host tests for bank1_budget.py and its file (standard library only)."""
 
-import importlib.util
 import os
 import pathlib
 import re
 import unittest
 
+import bank1_budget as bb
+
 TOOLS = pathlib.Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("bank1_budget", TOOLS / "bank1_budget.py")
-bb = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(bb)
 
 
 class Load(unittest.TestCase):
@@ -87,7 +85,7 @@ class TheFile(unittest.TestCase):
     """The checked-in budgets cover exactly the bank-2 sets `just check` builds."""
 
     # Firmware sets with no bank 2: code moved behind a door lands in them.
-    NO_BANK2 = {"no-default", "sd-probe"}
+    NO_BANK2 = {"no-default"}
 
     def test_every_line_names_an_adr_and_check_measures_each_set(self):
         budgets = bb.load(bb.BUDGET.read_text())
@@ -101,7 +99,7 @@ class TheFile(unittest.TestCase):
         # built. A new build line without its guard fails here.
         measured, built, done = set(), None, True
         for line in check.splitlines():
-            if "cargo build -p chimera-stm32" in line:
+            if "{{fw_build}}" in line or "just _fw " in line:
                 f = re.search(r'--features "?([^"\s]+)"?', line)
                 s = f.group(1) if f else ("no-default" if "--no-default-features" in line else "default")
                 if s == "$f":

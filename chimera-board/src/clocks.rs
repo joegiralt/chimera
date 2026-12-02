@@ -1,7 +1,6 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#[cfg(not(feature = "sd-probe"))]
 use chimera_core::clock_plan::{Pll3Config, PllRange, VcoRange};
 use chimera_core::clock_plan::{SiliconRev, cycles_for_us};
 pub use chimera_core::perf::load::CycleCounter;
@@ -84,7 +83,6 @@ pub(crate) fn counting() -> bool {
     DWT::cycle_count() != start
 }
 
-#[cfg(not(feature = "sd-probe"))]
 pub fn init_pll3(cfg: &Pll3Config) {
     // SAFETY: single-threaded init after the HAL's `freeze` (which leaves
     // PLL3 alone) and before any SAI runs; nothing else touches PLL3.

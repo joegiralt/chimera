@@ -16,7 +16,7 @@ use crate::project::{PartId, PartSet};
 
 /// What the block's bills read outside bank 2: handed in, so the door's
 /// table reaches neither SMART EQ's state nor `recost` in a build that
-/// links no synth (sd-probe leaves ITCM empty, ADR 0286).
+/// links no synth (the retired sd-probe was one, ADR 0286).
 pub(crate) struct Billing {
     pub(super) smart: SmartBill,
     pub(super) recost: fn(&mut Instrument, &AudioShared),

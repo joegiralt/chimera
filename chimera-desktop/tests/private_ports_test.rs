@@ -25,32 +25,11 @@ fn git(dir: &Path, args: &[&str]) -> Vec<u8> {
     out.stdout
 }
 
-/// Offences among the files in `dir`'s index, each read as staged (its
-/// blob), not as the working tree has it now.
+/// Offences among the paths in `dir`'s index.
 fn scan_index(dir: &Path) -> Vec<String> {
-    let list = git(dir, &["ls-files", "-s", "-z"]);
-    let files: Vec<(String, Vec<u8>)> = list
-        .split(|&b| b == 0)
-        .filter(|e| !e.is_empty())
-        .map(|e| {
-            // `<mode> <blob> <stage>\t<path>`
-            let e = String::from_utf8(e.to_vec()).unwrap();
-            let (meta, path) = e.split_once('\t').unwrap();
-            let blob = meta.split(' ').nth(1).unwrap();
-            // Only a Source's content is checked; any other file by its path.
-            let bytes = if path.ends_with(".toml") {
-                git(dir, &["cat-file", "blob", blob])
-            } else {
-                Vec::new()
-            };
-            (path.to_string(), bytes)
-        })
-        .collect();
-    let refs: Vec<(&str, &[u8])> = files
-        .iter()
-        .map(|(p, b)| (p.as_str(), b.as_slice()))
-        .collect();
-    offences(&refs)
+    let list = String::from_utf8(git(dir, &["ls-files", "-z"])).unwrap();
+    let paths: Vec<&str> = list.split('\0').filter(|path| !path.is_empty()).collect();
+    offences(&paths)
 }
 
 /// A scratch repo, removed when dropped, a failed assertion included.
@@ -102,27 +81,6 @@ fn staged_port_source_is_fine_but_a_staged_bank_is_caught() {
 }
 
 #[test]
-fn content_does_not_matter_only_the_path() {
-    let f: [(&str, &[u8]); 1] = [("tools/factory-sounds/fm.toml", b"from = \"tx81z ab #1\"")];
-    assert!(offences(&f).is_empty());
-    let f: [(&str, &[u8]); 1] = [("tools/factory-sounds/private/fm.toml", b"")];
-    assert_eq!(offences(&f).len(), 1);
-}
-
-/// A port's id and `from` line are ordinary content now.
-#[test]
-fn a_port_id_or_from_is_not_an_offence() {
-    for ok in [
-        "id = \"S9100010\"",
-        "id='S9100025'",
-        "from = 'tx81z 1a2b3c4d #7'",
-        "from = \"tx81z 1a2b3c4d #7\"",
-    ] {
-        assert!(offences(&[("a.toml", ok.as_bytes())]).is_empty(), "{ok}");
-    }
-}
-
-#[test]
 fn bank_files_and_private_dir_are_offences() {
     for p in [
         "a.syx",
@@ -132,12 +90,12 @@ fn bank_files_and_private_dir_are_offences() {
         "e.wav",
         "tools/factory-sounds/private/x.toml",
     ] {
-        assert_eq!(offences(&[(p, b"")]).len(), 1, "{p}");
+        assert_eq!(offences(&[p]).len(), 1, "{p}");
     }
-    let ok: [(&str, &[u8]); 3] = [
-        ("tools/factory-sounds/va.toml", b"name = \"Pad\"\n"),
-        ("chimera-desktop/fuzz/seeds/read_wav/float32.wav", b""),
-        ("docs/n.md", b"from = \"tx81z"),
+    let ok = [
+        "tools/factory-sounds/va.toml",
+        "chimera-desktop/fuzz/seeds/read_wav/float32.wav",
+        "docs/n.md",
     ];
     assert!(offences(&ok).is_empty());
 }

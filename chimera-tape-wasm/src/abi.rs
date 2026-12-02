@@ -117,14 +117,15 @@ impl Shell {
     }
 }
 
-// SAFETY (every `no_mangle` below): each export's name is its own in the
+// SAFETY (every `no_mangle` below, wasm32 only: a host build links the
+// crate into chimera-desktop): each export's name is its own in the
 // module: no other symbol of the crate or its dependencies is named
 // `in_ptr`, `text_ptr`, `load`, `convert`, `report_ptr`, `report_len`,
 // `out_ptr`, `out_len`, `preview_ptr`, `preview_len` or `preview_rate`.
 
 // SAFETY: see above. The buffer is the `Shell`'s, unmoved until the next
 // `in_ptr` or `load` (which takes it).
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn in_ptr(len: u32) -> *mut u8 {
     with(|shell| {
         shell.input = vec![0; len as usize];
@@ -133,7 +134,7 @@ pub extern "C" fn in_ptr(len: u32) -> *mut u8 {
 }
 
 // SAFETY: see above; as `in_ptr`, until the next `text_ptr`.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn text_ptr(len: u32) -> *mut u8 {
     with(|shell| {
         shell.text = vec![0; len as usize];
@@ -142,7 +143,7 @@ pub extern "C" fn text_ptr(len: u32) -> *mut u8 {
 }
 
 // SAFETY: see above.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn load(len: u32, name_len: u32) -> i32 {
     with(|shell| {
         shell.held = None;
@@ -165,7 +166,7 @@ pub extern "C" fn load(len: u32, name_len: u32) -> i32 {
 }
 
 // SAFETY: see above.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn convert(len: u32, from: u32, to: u32) -> i32 {
     with(|shell| {
         shell.made = None;
@@ -189,19 +190,19 @@ pub extern "C" fn convert(len: u32, from: u32, to: u32) -> i32 {
 }
 
 // SAFETY: see above; valid until the next call that writes a report.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn report_ptr() -> *const u8 {
     with(|shell| shell.report.as_ptr())
 }
 
 // SAFETY: see above.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn report_len() -> u32 {
     with(|shell| shell.report.len() as u32)
 }
 
 // SAFETY: see above; valid until the next `load` or `convert`.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn out_ptr() -> *const u8 {
     with(|shell| {
         shell
@@ -212,7 +213,7 @@ pub extern "C" fn out_ptr() -> *const u8 {
 }
 
 // SAFETY: see above.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn out_len() -> u32 {
     with(|shell| shell.made.as_ref().map_or(0, |made| made.file.len() as u32))
 }
@@ -222,19 +223,19 @@ fn preview_of<R>(read: impl FnOnce(&Preview) -> R, none: R) -> R {
 }
 
 // SAFETY: see above; valid until the next `load` or `convert`.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn preview_ptr() -> *const f32 {
     preview_of(|shown| shown.samples.as_ptr(), core::ptr::null())
 }
 
 // SAFETY: see above.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn preview_len() -> u32 {
     preview_of(|shown| shown.samples.len() as u32, 0)
 }
 
 // SAFETY: see above.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn preview_rate() -> u32 {
     preview_of(|shown| shown.rate, 0)
 }

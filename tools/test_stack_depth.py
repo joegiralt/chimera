@@ -3,7 +3,6 @@
 
 """Host tests for stack_depth.py (standard library only)."""
 
-import importlib.util
 import io
 import os
 import pathlib
@@ -11,10 +10,9 @@ import subprocess
 import sys
 import unittest
 
+import stack_depth as sd
+
 TOOL = pathlib.Path(__file__).resolve().parent / "stack_depth.py"
-_spec = importlib.util.spec_from_file_location("stack_depth", TOOL)
-sd = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(sd)
 
 DIS = """
 08000000 <main>:

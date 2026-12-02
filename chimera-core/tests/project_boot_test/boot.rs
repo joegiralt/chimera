@@ -5,6 +5,7 @@ use super::*;
 
 #[test]
 fn boot_loads_the_last_project() {
+    door();
     let mut s = MemStore::new(1);
     let (mut p, _) = full();
     put_project(&mut s, &mut p, 2);
@@ -71,6 +72,7 @@ fn boot_loads_the_last_project() {
 
 #[test]
 fn boot_without_a_last_id_is_new_and_says_so() {
+    door();
     let mut s = MemStore::new(1);
     let mut b = boot_system(&mut s);
     assert_eq!(b.settings.last_project, None);
@@ -93,6 +95,7 @@ fn boot_without_a_last_id_is_new_and_says_so() {
 /// No card: SYSTEM's defaults name no project, and the toast says why.
 #[test]
 fn boot_without_a_card_says_no_card() {
+    door();
     let mut s = MemStore::new(1);
     s.eject();
     let mut b = boot_system(&mut s);
@@ -121,6 +124,7 @@ fn boot_without_a_card_says_no_card() {
 /// defaults, and the boot says why instead of only NEW PROJECT (private #197).
 #[test]
 fn boot_with_an_unreadable_system_says_why() {
+    door();
     let mut s = MemStore::new(1);
     let vol = s.mount().unwrap();
     s.make_dir(vol, Dir::Chimera).unwrap();
@@ -155,6 +159,7 @@ fn boot_with_an_unreadable_system_says_why() {
 /// project held before.
 #[test]
 fn boot_reasons() {
+    door();
     let (mut src, _) = full();
     let good = encode_project(&src);
     let mut bad = good.clone();

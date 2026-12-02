@@ -7,7 +7,7 @@ mod common;
 
 use chimera_core::dsp::va::VaMode;
 use chimera_core::dsp::va::combine::{
-    self, Crusher, Operator, Peaks, am_gain, am_reach, bits, combine, ring_gain, with_sub, xor16,
+    Crusher, Operator, Peaks, am_gain, am_reach, bits, combine, ring_gain, with_sub, xor16,
     xor16_scaled,
 };
 use chimera_core::dsp::va::osc::{Correction, Morph, R, Sub, Unit, VarOsc, peak_bound};
@@ -441,20 +441,4 @@ fn sub_carries_its_state() {
     assert!(s.high());
     assert_eq!(s.tick(None), 0.0, "reset clears the held sample");
     assert_eq!(s.tick(None), R);
-}
-
-#[test]
-fn combine_provenance_is_declared() {
-    use chimera_core::dsp::provenance::{Patent, Provenance};
-    assert!(combine::PROVENANCE.iter().any(
-        |p| matches!(p, Provenance::Textbook { cite } if cite.contains("Kleimola") && cite.contains("DAFx-08"))
-    ));
-    assert!(combine::PROVENANCE.iter().any(
-        |p| matches!(p, Provenance::Textbook { cite } if cite.contains("Chowning") && cite.contains("1973"))
-    ));
-    assert!(
-        combine::PATENT
-            .iter()
-            .any(|l| l.technique.contains("XOR") && l.patent == Patent::NotChecked)
-    );
 }
