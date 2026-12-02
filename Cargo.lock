@@ -307,7 +307,6 @@ dependencies = [
  "chimera-hal",
  "chimera-midi",
  "cpal",
- "embedded-graphics",
  "embedded-graphics-core",
  "hound",
  "libm",
