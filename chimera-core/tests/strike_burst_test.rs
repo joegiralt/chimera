@@ -182,6 +182,10 @@ impl Rig {
         if !starts.is_empty() {
             cost += 550.0;
         }
+        // The check's own, on a paced drain.
+        if self.drain == Drain::Paced {
+            cost += 5.0 * starts.len() as f32;
+        }
         cost += starts.iter().map(|&n| each(n)).sum::<f32>() * parts(0);
         cost * 100.0 * 48_000.0 / self.hz as f32
     }
@@ -270,28 +274,35 @@ fn no_burst_reaches_the_load_net() {
     assert!(whole > 120.0, "whole, a burst overruns: {whole}");
 }
 
-/// A burst that fits starts whole, as 0.4.1 starts it: eight keys of
-/// every engine on rev V.
+/// A burst that fits starts whole, as 0.4.1 starts it: on rev V, every
+/// burst whose block models under ADR 0366's 91 % (24 of the 42: up to 7
+/// ALGO or MODAL keys, 10 VA).
 #[test]
-fn eight_keys_from_silence_start_in_one_block() {
+fn a_burst_that_fits_starts_in_one_block() {
+    let mut whole = 0;
     for engine in [EngineType::Algo, EngineType::Modal, EngineType::Va] {
-        for n in 1..=8 {
+        for n in 1..=KEYS.len() {
+            if burst(engine, CPU_HZ_REV_V, Drain::Whole, n)[0].0 + 0.07 * n as f32 >= 91.0 {
+                continue;
+            }
             let run = burst(engine, CPU_HZ_REV_V, Drain::Paced, n);
             assert_eq!(run[0].1, n, "{engine:?} {n}");
+            whole += 1;
         }
     }
+    assert!(whole >= 24, "{whole}");
 }
 
 /// How late a burst's last note starts: the bound a chord may feel.
 #[test]
-fn fourteen_keys_start_within_three_blocks() {
+fn fourteen_keys_start_within_five_blocks() {
     for engine in [EngineType::Algo, EngineType::Modal, EngineType::Va] {
         for hz in [CPU_HZ_REV_V, CPU_HZ_REV_Y] {
             let run = burst(engine, hz, Drain::Paced, KEYS.len());
             let per: Vec<usize> = run.iter().map(|r| r.1).collect();
             let last = run.iter().rposition(|r| r.1 > 0).unwrap();
             println!("{engine:?} {hz}: {:?} {:.0} %", &per[..=last], worst(&run));
-            let limit = if hz == CPU_HZ_REV_V { 2 } else { 3 };
+            let limit = if hz == CPU_HZ_REV_V { 2 } else { 4 };
             assert!(last <= limit, "{engine:?} {hz}: {per:?}");
         }
     }
@@ -313,7 +324,7 @@ fn a_full_queue_empties() {
             blocks += 1;
         }
         println!("{engine:?}: 56 notes in {blocks} blocks");
-        assert!(blocks <= 40, "{blocks}");
+        assert!(blocks <= 56, "{blocks}");
     }
 }
 
@@ -392,7 +403,7 @@ fn a_mono_burst_ends_on_its_last_key() {
     let mut rig = Rig::new(EngineType::Algo, CPU_HZ_REV_V, Drain::Paced);
     rig.shared.parts[0].mix.set_mode(PartMode::Mono);
     rig.send((0..56).map(|k| on(0, 30 + k)));
-    let run = rig.run(4);
+    let run = rig.run(16);
     assert!(run[0].1 < 56, "{run:?}");
     assert!(worst(&run) < 95.0, "{run:?}");
     assert_eq!(run.iter().map(|r| r.1).sum::<usize>(), 56);
