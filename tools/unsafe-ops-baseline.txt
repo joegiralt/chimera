@@ -11,7 +11,7 @@ chimera-board/src/controls.rs 3
 chimera-board/src/dfu.rs 1
 chimera-board/src/lib.rs 1
 chimera-board/src/probe.rs 4
-chimera-board/src/shared.rs 5
+chimera-board/src/shared.rs 4
 chimera-board/src/usb.rs 3
 chimera-board/src/usb/bringup.rs 1
 chimera-board/src/usb_audio.rs 3

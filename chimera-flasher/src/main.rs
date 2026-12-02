@@ -43,7 +43,8 @@ use chimera_image::bank1::{
     AbortWhy, BANK1_BASE, BANK1_END, BackupReg, Bank1Mark, Bank1Sector, Bank1Word, FlashWordBytes,
 };
 use chimera_image::flasher::{
-    BLOB_HEADER, Band, BarColours, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565, Plan,
+    BLOB_HEADER, Band, BarColours, FLASHER_STACK, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565,
+    Plan,
 };
 use chimera_image::regs::{
     CCR_CLEAR, CR_LOCK, CR_PG, CR_SER, CR_START, KEYS, SR_DBECCERR, SR_ERRORS, address, busy,
@@ -51,6 +52,11 @@ use chimera_image::regs::{
 };
 
 use regs::{Reg, backup, flash, gpio, iwdg, scb, spi};
+
+const _: () = assert!(
+    address(ITCM_STACK_TOP) - (address(ITCM_PLAN) + PLAN_LEN) >= address(FLASHER_STACK),
+    "the flasher's stack runs into its plan"
+);
 
 /// The blob's first 64 bytes: 16 core vectors (all but SP and reset go to
 /// `fault`), then the blob's header at 0x40.
