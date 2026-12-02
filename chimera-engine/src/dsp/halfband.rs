@@ -10,7 +10,7 @@ use chimera_hal::BLOCK_SIZE;
 pub const HALF: usize = BLOCK_SIZE / 2;
 
 /// The reverb ring's rate: the bus's, halved.
-pub const RING_HZ: f32 = crate::dsp::drum::types::SampleRate::HW.hz() / 2.0;
+pub const RING_HZ: f32 = crate::hw::SAMPLE_RATE_HZ / 2.0;
 
 /// h[±1], h[±3] … h[±17]. The centre tap is 0.5; every other even tap is 0.
 pub const ODD_TAPS: [f32; 9] = [
