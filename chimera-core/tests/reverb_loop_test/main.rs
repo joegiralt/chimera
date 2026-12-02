@@ -278,7 +278,7 @@ fn smeared<E: Eng>(p: ReverbParams) -> impl FnMut(&Blk) -> (Blk, Blk) {
     let mut w: Vec<Wander> = (0..E::SMEARS)
         .map(|i| {
             let mut w = Wander::new(seeds[i], i as f32 / E::SMEARS as f32);
-            w.set(Wander::rate(k.rate_hz, 24_000.0));
+            w.set(Wander::rate(k.rate_hz, (SR / 2) as f32));
             w
         })
         .collect();

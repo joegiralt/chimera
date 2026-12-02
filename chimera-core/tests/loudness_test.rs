@@ -11,6 +11,7 @@ use chimera_core::dsp::limiter::CEILING;
 use chimera_core::dsp::tape_engine::TapeModel;
 use chimera_core::params::EngineType;
 use chimera_core::project::{PartId, Performance};
+use chimera_hal::SAMPLE_RATE;
 use common::scene::*;
 
 const HOLD: usize = 750;
@@ -191,7 +192,7 @@ fn the_knee_is_monotonic_smooth_and_bounded() {
             for pair in dac.mix().iter_mut() {
                 pair.fill(o / OUTPUT_GAIN);
             }
-            lim.process(&mut dac, 48_000);
+            lim.process(&mut dac, SAMPLE_RATE);
         }
         dac.out()[0][5]
     };

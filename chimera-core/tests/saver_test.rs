@@ -208,7 +208,7 @@ fn unrecognised_sets_are_a_question_mark() {
 
 // --- Measuring ---
 
-const FS: f32 = 48_000.0;
+const FS: f32 = chimera_hal::SAMPLE_RATE as f32;
 
 fn wave(freq: f32, f: impl Fn(f32) -> f32) -> [f32; SCOPE_LEN] {
     core::array::from_fn(|i| f(freq * i as f32 / FS))
@@ -459,7 +459,7 @@ fn heard_needs_a_note_in_reach_and_agreement() {
 fn a_strong_second_harmonic_never_shows_the_octave() {
     let two = |f: f32| -> [f32; SCOPE_LEN] {
         core::array::from_fn(|i| {
-            let p = f * i as f32 / 48_000.0 * core::f32::consts::TAU;
+            let p = f * i as f32 / FS * core::f32::consts::TAU;
             0.15 * p.sin() + 0.5 * (2.0 * p).sin()
         })
     };
@@ -476,7 +476,7 @@ fn a_strong_second_harmonic_never_shows_the_octave() {
     }
     // 200 Hz: nothing, or hidden.
     let sine200: [f32; SCOPE_LEN] =
-        core::array::from_fn(|i| (200.0 * i as f32 / 48_000.0 * core::f32::consts::TAU).sin());
+        core::array::from_fn(|i| (200.0 * i as f32 / FS * core::f32::consts::TAU).sin());
     if let Some(h) = saver::measure(&sine200) {
         assert!(!saver::trusted(h, out(55, 0), 1), "{h}");
     }

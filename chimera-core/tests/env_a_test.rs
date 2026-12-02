@@ -10,7 +10,7 @@ use chimera_core::dsp::modulator::{EnvSpeed, HoldPos};
 use chimera_core::params::EnvParams;
 use chimera_hal::BLOCK_SIZE;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 fn params(speed: EnvSpeed) -> EnvParams {
     EnvParams {

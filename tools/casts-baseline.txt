@@ -244,7 +244,7 @@ chimera-engine/src/dsp/knobs/delta.rs 6
 chimera-engine/src/dsp/lfo.rs 14
 chimera-engine/src/dsp/limiter.rs 8
 chimera-engine/src/dsp/lpg.rs 4
-chimera-engine/src/dsp/mod.rs 14
+chimera-engine/src/dsp/mod.rs 13
 chimera-engine/src/dsp/modal/bank.rs 1
 chimera-engine/src/dsp/modal/block.rs 5
 chimera-engine/src/dsp/modal/body.rs 1

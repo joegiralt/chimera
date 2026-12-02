@@ -13,7 +13,7 @@ use chimera_core::dsp::algo::plan::{EvalPlan, OPS};
 use chimera_core::dsp::algo::tx::FEEDBACK_CYCLES;
 use chimera_core::dsp::algo::waves::{MIPS, WaveId};
 use chimera_core::taps::TapRows;
-use chimera_hal::BLOCK_SIZE;
+use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 
 struct Rng(u32);
 
@@ -43,7 +43,7 @@ fn envs(rng: &mut Rng) -> [OpEnv; OPS] {
             rs: 0,
         };
         let mut env = OpEnv::IDLE;
-        env.note_on(EnvCoefs::new(rates, MidiNote::A4, 48_000.0));
+        env.note_on(EnvCoefs::new(rates, MidiNote::A4, SAMPLE_RATE as f32));
         env
     })
 }

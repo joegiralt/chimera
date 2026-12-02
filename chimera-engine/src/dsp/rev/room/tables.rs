@@ -12,7 +12,7 @@ use crate::dsp::clampf;
 use super::super::parts::{lg2, one_pole};
 
 /// The ring rate the lengths are laid out at.
-pub(super) const FS: f32 = 24_000.0;
+pub(super) const FS: f32 = crate::dsp::halfband::RING_HZ;
 /// Ring samples a millisecond.
 pub const PER_MS: f32 = FS / 1000.0;
 

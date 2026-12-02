@@ -118,7 +118,7 @@ mod tests {
     use super::*;
     use std::vec::Vec;
 
-    const SR: u32 = 48_000;
+    const SR: u32 = crate::hw::SAMPLE_RATE;
 
     fn impulse_response(amount: f32) -> Vec<f32> {
         let mut b = Body::new(SR);

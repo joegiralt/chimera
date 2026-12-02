@@ -25,7 +25,7 @@ use common::Rig;
 use common::codec_util::{decode, encode, filter_payload, sound_file as file};
 use common::filter_ref::{OSC_BAND_DB, a_track, grid_input, k2040_ref, mag_db, rms_db, thd};
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const FS: f32 = SR as f32;
 const VOICES: [K2040Voice; 2] = K2040Voice::ALL;
 

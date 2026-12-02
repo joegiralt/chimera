@@ -27,7 +27,7 @@ use chimera_core::ui::midi::control::mixer_target;
 use chimera_core::ui::midi_settings::MidiSettings;
 use chimera_core::ui::nav::PartChain;
 use chimera_core::{MidiChannel, mpe::Zones};
-use chimera_hal::{EncoderId, Ms};
+use chimera_hal::{EncoderId, Ms, SAMPLE_RATE};
 use chimera_midi::ctl::{Ctl, FreeCc};
 use chimera_midi::value::U7;
 use screen::{Input as Key, feed};
@@ -529,7 +529,7 @@ fn the_mix_plays_expression_into_the_sends() {
                 &mut fx,
                 &shared,
                 Tempo::DEFAULT,
-                48_000,
+                SAMPLE_RATE,
                 &mut out,
             );
         }

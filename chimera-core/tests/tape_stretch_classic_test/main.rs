@@ -36,7 +36,7 @@ mod splice_clicks;
 mod time;
 mod wraps;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const B: usize = BLOCK_SIZE;
 /// The sines' period, frames: not a whole number, as a real source's isn't.
 const P: f32 = 109.3;

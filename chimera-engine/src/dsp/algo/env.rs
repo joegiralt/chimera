@@ -403,8 +403,8 @@ mod tests {
             rs: 0,
         };
         let mut held = [OpEnv::IDLE; 3];
-        held[1].note_on(EnvCoefs::new(rates(31, 31, 0), note, 48_000.0));
-        held[2].note_on(EnvCoefs::new(rates(0, 0, 0), note, 48_000.0));
+        held[1].note_on(EnvCoefs::new(rates(31, 31, 0), note, SR));
+        held[2].note_on(EnvCoefs::new(rates(0, 0, 0), note, SR));
         for e in held.iter_mut() {
             for _ in 0..2_000 {
                 e.step();
@@ -422,7 +422,7 @@ mod tests {
         }
         // Not held, or within a block of its end: stepped.
         let mut e = OpEnv::IDLE;
-        e.note_on(EnvCoefs::new(rates(20, 10, 5), note, 48_000.0));
+        e.note_on(EnvCoefs::new(rates(20, 10, 5), note, SR));
         assert!(!e.skip_held(64));
         let mut h = OpEnv::IDLE;
         h.left = 64;

@@ -232,7 +232,11 @@ fn demo_clips_do_not_alias() {
         let o = &mut p.ops[i];
         if kind == OpKind::Formant && o.level > 0 {
             let f0 = 220.0 * ratio_at(o.coarse, f32::from(o.fine)) * detune_at(f32::from(o.detune));
-            grid.extend((1..).map(|k| k as f32 * f0).take_while(|&h| h < 24_000.0));
+            grid.extend(
+                (1..)
+                    .map(|k| k as f32 * f0)
+                    .take_while(|&h| h < SAMPLE_RATE as f32 / 2.0),
+            );
         } else {
             o.level = 0;
         }
@@ -385,7 +389,7 @@ fn alias_db(c: &Clip, at: usize) -> f32 {
         .flat_map(|f0| {
             (1..)
                 .map(move |k| k as f32 * f0)
-                .take_while(|&h| h < 24_000.0)
+                .take_while(|&h| h < SAMPLE_RATE as f32 / 2.0)
         })
         .collect();
     let (tape, _) = render_notes(s, &c.notes, at + 300, FxParams::OFF, c.vowel);

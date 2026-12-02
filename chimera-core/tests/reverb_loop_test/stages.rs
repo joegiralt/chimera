@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use chimera_hal::SAMPLE_RATE;
 
 /// Every tap reads its own stage line, at its own offset: an impulse into
 /// one loop alone (stage allpasses at g 0, θ 0, dampers open, SIZE 1)
@@ -71,7 +72,8 @@ fn the_diffuser_is_five_allpasses() {
     }
     // The model: TONE's one-pole, PRE-DLY's rounding store, then five
     // allpasses (v = x − g·z, y = z + g·v).
-    let a = 1.0 - (-std::f64::consts::TAU * f64::from(k.tone_hz) / 24_000.0).exp();
+    let a =
+        1.0 - (-std::f64::consts::TAU * f64::from(k.tone_hz) / f64::from(SAMPLE_RATE / 2)).exp();
     let (mut tone, mut lines): (f64, Vec<Vec<f64>>) = (
         0.0,
         DIFFUSER_MS.iter().map(|&ms| vec![0.0; n24(ms)]).collect(),
@@ -119,7 +121,9 @@ fn taps_blend_through_a_size_move() {
             }
             let k = knobs_120(&p);
             let u: [f32; HALF] = core::array::from_fn(|i| {
-                (std::f32::consts::TAU * 150.0 * (b * HALF + i) as f32 / 24_000.0).sin() * 0.25
+                (std::f32::consts::TAU * 150.0 * (b * HALF + i) as f32 / (SAMPLE_RATE / 2) as f32)
+                    .sin()
+                    * 0.25
             });
             e.run(&mut arena, &u, &k, &mut l, &mut r);
             for i in 0..HALF {

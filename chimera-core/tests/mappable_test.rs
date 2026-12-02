@@ -18,6 +18,7 @@ use chimera_core::orbit::RingIdx;
 use chimera_core::params::{FilterParams, OutParams};
 use chimera_core::part::PartParams;
 use chimera_core::project::PartId;
+use chimera_hal::SAMPLE_RATE;
 
 fn cc(n: u8) -> Cc {
     Cc::new(n).unwrap()
@@ -277,7 +278,7 @@ fn init_wheel_vibrato_swing() {
     let mut s = Sound::init(EngineType::Algo);
     s.params.lfos[0].depth = 1.0;
     s.params.lfos[0].rate = 4.0;
-    let mut v = common::Rig::new(chimera_hal::SAMPLE_RATE);
+    let mut v = common::Rig::new(SAMPLE_RATE);
     v.note_on(
         chimera_core::MidiNote::new(60).unwrap(),
         chimera_core::Velocity::new(100).unwrap(),
@@ -285,7 +286,7 @@ fn init_wheel_vibrato_swing() {
     );
     let mut out = Vec::new();
     let mut b = [0.0f32; BLOCK_SIZE];
-    while out.len() < 48_000 * 3 / 2 {
+    while out.len() < SAMPLE_RATE as usize * 3 / 2 {
         v.render(&mut b, &s.params, &s.mod_state);
         out.extend_from_slice(&b);
     }

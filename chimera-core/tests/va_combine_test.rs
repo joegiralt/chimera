@@ -13,7 +13,7 @@ use chimera_core::dsp::va::combine::{
 use chimera_core::dsp::va::osc::{Correction, Morph, R, Sub, Unit, VarOsc, peak_bound};
 use common::spectrum::{alias_db, alias_db_lattice, peak_hz};
 
-const SR: f32 = 48_000.0;
+const SR: f32 = chimera_hal::SAMPLE_RATE as f32;
 const C5: f32 = 523.25;
 const C6: f32 = 1046.50;
 const GATE_LEN: usize = (1 << 12) + (1 << 15);

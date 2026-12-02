@@ -66,7 +66,7 @@ mod reserves;
 mod slots;
 mod steals;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const RATE: u16 = 24_000;
 const HZ: SourceRate = SourceRate::new(RATE).unwrap();
 /// 30 s at 24 kHz.

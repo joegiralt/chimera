@@ -6,7 +6,7 @@
 use chimera_core::dsp::SendLevel;
 use chimera_core::dsp::delay::{DelayParams, TapeDelay};
 use chimera_core::dsp::sin_turns;
-use chimera_hal::BLOCK_SIZE;
+use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 
 #[test]
 fn sin_turns_is_within_a_thousandth_of_sinf() {
@@ -41,7 +41,7 @@ fn with_no_wow_each_click_repeats_time_later() {
                 0.0
             }
         });
-        d.process_wet(&mut block, &p, 48_000);
+        d.process_wet(&mut block, &p, SAMPLE_RATE);
         out.extend_from_slice(&block);
     }
     for (n, &s) in out.iter().enumerate() {
@@ -91,9 +91,9 @@ fn full_feedback_with_no_saturation_stays_bounded() {
     };
     let mut d = Box::new(TapeDelay::new());
     let mut peak = 0.0f32;
-    for _ in 0..(5 * 48_000 / BLOCK_SIZE) {
+    for _ in 0..(5 * SAMPLE_RATE as usize / BLOCK_SIZE) {
         let mut block = [0.5; BLOCK_SIZE];
-        d.process_wet(&mut block, &p, 48_000);
+        d.process_wet(&mut block, &p, SAMPLE_RATE);
         peak = block.iter().fold(peak, |m, s| m.max(s.abs()));
     }
     assert!(peak <= 1.5, "peak {peak}");
@@ -111,15 +111,15 @@ fn tail_reaches_exact_zero() {
     let mut d = Box::new(TapeDelay::new());
     let mut block = [0.0; BLOCK_SIZE];
     block[0] = 0.5;
-    d.process_wet(&mut block, &p, 48_000);
+    d.process_wet(&mut block, &p, SAMPLE_RATE);
     assert!(!d.is_silent());
-    let blocks = 30 * 48_000 / BLOCK_SIZE;
+    let blocks = 30 * SAMPLE_RATE as usize / BLOCK_SIZE;
     let ended = (0..blocks).position(|_| {
-        d.process_wet(&mut [0.0; BLOCK_SIZE], &p, 48_000);
+        d.process_wet(&mut [0.0; BLOCK_SIZE], &p, SAMPLE_RATE);
         d.is_silent()
     });
     let ended = ended.expect("the tail never reached zero");
-    let ended_s = (ended + 2) as f32 * BLOCK_SIZE as f32 / 48_000.0;
+    let ended_s = (ended + 2) as f32 * BLOCK_SIZE as f32 / SAMPLE_RATE as f32;
     assert!(ended_s <= 17.0, "tail silent after {ended_s:.2} s");
 }
 
@@ -182,7 +182,7 @@ fn grain_db(feedback: f32, tone: f32, passes: core::ops::Range<usize>) -> f64 {
                 }
             });
             want.extend(block.iter().map(|&x| f64::from(f.next(x, &p))));
-            d.process_wet(&mut block, &p, 48_000);
+            d.process_wet(&mut block, &p, SAMPLE_RATE);
             got.extend(block.iter().map(|&y| f64::from(y)));
         }
         // A pass the `f32` loop leaves silent has no repeat to fit.
@@ -230,9 +230,9 @@ fn hot_send_clips_never_wraps() {
     };
     let mut d = Box::new(TapeDelay::new());
     let mut peak = 0.0f32;
-    for _ in 0..(48_000 / BLOCK_SIZE) {
+    for _ in 0..(SAMPLE_RATE as usize / BLOCK_SIZE) {
         let mut block = [2.0; BLOCK_SIZE];
-        d.process_wet(&mut block, &p, 48_000);
+        d.process_wet(&mut block, &p, SAMPLE_RATE);
         for y in block {
             assert!(y.is_finite() && y >= 0.0, "{y}");
             peak = peak.max(y.abs());

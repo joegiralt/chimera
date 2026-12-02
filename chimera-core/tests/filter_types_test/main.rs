@@ -33,7 +33,7 @@ mod dirty_svf;
 mod responses;
 mod voices;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 const FS: f32 = SR as f32;
 
 /// The filter's `tan` before CLEAN (private #57), the baseline `tan_accurate`

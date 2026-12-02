@@ -18,7 +18,7 @@ use common::Rig;
 use common::filter_ref::fft;
 use common::{SR, rms};
 
-const FS_RING: f32 = 24_000.0;
+const FS_RING: f32 = (chimera_hal::SAMPLE_RATE / 2) as f32;
 
 /// QUAD through the dispatcher, on the ring's controls.
 fn run(
@@ -633,7 +633,7 @@ const PLATE_RMS: f32 = 0.340_919_05;
 
 /// 0.5 s of noise, then silence.
 fn calibration_send(n: &mut Noise, i: usize) -> f32 {
-    if i < 24_000 { n.next() } else { 0.0 }
+    if i < SR as usize / 2 { n.next() } else { 0.0 }
 }
 
 #[test]

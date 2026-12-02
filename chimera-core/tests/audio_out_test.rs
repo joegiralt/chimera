@@ -9,6 +9,7 @@ use chimera_core::audio_out::{
 use chimera_core::hw::{BLOCK_SIZE, DAC_PAIRS};
 use chimera_core::instrument::DacOut;
 use chimera_core::part::DacPair;
+use chimera_hal::SAMPLE_RATE;
 
 #[test]
 fn full_scale_is_the_24_bit_extremes_left_justified() {
@@ -155,10 +156,10 @@ fn heartbeat_is_alive_only_when_the_block_count_moves() {
 #[test]
 fn watchdog_outlasts_the_healthy_kick_gap_at_the_fastest_lsi() {
     // 2 × 2 ms ticks + a 1.334 ms block.
-    assert_eq!(kick_gap_us(500, 64, 48_000), 5_334);
+    assert_eq!(kick_gap_us(500, 64, SAMPLE_RATE), 5_334);
     let shortest_us = WATCHDOG_TIMEOUT_MS as u64 * 1000 * LSI_NOMINAL_HZ as u64 / LSI_MAX_HZ as u64;
     assert!(
-        shortest_us > kick_gap_us(500, 64, 48_000) as u64,
+        shortest_us > kick_gap_us(500, 64, SAMPLE_RATE) as u64,
         "{shortest_us}"
     );
 }

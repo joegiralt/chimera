@@ -13,7 +13,7 @@ pub const R_REF: f32 = 0.251_19;
 /// The floor under the exact-energy bracket `1 − ρ`.
 pub const BRACKET_FLOOR: f32 = 0.05;
 
-pub const NYQUIST_HZ: f32 = 24_000.0;
+pub const NYQUIST_HZ: f32 = crate::hw::SAMPLE_RATE_HZ / 2.0;
 
 /// FC's floor.
 pub(super) const FC_MIN: f32 = 20.0;

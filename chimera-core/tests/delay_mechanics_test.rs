@@ -14,7 +14,7 @@ use chimera_core::storage::ValidAddr;
 use chimera_hal::BLOCK_SIZE;
 use common::fnv1a;
 
-const SR: u32 = 48_000;
+const SR: u32 = chimera_hal::SAMPLE_RATE;
 
 fn params(time_ms: f32, mech: f32) -> DelayParams {
     DelayParams {

@@ -4,6 +4,7 @@
 use super::*;
 use crate::addr::BlockRead;
 use crate::block::Block;
+use crate::hw::SAMPLE_RATE;
 use crate::params::{EngineType, FilterParams};
 use crate::preset::Sound;
 use crate::project::Loads;
@@ -16,7 +17,7 @@ fn index(a: ParamAddr) -> usize {
     KNOBS.iter().position(|k| k.addr == a).unwrap()
 }
 
-const GLIDE: Option<Pace> = Some(Pace::Glide(48_000));
+const GLIDE: Option<Pace> = Some(Pace::Glide(SAMPLE_RATE));
 
 /// One playing block of `p` and `m` written in place (no publisher):
 /// read whole when their stamps move.
@@ -73,7 +74,7 @@ fn a_cutoff_jump_glides_in_octaves_and_lands_exactly() {
     ease(&mut e, &p, &m);
     let first = played(&e, &p);
     // Two octaves × (1 − k) of the way, in octaves.
-    let want = 250.0 * exp2(2.0 * (1.0 - coeff(GlideMs::KNOB, 48_000)));
+    let want = 250.0 * exp2(2.0 * (1.0 - coeff(GlideMs::KNOB, SAMPLE_RATE)));
     assert!((first / want - 1.0).abs() < 1e-3, "{first} vs {want}");
     for _ in 0..400 {
         ease(&mut e, &p, &m);
