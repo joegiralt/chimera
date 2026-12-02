@@ -68,6 +68,8 @@ static DIMS: [[Option<Dim>; 8]; 12] = [
 /// A window's half-width in steps of a 0..=127 cell: PURE 16, RICH 40,
 /// WILD 64 (half the travel each way: from a voiced default, near the
 /// whole knob).
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.roll.half"))]
 fn half(amount: Amount) -> f32 {
     match amount.get() {
         1 => 16.0,
@@ -78,6 +80,9 @@ fn half(amount: Amount) -> f32 {
 
 /// `centre`'s window at `amount` inside `lo..=hi`, a stored cell of
 /// `hi − lo` over 127 steps: drawn, whole steps where the cell's are.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.roll.draw"))]
 fn draw(rng: &mut Rng, amount: Amount, centre: f32, (lo, hi): (f32, f32), whole: bool) -> f32 {
     let reach = half(amount) * (hi - lo) / 127.0;
     let (from, to) = ((centre - reach).max(lo), (centre + reach).min(hi));
@@ -87,6 +92,9 @@ fn draw(rng: &mut Rng, amount: Amount, centre: f32, (lo, hi): (f32, f32), whole:
 
 /// `id` of `block` rolled at `amount` about its spec's default, inside
 /// `lo..=hi` of its range.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.roll.cell"))]
 fn cell(block: &mut dyn Block, id: ParamId, rng: &mut Rng, amount: Amount, floor: Option<f32>) {
     let Some(spec) = block.spec(id) else {
         return;
@@ -99,6 +107,8 @@ fn cell(block: &mut dyn Block, id: ParamId, rng: &mut Rng, amount: Amount, floor
 /// The pad's filter CUTOFF, by octaves down from open (a pad's default):
 /// PURE half of one, RICH one, WILD two. Never further: a click or a hat
 /// under a low CUTOFF is silence.
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.roll.cutoff"))]
 fn cutoff(pad: &mut Pad, rng: &mut Rng, amount: Amount) {
     let filter = pad.sound_mut().filter_mut();
     let Some(spec) = filter.spec(FilterParams::CUTOFF) else {
@@ -113,10 +123,30 @@ fn cutoff(pad: &mut Pad, rng: &mut Rng, amount: Amount) {
     filter.write(FilterParams::CUTOFF, spec.max * libm::exp2f(-down));
 }
 
+/// `machine`'s knobs of `dim` on `pad`, each about its voiced default.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.roll.knobs"))]
+fn knobs(machine: Machine, dim: Dim, amount: Amount, rng: &mut Rng, pad: &mut Pad) {
+    let defaults = KnobSet::defaults(machine);
+    for (kn, _) in Knob::ALL
+        .into_iter()
+        .zip(&DIMS[machine as usize])
+        .filter(|(_, d)| **d == Some(dim))
+    {
+        let centre = f32::from(defaults.get(kn).get().get());
+        let value = draw(rng, amount, centre, (0.0, 127.0), true);
+        pad.write(PadParams::knob(kn), value);
+    }
+}
+
 /// Pad `id` of `kit` rolled from `base`'s, as `rolls` says; a NONE pad
 /// stays.
 /// Its streams are (seed, dimension, pad): a pad rolls the same alone or
 /// with its kit.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.roll.roll_pad"))]
 fn roll_pad(kit: &mut Kit, base: &Kit, id: PadId, rolls: &Randomize) {
     let from = *base.pad(id);
     let PadMachine::Machine(machine) = from.machine() else {
@@ -124,25 +154,12 @@ fn roll_pad(kit: &mut Kit, base: &Kit, id: PadId, rolls: &Randomize) {
     };
     let mut pad = from;
     let stream = |dim: u32| Rng::new(rolls.seed.get(), 16 + 4 * id.index() as u32 + dim);
-    let dims = &DIMS[machine as usize];
-    let defaults = KnobSet::defaults(machine);
-    let knobs = |dim: Dim, amount: Amount, rng: &mut Rng, pad: &mut Pad| {
-        for (kn, _) in Knob::ALL
-            .into_iter()
-            .zip(dims)
-            .filter(|(_, d)| **d == Some(dim))
-        {
-            let centre = f32::from(defaults.get(kn).get().get());
-            let value = draw(rng, amount, centre, (0.0, 127.0), true);
-            pad.write(PadParams::knob(kn), value);
-        }
-    };
     if rolls.osc != Amount::OFF {
-        knobs(Osc, rolls.osc, &mut stream(0), &mut pad);
+        knobs(machine, Osc, rolls.osc, &mut stream(0), &mut pad);
     }
     if rolls.env != Amount::OFF {
         let rng = &mut stream(1);
-        knobs(Env, rolls.env, rng, &mut pad);
+        knobs(machine, Env, rolls.env, rng, &mut pad);
         // A shaped AMP only: an OPEN one would start billing an envelope.
         let amp = pad.sound_mut().amp_mut();
         if !amp.env().is_open() {
@@ -157,8 +174,8 @@ fn roll_pad(kit: &mut Kit, base: &Kit, id: PadId, rolls: &Randomize) {
     }
     if rolls.tone != Amount::OFF {
         let rng = &mut stream(2);
-        knobs(Tone, rolls.tone, rng, &mut pad);
-        knobs(Mix, Amount::new(1), rng, &mut pad);
+        knobs(machine, Tone, rolls.tone, rng, &mut pad);
+        knobs(machine, Mix, Amount::new(1), rng, &mut pad);
         cutoff(&mut pad, rng, rolls.tone);
         let filter = pad.sound_mut().filter_mut();
         cell(filter, FilterParams::RESONANCE, rng, rolls.tone, None);
@@ -195,6 +212,7 @@ fn roll_pad(kit: &mut Kit, base: &Kit, id: PadId, rolls: &Randomize) {
 /// kit.
 #[inline(never)]
 #[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.roll.roll_kit"))]
 pub fn roll_kit(kit: &mut Kit, base: &Kit, selected: PadId, rolls: &Randomize) {
     match rolls.target {
         super::super::Target::Pad => roll_pad(kit, base, selected, rolls),

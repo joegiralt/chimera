@@ -142,6 +142,32 @@ pub fn roll(s: &mut Sound, r: &Randomize) {
     }
 }
 
+/// RANDOMIZE's turn on Part `part` of `project` (ADR 0232): its Sound
+/// rolled; on DRUM its pad or kit from the base kit (ADR 0372), which
+/// `held` keeps between turns.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_drum.roll.roll_part")
+)]
+pub fn roll_part(
+    project: &mut crate::project::Project,
+    held: &mut Option<super::KitBase>,
+    part: crate::project::PartId,
+    rolls: &Randomize,
+) {
+    if project.part(part).sound.engine() != EngineType::Drum {
+        roll(project.edit_part(part).sound, rolls);
+        return;
+    }
+    let pad = project.selected_pad(part);
+    let base = super::KitBase::take(held, part, project.rev(), project.kit(part));
+    let from = *base.kit();
+    roll_kit(project.kit_mut(part), &from, pad, rolls);
+    base.rolled(project.rev());
+}
+
 /// Stock's envelope families: ENV's 1, 2 and 3.
 #[derive(Clone, Copy)]
 enum Family {

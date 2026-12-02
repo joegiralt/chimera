@@ -187,7 +187,8 @@ pub struct KitBase {
 impl KitBase {
     /// The base for Part `part`, whose kit is `kit` at revision `rev`:
     /// `held`'s if the kit is still its last roll, else `kit` as it is.
-    #[optimize(size)]
+    /// Inlined: its one caller is bank 2's (`kern::roll_part`).
+    #[inline(always)]
     pub fn take<'a>(
         held: &'a mut Option<KitBase>,
         part: crate::project::PartId,
@@ -204,11 +205,13 @@ impl KitBase {
         })
     }
 
+    #[inline(always)]
     pub fn kit(&self) -> &crate::dsp::drum::types::Kit {
         &self.kit
     }
 
     /// The kit was rolled: it is the base's own up to revision `rev`.
+    #[inline(always)]
     pub fn rolled(&mut self, rev: u32) {
         self.rev = rev;
     }

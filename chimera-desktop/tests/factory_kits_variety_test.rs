@@ -4,7 +4,7 @@
 //! The factory kits and VARIETY (ADR 0372): they ship at VARIETY 0, and
 //! at pad 0 each plays its groove bit for bit at any KIT VARIETY; BOOM BOX
 //! at VARIETY 96 renders to a pinned hash (`drum_variety_kit`), which
-//! pins the draw (its table, its stream and this build's shape).
+//! pins the draw (its table and its stream).
 
 use std::sync::{LazyLock, Mutex};
 

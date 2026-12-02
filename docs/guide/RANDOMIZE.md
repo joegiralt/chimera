@@ -41,8 +41,29 @@ A roll never touches:
 - LFO 1 (the mod wheel's vibrato);
 - a TAPE Sound's source, MODEL and place.
 
+## On a DRUM Part
+
+On DRUM the amounts roll pads, never the Part's Sound. **F TARGET** picks which:
+- `PAD` rolls the selected pad;
+- `KIT` rolls every pad but a NONE one.
+
+Turning TARGET rolls nothing; the next turn of another cell does. A pad rolls the same alone or with its kit, at the same seed.
+
+| Cell | What it rolls on a pad |
+|---|---|
+| OSC | The machine's structure knobs: SWEEP, SPREAD, SHAKE, JINGLES, GRAINS, RING, SHIMMER, TOP, HEAD, START, HARMONICS |
+| ENV | The machine's times (DECAY, SWEEP TIME, SNAP DECAY, GRAIN LENGTH) and a shaped AMP's attack, hold and decay |
+| TONE | TONE, CLICK, SNAP, NOISE, DRIVE, DAMP, HARDNESS, the machine's filters, and the pad filter's CUTOFF (down from open, at most two octaves) and RESO |
+| MOD | The pad's mod envelope, its LFO's speed and depth, and its routes' amounts. A CUTOFF route only opens, and a VOLUME route never ducks past half |
+
+Each window is centred on the machine's own setting: `PURE` ±16 steps, `RICH` ±40, `WILD` ±64. A hat's NOISE and HIGH PASS and a shaker's HARDNESS never go past `PURE`: further out they drown or silence the pad.
+
+A roll never touches a pad's MACHINE, its tuning (PITCH, INTERVAL, TOP TUNE), LEVEL, PAN, CHOKE, RETRIG, VARIETY or AMP MODE and VEL, the kit's TONAL and KIT VARIETY, or a cell that would make a hit cost more (COWBELL's BUMP, IMPULSE's SWEEP, SWEEP TIME and WIDTH).
+
+Every roll starts from the kit as it was when the rolls began. Turning all four amounts back to `OFF` brings that kit back, and SEED browses rolls of the same kit. An edit anywhere else starts again from the kit as it then is.
+
 ## Undo
 
 A roll is an edit like a turn of any knob: the Sound glides to it while you play. To get the Part's saved Sound back, use SETTINGS › PART › RELOAD FROM PROJ. Nothing is saved until you save the Part (SAVE TO PROJ or SAVE TO LIBRARY).
 
-With an incomplete update the five cells read `NEEDS UPDATE`, and turning them rolls nothing.
+With an incomplete update the cells read `NEEDS UPDATE`, and turning them rolls nothing.

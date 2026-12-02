@@ -607,6 +607,7 @@ impl KernelParams {
     /// Played `by` semitones from the pad's tuned pitch (TONAL's note, ADR
     /// 0270): whatever PITCH sets moves, the rest stays. Machines without a PITCH
     /// knob (CLAP, SHAKER, NOISE) play as tuned.
+    #[inline(always)]
     pub fn transposed(self, by: Transpose) -> KernelParams {
         if by == Transpose::ZERO {
             return self;
@@ -759,6 +760,10 @@ pub fn resolve(machine: Machine, knobs: &KnobSet) -> KernelParams {
 }
 
 /// `resolve` from reads already taken (`KnobReads::of`), moved or not.
+/// Strike setup, built for size (ADR 0267): bank 1's one copy, which
+/// VARIETY's draw (bank 2's) calls too.
+#[inline(never)]
+#[optimize(size)]
 pub fn resolve_reads(machine: Machine, knobs: &KnobSet, reads: KnobReads) -> KernelParams {
     read(machine, &Read::new(machine, knobs, reads))
 }

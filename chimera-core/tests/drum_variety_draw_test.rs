@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! VARIETY's draw (ADR 0372): per machine, 10,000 hits at pad 127 and KIT
-//! 200 % in both shapes stay inside their table's bounds and their knob's
+//! 200 % stay inside their table's bounds and their knob's
 //! range, triangular about the set value; cells off the table, and pitch
 //! on a TONAL note, never move; no hit changes its bill.
 
@@ -11,12 +11,11 @@ use chimera_core::dsp::drum::types::ChokeGroup;
 use chimera_core::dsp::drum::types::{
     DrumHit, HitSeed, HitVariety, Knob, KnobSet, Machine, Pad, PadId, Pan, SampleRate, Transpose,
 };
-use chimera_core::dsp::drum::variety::{Move, Shape, drawn_reads, row_of, vary_in};
+use chimera_core::dsp::drum::variety::{Move, drawn_reads, row_of, vary};
 use chimera_core::dsp::tape_engine::params::Retrig;
 use chimera_midi::value::U7;
 
 const HITS: u32 = 10_000;
-const SHAPES: [Shape; 2] = [Shape::Player, Shape::Independent];
 
 fn hit(machine: Machine, amount: u8, pitch: bool) -> DrumHit {
     let pad = Pad::new(
@@ -47,28 +46,30 @@ fn moved(by: Move, was: f32, now: f32, fmt: ValFmt, range: f32) -> (f32, f32) {
 fn at_zero_nothing_is_drawn() {
     for machine in Machine::ALL {
         let h = hit(machine, 0, true);
-        assert_eq!(drawn_reads(&h, HitSeed::new(7), Shape::Player), None);
-        assert_eq!(
-            vary_in(&h, HitSeed::new(7), SampleRate::HW, Shape::Player),
-            None
-        );
+        assert_eq!(drawn_reads(&h, HitSeed::new(7)), None);
+        assert_eq!(vary(&h, HitSeed::new(7), SampleRate::HW), None);
     }
 }
 
 #[test]
 fn every_cell_stays_in_bounds_and_most_hits_near_the_set_value() {
-    for shape in SHAPES {
+    {
         for machine in Machine::ALL {
             let h = hit(machine, 254, true);
             let plain = KnobReads::of(machine, &KnobSet::defaults(machine));
             let row = row_of(machine);
-            let cells: Vec<_> = row.pitch.iter().chain(row.cells).copied().collect();
+            let cells: Vec<_> = row
+                .pitch
+                .iter()
+                .chain(row.cells.iter().flatten())
+                .copied()
+                .collect();
             let mut sums = vec![0.0f64; cells.len()];
             let mut near = vec![0u32; cells.len()];
             let mut seed = HitSeed::new(1);
             for _ in 0..HITS {
                 seed = seed.next();
-                let (reads, drop) = drawn_reads(&h, seed, shape).unwrap();
+                let (reads, drop) = drawn_reads(&h, seed).unwrap();
                 assert!(
                     (0.0..=2.0 * row.level_db + 1e-4).contains(&drop),
                     "{machine:?} drop {drop}"
@@ -120,15 +121,11 @@ fn every_cell_stays_in_bounds_and_most_hits_near_the_set_value() {
                     !(0.05..=0.95).contains(&u)
                 };
                 if !at_end {
-                    assert!(
-                        mean.abs() < 0.05,
-                        "{shape:?} {machine:?} {:?} mean {mean}",
-                        cell.knob
-                    );
+                    assert!(mean.abs() < 0.05, "{machine:?} {:?} mean {mean}", cell.knob);
                 }
                 assert!(
                     f64::from(*near) >= 0.6 * f64::from(HITS),
-                    "{shape:?} {machine:?} {:?}: {near} near",
+                    "{machine:?} {:?}: {near} near",
                     cell.knob
                 );
             }
@@ -147,7 +144,7 @@ fn a_tonal_note_never_moves_pitch() {
         let mut seed = HitSeed::new(3);
         for _ in 0..1_000 {
             seed = seed.next();
-            let (reads, _) = drawn_reads(&h, seed, Shape::Player).unwrap();
+            let (reads, _) = drawn_reads(&h, seed).unwrap();
             let at = pitch.knob as usize;
             assert_eq!(
                 reads.law[at].to_bits(),
@@ -166,7 +163,7 @@ fn no_hit_changes_its_bill_and_the_level_only_falls() {
         let mut seed = HitSeed::new(5);
         for _ in 0..HITS {
             seed = seed.next();
-            let v = vary_in(&h, seed, SampleRate::HW, Shape::Player).unwrap();
+            let v = vary(&h, seed, SampleRate::HW).unwrap();
             assert_eq!(v.params.pace(SampleRate::HW), pace, "{machine:?}");
             let floor = 10f32.powf(-2.0 * row_of(machine).level_db / 20.0) * 0.999;
             assert!(
@@ -181,9 +178,9 @@ fn no_hit_changes_its_bill_and_the_level_only_falls() {
 #[test]
 fn the_same_seed_draws_the_same_hit() {
     let h = hit(Machine::MetalHat, 127, true);
-    let a = vary_in(&h, HitSeed::new(9), SampleRate::HW, Shape::Player);
-    let b = vary_in(&h, HitSeed::new(9), SampleRate::HW, Shape::Player);
-    let c = vary_in(&h, HitSeed::new(10), SampleRate::HW, Shape::Player);
+    let a = vary(&h, HitSeed::new(9), SampleRate::HW);
+    let b = vary(&h, HitSeed::new(9), SampleRate::HW);
+    let c = vary(&h, HitSeed::new(10), SampleRate::HW);
     assert_eq!(a, b);
     assert_ne!(a, c);
 }

@@ -32,7 +32,7 @@ pub enum Move {
 pub struct Cell {
     pub knob: Knob,
     pub by: Move,
-    /// Moves with the hit (the table's F): in the player shape a harder
+    /// Moves with the hit (the table's F): a harder
     /// hit takes it up with the level.
     pub with_hit: bool,
 }
@@ -44,50 +44,15 @@ pub struct Row {
     pub level_db: f32,
     /// PITCH's cell: never on a TONAL note.
     pub pitch: Option<Cell>,
-    pub cells: &'static [Cell],
+    /// In place, not a slice: a slice's constant is anonymous, and lands
+    /// in bank 1 past `bank2.x`'s glob.
+    pub cells: [Option<Cell>; MAX_CELLS],
 }
 
 /// The most cells a row moves besides pitch.
 pub const MAX_CELLS: usize = 7;
 
-/// The draw's shape. Both kept until the owner picks one by ear; a build
-/// takes the player unless `CHIMERA_VARIETY_SHAPE=independent`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shape {
-    /// One shared "how hard" draw moves level and the F cells together;
-    /// each cell adds a small draw of its own.
-    Player,
-    /// Every cell, level too, draws on its own.
-    Independent,
-}
-
-const fn named(given: Option<&str>, name: &str) -> bool {
-    let (Some(given), name) = (given, name.as_bytes()) else {
-        return false;
-    };
-    let given = given.as_bytes();
-    if given.len() != name.len() {
-        return false;
-    }
-    let mut at = 0;
-    while at < given.len() {
-        if given[at] != name[at] {
-            return false;
-        }
-        at += 1;
-    }
-    true
-}
-
-/// This build's shape.
-pub const SHAPE: Shape = if named(option_env!("CHIMERA_VARIETY_SHAPE"), "independent") {
-    Shape::Independent
-} else {
-    Shape::Player
-};
-
-/// The hit's share in an F cell's draw under the player shape; the cell's
-/// own draw is the rest.
+/// The hit's share in an F cell's draw; the cell's own draw is the rest.
 const HIT_SHARE: f32 = 0.7;
 
 const fn cell(knob: Knob, by: Move) -> Cell {
@@ -106,6 +71,17 @@ const fn hit(knob: Knob, by: Move) -> Cell {
     }
 }
 
+/// `list` in a row's place.
+const fn cells(list: &[Cell]) -> [Option<Cell>; MAX_CELLS] {
+    let mut out = [None; MAX_CELLS];
+    let mut at = 0;
+    while at < list.len() {
+        out[at] = Some(list[at]);
+        at += 1;
+    }
+    out
+}
+
 const fn pitch(cents: f32) -> Option<Cell> {
     Some(cell(Knob::A, Move::Cents(cents)))
 }
@@ -120,107 +96,107 @@ static ROWS: [Row; 12] = [
     Row {
         level_db: 2.0,
         pitch: pitch(15.0),
-        cells: &[
+        cells: cells(&[
             cell(B, Scale(0.12)),
             hit(C, Semis(3.0)),
             cell(D, Scale(0.15)),
             hit(E, Travel(0.12)),
             hit(F, Travel(0.08)),
-        ],
+        ]),
     },
     // TONE SNARE
     Row {
         level_db: 2.5,
         pitch: pitch(20.0),
-        cells: &[
+        cells: cells(&[
             cell(B, Scale(0.12)),
             hit(F, Cents(150.0)),
             hit(C, Semis(2.0)),
             hit(D, Travel(0.15)),
             cell(E, Scale(0.20)),
             hit(H, Travel(0.05)),
-        ],
+        ]),
     },
     // TONE TOM
     Row {
         level_db: 2.0,
         pitch: pitch(15.0),
-        cells: &[
+        cells: cells(&[
             cell(B, Scale(0.12)),
             hit(C, Semis(2.0)),
             cell(D, Scale(0.15)),
             hit(E, Travel(0.10)),
             cell(F, Travel(0.08)),
-        ],
+        ]),
     },
     // TONE CLAP: SPREAD is the flam.
     Row {
         level_db: 2.5,
         pitch: None,
-        cells: &[
+        cells: cells(&[
             cell(B, Scale(0.15)),
             hit(A, Cents(200.0)),
             cell(D, Scale(0.25)),
             cell(E, Travel(0.08)),
             cell(F, Travel(0.08)),
             hit(G, Travel(0.15)),
-        ],
+        ]),
     },
     // TONE COWBELL: never BUMP, which bills (ADR 0287).
     Row {
         level_db: 2.0,
         pitch: pitch(8.0),
-        cells: &[
+        cells: cells(&[
             cell(B, Scale(0.10)),
             hit(D, Cents(150.0)),
             cell(E, Travel(0.05)),
             hit(F, Travel(0.05)),
             cell(G, Travel(0.06)),
-        ],
+        ]),
     },
     // TONE CYMBAL
     Row {
         level_db: 2.0,
         pitch: pitch(10.0),
-        cells: &[
+        cells: cells(&[
             cell(B, Scale(0.15)),
             hit(C, Cents(200.0)),
             cell(D, Travel(0.05)),
             cell(E, Travel(0.05)),
             cell(F, Travel(0.10)),
             hit(G, Travel(0.10)),
-        ],
+        ]),
     },
     // METAL HAT
     Row {
         level_db: 3.0,
         pitch: pitch(20.0),
-        cells: &[
+        cells: cells(&[
             cell(B, Scale(0.20)),
             hit(C, Cents(250.0)),
             cell(E, Travel(0.05)),
             hit(F, Travel(0.10)),
             cell(G, Travel(0.10)),
-        ],
+        ]),
     },
     // METAL JINGLE
     Row {
         level_db: 2.5,
         pitch: pitch(10.0),
-        cells: &[
+        cells: cells(&[
             cell(B, Scale(0.15)),
             hit(E, Cents(150.0)),
             cell(C, Scale(0.20)),
             cell(D, Travel(0.10)),
             hit(G, Travel(0.12)),
             cell(H, Travel(0.05)),
-        ],
+        ]),
     },
     // BODY SHAKER
     Row {
         level_db: 3.0,
         pitch: None,
-        cells: &[
+        cells: cells(&[
             cell(B, Scale(0.15)),
             hit(D, Cents(200.0)),
             cell(A, Scale(0.20)),
@@ -228,39 +204,31 @@ static ROWS: [Row; 12] = [
             cell(E, Travel(0.12)),
             cell(F, Travel(0.05)),
             hit(G, Travel(0.10)),
-        ],
+        ]),
     },
     // PLAIN SINE
     Row {
         level_db: 2.0,
         pitch: pitch(10.0),
-        cells: &[
+        cells: cells(&[
             cell(B, Scale(0.12)),
             hit(C, Semis(2.0)),
             cell(D, Scale(0.15)),
-        ],
+        ]),
     },
     // PLAIN NOISE
     Row {
         level_db: 2.5,
         pitch: None,
-        cells: &[cell(A, Scale(0.15)), hit(B, Travel(0.06))],
+        cells: cells(&[cell(A, Scale(0.15)), hit(B, Travel(0.06))]),
     },
     // PLAIN IMPULSE: never SWEEP, SWEEP TIME or WIDTH, which bill.
     Row {
         level_db: 2.0,
         pitch: pitch(10.0),
-        cells: &[cell(B, Scale(0.12))],
+        cells: cells(&[cell(B, Scale(0.12))]),
     },
 ];
-
-const _: () = {
-    let mut at = 0;
-    while at < ROWS.len() {
-        assert!(ROWS[at].cells.len() <= MAX_CELLS);
-        at += 1;
-    }
-};
 
 /// `machine`'s row.
 pub fn row_of(machine: Machine) -> &'static Row {
@@ -313,20 +281,19 @@ pub struct Draw {
     pub level: f32,
 }
 
-/// `row`'s draw from `seed` in `shape`.
-pub fn draw(row: &Row, shape: Shape, seed: HitSeed) -> Draw {
+/// `row`'s draw from `seed` (ADR 0372): one shared "how hard" draw moves
+/// the level and the F cells together, each with a small draw of its own;
+/// every other cell draws on its own.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.variety.draw"))]
+pub fn draw(row: &Row, seed: HitSeed) -> Draw {
     let mut stream = Stream::new(seed);
-    let hard = match shape {
-        Shape::Player => Some(stream.tri()),
-        Shape::Independent => None,
-    };
-    let with_hit = |stream: &mut Stream| match hard {
-        Some(hard) => HIT_SHARE * hard + (1.0 - HIT_SHARE) * stream.tri(),
-        None => stream.tri(),
-    };
+    let hard = stream.tri();
+    let with_hit = |stream: &mut Stream| HIT_SHARE * hard + (1.0 - HIT_SHARE) * stream.tri();
     let pitch = stream.tri();
     let mut cells = [0.0; MAX_CELLS];
-    for (cell, place) in row.cells.iter().zip(&mut cells) {
+    for (cell, place) in row.cells.iter().flatten().zip(&mut cells) {
         *place = if cell.with_hit {
             with_hit(&mut stream)
         } else {
@@ -353,6 +320,8 @@ fn ends(law: Law) -> Option<(f32, f32)> {
 
 /// `cell`'s knob on `machine` moved `by` its bound (draw × scale), held to
 /// the knob's range; a linear law's raw read follows it.
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.variety.shift"))]
 fn shift(machine: Machine, reads: &mut KnobReads, cell: &Cell, by: f32) {
     let Some(knob) = spec(machine).knob(cell.knob) else {
         return;
@@ -379,15 +348,15 @@ fn shift(machine: Machine, reads: &mut KnobReads, cell: &Cell, by: f32) {
     }
 }
 
-/// `hit`'s params and level as struck at `seed` in this build's shape;
-/// `None` at VARIETY 0: the hit as set, bit for bit.
-pub fn vary(hit: &DrumHit, seed: HitSeed, sr: SampleRate) -> Option<VariedHit> {
-    vary_in(hit, seed, sr, SHAPE)
-}
-
-/// A hit's knob reads as `shape` drew them at `seed`, and its level's
+/// A hit's knob reads as drawn at `seed`, and its level's
 /// drop in dB; `None` at VARIETY 0.
-pub fn drawn_reads(hit: &DrumHit, seed: HitSeed, shape: Shape) -> Option<(KnobReads, f32)> {
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_drum.variety.drawn_reads")
+)]
+pub fn drawn_reads(hit: &DrumHit, seed: HitSeed) -> Option<(KnobReads, f32)> {
     let variety: HitVariety = hit.variety();
     if variety.is_none() {
         return None;
@@ -395,20 +364,24 @@ pub fn drawn_reads(hit: &DrumHit, seed: HitSeed, shape: Shape) -> Option<(KnobRe
     let machine = hit.machine();
     let row = row_of(machine);
     let scale = variety.scale();
-    let drawn = draw(row, shape, seed);
+    let drawn = draw(row, seed);
     let mut reads = KnobReads::of(machine, hit.params().knobs());
     if let Some(pitch) = row.pitch.as_ref().filter(|_| variety.pitch()) {
         shift(machine, &mut reads, pitch, drawn.pitch * scale);
     }
-    for (cell, place) in row.cells.iter().zip(drawn.cells) {
+    for (cell, place) in row.cells.iter().flatten().zip(drawn.cells) {
         shift(machine, &mut reads, cell, place * scale);
     }
     Some((reads, row.level_db * scale * drawn.level))
 }
 
-/// `vary` in `shape`.
-pub fn vary_in(hit: &DrumHit, seed: HitSeed, sr: SampleRate, shape: Shape) -> Option<VariedHit> {
-    let (reads, drop_db) = drawn_reads(hit, seed, shape)?;
+/// `hit`'s params and level as struck at `seed`; `None` at VARIETY 0: the
+/// hit as set, bit for bit.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.variety.vary"))]
+pub fn vary(hit: &DrumHit, seed: HitSeed, sr: SampleRate) -> Option<VariedHit> {
+    let (reads, drop_db) = drawn_reads(hit, seed)?;
     let machine = hit.machine();
     let pad = hit.params();
     let mut params = resolve_reads(machine, pad.knobs(), reads).transposed(hit.pitch());
