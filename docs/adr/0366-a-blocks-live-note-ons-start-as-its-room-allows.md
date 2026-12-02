@@ -16,7 +16,7 @@ The steady bills are not what's short. The unit's bench (2026-12-01) reads INIT 
 
 `Instrument::BURST` (ADR 0091) reserves five starts only while ORBIT plays. The program-change hold (ADR 0224) and the load hold (ADR 0099) delay notes but never pace them. The load net (ADR 0273) acts after an overrun.
 
-A first cut (3f85db41, a 94 % threshold, the bookings re-read at every note-on) read on the unit (2026-12-02, same script) with no overrun and no shed: ALGO 8 to 14 keys 85–86 %, MODAL 87 %. VA, which that model never paced, went up: 8 keys 84 % (82), 10 87–88 % (85), 12 88–91 % (82–87), 14 90–94 % (90). The rise grows with the keys, about 0.3 % of the deadline (some 1,900 cycles) a note-on. That cut's check re-summed the twelve slots (`sounding_cost`, a dozen outlined calls) and walked the voices twice (`reserved_parts`, `part_terms`) at every note-on, crossing between bank 2 and bank 1's outlined code. The count is several hundred instructions a note, before the I-cache traffic it causes against the voices' render.
+A first cut (a 94 % threshold, the bookings re-read at every note-on) read on the unit (2026-12-02, same script) with no overrun and no shed: ALGO 8 to 14 keys 85–86 %, MODAL 87 %. VA, which that model never paced, went up: 8 keys 84 % (82), 10 87–88 % (85), 12 88–91 % (82–87), 14 90–94 % (90). The rise grows with the keys, about 0.3 % of the deadline (some 1,900 cycles) a note-on. That cut's check re-summed the twelve slots (`sounding_cost`, a dozen outlined calls) and walked the voices twice (`reserved_parts`, `part_terms`) at every note-on, crossing between bank 2 and bank 1's outlined code. The count is several hundred instructions a note, before the I-cache traffic it causes against the voices' render.
 
 ## Decision
 1. The shells' drain MUST ask `Instrument::onset` before it plays a live event. A note-on that does not fit (`Turn::Later`) stays at the head of its source's queue with every later event of that source, in order. Note-offs, the pedal, bends and clock behind it wait behind it, so no off ever overtakes its on. Other sources drain on. A note-on left in a Ready ring is pushed back at that ring's head (`Ready::unpop`), and the hold's next sort takes only the room left (`Ready::room`).
@@ -34,7 +34,7 @@ A first cut (3f85db41, a 94 % threshold, the bookings re-read at every note-on) 
 
 ## Consequences
 - **Timing (rev V, the model):** ALGO 8 to 14 keys start 7 in the first block and the rest over the next two (14 keys: 7, 6, 1, the last 2.7 ms late). MODAL 14 start 7, 5, 2. VA 12 and 14 start 11, then the rest 1.33 ms later. Rev Y spreads 14 ALGO keys over five blocks (5.3 ms). Sound is unchanged: the host renders call `handle` directly and their goldens are bit for bit. Only start times move, and only for bursts.
-- **Read on the unit** (rev V, 2026-12-02, a369abe5, one INIT Part, effects off, the same bursts; worst block in % of the deadline; no overrun and no shed in any):
+- **Read on the unit** (rev V, 2026-12-02, the build of this decision, one INIT Part, effects off, the same bursts; worst block in % of the deadline; no overrun and no shed in any):
 
   | Keys at once | ALGO before → after | MODAL before → after | VA before → after |
   |---|---|---|---|
