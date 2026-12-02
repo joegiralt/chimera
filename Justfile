@@ -835,11 +835,13 @@ loom:
 # line indices (`unsafe_paths_test`), the stream rings and registry, the
 # triple buffer across threads, the arena and the scope, strict
 # provenance; leaks are allowed, as the host's arenas and projects are
-# leaked for `'static` on purpose. On riscv64: libm's x86 sqrt and exp are inline asm, which
-# Miri can't run, and the engine's ARM asm is register-only (read, not
-# run). Its sweeps are `#[cfg_attr(miri, ignore)]`; MODAL's is skipped
-# here. Needs the `miri` and `rust-src` components. Hours, not minutes:
-# nightly, not per push.
+# leaked for `'static` on purpose. On riscv64: libm's x86 sqrt and exp are
+# inline asm, which Miri can't run, and the engine's ARM asm is
+# register-only (read, not run). Its sweeps are `#[cfg_attr(miri,
+# ignore)]`; MODAL's is skipped here. Needs the pinned nightly's `miri` and
+# `rust-src` (`rustup component add miri rust-src`); where rust-src won't
+# install, point MIRI_LIB_SRC at the `library/` of a rust-src from the same
+# rustc commit (`rustc -vV`'s commit-hash). Hours, not minutes: nightly CI.
 miri:
     #!/usr/bin/env bash
     set -euo pipefail
