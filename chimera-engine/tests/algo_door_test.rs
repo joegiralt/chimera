@@ -162,8 +162,10 @@ fn decaying() -> Sound {
     s
 }
 
-/// Taken on main before the move (5ec76841).
-const DECAYING_BEFORE: u64 = 0xa487_c7fe_8e3c_e8bf;
+/// Taken on main before the move (5ec76841), then again for ADR 0373: an
+/// idle operator's phase holds, so a lit one starts from where it stopped
+/// (its envelope still keeps its steps).
+const DECAYING_BEFORE: u64 = 0xb9f3_87b4_bc1f_e234;
 
 #[test]
 fn a_silent_op_lit_mid_decay_plays_as_before() {

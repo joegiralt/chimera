@@ -384,6 +384,12 @@ impl AlgoEngine {
         self.kernel.grain_cuts()
     }
 
+    /// Operator `op`'s mip position: for the tests.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn mip_at(&self, op: usize) -> f32 {
+        self.mip.get(op).copied().unwrap_or(0.0)
+    }
+
     /// Formant operators render on the kernel's per-sample reference.
     #[cfg(any(test, feature = "test-support"))]
     pub fn formants_per_sample(&mut self) {
@@ -484,14 +490,27 @@ impl AlgoEngine {
         let m = Morph::from_param(live.morph);
         let level = level_gains(live);
         let cycles = self.cycles(p, sr);
+        // A table operator that can't sound this block takes no pitch, mip
+        // or gain (ADR 0373): the kernel idles it at increment 0 and its
+        // mip holds.
+        let idle = idle_ops(&self.kinds, live, &self.gain);
+        let idles = |op: usize| idle & (1 << op) != 0;
         // Only a table reads a table: the others' mips hold. Each table's
         // pitch is taken once, for its mip and its increment.
         let opc: [f32; OPS] = core::array::from_fn(|i| match self.kinds[i] {
-            OpKind::Table(_) => op_cycles(cycles, p, live, i),
-            OpKind::Formant | OpKind::Noise => 0.0,
+            OpKind::Table(_) if !idles(i) => op_cycles(cycles, p, live, i),
+            OpKind::Table(_) | OpKind::Formant | OpKind::Noise => 0.0,
         });
         let mips: [(usize, f32, f32); OPS] = core::array::from_fn(|i| match self.kinds[i] {
-            OpKind::Table(_) => mip_step(self.mip[i], self.mip_of(opc[i], sr, m, &level, i)),
+            OpKind::Table(_) => {
+                let from = self.mip[i];
+                let to = if idles(i) {
+                    from
+                } else {
+                    self.mip_of(opc[i], sr, m, &level, i)
+                };
+                mip_step(from, to)
+            }
             OpKind::Formant | OpKind::Noise => (0, 0.0, 0.0),
         });
         // Under a fast pitch route each table operator starts the block at
@@ -503,7 +522,11 @@ impl AlgoEngine {
         let mut peak = self.peak;
         self.formant_blocks(p, live, cycles, sr);
         let ops: [OpBlock; OPS] = core::array::from_fn(|i| {
-            let gain_to = self.target_gain(live, i, sr) * self.op_duck(i);
+            let gain_to = if idles(i) {
+                0.0
+            } else {
+                self.target_gain(live, i, sr) * self.op_duck(i)
+            };
             if let Some(b) = &self.laws[i] {
                 view[i] = (b.law.fc, b.law.bw_eff);
                 let (o, end) = self.formant_block(i, b, gain_to);
@@ -769,6 +792,29 @@ impl AlgoEngine {
             _ => 1.0,
         }
     }
+}
+
+const _: () = assert!(OPS <= 8, "idle_ops' u8 mask holds an operator a bit");
+
+/// The table operators that can't sound this block, a bit each: LEVEL 0
+/// stored and played, no route into it, and silent now (ADR 0373). Its
+/// gain stays 0, as `target_gain` gives at LEVEL 0 at any VELOCITY.
+fn idle_ops(kinds: &[OpKind; OPS], live: &AlgoLive, gain: &[f32; OPS]) -> u8 {
+    let ops = kinds
+        .iter()
+        .zip(&live.patch)
+        .zip(&live.level)
+        .zip(&live.routed);
+    ops.zip(gain)
+        .enumerate()
+        .fold(0, |mask, (op, ((((kind, patch), level), routed), gain))| {
+            let idle = matches!(kind, OpKind::Table(_))
+                && *patch <= 0.0
+                && *level <= 0.0
+                && !routed
+                && gain.to_bits() & 0x7fff_ffff == 0;
+            if idle { mask | 1 << op } else { mask }
+        })
 }
 
 /// The patch's LEVELs' gains, for the output scale: a property of the
