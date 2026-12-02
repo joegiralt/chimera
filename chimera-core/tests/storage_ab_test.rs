@@ -15,7 +15,7 @@ use chimera_core::storage::{
     save_ab, write_file, write_target,
 };
 use chimera_hal::store::{ByteSink, Dir, FileName, ReadSink, Store, StoreError, VolumeId};
-use chimera_hal::testkit::MemStore;
+use chimera_hal::testkit::{Hooked, MemStore, StoreHook};
 use core::ops::ControlFlow;
 
 const NNF: FileError = FileError::NeedsNewerFirmware;
@@ -404,40 +404,19 @@ fn invalid_newest_by_bounds_is_written_over() {
 
 /// Counts `write` calls.
 struct CountWrites {
-    inner: MemStore,
     writes: usize,
 }
 
-impl Store for CountWrites {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.inner.mount()
-    }
-    fn list(
-        &mut self,
-        v: VolumeId,
-        d: Dir,
-        f: &mut dyn FnMut(FileName, u32),
-    ) -> Result<(), StoreError> {
-        self.inner.list(v, d, f)
-    }
-    fn read(&mut self, v: VolumeId, f: FileName, s: &mut dyn ReadSink) -> Result<(), StoreError> {
-        self.inner.read(v, f, s)
-    }
+impl StoreHook for CountWrites {
     fn write(
         &mut self,
-        v: VolumeId,
-        f: FileName,
-        b: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
+        store: &mut MemStore,
+        vol: VolumeId,
+        file: FileName,
+        body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
     ) -> Result<u32, StoreError> {
         self.writes += 1;
-        self.inner.write(v, f, b)
-    }
-    fn delete(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
-        self.inner.delete(v, f)
-    }
-    fn make_dir(&mut self, v: VolumeId, d: Dir) -> Result<(), StoreError> {
-        self.inner.make_dir(v, d)
+        store.write(vol, file, body)
     }
 }
 
@@ -456,18 +435,19 @@ fn newer_firmware_newest_refuses_load_and_save() {
         (critical, present(2, Some(NNF))),
         (v2, SideState::Headerless(NNF)),
     ] {
-        let mut s = CountWrites {
-            inner: store(),
-            writes: 0,
+        let mut s = Hooked {
+            store: store(),
+            hook: CountWrites { writes: 0 },
         };
         save(&mut s, &sound(0)).unwrap();
-        put_raw(&mut s.inner, Side::B, &newer);
+        assert_eq!(s.hook.writes, 1, "{shape:?}: the first save wrote once");
+        put_raw(&mut s.store, Side::B, &newer);
         let state = run(&mut s, |s, r| {
             check_file(s, r, file().side(Side::B), &mut SoundCheck::new())
         });
         assert_eq!(state, Ok(shape));
-        let a = raw(&mut s.inner, Side::A);
-        s.writes = 0;
+        let a = raw(&mut s.store, Side::A);
+        s.hook.writes = 0;
 
         assert_eq!(load(&mut s).err(), Some(LoadError::File(NNF)), "{shape:?}");
         assert_eq!(
@@ -475,9 +455,9 @@ fn newer_firmware_newest_refuses_load_and_save() {
             Err(SaveError::File(NNF)),
             "{shape:?}"
         );
-        assert_eq!(s.writes, 0, "{shape:?}: the refused save wrote");
-        assert_eq!(raw(&mut s.inner, Side::A), a, "{shape:?}: A untouched");
-        assert_eq!(raw(&mut s.inner, Side::B), newer, "{shape:?}: B untouched");
+        assert_eq!(s.hook.writes, 0, "{shape:?}: the refused save wrote");
+        assert_eq!(raw(&mut s.store, Side::A), a, "{shape:?}: A untouched");
+        assert_eq!(raw(&mut s.store, Side::B), newer, "{shape:?}: B untouched");
         assert_eq!(load(&mut s).err(), Some(LoadError::File(NNF)), "{shape:?}");
 
         delete(&mut s).unwrap();
@@ -552,54 +532,34 @@ fn wrong_kind_is_invalid() {
 
 /// Logs deletes; fails every one after the first `allow`.
 struct DeleteLog {
-    inner: MemStore,
     deleted: Vec<FileName>,
     allow: usize,
 }
 
-impl Store for DeleteLog {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.inner.mount()
-    }
-    fn list(
+impl StoreHook for DeleteLog {
+    fn delete(
         &mut self,
-        v: VolumeId,
-        d: Dir,
-        f: &mut dyn FnMut(FileName, u32),
+        store: &mut MemStore,
+        vol: VolumeId,
+        file: FileName,
     ) -> Result<(), StoreError> {
-        self.inner.list(v, d, f)
-    }
-    fn read(&mut self, v: VolumeId, f: FileName, s: &mut dyn ReadSink) -> Result<(), StoreError> {
-        self.inner.read(v, f, s)
-    }
-    fn write(
-        &mut self,
-        v: VolumeId,
-        f: FileName,
-        b: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
-    ) -> Result<u32, StoreError> {
-        self.inner.write(v, f, b)
-    }
-    fn delete(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
         if self.deleted.len() == self.allow {
             return Err(StoreError::Io);
         }
-        self.deleted.push(f);
-        self.inner.delete(v, f)
-    }
-    fn make_dir(&mut self, v: VolumeId, d: Dir) -> Result<(), StoreError> {
-        self.inner.make_dir(v, d)
+        self.deleted.push(file);
+        store.delete(vol, file)
     }
 }
 
 #[test]
 fn delete_older_first() {
     for (older, newer, saves) in [(Side::A, Side::B, 2), (Side::B, Side::A, 3)] {
-        let mut s = DeleteLog {
-            inner: store(),
-            deleted: vec![],
-            allow: 1,
+        let mut s = Hooked {
+            store: store(),
+            hook: DeleteLog {
+                deleted: vec![],
+                allow: 1,
+            },
         };
         for i in 0..saves {
             save(&mut s, &sound(i)).unwrap();
@@ -609,12 +569,12 @@ fn delete_older_first() {
             Err(StoreError::Io),
             "cut after the first delete"
         );
-        assert_eq!(s.deleted, [file().side(older)]);
+        assert_eq!(s.hook.deleted, [file().side(older)]);
         assert_loads(&mut s, &sound(saves - 1));
 
-        s.allow = 2;
+        s.hook.allow = 2;
         delete(&mut s).unwrap();
-        assert_eq!(s.deleted, [file().side(older), file().side(newer)]);
+        assert_eq!(s.hook.deleted, [file().side(older), file().side(newer)]);
         assert_eq!(load(&mut s).err(), Some(LoadError::Missing));
         assert_eq!(delete(&mut s), Ok(()));
     }
@@ -624,7 +584,6 @@ fn delete_older_first() {
 
 /// Records the size of every `put` a save makes.
 struct PutLog {
-    inner: MemStore,
     puts: Vec<usize>,
 }
 
@@ -640,55 +599,34 @@ impl ByteSink for LogSink<'_> {
     }
 }
 
-impl Store for PutLog {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.inner.mount()
-    }
-    fn list(
-        &mut self,
-        v: VolumeId,
-        d: Dir,
-        f: &mut dyn FnMut(FileName, u32),
-    ) -> Result<(), StoreError> {
-        self.inner.list(v, d, f)
-    }
-    fn read(&mut self, v: VolumeId, f: FileName, s: &mut dyn ReadSink) -> Result<(), StoreError> {
-        self.inner.read(v, f, s)
-    }
+impl StoreHook for PutLog {
     fn write(
         &mut self,
-        v: VolumeId,
-        f: FileName,
-        b: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
+        store: &mut MemStore,
+        vol: VolumeId,
+        file: FileName,
+        body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
     ) -> Result<u32, StoreError> {
         let puts = &mut self.puts;
-        self.inner
-            .write(v, f, &mut |w| b(&mut LogSink { inner: w, puts }))
-    }
-    fn delete(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
-        self.inner.delete(v, f)
-    }
-    fn make_dir(&mut self, v: VolumeId, d: Dir) -> Result<(), StoreError> {
-        self.inner.make_dir(v, d)
+        store.write(vol, file, &mut |w| body(&mut LogSink { inner: w, puts }))
     }
 }
 
 #[test]
 fn save_streams_in_chunks() {
-    let mut s = PutLog {
-        inner: store(),
-        puts: vec![],
+    let mut s = Hooked {
+        store: store(),
+        hook: PutLog { puts: vec![] },
     };
     save(&mut s, &sound(0)).unwrap();
-    let total: usize = s.puts.iter().sum();
-    assert!(s.puts.len() > 3, "streamed: {:?}", s.puts);
+    let total: usize = s.hook.puts.iter().sum();
+    assert!(s.hook.puts.len() > 3, "streamed: {:?}", s.hook.puts);
     assert!(
-        s.puts.iter().all(|&n| n <= MAX_RECORD_LEN + 4),
+        s.hook.puts.iter().all(|&n| n <= MAX_RECORD_LEN + 4),
         "{:?}",
-        s.puts
+        s.hook.puts
     );
-    assert_eq!(total, raw(&mut s.inner, Side::A).len());
+    assert_eq!(total, raw(&mut s.store, Side::A).len());
 }
 
 // Two passes.
@@ -709,53 +647,32 @@ fn load_leaves_target_on_error() {
 /// Hands out `swap` in place of the file on its `at`th read (0-based):
 /// the card changed between the passes.
 struct ChangeOnRead {
-    inner: MemStore,
     reads: usize,
     at: usize,
     swap: Vec<u8>,
 }
 
-impl Store for ChangeOnRead {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.inner.mount()
-    }
-    fn list(
+impl StoreHook for ChangeOnRead {
+    fn read(
         &mut self,
-        v: VolumeId,
-        d: Dir,
-        f: &mut dyn FnMut(FileName, u32),
+        store: &mut MemStore,
+        vol: VolumeId,
+        file: FileName,
+        sink: &mut dyn ReadSink,
     ) -> Result<(), StoreError> {
-        self.inner.list(v, d, f)
-    }
-    fn read(&mut self, v: VolumeId, f: FileName, s: &mut dyn ReadSink) -> Result<(), StoreError> {
-        let n = self.reads;
+        let count = self.reads;
         self.reads += 1;
-        if n != self.at {
-            return self.inner.read(v, f, s);
+        if count != self.at {
+            return store.read(vol, file, sink);
         }
-        if s.begin(self.swap.len() as u32).is_continue() {
-            for c in self.swap.chunks(512) {
-                if s.chunk(c).is_break() {
+        if sink.begin(self.swap.len() as u32).is_continue() {
+            for chunk in self.swap.chunks(512) {
+                if sink.chunk(chunk).is_break() {
                     break;
                 }
             }
         }
         Ok(())
-    }
-    fn write(
-        &mut self,
-        v: VolumeId,
-        f: FileName,
-        b: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
-    ) -> Result<u32, StoreError> {
-        self.inner.write(v, f, b)
-    }
-    fn delete(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
-        self.inner.delete(v, f)
-    }
-    fn make_dir(&mut self, v: VolumeId, d: Dir) -> Result<(), StoreError> {
-        self.inner.make_dir(v, d)
     }
 }
 
@@ -772,13 +689,15 @@ fn a_file_changed_between_passes_is_bad_crc() {
     let other = encoded(&sound(1), 1, &[]);
     for swap in [torn, other] {
         // load_ab reads A, then B (missing), then A again.
-        let mut s = ChangeOnRead {
-            inner: store(),
-            reads: 0,
-            at: 2,
-            swap,
+        let mut s = Hooked {
+            store: store(),
+            hook: ChangeOnRead {
+                reads: 0,
+                at: 2,
+                swap,
+            },
         };
-        put_raw(&mut s.inner, Side::A, &good);
+        put_raw(&mut s.store, Side::A, &good);
         let target = sound(3);
         let (r, t) = load_onto(&mut s, &target);
         assert_eq!(r.err(), Some(LoadError::File(FileError::BadCrc)));
@@ -811,39 +730,18 @@ fn load_file_reads_one_side() {
 
 /// Fails every read with `err`.
 struct FailRead {
-    inner: MemStore,
     err: StoreError,
 }
 
-impl Store for FailRead {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.inner.mount()
-    }
-    fn list(
+impl StoreHook for FailRead {
+    fn read(
         &mut self,
-        v: VolumeId,
-        d: Dir,
-        f: &mut dyn FnMut(FileName, u32),
+        _: &mut MemStore,
+        _: VolumeId,
+        _: FileName,
+        _: &mut dyn ReadSink,
     ) -> Result<(), StoreError> {
-        self.inner.list(v, d, f)
-    }
-    fn read(&mut self, _: VolumeId, _: FileName, _: &mut dyn ReadSink) -> Result<(), StoreError> {
         Err(self.err)
-    }
-    fn write(
-        &mut self,
-        v: VolumeId,
-        f: FileName,
-        b: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
-    ) -> Result<u32, StoreError> {
-        self.inner.write(v, f, b)
-    }
-    fn delete(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
-        self.inner.delete(v, f)
-    }
-    fn make_dir(&mut self, v: VolumeId, d: Dir) -> Result<(), StoreError> {
-        self.inner.make_dir(v, d)
     }
 }
 
@@ -861,9 +759,9 @@ fn store_errors_classify_sides() {
         (StoreError::Timeout, Err(StoreError::Timeout)),
     ];
     for (err, want) in cases {
-        let mut s = FailRead {
-            inner: store(),
-            err,
+        let mut s = Hooked {
+            store: store(),
+            hook: FailRead { err },
         };
         let f = file().side(Side::A);
         let got = run(&mut s, |s, r| check_frame(s, r, f, FileKind::Sound));
@@ -875,9 +773,11 @@ fn store_errors_classify_sides() {
         assert_eq!(got, want, "{err:?}");
     }
 
-    let mut s = FailRead {
-        inner: store(),
-        err: StoreError::Io,
+    let mut s = Hooked {
+        store: store(),
+        hook: FailRead {
+            err: StoreError::Io,
+        },
     };
     let mut card = Card::new();
     let mut t = Sound::neutral(EngineType::Algo);

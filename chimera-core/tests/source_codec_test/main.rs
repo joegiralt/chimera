@@ -26,7 +26,7 @@ use chimera_core::storage::{
 };
 use chimera_core::ui::view::SourceState;
 use chimera_hal::store::{ByteSink, Dir, FileName, ReadSink, Store, StoreError, VolumeId};
-use chimera_hal::testkit::MemStore;
+use chimera_hal::testkit::{Hooked, MemStore, StoreHook};
 use common::codec_util::{VecSink, decode_project, encode_project};
 use core::ops::ControlFlow;
 
@@ -163,7 +163,6 @@ fn put_raw(s: &mut MemStore, head: &SourceHead, body: &[u8]) {
 /// `garble`, and fails every source read with `Io` while `fail_reads`,
 /// counting them.
 struct Odd {
-    inner: MemStore,
     garble: bool,
     fail_reads: bool,
     tape_reads: u32,
@@ -186,21 +185,10 @@ impl ByteSink for Garbled<'_> {
     }
 }
 
-impl Store for Odd {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.inner.mount()
-    }
-    fn list(
-        &mut self,
-        vol: VolumeId,
-        dir: Dir,
-        f: &mut dyn FnMut(FileName, u32),
-    ) -> Result<(), StoreError> {
-        self.inner.list(vol, dir, f)
-    }
+impl StoreHook for Odd {
     fn read(
         &mut self,
+        store: &mut MemStore,
         vol: VolumeId,
         file: FileName,
         sink: &mut dyn ReadSink,
@@ -211,37 +199,30 @@ impl Store for Odd {
                 return Err(StoreError::Io);
             }
         }
-        self.inner.read(vol, file, sink)
+        store.read(vol, file, sink)
     }
     fn write(
         &mut self,
+        store: &mut MemStore,
         vol: VolumeId,
         file: FileName,
         body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
     ) -> Result<u32, StoreError> {
         if !(self.garble && file.dir() == Dir::Tapes) {
-            return self.inner.write(vol, file, body);
+            return store.write(vol, file, body);
         }
-        self.inner
-            .write(vol, file, &mut |w| body(&mut Garbled { inner: w, at: 0 }))
-    }
-    fn delete(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
-        self.inner.delete(vol, file)
-    }
-    fn make_dir(&mut self, vol: VolumeId, dir: Dir) -> Result<(), StoreError> {
-        self.inner.make_dir(vol, dir)
-    }
-    fn seal(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
-        self.inner.seal(vol, file)
+        store.write(vol, file, &mut |w| body(&mut Garbled { inner: w, at: 0 }))
     }
 }
 
-fn odd() -> Odd {
-    Odd {
-        inner: MemStore::new(1),
-        garble: false,
-        fail_reads: false,
-        tape_reads: 0,
+fn odd() -> Hooked<Odd> {
+    Hooked {
+        store: MemStore::new(1),
+        hook: Odd {
+            garble: false,
+            fail_reads: false,
+            tape_reads: 0,
+        },
     }
 }
 

@@ -23,7 +23,7 @@ use chimera_core::storage::{
     next_user_id, peek_library, write_file,
 };
 use chimera_hal::store::{ByteSink, Dir, FileName, ReadSink, Store, StoreError, VolumeId};
-use chimera_hal::testkit::MemStore;
+use chimera_hal::testkit::{Hooked, MemStore, StoreHook};
 use common::codec_util::VecSink;
 
 const ST: BuildStamp = BuildStamp::new("0.1.0", "02e440e2", false);
@@ -323,44 +323,27 @@ fn peek_never_panics_on_cut_input() {
 
 /// A store whose write lands the whole file, then reports `Full`: the file
 /// is on the card though the save failed.
-struct LandsThenFails(MemStore);
+struct LandsThenFails;
 
-impl Store for LandsThenFails {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.0.mount()
-    }
-    fn list(
-        &mut self,
-        v: VolumeId,
-        d: Dir,
-        f: &mut dyn FnMut(FileName, u32),
-    ) -> Result<(), StoreError> {
-        self.0.list(v, d, f)
-    }
-    fn read(&mut self, v: VolumeId, f: FileName, s: &mut dyn ReadSink) -> Result<(), StoreError> {
-        self.0.read(v, f, s)
-    }
+impl StoreHook for LandsThenFails {
     fn write(
         &mut self,
-        v: VolumeId,
-        f: FileName,
+        store: &mut MemStore,
+        vol: VolumeId,
+        file: FileName,
         body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
     ) -> Result<u32, StoreError> {
-        self.0.write(v, f, body)?;
+        store.write(vol, file, body)?;
         Err(StoreError::Full)
-    }
-    fn delete(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
-        self.0.delete(v, f)
-    }
-    fn make_dir(&mut self, v: VolumeId, d: Dir) -> Result<(), StoreError> {
-        self.0.make_dir(v, d)
     }
 }
 
 #[test]
 fn a_file_that_landed_before_the_error_is_deleted() {
-    let mut st = LandsThenFails(card_with(&["S0000001.A"]));
+    let mut st = Hooked {
+        store: card_with(&["S0000001.A"]),
+        hook: LandsThenFails,
+    };
     let before = listing(&mut st, Dir::Sounds).unwrap();
     assert_eq!(save(&mut st).unwrap_err(), LibNote::Store(StoreError::Full));
     assert_eq!(listing(&mut st, Dir::Sounds).unwrap(), before);
@@ -438,54 +421,39 @@ fn set_version(st: &mut MemStore, name: &str, v: u8) {
 }
 
 /// A store that records the name of each `read`.
-struct Counting(MemStore, std::cell::RefCell<Vec<String>>);
+struct Counting(Vec<String>);
 
 impl Counting {
-    fn new(st: MemStore) -> Self {
-        Counting(st, Default::default())
-    }
-    fn reads(&self) -> Vec<String> {
-        let mut r = self.1.borrow().clone();
-        r.sort();
-        r
+    fn new(st: MemStore) -> Hooked<Counting> {
+        Hooked {
+            store: st,
+            hook: Counting(Vec::new()),
+        }
     }
 }
 
-impl Store for Counting {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.0.mount()
-    }
-    fn list(
+impl StoreHook for Counting {
+    fn read(
         &mut self,
-        v: VolumeId,
-        d: Dir,
-        f: &mut dyn FnMut(FileName, u32),
+        store: &mut MemStore,
+        vol: VolumeId,
+        file: FileName,
+        sink: &mut dyn ReadSink,
     ) -> Result<(), StoreError> {
-        self.0.list(v, d, f)
-    }
-    fn read(&mut self, v: VolumeId, f: FileName, s: &mut dyn ReadSink) -> Result<(), StoreError> {
-        self.1.borrow_mut().push(format!(
+        self.0.push(format!(
             "{}.{}",
-            String::from_utf8_lossy(f.stem()),
-            String::from_utf8_lossy(f.ext())
+            String::from_utf8_lossy(file.stem()),
+            String::from_utf8_lossy(file.ext())
         ));
-        self.0.read(v, f, s)
+        store.read(vol, file, sink)
     }
-    fn write(
-        &mut self,
-        v: VolumeId,
-        f: FileName,
-        body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
-    ) -> Result<u32, StoreError> {
-        self.0.write(v, f, body)
-    }
-    fn delete(&mut self, v: VolumeId, f: FileName) -> Result<(), StoreError> {
-        self.0.delete(v, f)
-    }
-    fn make_dir(&mut self, v: VolumeId, d: Dir) -> Result<(), StoreError> {
-        self.0.make_dir(v, d)
-    }
+}
+
+/// The names read, sorted.
+fn reads(st: &Hooked<Counting>) -> Vec<String> {
+    let mut names = st.hook.0.clone();
+    names.sort();
+    names
 }
 
 #[test]
@@ -518,15 +486,15 @@ fn factory_and_foreign_names_are_never_listed_or_opened() {
     let mut st = Counting::new(st);
     let p = list(&mut st, PageAt::First);
     assert_eq!(ids(&p), vec![1]);
-    assert_eq!(st.reads(), vec!["S0000001.A"]);
+    assert_eq!(reads(&st), vec!["S0000001.A"]);
 }
 
 #[test]
 fn only_seen_sides_are_read() {
     let mut st = Counting::new(card_with_sounds(1..=10));
     list(&mut st, PageAt::First);
-    assert_eq!(st.reads().len(), 10);
-    assert!(st.reads().iter().all(|n| n.ends_with(".A")));
+    assert_eq!(reads(&st).len(), 10);
+    assert!(reads(&st).iter().all(|n| n.ends_with(".A")));
 }
 
 #[test]

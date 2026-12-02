@@ -30,14 +30,11 @@ use chimera_core::{MidiNote, Velocity};
 use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 use common::Rig;
 use common::codec_util::{VecSink, decode};
+use common::db;
 use common::sweep::{Bench, Param, Patch, Tape, registry};
 use std::sync::Mutex;
 
 const LEVEL: ParamAddr = ParamAddr::new(BlockRef::Filter, FilterParams::LEVEL);
-
-fn db(x: f32) -> f32 {
-    20.0 * x.log10()
-}
 
 /// A Sound file of hand-built records.
 fn file(records: &[(RecordTag, Vec<u8>)]) -> Vec<u8> {

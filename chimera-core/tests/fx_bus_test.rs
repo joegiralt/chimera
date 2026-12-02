@@ -380,7 +380,8 @@ fn new_returns_are_audible() {
 /// pair 1 carries the return, above -60 dBFS inside half a second.
 #[test]
 fn a_send_on_new_is_heard() {
-    use common::scene::{db, init_perf, run};
+    use common::db_floored;
+    use common::scene::{init_perf, run};
     let mut perf = init_perf(chimera_core::params::EngineType::Algo);
     let e = perf.edit(chimera_core::project::PartId::ALL[0]);
     e.mix.output = chimera_core::part::DacPair::P3;
@@ -389,5 +390,5 @@ fn a_send_on_new_is_heard() {
     let r = run(&perf, &[(0, 60)], 100, blocks, blocks, None);
     let p1 = &r.out[0];
     let rms = (p1.iter().map(|x| x * x).sum::<f32>() / p1.len() as f32).sqrt();
-    assert!(db(rms) > -60.0, "{} dBFS", db(rms));
+    assert!(db_floored(rms) > -60.0, "{} dBFS", db_floored(rms));
 }
