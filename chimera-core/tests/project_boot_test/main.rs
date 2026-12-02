@@ -26,7 +26,7 @@ use chimera_core::ui::animation::UiTick;
 use chimera_core::ui::busy::{Toast, ToastStep};
 use chimera_core::ui::theme_settings::Bright;
 use chimera_hal::store::{ByteSink, Dir, FileName, ReadSink, Store, StoreError, VolumeId};
-use chimera_hal::testkit::MemStore;
+use chimera_hal::testkit::{Hooked, MemStore, StoreHook};
 use common::codec_util::encode_project;
 
 mod boot;
@@ -50,6 +50,13 @@ fn show(s: &str) -> ToastStep {
 /// SYSTEM's last project, as the next boot reads it.
 fn last_on_card(s: &mut impl Store) -> Option<ProjectId> {
     SystemSync::boot(&mut Card::new(), s).1.last_project
+}
+
+/// Bank 2's door open, as the unit opens it before the UI and NEW: under
+/// `bank2` a closed one writes and reads no Sound's map. The cell is the
+/// process's, so each test opens it before its first project.
+fn door() {
+    chimera_core::bank2::DOOR_CELL.open_host_if_linked();
 }
 
 /// `p` saved as `P000000n`, outside any UI.

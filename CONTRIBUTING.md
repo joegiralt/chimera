@@ -104,18 +104,16 @@ These hold for every change, and the checks enforce most of them.
   lint with `#[allow]` or `#[expect]` fails the check.
 - Keep files short, so people and tools can read them whole. Up to 1,000
   lines is the aim; over 1,000 `just file-size` warns; over 2,000 it
-  fails, and the file must be split. The files already past 2,000 are on
-  `tools/file-size-allowlist.txt` at their current length: they may
-  shrink, never grow, and leave the list once under 2,000. Test files
-  are held to the same limits: a long test file is as hard to read.
-- Both lists only go down, also against the branch's merge base with
-  the base ref (`CHIMERA_RATCHET_BASE`, else `git config
+  fails, and the file must be split. Test files are held to the same
+  limits: a long test file is as hard to read.
+- The name and lint baselines only go down, also against the branch's
+  merge base with the base ref (`CHIMERA_RATCHET_BASE`, else `git config
   chimera.ratchetBase`, else `origin/HEAD`; CI uses the pull request's
   target): no line or total may rise, and no new path appears but by
   a rename. A renamed or moved file carries its line to the new path
-  (`FILE_SIZE_LOWER=1 just file-size` and `IDENTS_LOWER=1 just idents`
-  follow `git diff -M` renames); a split carries part of a file's
-  `idents` line to the new file, the total unchanged.
+  (`IDENTS_LOWER=1 just idents` follows `git diff -M` renames); a split
+  carries part of a file's `idents` line to the new file, the total
+  unchanged.
 - No surprise refactors. A large refactor or a sweeping style change
   (renaming across crates, splitting a big file, reformatting) starts as
   an issue the maintainer has agreed to, and lands in small steps. A
@@ -156,12 +154,10 @@ These hold for every change, and the checks enforce most of them.
    that names it to the new path in the same commit.
 5. `just check` holds the result: the bank-1 and bank-2 budgets, the door
    checks and the door placement catch most moves between banks, and the
-   goldens catch a change in behaviour. Lower the file's line in
-   `tools/file-size-allowlist.txt` (`FILE_SIZE_LOWER=1 just file-size`),
-   and split its line in `tools/idents-baseline.txt`, and in each lint
-   baseline that lists it (`tools/*-baseline.txt`, ADR 0348), between
-   the old and new files, each total unchanged. Each symbol keeps its
-   flash bank.
+   goldens catch a change in behaviour. Split the file's line in
+   `tools/idents-baseline.txt`, and in each lint baseline that lists it
+   (`tools/*-baseline.txt`, ADR 0348), between the old and new files,
+   each total unchanged. Each symbol keeps its flash bank.
 
 ## Adding a hardware port
 

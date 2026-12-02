@@ -3,15 +3,13 @@
 
 """Host tests for idents.py and its baseline (standard library only)."""
 
-import importlib.util
 import json
 import pathlib
 import unittest
 
+import idents
+
 TOOLS = pathlib.Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("idents", TOOLS / "idents.py")
-idents = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(idents)
 
 
 def clippy_line(path, line_number, column, text, code=idents.LINT):

@@ -3,15 +3,10 @@
 
 """Host tests for loop_count.py (standard library only)."""
 
-import importlib.util
-import pathlib
 import unittest
 
-_spec = importlib.util.spec_from_file_location(
-    "loop_count", pathlib.Path(__file__).resolve().parent / "loop_count.py"
-)
-lc = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(lc)
+import loop_count as lc
+
 
 # Nine lines: the header, 2 before the loop, 6 in it (one `vdiv`), 1 after.
 DIS = """08000100 <chimera::probe_fn>:

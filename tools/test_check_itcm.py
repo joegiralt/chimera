@@ -3,14 +3,12 @@
 
 """Host tests for check_itcm.py and tools/itcm-residents.txt (standard library only)."""
 
-import importlib.util
 import pathlib
 import unittest
 
+import check_itcm as ci
+
 TOOLS = pathlib.Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("check_itcm", TOOLS / "check_itcm.py")
-ci = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(ci)
 
 RESIDENTS = ci.load((TOOLS / "itcm-residents.txt").read_text())
 

@@ -35,22 +35,6 @@ fn sine() -> Phrase {
     }
 }
 
-/// `x` as a stereo 32-bit float WAV.
-fn write_stereo(path: &Path, x: &[[f32; 2]]) -> Result<(), String> {
-    let spec = hound::WavSpec {
-        channels: 2,
-        sample_rate: SAMPLE_RATE,
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
-    };
-    let err = |e: hound::Error| format!("{}: {e}", path.display());
-    let mut w = hound::WavWriter::create(path, spec).map_err(err)?;
-    for s in x.iter().flatten() {
-        w.write_sample(*s).map_err(err)?;
-    }
-    w.finalize().map_err(err)
-}
-
 /// ns a sample of `mode` at its defaults on a sounding send, best of five.
 fn cost(mode: u8) -> f64 {
     let p = ChorusParams {
@@ -107,7 +91,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             x.truncate(keep);
             let take = name.replace('+', "_").to_lowercase();
             let file = format!("{}_{take}.wav", ph.name);
-            write_stereo(&dir.join(&file), &x)?;
+            crate::reference::write_f32_ch(&dir.join(&file), x.as_flattened(), 2, SAMPLE_RATE)?;
             let peak = x.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
             println!("{file}: peak {:.1} dBFS", 20.0 * peak.max(1e-12).log10());
         }

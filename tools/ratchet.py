@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """The ratchet lists' shared rules (ADR 0342), standard library only:
-tools/file-size-allowlist.txt and the clippy baselines (idents' and
-lint_ratchet.py's) against the merge base, the renames a lowering
-follows, and the per-file counting both clippy ratchets share. Imported
-by file_size.py, idents.py and lint_ratchet.py; not run on its own.
+the clippy baselines (idents' and lint_ratchet.py's) against the merge
+base, the renames a lowering follows, and the per-file counting both
+clippy ratchets share. Imported by idents.py and lint_ratchet.py; not
+run on its own.
 
 The base is the merge base of HEAD and the base ref: `$CHIMERA_RATCHET_BASE`
 if set (CI sets it to the pull request's target), else `git config

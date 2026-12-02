@@ -29,6 +29,7 @@ use chimera_core::project::PartId;
 use chimera_core::{MidiChannel, MidiNote, Velocity};
 use chimera_hal::BLOCK_SIZE;
 use chimera_midi::value::U7;
+use common::peak;
 use common::{InstRig, SR};
 
 static WRITER: LazyLock<Mutex<KitWriter>> =
@@ -276,10 +277,6 @@ fn play_vol(r: PadRoutes, env: PadEnv, vel: u8, ms: usize) -> Vec<f32> {
         out.extend_from_slice(rg.inst.part_bus(0));
     }
     out
-}
-
-fn peak(x: &[f32]) -> f32 {
-    x.iter().fold(0.0f32, |m, s| m.max(s.abs()))
 }
 
 fn one(r: PadRoute) -> PadRoutes {
