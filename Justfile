@@ -664,7 +664,9 @@ check $CHIMERA_STAMP_CLEAN="1":
 
 # `check`, a part at a time, as CI runs it in jobs of its own; each sets
 # CHIMERA_STAMP_CLEAN itself. The Python tools' tests (headers and the
-# secrets scan among them), against a fake unit.
+# secrets scan among them), against a fake unit. Each imports its tool by
+# name, so they run through `discover`, which puts tools/ on the path (one:
+# `python3 -m unittest discover -s tools -p test_headers.py`).
 check-tools $CHIMERA_STAMP_CLEAN="1":
     python3 -m unittest discover -s tools -p 'test_*.py'
     just file-size

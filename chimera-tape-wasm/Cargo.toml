@@ -13,11 +13,19 @@ crate-type = ["cdylib", "rlib"]
 [[bin]]
 name = "tape-refs"
 path = "src/bin/tape-refs.rs"
+required-features = ["editor"]
+
+# The editor's shell over the importer (`abi`, `run`, `preview`, `refs`):
+# it writes onto a `MemStore` card, so it takes the testkit. Desktop takes
+# the importer alone.
+[features]
+default = ["editor"]
+editor = ["chimera-hal/testkit"]
 
 [dependencies]
 # What the importer takes, and no more (no window, audio or MIDI).
 chimera-core = { path = "../chimera-core", features = ["source-writer", "host-project"] }
-chimera-hal = { path = "../chimera-hal", features = ["testkit"] }
+chimera-hal = { path = "../chimera-hal" }
 hound = "3.5"
 rubato = { version = "5.0", default-features = false }
 # libm's transcendentals, the same bits on every host and wasm32 (ADR 0345).

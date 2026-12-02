@@ -23,7 +23,11 @@
 
 pub mod tape;
 
+#[cfg(feature = "editor")]
 pub mod abi;
+#[cfg(feature = "editor")]
 pub mod preview;
+#[cfg(feature = "editor")]
 pub mod refs;
+#[cfg(feature = "editor")]
 pub mod run;

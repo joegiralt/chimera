@@ -12,7 +12,7 @@ cpal = "0.15"
 midir = { version = "0.10", optional = true }
 embedded-graphics-core = "0.4"
 # The TAPE importer (spec § 6), host only, shared with the browser editor.
-chimera-tape-wasm = { path = "../chimera-tape-wasm" }
+chimera-tape-wasm = { path = "../chimera-tape-wasm", default-features = false }
 hound = "3.5"
 rustfft = "6"
 sha2 = "0.10"
