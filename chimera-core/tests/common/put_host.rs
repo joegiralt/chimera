@@ -64,12 +64,12 @@ pub const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxy
 pub fn base64(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     for three in bytes.chunks(3) {
-        let word = three.iter().enumerate().fold(0u32, |word, (i, &byte)| {
-            word | u32::from(byte) << (16 - 8 * i)
+        let word = three.iter().enumerate().fold(0u32, |word, (idx, &byte)| {
+            word | u32::from(byte) << (16 - 8 * idx)
         });
-        for i in 0..4 {
-            out.push(if i <= three.len() {
-                B64[(word >> (18 - 6 * i) & 63) as usize]
+        for sextet in 0..4 {
+            out.push(if sextet <= three.len() {
+                B64[(word >> (18 - 6 * sextet) & 63) as usize]
             } else {
                 b'='
             });

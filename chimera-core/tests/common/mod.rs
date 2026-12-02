@@ -24,6 +24,7 @@ pub mod inst_rig;
 pub mod orbit;
 pub mod part_rig;
 pub mod project;
+#[cfg(feature = "card-put")]
 pub mod put_host;
 pub mod rev;
 pub mod rig;
