@@ -214,9 +214,10 @@ impl Reverb {
         // `Quad` and `Running`, `latched` floats and two `repr(u8)` enums
         // (0 is `Quad`, `Off`); `smear` and `mix` are `Ease`s of a float
         // and a `bool`, `smear_on` a `Gate` of a `u8` and a `bool`,
-        // `wander` integers and floats, `fold` an `i8`, the rest integers
-        // and `bool`s. All are valid as zero bytes, and zero is `new()`'s
-        // state but for the
+        // `wander` integers and floats, `fold` an `i8`, `duck` floats and a
+        // `u32`, `rest` a `repr(u8)` enum whose 0 is `Awake`, the rest
+        // integers and `bool`s. All are valid as zero bytes, and zero is
+        // `new()`'s state but for the duck's rest, the
         // wanders' seeds and phases, set below, and `latched`'s knobs,
         // which a block writes before it reads them unless the first
         // block already switches: that FADE OUT plays an empty arena.
