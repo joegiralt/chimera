@@ -313,7 +313,10 @@ fn check(a: &ArenaWriter, snds: &[Entry], srcs: &[Entry]) {
 }
 
 #[test]
-#[cfg_attr(miri, ignore = "hours under Miri; the compaction tests run the same copies")]
+#[cfg_attr(
+    miri,
+    ignore = "hours under Miri; the compaction tests run the same copies"
+)]
 fn model_10k_ops() {
     let mut a = arena();
     let mut rng = Rng(0xC41_3E5A);
