@@ -60,7 +60,9 @@ Each window is centred on the machine's own setting: `PURE` Â±16 steps, `RICH` Â
 
 A roll never touches a pad's MACHINE, its tuning (PITCH, INTERVAL, TOP TUNE), LEVEL, PAN, CHOKE, RETRIG, VARIETY or AMP MODE and VEL, the kit's TONAL and KIT VARIETY, or a cell that would make a hit cost more (COWBELL's BUMP, IMPULSE's SWEEP, SWEEP TIME and WIDTH).
 
-Every roll starts from the kit as it was when the rolls began. Turning all four amounts back to `OFF` brings that kit back, and SEED browses rolls of the same kit. An edit anywhere else starts again from the kit as it then is.
+Every roll starts from the kit as it was when the rolls began. Turning all four amounts back to `OFF` brings back the selected pad as it was, or with `KIT` the whole kit, and SEED browses rolls of the same kit. An edit to the kit itself starts again from the kit as it then is; edits elsewhere don't.
+
+On other engines TARGET is dimmed: it does nothing there.
 
 ## Undo
 
