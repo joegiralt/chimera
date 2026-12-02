@@ -834,7 +834,8 @@ loom:
 # in-place builds, the ALGO kernel's rows and the reverb's scratch and
 # line indices (`unsafe_paths_test`), the stream rings and registry, the
 # triple buffer across threads, the arena and the scope, strict
-# provenance. On riscv64: libm's x86 sqrt and exp are inline asm, which
+# provenance; leaks are allowed, as the host's arenas and projects are
+# leaked for `'static` on purpose. On riscv64: libm's x86 sqrt and exp are inline asm, which
 # Miri can't run, and the engine's ARM asm is register-only (read, not
 # run). Its sweeps are `#[cfg_attr(miri, ignore)]`; MODAL's is skipped
 # here. Needs the `miri` and `rust-src` components. Hours, not minutes:
@@ -842,7 +843,7 @@ loom:
 miri:
     #!/usr/bin/env bash
     set -euo pipefail
-    export MIRIFLAGS="-Zmiri-strict-provenance" CARGO_TARGET_DIR=target/miri
+    export MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-ignore-leaks" CARGO_TARGET_DIR=target/miri
     run() { cargo miri test --target riscv64gc-unknown-linux-gnu "$@"; }
     run -p chimera-engine --features test-support --lib --test unsafe_paths_test -- --skip bank_sets_its_filters_only_when_their_inputs_move
     run -p chimera-engine --features test-support,bank2 --test stream_registry_test --test stream_serve_test --test stream_slot_test --test stream_cursor_test --test stream_admit_test --test out_ring_test
