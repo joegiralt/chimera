@@ -589,7 +589,10 @@ impl Voice {
             live.morph_routed =
                 mod_state.moves_addr(ParamAddr::new(BlockRef::Algo, AlgoParams::MORPH));
             // The fixed FREQ, Q and FX columns; VCA's is per sample, above.
-            for c in [FixedCol::Freq, FixedCol::Q, FixedCol::Fx] {
+            // None routed and none gliding out: each sum is 0, no call.
+            let cols = [FixedCol::Freq, FixedCol::Q, FixedCol::Fx];
+            let unrouted = cols.iter().all(|&c| mod_state.fixed_present(c) == 0) && gliding == 0;
+            for c in cols.into_iter().filter(|_| !unrouted) {
                 let off = knobs.fixed_sum(mod_state, c, &mod_values);
                 let a = c.addr();
                 if off != 0.0
