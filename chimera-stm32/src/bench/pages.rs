@@ -388,7 +388,8 @@ pub(super) fn stress_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
     show_phases(rec, &[("ST1", sp1), ("ST2", sp2)]);
     hold(clocks);
     // The awake bill's wakes (ADR 0361), from the bus asleep, SIZE still and
-    // every Part's keys held to the budget: none, a live note whose Part's
+    // every Part's keys held to the budget, struck one at a time before the
+    // timed blocks so no row reads the strikes (ADR 0367): none, a live note whose Part's
     // reverb send opens with it, every send of Part 6 opened under the
     // chord; with `orbit`, ORBIT playing through all three and its refusals
     // counted.
@@ -399,7 +400,7 @@ pub(super) fn stress_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
             after,
             at,
         };
-        rig.stress(false, still_reverb, &[], false, Some(wake)).0
+        rig.stress(true, still_reverb, &[], false, Some(wake)).0
     };
     let (still, note, send) = (
         run(false, wake_none),
@@ -421,6 +422,12 @@ pub(super) fn stress_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
             format_args!("WAKE SEND {w}/{budget} {wv}V R{wr} B{wb}"),
             format_args!("WAKE REVS {rv}/{budget} {rvv}V R{rvr} B{rvb}"),
             format_args!("WAKE GRAIN {gn}/{budget} {gv}V R{gr} B{gb}"),
+            // The timed block each row's worst came in: a wake's is at or
+            // past its own (`WAKE_AT`, REVS `REPEAT_AT`).
+            format_args!(
+                "AT {} {} {} {} {}",
+                still.at, note.at, send.at, rev_send.at, grain.at
+            ),
         ]
         .into_iter(),
     );
@@ -467,6 +474,13 @@ pub(super) fn reverb_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
         rig.time_bus_tail(tail::<38>),
         rig.time_bus_tail(tail::<122>),
     ];
+    // The sets with the reverb asleep beside an effect fed, after a tail
+    // at DAMP 0.95, the costliest TAIL row (ADR 0367).
+    let beside = [
+        rig.time_bus_tail(tail_beside::<122, 0b01>),
+        rig.time_bus_tail(tail_beside::<122, 0b10>),
+        rig.time_bus_tail(tail_beside::<122, 0b11>),
+    ];
     let alone = [
         rig.time_bus_awake(worst_steady, [h, o, o]),
         rig.time_bus_awake(worst_dry_delay, [o, h, o]),
@@ -486,6 +500,7 @@ pub(super) fn reverb_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Cl
         [
             format_args!("BUS ASLEEP {asleep}"),
             format_args!("TAIL D0 {} D38 {} D122 {}", tail[0], tail[1], tail[2]),
+            format_args!("TAIL CHO {} DLY {} CD {}", beside[0], beside[1], beside[2]),
             format_args!("AWAKE CHO {ac} DLY {ad} REV {ar}"),
             format_args!("ASLEEP CHO {wc} DLY {wd} REV {wr}"),
         ]

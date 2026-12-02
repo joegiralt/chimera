@@ -332,7 +332,9 @@ impl Rig<'_> {
     /// ORBIT playing NEW's groove on Parts 1–5 with NEW's Sounds (ADR 0073).
     /// ORBIT starts at the first timed block, whose cycles come back on
     /// their own too (T0); the keys go down before the warm blocks if
-    /// `keys_first`, else a block after ORBIT starts. The allocator keeps
+    /// `keys_first`, else a block after ORBIT starts; with a `wake`, Parts
+    /// 1–5's keys go down one at a time over the warm blocks too
+    /// (`spread_key`). The allocator keeps
     /// the unit's real budget, so it refuses what the unit would. Timed as
     /// `render_half` runs: ORBIT's block and view, the render and the three
     /// pairs' interleave; the note queues are empty. Every `LOAD_EVERY`
@@ -384,7 +386,7 @@ impl Rig<'_> {
         let (mut worst, mut most, mut orbit, mut t0) = (0u32, 0usize, 0u32, 0u32);
         // The knobs' ease (probe slot 9): the most in a block, and in the
         // costliest block.
-        let (mut knob_max, mut knob_peak, mut billed) = (0u32, 0u32, 0u32);
+        let (mut knob_max, mut knob_peak, mut billed, mut at) = (0u32, 0u32, 0u32, 0u32);
         let mut refused = 0u32;
         let knob_cycles = || chimera_engine::probe::ACC[9].load(Ordering::Relaxed);
         let mut ph = Phases::default();
@@ -397,12 +399,11 @@ impl Rig<'_> {
             }
             if b == warm + 1 && !keys_first {
                 hold_notes(inst, shared, MAX_PARTS - 1);
-                // Every Part's keys: the pool to its budget.
-                if wake.is_some() {
-                    for part in 0..MAX_PARTS - 1 {
-                        hold_notes(inst, shared, part);
-                    }
-                }
+            }
+            // Every Part's keys: the pool to its budget, before the timing.
+            #[cfg(feature = "bench-stress")]
+            if wake.is_some() && b < warm {
+                spread_key(inst, shared, b);
             }
             if let Some(w) = wake
                 && b == warm + w.after
@@ -463,7 +464,7 @@ impl Rig<'_> {
             if b >= warm {
                 knob_max = knob_max.max(k);
                 if c > worst {
-                    knob_peak = k;
+                    (knob_peak, at) = (k, b - warm);
                     // What the bill counts while this block runs: the
                     // voices, the bus and its TYPE's extra, the knobs and
                     // ORBIT's own work.
@@ -490,6 +491,7 @@ impl Rig<'_> {
                 knobs,
                 billed,
                 refused: inst.allocator().refused().wrapping_sub(refused),
+                at,
             },
             ph,
         )

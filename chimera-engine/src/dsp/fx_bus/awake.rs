@@ -126,14 +126,16 @@ pub const fn fed(fed: FxSet, running: FxSet, rev_send: RevSend) -> FxSet {
 /// 0261), the costliest of the 0.4 unit's runs (rev V at 480 MHz,
 /// bench-stress, six A16+17 voices rendered between its blocks), rounded
 /// up; with the reverb asleep, past what its tail's floor still runs (ADR
-/// 0361).
+/// 0361): read after a tail on 0.4.1's unit, +45 on the bus asleep, so each
+/// set with the reverb asleep bills a reading and that (ADR 0367): CHO+DLY
+/// 0.4's.
 pub fn bus_cost(on: FxSet) -> Cost {
     // By `Fx::bit`: the chorus 1, the delay 2, the reverb 4.
     const BILLS: [Cost; 1 << FX_SENDS] = [
-        Cost(560),                  // BUS ASLEEP 521
-        Cost(675),                  // AWAKE CHO 633
-        Cost(845),                  // AWAKE DLY 806
-        Cost(960),                  // ASLEEP REV 920
+        Cost(575),                  // BUS ASLEEP 525, TAIL 570
+        Cost(680),                  // AWAKE CHO 634 + 45
+        Cost(850),                  // AWAKE DLY 802 + 45
+        Cost(965),                  // ASLEEP REV 0.4's 920 + 45 (915 on 0.4.1)
         Cost(925),                  // AWAKE REV 907
         Cost(1040),                 // ASLEEP DLY 1020
         Cost(1225),                 // ASLEEP CHO 1204
