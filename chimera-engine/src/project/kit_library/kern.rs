@@ -37,6 +37,24 @@ pub(crate) fn kit_crc(kit: Option<&Kit>) -> KitCrc {
     }))
 }
 
+/// A project Part's `KitVariety` record (`KitDoor::put_variety`).
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn put_variety(w: &mut RecordWriter<'_>, kit: Option<&Kit>) -> Result<(), StoreError> {
+    put_kit_variety(w, kit)
+}
+
+/// A project Part's `KitVariety` record read (`KitDoor::read_variety`).
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn read_variety(
+    read: &mut KitRead,
+    payload: &[u8],
+    kit: Option<&mut Kit>,
+) -> Result<bool, FileError> {
+    read.variety(payload, kit)
+}
+
 /// `kit` back to `Kit::DEFAULT`, in place.
 #[optimize(size)]
 fn reset(kit: &mut Kit) {

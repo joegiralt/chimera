@@ -172,7 +172,13 @@ pub struct KitDoor {
     found: fn(&KitScan) -> Result<KitFound, FileError>,
     land: fn(&mut Project, PartId, KitFound),
     seen: fn(&Project, PartId) -> KitSeen,
+    put_variety: fn(&mut RecordWriter<'_>, Option<&Kit>) -> Result<(), StoreError>,
+    read_variety: ReadVariety,
 }
+
+/// `KitDoor::read_variety`'s entry.
+type ReadVariety =
+    fn(&mut super::codec::KitRead, &[u8], Option<&mut Kit>) -> Result<bool, FileError>;
 
 #[cfg(feature = "bank2")]
 // SAFETY: `bank2.x` links `KIT_DOOR`, a `KitDoor`, at `KIT_DOOR_ADDR` in
@@ -200,6 +206,8 @@ impl KitDoor {
         found: kern::found,
         land: kern::land,
         seen: kern::seen,
+        put_variety: kern::put_variety,
+        read_variety: kern::read_variety,
     };
 
     /// `f` on the kit's table: bank 2's through the door on the unit,
@@ -221,6 +229,30 @@ impl KitDoor {
             }
             Some(f(&KitDoor::OWN))
         }
+    }
+
+    /// A project Part's `KitVariety` record (ADR 0372), bank 2's: closed,
+    /// none, as nothing plays it.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(crate) fn put_variety(
+        w: &mut RecordWriter<'_>,
+        kit: Option<&Kit>,
+    ) -> Result<(), StoreError> {
+        Self::with(|d| (d.put_variety)(w, kit)).unwrap_or(Ok(()))
+    }
+
+    /// A project Part's `KitVariety` record onto `kit` if given (ADR
+    /// 0372), bank 2's; whether a save would write other bytes. Closed,
+    /// skipped: the kit plays as set.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(crate) fn read_variety(
+        read: &mut super::codec::KitRead,
+        payload: &[u8],
+        kit: Option<&mut Kit>,
+    ) -> Result<bool, FileError> {
+        Self::with(|d| (d.read_variety)(read, payload, kit)).unwrap_or(Ok(false))
     }
 
     /// `kit`'s records after a DRUM library Sound's: a `Kit`, then a

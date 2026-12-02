@@ -14,7 +14,7 @@ use crate::dsp::drum::params::{
     PadAmpParams, PadEnvParams, PadLfoParams, PadParams, PadRouteParams,
 };
 use crate::dsp::drum::sound::{RouteDest, RouteId};
-use crate::dsp::drum::types::{Kit, Knob, KnobSet, Machine, Pad, PadId, PadMachine};
+use crate::dsp::drum::types::{Kit, Knob, Machine, Pad, PadId, PadMachine};
 use crate::params::FilterParams;
 
 /// Which amount rolls a machine knob.
@@ -128,7 +128,7 @@ fn cutoff(pad: &mut Pad, rng: &mut Rng, amount: Amount) {
 #[optimize(size)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.roll.knobs"))]
 fn knobs(machine: Machine, dim: Dim, amount: Amount, rng: &mut Rng, pad: &mut Pad) {
-    let defaults = KnobSet::defaults(machine);
+    let laws = crate::dsp::drum::laws::spec(machine);
     let Some(dims) = DIMS
         .iter()
         .zip(Machine::ALL)
@@ -141,7 +141,11 @@ fn knobs(machine: Machine, dim: Dim, amount: Amount, rng: &mut Rng, pad: &mut Pa
         .zip(dims)
         .filter(|(_, d)| **d == Some(dim))
     {
-        let centre = f32::from(defaults.get(kn).get().get());
+        // Its voiced default, read off the spec: no `KnobSet` built.
+        let Some(knob) = laws.knob(kn) else {
+            continue;
+        };
+        let centre = f32::from(knob.default.get().get());
         let value = draw(rng, amount, centre, (0.0, 127.0), true);
         pad.write(PadParams::knob(kn), value);
     }
