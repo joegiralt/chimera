@@ -320,7 +320,9 @@ fn model_10k_ops() {
     let mut srcs: Vec<Entry> = Vec::new();
     let mut tag = 1u64;
     let (mut full, mut busy, mut held, mut moved) = (0, 0, 0, 0);
-    for _ in 0..10_000 {
+    // Fewer under Miri, which checks each op's raw copies and views:
+    // still enough to fill, hold, busy and move.
+    for _ in 0..if cfg!(miri) { 1_000 } else { 10_000 } {
         tag += 1;
         match rng.below(6) {
             0 | 1 => {

@@ -30,6 +30,7 @@ fn run(e: &mut VaEngine, p: &VaParams, blocks: usize) -> Vec<u32> {
 /// beat), so the sweep's "DC" on VA INIT is the beat seen through a
 /// window shorter than it, not a DC term in the operator.
 #[test]
+#[cfg_attr(miri, ignore = "seconds of audio: hours under Miri")]
 fn ring_has_no_dc_over_whole_beats() {
     for (amount, stability) in [(0.5, 1.0), (1.0, 1.0)] {
         let p = VaParams {

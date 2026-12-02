@@ -830,6 +830,24 @@ stack-check *features:
 loom:
     RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom cargo test -p chimera-core --features test-support --test loom_source_table --test loom_stream_slot --test loom_card_bus --release
 
+# The host tests of the unsafe code under Miri (chimera#10): the engine's
+# in-place builds, the ALGO kernel's rows and the reverb's scratch and
+# line indices (`unsafe_paths_test`), the stream rings and registry, the
+# triple buffer across threads, the arena and the scope, strict
+# provenance. On riscv64: libm's x86 sqrt and exp are inline asm, which
+# Miri can't run, and the engine's ARM asm is register-only (read, not
+# run). Its sweeps are `#[cfg_attr(miri, ignore)]`; MODAL's is skipped
+# here. Needs the `miri` and `rust-src` components. Hours, not minutes:
+# nightly, not per push.
+miri:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export MIRIFLAGS="-Zmiri-strict-provenance" CARGO_TARGET_DIR=target/miri
+    run() { cargo miri test --target riscv64gc-unknown-linux-gnu "$@"; }
+    run -p chimera-engine --features test-support --lib --test unsafe_paths_test -- --skip bank_sets_its_filters_only_when_their_inputs_move
+    run -p chimera-engine --features test-support,bank2 --test stream_registry_test --test stream_serve_test --test stream_slot_test --test stream_cursor_test --test stream_admit_test --test out_ring_test
+    run -p chimera-core --features test-support --test triple_buffer_test --test arena_test --test scope_test
+
 # Run tests
 test:
     cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
