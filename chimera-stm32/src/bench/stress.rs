@@ -33,11 +33,13 @@ pub(super) struct Wake {
 #[cfg(feature = "bench-stress")]
 pub(super) const WAKE_AT: u32 = 100;
 /// A wake's keys, one every `KEY_EVERY` warm blocks: past a steal's fade.
+#[cfg(feature = "bench-stress")]
 pub(super) const KEY_EVERY: u32 = 8;
 
 /// A wake run's warm block `block`: Parts 1–5's six keys each, one at a
 /// time after Part 6's, so the pool fills to its budget as playing fills
-/// it and no strike lands in the timed blocks (ADR 0367).
+/// it and no key of the fill lands in the timed blocks (ADR 0367).
+#[cfg(feature = "bench-stress")]
 #[inline(never)]
 pub(super) fn spread_key(inst: &mut Instrument, shared: &AudioShared, block: u32) {
     let key = block / KEY_EVERY;

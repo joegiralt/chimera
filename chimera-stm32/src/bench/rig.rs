@@ -401,6 +401,7 @@ impl Rig<'_> {
                 hold_notes(inst, shared, MAX_PARTS - 1);
             }
             // Every Part's keys: the pool to its budget, before the timing.
+            #[cfg(feature = "bench-stress")]
             if wake.is_some() && b < warm {
                 spread_key(inst, shared, b);
             }
