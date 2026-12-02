@@ -17,6 +17,11 @@ bench_all := "bench-algo,bench-routing,bench-memory,bench-stress,bench-orbit"
 # Where cargo builds: the checks read the ELF from there, not a fixed
 # target/ (private #379).
 target_dir := env_var_or_default("CARGO_TARGET_DIR", "target")
+# The firmware's release build (add features) and the ELF it links.
+fw_build := "cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf"
+elf := target_dir + "/thumbv7em-none-eabihf/release/chimera-stm32"
+# The host crates `test`, `check-host` and clippy cover.
+host_crates := "-p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits"
 # nm's hex addresses as numbers in any awk (macOS's and mawk have neither
 # gawk's hex reader nor hex constants): `hex($1)`, `hex("08100000")`.
 awk_hex := 'function hex(digits,  n, i) { n = 0; digits = tolower(digits); for (i = 1; i <= length(digits); i++) n = n * 16 + index("0123456789abcdef", substr(digits, i, 1)) - 1; return n }'
@@ -274,20 +279,17 @@ put-factory-sounds dir="target/factory-sounds/public" *flags:
 
 # Build STM32 firmware (release): target/chimera.bin and .bk2
 firmware:
-    cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera
+    just _fw target/chimera
 
 # Build STM32 firmware with ORBIT (release): target/chimera-orbit.bin and .bk2
 firmware-orbit:
-    cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf --features orbit
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-orbit
+    just _fw target/chimera-orbit --features orbit
 
 # ORBIT with usb-device writing the configuration (`usb-config-writer`),
 # the fallback if the class's static (ADR 0260) fails on a host:
 # target/chimera-orbit-writer.bin and .bk2.
 firmware-orbit-writer:
-    cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf --features orbit,usb-config-writer
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-orbit-writer
+    just _fw target/chimera-orbit-writer --features orbit,usb-config-writer
 
 # Hardware Gate 2's power-pull aid (`bank2-gate`): the install holds 3 s at
 # each phase for a hand to pull the power, and the console takes `bank2
@@ -295,8 +297,7 @@ firmware-orbit-writer:
 # `ecc-tear`, `ecc-read <addr>` and `pull erase-s4|erase-s6|tag-mixer|tag-edit`. target/chimera-gate.bin and .bk2. Never flashed by a recipe, never
 # released: every other .bin is refused if it holds the aid.
 firmware-gate:
-    cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf --features bank2-gate
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-gate
+    just _fw target/chimera-gate --features bank2-gate
 
 utils := "cargo run -q --profile utils -p chimera-utils --"
 
@@ -315,6 +316,11 @@ nrpn-guide:
 # `--tables` for docs/guide/MIDI.md's factory map section.
 engine-maps dir="target/factory-maps":
     {{utils}} engine-maps {{dir}}
+
+# A release firmware build, split into <out>.bin and <out>.bk2.
+_fw out *flags:
+    {{fw_build}} {{flags}}
+    just bank2-split {{elf}} {{out}}
 
 # The ELF's two banks: <out>.bin (bank 1, never .bank2) and <out>.bk2. Every
 # firmware build has bank 2 (ADR 0194): an empty .bank2 fails.
@@ -480,7 +486,7 @@ check-bank1 set:
     #!/usr/bin/env bash
     set -euo pipefail
     mkdir -p target/bank1
-    rust-objcopy -R .bank2 -O binary {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 "target/bank1/{{set}}.bin"
+    rust-objcopy -R .bank2 -O binary {{elf}} "target/bank1/{{set}}.bin"
     python3 tools/bank1_budget.py "{{set}}" "target/bank1/{{set}}.bin"
 
 # Bank 2's room (ADR 0272): the last-built firmware's free space in S0-S3,
@@ -488,7 +494,7 @@ check-bank1 set:
 # 0251), and the bytes in use are held to the set's line in
 # tools/bank2-budget.txt under bank 1's rules.
 check-bank2 set:
-    python3 tools/bank2_budget.py "{{set}}" {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32
+    python3 tools/bank2_budget.py "{{set}}" {{elf}}
 
 # The .bk2's slot stubs and end markers (ADR 0272): chimera-utils checks
 # their bytes, the size and the 0xFF reserves; here, every gap from a
@@ -658,7 +664,9 @@ check $CHIMERA_STAMP_CLEAN="1":
 
 # `check`, a part at a time, as CI runs it in jobs of its own; each sets
 # CHIMERA_STAMP_CLEAN itself. The Python tools' tests (headers and the
-# secrets scan among them), against a fake unit.
+# secrets scan among them), against a fake unit. Each imports its tool by
+# name, so they run through `discover`, which puts tools/ on the path (one:
+# `python3 -m unittest discover -s tools -p test_headers.py`).
 check-tools $CHIMERA_STAMP_CLEAN="1":
     python3 -m unittest discover -s tools -p 'test_*.py'
     just file-size
@@ -667,7 +675,7 @@ check-tools $CHIMERA_STAMP_CLEAN="1":
 # dosfstools cross-checks, the firmware's features', the desktop and the
 # fuzz crates compiled.
 check-host $CHIMERA_STAMP_CLEAN="1":
-    cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
+    cargo test {{host_crates}} --features chimera-hal/testkit
     cargo test -p chimera-core -p chimera-engine --features master-tape
     # The editor's glyph renderer against the console's `ed` and the sim's frame.
     cargo test -p chimera-screen
@@ -711,31 +719,29 @@ test-bank2 *flags:
 # The shipping firmware sets in release, each held to its bank budgets,
 # ITCM and door placement; the jump stub and chimera-theory on the target.
 check-firmware $CHIMERA_STAMP_CLEAN="1":
-    # The default build in release too: with TAPE its dev build passes FLASH (private #303).
-    cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release
-    # Every other feature set in release: a build check, not a debug flash;
-    # their dev builds sit at or past FLASH (private #303).
-    cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release
+    # Every feature set in release: a build check, not a debug flash; their
+    # dev builds sit at or past FLASH (private #303).
+    {{fw_build}}
     just check-bank1 default
     just check-bank2 default
-    just check-itcm {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32
-    cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release --no-default-features
-    cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release --features orbit
+    just check-itcm {{elf}}
+    {{fw_build}} --no-default-features
+    {{fw_build}} --features orbit
     just check-bank1 orbit
     just check-bank2 orbit
-    just check-itcm {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32
-    cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release --features bank2-gate
+    just check-itcm {{elf}}
+    {{fw_build}} --features bank2-gate
     just check-bank1 bank2-gate
     just check-bank2 bank2-gate
-    just check-itcm {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32
+    just check-itcm {{elf}}
     # ORBIT with usb-device writing the configuration, the static's fallback (ADR 0260).
-    cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release --features orbit,usb-config-writer
+    {{fw_build}} --features orbit,usb-config-writer
     just check-bank1 orbit,usb-config-writer
-    just check-itcm {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32
+    just check-itcm {{elf}}
     # The gate's doors and placement, USB audio's stream among them (ADR
     # 0256); `release-bin` checks the default and ORBIT builds'.
-    {{utils}} door-check {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32
-    just check-door-placed {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32
+    {{utils}} door-check {{elf}}
+    just check-door-placed {{elf}}
     # The bootloader links cortex-m-rt's script itself: without it lld warns
     # and links an ELF with no vector table.
     out=$(cargo build -p chimera-bootloader --target thumbv7em-none-eabihf 2>&1) || { echo "$out"; exit 1; }; echo "$out"; if echo "$out" | grep -q "cannot find entry symbol"; then exit 1; fi
@@ -747,10 +753,10 @@ check-bench $CHIMERA_STAMP_CLEAN="1":
     # The bench, an area a build: all of it no longer fits FLASH. Each is
     # door-checked, as bank2-split checks the builds it splits, and held to
     # its bank-1 budget (ADR 0198).
-    for f in {{bench_sets}}; do cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release --no-default-features --features "$f" || exit 1; {{utils}} door-check {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 || exit 1; just check-bank1 "$f" || exit 1; just check-itcm {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 || exit 1; done
-    cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release --no-default-features --features sd-probe
-    # Its split as `flash-sd-probe` makes it (the seal, check-itcm with ITCM empty).
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-sd-probe
+    for f in {{bench_sets}}; do {{fw_build}} --no-default-features --features "$f" || exit 1; {{utils}} door-check {{elf}} || exit 1; just check-bank1 "$f" || exit 1; just check-itcm {{elf}} || exit 1; done
+    # The SD probe, split as `flash-sd-probe` makes it (the seal, check-itcm
+    # with ITCM empty).
+    just _fw target/chimera-sd-probe --no-default-features --features sd-probe
 
 # The release binaries, the single-cut sweep over the ORBIT .bk2 and the
 # stack check over every set.
@@ -790,13 +796,13 @@ stack-check *features:
     objdump="$bin/llvm-objdump"
     nm="$bin/llvm-nm"
     test -x "$objdump" && test -x "$nm"
-    elf={{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32
+    elf={{elf}}
     sets=("" "--no-default-features" "--features orbit" "--features bank2-gate")
     for f in {{bench_sets}}; do sets+=("--no-default-features --features $f"); done
     sets+=("--no-default-features --features sd-probe")
     if [ -n "{{features}}" ]; then sets=("--features {{features}}"); fi
     for features in "${sets[@]}"; do
-        cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf $features
+        {{fw_build}} $features
         test -r "$elf"
         dis="$("$objdump" -d --mcpu=cortex-m7 --no-show-raw-insn -C "$elf")"
         data="$("$objdump" -s -j .rodata -j .data -j .bank2 "$elf")"
@@ -834,7 +840,7 @@ loom:
 
 # Run tests
 test:
-    cargo test -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits --features chimera-hal/testkit
+    cargo test {{host_crates}} --features chimera-hal/testkit
     cargo test -p chimera-desktop --lib --tests
     cargo test -p chimera-core --features master-tape --test screen_golden_test
     just test-fat-tools
@@ -876,7 +882,7 @@ clippy-main:
     run=0
     # host|firmware, then cargo clippy's arguments.
     lint() { side=$1; shift; run=$((run + 1)); cargo clippy --message-format=json-diagnostic-rendered-ansi "$@" -- -D warnings $(python3 -I tools/lint_ratchet.py --flags "$side") | python3 -I tools/lint_ratchet.py --tee "$out/$side-$run.json"; }
-    lint host -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits --features chimera-hal/testkit --all-targets
+    lint host {{host_crates}} -p chimera-desktop --features chimera-hal/testkit --all-targets
     lint host -p chimera-core -p chimera-engine --features master-tape --all-targets
     lint host -p chimera-screen --all-targets
     lint host -p chimera-tape-wasm --all-targets
@@ -935,8 +941,7 @@ idents:
     python3 -I tools/idents.py "$out"/*.json
 
 # File size limits (ADR 0342): .rs files over 1,000 lines warned, over 2,000
-# failed unless on tools/file-size-allowlist.txt, a ratchet that only goes
-# down (`FILE_SIZE_LOWER=1 just file-size` lowers it).
+# failed.
 file-size:
     python3 -I tools/file_size.py
 
@@ -999,8 +1004,7 @@ sweep:
 flash:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera
+    just _fw target/chimera
     python3 tools/chimera-usb.py update target/chimera.bin target/chimera.bk2
 
 # Flash one bench area to PreenFM3 via DFU: `just flash-bench <area> [extra]`,
@@ -1020,8 +1024,7 @@ flash-bench area extra="":
     set -euo pipefail
     features="bench-{{area}}"
     if [ -n "{{extra}}" ]; then features="$features,{{extra}}"; fi
-    cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf --no-default-features --features "$features"
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-bench
+    just _fw target/chimera-bench --no-default-features --features "$features"
     echo "bank 2 not installed by this: stage target/chimera-bench.bk2 first (chimera-usb.py bank2, under a console build)"
     python3 tools/chimera-usb.py to-dfu
     log=$(mktemp) && trap 'rm -f "$log"' EXIT
@@ -1045,8 +1048,7 @@ accept-scene *args:
 flash-fault:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf --no-default-features --features fault-inject
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-fault
+    just _fw target/chimera-fault --no-default-features --features fault-inject
     python3 tools/chimera-usb.py update target/chimera-fault.bin target/chimera-fault.bk2
 
 # Copyright and licence headers (ADR 0330) on every published .rs, .py,
@@ -1077,8 +1079,7 @@ backup-bootloader:
 
 # Flash the SD bring-up probe (--no-default-features --features sd-probe) to PreenFM3 via DFU
 flash-sd-probe:
-    cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf --no-default-features --features sd-probe
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-sd-probe
+    just _fw target/chimera-sd-probe --no-default-features --features sd-probe
     dfu-util -a0 -d 0x0483:0xdf11 -D target/chimera-sd-probe.bin -s 0x8020000:leave
 
 # Coverage-guided fuzz, every target of every fuzz crate (`cargo fuzz list`)

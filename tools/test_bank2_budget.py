@@ -3,14 +3,10 @@
 
 """Host tests for bank2_budget.py and its file (standard library only)."""
 
-import importlib.util
-import pathlib
 import unittest
 
-TOOLS = pathlib.Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("bank2_budget", TOOLS / "bank2_budget.py")
-b2 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(b2)
+import bank2_budget as b2
+
 
 # rust-nm's lines for the three ends: S0-S3 holds 0x70000 B, S4-S5 0x100,
 # S6-S7 nothing.

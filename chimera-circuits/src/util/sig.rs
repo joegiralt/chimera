@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later AND BSD-3-Clause
 
 //! Signal primitives the circuit labs share, each matching the numpy/scipy
-//! call the Python harness made (named on each), in f64. Copied from
-//! `chimera-utils/src/sig.rs`.
+//! call the Python harness made (named on each), in f64; chimera-utils
+//! re-exports them.
 //!
 //! `resample_poly`'s filter design, padding and alignment
 //! follow SciPy's `scipy.signal`. Under SciPy's BSD-3-Clause
