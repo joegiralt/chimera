@@ -25,7 +25,6 @@ pub struct Deadline {
     op: u64,
     idle_max: u64,
     cap: u64,
-    max_gap: u64,
     over: bool,
 }
 
@@ -55,7 +54,6 @@ impl Deadline {
             op: 0,
             idle_max,
             cap,
-            max_gap: 0,
             over: false,
         }
     }
@@ -77,9 +75,6 @@ impl Deadline {
         self.idle += d;
         self.op += d;
         if moved_block {
-            if let Clock::Cycles { .. } = self.clock {
-                self.max_gap = self.max_gap.max(self.idle);
-            }
             self.idle = 0;
         }
         self.over = self.idle >= self.idle_max || self.op >= self.cap;
@@ -94,11 +89,5 @@ impl Deadline {
     /// last tick.
     pub const fn elapsed(&self) -> u64 {
         self.op
-    }
-
-    /// The longest idle stretch a block ended, in cycles (0 when counting
-    /// transfers).
-    pub const fn max_gap(&self) -> u64 {
-        self.max_gap
     }
 }

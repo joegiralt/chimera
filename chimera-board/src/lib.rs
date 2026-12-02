@@ -21,7 +21,6 @@
 pub mod bank2;
 mod bring_up;
 pub mod cache;
-#[cfg(not(feature = "sd-probe"))]
 pub mod card_dma;
 // Only where `CARD_BENCH` is true: nothing else reaches it.
 #[cfg(all(
@@ -47,24 +46,17 @@ pub const CARD_BENCH: bool = cfg!(all(
     ))
 ));
 pub mod clocks;
-#[cfg(not(feature = "sd-probe"))]
 pub mod controls;
 pub mod dfu;
 pub mod display;
 #[cfg(feature = "fault-inject")]
 pub mod fault;
-#[cfg(not(feature = "sd-probe"))]
 pub mod orbit;
-#[cfg(not(feature = "sd-probe"))]
 pub mod priority;
-#[cfg(not(feature = "sd-probe"))]
 pub mod probe;
 pub mod sd;
-#[cfg(feature = "sd-probe")]
-mod sd_probe;
 #[cfg(all(feature = "bank2", feature = "card-put"))]
 mod selfupdate;
-#[cfg(not(feature = "sd-probe"))]
 pub mod shared;
 pub mod ui_thread;
 #[cfg(feature = "usb-console")]
@@ -73,23 +65,17 @@ pub mod usb;
 pub mod usb_audio;
 #[cfg(feature = "midi-usb")]
 mod usb_midi;
-#[cfg(not(feature = "sd-probe"))]
 pub mod watchdog;
 
 pub use bring_up::boot;
 
-#[cfg(not(feature = "sd-probe"))]
 use chimera_core::board::BoardId;
 use chimera_core::board::{HC165_PA, HC165_PF};
-#[cfg(not(feature = "sd-probe"))]
 use chimera_core::project::{LOAD_ACK_TIMEOUT_MS, LOAD_LINK};
-#[cfg(not(feature = "sd-probe"))]
 use chimera_core::reset::ResetCause;
-#[cfg(not(feature = "sd-probe"))]
 use chimera_core::ui::theme_settings::{ThemeSettings, duty, palette};
 use display::Stm32Display;
 use stm32h7xx_hal::gpio::{Output, PD8, PD9, PD10, PushPull};
-#[cfg(not(feature = "sd-probe"))]
 use stm32h7xx_hal::prelude::*;
 use stm32h7xx_hal::rcc::CoreClocks;
 use stm32h7xx_hal::{pac, spi};
@@ -141,7 +127,6 @@ pub type Display = Stm32Display<
     PD9<Output<PushPull>>,
     PD10<Output<PushPull>>,
 >;
-#[cfg(not(feature = "sd-probe"))]
 type Backlight = stm32h7xx_hal::pwm::Pwm<pac::TIM1, 1, stm32h7xx_hal::pwm::ComplementaryDisabled>;
 
 /// The unit with the display up, as both builds start.
@@ -151,12 +136,10 @@ pub struct Board {
     clk: clocks::Clocks,
     display: Display,
     clocks: CoreClocks,
-    #[cfg(not(feature = "sd-probe"))]
     synth: SynthParts,
     sd: sd::SdParts,
 }
 
-#[cfg(not(feature = "sd-probe"))]
 struct SynthParts {
     reset_cause: ResetCause,
     /// Bank 2 as the boot judged it: ABOUT and `status`, and the boot's
@@ -177,32 +160,19 @@ struct SynthParts {
     usb: usb::UsbParts,
 }
 
-/// The SD bring-up probe: the card's report on the display, then a halt.
-#[cfg(feature = "sd-probe")]
-pub fn probe_card(mut b: Board) -> ! {
-    let sd = sd::init(b.sd, &mut b.cp.DCB, &mut b.cp.DWT, &b.clocks, b.clk.cpu_hz);
-    let store = sd::take_store(sd, b.thread).expect("store taken once");
-    sd_probe::run(&mut b.display, b.clk, store)
-}
-
 /// The boot sweep's mode: frees with `sweep-free` (the default), else a
 /// dry run.
-#[cfg(not(feature = "sd-probe"))]
 #[cfg(not(feature = "sweep-free"))]
 const SWEEP: chimera_hal::store::Sweep = chimera_hal::store::Sweep::DryRun;
-#[cfg(not(feature = "sd-probe"))]
 #[cfg(feature = "sweep-free")]
 const SWEEP: chimera_hal::store::Sweep = chimera_hal::store::Sweep::Free;
 
 /// The load ack's timeout in control ticks.
-#[cfg(not(feature = "sd-probe"))]
 const LOAD_ACK_TICKS: u32 = LOAD_ACK_TIMEOUT_MS * controls::CONTROLS_HZ / 1000;
-#[cfg(not(feature = "sd-probe"))]
 const _: () = assert!(LOAD_ACK_TICKS >= 1, "the ack timeout is under a tick");
 
 /// What step 2 needs to start the audio: the engine's inputs, the
 /// interrupt controller and the clocks.
-#[cfg(not(feature = "sd-probe"))]
 pub struct AudioStart<'a> {
     pub nvic: &'a mut cortex_m::peripheral::NVIC,
     pub clk: clocks::Clocks,
@@ -262,7 +232,6 @@ fn din_retry() {
 /// The binary's audio side, which the start-up calls at its steps. Plain
 /// function pointers: `synth` is not generic over them, so it and the UI
 /// it drives are instantiated in this crate (ADR 0108).
-#[cfg(not(feature = "sd-probe"))]
 pub struct Shell {
     /// Step 2: the engine built, the audio and MIDI DIN started.
     pub start_audio: fn(AudioStart<'_>),
@@ -288,7 +257,6 @@ pub type BenchRings<'a> = Option<(
 
 /// The card IRQ's start, with the rings' card side: false if it can't run
 /// (`card_dma::init`).
-#[cfg(not(feature = "sd-probe"))]
 fn start_card(
     nvic: &mut cortex_m::peripheral::NVIC,
     clocks: &CoreClocks,
@@ -328,7 +296,6 @@ pub mod bench_screen {
     }
 }
 
-#[cfg(not(feature = "sd-probe"))]
 #[expect(
     clippy::too_many_lines,
     reason = "the boot, step by step, then the UI loop; splitting it is chimera#30"
@@ -877,7 +844,6 @@ fn tend_usb(
 
 /// Every Part, the FX and ORBIT into an audio publish: the loop's and a
 /// load's, one copy in flash.
-#[cfg(not(feature = "sd-probe"))]
 #[inline(never)]
 fn publish(
     b: &mut chimera_core::instrument::AudioShared,
@@ -891,7 +857,6 @@ fn publish(
 
 /// The audio's latest stats with the stack's high-water mark, as the
 /// AUDIO LOAD page and the console's `stats` both read them.
-#[cfg(not(feature = "sd-probe"))]
 pub fn audio_stats(
     r: Option<&mut chimera_core::triple::Reader<chimera_core::perf::load::AudioStats>>,
 ) -> Option<chimera_core::perf::load::AudioStats> {
@@ -904,7 +869,6 @@ pub fn audio_stats(
 
 /// Pushes `new` to the backlight and the panel. True when the palette
 /// changed, which recolours rows that did not redraw.
-#[cfg(not(feature = "sd-probe"))]
 fn apply_theme(
     new: ThemeSettings,
     theme: &mut ThemeSettings,
@@ -925,7 +889,6 @@ fn apply_theme(
 }
 
 /// The source gate's clock (ADR 0087): ms from SysTick, at 2 ms steps.
-#[cfg(not(feature = "sd-probe"))]
 fn gate_ms() -> u32 {
     controls::ticks().wrapping_mul(1_000 / controls::CONTROLS_HZ)
 }

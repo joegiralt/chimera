@@ -87,7 +87,7 @@ class TheFile(unittest.TestCase):
     """The checked-in budgets cover exactly the bank-2 sets `just check` builds."""
 
     # Firmware sets with no bank 2: code moved behind a door lands in them.
-    NO_BANK2 = {"no-default", "sd-probe"}
+    NO_BANK2 = {"no-default"}
 
     def test_every_line_names_an_adr_and_check_measures_each_set(self):
         budgets = bb.load(bb.BUDGET.read_text())

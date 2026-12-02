@@ -451,7 +451,7 @@ check-door-placed elf:
 
 # ITCM's state (ADR 0266, 0286): CPU-only, never a DMA's. Only the
 # residents tools/itcm-residents.txt lists lie in `[__sitcm, __eitcm)`, and
-# `AUDIO` is there wherever the synth is linked (not in sd-probe).
+# `AUDIO` is there wherever the synth is linked.
 check-itcm elf:
     python3 tools/check_itcm.py {{elf}}
 
@@ -474,7 +474,7 @@ check-bin-size bin:
 # Bank 1 is frozen (ADR 0198): the last-built firmware's bank 1 (the .bin
 # without .bank2) may not outgrow its set's line in tools/bank1-budget.txt
 # by more than 64 B, and must lower the line when it frees 1 KB. Sets
-# without bank 2 (`--no-default-features`, `sd-probe`) carry no budget:
+# without bank 2 (`--no-default-features`) carry no budget:
 # code moved behind a door lands in their bank 1.
 check-bank1 set:
     #!/usr/bin/env bash
@@ -638,8 +638,8 @@ build:
 # with the master tape back on, ADR 0055, and the whole suite without ORBIT), desktop
 # tests and its no-MIDI build, the dosfstools cross-checks, the firmware built and linked with default
 # features, with none, with ORBIT, each bench area (ALGO also with the master
-# tape), the filter probes and the SD probe, all with bank 2 (ADR 0194), clippy on host
-# and firmware (every feature set), rustfmt and the stack check; each firmware set but no-default and sd-probe is held to its bank-1 budget (ADR 0198). The desktop needs ALSA's
+# tape) and the filter probes, all with bank 2 (ADR 0194), clippy on host
+# and firmware (every feature set), rustfmt and the stack check; each firmware set but no-default is held to its bank-1 budget (ADR 0198). The desktop needs ALSA's
 # pkg-config file; point PKG_CONFIG_PATH at it if it is not installed
 # system-wide. The host tool's tests run first, against a fake unit.
 # chimera-circuits runs its fast tests here; its slow and ngspice
@@ -740,15 +740,12 @@ check-firmware $CHIMERA_STAMP_CLEAN="1":
     rust-objdump -h {{target_dir}}/thumbv7em-none-eabihf/debug/chimera-bootloader | grep -q '[.]vector_table' || { echo "chimera-bootloader: no .vector_table" >&2; exit 1; }
     cargo build -p chimera-theory --target thumbv7em-none-eabihf
 
-# Every bench area and the SD probe in release (the slowest builds).
+# Every bench area in release (the slowest builds).
 check-bench $CHIMERA_STAMP_CLEAN="1":
     # The bench, an area a build: all of it no longer fits FLASH. Each is
     # door-checked, as bank2-split checks the builds it splits, and held to
     # its bank-1 budget (ADR 0198).
     for f in {{bench_sets}}; do cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release --no-default-features --features "$f" || exit 1; {{utils}} door-check {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 || exit 1; just check-bank1 "$f" || exit 1; just check-itcm {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 || exit 1; done
-    cargo build -p chimera-stm32 --target thumbv7em-none-eabihf --release --no-default-features --features sd-probe
-    # Its split as `flash-sd-probe` makes it (the seal, check-itcm with ITCM empty).
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-sd-probe
 
 # The release binaries, the single-cut sweep over the ORBIT .bk2 and the
 # stack check over every set.
@@ -776,8 +773,8 @@ tear-matrix:
 # and that the audio
 # interrupt reaches no small-profile code (ADR 0108); each run three times
 # under different hash seeds, all alike. Checked for the default,
-# no-default, orbit, bank2-gate, every bench set (`bench_sets`) and sd-probe feature
-# sets (sd-probe has no interrupts: frames only); `just stack-check orbit`
+# no-default, orbit, bank2-gate and every bench set (`bench_sets`) feature
+# sets; `just stack-check orbit`
 # checks only `--features orbit` (CI's every push).
 # Needs the llvm-tools rustup component; a missing llvm-objdump or an
 # unreadable ELF fails the recipe instead of passing silently.
@@ -791,7 +788,6 @@ stack-check *features:
     elf={{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32
     sets=("" "--no-default-features" "--features orbit" "--features bank2-gate")
     for f in {{bench_sets}}; do sets+=("--no-default-features --features $f"); done
-    sets+=("--no-default-features --features sd-probe")
     if [ -n "{{features}}" ]; then sets=("--features {{features}}"); fi
     for features in "${sets[@]}"; do
         cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf $features
@@ -804,22 +800,20 @@ stack-check *features:
             echo "stack-check: large stack frame (features: ${features:-default})" >&2
             exit 1
         fi
-        if [[ "$features" != *sd-probe* ]]; then
-            addr() { "$nm" "$elf" | awk -v s="$1" '{{awk_hex}} $3 == s { print hex($1) }'; }
-            echo "stack-depth (features: ${features:-default})"
-            # Three hash seeds, one answer (private #582): the walk's order never moves it.
-            stack=$(( $(addr _stack_start) - $(addr _stack_end) ))
-            runs=()
-            for seed in 0 1 2; do
-                runs+=("$(PYTHONHASHSEED=$seed python3 tools/stack_depth.py "$stack" <<<"$dis"$'\n'"$data"; echo "exit $?")")
-            done
-            echo "${runs[0]%exit *}"
-            if [[ "${runs[0]}" != "${runs[1]}" || "${runs[0]}" != "${runs[2]}" ]]; then
-                echo "stack-depth: the answer changes with PYTHONHASHSEED" >&2
-                exit 1
-            fi
-            [[ "${runs[0]}" == *"exit 0" ]]
+        addr() { "$nm" "$elf" | awk -v s="$1" '{{awk_hex}} $3 == s { print hex($1) }'; }
+        echo "stack-depth (features: ${features:-default})"
+        # Three hash seeds, one answer (private #582): the walk's order never moves it.
+        stack=$(( $(addr _stack_start) - $(addr _stack_end) ))
+        runs=()
+        for seed in 0 1 2; do
+            runs+=("$(PYTHONHASHSEED=$seed python3 tools/stack_depth.py "$stack" <<<"$dis"$'\n'"$data"; echo "exit $?")")
+        done
+        echo "${runs[0]%exit *}"
+        if [[ "${runs[0]}" != "${runs[1]}" || "${runs[0]}" != "${runs[2]}" ]]; then
+            echo "stack-depth: the answer changes with PYTHONHASHSEED" >&2
+            exit 1
         fi
+        [[ "${runs[0]}" == *"exit 0" ]]
     done
 
 # The source table's gate under loom (ADR 0087): every interleaving of
@@ -895,13 +889,12 @@ clippy-main:
     lint firmware -p chimera-flasher --features image,gate --target thumbv7em-none-eabihf
     python3 -I tools/lint_ratchet.py "$out"/firmware-*.json --host "$out"/host-*.json
 
-# Clippy on every bench area, the SD probe and usb-console alone
+# Clippy on every bench area and usb-console alone
 clippy-bench:
     for f in {{bench_sets}}; do cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features "$f" -- -D warnings || exit 1; done
     # Every bench area at once: too big to link, but no area's code is dead.
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features {{bench_all}} -- -D warnings
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features {{bench_all}},master-tape -- -D warnings
-    cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features sd-probe -- -D warnings
     # usb-console alone: `stats` answers from no reader
     cargo clippy -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features usb-console -- -D warnings
 
@@ -1072,12 +1065,6 @@ backup-bootloader:
     trap - ERR INT TERM
     cd ~/chimera-backups && sha256sum "$(basename "$out")" > "$(basename "$out").sha256"
     echo "$out"
-
-# Flash the SD bring-up probe (--no-default-features --features sd-probe) to PreenFM3 via DFU
-flash-sd-probe:
-    cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf --no-default-features --features sd-probe
-    just bank2-split {{target_dir}}/thumbv7em-none-eabihf/release/chimera-stm32 target/chimera-sd-probe
-    dfu-util -a0 -d 0x0483:0xdf11 -D target/chimera-sd-probe.bin -s 0x8020000:leave
 
 # Coverage-guided fuzz, every target of every fuzz crate (`cargo fuzz list`)
 # for `secs` each: the Sound and project decoders and the library peek,
