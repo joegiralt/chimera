@@ -6,6 +6,8 @@
 //! shift's accuracy, feedback that never runs away, TYPE and TIME changes
 //! that never click, NaN, and its codes.
 
+mod common;
+
 use chimera_core::block::Block;
 use chimera_core::dsp::Unit;
 use chimera_core::dsp::delay::grain::{
@@ -14,6 +16,7 @@ use chimera_core::dsp::delay::grain::{
 };
 use chimera_core::dsp::delay::{DelayParams, DelayType, LINE_SCALE, MAX_DELAY_SAMPLES, TapeDelay};
 use chimera_hal::BLOCK_SIZE;
+use common::max_step;
 
 const N: usize = MAX_DELAY_SAMPLES;
 const FS: u32 = chimera_hal::SAMPLE_RATE;
@@ -541,11 +544,6 @@ fn feedback_under_one_always_dies_away() {
             "FDBK {fb} {hz} Hz SIZE {size} DENSITY {dens} TEXTURE {tex} PITCH {pitch} TIME {time}: {first} to {last}"
         );
     }
-}
-
-/// The largest step between neighbouring samples of `x`.
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2).fold(0.0, |m, w| m.max((w[1] - w[0]).abs()))
 }
 
 /// TYPE TAPE → GRAIN → TAPE under a held sine: each switch crossfades the

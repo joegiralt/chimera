@@ -142,11 +142,7 @@ pub struct Stm32Display<SPI, DC, RST, CS> {
     /// SETTINGS › PERSONALIZE › THEME's colours, swapped in as pixels go
     /// out; the framebuffer keeps the canonical palette.
     palette: Palette,
-    /// The panel's mode as read back (ADR 0326); no check in `sd-probe`.
-    #[cfg_attr(
-        feature = "sd-probe",
-        expect(dead_code, reason = "the SD probe draws no health")
-    )]
+    /// The panel's mode as read back (ADR 0326).
     health: Health,
     cpu_hz: u32,
     /// THEME's GAMMA as last pushed, for a re-init to push again.
@@ -247,7 +243,6 @@ where
     /// The health check, when due (ADR 0326): a panel re-inited takes
     /// THEME's gamma and the whole framebuffer again. Bank 2's, through
     /// the board's door.
-    #[cfg(not(feature = "sd-probe"))]
     #[cfg_attr(
         all(target_os = "none", feature = "bank2"),
         unsafe(link_section = ".bank2_panel.tend")
@@ -326,7 +321,6 @@ where
 }
 
 /// `stats`' lines for the link (ADR 0326), written in bank 2.
-#[cfg(not(feature = "sd-probe"))]
 #[cfg_attr(
     all(target_os = "none", feature = "bank2"),
     unsafe(link_section = ".bank2_panel.stats")

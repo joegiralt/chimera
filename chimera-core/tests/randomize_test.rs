@@ -18,6 +18,7 @@ use chimera_core::preset::Sound;
 use chimera_core::randomize::kern::roll;
 use chimera_core::randomize::{Amount, Randomize, Seed};
 use chimera_core::{MidiNote, Velocity};
+use common::db_floored;
 use common::sweep::{BPS, Bench, Patch, Tape};
 
 const ENGINES: [EngineType; 4] = [
@@ -290,10 +291,6 @@ fn held_rms(s: Sound) -> (f32, bool) {
     (loudest, t.finite())
 }
 
-fn db(x: f32) -> f32 {
-    20.0 * x.max(1e-9).log10()
-}
-
 /// Every roll plays: through the whole engine its loudest tenth of a
 /// second sits within −24..+12 dB of its engine's INIT, at every one of the
 /// 256 amount settings, from INIT and over an already-rolled Sound (a
@@ -318,7 +315,7 @@ fn every_roll_plays_never_silent_never_deafening() {
             roll(&mut over, &r);
             for (from, s) in [("INIT", rolled(e, &r)), ("a roll", over)] {
                 let (rms, finite) = held_rms(s);
-                let rel = db(rms) - db(init);
+                let rel = db_floored(rms) - db_floored(init);
                 assert!(finite, "{e:?} {r:?} over {from}");
                 assert!(
                     rel > -24.0,
@@ -330,7 +327,7 @@ fn every_roll_plays_never_silent_never_deafening() {
         }
         println!(
             "{e:?}: INIT {:.1} dBFS, rolls {:.1}..{:.1} dB",
-            db(init),
+            db_floored(init),
             worst.0,
             worst.1
         );

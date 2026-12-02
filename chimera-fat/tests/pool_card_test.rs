@@ -25,7 +25,8 @@ use chimera_core::project::{
 };
 use chimera_core::storage::{Card, InPlaceError, ProjectId, load_ab_in_place};
 use chimera_fat::FatStore;
-use chimera_hal::store::{ByteSink, Dir, FileName, ReadSink, Store, StoreError, VolumeId};
+use chimera_hal::store::{Dir, FileName, ReadSink, Store, StoreError, VolumeId};
+use chimera_hal::testkit::{Hooked, StoreHook};
 use core::ops::ControlFlow;
 use image::{Cut, RamDisk, fat_check, with_clusters};
 use probe::{Log, Probed, log, probed, swept_clean};
@@ -138,30 +139,16 @@ impl ReadSink for Trip<'_> {
 
 /// A probed card whose second read of any one file trips `fault`: pass 2.
 struct MidPass2 {
-    inner: Probed<RamDisk>,
     fault: Fault,
     after: u32,
     first: Option<FileName>,
     tripped: bool,
 }
 
-impl Store for MidPass2 {
-    fn clear_read_fault(&mut self) {}
-    fn mount(&mut self) -> Result<VolumeId, StoreError> {
-        self.inner.mount()
-    }
-
-    fn list(
-        &mut self,
-        vol: VolumeId,
-        dir: Dir,
-        f: &mut dyn FnMut(FileName, u32),
-    ) -> Result<(), StoreError> {
-        self.inner.list(vol, dir, f)
-    }
-
+impl StoreHook<Probed<RamDisk>> for MidPass2 {
     fn read(
         &mut self,
+        store: &mut Probed<RamDisk>,
         vol: VolumeId,
         file: FileName,
         sink: &mut dyn ReadSink,
@@ -170,7 +157,7 @@ impl Store for MidPass2 {
             self.first = Some(file);
         } else if self.first == Some(file) && !self.tripped {
             self.tripped = true;
-            let log = self.inner.device().log.clone();
+            let log = store.device().log.clone();
             let mut trip = Trip {
                 inner: sink,
                 log: &log,
@@ -178,26 +165,9 @@ impl Store for MidPass2 {
                 after: self.after,
                 seen: 0,
             };
-            return self.inner.read(vol, file, &mut trip);
+            return store.read(vol, file, &mut trip);
         }
-        self.inner.read(vol, file, sink)
-    }
-
-    fn write(
-        &mut self,
-        vol: VolumeId,
-        file: FileName,
-        body: &mut dyn FnMut(&mut dyn ByteSink) -> Result<(), StoreError>,
-    ) -> Result<u32, StoreError> {
-        self.inner.write(vol, file, body)
-    }
-
-    fn delete(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
-        self.inner.delete(vol, file)
-    }
-
-    fn make_dir(&mut self, vol: VolumeId, dir: Dir) -> Result<(), StoreError> {
-        self.inner.make_dir(vol, dir)
+        store.read(vol, file, sink)
     }
 }
 
@@ -221,12 +191,14 @@ fn load_device_error_leaves_new_arena() {
             assert_eq!(listed.note, None, "{what}");
             let e = entry.expect("listed");
             // The load's reads from here: pass 1, then pass 2.
-            let mut s = MidPass2 {
-                inner: probed(&disk),
-                fault,
-                after,
-                first: None,
-                tripped: false,
+            let mut s = Hooked {
+                store: probed(&disk),
+                hook: MidPass2 {
+                    fault,
+                    after,
+                    first: None,
+                    tripped: false,
+                },
             };
             let src = ProjectSource::File {
                 id: e.id,
@@ -235,7 +207,7 @@ fn load_device_error_leaves_new_arena() {
             let go =
                 ReplaceGuard::check(&q, t, src).unwrap_or_else(|n| n.into_pending().anyway(&q));
             let out = load_project(&mut card, &mut s, &mut q, go, &LoadLink::new());
-            assert!(s.tripped, "{what}: pass 2 ran");
+            assert!(s.hook.tripped, "{what}: pass 2 ran");
             assert!(
                 matches!(out.note, Some(ProjectNote::LoadFailed(_))),
                 "{what}: {:?}",

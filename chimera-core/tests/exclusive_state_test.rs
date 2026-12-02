@@ -6,6 +6,7 @@
 //! silent; idle voices switch at their next note; knobs never rebuild.
 mod common;
 use common::Rig;
+use common::max_step;
 use common::{SR, peak, scope_writer, tri};
 
 use chimera_core::addr::{BlockRef, Blocks};
@@ -47,13 +48,6 @@ fn note(n: u8) -> MidiNote {
 
 fn vel() -> Velocity {
     Velocity::new(100).unwrap()
-}
-
-/// The largest |x[n] − x[n−1]|.
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2)
-        .map(|w| (w[1] - w[0]).abs())
-        .fold(0.0, f32::max)
 }
 
 fn render(v: &mut Rig, p: &ParamSnapshot) -> Block {

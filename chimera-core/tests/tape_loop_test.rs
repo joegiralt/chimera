@@ -23,6 +23,7 @@ use chimera_core::dsp::tape_engine::{
     Direction, INC_MAX, NOTE_ON_RAMP, TapeEngine, TapeEngineParams, TapeModel, Way, inc, loop_len,
 };
 use chimera_hal::{BLOCK_SIZE, MidiNote};
+use common::max_step;
 use common::tape::{Mach, held_plain, held_transwave, sine};
 
 const SR: u32 = chimera_hal::SAMPLE_RATE;
@@ -70,10 +71,6 @@ fn play(
         heads.push(e.probe().head);
     }
     (out, heads)
-}
-
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2).fold(0.0f32, |s, w| s.max((w[1] - w[0]).abs()))
 }
 
 /// Times the probe head moved back: the wraps.

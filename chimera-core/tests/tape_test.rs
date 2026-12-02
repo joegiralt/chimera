@@ -8,6 +8,7 @@
 mod common;
 use chimera_core::dsp::tape::{DRY_TAP, ENGAGE, Tape, TapeParams};
 use chimera_hal::BLOCK_SIZE;
+use common::db;
 use common::{SR, peak, rms};
 
 type Pair = [f32; 2 * BLOCK_SIZE];
@@ -40,10 +41,6 @@ fn run(tape: &mut Tape, x: &[f32], p: impl Fn(usize) -> TapeParams) -> Vec<f32> 
         out.extend((0..BLOCK_SIZE).map(|i| pair[2 * i]));
     }
     out
-}
-
-fn db(x: f32) -> f32 {
-    20.0 * x.log10()
 }
 
 fn at(drive: f32, tone: f32, mix: f32) -> TapeParams {

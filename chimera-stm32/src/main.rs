@@ -17,8 +17,6 @@
 // lists the ones Chimera can't remove).
 #![deny(clippy::multiple_crate_versions)]
 
-#[cfg(all(feature = "bench", feature = "sd-probe"))]
-compile_error!("bench and sd-probe both take over after boot: pick one");
 #[cfg(all(
     feature = "bench",
     not(any(
@@ -34,23 +32,17 @@ compile_error!("bench and sd-probe both take over after boot: pick one");
 compile_error!(
     "the bench needs an area: bench-algo, -routing, -memory, -stress, -orbit, -tape or pc-sample"
 );
-#[cfg(all(feature = "usb-console", feature = "sd-probe"))]
-compile_error!(
-    "the SD probe halts after boot, so nothing would poll USB: build it with --no-default-features"
-);
 
-// The SD probe build halts after `boot`: nothing of the synth is built.
-#[cfg(not(feature = "sd-probe"))]
 mod audio;
-#[cfg(all(feature = "bench", not(feature = "sd-probe")))]
+#[cfg(feature = "bench")]
 mod bench;
-#[cfg(all(feature = "bench", not(feature = "sd-probe")))]
+#[cfg(feature = "bench")]
 mod bench_notes;
-#[cfg(all(feature = "bench", not(feature = "sd-probe")))]
+#[cfg(feature = "bench")]
 mod bench_rows;
 #[cfg(feature = "filter-probes")]
 mod filter_probes;
-#[cfg(all(feature = "midi-din", not(feature = "sd-probe")))]
+#[cfg(feature = "midi-din")]
 mod midi_din;
 mod panic;
 #[cfg(feature = "pc-sample")]
@@ -60,7 +52,6 @@ use chimera_board::dfu;
 use cortex_m_rt::entry;
 use stm32h7xx_hal::pac;
 
-#[cfg(not(feature = "sd-probe"))]
 #[cortex_m_rt::exception]
 fn SysTick() {
     static mut HEARTBEAT: chimera_engine::audio_out::Heartbeat =
@@ -78,9 +69,6 @@ fn main() -> ! {
     // build is flashed.
     let checked = dfu::after_reset(&mut cp, &dp.RCC, &dp.PWR, &dp.RTC);
     let board = chimera_board::boot(cp, dp, checked);
-    #[cfg(feature = "sd-probe")]
-    chimera_board::probe_card(board);
-    #[cfg(not(feature = "sd-probe"))]
     chimera_board::synth(
         board,
         chimera_board::Shell {

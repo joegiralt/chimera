@@ -26,6 +26,7 @@ use chimera_core::dsp::tape_engine::{
 };
 use chimera_hal::BLOCK_SIZE;
 use common::XorShift;
+use common::max_step;
 use common::tape::{held_plain, sine};
 
 mod costs;
@@ -94,10 +95,6 @@ fn note(
         out.extend_from_slice(&b);
     }
     out
-}
-
-fn max_step(x: &[f32]) -> f32 {
-    x.windows(2).fold(0.0f32, |s, w| s.max((w[1] - w[0]).abs()))
 }
 
 fn max_bend(x: &[f32]) -> f32 {

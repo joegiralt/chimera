@@ -41,16 +41,13 @@ const _: () = assert!(BANK2_BASE == crate::cache::BANK2_BASE);
 pub(crate) struct BoardDoor {
     magic: u32,
     /// The card interrupt's streaming work.
-    #[cfg(not(feature = "sd-probe"))]
     pub(crate) card: crate::card_dma::CardDoor,
     /// USB MIDI's class: its allocation and the device's poll.
     #[cfg(feature = "midi-usb")]
     pub(crate) usb: crate::usb_midi::UsbDoor,
     /// The panel's health check (ADR 0326).
-    #[cfg(not(feature = "sd-probe"))]
     pub(crate) panel: fn(&mut crate::Display),
     /// Its counters as `stats` lines.
-    #[cfg(not(feature = "sd-probe"))]
     pub(crate) panel_stats: chimera_core::console::PanelLines,
     /// A TAPE source's room on the card, before its `put` (private #769).
     #[cfg(feature = "card-put")]
@@ -77,13 +74,10 @@ const BOARD_MAGIC: u32 = u32::from_le_bytes(*b"B2BD");
 #[used]
 static BOARD_DOOR: BoardDoor = BoardDoor {
     magic: BOARD_MAGIC,
-    #[cfg(not(feature = "sd-probe"))]
     card: crate::card_dma::CardDoor::DOOR,
     #[cfg(feature = "midi-usb")]
     usb: crate::usb_midi::UsbDoor::DOOR,
-    #[cfg(not(feature = "sd-probe"))]
     panel: crate::Display::tend,
-    #[cfg(not(feature = "sd-probe"))]
     panel_stats: crate::display::stats_lines,
     #[cfg(feature = "card-put")]
     make_room: crate::sd::make_room,
@@ -141,7 +135,7 @@ static SLOT_EDIT: [u8; 64] = stub(chimera_image::Slot::Edit);
 static SLOT_EDIT_END: [u8; 32] = chimera_image::slot::end_marker(chimera_image::Slot::Edit);
 
 /// `f` on the board's table, `None` closed (see `DoorCell::with`).
-#[cfg(all(feature = "bank2", not(feature = "sd-probe")))]
+#[cfg(feature = "bank2")]
 #[inline(always)]
 pub(crate) fn board_door<R>(f: impl FnOnce(&BoardDoor) -> R) -> Option<R> {
     DOOR_CELL.with_slot(BOARD_SLOT, f)
@@ -262,7 +256,6 @@ fn clear_flags() {
 pub struct FlashBank2 {
     cpu_hz: u32,
     /// Each erase shows the watchdog the UI alive.
-    #[cfg(not(feature = "sd-probe"))]
     thread: UiThread,
     /// The cycle counter moves: every op's timeout can expire.
     clock: bool,
@@ -283,10 +276,6 @@ struct Marked<'a> {
 /// `BANK2_INSTALLING` back for the install. Refused: BKP14R 0 and region 2
 /// `Read` (`after_refusal`), so nothing can be written.
 #[cfg(feature = "bank2")]
-#[cfg_attr(
-    feature = "sd-probe",
-    expect(dead_code, reason = "the SD probe installs nothing")
-)]
 pub(crate) fn slot_guard(
     rtc: &pac::rtc::RegisterBlock,
     flash: &mut FlashBank2,
@@ -312,10 +301,6 @@ pub(crate) fn slot_guard(
 /// After the guard refused: region 2 `Read`, so `FlashBank2` refuses every
 /// erase and program (`writable`).
 #[cfg(feature = "bank2")]
-#[cfg_attr(
-    feature = "sd-probe",
-    expect(dead_code, reason = "the SD probe installs nothing")
-)]
 pub(crate) fn after_refusal() -> Mpu2 {
     set_mpu(Mpu2::Read);
     mpu()
@@ -406,7 +391,7 @@ pub fn boot_judge(_: &pac::RTC, _: u32, _: UiThread) -> Bank2Boot {
 /// (a bus fault, SR2.DBECCERR, FA2R in S0–S7) marks BKP14R and resets.
 /// Anything else returns, to the handler's halt. Register reads only, no
 /// HAL object: safe in a fault handler.
-#[cfg(all(feature = "bank2", not(feature = "sd-probe")))]
+#[cfg(feature = "bank2")]
 pub fn reset_on_ecc_fault() {
     // SAFETY: SCB_CFSR, read only; its bits are sticky until written.
     let cfsr = unsafe { (*cortex_m::peripheral::SCB::PTR).cfsr.read() };
@@ -486,8 +471,7 @@ fn open_door(seal: &chimera_image::Seal) -> (Bank2Status, Verdict) {
 /// next boot; so does success (nothing renames it), and a boot with flash
 /// `Good` never reads it. `None`: nothing written; else bank 2 as the door
 /// then judged it.
-// The SD probe halts after its probe: it installs nothing.
-#[cfg(all(feature = "bank2", not(feature = "sd-probe")))]
+#[cfg(feature = "bank2")]
 #[inline(never)]
 #[expect(
     clippy::too_many_arguments,
@@ -521,13 +505,13 @@ pub fn boot_install(
 }
 
 /// How long the boot shows NOT INSTALLED, unless a button is pressed.
-#[cfg(all(feature = "bank2", not(feature = "sd-probe")))]
+#[cfg(feature = "bank2")]
 const REFUSAL_MS: u32 = 5_000;
 
 /// NOT INSTALLED held `REFUSAL_MS`, or until a button goes down after all
 /// were up (a button still held from power-on doesn't skip it). Before the
 /// controls tick: the buttons are read directly, every 10 ms.
-#[cfg(all(feature = "bank2", not(feature = "sd-probe")))]
+#[cfg(feature = "bank2")]
 fn hold_refusal(buttons: chimera_core::board::Hc165Pins, cpu_hz: u32) {
     const STEP_MS: u32 = 10;
     let mut up = false;
@@ -546,10 +530,6 @@ fn hold_refusal(buttons: chimera_core::board::Hc165Pins, cpu_hz: u32) {
 /// bank 2 as the door then judged it. The boot's install and the console's,
 /// one copy.
 #[cfg(feature = "bank2")]
-#[cfg_attr(
-    feature = "sd-probe",
-    expect(dead_code, reason = "the SD probe installs nothing")
-)]
 #[inline(never)]
 fn write_staged(
     flash: &mut FlashBank2,
@@ -584,10 +564,6 @@ fn write_staged(
 /// The install's phase under DON'T POWER OFF (a gate build's is
 /// `gate::Shown`).
 #[cfg(all(feature = "bank2", not(feature = "bank2-gate")))]
-#[cfg_attr(
-    feature = "sd-probe",
-    expect(dead_code, reason = "the SD probe installs nothing")
-)]
 struct Shown<'a, D> {
     d: &'a mut D,
     at: chimera_image::Phase,
@@ -627,7 +603,6 @@ fn close_tape(ui: &mut chimera_core::ui::UiState) {
     // bank 2's stop sends CMD12 and drains the card before the door
     // closes; `closed` grounds a burst with no stop only if that too ran
     // out (private #761 m12).
-    #[cfg(not(feature = "sd-probe"))]
     {
         use crate::sd::BUS;
         use chimera_hal::card_bus::Owner;
