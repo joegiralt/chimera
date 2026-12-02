@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! ADR 0373: a table operator that can't sound takes no pitch, mip or
+//! ADR 0375: a table operator that can't sound takes no pitch, mip or
 //! gain. Stored Sounds render bit for bit (the goldens and every factory
 //! Sound); these pin the skip and the one place it shows, a LEVEL raised
 //! mid-note.
@@ -93,7 +93,7 @@ fn a_silent_operator_takes_no_mip() {
     assert_eq!(mip(&voice, 1).to_bits(), silent.to_bits());
 }
 
-/// The edge (ADR 0373): a LEVEL raised mid-note sounds at once and its
+/// The edge (ADR 0375): a LEVEL raised mid-note sounds at once and its
 /// mip catches up within a block a mip.
 #[test]
 fn a_silent_operator_raised_mid_note_sounds_and_catches_up() {
