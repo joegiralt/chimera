@@ -208,9 +208,9 @@ fn take_report() -> Option<&'static mut Text> {
         return None;
     }
     // SAFETY: the flag lets exactly one caller past, so this is the only
-    // reference to `REPORT` ever made. ".ram_d2.voices" is NOLOAD, so it
-    // is zeroed here, in place: a `Report` of all zero bytes is an empty
-    // one (its bytes, a zero length, not cut).
+    // reference to `REPORT` ever made. Its section is NOLOAD (D2 or AXI,
+    // as above), so it is zeroed here, in place: a `Report` of all zero
+    // bytes is an empty one (its bytes, a zero length, not cut).
     unsafe {
         let r = &mut *addr_of_mut!(REPORT);
         r.as_mut_ptr().write_bytes(0, 1);

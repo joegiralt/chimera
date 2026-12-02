@@ -68,13 +68,24 @@ fn mem_span() -> (u32, u32) {
     (lo.copied().unwrap_or(0), hi.map_or(0, |h| h + 0xd0))
 }
 
-/// The caller of the frame at `fp`, if `fp` looks like RAM.
+/// The caller of the frame at `fp`, if `fp` lies in the stack.
 fn caller(fp: u32) -> Option<u32> {
-    let ram = matches!(fp >> 24, 0x20 | 0x24 | 0x30) && fp & 3 == 0;
-    // SAFETY: r7 is always the frame pointer in this build (no function
-    // uses it as a general register), so a RAM-region `fp` points into a
-    // live stack frame; the region check guards only the rare prologue PC.
-    ram.then(|| unsafe { ((fp + 4) as *const u32).read_volatile() } | 1)
+    // Linker symbols: only their addresses mean anything.
+    unsafe extern "C" {
+        static _stack_start: [u32; 0];
+        static _stack_end: [u32; 0];
+    }
+    let (bottom, top) = (
+        (&raw const _stack_end).addr(),
+        (&raw const _stack_start).addr(),
+    );
+    let at = fp as usize;
+    let on_stack = at & 3 == 0 && at >= bottom && at + 8 <= top;
+    // SAFETY: an aligned word inside the stack's RAM, read volatile. No
+    // flag forces frame pointers, so r7 may hold any value; the bounds keep
+    // the read in mapped RAM, where a wrong `fp` costs one wrong sample.
+    on_stack
+        .then(|| unsafe { core::ptr::with_exposed_provenance::<u32>(at + 4).read_volatile() } | 1)
 }
 
 extern "C" fn sample(frame: *const u32, fp: u32) {
