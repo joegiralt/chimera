@@ -26,9 +26,9 @@ use screen::{Input, feed, to_leaf};
 const P1: PartId = PartId::ALL[0];
 
 /// Pair 1 while pad 3 is struck four times, 40 blocks apart.
-fn play(w: &mut KitWriter, kit: &Kit) -> Vec<f32> {
-    w.reset();
-    let mut rig = drum_rig(w, PLAY_BUDGET, &Kit::DEFAULT, kit);
+fn play(writer: &mut KitWriter, kit: &Kit) -> Vec<f32> {
+    writer.reset();
+    let mut rig = drum_rig(writer, PLAY_BUDGET, &Kit::DEFAULT, kit);
     let mut out = Vec::new();
     for block in 0..160 {
         if block % 40 == 0 {
@@ -42,16 +42,20 @@ fn play(w: &mut KitWriter, kit: &Kit) -> Vec<f32> {
 
 #[test]
 fn closed_plays_and_rolls_as_set_open_varies_and_rolls() {
-    let mut w = KitWriter::take().unwrap();
+    let mut writer = KitWriter::take().unwrap();
     let mut varied = Kit::DEFAULT;
-    for p in PadId::ALL {
-        varied.pad_mut(p).set_variety(Variety::new(U7::MAX));
+    for pad in PadId::ALL {
+        varied.pad_mut(pad).set_variety(Variety::new(U7::MAX));
     }
     DOOR_CELL.close();
-    let plain = play(&mut w, &Kit::DEFAULT);
-    assert_eq!(play(&mut w, &varied), plain, "closed, every hit as set");
+    let plain = play(&mut writer, &Kit::DEFAULT);
+    assert_eq!(
+        play(&mut writer, &varied),
+        plain,
+        "closed, every hit as set"
+    );
     DOOR_CELL.open_host();
-    assert_ne!(play(&mut w, &varied), plain, "open, the hits vary");
+    assert_ne!(play(&mut writer, &varied), plain, "open, the hits vary");
 
     let mut ui = Box::new(screen::stack_ui());
     screen::init_part_engine(&mut ui, P1, EngineType::Drum);

@@ -70,37 +70,38 @@ const VARIETY_BYTES: usize = PadId::ALL.len() + 1;
 /// byte. `None` is `Kit::DEFAULT`'s, which doesn't.
 #[inline(always)]
 pub(crate) fn put_kit_variety(
-    w: &mut RecordWriter<'_>,
+    writer: &mut RecordWriter<'_>,
     kit: Option<&Kit>,
 ) -> Result<(), StoreError> {
-    let Some(k) = kit else {
+    let Some(kit) = kit else {
         return Ok(());
     };
-    let mut b = [0; VARIETY_BYTES];
-    let [pads @ .., scale] = &mut b;
-    for (p, out) in PadId::ALL.into_iter().zip(pads.iter_mut()) {
-        *out = k.pad(p).variety().get().get();
+    let mut bytes = [0; VARIETY_BYTES];
+    let [pads @ .., scale] = &mut bytes;
+    for (pad, out) in PadId::ALL.into_iter().zip(pads.iter_mut()) {
+        *out = kit.pad(pad).variety().get().get();
     }
-    *scale = k.variety().percent();
-    if pads.iter().all(|&v| v == 0) && k.variety() == KitVariety::DEFAULT {
+    *scale = kit.variety().percent();
+    if pads.iter().all(|&amount| amount == 0) && kit.variety() == KitVariety::DEFAULT {
         return Ok(());
     }
-    w.put(RecordTag::KitVariety, &b)
+    writer.put(RecordTag::KitVariety, &bytes)
 }
 
 /// A `KitVariety` payload into `kit` (if given; else only checked), and
 /// whether a save would write other bytes (a value held to its range).
 /// `None`: the wrong length, `kit` untouched.
 #[inline(always)]
-pub(crate) fn get_kit_variety(b: &[u8], kit: Option<&mut Kit>) -> Option<bool> {
-    let [pads @ .., scale] = *<&[u8; VARIETY_BYTES]>::try_from(b).ok()?;
-    let lossy = pads.iter().any(|&v| U7::new(v).is_none()) || KitVariety::new(scale).is_none();
-    if let Some(k) = kit {
-        for (p, v) in PadId::ALL.into_iter().zip(pads) {
-            k.pad_mut(p)
-                .set_variety(Variety::new(U7::new(v).unwrap_or(U7::MAX)));
+pub(crate) fn get_kit_variety(payload: &[u8], kit: Option<&mut Kit>) -> Option<bool> {
+    let [pads @ .., scale] = *<&[u8; VARIETY_BYTES]>::try_from(payload).ok()?;
+    let lossy =
+        pads.iter().any(|&amount| U7::new(amount).is_none()) || KitVariety::new(scale).is_none();
+    if let Some(kit) = kit {
+        for (pad, amount) in PadId::ALL.into_iter().zip(pads) {
+            let held = U7::new(amount).unwrap_or(U7::MAX);
+            kit.pad_mut(pad).set_variety(Variety::new(held));
         }
-        k.set_variety(KitVariety::clamped(scale));
+        kit.set_variety(KitVariety::clamped(scale));
     }
     Some(lossy)
 }
@@ -179,11 +180,15 @@ impl KitRead {
     /// A `KitVariety` record, onto `kit` if given; whether a save would
     /// write other bytes. A second is `Corrupt`, the wrong length `Bounds`.
     #[inline(always)]
-    pub(crate) fn variety(&mut self, p: &[u8], kit: Option<&mut Kit>) -> Result<bool, FileError> {
+    pub(crate) fn variety(
+        &mut self,
+        payload: &[u8],
+        kit: Option<&mut Kit>,
+    ) -> Result<bool, FileError> {
         if core::mem::replace(&mut self.variety, true) {
             return Err(FileError::Corrupt);
         }
-        get_kit_variety(p, kit).ok_or(FileError::Bounds)
+        get_kit_variety(payload, kit).ok_or(FileError::Bounds)
     }
 
     /// A `Kit` record was read.

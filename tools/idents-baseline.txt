@@ -71,7 +71,7 @@ chimera-circuits/src/vtl5c3/fw.rs 45
 chimera-circuits/src/vtl5c3/mod.rs 48
 chimera-circuits/src/vtl5c3/tests.rs 33
 chimera-core/build.rs 2
-chimera-core/src/bank2.rs 83
+chimera-core/src/bank2.rs 81
 chimera-core/src/console/answer.rs 51
 chimera-core/src/console/bank2.rs 33
 chimera-core/src/console/card.rs 65
@@ -1049,7 +1049,7 @@ chimera-engine/src/dsp/drum/kernel/metal.rs 78
 chimera-engine/src/dsp/drum/kernel/mod.rs 65
 chimera-engine/src/dsp/drum/kernel/plain.rs 25
 chimera-engine/src/dsp/drum/kernel/tone.rs 32
-chimera-engine/src/dsp/drum/laws.rs 49
+chimera-engine/src/dsp/drum/laws.rs 45
 chimera-engine/src/dsp/drum/params.rs 30
 chimera-engine/src/dsp/drum/sound.rs 46
 chimera-engine/src/dsp/drum/sound/amp.rs 6

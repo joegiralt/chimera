@@ -32,10 +32,12 @@ static WRITER: LazyLock<Mutex<KitWriter>> =
 /// `snd` playing `kit`'s groove rows twice (16 steps at 110 BPM) on Part
 /// 1: pair 1's L/R, from boot's hit seeds.
 fn groove(snd: &Sound, kit: &Kit, rows: &[(PadId, Vec<u8>)]) -> Vec<f32> {
-    let mut w = WRITER.lock().unwrap_or_else(|e| e.into_inner());
-    w.reset();
+    let mut writer = WRITER
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    writer.reset();
     for part in PartId::ALL {
-        w.publish(
+        writer.publish(
             part,
             if part == PartId::ALL[0] {
                 kit
@@ -56,13 +58,13 @@ fn groove(snd: &Sound, kit: &Kit, rows: &[(PadId, Vec<u8>)]) -> Vec<f32> {
     let mut dac = Box::new(DacBlocks::new());
     let mut scope = ScopeWriter::new(Box::leak(Box::new(scope_buffer())).split().0);
     let step_blocks = (60.0 / 110.0 / 4.0 * SAMPLE_RATE as f32 / BLOCK_SIZE as f32) as usize;
-    let steps = rows.iter().map(|(_, r)| r.len()).max().unwrap_or(16);
+    let steps = rows.iter().map(|(_, row)| row.len()).max().unwrap_or(16);
     let mut out = Vec::new();
     for block in 0..2 * steps * step_blocks {
         if block % step_blocks == 0 {
             let step = (block / step_blocks) % steps;
             for (pad, row) in rows {
-                if let Some(&vel) = row.get(step).filter(|&&v| v > 0) {
+                if let Some(&vel) = row.get(step).filter(|&&vel| vel > 0) {
                     let ev = NoteEvent {
                         channel,
                         note: MidiNote::new(pad.index() as u8).unwrap(),
@@ -79,21 +81,25 @@ fn groove(snd: &Sound, kit: &Kit, rows: &[(PadId, Vec<u8>)]) -> Vec<f32> {
 }
 
 fn with(kit: &Kit, amount: u8, pct: u8) -> Kit {
-    let mut k = *kit;
-    for p in PadId::ALL {
-        k.pad_mut(p)
+    let mut varied = *kit;
+    for pad in PadId::ALL {
+        varied
+            .pad_mut(pad)
             .set_variety(Variety::new(U7::new(amount).unwrap()));
     }
-    k.set_variety(KitVariety::new(pct).unwrap());
-    k
+    varied.set_variety(KitVariety::new(pct).unwrap());
+    varied
 }
 
-fn fnv1a(x: &[f32]) -> u64 {
-    x.iter().fold(0xcbf2_9ce4_8422_2325, |h, s| {
-        s.to_bits()
+fn fnv1a(samples: &[f32]) -> u64 {
+    samples.iter().fold(0xcbf2_9ce4_8422_2325, |hash, sample| {
+        sample
+            .to_bits()
             .to_le_bytes()
             .iter()
-            .fold(h, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+            .fold(hash, |hash, &byte| {
+                (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+            })
     })
 }
 
@@ -102,7 +108,7 @@ fn every_factory_kit_ships_at_0_and_plays_as_before_at_any_kit_scale() {
     let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
     let kits: Vec<_> = all
         .iter()
-        .filter(|s| s.engine == EngineType::Drum)
+        .filter(|src| src.engine == EngineType::Drum)
         .collect();
     assert!(kits.len() >= 8);
     for src in kits {
@@ -110,7 +116,7 @@ fn every_factory_kit_ships_at_0_and_plays_as_before_at_any_kit_scale() {
         assert!(
             PadId::ALL
                 .into_iter()
-                .all(|p| src.kit.pad(p).variety() == Variety::ZERO),
+                .all(|pad| src.kit.pad(pad).variety() == Variety::ZERO),
             "{name} ships with VARIETY"
         );
         assert_eq!(src.kit.variety(), KitVariety::DEFAULT, "{name}");
@@ -122,7 +128,7 @@ fn every_factory_kit_ships_at_0_and_plays_as_before_at_any_kit_scale() {
             assert!(
                 got.iter()
                     .zip(&plain)
-                    .all(|(a, b)| a.to_bits() == b.to_bits()),
+                    .all(|(got, want)| got.to_bits() == want.to_bits()),
                 "{name} at KIT {pct} %"
             );
         }
@@ -134,7 +140,10 @@ fn every_factory_kit_ships_at_0_and_plays_as_before_at_any_kit_scale() {
 fn drum_variety_kit_golden() {
     const WANT: u64 = 0xc4b3_6575_29a1_abe1;
     let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
-    let src = all.iter().find(|s| s.name.as_str() == "BOOM BOX").unwrap();
+    let src = all
+        .iter()
+        .find(|src| src.name.as_str() == "BOOM BOX")
+        .unwrap();
     let snd = source::to_sound(src).unwrap();
     let rows = &src.groove.as_ref().unwrap().rows;
     let got = fnv1a(&groove(&snd, &with(&src.kit, 96, 100), rows));

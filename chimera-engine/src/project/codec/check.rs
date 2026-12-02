@@ -174,8 +174,8 @@ impl ProjectCheck {
                 self.lossy |= self.kit.sound(p, kit)?;
                 Ok(())
             }
-            (ReadTag::Known(RecordTag::KitVariety), Context::Part(n)) => {
-                let kit = target.map(|t| t.kits.kit_mut(n));
+            (ReadTag::Known(RecordTag::KitVariety), Context::Part(part)) => {
+                let kit = target.map(|into| into.kits.kit_mut(part));
                 self.lossy |= self.kit.variety(p, kit)?;
                 Ok(())
             }

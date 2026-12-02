@@ -109,7 +109,7 @@ fn a_file_without_it_loads_today_s_sound() {
         assert!(
             PadId::ALL
                 .into_iter()
-                .all(|p| kit.pad(p).variety() == Variety::ZERO)
+                .all(|each| kit.pad(each).variety() == Variety::ZERO)
         );
         assert_eq!(*kit, Kit::DEFAULT);
     }

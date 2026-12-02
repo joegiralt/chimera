@@ -34,9 +34,9 @@ fn hit(machine: Machine, amount: u8, pitch: bool) -> DrumHit {
 /// The most a cell may move at `scale`, as its kind measures it.
 fn moved(by: Move, was: f32, now: f32, fmt: ValFmt, range: f32) -> (f32, f32) {
     match by {
-        Move::Cents(c) if fmt == ValFmt::Hz => (1200.0 * (now / was).log2(), c),
-        Move::Cents(c) => ((now - was) * 100.0, c),
-        Move::Semis(s) => (now - was, s),
+        Move::Cents(cents) if fmt == ValFmt::Hz => (1200.0 * (now / was).log2(), cents),
+        Move::Cents(cents) => ((now - was) * 100.0, cents),
+        Move::Semis(semis) => (now - was, semis),
         Move::Scale(share) => (now / was - 1.0, share),
         Move::Travel(share) => ((now - was) / range, share),
     }
@@ -45,9 +45,9 @@ fn moved(by: Move, was: f32, now: f32, fmt: ValFmt, range: f32) -> (f32, f32) {
 #[test]
 fn at_zero_nothing_is_drawn() {
     for machine in Machine::ALL {
-        let h = hit(machine, 0, true);
-        assert_eq!(drawn_reads(&h, HitSeed::new(7)), None);
-        assert_eq!(vary(&h, HitSeed::new(7), SampleRate::HW), None);
+        let struck = hit(machine, 0, true);
+        assert_eq!(drawn_reads(&struck, HitSeed::new(7)), None);
+        assert_eq!(vary(&struck, HitSeed::new(7), SampleRate::HW), None);
     }
 }
 
@@ -55,7 +55,7 @@ fn at_zero_nothing_is_drawn() {
 fn every_cell_stays_in_bounds_and_most_hits_near_the_set_value() {
     {
         for machine in Machine::ALL {
-            let h = hit(machine, 254, true);
+            let struck = hit(machine, 254, true);
             let plain = KnobReads::of(machine, &KnobSet::defaults(machine));
             let row = row_of(machine).unwrap();
             let cells: Vec<_> = row
@@ -69,14 +69,14 @@ fn every_cell_stays_in_bounds_and_most_hits_near_the_set_value() {
             let mut seed = HitSeed::new(1);
             for _ in 0..HITS {
                 seed = seed.next();
-                let (reads, drop) = drawn_reads(&h, seed).unwrap();
+                let (reads, drop) = drawn_reads(&struck, seed).unwrap();
                 assert!(
                     (0.0..=2.0 * row.level_db + 1e-4).contains(&drop),
                     "{machine:?} drop {drop}"
                 );
                 for kn in Knob::ALL {
                     let at = kn as usize;
-                    let Some(cell) = cells.iter().position(|c| c.knob == kn) else {
+                    let Some(cell) = cells.iter().position(|each| each.knob == kn) else {
                         assert_eq!(
                             reads.law[at].to_bits(),
                             plain.law[at].to_bits(),
@@ -117,8 +117,8 @@ fn every_cell_stays_in_bounds_and_most_hits_near_the_set_value() {
                 // Held at a knob's end, a cell's draws lean inward.
                 let at_end = {
                     let at = cell.knob as usize;
-                    let u = plain.raw[at];
-                    !(0.05..=0.95).contains(&u)
+                    let raw = plain.raw[at];
+                    !(0.05..=0.95).contains(&raw)
                 };
                 if !at_end {
                     assert!(mean.abs() < 0.05, "{machine:?} {:?} mean {mean}", cell.knob);
@@ -139,12 +139,12 @@ fn a_tonal_note_never_moves_pitch() {
         let Some(pitch) = row_of(machine).unwrap().pitch else {
             continue;
         };
-        let h = hit(machine, 254, false);
+        let struck = hit(machine, 254, false);
         let plain = KnobReads::of(machine, &KnobSet::defaults(machine));
         let mut seed = HitSeed::new(3);
         for _ in 0..1_000 {
             seed = seed.next();
-            let (reads, _) = drawn_reads(&h, seed).unwrap();
+            let (reads, _) = drawn_reads(&struck, seed).unwrap();
             let at = pitch.knob as usize;
             assert_eq!(
                 reads.law[at].to_bits(),
@@ -158,18 +158,18 @@ fn a_tonal_note_never_moves_pitch() {
 #[test]
 fn no_hit_changes_its_bill_and_the_level_only_falls() {
     for machine in Machine::ALL {
-        let h = hit(machine, 254, true);
-        let pace = h.kernel_params().pace(SampleRate::HW);
+        let struck = hit(machine, 254, true);
+        let pace = struck.kernel_params().pace(SampleRate::HW);
         let mut seed = HitSeed::new(5);
         for _ in 0..HITS {
             seed = seed.next();
-            let v = vary(&h, seed, SampleRate::HW).unwrap();
-            assert_eq!(v.params.pace(SampleRate::HW), pace, "{machine:?}");
+            let varied = vary(&struck, seed, SampleRate::HW).unwrap();
+            assert_eq!(varied.params.pace(SampleRate::HW), pace, "{machine:?}");
             let floor = 10f32.powf(-2.0 * row_of(machine).unwrap().level_db / 20.0) * 0.999;
             assert!(
-                (floor..=1.0).contains(&v.gain.get()),
+                (floor..=1.0).contains(&varied.gain.get()),
                 "{machine:?} gain {}",
-                v.gain.get()
+                varied.gain.get()
             );
         }
     }
@@ -177,10 +177,10 @@ fn no_hit_changes_its_bill_and_the_level_only_falls() {
 
 #[test]
 fn the_same_seed_draws_the_same_hit() {
-    let h = hit(Machine::MetalHat, 127, true);
-    let a = vary(&h, HitSeed::new(9), SampleRate::HW);
-    let b = vary(&h, HitSeed::new(9), SampleRate::HW);
-    let c = vary(&h, HitSeed::new(10), SampleRate::HW);
-    assert_eq!(a, b);
-    assert_ne!(a, c);
+    let struck = hit(Machine::MetalHat, 127, true);
+    let first = vary(&struck, HitSeed::new(9), SampleRate::HW);
+    let again = vary(&struck, HitSeed::new(9), SampleRate::HW);
+    let next = vary(&struck, HitSeed::new(10), SampleRate::HW);
+    assert_eq!(first, again);
+    assert_ne!(first, next);
 }

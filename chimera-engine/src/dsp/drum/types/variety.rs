@@ -13,8 +13,8 @@ pub struct Variety(U7);
 impl Variety {
     pub const ZERO: Variety = Variety(U7::ZERO);
 
-    pub const fn new(v: U7) -> Variety {
-        Variety(v)
+    pub const fn new(amount: U7) -> Variety {
+        Variety(amount)
     }
 
     pub const fn get(self) -> U7 {
@@ -44,8 +44,10 @@ impl KitVariety {
 
     /// A cell's stored value: the whole percent at or under it, held to
     /// 0..=200.
-    pub fn of_cell(v: f32) -> KitVariety {
-        let pct = (0..=KitVariety::MAX.0).rev().find(|&p| f32::from(p) <= v);
+    pub fn of_cell(stored: f32) -> KitVariety {
+        let pct = (0..=KitVariety::MAX.0)
+            .rev()
+            .find(|&pct| f32::from(pct) <= stored);
         KitVariety(pct.unwrap_or(0))
     }
 

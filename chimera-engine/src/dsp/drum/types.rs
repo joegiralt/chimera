@@ -447,8 +447,8 @@ impl Pad {
         self.retrig = r;
     }
 
-    pub fn set_variety(&mut self, v: Variety) {
-        self.variety = v;
+    pub fn set_variety(&mut self, variety: Variety) {
+        self.variety = variety;
     }
 
     /// The pad as 13 bytes: machine, knobs A–H, level, pan, choke, RETRIG.
@@ -603,13 +603,13 @@ impl Kit {
         self.variety
     }
 
-    pub fn set_variety(&mut self, v: KitVariety) {
-        self.variety = v;
+    pub fn set_variety(&mut self, variety: KitVariety) {
+        self.variety = variety;
     }
 
-    /// Pad `p`'s VARIETY scaled by the kit's: what its hits draw at.
-    pub fn hit_variety(&self, p: PadId) -> u8 {
-        HitVariety::of(self.pad(p).variety, self.variety)
+    /// Pad `pad`'s VARIETY scaled by the kit's: what its hits draw at.
+    pub fn hit_variety(&self, pad: PadId) -> u8 {
+        HitVariety::of(self.pad(pad).variety, self.variety)
     }
 }
 
@@ -684,9 +684,9 @@ impl DrumHit {
         self.pitch
     }
 
-    /// The hit drawing at `v` (ADR 0372).
-    pub const fn with_variety(self, v: HitVariety) -> DrumHit {
-        DrumHit { variety: v, ..self }
+    /// The hit drawing at `variety` (ADR 0372).
+    pub const fn with_variety(self, variety: HitVariety) -> DrumHit {
+        DrumHit { variety, ..self }
     }
 
     pub const fn variety(&self) -> HitVariety {

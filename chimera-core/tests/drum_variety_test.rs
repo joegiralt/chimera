@@ -22,20 +22,21 @@ static WRITER: LazyLock<Mutex<KitWriter>> =
 
 /// Every pad at `amount`, KIT at `pct`.
 fn kit(amount: u8, pct: u8) -> Kit {
-    let mut k = Kit::DEFAULT;
-    for p in PadId::ALL {
-        k.pad_mut(p)
+    let mut varied = Kit::DEFAULT;
+    for each in PadId::ALL {
+        varied
+            .pad_mut(each)
             .set_variety(Variety::new(U7::new(amount).unwrap()));
     }
-    k.set_variety(KitVariety::new(pct).unwrap());
-    k
+    varied.set_variety(KitVariety::new(pct).unwrap());
+    varied
 }
 
 /// Pair 1's L/R: `notes` struck, one a block from block 0, each played
 /// `every` blocks apart for `blocks` blocks; and the Part's next seed.
-fn render(k: &Kit, notes: &[u8], every: usize, blocks: usize) -> (Vec<f32>, u32) {
-    let mut w = common::drum::locked(&WRITER);
-    let mut rig = drum_rig(&mut w, PLAY_BUDGET, &Kit::DEFAULT, k);
+fn render(played: &Kit, notes: &[u8], every: usize, blocks: usize) -> (Vec<f32>, u32) {
+    let mut writer = common::drum::locked(&WRITER);
+    let mut rig = drum_rig(&mut writer, PLAY_BUDGET, &Kit::DEFAULT, played);
     let mut out = Vec::new();
     for block in 0..blocks {
         if block % every == 0 {
@@ -60,7 +61,7 @@ fn at_pad_zero_any_kit_scale_plays_bit_for_bit() {
         assert!(
             got.iter()
                 .zip(&plain)
-                .all(|(a, b)| a.to_bits() == b.to_bits()),
+                .all(|(got, want)| got.to_bits() == want.to_bits()),
             "KIT {pct} %"
         );
         assert_eq!(got_seed, seed, "KIT {pct} %: the seed sequence");
@@ -78,7 +79,7 @@ fn variety_moves_the_hits_and_keeps_the_seed_sequence() {
     assert!(
         off.iter()
             .zip(&plain)
-            .all(|(a, b)| a.to_bits() == b.to_bits())
+            .all(|(got, want)| got.to_bits() == want.to_bits())
     );
 }
 
@@ -101,17 +102,20 @@ fn every_strike_draws_again() {
         "at 0 the hits differ"
     );
     let varied = hits(127);
-    for a in 0..varied.len() {
-        for b in a + 1..varied.len() {
-            assert_ne!(varied[a], varied[b], "hits {a} and {b} alike");
+    for first in 0..varied.len() {
+        for second in first + 1..varied.len() {
+            assert_ne!(
+                varied[first], varied[second],
+                "hits {first} and {second} alike"
+            );
         }
     }
 }
 
-/// Pad `pad` of `k` struck alone: its pair 1 peak over half a second, dB.
+/// Pad `pad` of `played` struck alone: its pair 1 peak over half a second, dB.
 /// A hit's peak, not its RMS: a longer DECAY is not a louder hit.
-fn pad_peak(k: &Kit, pad: PadId) -> f32 {
-    let (out, _) = render(k, &[pad.index() as u8], 800, 750);
+fn pad_peak(played: &Kit, pad: PadId) -> f32 {
+    let (out, _) = render(played, &[pad.index() as u8], 800, 750);
     20.0 * out
         .iter()
         .fold(0f32, |most, x| most.max(x.abs()))
@@ -126,7 +130,10 @@ fn a_wild_kit_roll_plays_never_silent_never_deafening() {
     use chimera_core::randomize::kern::roll_kit;
     use chimera_core::randomize::{Amount, Randomize, Seed, Target};
     let base = Kit::DEFAULT;
-    let voiced: Vec<f32> = PadId::ALL.iter().map(|&p| pad_peak(&base, p)).collect();
+    let voiced: Vec<f32> = PadId::ALL
+        .iter()
+        .map(|&each| pad_peak(&base, each))
+        .collect();
     for seed in 0..48 {
         let wild = Amount::new(3);
         let rolls = Randomize {
@@ -137,14 +144,14 @@ fn a_wild_kit_roll_plays_never_silent_never_deafening() {
             seed: Seed::new(seed),
             target: Target::Kit,
         };
-        let mut k = base;
-        roll_kit(&mut k, &base, PadId::ALL[0], &rolls);
-        for (p, was) in PadId::ALL.into_iter().zip(&voiced) {
-            let now = pad_peak(&k, p);
+        let mut rolled = base;
+        roll_kit(&mut rolled, &base, PadId::ALL[0], &rolls);
+        for (pad, was) in PadId::ALL.into_iter().zip(&voiced) {
+            let now = pad_peak(&rolled, pad);
             assert!(
                 (was - 24.0..=was + 12.0).contains(&now),
                 "seed {seed} pad {}: {now:.1} dB against {was:.1}",
-                p.index() + 1
+                pad.index() + 1
             );
         }
     }

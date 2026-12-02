@@ -14,12 +14,12 @@ use chimera_core::randomize::{Amount, KitBase, Randomize, Seed, Target};
 use chimera_midi::value::U7;
 
 fn rolls(amount: u8, seed: u8, target: Target) -> Randomize {
-    let a = Amount::new(amount);
+    let each = Amount::new(amount);
     Randomize {
-        osc: a,
-        env: a,
-        tone: a,
-        mods: a,
+        osc: each,
+        env: each,
+        tone: each,
+        mods: each,
         seed: Seed::new(seed),
         target,
     }
@@ -27,18 +27,18 @@ fn rolls(amount: u8, seed: u8, target: Target) -> Randomize {
 
 /// DRUM INIT with pad 12 NONE and pad 2 at VARIETY 50.
 fn base() -> Kit {
-    let mut k = Kit::DEFAULT;
-    k.pad_mut(PadId::ALL[11]).set_machine(PadMachine::None);
-    k.pad_mut(PadId::ALL[1])
+    let mut kit = Kit::DEFAULT;
+    kit.pad_mut(PadId::ALL[11]).set_machine(PadMachine::None);
+    kit.pad_mut(PadId::ALL[1])
         .set_variety(Variety::new(U7::new(50).unwrap()));
-    k
+    kit
 }
 
-fn rolled(r: &Randomize, selected: PadId) -> Kit {
-    let b = base();
-    let mut k = b;
-    roll_kit(&mut k, &b, selected, r);
-    k
+fn rolled(by: &Randomize, selected: PadId) -> Kit {
+    let from = base();
+    let mut kit = from;
+    roll_kit(&mut kit, &from, selected, by);
+    kit
 }
 
 #[test]
@@ -46,10 +46,10 @@ fn a_pad_roll_touches_its_pad_alone() {
     for amount in 1..=3 {
         for seed in [0, 17, 255] {
             let pad = PadId::ALL[3];
-            let k = rolled(&rolls(amount, seed, Target::Pad), pad);
-            assert_ne!(k.pad(pad), base().pad(pad), "amount {amount} seed {seed}");
-            for other in PadId::ALL.into_iter().filter(|&o| o != pad) {
-                assert_eq!(k.pad(other), base().pad(other));
+            let kit = rolled(&rolls(amount, seed, Target::Pad), pad);
+            assert_ne!(kit.pad(pad), base().pad(pad), "amount {amount} seed {seed}");
+            for other in PadId::ALL.into_iter().filter(|&each| each != pad) {
+                assert_eq!(kit.pad(other), base().pad(other));
             }
         }
     }
@@ -59,9 +59,14 @@ fn a_pad_roll_touches_its_pad_alone() {
 fn a_kit_roll_is_the_twelve_pad_rolls() {
     for seed in [1, 17, 99] {
         let kit = rolled(&rolls(2, seed, Target::Kit), PadId::ALL[0]);
-        for p in PadId::ALL {
-            let one = rolled(&rolls(2, seed, Target::Pad), p);
-            assert_eq!(kit.pad(p), one.pad(p), "seed {seed} pad {}", p.index() + 1);
+        for each in PadId::ALL {
+            let one = rolled(&rolls(2, seed, Target::Pad), each);
+            assert_eq!(
+                kit.pad(each),
+                one.pad(each),
+                "seed {seed} pad {}",
+                each.index() + 1
+            );
         }
         assert_eq!(kit, rolled(&rolls(2, seed, Target::Kit), PadId::ALL[5]));
     }
@@ -70,12 +75,12 @@ fn a_kit_roll_is_the_twelve_pad_rolls() {
 #[test]
 fn a_roll_keeps_what_plays_the_pad_and_its_tuning() {
     for seed in 0..=255u8 {
-        let k = rolled(&rolls(3, seed, Target::Kit), PadId::ALL[0]);
-        let b = base();
-        assert_eq!(k.tonal(), b.tonal());
-        assert_eq!(k.variety(), b.variety());
-        for p in PadId::ALL {
-            let (got, was) = (k.pad(p), b.pad(p));
+        let kit = rolled(&rolls(3, seed, Target::Kit), PadId::ALL[0]);
+        let from = base();
+        assert_eq!(kit.tonal(), from.tonal());
+        assert_eq!(kit.variety(), from.variety());
+        for each in PadId::ALL {
+            let (got, was) = (kit.pad(each), from.pad(each));
             assert_eq!(got.machine(), was.machine());
             assert_eq!(
                 (
@@ -96,12 +101,12 @@ fn a_roll_keeps_what_plays_the_pad_and_its_tuning() {
             assert_eq!(got.sound().amp().mode(), was.sound().amp().mode());
             assert_eq!(got.sound().amp().vel(), was.sound().amp().vel());
             assert_eq!(got.sound().filter().kind(), was.sound().filter().kind());
-            let PadMachine::Machine(m) = was.machine() else {
+            let PadMachine::Machine(machine) = was.machine() else {
                 assert_eq!(got, was, "a NONE pad rolled");
                 continue;
             };
             // Tuning and what bills: never rolled.
-            let kept: &[Knob] = match m {
+            let kept: &[Knob] = match machine {
                 Machine::ToneSnare => &[Knob::A, Knob::C, Knob::G],
                 Machine::ToneCowbell => &[Knob::A, Knob::C, Knob::H],
                 Machine::ToneCymbal => &[Knob::A, Knob::H],
@@ -115,7 +120,11 @@ fn a_roll_keeps_what_plays_the_pad_and_its_tuning() {
                 | Machine::PlainSine => &[Knob::A],
             };
             for &kn in kept {
-                assert_eq!(got.knobs().get(kn), was.knobs().get(kn), "{m:?} {kn:?}");
+                assert_eq!(
+                    got.knobs().get(kn),
+                    was.knobs().get(kn),
+                    "{machine:?} {kn:?}"
+                );
             }
         }
     }
@@ -123,20 +132,20 @@ fn a_roll_keeps_what_plays_the_pad_and_its_tuning() {
 
 #[test]
 fn the_same_seed_rolls_the_same_kit() {
-    let r = rolls(2, 42, Target::Kit);
-    assert_eq!(rolled(&r, PadId::ALL[0]), rolled(&r, PadId::ALL[0]));
+    let by = rolls(2, 42, Target::Kit);
+    assert_eq!(rolled(&by, PadId::ALL[0]), rolled(&by, PadId::ALL[0]));
     assert_ne!(
-        rolled(&r, PadId::ALL[0]),
+        rolled(&by, PadId::ALL[0]),
         rolled(&rolls(2, 43, Target::Kit), PadId::ALL[0])
     );
 }
 
 #[test]
 fn every_amount_off_restores_the_base() {
-    let b = base();
-    let mut k = rolled(&rolls(3, 9, Target::Kit), PadId::ALL[0]);
-    roll_kit(&mut k, &b, PadId::ALL[0], &rolls(0, 9, Target::Kit));
-    assert_eq!(k, b);
+    let from = base();
+    let mut kit = rolled(&rolls(3, 9, Target::Kit), PadId::ALL[0]);
+    roll_kit(&mut kit, &from, PadId::ALL[0], &rolls(0, 9, Target::Kit));
+    assert_eq!(kit, from);
 }
 
 /// The base holds while the kit is still its last roll, and a new one
@@ -146,9 +155,9 @@ fn the_base_holds_until_the_kit_is_edited() {
     let (p1, p2) = (PartId::ALL[0], PartId::ALL[1]);
     let mut held = None;
     let first = base();
-    let b = KitBase::take(&mut held, p1, 10, &first);
-    assert_eq!(*b.kit(), first);
-    b.rolled(11);
+    let held_base = KitBase::take(&mut held, p1, 10, &first);
+    assert_eq!(*held_base.kit(), first);
+    held_base.rolled(11);
     // The rolled kit at revision 11: still the same base.
     let mut later = first;
     later
