@@ -16,8 +16,11 @@ use stm32h7xx_hal::gpio::Speed;
 use stm32h7xx_hal::{pac, prelude::*, spi};
 
 pub fn boot(mut cp: cortex_m::Peripherals, dp: pac::Peripherals, checked: dfu::Checked) -> Board {
+    // SAFETY: the first thing `boot` does: no interrupt is enabled yet.
     #[cfg(not(feature = "sd-probe"))]
-    probe::paint_stack();
+    unsafe {
+        probe::paint_stack()
+    };
     fp_flush_to_zero(&mut cp.FPU);
     // The probe never enters DFU: the check ran, nothing writes the marker.
     #[cfg(feature = "sd-probe")]
