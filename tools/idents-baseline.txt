@@ -909,7 +909,7 @@ chimera-core/tests/va_glyph_test.rs 43
 chimera-core/tests/va_loop_glyph_test.rs 3
 chimera-core/tests/va_modes_test/am_mode.rs 28
 chimera-core/tests/va_modes_test/fm_mode.rs 15
-chimera-core/tests/va_modes_test/loopfm_mode.rs 21
+chimera-core/tests/va_modes_test/loopfm_mode.rs 20
 chimera-core/tests/va_modes_test/main.rs 8
 chimera-core/tests/va_modes_test/max_mode.rs 18
 chimera-core/tests/va_modes_test/phase_mode.rs 9

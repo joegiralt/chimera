@@ -3,8 +3,7 @@
 
 //! VA 2-point polyBLEP/polyBLAMP kernels and the Corrector (Task 2).
 
-use chimera_core::dsp::provenance::{Patent, Provenance};
-use chimera_core::dsp::va::blep::{self, Corrector, blamp, blep};
+use chimera_core::dsp::va::blep::{Corrector, blamp, blep};
 
 fn close(a: f32, b: f32, tol: f32) {
     assert!((a - b).abs() <= tol, "{a} vs {b}");
@@ -96,17 +95,4 @@ fn corrections_superpose() {
     c.edge(t2, s2, 0.0);
     let shared = c.push(0.0);
     close(shared, 4.0 + s1 * blep(t1)[1] + s2 * blep(t2)[0], 1e-6);
-}
-
-#[test]
-fn provenance_is_declared() {
-    assert!(!blep::PROVENANCE.is_empty());
-    assert!(
-        blep::PROVENANCE
-            .iter()
-            .all(|p| matches!(p, Provenance::Textbook { .. }))
-    );
-    assert_eq!(blep::PATENT.len(), 2);
-    assert!(blep::PATENT.iter().all(|l| l.patent == Patent::NotChecked));
-    assert!(!blep::GPL_CHECK.is_empty());
 }

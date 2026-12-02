@@ -399,7 +399,6 @@ pub mod lpg;
 pub mod master_out;
 pub mod modal;
 pub mod modulator;
-pub mod provenance;
 pub mod rev;
 pub mod reverb;
 pub mod ring;
