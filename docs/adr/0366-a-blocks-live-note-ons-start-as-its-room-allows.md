@@ -42,7 +42,7 @@ With the pool at twelve (ADR 0341), up to twelve starts land in one block. On th
 
   MODAL rings on after its note-off, so its long case is the common one. `WAIT_CAP` (blocks; `None`, no cap) bounds these at the cost of the overrun pacing prevents.
 - **Known limit:** one key layered on six MODAL Parts is six starts that pacing can't split: 122 % on rev V, 128 % on rev Y. The load net is its backstop.
-- **Bank 1** grows by the drain's push-back and door calls: over main's lines at `b30c7aca`, ORBIT +416 B, bank2-gate +160 B, ORBIT with the USB config writer +416 B, and the bench sets up to +168 B; default +32 B, within its line. The owner accepted the growth as an ADR 0198 exception (2026-12-02). `tools/bank1-budget.txt` holds the lines at the measurements. Bank 2: +2,048 B on ORBIT and default, +2,016 B on bank2-gate.
+- **Bank 1** grows by the drain's push-back and door calls: over main's lines at `b30c7aca`, ORBIT +416 B, bank2-gate +160 B, ORBIT with the USB config writer +416 B, and the bench sets up to +168 B; default +32 B, within its line. The owner accepted the growth as an ADR 0198 exception (2026-12-02). `tools/bank1-budget.txt` holds the lines at the measurements. Bank 2: +2,112 B in each set.
 - Not paced: the bench's strike rows (they call `handle` directly), ORBIT, and notes the load gate holds.
 - **Owed on the unit:** `accept_scene.py`, and bench-stress's WAKE rows. Rev Y and multi-Part bursts are modelled, not read.
 
