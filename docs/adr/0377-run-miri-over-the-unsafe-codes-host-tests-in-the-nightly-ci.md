@@ -3,7 +3,7 @@
 
 # 0377. Run Miri over the unsafe code's host tests in the nightly CI
 
-- **Status:** Accepted (2026-12-01, the owner's "yes to all, go with your recommendations" on chimera#10's Miri job)
+- **Status:** Accepted (2026-12-02, the owner's "yes to all, go with your recommendations" on chimera#10's Miri job)
 - **Deciders:** owner (nightly CI), firmware (the parts)
 - **Applies to:** `.github/workflows/ci.yml` (`heavy` matrix), `Justfile` (`miri`)
 
