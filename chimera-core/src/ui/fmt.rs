@@ -52,14 +52,16 @@ pub fn fmt_val(buf: &mut FmtBuf, val: f32, fmt: ValFmt) {
                 write!(buf, "{pct}%")
             };
         }
-        ValFmt::Int(max) => {
-            let _ = write!(buf, "{}", discrete(val, max));
+        ValFmt::Int(max) | ValFmt::Percent(max) => {
+            let unit = if matches!(fmt, ValFmt::Percent(_)) {
+                "%"
+            } else {
+                ""
+            };
+            let _ = write!(buf, "{}{unit}", discrete(val, max));
         }
         ValFmt::OneBased(max) => {
             let _ = write!(buf, "{}", discrete(val, max) as u16 + 1);
-        }
-        ValFmt::Percent(max) => {
-            let _ = write!(buf, "{}%", discrete(val, max));
         }
         ValFmt::Tenths(max) => {
             let n = discrete(val, max);
