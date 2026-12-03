@@ -530,8 +530,8 @@ impl Ready {
     /// audio thread's, so its slot is still there.
     #[inline(always)]
     fn unpop(&self) {
-        let h = self.head.load(Ordering::Relaxed);
-        self.head.store(h.wrapping_sub(1), Ordering::Relaxed);
+        let head = self.head.load(Ordering::Relaxed);
+        self.head.store(head.wrapping_sub(1), Ordering::Relaxed);
     }
 }
 

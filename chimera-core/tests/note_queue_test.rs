@@ -221,8 +221,8 @@ fn drain_pops_every_source_in_fixed_order() {
     a.push(ev(0, 60, 100));
     b.push(ev(1, 62, 0));
     let mut got = Vec::new();
-    drain.drain(|s, e| {
-        got.push((s, e));
+    drain.drain(|source, event| {
+        got.push((source, event));
         Turn::Now
     });
     let note = |s, e| (s, InEvent::Note(e));

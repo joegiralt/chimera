@@ -57,24 +57,24 @@ struct Rig {
     took: Vec<InEvent>,
 }
 
-fn channel(c: u8) -> MidiChannel {
-    MidiChannel::new(c).unwrap()
+fn channel(number: u8) -> MidiChannel {
+    MidiChannel::new(number).unwrap()
 }
 
-fn note(c: u8, n: u8, kind: NoteKind) -> InEvent {
+fn note(on_channel: u8, key: u8, kind: NoteKind) -> InEvent {
     InEvent::Note(NoteEvent {
-        channel: channel(c),
-        note: MidiNote::new(n).unwrap(),
+        channel: channel(on_channel),
+        note: MidiNote::new(key).unwrap(),
         kind,
     })
 }
 
-fn on(c: u8, n: u8) -> InEvent {
-    note(c, n, NoteKind::On(Velocity::new(100).unwrap()))
+fn on(on_channel: u8, key: u8) -> InEvent {
+    note(on_channel, key, NoteKind::On(Velocity::new(100).unwrap()))
 }
 
-fn off(c: u8, n: u8) -> InEvent {
-    note(c, n, NoteKind::Off)
+fn off(on_channel: u8, key: u8) -> InEvent {
+    note(on_channel, key, NoteKind::Off)
 }
 
 fn is_on(ev: &InEvent) -> bool {
@@ -136,11 +136,11 @@ impl Rig {
             }
             took.push(ev);
             match ev {
-                InEvent::Note(n) => inst.handle_from(n, shared, NoteOrigin::Live),
-                InEvent::Bend(b) => inst.bend(b),
-                InEvent::Sustain(p) => inst.sustain(p),
-                InEvent::Mode(m) => inst.channel_mode(m),
-                InEvent::Expr(e) => inst.expr(e),
+                InEvent::Note(played) => inst.handle_from(played, shared, NoteOrigin::Live),
+                InEvent::Bend(bend) => inst.bend(bend),
+                InEvent::Sustain(pedal) => inst.sustain(pedal),
+                InEvent::Mode(mode) => inst.channel_mode(mode),
+                InEvent::Expr(expr) => inst.expr(expr),
                 InEvent::Rt(_) => {}
             }
             Turn::Now
@@ -161,7 +161,7 @@ impl Rig {
             .took
             .iter()
             .filter_map(|ev| match ev {
-                InEvent::Note(n) if is_on(ev) => Some(n.note.get()),
+                InEvent::Note(played) if is_on(ev) => Some(played.note.get()),
                 InEvent::Note(_)
                 | InEvent::Bend(_)
                 | InEvent::Sustain(_)
@@ -171,16 +171,16 @@ impl Rig {
             })
             .collect();
         let engine = self.shared.parts[0].params.engine();
-        let each = |n: u8| match engine {
+        let each = |key: u8| match engine {
             EngineType::Va => 70.0,
             EngineType::Modal => {
-                let period = 48_000.0 / (440.0 * 2f32.powf((f32::from(n) - 69.0) / 12.0));
+                let period = 48_000.0 / (440.0 * 2f32.powf((f32::from(key) - 69.0) / 12.0));
                 165.0 + 0.76 * period
             }
             EngineType::Algo | EngineType::Tape | EngineType::Drum => 175.0,
         };
-        let parts = |c: u8| {
-            let heard = |p: &&_| part_channel(p) == c;
+        let parts = |number: u8| {
+            let heard = |p: &&_| part_channel(p) == number;
             self.shared.parts.iter().filter(heard).count() as f32
         };
         let mut cost = BLOCK_OVERHEAD.0 as f32
@@ -204,8 +204,8 @@ impl Rig {
     }
 
     /// Blocks until the queues are empty, each block's model and note-ons.
-    fn run(&mut self, n: usize) -> Vec<(f32, usize)> {
-        (0..n)
+    fn run(&mut self, blocks: usize) -> Vec<(f32, usize)> {
+        (0..blocks)
             .map(|_| {
                 let cost = self.block();
                 (cost, self.ons())
@@ -214,17 +214,17 @@ impl Rig {
     }
 }
 
-fn part_channel(p: &chimera_core::instrument::PartAudio) -> u8 {
-    p.mix.channel.get()
+fn part_channel(part: &chimera_core::instrument::PartAudio) -> u8 {
+    part.mix.channel.get()
 }
 
 #[cfg_attr(
     feature = "master-tape",
     expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
 )]
-fn burst(engine: EngineType, hz: u32, drain: Drain, n: usize) -> Vec<(f32, usize)> {
+fn burst(engine: EngineType, hz: u32, drain: Drain, keys: usize) -> Vec<(f32, usize)> {
     let mut rig = Rig::new(engine, hz, drain);
-    rig.send(KEYS[..n].iter().map(|&k| on(0, k)));
+    rig.send(KEYS[..keys].iter().map(|&k| on(0, k)));
     rig.run(10)
 }
 
@@ -239,7 +239,7 @@ fn worst(run: &[(f32, usize)]) -> f32 {
 #[test]
 fn the_model_reads_the_units_bursts() {
     use EngineType::{Algo, Modal, Va};
-    for (engine, n, unit) in [
+    for (engine, keys, unit) in [
         (Algo, 4, 55.0),
         (Algo, 8, 93.0),
         (Algo, 10, 97.0),
@@ -256,10 +256,10 @@ fn the_model_reads_the_units_bursts() {
         (Va, 12, 87.0),
         (Va, 14, 90.0),
     ] {
-        let reads = burst(engine, CPU_HZ_REV_V, Drain::Whole, n)[0].0;
+        let reads = burst(engine, CPU_HZ_REV_V, Drain::Whole, keys)[0].0;
         assert!(
             reads > unit - 3.5 && reads < unit + 6.0,
-            "{engine:?} {n}: {reads:.1} for {unit}"
+            "{engine:?} {keys}: {reads:.1} for {unit}"
         );
     }
 }
@@ -273,10 +273,10 @@ fn no_burst_reaches_the_load_net() {
     let mut whole: f32 = 0.0;
     for engine in [EngineType::Algo, EngineType::Modal, EngineType::Va] {
         for hz in [CPU_HZ_REV_V, CPU_HZ_REV_Y] {
-            for n in 1..=KEYS.len() {
-                let run = burst(engine, hz, Drain::Paced, n);
-                assert!(worst(&run) < 95.0, "{engine:?} {hz} {n}: {run:?}");
-                whole = whole.max(worst(&burst(engine, hz, Drain::Whole, n)));
+            for keys in 1..=KEYS.len() {
+                let run = burst(engine, hz, Drain::Paced, keys);
+                assert!(worst(&run) < 95.0, "{engine:?} {hz} {keys}: {run:?}");
+                whole = whole.max(worst(&burst(engine, hz, Drain::Whole, keys)));
             }
             // Again and again over what rings, unreleased: steals.
             let mut rig = Rig::new(engine, hz, Drain::Paced);
@@ -300,12 +300,12 @@ fn no_burst_reaches_the_load_net() {
 fn a_burst_that_fits_starts_in_one_block() {
     let mut whole = 0;
     for engine in [EngineType::Algo, EngineType::Modal, EngineType::Va] {
-        for n in 1..=KEYS.len() {
-            if burst(engine, CPU_HZ_REV_V, Drain::Whole, n)[0].0 + 0.07 * n as f32 >= 91.0 {
+        for keys in 1..=KEYS.len() {
+            if burst(engine, CPU_HZ_REV_V, Drain::Whole, keys)[0].0 + 0.07 * keys as f32 >= 91.0 {
                 continue;
             }
-            let run = burst(engine, CPU_HZ_REV_V, Drain::Paced, n);
-            assert_eq!(run[0].1, n, "{engine:?} {n}");
+            let run = burst(engine, CPU_HZ_REV_V, Drain::Paced, keys);
+            assert_eq!(run[0].1, keys, "{engine:?} {keys}");
             whole += 1;
         }
     }
@@ -406,8 +406,8 @@ fn another_sources_clock_and_offs_play_on_time() {
     let mut rig = Rig::new(EngineType::Modal, CPU_HZ_REV_V, Drain::Paced);
     assert!(rig.ports[1].push(on(0, 90)));
     rig.block();
-    for &k in &KEYS {
-        assert!(rig.ports[0].push(on(0, k)));
+    for &key in &KEYS {
+        assert!(rig.ports[0].push(on(0, key)));
     }
     assert!(rig.ports[1].push(off(0, 90)));
     assert!(rig.ports[1].push(InEvent::Rt(RealTime::Clock)));

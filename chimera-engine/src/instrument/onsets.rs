@@ -35,7 +35,10 @@ const PLUCK_START: f64 = 165.0;
 const PLUCK_LINE: f64 = 0.76;
 /// The longest line a pluck fills, samples: `MAX_STRING_DELAY`.
 const LONGEST_LINE: f64 = 981.0;
-const _: () = assert!(MAX_STRING_DELAY == 981_usize, "LONGEST_LINE is MAX_STRING_DELAY");
+const _: () = assert!(
+    MAX_STRING_DELAY == 981_usize,
+    "LONGEST_LINE is MAX_STRING_DELAY"
+);
 
 /// What the live notes a block has started so far cost it to start, and
 /// the bookings as its first note-on found them, with each started note's

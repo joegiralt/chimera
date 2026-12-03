@@ -91,24 +91,24 @@ fn a_paced_drain_loses_nothing_under_the_hold() {
     let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let src: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
     let (mut prods, mut drain) = src.split().unwrap();
-    let mut q = prods.take(SourceId::new(0)).unwrap();
+    let mut queue = prods.take(SourceId::new(0)).unwrap();
     let mut block = |got: &mut Vec<(u8, u8)>| {
         let mut room = 3;
-        drain.drain_held(&HOLD, |_, e| {
+        drain.drain_held(&HOLD, |_, event| {
             if room == 0 {
                 return Turn::Later;
             }
             room -= 1;
-            if let InEvent::Note(n) = e {
-                got.push((n.channel.get(), n.note.get()));
+            if let InEvent::Note(played) = event {
+                got.push((played.channel.get(), played.note.get()));
             }
             Turn::Now
         });
     };
     PROGRAM_PENDING.store(1 << 1, Ordering::Relaxed);
     let mut got = Vec::new();
-    for n in 0..40 {
-        assert!(q.push(note(2 - n % 2, n, true)));
+    for key in 0..40 {
+        assert!(queue.push(note(2 - key % 2, key, true)));
     }
     for _ in 0..4 {
         block(&mut got);
@@ -117,10 +117,10 @@ fn a_paced_drain_loses_nothing_under_the_hold() {
     for _ in 0..16 {
         block(&mut got);
     }
-    for c in [1, 2] {
-        let of: Vec<u8> = got.iter().filter(|e| e.0 == c).map(|e| e.1).collect();
-        let want: Vec<u8> = (0..40).filter(|n| 2 - n % 2 == c).collect();
-        assert_eq!(of, want, "channel {c}");
+    for channel in [1, 2] {
+        let of: Vec<u8> = got.iter().filter(|e| e.0 == channel).map(|e| e.1).collect();
+        let want: Vec<u8> = (0..40).filter(|n| 2 - n % 2 == channel).collect();
+        assert_eq!(of, want, "channel {channel}");
     }
 }
 
