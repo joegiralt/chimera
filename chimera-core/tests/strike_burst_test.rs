@@ -34,6 +34,12 @@ const KEYS: [u8; 14] = [36, 40, 43, 48, 52, 55, 60, 64, 67, 72, 76, 79, 84, 88];
 const DIN: SourceId<2> = SourceId::new(0);
 const USB: SourceId<2> = SourceId::new(1);
 
+/// Blocks a note-on waits at most (`WAIT_CAP`, ADR 0366).
+const CAP: usize = match chimera_core::instrument::WAIT_CAP {
+    Some(blocks) => blocks as usize,
+    None => usize::MAX,
+};
+
 /// `PROGRAM_PENDING` and `PROGRAM_IN` are the process's: one rig at a time.
 static ONE: Mutex<()> = Mutex::new(());
 
@@ -302,7 +308,10 @@ fn no_burst_reaches_the_load_net() {
             for _ in 0..6 {
                 rig.send(KEYS.iter().map(|&k| on(0, k)));
                 let run = rig.run(16);
-                assert!(worst(&run) < 95.0, "{engine:?} {hz} steals: {run:?}");
+                // The block `WAIT_CAP` releases may pass the net: the
+                // owner's trade for the wait (ADR 0366).
+                let before = &run[..CAP.min(run.len())];
+                assert!(worst(before) < 95.0, "{engine:?} {hz} steals: {run:?}");
                 assert_eq!(run.iter().map(|r| r.1).sum::<usize>(), KEYS.len());
             }
         }
@@ -444,7 +453,8 @@ fn a_mono_burst_ends_on_its_last_key() {
     rig.send((0..56).map(|k| on(0, 30 + k)));
     let run = rig.run(16);
     assert!(run[0].1 < 56, "{run:?}");
-    assert!(worst(&run) < 95.0, "{run:?}");
+    // The block `WAIT_CAP` lets go may pass the net (ADR 0366).
+    assert!(worst(&run[..CAP.min(run.len())]) < 95.0, "{run:?}");
     assert_eq!(run.iter().map(|r| r.1).sum::<usize>(), 56);
     let slots = rig.inst.allocator().slots();
     let held: Vec<u8> = slots
@@ -476,7 +486,8 @@ fn a_layered_key_starts_whole() {
     assert_eq!(parts.len(), 6);
     assert!(rig.ons() < KEYS.len(), "{}", rig.ons());
     let run = rig.run(14);
-    assert!(worst(&run) < 95.0, "{run:?}");
+    // A block ran before these: the cap lets go one sooner.
+    assert!(worst(&run[..(CAP - 1).min(run.len())]) < 95.0, "{run:?}");
 }
 
 /// A note no Part hears costs nothing and waits for nothing.
@@ -711,39 +722,48 @@ fn a_layered_modal_key_starts_whole_past_the_net() {
     assert!(run[0].0 > 95.0, "{run:?}");
 }
 
-/// The longest waits: fourteen keys struck again over a pool that rings
-/// (MODAL rings on after its note-off), and fourteen keys on six layered
-/// Parts. Printed for ADR 0366's table; bounded so a change shows.
+/// The longest waits, capped (the owner, 2026-12-03): fourteen keys struck
+/// again over a pool that rings (MODAL rings on after its note-off), and
+/// fourteen keys on six layered Parts. Without `WAIT_CAP` the last key of
+/// these waits up to 13 blocks; with it, never past block `CAP`. Each case's
+/// blocks and the peak of the block the cap lets go, for ADR 0366's table.
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
-fn the_longest_waits_stay_bounded() {
+fn the_cap_ends_every_wait_by_its_block() {
     let last = |run: &[(f32, usize)]| run.iter().rposition(|r| r.1 > 0).unwrap_or(0);
-    for (engine, hz, bound) in [
-        (EngineType::Modal, CPU_HZ_REV_V, 11),
-        (EngineType::Modal, CPU_HZ_REV_Y, 12),
-        (EngineType::Algo, CPU_HZ_REV_V, 2),
-        (EngineType::Algo, CPU_HZ_REV_Y, 6),
+    let mut runs = Vec::new();
+    for (engine, hz) in [
+        (EngineType::Modal, CPU_HZ_REV_V),
+        (EngineType::Modal, CPU_HZ_REV_Y),
+        (EngineType::Algo, CPU_HZ_REV_V),
+        (EngineType::Algo, CPU_HZ_REV_Y),
     ] {
         let mut rig = Rig::new(engine, hz, Drain::Paced);
         rig.send(KEYS.iter().map(|&key| on(0, key)));
         rig.run(20);
         rig.send(KEYS.iter().map(|&key| off(0, key)));
         rig.send(KEYS.iter().map(|&key| on(0, key)));
-        let run = rig.run(24);
-        println!(
-            "re-struck {engine:?} {hz}: last key in block {}",
-            last(&run)
-        );
-        assert!(last(&run) <= bound, "{engine:?} {hz}: {run:?}");
-        assert!(run.iter().all(|r| r.0 < 95.0), "{engine:?} {hz}: {run:?}");
+        runs.push((format!("re-struck {engine:?} {hz}"), rig.run(24)));
     }
     let mut rig = Rig::new(EngineType::Algo, CPU_HZ_REV_V, Drain::Paced);
     for part in &mut rig.shared.parts {
         part.mix.channel = channel(0);
     }
     rig.send(KEYS.iter().map(|&key| on(0, key)));
-    let run = rig.run(24);
-    println!("layered ALGO: last key in block {}", last(&run));
-    assert!(last(&run) <= 13, "{run:?}");
+    runs.push(("layered ALGO".to_owned(), rig.run(24)));
+    for (case, run) in &runs {
+        println!(
+            "{case}: last key in block {}, its block {:.0} %",
+            last(run),
+            run[last(run)].0
+        );
+        // The owner's cap, 4 blocks (about 5 ms): 11 to 13 without it.
+        assert!(last(run) <= 4, "{case}: {run:?}");
+        // Before the cap lets go, under the net; a layered key is its own
+        // limit (`a_layered_modal_key_starts_whole_past_the_net`).
+        if case.starts_with("re-struck") {
+            assert!(worst(&run[..CAP.min(run.len())]) < 95.0, "{case}: {run:?}");
+        }
+    }
 }

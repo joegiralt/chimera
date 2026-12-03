@@ -43,8 +43,10 @@ const _: () = assert!(
 );
 
 /// Blocks in a row a note-on may wait before a block takes every note-on
-/// whatever its load: `None`, no cap. The owner's to set (ADR 0366).
-pub const WAIT_CAP: Option<u32> = None;
+/// whatever its load: four, so the last key of any burst starts within
+/// about 5 ms, the block it starts in free to pass the net (the owner,
+/// 2026-12-03, ADR 0366).
+pub const WAIT_CAP: Option<u32> = Some(4);
 
 /// What the live notes a block has started so far cost it to start, and
 /// the bookings as its first note-on found them, with each started note's
