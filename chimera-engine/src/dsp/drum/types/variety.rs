@@ -75,6 +75,12 @@ impl Default for KitVariety {
     }
 }
 
+/// A `KitVariety` record's payload: each pad's VARIETY, then KIT
+/// VARIETY's percent.
+pub const KIT_VARIETY_BYTES: usize = 13;
+/// That payload, as a kit holds it unread while bank 2's door is closed.
+pub type KitVarietyBytes = [u8; KIT_VARIETY_BYTES];
+
 /// A hit's VARIETY: its pad's scaled by its kit's, 0..=254, where 127 is
 /// the ranges table's full reach; and whether its pitch may stray (a kit
 /// note may, a TONAL note never).

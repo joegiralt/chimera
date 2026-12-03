@@ -5,7 +5,8 @@
 //! `bank2` on a host. Closed, a hit plays as set at any VARIETY and a
 //! RANDOMIZE turn writes nothing; open, a turn rolls the selected pad
 //! from the base kit, TARGET rolls nothing, and every amount back at OFF
-//! restores the base. One test: the door is a process-wide static.
+//! restores the base; a project loaded and saved closed keeps its
+//! VARIETY. The door is a process-wide static: the tests share it.
 #![cfg(all(feature = "bank2", feature = "test-support"))]
 
 mod common;
@@ -15,15 +16,19 @@ use chimera_core::bank2::{Bank2Status, DOOR_CELL, NEEDS_UPDATE, closed_text};
 use chimera_core::dsp::drum::types::{Kit, PadId, Variety};
 use chimera_core::dsp::drum::view::KitWriter;
 use chimera_core::params::EngineType;
-use chimera_core::project::PartId;
+use chimera_core::project::{PartId, Project};
 use chimera_core::randomize::kern::roll_kit;
 use chimera_core::randomize::{Randomize, Seed};
 use chimera_hal::{ButtonId, EncoderId};
 use chimera_midi::value::U7;
 use common::drum::{PLAY_BUDGET, drum_rig};
+use common::project::{decode, encode};
 use screen::{Input, feed, to_leaf};
 
 const P1: PartId = PartId::ALL[0];
+
+/// The door is the process's one: a test holds it for its whole run.
+static DOOR: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Pair 1 while pad 3 is struck four times, 40 blocks apart.
 fn play(writer: &mut KitWriter, kit: &Kit) -> Vec<f32> {
@@ -42,6 +47,7 @@ fn play(writer: &mut KitWriter, kit: &Kit) -> Vec<f32> {
 
 #[test]
 fn closed_plays_and_rolls_as_set_open_varies_and_rolls() {
+    let _door = DOOR.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     // Closed, both cells say so rather than store a VARIETY nothing plays.
     for cell in [
         chimera_core::ui::view::VARIETY,
@@ -131,4 +137,33 @@ fn closed_plays_and_rolls_as_set_open_varies_and_rolls() {
         feed(&mut ui, Input::turn(enc, -3));
     }
     assert_eq!(*ui.project().kit(P1), base, "all OFF restores the kit");
+}
+
+/// A varied project loaded with the door closed keeps its `KitVariety`
+/// unread and saves it back as read: reloaded open, VARIETY is intact.
+#[test]
+fn closed_load_and_save_keeps_variety() {
+    let _door = DOOR.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    use chimera_core::dsp::drum::types::KitVariety;
+    let (mut varied, _) = Project::boxed();
+    let kit = varied.kit_mut(P1);
+    kit.pad_mut(PadId::ALL[2])
+        .set_variety(Variety::new(U7::new(90).unwrap()));
+    kit.set_variety(KitVariety::new(170).unwrap());
+    let want = *varied.kit(P1);
+    DOOR_CELL.open_host();
+    let file = encode(&varied);
+    DOOR_CELL.close();
+    let (mut closed, _) = Project::boxed();
+    decode(&file, &mut closed).unwrap();
+    assert_eq!(
+        closed.kit(P1).variety(),
+        KitVariety::DEFAULT,
+        "closed plays as set"
+    );
+    let saved = encode(&closed);
+    DOOR_CELL.open_host();
+    let (mut reopened, _) = Project::boxed();
+    decode(&saved, &mut reopened).unwrap();
+    assert_eq!(*reopened.kit(P1), want);
 }

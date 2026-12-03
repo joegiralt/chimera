@@ -18,7 +18,7 @@ mod variety;
 
 pub use machine::{Kernel, KernelBill, Machine, PadMachine, PulsePace, Ticking};
 pub use units::{Gain, HitSeed, PerSecond, Ratio, SampleRate, Seconds, Semis};
-pub use variety::{HitVariety, KitVariety, VariedHit, Variety};
+pub use variety::{HitVariety, KIT_VARIETY_BYTES, KitVariety, KitVarietyBytes, VariedHit, Variety};
 
 /// Pads in a kit.
 const PADS: u8 = 12;
@@ -511,6 +511,9 @@ pub struct Kit {
     pads: [Pad; PADS as usize],
     tonal: Tonal,
     variety: KitVariety,
+    /// A `KitVariety` record a closed door left unread: written back as
+    /// read, so a save never drops what bank 2 would play (ADR 0372).
+    kept_variety: Option<KitVarietyBytes>,
 }
 
 impl Kit {
@@ -531,6 +534,7 @@ impl Kit {
             pads,
             tonal: Tonal::Off,
             variety: KitVariety::DEFAULT,
+            kept_variety: None,
         }
     };
 
@@ -584,6 +588,7 @@ impl Kit {
         }
         self.tonal = Tonal::Off;
         self.variety = KitVariety::DEFAULT;
+        self.kept_variety = None;
     }
 
     /// `DEFAULT`, built at run time (`default_pad`).
@@ -593,6 +598,7 @@ impl Kit {
             pads: PadId::ALL.map(Kit::default_pad),
             tonal: Tonal::Off,
             variety: KitVariety::DEFAULT,
+            kept_variety: None,
         }
     }
 
@@ -619,6 +625,15 @@ impl Kit {
 
     pub fn set_variety(&mut self, variety: KitVariety) {
         self.variety = variety;
+    }
+
+    /// The `KitVariety` record a closed door left unread, if any.
+    pub const fn kept_variety(&self) -> Option<&KitVarietyBytes> {
+        self.kept_variety.as_ref()
+    }
+
+    pub fn keep_variety(&mut self, kept: Option<KitVarietyBytes>) {
+        self.kept_variety = kept;
     }
 
     /// Pad `pad`'s VARIETY scaled by the kit's: what its hits draw at.

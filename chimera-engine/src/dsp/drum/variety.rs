@@ -203,7 +203,7 @@ static ROWS: [Row; 12] = [
     // METAL JINGLE
     Row {
         level_db: 2.5,
-        lift_db: 0.5,
+        lift_db: 0.0,
         pitch: pitch(10.0),
         cells: cells(&[
             cell(B, Scale(0.15)),

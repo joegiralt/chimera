@@ -57,6 +57,7 @@ pub(crate) fn get_kit(b: &[u8], mut kit: Option<&mut Kit>) -> Option<bool> {
         k.set_tonal(tonal.unwrap_or(Tonal::Off));
         // Until its `KitVariety` says otherwise (ADR 0372).
         k.set_variety(KitVariety::DEFAULT);
+        k.keep_variety(None);
     }
     Some(lossy)
 }

@@ -66,6 +66,7 @@ fn reset(kit: &mut Kit) {
     }
     kit.set_tonal(Tonal::Off);
     kit.set_variety(KitVariety::DEFAULT);
+    kit.keep_variety(None);
 }
 
 /// A kit record belongs to a DRUM Sound's file only, after its `Engine`.

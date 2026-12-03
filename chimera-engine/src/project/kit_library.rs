@@ -11,7 +11,7 @@ pub(crate) use kern::kit_crc;
 
 use chimera_hal::store::StoreError;
 
-use crate::dsp::drum::types::{Kit, PadSet};
+use crate::dsp::drum::types::{Kit, KitVarietyBytes, PadSet};
 use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter};
 
 use super::codec::KitRead;
@@ -232,19 +232,24 @@ impl KitDoor {
     }
 
     /// A project Part's `KitVariety` record (ADR 0372), bank 2's: closed,
-    /// none, as nothing plays it.
+    /// the one the kit kept unread, as read.
     #[inline(never)]
     #[optimize(size)]
     pub(crate) fn put_variety(
         writer: &mut RecordWriter<'_>,
         kit: Option<&Kit>,
     ) -> Result<(), StoreError> {
-        Self::with(|door| (door.put_variety)(writer, kit)).unwrap_or(Ok(()))
+        let opened = Self::with(|door| (door.put_variety)(&mut *writer, kit));
+        opened.unwrap_or_else(|| match kit.and_then(Kit::kept_variety) {
+            Some(raw) => writer.put(RecordTag::KitVariety, raw),
+            None => Ok(()),
+        })
     }
 
     /// A project Part's `KitVariety` record onto `kit` if given (ADR
     /// 0372), bank 2's; whether a save would write other bytes. Closed,
-    /// skipped: the kit plays as set.
+    /// kept unread on `kit` (which plays as set) for `put_variety` to
+    /// write back; the wrong length `Bounds`, as open.
     #[inline(never)]
     #[optimize(size)]
     pub(crate) fn read_variety(
@@ -252,7 +257,15 @@ impl KitDoor {
         payload: &[u8],
         kit: Option<&mut Kit>,
     ) -> Result<bool, FileError> {
-        Self::with(|door| (door.read_variety)(read, payload, kit)).unwrap_or(Ok(false))
+        let mut kit = kit;
+        let opened = Self::with(|door| (door.read_variety)(read, payload, kit.as_deref_mut()));
+        opened.unwrap_or_else(|| {
+            let raw = KitVarietyBytes::try_from(payload).map_err(|_| FileError::Bounds)?;
+            if let Some(kit) = kit {
+                kit.keep_variety(Some(raw));
+            }
+            Ok(false)
+        })
     }
 
     /// `kit`'s records after a DRUM library Sound's: a `Kit`, then a
