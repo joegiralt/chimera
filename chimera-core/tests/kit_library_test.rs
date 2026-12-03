@@ -651,17 +651,17 @@ fn variety_rec() -> (RecordTag, Vec<u8>) {
 #[test]
 fn a_kits_variety_goes_to_the_library_and_back() {
     use chimera_core::dsp::drum::types::{KitVariety, Variety};
-    let (mut p, _) = drum_project();
-    edit_kit(&mut p, P1);
+    let (mut project, _) = drum_project();
+    edit_kit(&mut project, P1);
     let mut st = card();
-    let plain = save_part(&mut st, &mut p, P1);
+    let plain = save_part(&mut st, &mut project, P1);
     assert!(!tags(&mut st, plain).contains(&RecordTag::KitVariety.code()));
-    let kit = p.kit_mut(P1);
+    let kit = project.kit_mut(P1);
     kit.pad_mut(PadId::ALL[7])
         .set_variety(Variety::new(U7::new(96).unwrap()));
     kit.set_variety(KitVariety::new(180).unwrap());
-    let want: Kit = *p.kit(P1);
-    let file = save_part(&mut st, &mut p, P1);
+    let want: Kit = *project.kit(P1);
+    let file = save_part(&mut st, &mut project, P1);
     let saved = tags(&mut st, file);
     assert_eq!(
         saved
@@ -670,10 +670,10 @@ fn a_kits_variety_goes_to_the_library_and_back() {
             .count(),
         1
     );
-    let (mut q, template) = Project::boxed();
-    load(&mut st, &mut q, template, P1, file);
-    assert_eq!(*q.kit(P1), want);
-    assert_eq!(part_status(&q, P1), PartStatus::Clean);
+    let (mut loaded, template) = Project::boxed();
+    load(&mut st, &mut loaded, template, P1, file);
+    assert_eq!(*loaded.kit(P1), want);
+    assert_eq!(part_status(&loaded, P1), PartStatus::Clean);
 }
 
 /// ADR 0269: a `Kit` with some pads' sounds missing loads, and those

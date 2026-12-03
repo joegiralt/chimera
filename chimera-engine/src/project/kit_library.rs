@@ -236,10 +236,10 @@ impl KitDoor {
     #[inline(never)]
     #[optimize(size)]
     pub(crate) fn put_variety(
-        w: &mut RecordWriter<'_>,
+        writer: &mut RecordWriter<'_>,
         kit: Option<&Kit>,
     ) -> Result<(), StoreError> {
-        Self::with(|d| (d.put_variety)(w, kit)).unwrap_or(Ok(()))
+        Self::with(|door| (door.put_variety)(writer, kit)).unwrap_or(Ok(()))
     }
 
     /// A project Part's `KitVariety` record onto `kit` if given (ADR
@@ -252,7 +252,7 @@ impl KitDoor {
         payload: &[u8],
         kit: Option<&mut Kit>,
     ) -> Result<bool, FileError> {
-        Self::with(|d| (d.read_variety)(read, payload, kit)).unwrap_or(Ok(false))
+        Self::with(|door| (door.read_variety)(read, payload, kit)).unwrap_or(Ok(false))
     }
 
     /// `kit`'s records after a DRUM library Sound's: a `Kit`, then a

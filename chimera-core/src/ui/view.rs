@@ -194,7 +194,7 @@ impl View {
                 Words::Own(KEY_HINT)
             }
             Some(hints::RANDOM_TARGET) => Words::Own(TARGET_HINT),
-            Some(a) if a.block == BlockRef::Random && ctx.drum => Words::Own(ROLL_KIT_HINT),
+            Some(addr) if addr.block == BlockRef::Random && ctx.drum => Words::Own(ROLL_KIT_HINT),
             Some(a) if a.block == BlockRef::Random => Words::Own(ROLL_HINT),
             Some(a) if cfg!(feature = "midi-map") && Mappable::new(a).is_some() => Words::Learn,
             _ => Words::Plain,

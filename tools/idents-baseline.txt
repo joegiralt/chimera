@@ -998,7 +998,7 @@ chimera-desktop/tests/tinz_test.rs 33
 chimera-engine/src/addr.rs 19
 chimera-engine/src/audio_out.rs 9
 chimera-engine/src/bank2.rs 11
-chimera-engine/src/block.rs 41
+chimera-engine/src/block.rs 38
 chimera-engine/src/board.rs 3
 chimera-engine/src/boot.rs 5
 chimera-engine/src/budget.rs 1

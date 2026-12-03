@@ -40,8 +40,11 @@ pub(crate) fn kit_crc(kit: Option<&Kit>) -> KitCrc {
 /// A project Part's `KitVariety` record (`KitDoor::put_variety`).
 #[inline(never)]
 #[optimize(size)]
-pub(super) fn put_variety(w: &mut RecordWriter<'_>, kit: Option<&Kit>) -> Result<(), StoreError> {
-    put_kit_variety(w, kit)
+pub(super) fn put_variety(
+    writer: &mut RecordWriter<'_>,
+    kit: Option<&Kit>,
+) -> Result<(), StoreError> {
+    put_kit_variety(writer, kit)
 }
 
 /// A project Part's `KitVariety` record read (`KitDoor::read_variety`).

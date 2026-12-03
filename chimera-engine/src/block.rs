@@ -143,7 +143,10 @@ impl ValFmt {
     /// Max integer value (only meaningful for the discrete variants).
     pub fn max_int(self) -> u8 {
         match self {
-            ValFmt::Int(n) | ValFmt::OneBased(n) | ValFmt::Percent(n) | ValFmt::Tenths(n) => n,
+            ValFmt::Int(max)
+            | ValFmt::OneBased(max)
+            | ValFmt::Percent(max)
+            | ValFmt::Tenths(max) => max,
             ValFmt::Signed(n) => n.saturating_mul(2),
             ValFmt::Names(names) => names.len().saturating_sub(1) as u8,
             ValFmt::Uni
