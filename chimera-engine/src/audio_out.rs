@@ -254,6 +254,7 @@ mod tests {
     /// Every 61st f32, and every input whose scaled value lands within a few
     /// ulps of a half step anywhere the DAC can play.
     #[test]
+    #[cfg_attr(miri, ignore = "a sweep, no unsafe: hours under Miri")]
     fn to_dac_matches_libm() {
         for bits in (0..=u32::MAX).step_by(61) {
             check(bits);

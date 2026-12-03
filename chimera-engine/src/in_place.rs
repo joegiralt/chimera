@@ -302,6 +302,7 @@ mod tests {
     // process: the test re-runs itself as a child and checks it died of
     // SIGABRT, not a panic's exit code.
     #[test]
+    #[cfg_attr(miri, ignore = "it runs itself as a child process")]
     fn unwinding_init_aborts_the_rebuild() {
         const CHILD: &str = "CHIMERA_IN_PLACE_ABORT_CHILD";
         if std::env::var_os(CHILD).is_some() {

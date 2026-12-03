@@ -207,6 +207,17 @@ fn stop_and_jump(plan: &[u8; PLAN_LEN]) -> ! {
     let core = unsafe { cortex_m::Peripherals::steal() };
     // The caches and the MPU are the flasher's to turn off: ITCM is
     // neither cached nor behind the MPU's regions.
+    // ITCM's ECC word is 64 bits (ADR 0286): the blob's and the plan's
+    // byte stores and the flasher's stack are sub-word writes, and the
+    // boot zeroed only the firmware's own state (`zero_itcm`), short of the
+    // plan and the stack. All of it zeroed first, in whole words.
+    let mut at = address(ITCM_BLOB);
+    while at < address(ITCM_STACK_TOP) {
+        // SAFETY: ITCM from the blob to its end, 8-byte aligned, CPU-only;
+        // its resident state is dead now.
+        unsafe { write_volatile(with_exposed_provenance_mut::<u64>(at), 0) };
+        at += size_of::<u64>();
+    }
     let itcm = with_exposed_provenance_mut::<u8>(address(ITCM_BLOB));
     for (index, &byte) in FLASHER.iter().enumerate() {
         // SAFETY: inside ITCM's blob area (`BLOB_MAX`, under the plan),
