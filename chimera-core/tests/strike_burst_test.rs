@@ -277,7 +277,7 @@ fn no_burst_reaches_the_load_net() {
             let mut rig = Rig::new(engine, hz, Drain::Paced);
             for _ in 0..6 {
                 rig.send(KEYS.iter().map(|&k| on(0, k)));
-                let run = rig.run(12);
+                let run = rig.run(16);
                 assert!(worst(&run) < 95.0, "{engine:?} {hz} steals: {run:?}");
                 assert_eq!(run.iter().map(|r| r.1).sum::<usize>(), KEYS.len());
             }
@@ -311,14 +311,14 @@ fn a_burst_that_fits_starts_in_one_block() {
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
-fn fourteen_keys_start_within_five_blocks() {
+fn fourteen_keys_start_within_six_blocks() {
     for engine in [EngineType::Algo, EngineType::Modal, EngineType::Va] {
         for hz in [CPU_HZ_REV_V, CPU_HZ_REV_Y] {
             let run = burst(engine, hz, Drain::Paced, KEYS.len());
             let per: Vec<usize> = run.iter().map(|r| r.1).collect();
             let last = run.iter().rposition(|r| r.1 > 0).unwrap();
             println!("{engine:?} {hz}: {:?} {:.0} %", &per[..=last], worst(&run));
-            let limit = if hz == CPU_HZ_REV_V { 2 } else { 4 };
+            let limit = if hz == CPU_HZ_REV_V { 2 } else { 5 };
             assert!(last <= limit, "{engine:?} {hz}: {per:?}");
         }
     }

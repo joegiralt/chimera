@@ -33,7 +33,7 @@ A first cut (a 94 % threshold, the bookings re-read at every note-on) read on th
 - **Lean on the load net.** It sheds after an overrun and click; this prevents them.
 
 ## Consequences
-- **Timing (rev V, the model):** ALGO 8 to 14 keys start 7 in the first block and the rest over the next two (14 keys: 7, 6, 1, the last 2.7 ms late). MODAL 14 start 7, 5, 2. VA 12 and 14 start 11, then the rest 1.33 ms later. Rev Y spreads 14 ALGO keys over five blocks (5.3 ms). Sound is unchanged: the host renders call `handle` directly and their goldens are bit for bit. Only start times move, and only for bursts.
+- **Timing (rev V, the model):** ALGO 8 to 14 keys start 7 in the first block and the rest over the next two (14 keys: 7, 6, 1, the last 2.7 ms late). MODAL 14 start 7, 5, 2. VA 12 and 14 start 11, then the rest 1.33 ms later. Rev Y spreads 14 ALGO keys over five blocks (5.3 ms) and 14 MODAL keys over six (6.7 ms). Sound is unchanged: the host renders call `handle` directly and their goldens are bit for bit. Only start times move, and only for bursts.
 - **Read on the unit** (rev V, 2026-12-02, the build of this decision, one INIT Part, effects off, the same bursts; worst block in % of the deadline; no overrun and no shed in any):
 
   | Keys at once | ALGO before → after | MODAL before → after | VA before → after |
