@@ -129,6 +129,7 @@ mod tests {
     /// swing (F7), and its older tap short of `reach`; `set` a block apart,
     /// as the engine calls it, and the LFO's limit never binding.
     #[test]
+    #[cfg_attr(miri, ignore = "a sweep, no unsafe: hours under Miri")]
     fn heads_stay_inside_the_loop() {
         for delay in [3, 23, 1010] {
             for depth in [0.0, 1.0] {

@@ -60,13 +60,17 @@ mod imp {
         core::ptr::with_exposed_provenance_mut((&raw const _stack_end).addr())
     }
 
-    pub fn paint_stack() {
+    /// # Safety
+    /// Before any interrupt is enabled: it writes below SP, where a
+    /// preempting handler's frame would sit.
+    pub unsafe fn paint_stack() {
         let bottom = stack_bottom();
         let limit = cortex_m::register::msp::read() as usize - PAINT_MARGIN;
         let mut p = bottom;
         while (p as usize) < limit {
             // SAFETY: [_stack_end, SP − margin) is DTCM stack below every live
-            // frame (main's included), and nothing else runs yet.
+            // frame (main's included), and nothing else runs yet (the
+            // caller's contract).
             unsafe {
                 p.write_volatile(STACK_PAINT);
                 p = p.add(1);
@@ -170,7 +174,9 @@ mod stub {
     use crate::clocks::Clocks;
     use crate::shared::{self, Cycles};
 
-    pub fn paint_stack() {}
+    /// # Safety
+    /// As the probe build's: before any interrupt is enabled.
+    pub unsafe fn paint_stack() {}
 
     pub fn stack_used() -> u32 {
         0

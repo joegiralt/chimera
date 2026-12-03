@@ -735,6 +735,7 @@ mod tests {
     /// A resting block is the full block under any move of MIX, DEPTH, RATE
     /// or TYPE: the heads, the LFOs and the all-passes' coefficients.
     #[test]
+    #[cfg_attr(miri, ignore = "8,000 blocks, no unsafe: hours under Miri")]
     fn a_moving_rest_is_the_full_block() {
         use crate::dsp::NEVER_SKIP;
         use core::sync::atomic::Ordering;

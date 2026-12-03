@@ -162,22 +162,25 @@ pub struct ItcmZeroed(());
 /// wipe what the builds wrote, and nothing else may touch ITCM while it
 /// runs.
 pub(crate) unsafe fn zero_itcm() -> ItcmZeroed {
+    // Linker symbols: only their addresses mean anything. The region holds
+    // several statics, not one Rust allocation, so each word is written
+    // from its bare address: no pointer stepped out of bounds for LLVM to
+    // exploit. Those statics never expose their provenance, so the writes
+    // still sit outside Rust's model; only asm would be wholly inside it.
     unsafe extern "C" {
-        static mut __sitcm: u64;
-        static mut __eitcm: u64;
+        static __sitcm: [u64; 0];
+        static __eitcm: [u64; 0];
     }
-    let end = addr_of_mut!(__eitcm);
-    let mut p = addr_of_mut!(__sitcm);
-    while p < end {
+    let end = (&raw const __eitcm).addr();
+    let mut at = (&raw const __sitcm).addr();
+    while at < end {
         // SAFETY: `itcm.x` aligns both ends to 8 and puts `.itcm` in ITCM,
         // CPU-only RAM; the caller's contract makes this the one pass, and
         // no `take_*` can have built anything yet (each needs the
-        // `ItcmZeroed` made below).
+        // `ItcmZeroed` made below), so no reference into it lives.
         // `KIT_VIEW`'s atomics accept any bytes, zero among them.
-        unsafe {
-            p.write_volatile(0);
-            p = p.add(1);
-        }
+        unsafe { core::ptr::with_exposed_provenance_mut::<u64>(at).write_volatile(0) };
+        at += size_of::<u64>();
     }
     ItcmZeroed(())
 }

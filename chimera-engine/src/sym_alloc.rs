@@ -293,6 +293,7 @@ mod tests {
     /// rings exactly when a slot was free or already its own, and every
     /// lease comes home.
     #[test]
+    #[cfg_attr(miri, ignore = "a long random walk, no unsafe: hours under Miri")]
     fn sym_alloc_never_gives_a_voice_two_slots() {
         let mut rng = 0x9E37_79B9_u32;
         let mut next = move || {

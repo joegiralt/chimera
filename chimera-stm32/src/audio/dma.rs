@@ -46,7 +46,7 @@ static mut RINGS: MaybeUninit<Rings> = MaybeUninit::uninit();
 // 16 stays; `stats` desyncs on a healthy unit shows if it is too tight.
 const DESYNC_TOLERANCE: u16 = 16;
 
-pub fn clear() {
+pub(super) fn clear() {
     // SAFETY: before any DMA runs; D2 is NOLOAD, and zero bytes are valid
     // `DacSample`s, so later references point at initialised memory.
     unsafe { addr_of_mut!(RINGS).cast::<Rings>().write_bytes(0, 1) };
