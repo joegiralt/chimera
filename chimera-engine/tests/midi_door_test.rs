@@ -194,8 +194,15 @@ fn the_hold_is_the_doors() {
         });
         n
     };
+    // A program change: its pending bit, then its mark, as a pipe queues
+    // them (ADR 0366).
+    let mark = InEvent::Mode(ChannelModeEvent {
+        channel: MidiChannel::new(4).unwrap(),
+        mode: ChannelMode::Program,
+    });
     PROGRAM_PENDING.store(1 << 4, Ordering::Relaxed);
     DOOR_CELL.open_host();
+    assert!(q.push(mark));
     assert!(q.push(on));
     assert_eq!(count(&mut drain), 0, "open: held");
     PROGRAM_PENDING.store(0, Ordering::Relaxed);
