@@ -31,9 +31,7 @@ ADR 0377 puts Miri in the nightly CI. How it runs was settled by the chimera#10 
 
 ## Consequences
 - The ARM asm, and the board and flasher shells, are reviewed by reading, never run by Miri.
-- `bank2_door_test` (39 minutes under Miri) and chimera-screen's ABI test (7 minutes a test) pass under Miri but are in no part. The flasher's host tests are in none either: a local run had passed 9 of `run_test`'s 23 with no UB when this was written. Issues to be filed:
-  - "Miri: the flasher's host tests in a `just miri` part";
-  - "Miri: `bank2_door_test` and the screen ABI test in a `just miri` part".
+- `bank2_door_test` (39 minutes under Miri) and chimera-screen's ABI test (7 minutes a test) pass under Miri but are in no part. The flasher's host tests are in none either: a local run had passed 9 of `run_test`'s 23 with no UB when this was written. Their follow-ups are chimera#53 (the flasher's host tests) and chimera#54 (`bank2_door_test` and the screen ABI test).
 - Revisit if libm drops the x86 asm, or a faster Miri makes the host target usable.
 
 ## Sources
