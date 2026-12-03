@@ -45,7 +45,7 @@ A first cut (a 94 % threshold, the bookings re-read at every note-on) read on th
   | 14 | 104 (overrun) → 84 | 124 (overrun) → 78–82 | 90 → 89 |
 
   The same 14 keys 20 ms apart read 68–72 %, as before. The model's peaks (ALGO 90 %, MODAL 88 %, VA 91 %) sit 0 to 10 points over these readings. VA at 12 and 14 keys is 6 points under the net.
-- **Bank 1** grows by the drain's push-back and the door call. Measured over `10b08f49` with `CHIMERA_STAMP_CLEAN=1`: ORBIT +288 B, default +224 B, bank2-gate +272 B (the first cut's +480, +416 and +456 fell with the cheaper check). That is over the frozen line's 64 B. The owner accepted the first cut's growth as an ADR 0198 exception (2026-12-02), and `tools/bank1-budget.txt` holds the three lines at these measurements, naming this ADR. Bank 2: +1,120 B in each set (`tools/bank2-budget.txt`).
+- **Bank 1** grows by the drain's push-back and the door call. Measured with `CHIMERA_STAMP_CLEAN=1` against main's lines at `b30c7aca`: ORBIT +248 B, default +144 B, ORBIT with the USB config writer +240 B. bank2-gate and the bench and probe sets stay within their lines. That is over the frozen line's 64 B. The owner accepted it as an ADR 0198 exception (2026-12-02), and `tools/bank1-budget.txt` raises those three lines to the measurements, naming this ADR. Bank 2: +1,120 B in each set (`tools/bank2-budget.txt`).
 - Not paced: the bench's strike rows (they call `handle` directly), ORBIT, and live notes the load gate holds.
 - **Unit reads owed:** the start costs are fitted to one Part on rev V. Rev Y and multi-Part bursts are modelled, not read. Still owed: `accept_scene.py` and bench-stress's WAKE rows on this build.
 
