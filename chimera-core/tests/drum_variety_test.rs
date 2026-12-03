@@ -159,12 +159,13 @@ fn a_wild_kit_roll_plays_never_silent_never_deafening() {
 
 /// The loudest hit through the full engine (design § 9): over 48 hits
 /// at pad 127, at KIT 100 % and 200 %, the loudest varied hit peaks at
-/// most 0.5 dB over the loudest hit as set. The level only falls, and a
-/// hard draw gives back what its F cells lift (`Row::lift_db`). The
-/// loudest, not hit by hit: a noisy machine's peak moves a few dB with
-/// its grains' places alone.
+/// most 0.5 dB over the loudest hit as set, but KICK's, whose harder
+/// hits are louder (owner, 2026-12-03): its CLICK and DRIVE rise with
+/// the hit, up to 2 dB (1.27 and 1.85 measured). The level gain itself
+/// only falls. The loudest, not hit by hit: a noisy machine's peak moves
+/// a few dB with its grains' places alone.
 #[test]
-fn the_loudest_varied_hit_stays_within_half_a_db_of_the_hit_as_set() {
+fn the_loudest_varied_hit_stays_near_the_hit_as_set() {
     use chimera_core::dsp::drum::types::{ChokeGroup, KnobSet, Machine, Pad, Pan};
     use chimera_core::dsp::tape_engine::params::Retrig;
     const HITS: usize = 48;
@@ -191,8 +192,13 @@ fn the_loudest_varied_hit_stays_within_half_a_db_of_the_hit_as_set() {
                 .set_variety(Variety::new(U7::MAX));
             varied.set_variety(KitVariety::new(pct).unwrap());
             let over = 20.0 * (loudest(&varied) / plain).log10();
+            let most = if machine == Machine::ToneKick {
+                2.0
+            } else {
+                0.5
+            };
             assert!(
-                over <= 0.5,
+                over <= most,
                 "{machine:?} at KIT {pct} %: {over:+.2} dB over as set"
             );
         }

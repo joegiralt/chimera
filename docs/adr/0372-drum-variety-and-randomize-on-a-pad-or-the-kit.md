@@ -3,7 +3,7 @@
 
 # 0372. Vary each DRUM hit, and RANDOMIZE a pad or the kit
 
-- **Status:** Accepted (2026-12-02)
+- **Status:** Accepted (2026-12-02; decision 5's level re-accepted by the owner 2026-12-03)
 - **Deciders:** owner, firmware
 - **Applies to:** `chimera-engine/src/dsp/drum/{variety,view,engine}.rs`, `chimera-engine/src/dsp/drum/laws/reads.rs`, `chimera-engine/src/project/codec/kit.rs`, `chimera-engine/src/randomize{.rs,/kern.rs,/kern/drum.rs}`, `chimera-core/src/ui/{edits.rs,view/*.rs}`, `docs/guide/RANDOMIZE.md`
 - **Supersedes in part:** [0232](0232-randomize-rolls-a-part-s-sound-from-a-seed.md), its rejection of a base copy, for kits only
@@ -16,14 +16,14 @@ chimera-releases#52 asks for DRUM VARIETY in 0.4.1 (other engines' stays 0.5) an
 2. The draw MUST move each knob after its law, before its machine's resolve (`KnobReads`), clamped to the knob's range; a count never moves.
 3. It MUST use the hit's `HitSeed` on a stream salted for VARIETY: the Part's seeds and every hit's noise stay as they were.
 4. A hit's amount is pad × KIT, published per pad in `KIT_VIEW`. At 0, with the door closed or without TAPE, a hit MUST play as set, bit for bit; closed, both cells read NEEDS UPDATE.
-5. `variety::ROWS` holds one row a machine; without one, no draw. Pitch MUST NOT move on a TONAL note. The level gain only falls, and a hard draw gives back what its F cells lift (`lift_db`): the loudest varied hit MUST stay within 0.5 dB of the hit as set. Never varied: MACHINE, tuning, counts, PAN, CHOKE, RETRIG, the pad pages, COWBELL's BUMP, IMPULSE's SWEEP, SWEEP TIME and WIDTH; an IMPULSE hit whose pitch would change its pulse pace keeps its knobs.
+5. `variety::ROWS` holds one row a machine; without one, no draw. Pitch MUST NOT move on a TONAL note. The level gain only falls, but a harder hit is louder (owner, 2026-12-03: "harder is louder"): its F cells (CLICK, DRIVE, NOISE, SNAP, HARDNESS) rise with it. Over 48 hits at pad 127 the loudest varied KICK peaks +1.27 dB over the hit as set at KIT 100 % and +1.85 dB at 200 %; every other machine's loudest stays within 0.5 dB. Never varied: MACHINE, tuning, counts, PAN, CHOKE, RETRIG, the pad pages, COWBELL's BUMP, IMPULSE's SWEEP, SWEEP TIME and WIDTH; an IMPULSE hit whose pitch would change its pulse pace keeps its knobs.
 6. The draw is the player's: one shared "how hard" draw moves the level and the F cells (0.7 of each F cell's draw), every other cell draws alone, each triangular.
 7. `KitVariety` (0x0026, not critical, 13 B) MUST follow a Part's `KitSound`s, in project and library files, only when the kit varies. Absent: pads 0, KIT 100 %. Wrong length `Bounds`; a second, or one before its `Kit` or in another engine's file, `Corrupt`; out of range held and lossy.
 8. On DRUM, RANDOMIZE MUST roll pads, never the Sound: TARGET (F) picks PAD or KIT, rolls nothing itself, and is dimmed off DRUM. Each pad's stream is (seed, dimension, pad). Windows centre on the machine's defaults: PURE ±16, RICH ±40, WILD ±64 steps; a hat's NOISE and HIGH PASS and a shaker's HARDNESS never past PURE, a hat's LOW PASS never; the pad CUTOFF only falls, at most two octaves. Kept: MACHINE, tuning, LEVEL, PAN, CHOKE, RETRIG, VARIETY, AMP MODE and VEL, TONAL, KIT VARIETY, and what bills.
 9. Every DRUM roll MUST start from a base copy of the kit (`KitBase`), held while the kit's records still match its last roll (their CRC) and replaced when the kit is edited or another Part rolls. All four amounts at OFF restore the selected pad, or with KIT every pad.
 
 ## Check
-`drum_variety_test` (bit-identity at 0 at any KIT, the seed sequence, every strike drawing, the 0.5 dB loudest-hit bound, the view's TONAL flag), `drum_variety_draw_test`, `drum_variety_codec_test`, `drum_variety_roll_test`, `drum_variety_door_test`, `kit_library_test`, `factory_kits_variety_test` (the eight kits at 0; `drum_variety_kit` pins the stream), `drum_nav_test`, the screen goldens, `just check`'s bank budgets.
+`drum_variety_test` (bit-identity at 0 at any KIT, the seed sequence, every strike drawing, the loudest-hit bound (KICK 2 dB, the rest 0.5), the view's TONAL flag), `drum_variety_draw_test`, `drum_variety_codec_test`, `drum_variety_roll_test`, `drum_variety_door_test`, `kit_library_test`, `factory_kits_variety_test` (the eight kits at 0; `drum_variety_kit` pins the stream), `drum_nav_test`, the screen goldens, `just check`'s bank budgets.
 
 ## Alternatives considered
 - **Before the law:** a kick's PITCH step is 19 cents. **After resolve:** derived cells drift from their knob.
@@ -31,6 +31,7 @@ chimera-releases#52 asks for DRUM VARIETY in 0.4.1 (other engines' stays 0.5) an
 - **Additive KIT VARIETY:** a pad at 0 would vary.
 - **No base copy:** RELOAD doesn't restore a kit ([0305](0305-a-drum-parts-kit-travels-with-its-library-sound.md)).
 - **WILD over a knob's whole travel:** a hat's NOISE drowned the kit (+17 dB), a shaker's HARDNESS silenced it (−28 dB).
+- **A hard hit giving its F cells' lift back (KICK 2.5 dB):** the loudest kick at the set level; the owner chose harder is louder.
 - **Base keyed on the project's revision:** any edit, a CC on another Part, dropped it.
 
 ## Consequences
