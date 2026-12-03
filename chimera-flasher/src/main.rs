@@ -91,7 +91,9 @@ static mut BUFFER: [Block; 8] = [const {
 
 // Linker symbols: only their addresses mean anything. .bss holds several
 // statics, not one Rust allocation, so each word is written from its bare
-// address, never stepped past a 4-byte symbol.
+// address: no pointer stepped out of bounds for LLVM to exploit. Those
+// statics never expose their provenance, so the writes still sit outside
+// Rust's model; only asm would be wholly inside it.
 unsafe extern "C" {
     static __sbss: [u32; 0];
     static __ebss: [u32; 0];

@@ -164,7 +164,9 @@ pub struct ItcmZeroed(());
 pub(crate) unsafe fn zero_itcm() -> ItcmZeroed {
     // Linker symbols: only their addresses mean anything. The region holds
     // several statics, not one Rust allocation, so each word is written
-    // from its bare address, never stepped past an 8-byte symbol.
+    // from its bare address: no pointer stepped out of bounds for LLVM to
+    // exploit. Those statics never expose their provenance, so the writes
+    // still sit outside Rust's model; only asm would be wholly inside it.
     unsafe extern "C" {
         static __sitcm: [u64; 0];
         static __eitcm: [u64; 0];

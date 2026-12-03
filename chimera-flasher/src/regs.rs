@@ -21,6 +21,12 @@ use chimera_image::regs::address;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Reg(u32);
 
+/// An SPI data register, read and written a byte at a time: made only by
+/// `spi`'s blocks and data offsets.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+pub struct DataReg(u32);
+
 /// `index` as a `u32` offset: a word size other than 32 bits doesn't
 /// build, as `address`.
 pub const fn offset(index: usize) -> u32 {
@@ -91,7 +97,7 @@ pub mod gpio {
 }
 
 pub mod spi {
-    use super::{Add, Reg};
+    use super::{Add, DataReg, Reg};
 
     /// An SPI block.
     #[derive(Clone, Copy)]
@@ -107,6 +113,17 @@ pub mod spi {
         }
     }
 
+    /// A data register's offset in an SPI block: a byte a frame.
+    #[derive(Clone, Copy)]
+    pub struct DataOffset(u32);
+
+    impl Add<DataOffset> for Block {
+        type Output = DataReg;
+        fn add(self, offset: DataOffset) -> DataReg {
+            DataReg(self.0 + offset.0)
+        }
+    }
+
     pub const SPI1: Block = Block(0x4001_3000);
     pub const SPI2: Block = Block(0x4000_3800);
     pub const CR1: Offset = Offset(0x00);
@@ -115,8 +132,8 @@ pub mod spi {
     pub const CFG2: Offset = Offset(0x0C);
     pub const SR: Offset = Offset(0x14);
     pub const IFCR: Offset = Offset(0x18);
-    pub const TXDR: Offset = Offset(0x20);
-    pub const RXDR: Offset = Offset(0x30);
+    pub const TXDR: DataOffset = DataOffset(0x20);
+    pub const RXDR: DataOffset = DataOffset(0x30);
 
     pub const SPE: u32 = 1 << 0;
     pub const CSTART: u32 = 1 << 9;
@@ -146,7 +163,8 @@ pub mod spi {
 
 pub fn read(reg: Reg) -> u32 {
     // SAFETY: a `Reg` is one of this module's fixed, word-aligned
-    // registers of this chip, and the flasher owns the chip.
+    // registers of this chip or a word of a bank-1 flash word (`quad`),
+    // and the flasher owns the chip.
     unsafe { read_volatile(with_exposed_provenance::<u32>(address(reg.0))) }
 }
 
@@ -160,13 +178,15 @@ pub fn modify(reg: Reg, change: impl FnOnce(u32) -> u32) {
 }
 
 /// An SPI data register a byte at a time: one 8-bit frame.
-pub fn write_byte(reg: Reg, value: u8) {
-    // SAFETY: as `read`; TXDR takes byte writes.
+pub fn write_byte(reg: DataReg, value: u8) {
+    // SAFETY: an SPI block's TXDR (`spi::TXDR`), which takes byte writes;
+    // the flasher owns the chip.
     unsafe { write_volatile(with_exposed_provenance_mut(address(reg.0)), value) }
 }
 
-pub fn read_byte(reg: Reg) -> u8 {
-    // SAFETY: as `read`; RXDR takes byte reads.
+pub fn read_byte(reg: DataReg) -> u8 {
+    // SAFETY: an SPI block's RXDR (`spi::RXDR`), which takes byte reads;
+    // the flasher owns the chip.
     unsafe { read_volatile(with_exposed_provenance::<u8>(address(reg.0))) }
 }
 
