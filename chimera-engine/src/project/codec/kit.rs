@@ -77,13 +77,21 @@ pub(crate) fn put_kit_variety(
     let Some(kit) = kit else {
         return Ok(());
     };
+    // Plain loops: an iterator adapter's instance would be bank 1's,
+    // though only bank 2 calls this (ADR 0372).
     let mut bytes = [0; VARIETY_BYTES];
-    let [pads @ .., scale] = &mut bytes;
-    for (pad, out) in PadId::ALL.into_iter().zip(pads.iter_mut()) {
-        *out = kit.pad(pad).variety().get().get();
+    let mut varies = kit.variety() != KitVariety::DEFAULT;
+    for pad in PadId::ALL {
+        let amount = kit.pad(pad).variety().get().get();
+        varies |= amount != 0;
+        if let Some(out) = bytes.get_mut(pad.index()) {
+            *out = amount;
+        }
     }
-    *scale = kit.variety().percent();
-    if pads.iter().all(|&amount| amount == 0) && kit.variety() == KitVariety::DEFAULT {
+    if let Some(out) = bytes.last_mut() {
+        *out = kit.variety().percent();
+    }
+    if !varies {
         return Ok(());
     }
     writer.put(RecordTag::KitVariety, &bytes)
@@ -95,13 +103,17 @@ pub(crate) fn put_kit_variety(
 #[inline(always)]
 pub(crate) fn get_kit_variety(payload: &[u8], kit: Option<&mut Kit>) -> Option<bool> {
     let [pads @ .., scale] = *<&[u8; VARIETY_BYTES]>::try_from(payload).ok()?;
-    let lossy =
-        pads.iter().any(|&amount| U7::new(amount).is_none()) || KitVariety::new(scale).is_none();
-    if let Some(kit) = kit {
-        for (pad, amount) in PadId::ALL.into_iter().zip(pads) {
+    let mut kit = kit;
+    let mut lossy = KitVariety::new(scale).is_none();
+    for pad in PadId::ALL {
+        let amount = pads.get(pad.index()).copied().unwrap_or(0);
+        lossy |= U7::new(amount).is_none();
+        if let Some(kit) = kit.as_deref_mut() {
             let held = U7::new(amount).unwrap_or(U7::MAX);
             kit.pad_mut(pad).set_variety(Variety::new(held));
         }
+    }
+    if let Some(kit) = kit {
         kit.set_variety(KitVariety::clamped(scale));
     }
     Some(lossy)
