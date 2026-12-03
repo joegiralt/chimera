@@ -293,7 +293,8 @@ impl Envelope {
     /// slot fills a block of outputs and adds `amount ·` each into the
     /// buffer (the peak ramped, any glide in the same pass); otherwise it
     /// advances in closed form. Only the running TYPE's coefficients are
-    /// computed.
+    /// computed. Out of line: one copy, called for each slot a route reads.
+    #[inline(never)]
     pub fn run_block(
         &mut self,
         p: &EnvParams,

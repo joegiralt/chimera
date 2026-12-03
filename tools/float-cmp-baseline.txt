@@ -23,7 +23,8 @@ chimera-engine/src/dsp/delay/sync.rs 1
 chimera-engine/src/dsp/drum/engine.rs 4
 chimera-engine/src/dsp/drum/kernel/mod.rs 1
 chimera-engine/src/dsp/envelope.rs 3
-chimera-engine/src/dsp/filter/clean.rs 5
+chimera-engine/src/dsp/filter/clean.rs 4
+chimera-engine/src/dsp/filter/clean/open.rs 1
 chimera-engine/src/dsp/filter/k2040.rs 2
 chimera-engine/src/dsp/filter/ladder.rs 2
 chimera-engine/src/dsp/filter/sem.rs 2

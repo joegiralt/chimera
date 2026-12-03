@@ -496,10 +496,13 @@ const TAPE_GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
+    // Re-recorded for ADR 0374: its tape ends on a step at the top of
+    // CLEAN's open band, where the idle cascade no longer rings, so the
+    // VCA's end ramp takes the last block (87 samples, −162 dB peak).
     (
         "tape_oneshot",
         (
-            0xd55919c7073c840e,
+            0x3e76_7fc4_a46c_a16a,
             [
                 0, 3193912025, 3166947230, 1051426063, 3188120255, 3187988644, 3202021239,
                 1019591020,
@@ -509,7 +512,7 @@ const TAPE_GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     (
         "tape_oneshot_slice7",
         (
-            0xd55919c7073c840e,
+            0x3e76_7fc4_a46c_a16a,
             [
                 0, 3193912025, 3166947230, 1051426063, 3188120255, 3187988644, 3202021239,
                 1019591020,
