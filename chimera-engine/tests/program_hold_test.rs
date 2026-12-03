@@ -16,7 +16,8 @@ use chimera_engine::midi_in::{
     CtrlRing, DinPipe, DinSinks, HOLD_BLOCKS, PROGRAM_IN, PROGRAM_PENDING,
 };
 use chimera_engine::note_queue::{
-    InEvent, NoteDrain, NoteEvent, NoteKind, NoteSources, SourceId, Turn,
+    ChannelMode, ChannelModeEvent, InEvent, NoteDrain, NoteEvent, NoteKind, NoteSources, SourceId,
+    Turn,
 };
 use chimera_engine::{MidiChannel, MidiNote, Velocity};
 
@@ -31,6 +32,16 @@ fn note(c: u8, n: u8, on: bool) -> InEvent {
         } else {
             NoteKind::Off
         },
+    })
+}
+
+/// A program change's mark on channel `c`, as a pipe queues it after
+/// setting the channel's pending bit (ADR 0366): the hold holds what
+/// follows it.
+fn mark(c: u8) -> InEvent {
+    InEvent::Mode(ChannelModeEvent {
+        channel: MidiChannel::new(c).unwrap(),
+        mode: ChannelMode::Program,
     })
 }
 
@@ -64,6 +75,7 @@ fn a_full_ready_ring_never_lets_a_held_channel_through() {
     let (mut prods, mut drain) = src.split().unwrap();
     let mut q = prods.take(SourceId::new(0)).unwrap();
     PROGRAM_PENDING.store(1 << 1, Ordering::Relaxed);
+    assert!(q.push(mark(1)));
     assert!(q.push(note(1, 60, true)));
     assert_eq!(notes(&mut drain), [], "held");
     // A load gate kept the drain shut: a queue of another channel's notes,
@@ -106,6 +118,7 @@ fn a_paced_drain_loses_nothing_under_the_hold() {
         });
     };
     PROGRAM_PENDING.store(1 << 1, Ordering::Relaxed);
+    assert!(queue.push(mark(1)));
     let mut got = Vec::new();
     for key in 0..40 {
         assert!(queue.push(note(2 - key % 2, key, true)));
@@ -134,6 +147,7 @@ fn a_full_hold_drops_nothing() {
     let mut a = prods.take(SourceId::new(0)).unwrap();
     let mut b = prods.take(SourceId::new(1)).unwrap();
     PROGRAM_PENDING.store(1 << 1, Ordering::Relaxed);
+    assert!(a.push(mark(1)));
     for n in 0..16 {
         assert!(a.push(note(1, n, true)));
     }

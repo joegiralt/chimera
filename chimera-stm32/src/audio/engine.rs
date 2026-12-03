@@ -74,6 +74,8 @@ struct Engine {
     streams: AudioSide<'static>,
     /// The load net (ADR 0273): none where the cycle counter won't count.
     net: Option<LoadNet>,
+    /// The live note-ons' pacing (ADR 0366), kept across blocks.
+    onsets: Onsets,
 }
 
 static mut ENGINE: MaybeUninit<Engine> = MaybeUninit::uninit();
@@ -139,6 +141,7 @@ pub fn init(
             },
             streams,
             net,
+            onsets: Onsets::default(),
         });
     }
     // The console's `status` says whether the net runs.
@@ -207,6 +210,7 @@ fn render(e: &mut Engine, half: Half) {
         gate: &mut e.gate,
         notes: &mut e.notes,
         orbit: &mut e.orbit,
+        onsets: &mut e.onsets,
     };
     #[cfg(feature = "bench")]
     if chimera_board::CARD_BENCH {
@@ -337,6 +341,7 @@ struct Run<'a> {
     gate: &'a mut LoadGate,
     notes: &'a mut NoteDrain<'static, NOTE_SOURCES>,
     orbit: &'a mut chimera_board::orbit::Runner,
+    onsets: &'a mut Onsets,
 }
 
 /// The program-change hold (ADR 0224): AXI `.bss`, only where a program
@@ -357,13 +362,14 @@ fn block<P: OrbitPorts>(r: Run<'_>, shared: &AudioShared, ports: &mut P) {
         gate,
         notes,
         orbit,
+        onsets,
     } = r;
     inst.run_block_ported(sources, out, shared, ports, |inst, reads, ports| {
         if gate.before_block(&LOAD_LINK, inst, shared, orbit.runner()) {
             let now = orbit.now();
-            let mut onsets = Onsets::default();
+            onsets.next_block();
             let play = |src: chimera_engine::note_queue::SourceId<NOTE_SOURCES>, ev| {
-                if inst.onset(&mut onsets, ev, shared) == Turn::Later {
+                if inst.onset(onsets, ev, shared) == Turn::Later {
                     return Turn::Later;
                 }
                 match ev {

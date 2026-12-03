@@ -210,6 +210,13 @@ pub enum Call<'a> {
         &'a [crate::note_queue::NoteQueue],
         &'a [crate::note_queue::Ready],
     ),
+    /// `note_queue::realtime_ahead` (`realtime_ahead`), its answer.
+    Ahead(
+        Option<&'a crate::note_queue::Ready>,
+        &'a crate::note_queue::NoteQueue,
+        bool,
+        &'a mut bool,
+    ),
 }
 
 /// The door's entries, through `kern::call`.
@@ -223,6 +230,9 @@ pub mod kern {
             Call::Own(i, out) => own(i, out),
             Call::Write(z, which, v) => *z = write(*z, which, v),
             Call::Hold(h, queues, ready) => crate::midi_in::NoteHold::door_hold(h, queues, ready),
+            Call::Ahead(ready, queue, sorted, ahead) => {
+                *ahead = crate::note_queue::realtime_ahead(ready, queue, sorted);
+            }
         }
     }
 
@@ -291,6 +301,20 @@ fn door(c: Call<'_>) -> bool {
         kern::call(c);
         true
     }
+}
+
+/// A real-time message behind a source's waiting event moved ahead of it
+/// (`note_queue::realtime_ahead`, ADR 0366): closed, `false`, and it waits
+/// behind the event.
+#[inline(always)]
+pub(crate) fn realtime_ahead(
+    ready: Option<&crate::note_queue::Ready>,
+    queue: &crate::note_queue::NoteQueue,
+    sorted: bool,
+) -> bool {
+    let mut ahead = false;
+    door(Call::Ahead(ready, queue, sorted, &mut ahead));
+    ahead
 }
 
 /// The channel whose Parts play a live note on `ch` (`kern::master`):

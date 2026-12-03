@@ -3,7 +3,9 @@
 
 use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, Ordering};
 
-use crate::note_queue::{InEvent, MAX_NOTE_SOURCES, NoteQueue, Ready, RealTime};
+use crate::note_queue::{
+    ChannelMode, ChannelModeEvent, InEvent, MAX_NOTE_SOURCES, NoteQueue, Ready, RealTime,
+};
 
 use chimera_midi::usb::Left;
 
@@ -37,6 +39,10 @@ pub struct NoteHold {
     len: AtomicU8,
     /// Blocks some channel has been pending.
     age: AtomicU32,
+    /// The pending channels whose program change's mark
+    /// (`ChannelMode::Program`) the sort has passed: only their events
+    /// after it are held (ADR 0366).
+    fenced: AtomicU16,
 }
 
 impl Default for NoteHold {
@@ -66,13 +72,16 @@ impl NoteHold {
             src: [const { AtomicU8::new(0) }; HOLD_LEN],
             len: AtomicU8::new(0),
             age: AtomicU32::new(0),
+            fenced: AtomicU16::new(0),
         }
     }
 
-    /// Nothing held: a drain with no channel pending needs no door.
+    /// Nothing held and no mark passed: a drain with no channel pending
+    /// needs no door. A mark still set runs one more sort, which clears it,
+    /// so the next program change on its channel waits for its own.
     #[inline(always)]
     pub fn is_empty(&self) -> bool {
-        self.len.load(Ordering::Relaxed) == 0
+        self.len.load(Ordering::Relaxed) == 0 && self.fenced.load(Ordering::Relaxed) == 0
     }
 
     /// One block's sort (bank 2's, the door's `hold`): what
@@ -94,7 +103,11 @@ impl NoteHold {
             (pend, age) = (0, 0);
         }
         self.age.store(age, Ordering::Relaxed);
-        let held = |e: InEvent| channel_of(e).is_some_and(|c| pend >> (c & 15) & 1 != 0);
+        // A channel waits from its program change's mark on: what came
+        // before it plays on the Sound it was played to (ADR 0366).
+        let mut fenced = self.fenced.load(Ordering::Relaxed) & pend;
+        let held =
+            |e: InEvent, fenced: u16| channel_of(e).is_some_and(|c| fenced >> (c & 15) & 1 != 0);
         // The hold, unpacked: what fails to unpack was never packed.
         let mut at = [(0u8, InEvent::Rt(RealTime::Clock)); HOLD_LEN];
         let mut len = 0;
@@ -113,7 +126,7 @@ impl NoteHold {
         for r in 0..len {
             let (s, e) = at[r];
             let si = usize::from(s);
-            if !held(e) && ready.get(si).is_some_and(|r| r.push(e)) {
+            if !held(e, fenced) && ready.get(si).is_some_and(|r| r.push(e)) {
                 room[si] -= 1;
             } else {
                 at[k] = (s, e);
@@ -128,7 +141,15 @@ impl NoteHold {
                 && (len < HOLD_LEN || room[usize::from(at[0].0)] > 0)
                 && let Some(e) = q.pop()
             {
-                if !held(e) {
+                if let InEvent::Mode(ChannelModeEvent {
+                    channel,
+                    mode: ChannelMode::Program,
+                }) = e
+                {
+                    fenced |= pend & 1 << (channel.get() & 15);
+                    continue;
+                }
+                if !held(e, fenced) {
                     ready[i].push(e);
                     room[i] -= 1;
                     continue;
@@ -149,6 +170,7 @@ impl NoteHold {
             self.src[j].store(s, Ordering::Relaxed);
         }
         self.len.store(len as u8, Ordering::Relaxed);
+        self.fenced.store(fenced, Ordering::Relaxed);
     }
 
     pub(crate) fn door_hold(h: &NoteHold, queues: &[NoteQueue], ready: &[Ready]) {

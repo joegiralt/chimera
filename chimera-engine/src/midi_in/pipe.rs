@@ -157,7 +157,7 @@ impl DinPipe {
             expr: &mut self.expr,
             held: held.as_deref_mut(),
         }
-        .settle();
+        .settle(true);
         for &b in bytes {
             let Some(parsed) = self.parser.push(b) else {
                 continue;
@@ -230,6 +230,11 @@ impl DinPipe {
                                     {
                                         PROGRAM_PENDING
                                             .fetch_or(1 << (c.get() & 15), Ordering::Release);
+                                        // Its place among the notes: the
+                                        // hold holds only what follows it
+                                        // (ADR 0366). Pending first, so the
+                                        // hold never meets the mark unset.
+                                        sink.mode(c, ChannelMode::Program);
                                     }
                                 }
                                 Heard::Note | Heard::Consumed => {}
@@ -310,7 +315,7 @@ impl DinPipe {
             expr: &mut self.expr,
             held,
         };
-        if !sink.settle() {
+        if !sink.settle(true) {
             sink.stats.refused = sink.stats.refused.saturating_add(1);
         }
         if told {

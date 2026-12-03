@@ -280,6 +280,8 @@ struct Engine {
     sources: AudioToken,
     /// The card model, when on.
     streams: Option<DeskStreams>,
+    /// The live note-ons' pacing (ADR 0366), kept across blocks.
+    onsets: Onsets,
 }
 
 impl Engine {
@@ -299,6 +301,7 @@ impl Engine {
             view,
             sources,
             streams: None,
+            onsets: Onsets::default(),
         }
     }
 
@@ -333,7 +336,7 @@ impl Engine {
                 };
                 Self::run(
                     (&mut self.inst, &mut self.fx, &mut self.dac, &mut self.gate),
-                    (&mut self.runner, &mut self.sources),
+                    (&mut self.runner, &mut self.sources, &mut self.onsets),
                     (link, drain, shared, scope),
                     &mut ports,
                 );
@@ -343,7 +346,7 @@ impl Engine {
             }
             None => Self::run(
                 (&mut self.inst, &mut self.fx, &mut self.dac, &mut self.gate),
-                (&mut self.runner, &mut self.sources),
+                (&mut self.runner, &mut self.sources, &mut self.onsets),
                 (link, drain, shared, scope),
                 &mut NoPorts,
             ),
@@ -355,7 +358,7 @@ impl Engine {
     /// `block`'s notes and render, every voice's stream through `ports`.
     fn run<const N: usize, P: OrbitPorts>(
         (inst, fx, dac, gate): (&mut Instrument, &mut FxBus, &mut DacBlocks, &mut LoadGate),
-        (runner, sources): (&mut OrbitRunner, &mut AudioToken),
+        (runner, sources, onsets): (&mut OrbitRunner, &mut AudioToken, &mut Onsets),
         (link, drain, shared, scope): (
             &LoadLink,
             &mut NoteDrain<'_, N>,
@@ -373,9 +376,9 @@ impl Engine {
             |inst, reads, ports| {
                 if gate.before_block(link, inst, shared, Some(&mut *runner)) {
                     let now = runner.now();
-                    let mut onsets = Onsets::default();
+                    onsets.next_block();
                     drain.drain_held(&HOLD, |src, ev| {
-                        if inst.onset(&mut onsets, ev, shared) == Turn::Later {
+                        if inst.onset(onsets, ev, shared) == Turn::Later {
                             return Turn::Later;
                         }
                         match ev {
