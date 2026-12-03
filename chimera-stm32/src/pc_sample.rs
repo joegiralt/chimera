@@ -80,7 +80,7 @@ fn caller(fp: u32) -> Option<u32> {
         (&raw const _stack_start).addr(),
     );
     let at = fp as usize;
-    let on_stack = at & 3 == 0 && at >= bottom && at + 8 <= top;
+    let on_stack = at & 3 == 0 && at >= bottom && at.checked_add(8).is_some_and(|end| end <= top);
     // SAFETY: an aligned word inside the stack's RAM, read volatile. No
     // flag forces frame pointers, so r7 may hold any value; the bounds keep
     // the read in mapped RAM, where a wrong `fp` costs one wrong sample.
