@@ -25,7 +25,7 @@ Every voice ran its three ENVs and three LFOs each block, read or not. The facto
 ## Consequences
 - **Cycles:** the 0.4 unit profile's share is about 10 to 14 an unread ENV and 3 to 4 an unread LFO (expected); the release ELF's shortest path through an ENV's `run_block` is 129 instructions a block, at least 3.2 cycles (a lower bound). INIT ALGO's six unread slots: about 40 to 55 expected.
 - **Owed on the unit** (rev V, 12 voices, W): bench-routing `1 OP`, `ENV1 VCA`, `A VCA`, `1 DEST`, `3 LFO`, `LFO2 DEST`, `VEL 1R`, `VEL 4R`, `VEL 7R`, `MODS`; bench-algo `1 OP`; new rows `INIT ALGO` and `6 READ` (all six slots routed). `CHAIN_COST` may then fall, with a term back for each read slot.
-- **Bank 1, an exception to its freeze (owner, 2026-12-02):** the read mask in `render_knobs` and `Knobs::ease` grows bank 1, with the fixed-column skip beside it, by +168 B on default and +200 B on ORBIT (+120 to +400 B a set, measured); every set's line in `tools/bank1-budget.txt` names this ADR. RAM: 2 B a Part (`Knobs`).
+- **Bank 1, an exception to its freeze (owner, 2026-12-02):** the read mask in `render_knobs` and `Knobs::ease` grows bank 1, with the fixed-column skip beside it, by +152 B on default and +136 B on ORBIT over main at f686a353 (measured); every set's line in `tools/bank1-budget.txt` names this ADR. RAM: 2 B a Part (`Knobs`).
 - The LFO page's playhead runs for its own Part only.
 
 ## Sources

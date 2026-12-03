@@ -745,7 +745,6 @@ chimera-core/tests/reverb_loop_test/stages.rs 40
 chimera-core/tests/reverb_panel_test.rs 68
 chimera-core/tests/reverb_params_test.rs 142
 chimera-core/tests/reverb_parts_test.rs 69
-chimera-core/tests/reverb_render_test.rs 40
 chimera-core/tests/reverb_smear_depth_test.rs 39
 chimera-core/tests/reverb_smear_test.rs 35
 chimera-core/tests/reverb_switch_test.rs 76
@@ -910,7 +909,7 @@ chimera-core/tests/va_glyph_test.rs 43
 chimera-core/tests/va_loop_glyph_test.rs 3
 chimera-core/tests/va_modes_test/am_mode.rs 28
 chimera-core/tests/va_modes_test/fm_mode.rs 15
-chimera-core/tests/va_modes_test/loopfm_mode.rs 21
+chimera-core/tests/va_modes_test/loopfm_mode.rs 20
 chimera-core/tests/va_modes_test/main.rs 8
 chimera-core/tests/va_modes_test/max_mode.rs 18
 chimera-core/tests/va_modes_test/phase_mode.rs 9
@@ -961,9 +960,6 @@ chimera-desktop/src/factory_sounds/source/lines.rs 17
 chimera-desktop/src/factory_sounds/source/parse.rs 45
 chimera-desktop/src/factory_sounds/source/patch.rs 12
 chimera-desktop/src/factory_tapes.rs 97
-chimera-desktop/src/import/tape/convert.rs 34
-chimera-desktop/src/import/tape/mod.rs 39
-chimera-desktop/src/import/tape/transwave.rs 11
 chimera-desktop/src/import/tx81z.rs 41
 chimera-desktop/src/listen/credits.rs 15
 chimera-desktop/src/listen/mod.rs 17
@@ -974,7 +970,7 @@ chimera-desktop/src/listen/tests.rs 32
 chimera-desktop/src/listen/wav.rs 13
 chimera-desktop/src/main.rs 8
 chimera-desktop/src/midi.rs 32
-chimera-desktop/src/qa.rs 26
+chimera-desktop/src/qa.rs 23
 chimera-desktop/src/store.rs 31
 chimera-desktop/tests/card_stream_test.rs 13
 chimera-desktop/tests/engine_clicks_test.rs 34
@@ -989,18 +985,16 @@ chimera-desktop/tests/factory_sounds_test/private.rs 28
 chimera-desktop/tests/factory_sounds_test/sends.rs 13
 chimera-desktop/tests/factory_tapes_test.rs 50
 chimera-desktop/tests/import_tx_test.rs 77
-chimera-desktop/tests/private_ports_test.rs 6
+chimera-desktop/tests/private_ports_test.rs 2
 chimera-desktop/tests/sound_bill_test.rs 35
 chimera-desktop/tests/stream_qa.rs 47
 chimera-desktop/tests/stretch_listen.rs 49
 chimera-desktop/tests/tape_convert_test.rs 57
 chimera-desktop/tests/tape_import_test.rs 51
 chimera-desktop/tests/tape_legacy_test.rs 28
-chimera-desktop/tests/tape_render/mod.rs 21
+chimera-desktop/tests/tape_render/mod.rs 19
 chimera-desktop/tests/tape_transwave_test.rs 23
-chimera-desktop/tests/tape_walk_listen.rs 37
 chimera-desktop/tests/tinz_test.rs 33
-chimera-desktop/tests/unit_proof.rs 47
 chimera-engine/src/addr.rs 19
 chimera-engine/src/audio_out.rs 9
 chimera-engine/src/bank2.rs 11
@@ -1573,6 +1567,9 @@ chimera-stm32/src/bench/stress.rs 18
 chimera-stm32/src/bench/tape.rs 28
 chimera-stm32/src/main.rs 2
 chimera-stm32/src/midi_din.rs 6
+chimera-tape-wasm/src/tape/convert.rs 34
+chimera-tape-wasm/src/tape/mod.rs 39
+chimera-tape-wasm/src/tape/transwave.rs 11
 chimera-theory/src/labels.rs 3
 chimera-theory/src/lib.rs 83
 chimera-theory/src/snap.rs 6
@@ -1582,7 +1579,7 @@ chimera-theory/tests/theory_test.rs 53
 chimera-theory/tests/tuning_test.rs 35
 chimera-utils/src/bank2.rs 24
 chimera-utils/src/beds.rs 24
-chimera-utils/src/chorus_listen.rs 8
+chimera-utils/src/chorus_listen.rs 6
 chimera-utils/src/circuit.rs 11
 chimera-utils/src/devices.rs 35
 chimera-utils/src/dropouts.rs 68
@@ -1641,7 +1638,7 @@ chimera-utils/src/mv.rs 164
 chimera-utils/src/nrpn_guide.rs 38
 chimera-utils/src/plot.rs 18
 chimera-utils/src/reference.rs 23
-chimera-utils/src/sig.rs 75
+chimera-utils/src/sig.rs 53
 chimera-utils/src/smart_eq_ab.rs 38
 chimera-utils/src/stim.rs 80
 chimera-utils/src/unitab.rs 85

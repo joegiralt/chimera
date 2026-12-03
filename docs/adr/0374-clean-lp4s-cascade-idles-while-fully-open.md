@@ -28,7 +28,7 @@ The states matter only once the filter leaves the top. Started from rest instead
 
 ## Consequences
 - **Cycles:** about 67 a voice-sample on every CLEAN LP4 voice resting at the top (counted).
-- **Bank 2:** +480 B. Bank 1: none.
+- **Bank 2:** +480 B (default). Bank 1: none.
 - **Owed on the unit:** bench-routing `1 OP`, `SVF`, `CLEAN MOVE`, `1 CUTOFF`, `ENV TOP`; bench-algo `1 OP`, `MODAL`; new rows `LP4 10K`, `INIT ALGO`, `INIT MDL`, `TAPE 1SHOT`.
 - ADR 0371's change touches the same code (`clean/open.rs`).
 

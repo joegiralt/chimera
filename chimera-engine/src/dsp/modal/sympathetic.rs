@@ -7,7 +7,6 @@ use core::ptr::addr_of_mut;
 
 use chimera_hal::BLOCK_SIZE;
 
-use super::block::main_string;
 use super::chords::{CHORD_COUNT, CHORD_GLIDE_TAU, FITS, fold, period_ratios};
 use super::live::{BLOCK_SHARE, Live, Move};
 use super::loop_parts::damped;
@@ -366,7 +365,8 @@ pub(super) fn render_sympathetic(
     (macros, params): (&Macros, &ModalParams),
     f0: (f32, f32),
 ) -> f32 {
-    main.render(&main_string(macros, f0), output);
+    let loop_params = main.damping.main_string(macros, f0);
+    main.render(&loop_params, output);
     let mut hidden = 0.0_f32;
     if let Some(set) = set {
         set.glide_step();

@@ -247,7 +247,6 @@ pub fn watch(now: Ms) {
 
 /// `watch`, and the panel's health check through the same door (ADR
 /// 0326): the UI loop's, once a pass, between frames.
-#[cfg(not(feature = "sd-probe"))]
 pub fn watch_and_tend(now: Ms, display: &mut crate::Display) {
     #[cfg(feature = "bank2")]
     if crate::bank2::board_door(|d| {

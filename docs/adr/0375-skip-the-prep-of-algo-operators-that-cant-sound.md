@@ -24,7 +24,7 @@ ALGO took every operator's pitch, mip and gain each block, though the kernel alr
 ## Consequences
 - **Cycles:** the release ELF's counted pieces skipped are about 140 instructions a block an operator (pitch 36, `detune_at` 7, `target_gain` 55, mip about 40): about 3.5 cycles a voice-sample. The 0.4 unit profile suggests up to 8 (an estimate). 1 OP skips five operators, INIT ALGO two.
 - **Owed on the unit** (rev V, 12 voices, W): bench-algo `1 OP`, `ALT`, `6 OP`; new rows `INIT ALGO` and `5 HELD` (five silent operators with a route at 0 into their LEVEL, which keeps them prepared). `COST_BASE` may then fall, with a term back for each prepared operator.
-- **Bank 2:** +480 B. Bank 1: none.
+- **Bank 2:** +480 B (default). Bank 1: none.
 
 ## Sources
 ADR 0212, 0262, 0343, 0362; the voice-chain report of 2026-12-02 (private notes); private #1036.

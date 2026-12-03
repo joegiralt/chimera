@@ -1,13 +1,14 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+mod sweeps;
 use super::super::fed::OpenCall;
 use super::super::{Fed, TapShape, g_at, ramps, tap_g_range};
 use super::{CLEAN_MODES, Clean, OpenTop, Ramps, clean_k, coef, trim};
 use crate::hw::BLOCK_SIZE;
 
 impl OpenTop {
-    /// The door's one entry (private #695): LP4's block on the raw ramps
+    /// The door's block entry (private #695): LP4's block on the raw ramps
     /// `c.r`. A block whose `g` moves per sample (a tap, FB, or a
     /// sweep that reaches the band) lifts, damps and weighs each
     /// sample's `g` after the taps and FB (`moved`); a held or glided

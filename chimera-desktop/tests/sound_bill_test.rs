@@ -101,6 +101,10 @@ const fn fb(k: FilterKind) -> u32 {
         FilterKind::Sem => 663 - 530,
     }
 }
+/// A CUTOFF route sweeping CLEAN LP4 through its open top, over the
+/// moving path: ENV TOP − SVF MOVE (the 0.4.1 unit, rev V at 480 MHz,
+/// 10b08f49, 12 voices, ADR 0371).
+const SWEEP: u32 = 798 - 507;
 /// STABILITY ½ over the chip's row, the costliest (2040 STAB − 2040).
 const STAB: u32 = 620 - 616;
 /// LP24 HOT − SVF: CLEAN's LEVEL clipper driven at LEVEL 1, RES 1.
@@ -110,6 +114,9 @@ const LEVEL: u32 = 551 - 499;
 /// (ADR 0338); a tap on another kind is read from it too, erring high.
 const TAP_FREQ: u32 = 892 - 500 - (509 - 499);
 const TAP_VCA: u32 = 543 - 500;
+/// TAP FREQ's open top: TAP FREQ against its bill without it, 901 − 718,
+/// up (ADR 0343).
+const TAP_OPEN: u32 = 185;
 /// The FX slot over 1 OP: FOLD, SOFT LO (SOFT's worst), FUZZ; FOLD TAP.
 const FOLD: u32 = 582 - 500;
 const SOFT: u32 = 593 - 500;
@@ -250,6 +257,12 @@ fn filter_model(p: &ParamSnapshot, m: &ModState) -> u32 {
     } else {
         0
     };
+    // FB's and a tap's rows hold the open top already.
+    let sweep = if k == FilterKind::Svf && !fb && !shaped(p) && Voice::sweeps_open_top(p, m) {
+        SWEEP
+    } else {
+        0
+    };
     let stab =
         k.has_chip() && (f.stability < 1.0 || moves(m, BlockRef::Filter, FilterParams::STAB));
     let open = f.level > 0.5 || moves(m, BlockRef::Filter, FilterParams::LEVEL);
@@ -259,7 +272,7 @@ fn filter_model(p: &ParamSnapshot, m: &ModState) -> u32 {
         FilterKind::Dirty if open => k.level_cost().0,
         _ => 0,
     };
-    still + path + if stab { STAB } else { 0 } + level
+    still + path + sweep + if stab { STAB } else { 0 } + level
 }
 
 /// The pool as read: the VCA's sources, every destination but the VCA,
@@ -347,10 +360,10 @@ fn rest_model(p: &ParamSnapshot, m: &ModState) -> u32 {
         0
     } else if p.taps.moving(FixedCol::Freq) || p.taps.moving(FixedCol::Q) {
         // TAP FREQ plays CLEAN, its open top in it; another kind has none,
-        // and no row reads one tapped: its share is the open top's bill.
+        // and no row reads one tapped: its share is the open top's reading.
         match p.filter.kind() {
             FilterKind::Svf => TAP_FREQ,
-            _ => TAP_FREQ - chimera_core::dsp::filter::CLEAN_OPEN_COST.0,
+            _ => TAP_FREQ - TAP_OPEN,
         }
     } else if p.taps.moving(FixedCol::Vca) {
         TAP_VCA

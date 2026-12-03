@@ -35,7 +35,6 @@ use stm32h7xx_hal::time::Hertz;
 
 use crate::clocks;
 use crate::ui_thread::UiThread;
-#[cfg(not(feature = "sd-probe"))]
 use crate::watchdog::ui_alive_now;
 
 pub const SD_INIT_HZ: u32 = 400_000;
@@ -48,7 +47,6 @@ pub const SD_OP_CAP_MS: u32 = 10_000;
 
 // Card work shows the UI alive at each take of the bus: every operation's
 // own end comes first (ADR 0353).
-#[cfg(not(feature = "sd-probe"))]
 const _: () = {
     use chimera_core::audio_out::UI_HANG;
     assert!(SD_OP_CAP_MS < UI_HANG.get(), "an operation's cap");
@@ -87,7 +85,6 @@ pub struct SdSpi {
     cpu: Hz,
     counting: bool,
     hz: Hertz,
-    mode: spi::Mode,
     phase: BusPhase,
     deadline: Deadline,
     /// The deadline's units (cycles, or transactions) in a ms.
@@ -107,7 +104,6 @@ impl SdSpi {
         cpu: Hz,
         counting: bool,
         hz: Hertz,
-        mode: spi::Mode,
     ) -> Self {
         let mut s = Self {
             spi,
@@ -116,7 +112,6 @@ impl SdSpi {
             cpu,
             counting,
             hz,
-            mode,
             phase: BusPhase::Acquire,
             deadline: Deadline::arm_transfers(0, 0),
             per_ms: 1,
@@ -129,27 +124,21 @@ impl SdSpi {
 
     pub fn set_hz(&mut self, hz: Hertz) {
         if hz != self.hz {
-            self.rebuild(hz, self.mode);
+            self.rebuild(hz);
         }
     }
 
-    /// The probe's mode search; the card runs at `SD_MODE`.
-    #[cfg(feature = "sd-probe")]
-    pub fn set_mode(&mut self, m: spi::Mode) {
-        self.rebuild(self.hz, m);
-    }
-
-    fn rebuild(&mut self, hz: Hertz, mode: spi::Mode) {
+    fn rebuild(&mut self, hz: Hertz) {
         // SAFETY: the bitwise copy is overwritten below before `self.spi` is
         // used again, and nothing between can unwind (no_std panics halt), so
         // the peripheral never has two live owners. Neither type has `Drop`.
         let old = unsafe { core::ptr::read(&self.spi) };
         let (regs, rec) = old.disable().free();
-        let new = regs.spi_unchecked(spi::Config::new(mode), hz, rec, &self.clocks);
+        let new = regs.spi_unchecked(spi::Config::new(SD_MODE), hz, rec, &self.clocks);
         // SAFETY: `self.spi` holds the stale copy read above; writing over it
         // without dropping it is what ends that copy.
         unsafe { core::ptr::write(&mut self.spi, new) };
-        (self.hz, self.mode) = (hz, mode);
+        self.hz = hz;
     }
 
     /// Clocks with CS high, as the card needs before CMD0.
@@ -206,27 +195,6 @@ impl SdSpi {
                 .as_millis(per_ms),
             None => Millis::ZERO,
         }
-    }
-
-    /// The longest time between blocks since `arm`, in µs (0 without the
-    /// cycle counter).
-    #[cfg(feature = "sd-probe")]
-    pub fn max_gap_us(&self) -> u32 {
-        (self.deadline.max_gap() * 1_000_000 / u64::from(self.cpu.get())) as u32
-    }
-
-    /// The kernel clock and the SCK it divides down to, in Hz.
-    #[cfg(feature = "sd-probe")]
-    pub fn sck_hz(&self) -> (u32, u32) {
-        use stm32h7xx_hal::spi::HalSpi;
-        let ker = Spi::<SPI2, Enabled>::kernel_clk_unwrap(&self.clocks).raw();
-        let mbr = self.spi.inner().cfg1.read().mbr().bits();
-        (ker, ker >> (mbr + 1))
-    }
-
-    #[cfg(feature = "sd-probe")]
-    pub fn counts_cycles(&self) -> bool {
-        self.counting
     }
 
     fn tick(&mut self, moved_block: bool) -> Result<(), SdSpiError> {
@@ -409,19 +377,9 @@ pub fn take_store(dev: SdDevice, thread: UiThread) -> Option<&'static mut SdStor
     // reference to `STORE` ever made.
     let store = unsafe { &mut *addr_of_mut!(STORE) }.write(FatStore::new(dev));
     // A stem the streams read is never deleted or replaced under them,
-    // `card clean` included. The probe has no streams.
-    #[cfg(not(feature = "sd-probe"))]
+    // `card clean` included.
     store.guard_streamed(|f| crate::shared::registry().is_some_and(|r| r.streams(f)));
     Some(store)
-}
-
-/// The probe runs no SysTick and no streams: each call counts a ms, so a
-/// wait for the bus still ends.
-#[cfg(feature = "sd-probe")]
-fn ui_alive_now(_: UiThread) -> chimera_hal::Ms {
-    use core::sync::atomic::AtomicU32;
-    static CALLS: AtomicU32 = AtomicU32::new(0);
-    chimera_hal::Ms(CALLS.fetch_add(1, Ordering::Relaxed))
 }
 
 /// Before a request is answered (`make_room`).
@@ -489,7 +447,7 @@ pub fn init(
     let spi = parts
         .spi2
         .spi_unchecked(spi::Config::new(SD_MODE), hz, parts.rec, clocks);
-    let mut sd = SdSpi::new(spi, cs, *clocks, Hz::new(cpu_hz), counting, hz, SD_MODE);
+    let mut sd = SdSpi::new(spi, cs, *clocks, Hz::new(cpu_hz), counting, hz);
     sd.wake();
     SdCard::new_with_options(
         sd,

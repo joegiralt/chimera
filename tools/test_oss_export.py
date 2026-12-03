@@ -5,7 +5,6 @@
 repo scans clean (standard library only). Every planted secret is built at
 run time, so this file scans clean itself."""
 
-import importlib.util
 import os
 import pathlib
 import subprocess
@@ -13,11 +12,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-spec = importlib.util.spec_from_file_location(
-    "oss_export", pathlib.Path(__file__).with_name("oss_export.py")
-)
-oss = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(oss)
+import oss_export as oss
+
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 AT = "@"

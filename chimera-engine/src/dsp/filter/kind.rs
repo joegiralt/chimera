@@ -111,11 +111,14 @@ const CLEAN_LABELS: [&str; 8] = ["LP1", "LP2", "LP4", "BP2", "BP4", "HP4", "NOTC
 /// the one-stage modes run less.
 pub const CLEAN_MOVE_COST: Cost = Cost(75);
 
-/// CLEAN LP4's open top (ADR 0338) under a FREQ or Q tap or FB, over its
+/// CLEAN LP4's open top (ADR 0338), one loop (`Clean::moved`) under a
+/// FREQ or Q tap, FB or a CUTOFF route that sweeps into it, over its
 /// moving path: the 0.4 unit at 12 voices reads TAP FREQ 901 against 718
-/// and SVF FB 846 against 718 (ADR 0343): the costlier, rounded up. The
-/// other kinds have no open top.
-pub const CLEAN_OPEN_COST: Cost = Cost(185);
+/// and SVF FB 846 against 718 (ADR 0343); the 0.4.1 unit at 10b08f49
+/// ENV TOP 798 against 596, 202, and `sound_bill_test`'s model of its
+/// terms SITAR DRONE 224 (ADR 0371): the costliest, rounded up. The other
+/// kinds have no open top.
+pub const CLEAN_OPEN_COST: Cost = Cost(225);
 /// The 2040's moving path (ADR 0096's +12 instructions, 2 `vdiv`), with
 /// `ramps`' fill by adding (6.25): REV2 80 + 6.25 + 2.31 block
 /// instructions, 2.02 `vdiv`, 170 less steady 110 = 60; EXP 100 + 6.25 +
@@ -319,8 +322,8 @@ impl FilterKind {
         }
     }
 
-    /// CLEAN's open top under taps or FB (`CLEAN_OPEN_COST`): nothing on
-    /// the other kinds.
+    /// CLEAN's open top under taps, FB or a sweep (`CLEAN_OPEN_COST`):
+    /// nothing on the other kinds.
     pub const fn open_cost(self) -> Cost {
         match self {
             FilterKind::Svf => CLEAN_OPEN_COST,

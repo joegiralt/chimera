@@ -606,7 +606,7 @@ class Tool(unittest.TestCase):
         just = (ROOT / "Justfile").read_text()
         self.assertEqual(re.findall(r"-a\s*1\b|--alt[ =]1\b", just), [])
         alts = re.findall(r"^\s+(?:rc=0 && )?dfu-util (\S+)", just, re.M)
-        self.assertGreaterEqual(len(alts), 3)
+        self.assertGreaterEqual(len(alts), 2)
         self.assertEqual(set(alts), {"-a0"})
 
     def test_backup_bootloader_refuses_to_overwrite(self):

@@ -3,14 +3,12 @@
 
 """Host tests for check_itcm.py and tools/itcm-residents.txt (standard library only)."""
 
-import importlib.util
 import pathlib
 import unittest
 
+import check_itcm as ci
+
 TOOLS = pathlib.Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("check_itcm", TOOLS / "check_itcm.py")
-ci = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(ci)
 
 RESIDENTS = ci.load((TOOLS / "itcm-residents.txt").read_text())
 
@@ -32,14 +30,6 @@ SYNTH = """\
 080b9358 t <chimera_engine::dsp::drum::view::KitWriter>::publish_all
 24000000 B chimera_board::shared::POOL_ARENA
          U some_undefined
-"""
-
-# sd-probe's: no synth, so no `take_audio`, and `.itcm` empty.
-PROBE = """\
-00000400 B __sitcm
-00000400 B __eitcm
-00008000 A AXI_MARGIN
-24000000 B chimera_board::display::FRAMEBUFFER
 """
 
 
@@ -84,9 +74,6 @@ class Load(unittest.TestCase):
 class Judge(unittest.TestCase):
     def test_a_synth_build_passes(self):
         self.assertEqual(ci.judge(SYNTH, RESIDENTS), [])
-
-    def test_sd_probe_passes_with_itcm_empty(self):
-        self.assertEqual(ci.judge(PROBE, RESIDENTS), [])
 
     def test_an_unlisted_symbol_fails(self):
         bad = ci.judge(SYNTH + "00009000 b chimera_board::sd::DMA_BUF\n", RESIDENTS)

@@ -4,7 +4,6 @@
 """Host tests for lint_ratchet.py and its baselines (standard library only)."""
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -13,10 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-TOOLS = pathlib.Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("lint_ratchet", TOOLS / "lint_ratchet.py")
-lint_ratchet = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(lint_ratchet)
+import lint_ratchet
 
 
 def clippy_line(path, line_number, column, code):

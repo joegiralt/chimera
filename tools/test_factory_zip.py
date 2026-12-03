@@ -3,18 +3,13 @@
 
 """factory_zip packs the whole card set, or refuses (standard library only)."""
 
-import importlib.util
 import json
 import pathlib
 import tempfile
 import unittest
 import zipfile
 
-spec = importlib.util.spec_from_file_location(
-    "factory_zip", pathlib.Path(__file__).with_name("factory_zip.py")
-)
-factory_zip = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(factory_zip)
+import factory_zip
 
 
 def builds(root, sources=("0BADF00D", "12345678")):

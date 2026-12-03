@@ -72,9 +72,19 @@ fn one_less_cos(w: f32) -> f32 {
 /// below one. The make-up, `1 / (1 − loss)`, is its series to `loss⁴`, a
 /// hair under it (`loss` is under 0.01 to C7): no divide, and one `expf`
 /// for `powf`, so the block costs no more than before.
-pub fn damped(t60_s: f32, (freq_hz, w): (f32, f32), lp: f32) -> (f32, LoopGain) {
-    let g = fall(t60_s, freq_hz);
-    let unit = one_less_cos(w);
+pub fn damped(t60_s: f32, f0: (f32, f32), lp: f32) -> (f32, LoopGain) {
+    shaped(ring(t60_s, f0), lp)
+}
+
+/// `damped`'s ring, `(g, 1 − cos w)`: its `expf`, the costly half.
+#[inline]
+pub(super) fn ring(t60_s: f32, (freq_hz, w): (f32, f32)) -> (f32, f32) {
+    (fall(t60_s, freq_hz), one_less_cos(w))
+}
+
+/// `damped` from its `ring`: the low-pass's share and the make-up.
+#[inline]
+pub(super) fn shaped((g, unit): (f32, f32), lp: f32) -> (f32, LoopGain) {
     let room = LP_SHARE * (1.0 - g);
     // A divide only where the share binds.
     let lp = if lp * unit > room { room / unit } else { lp };
