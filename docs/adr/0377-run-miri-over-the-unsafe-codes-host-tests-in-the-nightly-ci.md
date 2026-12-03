@@ -1,44 +1,48 @@
 <!-- Copyright (C) 2026 Joe Giralt -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# 0377. Miri checks the unsafe code's host tests nightly, on riscv64
+# 0377. Run Miri over the unsafe code's host tests in the nightly CI
 
-- **Status:** Accepted (2026-12-02, the owner's yes to Miri in the nightly CI)
-- **Deciders:** owner (nightly CI), firmware (target, scope and flags)
-- **Applies to:** `Justfile` (`miri`), `.github/workflows/ci.yml` (`heavy` matrix), `chimera-engine/tests/unsafe_paths_test.rs`, `#[cfg_attr(miri, ignore)]` on host tests
+- **Status:** Accepted (2026-12-01, the owner's "yes to all, go with your recommendations" on chimera#10's Miri job)
+- **Deciders:** owner (nightly CI), firmware (the parts)
+- **Applies to:** `.github/workflows/ci.yml` (`heavy` matrix), `Justfile` (`miri`)
 
 ## Context
-chimera#10 asked for Miri over the engine's unsafe code: ALGO's rows and the reverb's scratch are `MaybeUninit` invariants that audio goldens can't see. The audit on this branch ran Miri over the engine lib, the stream rings and registry, the bank-2 door, the triple buffer, the arena, the scope and the screen ABI. It found no UB, and it found three things that shape how Miri can run here:
+chimera#10 asked for Miri over the engine's unsafe code: ALGO's rows and the reverb's scratch are `MaybeUninit` invariants that audio goldens can't see. The audit on this branch ran it and found no UB (how it runs: ADR 0378). It took hours, not minutes. On the workstation:
+- the engine lib took about 4 hours across four shards;
+- `out_ring_test` took 91 minutes;
+- the other stream tests took up to 10 minutes each;
+- the rest took a few minutes.
 
-- On x86_64, libm 0.2.16 computes `sqrtf` and `fma` with inline SSE asm; on i586, `expf` uses x87 asm. Miri can't run asm, so the first ALGO voice aborts the binary. Every arm Linux target selects the engine's own VFP asm. riscv64 runs libm's portable Rust.
-- Miri ran 10³–10⁵× slower than the opt-level-1 native tests: a 13 ms chorus test did not finish in 25 minutes, and the engine lib took about 4 hours across four shards.
-- The host leaks `'static` arenas and kits on purpose (`ArenaWriter::leaked`), which fails Miri's leak check after the tests pass.
-
-The owner chose nightly CI over per-push; the per-push jobs are capped at 45–120 minutes.
+Per-push jobs are capped at 45–120 minutes. The nightly `heavy` jobs are capped at 240 minutes (`timeout-minutes`), and a hosted job stops at 360 whatever that says.
 
 ## Decision
-1. `just miri` MUST run with `--target riscv64gc-unknown-linux-gnu` and `-Zmiri-strict-provenance -Zmiri-ignore-leaks`. It covers:
-   - the engine lib and `unsafe_paths_test`;
-   - the stream tests (`bank2`);
-   - core's `triple_buffer_test`, `arena_test` and `scope_test`.
-2. CI's nightly `heavy` matrix MUST run `just miri`, with `rustup component add miri rust-src` for the pinned nightly. A machine where rust-src won't install points `MIRI_LIB_SRC` at the `library/` of a rust-src from the same rustc commit.
-3. A host test that is a sweep with no unsafe code in its path, and takes over about 0.05 s natively, MUST carry `#[cfg_attr(miri, ignore = "…")]` with its reason. A test in another branch's hot file is skipped by name in the recipe instead.
-4. New unsafe code that a host test can reach SHOULD be reached by a test in `just miri`'s set. `unsafe_paths_test` is the place for DSP paths: a few blocks of every engine and every reverb TYPE from a non-prefilled build.
+1. Miri MUST run in CI's nightly `heavy` matrix, not per push.
+2. It MUST run as separate matrix parts (`just miri <part>`), each measured well under the job's 240 minutes. One job running everything would be cancelled every night.
 
 ## Check
-The nightly `heavy` job `miri`. `just miri` locally.
+The nightly matrix's six `miri …` jobs: a part that nears its cap shows in the job's time.
 
 ## Alternatives considered
-- Run on x86_64, the host. It lost: libm's SSE asm aborts it.
-- Run on an arm Linux target, closer to the chip. It lost: every arm Linux target reports `vfp2`, which takes the engine's VFP asm.
-- Run per push. It lost: hours against the jobs' limits, the owner's choice.
-- Shrink every slow test under `cfg!(miri)`. It lost: the sweeps hold no unsafe code. Only `arena_test::model_10k_ops` was tried that way, and at 1,000 ops it still ran past 2.5 h, so it is ignored too.
+- Per push. It lost: hours against 45–120 minute jobs, and the owner chose nightly.
+- One nightly job. It lost: about 7 hours, past both the 240-minute timeout and the 360-minute hosted limit.
+- A longer timeout. It lost: 360 is the ceiling, and the whole run doesn't fit it either.
 
 ## Consequences
-- ARM asm (`vsqrt`, `vmaxnm`, `vcvta`, `vrinta`, `vrintm`) and the board and flasher shells are reviewed by reading, never by Miri.
-- `bank2_door_test` (39 min under Miri) and chimera-screen's ABI test (7 min a test) pass under Miri but stay out of the recipe.
-- The flasher's host core is safe code; its tests are not in the recipe yet.
-- Revisit if libm drops the x86 asm, or a faster Miri makes per-push affordable.
+The parts and their time on the workstation (this branch's Miri logs):
+
+| part | runs | minutes |
+|---|---|---|
+| `modal-clears` | MODAL's two clear checks | ~66 |
+| `modal` | the rest of `dsp::modal` | ~77 |
+| `va` | `dsp::va` | ~64 |
+| `dsp` | the rest of `dsp::`, DRUM aside | ~45 |
+| `rest` | DRUM; the lib outside `dsp::`; `unsafe_paths_test`; the stream tests but `out_ring`; core's triple buffer, arena and scope | ~73 |
+| `out-ring` | `out_ring_test` | ~91 |
+
+- A hosted runner is slower per core than the workstation, which is why each part is kept under about 95 minutes rather than near 240. No runner timing exists yet; the first nights give it.
+- A part that grows past about 150 minutes splits again.
+- New tests join a part by its filter.
 
 ## Sources
-chimera#10 and its audit (summarised here); libm 0.2.16 `src/math/arch/{x86,i586}.rs`; ADR [0087](0087-sound-pool-by-memory-budget.md) (loom covers the source table's orderings).
+chimera#10; ADR [0378](0378-miri-runs-on-riscv64-with-strict-provenance.md) (how Miri runs); ADR [0339](0339-the-code-gets-its-own-public-repo.md) (CI's jobs).
