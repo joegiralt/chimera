@@ -85,7 +85,15 @@ impl Instrument {
                     ..
                 },
             ) => Self::admission(|d| d.onset(self, onsets, note, shared)).unwrap_or(Turn::Now),
-            _ => Turn::Now,
+            InEvent::Note(NoteEvent {
+                kind: NoteKind::Off,
+                ..
+            })
+            | InEvent::Bend(_)
+            | InEvent::Sustain(_)
+            | InEvent::Mode(_)
+            | InEvent::Rt(_)
+            | InEvent::Expr(_) => Turn::Now,
         }
     }
 

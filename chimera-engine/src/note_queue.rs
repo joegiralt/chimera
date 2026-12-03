@@ -512,7 +512,8 @@ impl Ready {
             self.head.load(Ordering::Relaxed),
             self.tail.load(Ordering::Relaxed),
         );
-        READY_LEN - tail.wrapping_sub(head) as usize
+        let held = usize::try_from(tail.wrapping_sub(head)).unwrap_or(READY_LEN);
+        READY_LEN.saturating_sub(held)
     }
 
     #[inline(always)]

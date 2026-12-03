@@ -162,7 +162,12 @@ impl Rig {
             .iter()
             .filter_map(|ev| match ev {
                 InEvent::Note(n) if is_on(ev) => Some(n.note.get()),
-                _ => None,
+                InEvent::Note(_)
+                | InEvent::Bend(_)
+                | InEvent::Sustain(_)
+                | InEvent::Mode(_)
+                | InEvent::Rt(_)
+                | InEvent::Expr(_) => None,
             })
             .collect();
         let engine = self.shared.parts[0].params.engine();
@@ -172,7 +177,7 @@ impl Rig {
                 let period = 48_000.0 / (440.0 * 2f32.powf((f32::from(n) - 69.0) / 12.0));
                 165.0 + 0.76 * period
             }
-            _ => 175.0,
+            EngineType::Algo | EngineType::Tape | EngineType::Drum => 175.0,
         };
         let parts = |c: u8| {
             let heard = |p: &&_| part_channel(p) == c;

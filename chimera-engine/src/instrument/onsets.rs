@@ -10,7 +10,6 @@ use super::{AudioShared, BLOCK_OVERHEAD, Instrument};
 use crate::MidiNote;
 use crate::budget::{CONTROL_RESERVE, PART_REST};
 use crate::dsp::modal::{MAX_STRING_DELAY, ResonatorMode};
-use crate::dsp::note_to_freq;
 use crate::hw::{AUDIO_BUDGET_PERCENT, Cost};
 use crate::note_queue::{NoteEvent, Turn};
 use crate::orbit::runner::OrbitRunner;
@@ -25,28 +24,30 @@ const ONSET_PERCENT: u32 = 91; // the net's 95 less four
 /// What a start costs its block over the voice's bill, cycles a sample,
 /// fitted to the unit's bursts (rev V, 2026-12-01, ADR 0366): the block's
 /// first (cold code, `recost`), then each voice's start; STRING's and
-/// SYMP's pluck also writes its line, `PLUCK_LINE` hundredths a sample.
-/// `CHECK` is this check's own, a note-on heard or not.
+/// SYMP's pluck also writes its line, `PLUCK_LINE` a sample of it.
+/// `CHECK` is this check's own, a note-on heard or not. Fractions, so
+/// the model runs in `f64`, which every count converts to.
 const FIRST_START: Cost = Cost(550);
-const CHECK: Cost = Cost(5);
-const START: Cost = Cost(175);
-const VA_START: Cost = Cost(70);
-const PLUCK_START: Cost = Cost(165);
-const PLUCK_LINE: u32 = 76;
-/// The longest line a pluck fills, samples.
-const LONGEST_LINE: u32 = MAX_STRING_DELAY as u32;
+const CHECK: f64 = 5.0;
+const START: f64 = 175.0;
+const VA_START: f64 = 70.0;
+const PLUCK_START: f64 = 165.0;
+const PLUCK_LINE: f64 = 0.76;
+/// The longest line a pluck fills, samples: `MAX_STRING_DELAY`.
+const LONGEST_LINE: f64 = 981.0;
+const _: () = assert!(MAX_STRING_DELAY == 981_usize, "LONGEST_LINE is MAX_STRING_DELAY");
 
 /// What the live notes a block has started so far cost it to start, and
 /// the bookings as its first note-on found them, with each started note's
 /// since: read once a block, the check is cheap for every later note.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Onsets {
-    cost: Cost,
+    cost: f64,
     booked: Option<(Cost, PartSet)>,
 }
 
 /// What starting `note` on `params` costs its block over the voice's bill.
-fn start_cost(params: &ParamSnapshot, note: MidiNote) -> Cost {
+fn start_cost(params: &ParamSnapshot, note: MidiNote) -> f64 {
     match params.engine() {
         EngineType::Va => VA_START,
         EngineType::Modal
@@ -56,9 +57,9 @@ fn start_cost(params: &ParamSnapshot, note: MidiNote) -> Cost {
             ) =>
         {
             let pitch = f32::from(note.get()) + params.pitch.semitones();
-            let freq = note_to_freq(crate::dsp::clampf(pitch, 0.0, 127.0) as u8);
-            let line = (SAMPLE_RATE as f32 / freq) as u32;
-            Cost(PLUCK_START.0 + PLUCK_LINE * line.min(LONGEST_LINE) / 100)
+            let freq = 440.0_f32 * libm::exp2f((pitch - 69.0_f32) / 12.0_f32);
+            let line = f64::from(SAMPLE_RATE) / f64::from(freq);
+            PLUCK_START + PLUCK_LINE * line.min(LONGEST_LINE)
         }
         EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Drum => START,
     }
@@ -80,12 +81,13 @@ impl Instrument {
         let heard = shared.mpe.master_of(ev.channel);
         let (booked, sounding) = *onsets.booked.get_or_insert_with(|| self.bookings());
         let (mut cost, mut bills, mut parts) = (CHECK, Cost::ZERO, sounding);
-        for (part, id) in shared.parts.iter().zip(PartId::ALL) {
+        let each = shared.parts.iter().zip(PartId::ALL);
+        for ((part, id), (bill, terms)) in each.zip(self.costs.iter().zip(&self.part_bills)) {
             if part.mix.channel == heard {
-                cost = cost + start_cost(&part.params, ev.note);
-                bills = bills + self.costs[id.index()].whole();
+                cost += start_cost(&part.params, ev.note);
+                bills = bills + bill.whole();
                 if !parts.contains(id) {
-                    bills = bills + PART_REST + self.part_bills[id.index()];
+                    bills = bills + PART_REST + *terms;
                     parts = parts.with(id);
                 }
             }
@@ -97,14 +99,14 @@ impl Instrument {
         } else {
             booked
         };
-        let load = BLOCK_OVERHEAD + FIRST_START + booked + onsets.cost + cost;
+        let load = f64::from((BLOCK_OVERHEAD + FIRST_START + booked).0) + onsets.cost + cost;
         // Cycles a sample stay far under `u32::MAX / 100` at any clock.
-        let limit = budget.0 / AUDIO_BUDGET_PERCENT * ONSET_PERCENT;
+        let limit = f64::from(budget.0 / AUDIO_BUDGET_PERCENT * ONSET_PERCENT);
         // A note no Part hears starts nothing: only the check is billed.
-        if load.0 > limit && cost > CHECK && onsets.cost > Cost::ZERO {
+        if load > limit && cost > CHECK && onsets.cost > 0.0_f64 {
             return Turn::Later;
         }
-        onsets.cost = onsets.cost + cost;
+        onsets.cost += cost;
         onsets.booked = Some((booked, parts));
         Turn::Now
     }
