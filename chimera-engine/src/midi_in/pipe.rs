@@ -10,7 +10,9 @@ use chimera_midi::sysex;
 use chimera_midi::value::{Channel, U7};
 
 use crate::MidiChannel;
-use crate::note_queue::{ChannelMode, Expr, ExprEvent, InEvent, NoteKind, RealTime};
+use crate::note_queue::{
+    ChannelMode, ChannelModeEvent, Expr, ExprEvent, InEvent, NoteKind, RealTime,
+};
 
 use super::channels::{AutoLatch, ROUTES};
 use super::ctrl::CtrlEvent;
@@ -26,7 +28,19 @@ impl ExprOwed {
     /// `e` taken (`ok`) or refused: a refused wheel, pressure or timbre is
     /// owed, a taken one clears what was. Owed values go ahead of anything
     /// later (`settle`), so a reset after one still has the last word.
+    /// A Reset All Controllers taken drops what its channel owes: an owed
+    /// value after it would undo the reset (ADR 0366's note-offs, which a
+    /// reset is among, never wait on owed expression).
     pub(super) fn heard(&mut self, e: InEvent, ok: bool) {
+        if let InEvent::Mode(ChannelModeEvent {
+            channel,
+            mode: ChannelMode::ResetControllers,
+        }) = e
+            && ok
+        {
+            self.bits &= !(0b111 << (3 * (usize::from(channel.get()) & 15)));
+            return;
+        }
         let InEvent::Expr(ExprEvent { channel, expr }) = e else {
             return;
         };
@@ -97,8 +111,10 @@ impl Held {
                     NoteKind::Off => *k &= !bit,
                 }
             }
-            // Pedals only (`Pedals::heard`): the keys stay down.
-            InEvent::Mode(m) if m.mode == ChannelMode::ResetControllers => {}
+            // Pedals only (`Pedals::heard`), or a program change's mark
+            // (ADR 0366): the keys stay down.
+            InEvent::Mode(m)
+                if matches!(m.mode, ChannelMode::ResetControllers | ChannelMode::Program) => {}
             InEvent::Mode(m) => *self.keys(m.channel) = 0,
             _ => {}
         }

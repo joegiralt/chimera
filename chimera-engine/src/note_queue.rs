@@ -818,3 +818,39 @@ impl<const N: usize> NoteSources<N> {
         core::array::from_fn(|i| self.queues[i].dropped())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    extern crate std;
+    use super::*;
+    use std::boxed::Box;
+    use std::vec::Vec;
+
+    fn note_on(key: u8) -> InEvent {
+        InEvent::Note(NoteEvent {
+            channel: MidiChannel::new(0).unwrap(),
+            note: MidiNote::new(key).unwrap(),
+            kind: NoteKind::On(Velocity::new(100).unwrap()),
+        })
+    }
+
+    /// A slot that unpacks to nothing (`PASSED`, or anything not packed)
+    /// is stepped over, never waited on: the drain behind it goes on.
+    #[test]
+    fn the_drain_steps_past_a_slot_it_cannot_read() {
+        let sources: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
+        let (mut producers, mut drain) = sources.split().unwrap();
+        let mut producer = producers.take(SourceId::new(0)).unwrap();
+        for key in [60, 61, 62] {
+            assert!(producer.push(note_on(key)), "the queue takes it");
+        }
+        sources.queues[0].slots[1].store(PASSED, Ordering::Relaxed);
+        let mut got = Vec::new();
+        drain.drain(|_, event| {
+            got.push(event);
+            Turn::Now
+        });
+        assert_eq!(got, [note_on(60), note_on(62)], "past the bad slot");
+        drain.drain(|_, _| panic!("drained"));
+    }
+}

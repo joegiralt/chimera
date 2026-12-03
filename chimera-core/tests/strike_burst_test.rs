@@ -18,8 +18,8 @@ use chimera_core::instrument::{
     NoteOrigin, Onsets, PLUCK_LINE, PLUCK_START, START, VA_START,
 };
 use chimera_core::note_queue::{
-    BendEvent, InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, ProgramHold,
-    RealTime, SourceId, SustainEvent, Turn,
+    BendEvent, ChannelMode, InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources,
+    ProgramHold, RealTime, SourceId, SustainEvent, Turn,
 };
 use chimera_core::params::EngineType;
 use chimera_core::part::PartMode;
@@ -545,6 +545,56 @@ fn a_note_off_behind_owed_pressure_is_queued() {
     assert_eq!(offs, 1, "the note-off is queued");
 }
 
+/// A Reset All Controllers past owed pressure has the last word (the
+/// re-review of chimera#56): no owed value lands after it.
+#[test]
+fn a_reset_drops_the_pressure_it_owed() {
+    let sources: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
+    let (mut producers, mut drain) = sources.split().unwrap();
+    let mut port = producers.take(SourceId::new(0)).unwrap();
+    let mut bytes = vec![0x90, 60, 100];
+    for value in 0..40 {
+        bytes.extend([0xD0, value]);
+    }
+    bytes.extend([0xB0, 121, 0]);
+    // One pipe: what it owes carries from one feed to the next.
+    let ring: chimera_core::midi_in::CtrlRing = chimera_core::midi_in::CtrlRing::new();
+    let mut pipe = chimera_core::midi_in::DinPipe::new();
+    let mut feed_one = |port: &mut NoteProducer<'static>, bytes: &[u8]| {
+        pipe.feed(
+            bytes,
+            &mut chimera_core::midi_in::DinSinks {
+                notes: port,
+                ctrl: &ring,
+                sysex: None,
+            },
+        );
+    };
+    feed_one(&mut port, &bytes);
+    let mut got = Vec::new();
+    drain.drain(|_, ev| {
+        got.push(ev);
+        Turn::Now
+    });
+    // A later feed settles what the pipe owes.
+    feed_one(&mut port, &[0x90, 61, 100]);
+    drain.drain(|_, ev| {
+        got.push(ev);
+        Turn::Now
+    });
+    let reset = got
+        .iter()
+        .position(
+            |ev| matches!(ev, InEvent::Mode(mode) if mode.mode == ChannelMode::ResetControllers),
+        )
+        .expect("the reset is queued");
+    let after = &got[reset..];
+    assert!(
+        !after.iter().any(|ev| matches!(ev, InEvent::Expr(_))),
+        "pressure after the reset: {after:?}"
+    );
+}
+
 /// MPE over USB on MODAL: fourteen fingers on their member channels,
 /// pressure and timbre streaming while the chord waits for room, then
 /// released: every note lets go.
@@ -670,10 +720,10 @@ fn a_layered_modal_key_starts_whole_past_the_net() {
 fn the_longest_waits_stay_bounded() {
     let last = |run: &[(f32, usize)]| run.iter().rposition(|r| r.1 > 0).unwrap_or(0);
     for (engine, hz, bound) in [
-        (EngineType::Modal, CPU_HZ_REV_V, 12),
-        (EngineType::Modal, CPU_HZ_REV_Y, 13),
-        (EngineType::Algo, CPU_HZ_REV_V, 3),
-        (EngineType::Algo, CPU_HZ_REV_Y, 7),
+        (EngineType::Modal, CPU_HZ_REV_V, 11),
+        (EngineType::Modal, CPU_HZ_REV_Y, 12),
+        (EngineType::Algo, CPU_HZ_REV_V, 2),
+        (EngineType::Algo, CPU_HZ_REV_Y, 6),
     ] {
         let mut rig = Rig::new(engine, hz, Drain::Paced);
         rig.send(KEYS.iter().map(|&key| on(0, key)));
@@ -695,5 +745,5 @@ fn the_longest_waits_stay_bounded() {
     rig.send(KEYS.iter().map(|&key| on(0, key)));
     let run = rig.run(24);
     println!("layered ALGO: last key in block {}", last(&run));
-    assert!(last(&run) <= 14, "{run:?}");
+    assert!(last(&run) <= 13, "{run:?}");
 }

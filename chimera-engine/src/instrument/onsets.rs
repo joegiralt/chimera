@@ -138,9 +138,9 @@ impl Instrument {
         // Cycles a sample stay far under `u32::MAX / 100` at any clock.
         let limit = f64::from(budget.0 / AUDIO_BUDGET_PERCENT * ONSET_PERCENT);
         let heard_any = cost > CHECK;
+        // The Parts' channel, an MPE member's master: whose program changes.
         let program =
-            crate::midi_in::PROGRAM_PENDING.load(Ordering::Relaxed) >> (ev.channel.get() & 15) & 1
-                != 0;
+            crate::midi_in::PROGRAM_PENDING.load(Ordering::Relaxed) >> (heard.get() & 15) & 1 != 0;
         let capped = WAIT_CAP.is_some_and(|cap| onsets.waited >= cap);
         // A note no Part hears starts nothing: only the check is billed.
         if load > limit && heard_any && onsets.started && !program && !capped {

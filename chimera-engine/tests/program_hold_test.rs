@@ -245,3 +245,29 @@ fn a_program_change_holds_its_channel() {
     );
     PROGRAM_IN.store(false, Ordering::Relaxed);
 }
+
+/// A program change's mark lets go of no key (the re-review of chimera#56):
+/// USB's host still holds what it held, so a suspend after it lets go.
+#[test]
+fn a_program_change_keeps_usbs_keys_held() {
+    use chimera_engine::midi_in::{DinSinks, UsbSlot, lets_go};
+    let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let src: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
+    let (mut prods, _drain) = src.split().unwrap();
+    let mut queue = prods.take(SourceId::new(0)).unwrap();
+    let ring: CtrlRing = CtrlRing::new();
+    let mut usb = Box::new(UsbSlot::new());
+    PROGRAM_IN.store(true, Ordering::Relaxed);
+    usb.feed(
+        &[0x90, 60, 100, 0xC0, 5],
+        &mut DinSinks {
+            notes: &mut queue,
+            ctrl: &ring,
+            sysex: None,
+        },
+    );
+    PROGRAM_IN.store(false, Ordering::Relaxed);
+    PROGRAM_PENDING.store(0, Ordering::Relaxed);
+    assert!(usb.holds(), "60 is still down");
+    assert!(lets_go(chimera_midi::usb::Left::Suspend, usb.holds()));
+}
