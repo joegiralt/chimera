@@ -35,12 +35,12 @@ fn note(c: u8, n: u8, on: bool) -> InEvent {
     })
 }
 
-/// A program change's mark on channel `c`, as a pipe queues it after
+/// A program change's mark on `channel`, as a pipe queues it after
 /// setting the channel's pending bit (ADR 0366): the hold holds what
 /// follows it.
-fn mark(c: u8) -> InEvent {
+fn mark(channel: u8) -> InEvent {
     InEvent::Mode(ChannelModeEvent {
-        channel: MidiChannel::new(c).unwrap(),
+        channel: MidiChannel::new(channel).unwrap(),
         mode: ChannelMode::Program,
     })
 }

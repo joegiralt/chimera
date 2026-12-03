@@ -280,8 +280,8 @@ fn queues_and_sources_split_once() {
 /// it left.
 #[test]
 fn a_waiting_event_lets_real_time_ahead() {
-    let s: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
-    let (mut producers, mut drain) = s.split().unwrap();
+    let sources: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
+    let (mut producers, mut drain) = sources.split().unwrap();
     let mut queue = producers.take(SourceId::new(0)).unwrap();
     for event in [
         InEvent::Note(ev(0, 60, 100)),
