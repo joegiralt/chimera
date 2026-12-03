@@ -38,7 +38,7 @@ fn noise(seed: &mut u32) -> f32 {
 }
 
 /// The tests' one scope: its leaked buffer stays reachable from here, so
-/// Miri's leak check passes.
+/// the test is leak-clean even without `-Zmiri-ignore-leaks`.
 static SCOPE: Mutex<Option<ScopeWriter>> = Mutex::new(None);
 
 /// A chord of `sound`, held and let go; whether anything sounded.
@@ -120,7 +120,10 @@ fn every_reverb_type_runs_from_its_zero_byte_build() {
                 SAMPLE_RATE,
                 &mut out,
             );
-            heard[at] |= out.l.iter().chain(&out.r).any(|&sample| sample != 0.0);
+            // Only once the switch has handed over: the previous TYPE's
+            // fade-out never counts as this one's sound.
+            heard[at] |=
+                reverb.running() == kind && out.l.iter().chain(&out.r).any(|&sample| sample != 0.0);
         }
         assert_eq!(reverb.running(), kind);
     }
