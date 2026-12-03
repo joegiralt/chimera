@@ -198,6 +198,9 @@ fn after_retrigger(sync: u8, phase: f32, pre_rate: f32) -> Vec<f32> {
         ..LfoParams::default()
     };
     let mut ms = ModState::with_sources(8);
+    // Read from the start, at 0 till the retrigger: an LFO no route
+    // reads holds (ADR 0373).
+    ms.set_route_addr(ModSource::Lfo1.index(), CUTOFF, 0);
     let mut v = Rig::new(SR);
     let (n, vel) = (MidiNote::new(60).unwrap(), Velocity::new(100).unwrap());
     let mut b = [0.0f32; BLOCK_SIZE];

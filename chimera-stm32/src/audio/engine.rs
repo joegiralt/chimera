@@ -150,7 +150,7 @@ pub fn init(
 }
 
 /// One half rendered before the audio interrupt runs (`prefill`).
-pub fn render_half(half: Half) {
+pub(super) fn render_half(half: Half) {
     // SAFETY: only `prefill` (before the audio interrupt is unmasked) calls
     // this, so no other reference to `ENGINE` is live.
     if let Some(e) = unsafe { engine() } {

@@ -162,16 +162,18 @@ fn decaying() -> Sound {
     s
 }
 
-/// Taken on main before the move (5ec76841).
-const DECAYING_BEFORE: u64 = 0xa487_c7fe_8e3c_e8bf;
+/// Taken on main before the move (5ec76841), then again for ADR 0375: an
+/// idle operator's phase holds, so a lit one starts from where it stopped
+/// (its envelope still keeps its steps).
+const DECAYING_LIT: u64 = 0xb9f3_87b4_bc1f_e234;
 
 #[test]
-fn a_silent_op_lit_mid_decay_plays_as_before() {
+fn a_silent_op_lit_mid_decay_keeps_its_steps_from_its_held_phase() {
     let _g = DOOR.lock().unwrap_or_else(|e| e.into_inner());
     #[cfg(all(feature = "bank2", feature = "test-support"))]
     chimera_engine::bank2::DOOR_CELL.open_host();
     let h = render(&decaying(), Some(99)).0;
     #[cfg(all(feature = "bank2", feature = "test-support"))]
     chimera_engine::bank2::DOOR_CELL.close();
-    assert_eq!(h, DECAYING_BEFORE, "{h:#018x}");
+    assert_eq!(h, DECAYING_LIT, "{h:#018x}");
 }

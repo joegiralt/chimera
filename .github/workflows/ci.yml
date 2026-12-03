@@ -6,13 +6,13 @@
 # clippy with the lint ratchets' counts (ADR 0348), the shipping firmware
 # with its bank budgets and ORBIT's stack check, and the macOS host build;
 # the bench builds, their clippy, the release binaries, the stack check over
-# every set, the fuzz targets and the single-letter names' ratchet (`just
-# idents`, ADR 0342) run nightly and on demand; the tools job checks the
-# ratchet lists against the pull request's base on every push. No secrets:
-# it builds and tests only. rust-cache keeps the registry and the
-# dependencies' builds, not the workspace's own, and only from main; the
-# nightly jobs restore but never save, so the cache stays inside GitHub's
-# 10 GB.
+# every set, the fuzz targets, the single-letter names' ratchet (`just
+# idents`, ADR 0342) and Miri in parts (`just miri <part>`, ADR 0377) run
+# nightly and on demand; the tools job checks the ratchet lists against the
+# pull request's base on every push. No secrets: it builds and tests only.
+# rust-cache keeps the registry and the dependencies' builds, not the
+# workspace's own, and only from main; the nightly jobs restore but never
+# save, so the cache stays inside GitHub's 10 GB.
 
 name: CI
 
@@ -187,7 +187,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [check-bench, clippy-bench, check-release, idents, fuzz]
+        # Miri in parts (ADR 0377): each under the job's 240 minutes.
+        part: [check-bench, clippy-bench, check-release, idents, fuzz, miri modal-clears, miri modal, miri va, miri dsp, miri rest, miri out-ring]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Disk room
@@ -197,6 +198,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config  # the desktop crate's clippy and fuzz crate
       - name: Rust
         run: rustup toolchain install  # rust-toolchain.toml: the pinned nightly, its components and target
+      - name: Miri's components
+        if: startsWith(matrix.part, 'miri')
+        run: rustup component add miri rust-src  # the pinned nightly's; without rust-src, see `just miri` (MIRI_LIB_SRC)
       - uses: taiki-e/install-action@645d1ab48b3cb8591684a8b730b2ccf4cb3f9568 # v2.87.33
         with:
           tool: just@1.51.0,cargo-binutils@0.4.0,cargo-fuzz@0.13.2

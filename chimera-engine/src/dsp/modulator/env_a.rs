@@ -381,6 +381,7 @@ mod tests {
     /// span: every stage shape, τ from 0.1 ms to past the slowest SPEED at
     /// TIME −1, half the levels with the end right around the span.
     #[test]
+    #[cfg_attr(miri, ignore = "a sweep, no unsafe: hours under Miri")]
     fn far_implies_steps_to_past_the_span() {
         let mut x = 0x2545_f491u32;
         let mut rnd = || {

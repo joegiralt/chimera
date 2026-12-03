@@ -10,7 +10,7 @@ use crate::dsp::engines::EngineSlot;
 use crate::dsp::engines::SlotKind;
 use crate::dsp::modal::SymPool;
 #[cfg(any(test, feature = "test-support"))]
-use crate::dsp::modulator::LfoSlot;
+use crate::dsp::modulator::{EnvSlot, LfoSlot};
 use crate::meter::Clip;
 use crate::params::ParamSnapshot;
 use crate::project::SourceId;
@@ -78,6 +78,12 @@ impl Voice {
     #[cfg(any(test, feature = "test-support"))]
     pub fn lfo_phase(&self, s: LfoSlot) -> f32 {
         self.lfos[s.index()].phase()
+    }
+
+    /// ENV `s`'s output: for the tests.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn env_output(&self, slot: EnvSlot) -> f32 {
+        self.envs[slot.index()].output()
     }
 
     /// The sounding (or last) note's velocity.

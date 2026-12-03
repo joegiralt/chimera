@@ -24,7 +24,7 @@ use crate::block::{GlideMs, ParamSpec};
 use crate::dsp::algo::engine::AlgoLive;
 use crate::dsp::algo::math::exp2;
 use crate::hw::Cost;
-use crate::modulation::{FixedCol, MAX_MOD_SOURCES, ModState};
+use crate::modulation::{FixedCol, MAX_MOD_SOURCES, ModState, SourceBits};
 use crate::params::ParamSnapshot;
 use crate::tracked::{Stamp, Tracked};
 
@@ -438,6 +438,8 @@ pub struct Knobs {
     /// stored amounts play.
     routes_read: bool,
     routes_moving: bool,
+    /// The sources whose FREQ or Q amount in `routes` isn't 0.
+    routes_bits: SourceBits,
     /// Each of `KNOBS` as its 0..1 place, and where it goes.
     v: [f32; KNOB_COUNT],
     t: [f32; KNOB_COUNT],
@@ -482,6 +484,7 @@ impl Knobs {
         known: KnobSet::EMPTY,
         routes_read: false,
         routes_moving: false,
+        routes_bits: 0,
         v: [0.0; KNOB_COUNT],
         t: [0.0; KNOB_COUNT],
         routes: [[0.0; MAX_MOD_SOURCES]; 2],
@@ -631,9 +634,11 @@ impl Knobs {
         }
         if routes || self.routes_moving {
             let k = k.filter(|_| self.routes_read).map_or(0.0, |k| k[0]);
-            self.routes_moving = false;
+            (self.routes_moving, self.routes_bits) = (false, 0);
             for (v, col) in self.routes.iter_mut().zip(COLS) {
-                self.routes_moving |= glide_column(v, m, col, k);
+                let (moving, bits) = glide_column(v, m, col, k);
+                self.routes_moving |= moving;
+                self.routes_bits |= bits;
             }
             self.routes_read = true;
         }
@@ -695,6 +700,17 @@ impl Knobs {
         }
     }
 
+    /// The sources whose FREQ or Q amount still plays here, gliding out
+    /// after its route went (ADR 0373); none until the columns are read.
+    #[inline(always)]
+    pub fn routes_read_bits(&self) -> SourceBits {
+        if self.routes_read {
+            self.routes_bits
+        } else {
+            0
+        }
+    }
+
     /// Fixed column `c`'s offset from the sources `v`: FREQ and Q by the
     /// eased amounts, VCA and FOLD (and all, unread) by `m`'s.
     #[inline(never)]
@@ -738,12 +754,17 @@ fn step(v: &mut f32, t: f32, k: Option<[f32; 2]>, tau: GlideMs) -> bool {
 /// Column `col`'s amounts one block toward `m`'s; whether any still moves.
 /// Out of line, called once a column.
 #[inline(never)]
-fn glide_column(v: &mut [f32; MAX_MOD_SOURCES], m: &ModState, col: FixedCol, k: f32) -> bool {
+fn glide_column(
+    v: &mut [f32; MAX_MOD_SOURCES],
+    m: &ModState,
+    col: FixedCol,
+    k: f32,
+) -> (bool, SourceBits) {
     // `m`'s sources only: one loop, not eight copies; a source it lacks
     // routes nothing.
     // Rolled: ten rows unrolled cost bank 1 (ADR 0236).
     let n = m.num_sources();
-    let mut moving = false;
+    let (mut moving, mut bits) = (false, 0);
     for (s, v) in v
         .iter_mut()
         .enumerate()
@@ -753,11 +774,14 @@ fn glide_column(v: &mut [f32; MAX_MOD_SOURCES], m: &ModState, col: FixedCol, k: 
             // `amount_scale`'s value: the same IEEE divide.
             let t = f32::from(m.fixed_amount(s, col).max(-127)) / 127.0;
             moving |= !glide(v, t, k, LAND);
+            if *v != 0.0 {
+                bits |= 1 << s;
+            }
         } else {
             *v = 0.0;
         }
     }
-    moving
+    (moving, bits)
 }
 
 /// One block of an expression source (WHEEL, PRESSURE, a voice's own
