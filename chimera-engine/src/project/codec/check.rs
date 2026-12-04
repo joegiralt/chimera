@@ -176,7 +176,7 @@ impl ProjectCheck {
             }
             (ReadTag::Known(RecordTag::KitVariety), Context::Part(part)) => {
                 let kit = target.map(|into| into.kits.kit_mut(part));
-                // Bank 2's (ADR 0372): closed, skipped.
+                // Bank 2's (ADR 0372): closed, kept unread (`Kit::kept_variety`).
                 self.lossy |= crate::project::KitDoor::read_variety(&mut self.kit, p, kit)?;
                 Ok(())
             }

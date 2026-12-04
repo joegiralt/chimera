@@ -166,4 +166,19 @@ fn closed_load_and_save_keeps_variety() {
     let (mut reopened, _) = Project::boxed();
     decode(&saved, &mut reopened).unwrap();
     assert_eq!(*reopened.kit(P1), want);
+
+    // A plain project decoded over the closed-loaded one, still closed:
+    // each Part's kit is reset before its records (`Kit::reset` clears the
+    // kept bytes), so nothing of the first one's VARIETY is kept or saved.
+    DOOR_CELL.close();
+    let (plain, _) = Project::boxed();
+    let plain_file = encode(&plain);
+    decode(&saved, &mut closed).unwrap();
+    decode(&plain_file, &mut closed).unwrap();
+    assert_eq!(closed.kit(P1).kept_variety(), None);
+    let resaved = encode(&closed);
+    DOOR_CELL.open_host();
+    let (mut again, _) = Project::boxed();
+    decode(&resaved, &mut again).unwrap();
+    assert_eq!(*again.kit(P1), *plain.kit(P1));
 }

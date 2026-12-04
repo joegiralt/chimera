@@ -5,7 +5,7 @@
 
 - **Status:** Accepted (2026-12-02; decision 5's level re-accepted by the owner 2026-12-03)
 - **Deciders:** owner, firmware
-- **Applies to:** `chimera-engine/src/dsp/drum/{variety,view,engine}.rs`, `chimera-engine/src/dsp/drum/laws/reads.rs`, `chimera-engine/src/project/codec/kit.rs`, `chimera-engine/src/randomize{.rs,/kern.rs,/kern/drum.rs}`, `chimera-core/src/ui/{edits.rs,view/*.rs}`, `docs/guide/RANDOMIZE.md`
+- **Applies to:** `chimera-engine/src/dsp/drum/{variety,view,engine}.rs`, `chimera-engine/src/dsp/drum/laws/reads.rs`, `chimera-engine/src/dsp/drum/types.rs`, `chimera-engine/src/project/{codec/kit.rs,kit_library.rs}`, `chimera-engine/src/randomize{.rs,/kern.rs,/kern/drum.rs}`, `chimera-core/src/ui/{edits.rs,view/*.rs}`, `docs/guide/RANDOMIZE.md`
 - **Supersedes in part:** [0232](0232-randomize-rolls-a-part-s-sound-from-a-seed.md), its rejection of a base copy, for kits only
 
 ## Context
@@ -35,8 +35,9 @@ chimera-releases#52 asks for DRUM VARIETY in 0.4.1 (other engines' stays 0.5) an
 - **Base keyed on the project's revision:** any edit, a CC on another Part, dropped it.
 
 ## Consequences
-- Over ef538be1, `CHIMERA_STAMP_CLEAN=1` release builds: bank 1 +108 B (default), +100 (orbit), +76 (bank2-gate), inside the owner's 300; bank 2 +5,824, +5,920, +5,856 B, in S4-S5. ITCM +312 B, D2 +968 B (the base kit, inside [0341](0341-the-pool-is-twelve-voices-and-d2-gives-it-room.md)'s 3,024 B). The project's `KitVariety` codec is bank 2's, behind `KitDoor`: with the door closed a load keeps the record's 13 bytes unread on the kit (`Kit::kept_variety`, 16 B a kit of ITCM) and a save writes them back, as MIDI maps' are kept, so a closed door never drops VARIETY.
+- Over ef538be1, `CHIMERA_STAMP_CLEAN=1` release builds: bank 1 +108 B (default), +100 (orbit), +76 (bank2-gate), inside the owner's 300; bank 2 +5,824, +5,920, +5,856 B, in S4-S5. ITCM +312 B, D2 +984 B (the base kit, inside [0341](0341-the-pool-is-twelve-voices-and-d2-gives-it-room.md)'s 3,024 B). The project's `KitVariety` codec is bank 2's, behind `KitDoor`: with the door closed a load keeps the record's 13 bytes unread on the kit (`Kit::kept_variety`, 16 B a kit of ITCM) and a save writes them back, as MIDI maps' are kept, so a closed door never drops VARIETY.
 - Per varied hit about 1,300 instructions (static count on the release ELF), under the 2,000-cycle gate; DWT reading on the unit owed. Nothing a sample; no bill moves.
+- A varied DRUM start adds about 20 cycles a sample (+12 %) over [0366](0366-a-blocks-live-note-ons-start-as-its-room-allows.md)'s fitted START (175), which onset pacing doesn't model; owed in the unit DWT reading: a varied start well over 175 gets START a DRUM-varied term.
 - The table's figures are starting values, set by ear.
 - Follow-ups: KIT VARIETY's NRPN and MIDI MAP (chimera#49), a REPEAT seed on transport start (chimera#50), voicing factory kits (chimera#51).
 

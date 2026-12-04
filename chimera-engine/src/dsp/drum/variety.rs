@@ -39,7 +39,8 @@ pub struct Cell {
 /// A machine's row of the ranges table.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
-    /// The most a hit's level drops, dB: the set level is the loudest hit.
+    /// The most a hit's level gain drops, dB: the gain's most is the set
+    /// level; a hard draw's F cells may lift the peak (ADR 0372 decision 5).
     pub level_db: f32,
     /// PITCH's cell: never on a TONAL note.
     pub pitch: Option<Cell>,

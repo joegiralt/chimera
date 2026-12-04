@@ -249,7 +249,9 @@ impl KitDoor {
     /// A project Part's `KitVariety` record onto `kit` if given (ADR
     /// 0372), bank 2's; whether a save would write other bytes. Closed,
     /// kept unread on `kit` (which plays as set) for `put_variety` to
-    /// write back; the wrong length `Bounds`, as open.
+    /// write back. A closed read checks the length alone (`Bounds`): a
+    /// record before its `Kit`, or a second, which open is `Corrupt`, is
+    /// kept; this firmware's writer makes neither.
     #[inline(never)]
     #[optimize(size)]
     pub(crate) fn read_variety(

@@ -11,7 +11,7 @@ use chimera_core::dsp::drum::types::ChokeGroup;
 use chimera_core::dsp::drum::types::{
     DrumHit, HitSeed, HitVariety, Knob, KnobSet, Machine, Pad, PadId, Pan, SampleRate, Transpose,
 };
-use chimera_core::dsp::drum::variety::{Move, drawn_reads, row_of, vary};
+use chimera_core::dsp::drum::variety::{Move, draw, drawn_reads, row_of, vary};
 use chimera_core::dsp::tape_engine::params::Retrig;
 use chimera_midi::value::U7;
 
@@ -184,4 +184,45 @@ fn the_same_seed_draws_the_same_hit() {
     let next = vary(&struck, HitSeed::new(10), SampleRate::HW);
     assert_eq!(first, again);
     assert_ne!(first, next);
+}
+
+/// Harder is louder (ADR 0372 decision 5): the level's drop falls as the
+/// shared "how hard" draw rises, read through an F cell that moves with
+/// it (KICK's CLICK, knob E).
+#[test]
+fn a_harder_draw_drops_the_level_less() {
+    let row = row_of(Machine::ToneKick).unwrap();
+    let click = row
+        .cells
+        .iter()
+        .flatten()
+        .position(|cell| cell.knob == Knob::E && cell.with_hit)
+        .unwrap();
+    let mut seed = HitSeed::new(11);
+    let (mut hard, mut drop) = (Vec::new(), Vec::new());
+    for _ in 0..HITS {
+        seed = seed.next();
+        let drawn = draw(row, seed);
+        hard.push(f64::from(drawn.cells[click]));
+        drop.push(f64::from(drawn.level));
+    }
+    let mean = |values: &[f64]| values.iter().sum::<f64>() / values.len() as f64;
+    let (hard_mean, drop_mean) = (mean(&hard), mean(&drop));
+    let covary: f64 = hard
+        .iter()
+        .zip(&drop)
+        .map(|(one, other)| (one - hard_mean) * (other - drop_mean))
+        .sum();
+    let spread = |values: &[f64], centre: f64| {
+        values
+            .iter()
+            .map(|value| (value - centre).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    };
+    let correlation = covary / (spread(&hard, hard_mean) * spread(&drop, drop_mean));
+    assert!(
+        correlation < -0.6,
+        "a harder hit drops less: correlation {correlation:.2}"
+    );
 }

@@ -201,6 +201,13 @@ fn the_loudest_varied_hit_stays_near_the_hit_as_set() {
                 over <= most,
                 "{machine:?} at KIT {pct} %: {over:+.2} dB over as set"
             );
+            // Harder is louder: the hardest kick peaks over the hit as set.
+            if machine == Machine::ToneKick {
+                assert!(
+                    over > 0.0,
+                    "KICK at KIT {pct} %: {over:+.2} dB, never over as set"
+                );
+            }
         }
     }
 }
