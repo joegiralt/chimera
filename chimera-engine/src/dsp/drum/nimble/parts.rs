@@ -45,16 +45,28 @@ pub(super) fn soft(x: f32) -> f32 {
 }
 
 /// The per-sample factor that falls 60 dB in `t`.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.parts.t60.47")
+)]
 pub(super) fn t60(t: Seconds, sr: SampleRate) -> f32 {
     libm::expf(-6.907_755 / (t.get().max(1e-4) * sr.hz()))
 }
 
 /// The per-sample factor that falls to 1/e in `t`.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.parts.tau.52")
+)]
 pub(super) fn tau(t: Seconds, sr: SampleRate) -> f32 {
     libm::expf(-1.0 / (t.get().max(1e-5) * sr.hz()))
 }
 
 /// The highest a kernel plays: 0.45 of the rate.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.parts.top.57")
+)]
 fn top(hz: f32, sr: SampleRate) -> f32 {
     hz.clamp(0.0, 0.45 * sr.hz())
 }
@@ -62,16 +74,28 @@ fn top(hz: f32, sr: SampleRate) -> f32 {
 /// The coupled-form ("magic circle") rotation for `hz`: 2 sin(π f / fs)
 /// (Gordon & Smith, "A sine generation algorithm for VLSI
 /// applications", ICMC 1985).
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.parts.rot.64")
+)]
 pub(super) fn rot(hz: f32, sr: SampleRate) -> f32 {
     2.0 * libm::sinf(core::f32::consts::PI * top(hz, sr) / sr.hz())
 }
 
 /// A one-pole low-pass's coefficient at `hz`.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.parts.low_pass.69")
+)]
 pub(super) fn low_pass(hz: f32, sr: SampleRate) -> f32 {
     1.0 - libm::expf(-core::f32::consts::TAU * top(hz, sr) / sr.hz())
 }
 
 /// A one-pole high-pass's (a leaky differentiator's) coefficient at `hz`.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.parts.high_pass.74")
+)]
 pub(super) fn high_pass(hz: f32, sr: SampleRate) -> f32 {
     libm::expf(-core::f32::consts::TAU * top(hz, sr) / sr.hz())
 }
@@ -116,6 +140,10 @@ impl Ring {
     }
 
     /// Its energy under −80 dB.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.parts.spent.118")
+    )]
     pub(super) fn spent(&self) -> bool {
         self.s * self.s + self.c * self.c < FLOOR * FLOOR
     }
@@ -132,6 +160,10 @@ pub(super) struct SvfCoefs {
 }
 
 impl SvfCoefs {
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.parts.band.134")
+    )]
     pub(super) fn band(hz: f32, q: f32, sr: SampleRate) -> SvfCoefs {
         let g = libm::tanf(core::f32::consts::PI * top(hz, sr) / sr.hz());
         let k = 1.0 / q.max(0.05);
@@ -187,6 +219,12 @@ macro_rules! ramped {
             #[inline(always)]
             pub(super) fn advance(&mut self, d: &$Name) {
                 $(self.$field += d.$field;)+
+            }
+
+            /// Its values, in field order: the tests' view of a ramp.
+            #[cfg(test)]
+            pub(super) fn values(&self) -> impl Iterator<Item = f32> {
+                [$(self.$field),+].into_iter()
             }
         }
     };

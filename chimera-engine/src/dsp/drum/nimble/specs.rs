@@ -187,6 +187,10 @@ static SPECS: [MachineSpec; 6] = {
 
 /// `n`'s spec.
 #[inline(never)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.specs.spec.189")
+)]
 pub fn spec(n: NimbleMachine) -> &'static MachineSpec {
     &SPECS[n.index()]
 }
@@ -257,6 +261,12 @@ pub(super) enum Typed {
 }
 
 /// `machine`'s reads `r` typed, PITCH moved by TONAL's factor `tonal`.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.specs.typed.261")
+)]
 pub(super) fn typed(machine: NimbleMachine, r: &NimbleReads, tonal: Ratio) -> Typed {
     use Knob::{A, B, C, D, E, F, G, H};
     let pitch = Hz::new(r.get(A) * tonal.get());
@@ -306,6 +316,10 @@ pub(super) fn typed(machine: NimbleMachine, r: &NimbleReads, tonal: Ratio) -> Ty
 }
 
 /// CLAPS' read, one of `CLAPS`' steps, as a count.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.specs.claps.310")
+)]
 fn claps(v: f32) -> ClapCount {
     match ClapCount::new(libm::roundf(v) as u8) {
         Some(n) => n,

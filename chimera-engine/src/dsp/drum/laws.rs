@@ -12,13 +12,17 @@ use chimera_midi::value::U7;
 
 use crate::dsp::Unit;
 
+mod lookup;
+mod nimble;
 mod reads;
 
+pub use lookup::{MACHINE_NAMES, has_knob, knob_spec, name, short, spec};
+pub use nimble::{NimbleParams, NimbleReads};
 pub use reads::KnobReads;
 
 use super::types::{
-    Gain, Hz, Kernel, Knob, KnobSet, KnobValue, Machine, NimbleMachine, PadMachine, PerSecond,
-    Ratio, Seconds, Semis, Transpose,
+    Gain, Hz, Kernel, Knob, KnobSet, KnobValue, Machine, NimbleMachine, PerSecond, Ratio, Seconds,
+    Semis, Transpose,
 };
 
 /// The prototype's `expo`: `k` (0..1) from `lo` to `hi` exponentially.
@@ -347,116 +351,6 @@ static SPECS: [MachineSpec; Machine::SLICE_1] = [
     },
 ];
 
-/// The machine's names, knobs, laws and defaults: a NIMBLE machine's
-/// through bank 2's door (ADR 0381), `None` while it is closed. Out of
-/// line: bank 1's one door call for every caller.
-#[inline(never)]
-pub fn spec(m: Machine) -> Option<&'static MachineSpec> {
-    match m.nimble() {
-        None => Some(slice_1(m)),
-        Some(n) => nimble_spec(n),
-    }
-}
-
-/// `n`'s spec: bank 2's, through the door.
-#[inline(always)]
-fn nimble_spec(n: NimbleMachine) -> Option<&'static MachineSpec> {
-    #[cfg(feature = "bank2")]
-    {
-        crate::bank2::DOOR_CELL.with(|d| d.nimble.spec(n))
-    }
-    #[cfg(not(feature = "bank2"))]
-    {
-        Some(super::nimble::spec(n))
-    }
-}
-
-/// Knob `k` of machine `m`, if it has one (and, NIMBLE's, bank 2 is open).
-#[inline(always)]
-pub fn knob_spec(m: Machine, k: Knob) -> Option<KnobSpec> {
-    spec(m).and_then(|s| s.knob(k))
-}
-
-/// Machine `m` has knob `k`: closed-door data for NIMBLE's, so a knob's
-/// edit is kept with bank 2 closed.
-pub const fn has_knob(m: Machine, k: Knob) -> bool {
-    match m.nimble() {
-        Some(n) => n.has(k),
-        None => slice_1(m).knob(k).is_some(),
-    }
-}
-
-/// Slice 1's machine `m`'s spec, bank 1's.
-const fn slice_1(m: Machine) -> &'static MachineSpec {
-    &SPECS[m.index()]
-}
-
-/// MACHINE's names, in `PadMachine::ALL`'s order: slice 1's, NONE (ADR
-/// 0318), then NIMBLE's, closed-door data (ADR 0381).
-pub static MACHINE_NAMES: [&str; PadMachine::ALL.len()] = {
-    let mut n = [PadMachine::NONE_NAME; PadMachine::ALL.len()];
-    let mut i = 0;
-    while i < PadMachine::ALL.len() {
-        if let PadMachine::Machine(m) = PadMachine::ALL[i] {
-            n[i] = match m.nimble() {
-                Some(x) => x.name(),
-                None => slice_1(m).name,
-            };
-        }
-        i += 1;
-    }
-    n
-};
-
-/// The machine's whole name.
-pub fn name(m: Machine) -> &'static str {
-    let at = PadMachine::Machine(m).index();
-    MACHINE_NAMES
-        .get(at)
-        .copied()
-        .unwrap_or(PadMachine::NONE_NAME)
-}
-
-/// The machine's short name: closed-door data for NIMBLE's.
-pub fn short(m: Machine) -> &'static str {
-    match m.nimble() {
-        Some(n) => n.short(),
-        None => slice_1(m).short,
-    }
-}
-
-impl KnobSet {
-    /// The machine's defaults; unused knobs 0. NIMBLE's are bank 1's
-    /// closed-door data (`NimbleMachine::defaults`).
-    pub const fn defaults(m: Machine) -> KnobSet {
-        DEFAULTS[m.index()]
-    }
-}
-
-/// Every machine's defaults, in `Machine::ALL`'s order: one table, so a
-/// MACHINE turn copies a row.
-static DEFAULTS: [KnobSet; Machine::ALL.len()] = {
-    let mut t = [KnobSet::ZERO; Machine::ALL.len()];
-    let mut at = 0;
-    while at < Machine::ALL.len() {
-        let m = Machine::ALL[at];
-        let mut i = 0;
-        while i < Knob::ALL.len() {
-            match m.nimble() {
-                Some(n) => t[at].set(Knob::ALL[i], kv(n.defaults()[i])),
-                None => {
-                    if let Some(ks) = slice_1(m).knobs[i] {
-                        t[at].set(Knob::ALL[i], ks.default);
-                    }
-                }
-            }
-            i += 1;
-        }
-        at += 1;
-    }
-    t
-};
-
 // ------------------------------------------------------------- params
 
 /// A swept sine's pitch: from `pitch` × 2^(`depth`/12) down to `pitch`,
@@ -679,73 +573,6 @@ pub enum PlainParams {
     },
 }
 
-/// A NIMBLE machine's knobs as its laws read them (ADR 0381), each knob's
-/// law value (VARIETY's moves in them): bank 2 types them at the strike.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NimbleReads([f32; 8]);
-
-impl NimbleReads {
-    pub const fn new(law: [f32; 8]) -> NimbleReads {
-        NimbleReads(law)
-    }
-
-    /// Knob `kn` through its law.
-    #[inline(always)]
-    pub const fn get(&self, kn: Knob) -> f32 {
-        self.0[kn as usize]
-    }
-
-    #[inline(always)]
-    pub const fn set(&mut self, kn: Knob, v: f32) {
-        self.0[kn as usize] = v;
-    }
-}
-
-/// A NIMBLE hit's params (ADR 0381): its machine, its knobs' reads (VARIETY
-/// moved or not), the knobs as set (a live edit moves only the knobs it
-/// changes) and its TONAL pitch. Built in bank 1 with no law of its own:
-/// bank 2 works out the kernel's params from it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NimbleParams {
-    machine: NimbleMachine,
-    reads: NimbleReads,
-    knobs: KnobSet,
-    pitch: Transpose,
-}
-
-impl NimbleParams {
-    #[inline(always)]
-    pub const fn new(machine: NimbleMachine, reads: NimbleReads, knobs: KnobSet) -> NimbleParams {
-        NimbleParams {
-            machine,
-            reads,
-            knobs,
-            pitch: Transpose::ZERO,
-        }
-    }
-
-    #[inline(always)]
-    pub const fn machine(&self) -> NimbleMachine {
-        self.machine
-    }
-
-    #[inline(always)]
-    pub const fn reads(&self) -> &NimbleReads {
-        &self.reads
-    }
-
-    #[inline(always)]
-    pub const fn knobs(&self) -> &KnobSet {
-        &self.knobs
-    }
-
-    /// Semitones from the pad's tuned PITCH (TONAL's note, ADR 0270).
-    #[inline(always)]
-    pub const fn pitch(&self) -> Transpose {
-        self.pitch
-    }
-}
-
 /// A pad's kernel and its params.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum KernelParams {
@@ -763,7 +590,7 @@ impl KernelParams {
             KernelParams::Metal(_) => Kernel::Metal,
             KernelParams::Burst(_) => Kernel::Burst,
             KernelParams::Plain(_) => Kernel::Plain,
-            KernelParams::Nimble(p) => Kernel::Nimble(p.machine.kernel()),
+            KernelParams::Nimble(p) => Kernel::Nimble(p.machine().kernel()),
         }
     }
 }
@@ -837,7 +664,10 @@ impl KernelParams {
                 })
             }
             // Its PITCH law works it out in bank 2.
-            KernelParams::Nimble(p) => KernelParams::Nimble(NimbleParams { pitch: by, ..p }),
+            KernelParams::Nimble(p) if p.machine().machine().pitched() => {
+                KernelParams::Nimble(p.at_pitch(by))
+            }
+            KernelParams::Nimble(_) => self,
             KernelParams::Burst(_) | KernelParams::Plain(PlainParams::Noise(_)) => self,
         }
     }

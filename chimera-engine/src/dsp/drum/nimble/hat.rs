@@ -54,6 +54,9 @@ ramped! {
 }
 
 impl Coefs {
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.of.58"))]
     fn of(p: &HatParams, s: &Strike) -> Coefs {
         let b = SvfCoefs::band(p.tone.get(), p.res.get(), s.sr);
         Coefs {
@@ -69,6 +72,9 @@ impl Coefs {
 
 /// The squares' increments a sample at PITCH and SPREAD, each under 0.45
 /// of the rate.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.incs.75"))]
 fn incs(p: &HatParams, s: &Strike) -> [u32; 6] {
     let top = 0.45 * s.sr.hz();
     let f0 = p.pitch.get();
@@ -95,6 +101,9 @@ pub(in crate::dsp::drum) struct Hat {
 }
 
 impl Hat {
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.new.103"))]
     pub(super) fn new(p: &HatParams, s: &Strike, seed: HitSeed) -> Hat {
         let c = Coefs::of(p, s);
         let inc = incs(p, s);
@@ -117,6 +126,12 @@ impl Hat {
         }
     }
 
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.hat.retarget.127")
+    )]
     pub(super) fn retarget(&mut self, p: &HatParams, s: &Strike) {
         let l = &mut self.live;
         l.to = Coefs::of(p, s);
@@ -127,6 +142,16 @@ impl Hat {
             // Both under 2^31: the difference fits.
             *step = (to as i32 - now as i32) / crate::hw::BLOCK_SIZE as i32;
         }
+    }
+
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.hat.land.139")
+    )]
+    /// Its coefficients now and where they ramp: the tests'.
+    #[cfg(test)]
+    pub(super) fn ramp(&self) -> (&Coefs, &Coefs) {
+        (&self.live.now, &self.live.to)
     }
 
     pub(super) fn land(&mut self) {
@@ -141,6 +166,10 @@ impl Hat {
     }
 
     #[inline(never)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.hat.render.151")
+    )]
     pub(super) fn render(&mut self, out: &mut Blk) {
         let Live {
             now: c, step: d, ..
@@ -160,6 +189,10 @@ impl Hat {
         }
     }
 
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.hat.spent.170")
+    )]
     pub(super) fn spent(&self) -> bool {
         self.env < FLOOR
     }

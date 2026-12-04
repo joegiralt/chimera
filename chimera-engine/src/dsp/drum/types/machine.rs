@@ -120,21 +120,28 @@ impl NimbleMachine {
     }
 }
 
-// NIMBLE's kernel bills, cycles a sample (ADR 0381). UNIT-FIT: each is its
-// render's static count on the M7 (`tools/loop_count.py`, ADR 0056's
-// formula) with its knobs moving (the one loop ramps every coefficient a
-// sample, and a gliding block's retarget is billed over its 64 samples),
-// × 1.5, the drum-lines report's unit over count, until a unit reading
-// replaces it by ADR 0274's formula.
+// NIMBLE's kernel bills, cycles a sample (ADR 0381). UNIT-FIT: each is
+// its hit's static count on the M7 (`tools/loop_count.py`, ADR 0056's
+// formula, the orbit release ELF) with its knobs moving, × 1.5, the
+// drum-lines report's unit over count, until a unit reading replaces it
+// by ADR 0274's formula. Moving is its render loop (every coefficient
+// ramped a sample, still or not), `nimble::render`'s quiet check (15), and
+// a gliding block's step (`nimble::glide`: the reads eased, typed and the
+// kernel's coefficients worked out with their libm calls) over 64.
+// Still, each is the moving bill less its glide.
 
-/// UNIT-FIT: NIMBLE's resonator (BD, TOM, RIM), static count × 1.5.
-pub const RESONATOR_BILL: Cost = Cost(0);
-/// UNIT-FIT: NIMBLE SD, static count × 1.5.
-pub const SNARE_BILL: Cost = Cost(0);
-/// UNIT-FIT: NIMBLE HAT, static count × 1.5.
-pub const HAT_BILL: Cost = Cost(0);
-/// UNIT-FIT: NIMBLE CLAP, static count × 1.5.
-pub const CLAP_BILL: Cost = Cost(0);
+/// UNIT-FIT: NIMBLE's resonator (BD, TOM, RIM): loop 70 + 15 + glide 49
+/// (1,799 instructions, 21 divides a block) = 134, × 1.5. Still: 85.
+pub const RESONATOR_BILL: Cost = Cost(201);
+/// UNIT-FIT: NIMBLE SD: loop 115 + 15 + glide 61 (2,218, 26) = 191, ×
+/// 1.5. Still: 130.
+pub const SNARE_BILL: Cost = Cost(287);
+/// UNIT-FIT: NIMBLE HAT: loop 130 + 15 + glide 37 (1,326, 19) = 182, ×
+/// 1.5. Still: 145.
+pub const HAT_BILL: Cost = Cost(273);
+/// UNIT-FIT: NIMBLE CLAP: loop 135 (a clap's sample) + 15 + glide 32
+/// (1,170, 13) = 182, × 1.5. Still: 150.
+pub const CLAP_BILL: Cost = Cost(273);
 
 /// A pad's machine. Codes are permanent (ADR 0045): later machines take
 /// the next free code, and a code is never reused.

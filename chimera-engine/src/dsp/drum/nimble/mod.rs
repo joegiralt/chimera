@@ -13,6 +13,9 @@
 //! kernel works out from them ramps a sample across the block, so a turn,
 //! a CC or MIDI MAP move never zippers.
 
+#[cfg(test)]
+extern crate std;
+
 mod clap;
 mod hat;
 mod parts;
@@ -59,6 +62,9 @@ enum Voice {
 }
 
 impl Voice {
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.new.63"))]
     fn new(p: &Typed, s: &Strike, seed: HitSeed) -> Voice {
         match p {
             Typed::Resonator(p) => Voice::Resonator(reson::Resonator::new(p, s, seed)),
@@ -70,6 +76,12 @@ impl Voice {
 
     /// Its coefficients ramp to `p`'s over the next block; `p` is always
     /// its own kernel's (`typed` of its machine).
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.mod.retarget.76")
+    )]
     fn retarget(&mut self, p: &Typed, s: &Strike) {
         match (self, p) {
             (Voice::Resonator(v), Typed::Resonator(p)) => v.retarget(p, s),
@@ -77,6 +89,23 @@ impl Voice {
             (Voice::Hat(v), Typed::Hat(p)) => v.retarget(p, s),
             (Voice::Clap(v), Typed::Clap(p)) => v.retarget(p, s),
             (Voice::Resonator(_) | Voice::Snare(_) | Voice::Hat(_) | Voice::Clap(_), _) => {}
+        }
+    }
+
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.land.86"))]
+    /// Its coefficients now and their ramp's target: the tests'.
+    #[cfg(test)]
+    fn ramp(&self) -> (std::vec::Vec<f32>, std::vec::Vec<f32>) {
+        fn both<'a>(
+            (now, to): (impl Iterator<Item = f32>, impl Iterator<Item = f32>),
+        ) -> (std::vec::Vec<f32>, std::vec::Vec<f32>) {
+            (now.collect(), to.collect())
+        }
+        match self {
+            Voice::Resonator(v) => both((v.ramp().0.values(), v.ramp().1.values())),
+            Voice::Snare(v) => both((v.ramp().0.values(), v.ramp().1.values())),
+            Voice::Hat(v) => both((v.ramp().0.values(), v.ramp().1.values())),
+            Voice::Clap(v) => both((v.ramp().0.values(), v.ramp().1.values())),
         }
     }
 
@@ -89,6 +118,10 @@ impl Voice {
         }
     }
 
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.mod.render.95")
+    )]
     fn render(&mut self, out: &mut Blk) {
         match self {
             Voice::Resonator(v) => v.render(out),
@@ -98,6 +131,10 @@ impl Voice {
         }
     }
 
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.mod.spent.104")
+    )]
     fn spent(&self) -> bool {
         match self {
             Voice::Resonator(v) => v.spent(),
@@ -136,6 +173,12 @@ impl Knobs {
     /// The pad's knobs `knobs` on `machine`: each changed one's law value
     /// is where its read glides. Another machine (a MACHINE turn on a
     /// ringing hit) moves nothing: the hit plays its own to its end.
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.mod.follow.144")
+    )]
     fn follow(&mut self, machine: Machine, knobs: &KnobSet) {
         if machine.nimble() != Some(self.machine) {
             return;
@@ -154,6 +197,12 @@ impl Knobs {
     }
 
     /// A block of the glide: each read a step closer, landing exactly.
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.mod.ease.164")
+    )]
     fn ease(&mut self) {
         let mut landed = true;
         for kn in Knob::ALL {
@@ -192,6 +241,11 @@ impl Nimble {
 
 /// `p` struck at `level` into `slot`, cutting what played.
 #[inline(never)]
+#[optimize(size)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.mod.strike.203")
+)]
 pub fn strike<'a>(
     slot: &'a mut MaybeUninit<Nimble>,
     p: &NimbleParams,
@@ -224,17 +278,17 @@ pub fn strike<'a>(
 /// The hit's next block: a glide's step first, its coefficients ramping
 /// across the block.
 #[inline(never)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.mod.render.235")
+)]
 pub fn render(n: &mut Nimble, out: &mut Blk) {
     if n.ringing == Ringing::Spent {
         out.fill(0.0);
         return;
     }
     match n.knobs.glide {
-        Glide::Moving => {
-            n.knobs.ease();
-            let p = typed(n.knobs.machine, &n.knobs.at, n.strike.tonal);
-            n.voice.retarget(&p, &n.strike);
-        }
+        Glide::Moving => glide(n),
         Glide::Still => n.voice.land(),
     }
     n.voice.render(out);
@@ -243,8 +297,27 @@ pub fn render(n: &mut Nimble, out: &mut Blk) {
     }
 }
 
+/// A gliding block's step: the reads a step on, the kernel's coefficients
+/// ramping to theirs. Per block, built for size (ADR 0267).
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.mod.glide.254")
+)]
+fn glide(n: &mut Nimble) {
+    n.knobs.ease();
+    let p = typed(n.knobs.machine, &n.knobs.at, n.strike.tonal);
+    n.voice.retarget(&p, &n.strike);
+}
+
 /// The hit's pad published `machine` and `knobs`: its live edits.
 #[inline(never)]
+#[optimize(size)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_nimble.mod.follow.263")
+)]
 pub fn follow(n: &mut Nimble, machine: Machine, knobs: &KnobSet) {
     n.knobs.follow(machine, knobs);
 }
@@ -301,39 +374,4 @@ impl NimbleDoor {
 }
 
 #[cfg(test)]
-mod tests {
-    extern crate std;
-
-    use super::super::kernel::KernelState;
-    use super::super::laws::resolve;
-    use super::super::types::{HitSeed, KnobSet, NimbleMachine, SampleRate};
-    use crate::Velocity;
-
-    /// Each machine at its defaults, struck at 127: its peak (dBFS) and
-    /// its length (ms) to its end.
-    fn hit(n: NimbleMachine) -> (f32, usize) {
-        let m = n.machine();
-        let p = resolve(m, &KnobSet::defaults(m));
-        let mut k = KernelState::strike(p, Velocity::MAX, HitSeed::new(7), SampleRate::HW);
-        let (mut peak, mut blocks) = (0.0f32, 0);
-        while !k.finished() && blocks < 3 * 750 {
-            let mut b = [0.0; crate::hw::BLOCK_SIZE];
-            k.render(&mut b);
-            peak = b.iter().fold(peak, |a, v| a.max(v.abs()));
-            blocks += 1;
-        }
-        (20.0 * peak.log10(), blocks * 64 / 48)
-    }
-
-    /// Every machine sounds near the prototype's level the owner heard
-    /// and ends.
-    #[test]
-    fn each_machine_sounds_and_ends() {
-        for n in NimbleMachine::ALL {
-            let (db, ms) = hit(n);
-            std::println!("{n:?}: {db:.1} dBFS, {ms} ms");
-            assert!(db > -20.0 && db < 1.0, "{n:?} {db}");
-            assert!(ms < 3000, "{n:?} rings on");
-        }
-    }
-}
+mod tests;

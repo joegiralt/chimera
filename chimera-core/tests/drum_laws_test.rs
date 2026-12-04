@@ -463,6 +463,8 @@ fn field(m: Machine, k: Knob, p: &KernelParams) -> Option<f32> {
         }
         (Plain(PlainParams::Impulse { width, .. }), G) => width.get(),
         (Plain(PlainParams::Noise(p)), A) => p.decay.get(),
+        // NIMBLE's reads are its knobs' laws, typed in bank 2 (ADR 0381).
+        (KernelParams::Nimble(p), k) => p.reads().get(k),
         _ => return None,
     })
 }

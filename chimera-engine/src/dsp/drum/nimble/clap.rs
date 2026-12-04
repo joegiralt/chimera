@@ -34,6 +34,9 @@ ramped! {
 }
 
 impl Coefs {
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.clap.of.38"))]
     fn of(p: &ClapParams, s: &Strike) -> Coefs {
         let b = SvfCoefs::band(p.tone.get(), p.q.get(), s.sr);
         Coefs {
@@ -48,6 +51,7 @@ impl Coefs {
 }
 
 /// SPREAD's gap in samples, at least one.
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.clap.gap.52"))]
 fn gap(p: &ClapParams, s: &Strike) -> u32 {
     ((p.spread.get() * s.sr.hz()) as u32).max(1)
 }
@@ -69,6 +73,9 @@ pub(in crate::dsp::drum) struct Clap {
 }
 
 impl Clap {
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.clap.new.75"))]
     pub(super) fn new(p: &ClapParams, s: &Strike, seed: HitSeed) -> Clap {
         let c = Coefs::of(p, s);
         Clap {
@@ -91,6 +98,12 @@ impl Clap {
     }
 
     /// CLAPS and SPREAD move the claps still to come; the rest ramp.
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.clap.retarget.99")
+    )]
     pub(super) fn retarget(&mut self, p: &ClapParams, s: &Strike) {
         let l = &mut self.live;
         l.to = Coefs::of(p, s);
@@ -99,6 +112,16 @@ impl Clap {
         self.claps = p.claps;
         self.gap = gap(p, s);
         self.next_in = self.next_in.min(self.gap);
+    }
+
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.clap.land.109")
+    )]
+    /// Its coefficients now and where they ramp: the tests'.
+    #[cfg(test)]
+    pub(super) fn ramp(&self) -> (&Coefs, &Coefs) {
+        (&self.live.now, &self.live.to)
     }
 
     pub(super) fn land(&mut self) {
@@ -111,6 +134,10 @@ impl Clap {
     }
 
     #[inline(never)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.clap.render.119")
+    )]
     pub(super) fn render(&mut self, out: &mut Blk) {
         let Live {
             now: c, step: d, ..
@@ -135,6 +162,10 @@ impl Clap {
     }
 
     /// Every clap struck, and the last's fall and tail under −80 dB.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.clap.spent.143")
+    )]
     pub(super) fn spent(&self) -> bool {
         self.struck >= self.claps.get()
             && self.burst < FLOOR

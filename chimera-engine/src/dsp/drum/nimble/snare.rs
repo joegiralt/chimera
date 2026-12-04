@@ -54,14 +54,23 @@ ramped! {
 }
 
 impl Coefs {
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.snare.of.58"))]
     fn of(p: &SnareParams, s: &Strike) -> Coefs {
         let sr = s.sr;
         let f0 = p.pitch.get();
-        let e_lo = rot(f0, sr);
+        let (e_lo, e_hi) = (rot(f0, sr), rot(UPPER * f0, sr));
+        // The upper head bends `UPPER` times as far: held under the top
+        // rotation, where the magic circle stays stable.
+        let top = rot(f32::MAX, sr);
+        let de = (rot(f0 * libm::exp2f(p.bend.get() / 12.0), sr) - e_lo)
+            .min((top - e_hi) / UPPER)
+            .max(0.0);
         Coefs {
             e_lo,
-            e_hi: rot(UPPER * f0, sr),
-            de: rot(f0 * libm::exp2f(p.bend.get() / 12.0), sr) - e_lo,
+            e_hi,
+            de,
             r_lo: t60(p.decay, sr),
             r_hi: t60(Seconds::new(UPPER_DECAY * p.decay.get()), sr),
             snappy: p.snappy.get(),
@@ -89,6 +98,12 @@ pub(in crate::dsp::drum) struct Snare {
 }
 
 impl Snare {
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.snare.new.95")
+    )]
     pub(super) fn new(p: &SnareParams, s: &Strike, seed: HitSeed) -> Snare {
         let c = Coefs::of(p, s);
         Snare {
@@ -110,11 +125,27 @@ impl Snare {
         }
     }
 
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.snare.retarget.118")
+    )]
     pub(super) fn retarget(&mut self, p: &SnareParams, s: &Strike) {
         let l = &mut self.live;
         l.to = Coefs::of(p, s);
         l.step = l.now.step_to(&l.to);
         l.ramp = Ramp::Moving;
+    }
+
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.snare.land.125")
+    )]
+    /// Its coefficients now and where they ramp: the tests'.
+    #[cfg(test)]
+    pub(super) fn ramp(&self) -> (&Coefs, &Coefs) {
+        (&self.live.now, &self.live.to)
     }
 
     pub(super) fn land(&mut self) {
@@ -127,6 +158,10 @@ impl Snare {
     }
 
     #[inline(never)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.snare.render.135")
+    )]
     pub(super) fn render(&mut self, out: &mut Blk) {
         let Live {
             now: c, step: d, ..
@@ -145,6 +180,10 @@ impl Snare {
         }
     }
 
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.snare.spent.153")
+    )]
     pub(super) fn spent(&self) -> bool {
         self.lo.spent() && self.hi.spent() && self.live.now.snappy * self.snap < FLOOR
     }

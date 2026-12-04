@@ -605,6 +605,62 @@ impl Kit {
         }
     }
 
+    /// The factory NIMBLE kit (ADR 0381): DRUM INIT's layout on NIMBLE's
+    /// line, its pads' sound INIT's. 1 BD (the 808 the owner heard), 2 SD,
+    /// 3 RIM, 4 CLAP, 5–7 TOM low to high, 8 HAT closed, 9 open, 10 a long
+    /// HAT for the cymbal, 11 BD at the 909 settings, 12 a two-clap snap.
+    /// The hats choke together (C), RIM and CLAP (A), the upper toms (B):
+    /// eight voice groups. `tools/factory-sounds/drum.toml`'s NIMBLE is
+    /// this kit (`factory_kits_test`). Host only: the firmware links none.
+    pub fn nimble() -> Kit {
+        use ChokeGroup::{A, B, C, Off};
+        use Machine::{NimbleBd, NimbleClap, NimbleHat, NimbleRim, NimbleSd, NimbleTom};
+        let rows: [(Machine, ChokeGroup, &[(Knob, u8)]); PADS as usize] = [
+            (NimbleBd, Off, &[]),
+            (NimbleSd, Off, &[]),
+            (NimbleRim, A, &[]),
+            (NimbleClap, A, &[]),
+            (NimbleTom, Off, &[(Knob::A, 30)]),
+            (NimbleTom, B, &[(Knob::A, 50)]),
+            (NimbleTom, B, &[(Knob::A, 70)]),
+            (NimbleHat, C, &[(Knob::B, 20)]),
+            (NimbleHat, C, &[(Knob::B, 80)]),
+            (
+                NimbleHat,
+                C,
+                &[(Knob::A, 40), (Knob::B, 105), (Knob::C, 80)],
+            ),
+            (
+                NimbleBd,
+                Off,
+                &[
+                    (Knob::A, 55),
+                    (Knob::B, 45),
+                    (Knob::C, 70),
+                    (Knob::D, 25),
+                    (Knob::E, 60),
+                    (Knob::F, 40),
+                ],
+            ),
+            (
+                NimbleClap,
+                Off,
+                &[(Knob::B, 20), (Knob::C, 10), (Knob::E, 30)],
+            ),
+        ];
+        let mut kit = Kit::init();
+        for (p, (m, choke, knobs)) in PadId::ALL.into_iter().zip(rows) {
+            let mut set = KnobSet::defaults(m);
+            for &(k, v) in knobs {
+                set.set(k, KnobValue(U7::new(v).unwrap_or(U7::MAX)));
+            }
+            let sound = *kit.pad(p).sound();
+            *kit.pad_mut(p) =
+                Pad::new(m, set, U7::MAX, Pan::CENTRE, choke, Retrig::Cut).with_sound(sound);
+        }
+        kit
+    }
+
     pub const fn pad(&self, p: PadId) -> &Pad {
         &self.pads[p.index()]
     }

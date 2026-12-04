@@ -624,6 +624,86 @@ fn a_drum_burst_is_paced_by_its_hits() {
     }
 }
 
+/// The NIMBLE kit (ADR 0381) struck whole beside a held VA triad: every
+/// hit taken, every group's last pad and the chord sounding, no block
+/// late, rev V and Y (INIT alone: 99.5 % and 113.4 %). Its 8 groups and a
+/// triad leave a voice for the chokes' fades; a 4-note chord fills the
+/// pool, and rev Y's paced hits then steal a chord voice.
+// Fitted on the shipping bus: the master tape's leaves less room.
+#[cfg(not(feature = "master-tape"))]
+#[test]
+fn a_nimble_kit_strikes_whole_beside_a_held_chord() {
+    for (hz, peak) in [CPU_HZ_REV_V, CPU_HZ_REV_Y].into_iter().zip(NIMBLE_PEAKS) {
+        let mut writer = kit_writer();
+        writer.reset();
+        let kit = Kit::nimble();
+        for part in PartId::ALL {
+            writer.publish(part, &kit);
+            let _: Option<Struck> = writer.take_hit(part);
+        }
+        let mut rig = Rig::new(EngineType::Drum, hz, Drain::Paced);
+        let va = Sound::init(EngineType::Va);
+        for (index, part) in rig.shared.parts.iter_mut().enumerate() {
+            part.mix.channel = channel(match index {
+                0 => 0,
+                1 => 1,
+                _ => 15,
+            });
+            if index == 1 {
+                *part.params = va.params.clone();
+                *part.mod_state = va.mod_state.clone();
+                part.params.out.sends = [SendLevel::OFF; 3];
+            }
+        }
+        rig.send(CHORD.map(|key| on(1, key)));
+        let chord = rig.run(8);
+        assert_eq!(
+            chord.iter().map(|b| b.1).sum::<usize>(),
+            CHORD.len(),
+            "the chord"
+        );
+        rig.send((36..48).map(|key| on(0, key)));
+        let run = rig.run(12);
+        let most = worst(&run);
+        println!("NIMBLE {hz}: {most:.1} % {run:?} {:?}", pads_sounding(&rig));
+        assert!(most < 100.0, "{hz}: {most:.1} % {run:?}");
+        assert!((most - peak).abs() < 0.5, "{hz}: {most:.1} for {peak}");
+        assert_eq!(run.iter().map(|block| block.1).sum::<usize>(), 12, "{hz}");
+        let pads = pads_sounding(&rig);
+        for group in ChokeGroup::ALL {
+            let in_group: Vec<PadId> = PadId::ALL
+                .into_iter()
+                .filter(|&p| kit.pad(p).choke() == group)
+                .collect();
+            // OFF's pads all sound; a choke group's last struck.
+            let want = match group {
+                ChokeGroup::Off => in_group,
+                _ => in_group.last().copied().into_iter().collect(),
+            };
+            for p in want {
+                assert!(
+                    pads.contains(&p),
+                    "{hz}: pad {} silent: {pads:?}",
+                    p.number()
+                );
+            }
+        }
+        let chord_voices = (0..MAX_VOICES)
+            .filter(|&v| {
+                let voice = rig.inst.voice(v);
+                voice.is_active() && voice.drum_hit().is_none()
+            })
+            .count();
+        assert_eq!(chord_voices, CHORD.len(), "{hz}: the chord lost a voice");
+    }
+}
+
+/// The held chord, C major on Part 2, and the burst's peaks, rev V and Y.
+#[cfg(not(feature = "master-tape"))]
+const CHORD: [u8; 3] = [60, 64, 67];
+#[cfg(not(feature = "master-tape"))]
+const NIMBLE_PEAKS: [f32; 2] = [77.4, 83.7];
+
 /// A block's first hit waits only on its own kit's fade (ADR 0379): Part
 /// 2's kit chokes one of its pads, and while it fades Part 1's first hit
 /// of the next block plays, past the onset limit though it is.

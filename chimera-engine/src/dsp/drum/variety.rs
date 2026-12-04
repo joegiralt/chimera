@@ -252,16 +252,17 @@ static ROWS: [Row; Machine::ALL.len()] = [
             hit(G, Cents(200.0)),
         ]),
     },
-    // NIMBLE TOM: TONE TOM's.
+    // NIMBLE TOM: TONE TOM's cells, each drawn on its own: with the hit,
+    // SWEEP, CLICK and DRIVE lift its peak past the set level's 0.5 dB.
     Row {
         level_db: 2.0,
         pitch: pitch(15.0),
         cells: cells(&[
             cell(B, Scale(0.12)),
-            hit(C, Semis(2.0)),
+            cell(C, Semis(2.0)),
             cell(D, Scale(0.15)),
-            hit(E, Travel(0.10)),
-            hit(F, Travel(0.08)),
+            cell(E, Travel(0.10)),
+            cell(F, Travel(0.08)),
         ]),
     },
     // NIMBLE RIM: a stick's place on the rim.

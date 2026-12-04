@@ -36,6 +36,9 @@ ramped! {
 }
 
 impl Coefs {
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.reson.of.40"))]
     fn of(p: &ResonParams, s: &Strike) -> Coefs {
         let sr = s.sr;
         let f0 = p.pitch.get();
@@ -71,6 +74,12 @@ pub(in crate::dsp::drum) struct Resonator {
 }
 
 impl Resonator {
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.reson.new.77")
+    )]
     pub(super) fn new(p: &ResonParams, s: &Strike, seed: HitSeed) -> Resonator {
         let c = Coefs::of(p, s);
         Resonator {
@@ -90,6 +99,12 @@ impl Resonator {
     }
 
     /// Its coefficients ramp to `p`'s over the next block.
+    #[inline(never)]
+    #[optimize(size)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.reson.retarget.98")
+    )]
     pub(super) fn retarget(&mut self, p: &ResonParams, s: &Strike) {
         let l = &mut self.live;
         l.to = Coefs::of(p, s);
@@ -98,6 +113,16 @@ impl Resonator {
     }
 
     /// A ramp done: on its target exactly.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.reson.land.106")
+    )]
+    /// Its coefficients now and where they ramp: the tests'.
+    #[cfg(test)]
+    pub(super) fn ramp(&self) -> (&Coefs, &Coefs) {
+        (&self.live.now, &self.live.to)
+    }
+
     pub(super) fn land(&mut self) {
         let l = &mut self.live;
         if l.ramp == Ramp::Moving {
@@ -108,6 +133,10 @@ impl Resonator {
     }
 
     #[inline(never)]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.reson.render.116")
+    )]
     pub(super) fn render(&mut self, out: &mut Blk) {
         let Live {
             now: c, step: d, ..
@@ -125,6 +154,10 @@ impl Resonator {
     }
 
     /// Rung out: the ring and the click under −80 dB.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.reson.spent.133")
+    )]
     pub(super) fn spent(&self) -> bool {
         self.ring.spent() && self.live.now.click * self.click < FLOOR
     }

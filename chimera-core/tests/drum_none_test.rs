@@ -64,9 +64,10 @@ fn none_on(n: u8) -> Kit {
 // ---- codes and values ----
 
 /// NONE's code is the next free one, 13; every machine keeps its code and
-/// its MACHINE value, NONE's value past theirs.
+/// its MACHINE value, NONE's value past slice 1's, and NIMBLE's (ADR
+/// 0381) after NONE's, so no value moved.
 #[test]
-fn none_is_code_13_and_listed_last() {
+fn none_is_code_13_and_listed_after_slice_1() {
     assert_eq!(PadMachine::None.code(), 13);
     assert_eq!(PadMachine::None.disk_code(), 13);
     assert_eq!(PadMachine::None.disk_ident(), "NONE");
@@ -74,15 +75,16 @@ fn none_is_code_13_and_listed_last() {
     assert_eq!(PadMachine::ALL.len(), Machine::ALL.len() + 1);
     for (i, m) in Machine::ALL.into_iter().enumerate() {
         let pm = PadMachine::from(m);
-        assert_eq!(PadMachine::ALL[i], pm);
-        assert_eq!(pm.index(), m.index(), "{m:?} keeps its value");
+        let value = if i < Machine::SLICE_1 { i } else { i + 1 };
+        assert_eq!(PadMachine::ALL[value], pm);
+        assert_eq!(pm.index(), value, "{m:?} keeps its value");
         assert_eq!(pm.code(), m.code(), "{m:?} keeps its code");
         assert_eq!(pm.disk_ident(), m.disk_ident());
         assert_eq!(PadMachine::from_disk_code(m.code()), Some(pm));
         assert_eq!(pm.machine(), Some(m));
     }
-    assert_eq!(PadMachine::None.index(), Machine::ALL.len());
-    assert_eq!(*PadMachine::ALL.last().unwrap(), PadMachine::None);
+    assert_eq!(PadMachine::None.index(), 12);
+    assert_eq!(PadMachine::ALL[12], PadMachine::None);
     assert_eq!(PadMachine::None.machine(), None);
     for (i, m) in PadMachine::ALL.into_iter().enumerate() {
         assert_eq!(m.index(), i);
@@ -90,7 +92,7 @@ fn none_is_code_13_and_listed_last() {
     }
     assert_eq!(PadMachine::from_index(PadMachine::ALL.len()), None);
     assert_eq!(PadMachine::from_disk_code(0), None);
-    assert_eq!(PadMachine::from_disk_code(14), None);
+    assert_eq!(PadMachine::from_disk_code(20), None);
 }
 
 /// A NONE pad's bytes carry code 13 and read back NONE, its other bytes
@@ -119,7 +121,7 @@ fn an_old_kit_loads_as_before() {
         assert!((1..=12).contains(&b[0]), "{p:?}");
         assert_eq!(Pad::from_bytes(b, &d), d, "{p:?}");
         let mut unknown = b;
-        unknown[0] = 14;
+        unknown[0] = 20;
         let got = Pad::from_bytes(unknown, &d);
         assert_eq!(got.machine(), d.machine(), "{p:?}");
         assert_eq!(got.knobs(), d.knobs(), "{p:?}");
@@ -133,7 +135,7 @@ fn machine_s_cell_reads_and_writes_none() {
     let mut p = *Kit::DEFAULT.pad(pad(1));
     let none = PadMachine::None.index() as f32;
     let spec = p.spec(PadParams::MACHINE).unwrap();
-    assert_eq!(spec.max, none);
+    assert_eq!(spec.max, (PadMachine::ALL.len() - 1) as f32);
     p.write(PadParams::MACHINE, none);
     assert_eq!(p.machine(), PadMachine::None);
     assert_eq!(*p.knobs(), chimera_core::dsp::drum::types::KnobSet::ZERO);
@@ -144,8 +146,8 @@ fn machine_s_cell_reads_and_writes_none() {
         *p.knobs(),
         chimera_core::dsp::drum::types::KnobSet::defaults(Machine::MetalHat)
     );
-    // Past NONE: nothing written.
-    p.write(PadParams::MACHINE, none + 1.0);
+    // Past the list: nothing written.
+    p.write(PadParams::MACHINE, PadMachine::ALL.len() as f32);
     assert_eq!(p.machine(), PadMachine::Machine(Machine::MetalHat));
 }
 
@@ -356,15 +358,18 @@ fn drum_on(n: u8) -> UiState {
     ui
 }
 
-/// Turns pad `n`'s MACHINE to NONE through its cell.
-fn to_none(ui: &mut UiState) {
-    assert!(ui.edit_addr(P1, machine_addr(), 100, false));
+/// Turns pad `n`'s MACHINE to NONE through its cell: a turn up from its
+/// machine to NONE's value, past slice 1's.
+fn to_none(ui: &mut UiState, n: u8) {
+    let at = ui.project().kit(P1).pad(pad(n)).machine().index();
+    let up = i8::try_from(PadMachine::None.index() - at).unwrap();
+    assert!(ui.edit_addr(P1, machine_addr(), up, false));
 }
 
 #[test]
 fn machine_turns_to_none_and_its_cell_reads_none() {
     let mut ui = drum_on(3);
-    to_none(&mut ui);
+    to_none(&mut ui, 3);
     assert_eq!(ui.project().kit(P1).pad(pad(3)).machine(), PadMachine::None);
     let ctx = ui.slot_ctx_for_test();
     assert_eq!(ctx.pad, Some(PadMachine::None));
@@ -440,21 +445,38 @@ fn tonal_on_a_none_pad_says_it_plays_nothing() {
     let mut ui = drum_on(1);
     ui.project_mut().kit_mut(P1).set_tonal(Tonal::Pad(pad(2)));
     ui.select_pad(P1, pad(2));
-    to_none(&mut ui);
+    to_none(&mut ui, 2);
     let note = view::tonal_note(a, &ui.slot_ctx_for_test());
     assert_eq!(note.unwrap().as_str(), "NONE PLAYS NOTHING");
 }
 
 // ---- the glyph ----
 
-/// Every MACHINE value has its own mark; NONE's (bank 2's, `ui::notes`)
-/// is a shaded box with an X in the middle and no family badge, drawn
-/// in the icon's mark column.
+/// Every MACHINE value has its own glyph: its mark and family badge (a
+/// NIMBLE machine wears its instrument's mark under N, ADR 0381); NONE's
+/// (bank 2's, `ui::notes`) is a shaded box with an X in the middle and no
+/// family badge, drawn in the icon's mark column.
 #[test]
 fn every_machine_value_has_its_own_glyph() {
     use chimera_core::ui::notes::BLANK;
+    let glyphs: Vec<_> = Machine::ALL
+        .into_iter()
+        .map(|m| {
+            (
+                *kit_band::mark(kit_band::instrument(m)),
+                kit_band::family(m),
+            )
+        })
+        .collect();
+    for (a, x) in glyphs.iter().enumerate() {
+        for y in &glyphs[a + 1..] {
+            assert_ne!(x, y);
+        }
+        assert_ne!(x.0, BLANK);
+    }
     let marks: Vec<_> = Machine::ALL
         .into_iter()
+        .filter(|m| m.nimble().is_none())
         .map(|m| *kit_band::mark(kit_band::instrument(m)))
         .chain([BLANK])
         .collect();
