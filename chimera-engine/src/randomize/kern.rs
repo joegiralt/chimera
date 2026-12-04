@@ -13,6 +13,10 @@
 //! moves another's values. OUT LEVEL, PITCH, the sends and LFO 1 (the
 //! wheel's vibrato) are never touched.
 
+mod drum;
+
+pub use drum::roll_kit;
+
 use super::{Amount, Randomize};
 use crate::block::DiskCode;
 use crate::dsp::algo::algorithms::{ALGO_COUNT, AlgoId};
@@ -106,7 +110,7 @@ pub fn roll(s: &mut Sound, r: &Randomize) {
             EngineType::Va => va_osc(&mut p.va, n, &mut g(1)),
             EngineType::Modal => modal_osc(&mut p.modal, n, &mut g(1)),
             // A sample's own pitch and place: nothing safe to roll. DRUM's
-            // knobs are its pads', not the Sound's: none to roll yet.
+            // knobs are its pads' (`roll_kit`).
             EngineType::Tape | EngineType::Drum => {}
         }
     }
@@ -136,6 +140,33 @@ pub fn roll(s: &mut Sound, r: &Randomize) {
         let (n, g) = (r.mods.get(), &mut g(4));
         mods(&mut s.params, &mut s.mod_state, n, g);
     }
+}
+
+/// RANDOMIZE's turn on Part `part` of `project` (ADR 0232): its Sound
+/// rolled; on DRUM its pad or kit from the base kit (ADR 0372), which
+/// `held` keeps between turns.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_drum.roll.roll_part")
+)]
+pub fn roll_part(
+    project: &mut crate::project::Project,
+    held: &mut Option<super::KitBase>,
+    part: crate::project::PartId,
+    rolls: &Randomize,
+) {
+    if project.part(part).sound.engine() != EngineType::Drum {
+        roll(project.edit_part(part).sound, rolls);
+        return;
+    }
+    let pad = project.selected_pad(part);
+    let now = crate::project::kit_crc(Some(project.kit(part)));
+    let base = super::KitBase::take(held, part, now, project.kit(part));
+    let from = *base.kit();
+    roll_kit(project.kit_mut(part), &from, pad, rolls);
+    base.rolled(crate::project::kit_crc(Some(project.kit(part))));
 }
 
 /// Stock's envelope families: ENV's 1, 2 and 3.

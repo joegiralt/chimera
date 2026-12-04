@@ -50,7 +50,7 @@ mod encode;
 mod kit;
 
 pub use encode::{encode_new_project, encode_project, project_crc};
-pub(super) use kit::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds};
+pub(super) use kit::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety};
 
 const FX_BLOCKS: [BlockRef; 5] = [
     BlockRef::Chorus,

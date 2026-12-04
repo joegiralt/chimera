@@ -7,11 +7,11 @@
 use chimera_hal::store::StoreError;
 
 use crate::block::DiskCode;
-use crate::dsp::drum::types::{Kit, PadId, PadSet, Tonal};
+use crate::dsp::drum::types::{Kit, KitVariety, PadId, PadSet, Tonal};
 use crate::params::EngineType;
 use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter, records_crc};
 
-use super::super::codec::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds};
+use super::super::codec::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety};
 use super::super::{PartId, Project};
 use super::{FileKit, KitCrc, KitFound, KitMark, KitScan, KitSeen};
 
@@ -21,17 +21,41 @@ use super::{FileKit, KitCrc, KitFound, KitMark, KitScan, KitSeen};
 pub(super) fn put(kit: &Kit, w: &mut RecordWriter<'_>) -> Result<KitCrc, StoreError> {
     put_kit(w, Some(kit))?;
     put_kit_sounds(w, Some(kit))?;
+    put_kit_variety(w, Some(kit))?;
     Ok(kit_crc(Some(kit)))
 }
 
-/// `None` is `Kit::DEFAULT`'s.
+/// `None` is `Kit::DEFAULT`'s. RANDOMIZE's base kit keys on it too
+/// (`randomize::KitBase`, ADR 0372).
 #[inline(never)]
 #[optimize(size)]
-fn kit_crc(kit: Option<&Kit>) -> KitCrc {
+pub(crate) fn kit_crc(kit: Option<&Kit>) -> KitCrc {
     KitCrc(records_crc(&[], |w| {
         put_kit(w, kit)?;
-        put_kit_sounds(w, kit)
+        put_kit_sounds(w, kit)?;
+        put_kit_variety(w, kit)
     }))
+}
+
+/// A project Part's `KitVariety` record (`KitDoor::put_variety`).
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn put_variety(
+    writer: &mut RecordWriter<'_>,
+    kit: Option<&Kit>,
+) -> Result<(), StoreError> {
+    put_kit_variety(writer, kit)
+}
+
+/// A project Part's `KitVariety` record read (`KitDoor::read_variety`).
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn read_variety(
+    read: &mut KitRead,
+    payload: &[u8],
+    kit: Option<&mut Kit>,
+) -> Result<bool, FileError> {
+    read.variety(payload, kit)
 }
 
 /// `kit` back to `Kit::DEFAULT`, in place.
@@ -41,6 +65,8 @@ fn reset(kit: &mut Kit) {
         *kit.pad_mut(p) = Kit::default_pad(p);
     }
     kit.set_tonal(Tonal::Off);
+    kit.set_variety(KitVariety::DEFAULT);
+    kit.keep_variety(None);
 }
 
 /// A kit record belongs to a DRUM Sound's file only, after its `Engine`.
@@ -86,6 +112,11 @@ pub(super) fn scan(
         RecordTag::KitSound => {
             in_drum(scan)?;
             scan.lossy |= scan.read.sound(p, kit)?;
+            Ok(())
+        }
+        RecordTag::KitVariety => {
+            in_drum(scan)?;
+            scan.lossy |= scan.read.variety(p, kit)?;
             Ok(())
         }
         // The Sound's, or a project's the Sound's check refuses.

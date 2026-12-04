@@ -4,7 +4,7 @@
 use super::{AfterFade, Voice};
 use crate::dsp::algo::engine::AlgoLive;
 use crate::dsp::drum::engine::MidSide;
-use crate::dsp::drum::types::{DrumHit, HitSeed, KernelBill, SampleRate};
+use crate::dsp::drum::types::{DrumHit, HitSeed, KernelBill, SampleRate, VariedHit};
 use crate::dsp::drum::view::KIT_VIEW;
 use crate::dsp::engines::{EngineCtx, EngineSlot, SlotKind};
 use crate::dsp::envelope::Envelope;
@@ -94,14 +94,14 @@ impl Voice {
     }
 
     /// `hit` at `velocity` on a voice at rest, from `key`, its noise seeded
-    /// `seed`. Never on a voice sounding or fading, nor on a Sound other
+    /// `seed`, as its VARIETY drew it if it did (ADR 0372). Never on a voice sounding or fading, nor on a Sound other
     /// than DRUM: the `Instrument` waits a voice's fade out itself (its
     /// `waiting`), so no hit is ever queued inside a voice to replay into
     /// a slot of another engine. Returns whether it started.
     pub fn strike(
         &mut self,
         key: MidiNote,
-        (hit, seed): (&DrumHit, HitSeed),
+        (hit, seed, varied): (&DrumHit, HitSeed, Option<&VariedHit>),
         velocity: Velocity,
         params: &ParamSnapshot,
         ctx: &mut EngineCtx<'_>,
@@ -110,7 +110,7 @@ impl Voice {
             return false;
         }
         self.held = true;
-        self.trigger(key, velocity, params, None, Some((hit, seed)), ctx);
+        self.trigger(key, velocity, params, None, Some((hit, seed, varied)), ctx);
         true
     }
 
@@ -170,7 +170,7 @@ impl Voice {
         velocity: Velocity,
         params: &ParamSnapshot,
         source: Option<SourceId>,
-        hit: Option<(&DrumHit, HitSeed)>,
+        hit: Option<(&DrumHit, HitSeed, Option<&VariedHit>)>,
         ctx: &mut EngineCtx<'_>,
     ) {
         let pool = &mut *ctx.sym;
@@ -224,9 +224,9 @@ impl Voice {
         let t0 = crate::probe::now();
         self.slot
             .note_on(note, velocity, params, self.sample_rate, source, ctx);
-        if let (Some((hit, seed)), EngineSlot::Drum(d)) = (hit, &mut self.slot) {
+        if let (Some((hit, seed, varied)), EngineSlot::Drum(d)) = (hit, &mut self.slot) {
             let sr = SampleRate::new(self.sample_rate).unwrap_or(SampleRate::HW);
-            d.strike(hit, velocity, seed, sr);
+            d.strike(hit, velocity, (seed, varied), sr);
             d.watch(KIT_VIEW.seq(ctx.part));
         }
         #[cfg(feature = "probe")]

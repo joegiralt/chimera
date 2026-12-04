@@ -16,7 +16,7 @@ use chimera_core::params::EngineType;
 use chimera_core::part::PartParams;
 use chimera_core::preset::Sound;
 use chimera_core::randomize::kern::roll;
-use chimera_core::randomize::{Amount, Randomize, Seed};
+use chimera_core::randomize::{Amount, Randomize, Seed, Target};
 use chimera_core::{MidiNote, Velocity};
 use common::db_floored;
 use common::sweep::{BPS, Bench, Patch, Tape};
@@ -37,6 +37,7 @@ fn case(k: usize) -> Randomize {
         tone: a(2),
         mods: a(3),
         seed: Seed::new((k * 37 % 256) as u8),
+        target: Target::Pad,
     }
 }
 
@@ -49,6 +50,7 @@ fn every(k: usize) -> Randomize {
         tone: a(2),
         mods: a(3),
         seed: Seed::new((k * 53 % 256) as u8),
+        target: Target::Pad,
     }
 }
 
@@ -90,6 +92,7 @@ fn off_leaves_the_sound_as_it_is() {
         tone: Amount::OFF,
         mods: Amount::OFF,
         seed: Seed::new(9),
+        target: Target::Pad,
     };
     for e in ENGINES {
         assert!(rolled(e, &off).bits_eq(&Sound::init(e)), "{e:?}");
@@ -310,6 +313,7 @@ fn every_roll_plays_never_silent_never_deafening() {
                 tone: Amount::new(3),
                 mods: Amount::new(3),
                 seed: Seed::new((k * 101 % 256) as u8),
+                target: Target::Pad,
             };
             let mut over = rolled(e, &wild);
             roll(&mut over, &r);

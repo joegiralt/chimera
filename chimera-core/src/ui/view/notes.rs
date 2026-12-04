@@ -280,6 +280,8 @@ pub fn is_dimmed(v: &View, sound: &Sound, ctx: &SlotCtx) -> bool {
                 },
             ..
         } => ctx.pad_kind.modes().len() == 1,
+        // RANDOMIZE's TARGET picks a pad or the kit: DRUM's alone (ADR 0372).
+        View::Param { addr, .. } if addr == super::RANDOM_TARGET => !ctx.drum,
         View::Param { addr, .. } => dimmed(addr, sound) || delay_note(addr, ctx).is_some(),
         _ => false,
     }

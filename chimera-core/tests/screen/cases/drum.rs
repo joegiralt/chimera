@@ -50,6 +50,19 @@ pub const CASES: &[ScreenCase] = &[
         feed(ui, Input::turn(EncoderId::B, 1));
         feed(ui, Input::turn(EncoderId::B, -1));
     }),
+    // KEYS on pad 3, VARIETY turned to 64 (ADR 0372): the pad step's
+    // gesture and what VARIETY does to a hit.
+    ("drum_keys_variety", |ui| {
+        load_init(ui, EngineType::Drum);
+        feed(ui, Input::turn(EncoderId::A, 2));
+        tap(ui, ButtonId::Edit);
+        feed(ui, Input::turn(EncoderId::D, 64));
+    }),
+    // KIT on pad 1, KIT VARIETY turned to 150 %.
+    ("drum_kit_variety", |ui| {
+        load_init(ui, EngineType::Drum);
+        feed(ui, Input::turn(EncoderId::F, 50));
+    }),
     // KEYS on pad 3, CHOKE turned A to OFF: a 9th voice group, held
     // dimmed with its reason (ADR 0280).
     ("drum_keys_ninth", |ui| {

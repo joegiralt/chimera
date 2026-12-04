@@ -342,11 +342,11 @@ fn pad_pages_cells() {
     };
     assert_eq!(
         labels(&DRUM_KIT),
-        ["PAD", "MACHINE", "LEVEL", "PAN", "TONAL", "--"]
+        ["PAD", "MACHINE", "LEVEL", "PAN", "TONAL", "KIT VARIETY"]
     );
     assert_eq!(
         labels(&DRUM_KEYS),
-        ["PAD", "CHOKE", "RETRIG", "--", "--", "--"]
+        ["PAD", "CHOKE", "RETRIG", "VARIETY", "--", "--"]
     );
     // Pad 1 is TONE KICK.
     assert_eq!(
@@ -542,4 +542,46 @@ fn pad_follow_idle_holds_per_part() {
     ui.go_for_test(Location::pages(P1, home));
     ui.pad_struck(P1, pad(7));
     assert_eq!(ui.selected_pad(P1), pad(1), "Part 1 still held");
+}
+
+/// RANDOMIZE's TARGET (ADR 0372): live and hinted on DRUM, dimmed on
+/// another engine; DRUM's roll cells say they roll a pad or the kit; the
+/// VARIETY cells keep the pad step's gesture.
+#[test]
+fn target_is_drums_and_the_cells_say_what_they_do() {
+    use chimera_core::ui::settings::leaves::RANDOM;
+    let on_drum = drum();
+    let ctx = on_drum.slot_ctx_for_test();
+    let sound = &on_drum.project().part(PartId::ALL[0]).sound;
+    let target = view::view(&RANDOM, 5, &ctx);
+    assert!(
+        !view::is_dimmed(&target, sound, &ctx),
+        "TARGET live on DRUM"
+    );
+    assert_eq!(target.hint(&ctx), view::TARGET_HINT);
+    assert_eq!(view::view(&RANDOM, 4, &ctx).hint(&ctx), view::ROLL_KIT_HINT);
+    let mut on_algo = stack_ui();
+    load_init(&mut on_algo, EngineType::Algo);
+    let algo_ctx = on_algo.slot_ctx_for_test();
+    let algo_sound = &on_algo.project().part(PartId::ALL[0]).sound;
+    let target = view::view(&RANDOM, 5, &algo_ctx);
+    assert!(
+        view::is_dimmed(&target, algo_sound, &algo_ctx),
+        "TARGET dimmed off DRUM"
+    );
+    assert_eq!(
+        view::view(&RANDOM, 4, &algo_ctx).hint(&algo_ctx),
+        view::ROLL_HINT
+    );
+    let pad_hint = |def: &BlockDef, slot| view::view(def, slot, &ctx).hint(&ctx)[0];
+    assert_eq!(
+        pad_hint(&DRUM_KEYS, 3),
+        view::PAD_HINT[0],
+        "VARIETY steps the pad"
+    );
+    assert_eq!(
+        pad_hint(&DRUM_KIT, 5),
+        view::PAD_HINT[0],
+        "KIT VARIETY steps the pad"
+    );
 }
