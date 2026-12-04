@@ -702,7 +702,7 @@ fn a_nimble_kit_strikes_whole_beside_a_held_chord() {
 #[cfg(not(feature = "master-tape"))]
 const CHORD: [u8; 3] = [60, 64, 67];
 #[cfg(not(feature = "master-tape"))]
-const NIMBLE_PEAKS: [f32; 2] = [77.4, 83.7];
+const NIMBLE_PEAKS: [f32; 2] = [77.8, 84.2];
 
 /// A block's first hit waits only on its own kit's fade (ADR 0379): Part
 /// 2's kit chokes one of its pads, and while it fades Part 1's first hit

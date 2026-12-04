@@ -165,7 +165,10 @@ impl SvfCoefs {
         unsafe(link_section = ".bank2_nimble.parts.band.134")
     )]
     pub(super) fn band(hz: f32, q: f32, sr: SampleRate) -> SvfCoefs {
-        let g = libm::tanf(core::f32::consts::PI * top(hz, sr) / sr.hz());
+        // tan as sin over cos: both are bank 1's already, where `tanf`
+        // would be one more libm routine for NIMBLE alone.
+        let x = core::f32::consts::PI * top(hz, sr) / sr.hz();
+        let g = libm::sinf(x) / libm::cosf(x);
         let k = 1.0 / q.max(0.05);
         let a1 = 1.0 / (1.0 + g * (g + k));
         SvfCoefs {
