@@ -112,7 +112,8 @@ pub static LIVE_SNAP: BlockDef = BlockDef {
 };
 
 /// PART › RANDOMIZE (ADR 0232): four amounts and the seed. A turn of any
-/// rolls the active Part's Sound.
+/// rolls the active Part's Sound; on DRUM its pad or kit, as TARGET says
+/// (ADR 0372).
 pub static RANDOM: BlockDef = BlockDef {
     id: 112,
     name: "Randomize",
@@ -125,7 +126,7 @@ pub static RANDOM: BlockDef = BlockDef {
         ParamSlot::param(BlockRef::Random, Randomize::TONE),
         ParamSlot::param(BlockRef::Random, Randomize::MOD),
         ParamSlot::param(BlockRef::Random, Randomize::SEED),
-        ParamSlot::EMPTY,
+        ParamSlot::param(BlockRef::Random, Randomize::TARGET),
     ],
 };
 

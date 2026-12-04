@@ -205,6 +205,8 @@ pub struct UiState {
     midi: MidiSettings,
     /// SETTINGS › PART › RANDOMIZE's amounts and seed: never stored.
     random: Randomize,
+    /// RANDOMIZE's base kit on a DRUM Part (ADR 0372): never stored.
+    kit_base: Option<crate::randomize::KitBase>,
     /// The screensaver's idle timer, whether it has been drawn since the
     /// screen last woke, and the frames since it last redrew.
     idle: saver::Idle,
@@ -341,6 +343,7 @@ crate::in_place::field_list!(UiState => UiState {
     algo_first,
     midi,
     random,
+    kit_base,
     idle,
     saver_drawn,
     saver_frames,
@@ -463,6 +466,7 @@ impl UiState {
             addr_of_mut!((*p).algo_first).write(theme.algo_first);
             addr_of_mut!((*p).midi).write(midi);
             addr_of_mut!((*p).random).write(Randomize::DEFAULT);
+            addr_of_mut!((*p).kit_base).write(None);
             addr_of_mut!((*p).idle).write(saver::Idle::new());
             addr_of_mut!((*p).saver_drawn).write(false);
             addr_of_mut!((*p).saver_frames).write(saver::REDRAW_FRAMES);

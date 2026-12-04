@@ -407,6 +407,7 @@ fn values(b: BlockRef, spec: &ParamSpec) -> Value {
             | ValFmt::Bi
             | ValFmt::Int(_)
             | ValFmt::OneBased(_)
+            | ValFmt::Percent(_)
             | ValFmt::Signed(_)
             | ValFmt::Pan
             | ValFmt::Route
@@ -454,6 +455,7 @@ fn codes(b: BlockRef, spec: &ParamSpec) -> Vec<(u8, String)> {
         | ValFmt::Inf
         | ValFmt::Bi
         | ValFmt::Int(_)
+        | ValFmt::Percent(_)
         | ValFmt::Signed(_)
         | ValFmt::Tenths(_)
         | ValFmt::Pan

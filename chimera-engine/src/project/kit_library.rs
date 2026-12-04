@@ -7,9 +7,11 @@
 
 mod kern;
 
+pub(crate) use kern::kit_crc;
+
 use chimera_hal::store::StoreError;
 
-use crate::dsp::drum::types::{Kit, PadSet};
+use crate::dsp::drum::types::{Kit, KitVarietyBytes, PadSet};
 use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter};
 
 use super::codec::KitRead;
@@ -170,7 +172,13 @@ pub struct KitDoor {
     found: fn(&KitScan) -> Result<KitFound, FileError>,
     land: fn(&mut Project, PartId, KitFound),
     seen: fn(&Project, PartId) -> KitSeen,
+    put_variety: fn(&mut RecordWriter<'_>, Option<&Kit>) -> Result<(), StoreError>,
+    read_variety: ReadVariety,
 }
+
+/// `KitDoor::read_variety`'s entry.
+type ReadVariety =
+    fn(&mut super::codec::KitRead, &[u8], Option<&mut Kit>) -> Result<bool, FileError>;
 
 #[cfg(feature = "bank2")]
 // SAFETY: `bank2.x` links `KIT_DOOR`, a `KitDoor`, at `KIT_DOOR_ADDR` in
@@ -198,6 +206,8 @@ impl KitDoor {
         found: kern::found,
         land: kern::land,
         seen: kern::seen,
+        put_variety: kern::put_variety,
+        read_variety: kern::read_variety,
     };
 
     /// `f` on the kit's table: bank 2's through the door on the unit,
@@ -219,6 +229,45 @@ impl KitDoor {
             }
             Some(f(&KitDoor::OWN))
         }
+    }
+
+    /// A project Part's `KitVariety` record (ADR 0372), bank 2's: closed,
+    /// the one the kit kept unread, as read.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(crate) fn put_variety(
+        writer: &mut RecordWriter<'_>,
+        kit: Option<&Kit>,
+    ) -> Result<(), StoreError> {
+        let opened = Self::with(|door| (door.put_variety)(&mut *writer, kit));
+        opened.unwrap_or_else(|| match kit.and_then(Kit::kept_variety) {
+            Some(raw) => writer.put(RecordTag::KitVariety, raw),
+            None => Ok(()),
+        })
+    }
+
+    /// A project Part's `KitVariety` record onto `kit` if given (ADR
+    /// 0372), bank 2's; whether a save would write other bytes. Closed,
+    /// kept unread on `kit` (which plays as set) for `put_variety` to
+    /// write back. A closed read checks the length alone (`Bounds`): a
+    /// record before its `Kit`, or a second, which open is `Corrupt`, is
+    /// kept; this firmware's writer makes neither.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(crate) fn read_variety(
+        read: &mut super::codec::KitRead,
+        payload: &[u8],
+        kit: Option<&mut Kit>,
+    ) -> Result<bool, FileError> {
+        let mut kit = kit;
+        let opened = Self::with(|door| (door.read_variety)(read, payload, kit.as_deref_mut()));
+        opened.unwrap_or_else(|| {
+            let raw = KitVarietyBytes::try_from(payload).map_err(|_| FileError::Bounds)?;
+            if let Some(kit) = kit {
+                kit.keep_variety(Some(raw));
+            }
+            Ok(false)
+        })
     }
 
     /// `kit`'s records after a DRUM library Sound's: a `Kit`, then a
@@ -244,7 +293,10 @@ impl KitDoor {
     ) -> Result<bool, FileError> {
         let mine = matches!(
             e,
-            Event::Record(ReadTag::Known(RecordTag::Kit | RecordTag::KitSound), _)
+            Event::Record(
+                ReadTag::Known(RecordTag::Kit | RecordTag::KitSound | RecordTag::KitVariety),
+                _
+            )
         );
         Self::with(|d| (d.scan)(scan, e, kit)).unwrap_or(Ok(()))?;
         Ok(mine)

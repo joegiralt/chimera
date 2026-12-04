@@ -115,6 +115,11 @@ pub enum RecordTag {
     /// `Kit`. One a pad, as a whole kit's 684 B is past `MAX_RECORD_LEN`.
     /// Not critical: a firmware before slice 2 plays the Sound's filter.
     KitSound,
+    /// A project Part's or library kit's VARIETY (ADR 0372): each pad's,
+    /// pads 1–12 in order, then KIT VARIETY's percent, 13 B. After the
+    /// `KitSound`s, and only when the kit varies. Not critical: 0.4.0
+    /// skips it and plays every hit as set.
+    KitVariety,
 }
 
 impl RecordTag {
@@ -154,6 +159,7 @@ impl RecordTag {
             RecordTag::Scala => 0x0023,
             RecordTag::Kit => 0x0024,
             RecordTag::KitSound => 0x0025,
+            RecordTag::KitVariety => 0x0026,
             RecordTag::MapRows => 0x8024,
         }
     }
@@ -194,6 +200,7 @@ impl RecordTag {
             0x0023 => RecordTag::Scala,
             0x0024 => RecordTag::Kit,
             0x0025 => RecordTag::KitSound,
+            0x0026 => RecordTag::KitVariety,
             0x8024 => RecordTag::MapRows,
             _ => return None,
         })

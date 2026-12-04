@@ -605,6 +605,16 @@ fn a_malformed_kit_refuses_the_file() {
     );
     // A kit in part: pad sounds with no `Kit`.
     assert_eq!(refused(&[pad_rec(0), pad_rec(1)], false), corrupt);
+    // VARIETY (ADR 0372): the wrong length, a second, or with no `Kit`.
+    assert_eq!(
+        refused(&[kit_rec(), (RecordTag::KitVariety, vec![0; 12])], false),
+        bounds
+    );
+    assert_eq!(
+        refused(&[kit_rec(), variety_rec(), variety_rec()], false),
+        corrupt
+    );
+    assert_eq!(refused(&[variety_rec()], false), corrupt);
     // Before `Engine`.
     assert_eq!(refused(&[kit_rec()], true), corrupt);
     // In a file of any other engine.
@@ -620,7 +630,50 @@ fn a_malformed_kit_refuses_the_file() {
             corrupt,
             "{e:?}"
         );
+        assert_eq!(
+            read_raw(&s, &[variety_rec()], false).unwrap_err(),
+            corrupt,
+            "{e:?}"
+        );
     }
+}
+
+/// A `KitVariety` payload: pad 1 at 64, KIT at 150 %.
+fn variety_rec() -> (RecordTag, Vec<u8>) {
+    let mut bytes = vec![0; 13];
+    bytes[0] = 64;
+    bytes[12] = 150;
+    (RecordTag::KitVariety, bytes)
+}
+
+/// ADR 0372: a varied kit's VARIETY goes to the library and back; a kit
+/// that doesn't vary writes no record.
+#[test]
+fn a_kits_variety_goes_to_the_library_and_back() {
+    use chimera_core::dsp::drum::types::{KitVariety, Variety};
+    let (mut project, _) = drum_project();
+    edit_kit(&mut project, P1);
+    let mut st = card();
+    let plain = save_part(&mut st, &mut project, P1);
+    assert!(!tags(&mut st, plain).contains(&RecordTag::KitVariety.code()));
+    let kit = project.kit_mut(P1);
+    kit.pad_mut(PadId::ALL[7])
+        .set_variety(Variety::new(U7::new(96).unwrap()));
+    kit.set_variety(KitVariety::new(180).unwrap());
+    let want: Kit = *project.kit(P1);
+    let file = save_part(&mut st, &mut project, P1);
+    let saved = tags(&mut st, file);
+    assert_eq!(
+        saved
+            .iter()
+            .filter(|&&tag| tag == RecordTag::KitVariety.code())
+            .count(),
+        1
+    );
+    let (mut loaded, template) = Project::boxed();
+    load(&mut st, &mut loaded, template, P1, file);
+    assert_eq!(*loaded.kit(P1), want);
+    assert_eq!(part_status(&loaded, P1), PartStatus::Clean);
 }
 
 /// ADR 0269: a `Kit` with some pads' sounds missing loads, and those

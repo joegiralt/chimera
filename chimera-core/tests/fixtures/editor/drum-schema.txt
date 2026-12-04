@@ -452,6 +452,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 10 PAD1_KEYS of 165
 panel PAD1_KEYS -
@@ -464,6 +465,7 @@ opt PAD1.CHOKE 4 "D"
 param PAD1.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD1.RETRIG 0 "STACK"
 opt PAD1.RETRIG 1 "CUT"
+param PAD1.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 11 PAD1_MCH of 165
 panel PAD1_MCH TONE-KICK
@@ -956,6 +958,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 23 PAD2_KEYS of 165
 panel PAD2_KEYS -
@@ -968,6 +971,7 @@ opt PAD2.CHOKE 4 "D"
 param PAD2.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD2.RETRIG 0 "STACK"
 opt PAD2.RETRIG 1 "CUT"
+param PAD2.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 24 PAD2_MCH of 165
 panel PAD2_MCH TONE-KICK
@@ -1460,6 +1464,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 36 PAD3_KEYS of 165
 panel PAD3_KEYS -
@@ -1472,6 +1477,7 @@ opt PAD3.CHOKE 4 "D"
 param PAD3.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD3.RETRIG 0 "STACK"
 opt PAD3.RETRIG 1 "CUT"
+param PAD3.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 37 PAD3_MCH of 165
 panel PAD3_MCH TONE-KICK
@@ -1964,6 +1970,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 49 PAD4_KEYS of 165
 panel PAD4_KEYS -
@@ -1976,6 +1983,7 @@ opt PAD4.CHOKE 4 "D"
 param PAD4.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD4.RETRIG 0 "STACK"
 opt PAD4.RETRIG 1 "CUT"
+param PAD4.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 50 PAD4_MCH of 165
 panel PAD4_MCH TONE-KICK
@@ -2468,6 +2476,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 62 PAD5_KEYS of 165
 panel PAD5_KEYS -
@@ -2480,6 +2489,7 @@ opt PAD5.CHOKE 4 "D"
 param PAD5.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD5.RETRIG 0 "STACK"
 opt PAD5.RETRIG 1 "CUT"
+param PAD5.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 63 PAD5_MCH of 165
 panel PAD5_MCH TONE-KICK
@@ -2972,6 +2982,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 75 PAD6_KEYS of 165
 panel PAD6_KEYS -
@@ -2984,6 +2995,7 @@ opt PAD6.CHOKE 4 "D"
 param PAD6.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD6.RETRIG 0 "STACK"
 opt PAD6.RETRIG 1 "CUT"
+param PAD6.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 76 PAD6_MCH of 165
 panel PAD6_MCH TONE-KICK
@@ -3476,6 +3488,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 88 PAD7_KEYS of 165
 panel PAD7_KEYS -
@@ -3488,6 +3501,7 @@ opt PAD7.CHOKE 4 "D"
 param PAD7.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD7.RETRIG 0 "STACK"
 opt PAD7.RETRIG 1 "CUT"
+param PAD7.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 89 PAD7_MCH of 165
 panel PAD7_MCH TONE-KICK
@@ -3980,6 +3994,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 101 PAD8_KEYS of 165
 panel PAD8_KEYS -
@@ -3992,6 +4007,7 @@ opt PAD8.CHOKE 4 "D"
 param PAD8.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD8.RETRIG 0 "STACK"
 opt PAD8.RETRIG 1 "CUT"
+param PAD8.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 102 PAD8_MCH of 165
 panel PAD8_MCH TONE-KICK
@@ -4484,6 +4500,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 114 PAD9_KEYS of 165
 panel PAD9_KEYS -
@@ -4496,6 +4513,7 @@ opt PAD9.CHOKE 4 "D"
 param PAD9.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD9.RETRIG 0 "STACK"
 opt PAD9.RETRIG 1 "CUT"
+param PAD9.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 115 PAD9_MCH of 165
 panel PAD9_MCH TONE-KICK
@@ -4988,6 +5006,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 127 PAD10_KEYS of 165
 panel PAD10_KEYS -
@@ -5000,6 +5019,7 @@ opt PAD10.CHOKE 4 "D"
 param PAD10.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD10.RETRIG 0 "STACK"
 opt PAD10.RETRIG 1 "CUT"
+param PAD10.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 128 PAD10_MCH of 165
 panel PAD10_MCH TONE-KICK
@@ -5492,6 +5512,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 140 PAD11_KEYS of 165
 panel PAD11_KEYS -
@@ -5504,6 +5525,7 @@ opt PAD11.CHOKE 4 "D"
 param PAD11.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD11.RETRIG 0 "STACK"
 opt PAD11.RETRIG 1 "CUT"
+param PAD11.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 141 PAD11_MCH of 165
 panel PAD11_MCH TONE-KICK
@@ -5996,6 +6018,7 @@ opt KIT.TONAL 9 "09"
 opt KIT.TONAL 10 "10"
 opt KIT.TONAL 11 "11"
 opt KIT.TONAL 12 "12"
+param KIT.VARIETY "KIT VARIETY" stepped lin 0 200 1 100 -
 OK
 page 153 PAD12_KEYS of 165
 panel PAD12_KEYS -
@@ -6008,6 +6031,7 @@ opt PAD12.CHOKE 4 "D"
 param PAD12.RETRIG "RETRIG" choice lin 0 1 1 1 -
 opt PAD12.RETRIG 0 "STACK"
 opt PAD12.RETRIG 1 "CUT"
+param PAD12.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 154 PAD12_MCH of 165
 panel PAD12_MCH TONE-KICK

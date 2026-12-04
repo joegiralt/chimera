@@ -14,9 +14,11 @@ use crate::dsp::tape_engine::params::Retrig;
 
 mod machine;
 mod units;
+mod variety;
 
 pub use machine::{Kernel, KernelBill, Machine, PadMachine, PulsePace, Ticking};
 pub use units::{Gain, HitSeed, PerSecond, Ratio, SampleRate, Seconds, Semis};
+pub use variety::{HitVariety, KIT_VARIETY_BYTES, KitVariety, KitVarietyBytes, VariedHit, Variety};
 
 /// Pads in a kit.
 const PADS: u8 = 12;
@@ -128,6 +130,20 @@ impl Knob {
     pub const MAIN: [Knob; 6] = [Knob::A, Knob::B, Knob::C, Knob::D, Knob::E, Knob::F];
     /// MORE's two.
     pub const MORE: [Knob; 2] = [Knob::G, Knob::H];
+
+    /// Its place in `ALL`.
+    pub const fn index(self) -> usize {
+        match self {
+            Knob::A => 0,
+            Knob::B => 1,
+            Knob::C => 2,
+            Knob::D => 3,
+            Knob::E => 4,
+            Knob::F => 5,
+            Knob::G => 6,
+            Knob::H => 7,
+        }
+    }
 }
 
 /// A knob's stored position, 0..=127.
@@ -354,6 +370,8 @@ pub struct Pad {
     pan: Pan,
     choke: ChokeGroup,
     retrig: Retrig,
+    /// Not in its 13 bytes: the `KitVariety` record's (ADR 0372).
+    variety: Variety,
     sound: PadSound,
 }
 
@@ -373,6 +391,7 @@ impl Pad {
             pan,
             choke,
             retrig,
+            variety: Variety::ZERO,
             sound: PadSound::DEFAULT,
         }
     }
@@ -414,6 +433,10 @@ impl Pad {
         self.retrig
     }
 
+    pub const fn variety(&self) -> Variety {
+        self.variety
+    }
+
     pub fn set_machine(&mut self, m: PadMachine) {
         self.machine = m;
     }
@@ -438,6 +461,10 @@ impl Pad {
         self.retrig = r;
     }
 
+    pub fn set_variety(&mut self, variety: Variety) {
+        self.variety = variety;
+    }
+
     /// The pad as 13 bytes: machine, knobs A–H, level, pan, choke, RETRIG.
     /// The `Kit` record's layout, frozen (ADR 0045), and the kit view's.
     pub fn to_bytes(&self) -> PadBytes {
@@ -456,8 +483,8 @@ impl Pad {
     /// A pad from `to_bytes`' bytes, `d` the pad's default: an unknown
     /// machine is `d`'s with its knobs (a newer firmware's machine), an
     /// unknown choke or RETRIG code `d`'s, a byte past its range held to
-    /// it; the sound is `d`'s (not in these bytes). Total: any bytes are a
-    /// pad.
+    /// it; the sound and VARIETY are `d`'s (not in these bytes). Total:
+    /// any bytes are a pad.
     pub fn from_bytes(b: PadBytes, d: &Pad) -> Pad {
         let [m, knobs @ .., level, pan, choke, retrig] = b;
         let u7 = |v: u8| U7::new(v).unwrap_or(U7::MAX);
@@ -472,6 +499,7 @@ impl Pad {
             pan: Pan::clamped(pan as i8),
             choke: ChokeGroup::from_disk_code(choke).unwrap_or(d.choke),
             retrig: Retrig::from_disk_code(retrig).unwrap_or(d.retrig),
+            variety: d.variety,
             sound: d.sound,
         }
     }
@@ -482,6 +510,10 @@ impl Pad {
 pub struct Kit {
     pads: [Pad; PADS as usize],
     tonal: Tonal,
+    variety: KitVariety,
+    /// A `KitVariety` record a closed door left unread: written back as
+    /// read, so a save never drops what bank 2 would play (ADR 0372).
+    kept_variety: Option<KitVarietyBytes>,
 }
 
 impl Kit {
@@ -501,6 +533,8 @@ impl Kit {
         Kit {
             pads,
             tonal: Tonal::Off,
+            variety: KitVariety::DEFAULT,
+            kept_variety: None,
         }
     };
 
@@ -553,6 +587,8 @@ impl Kit {
             self.pads[p.index()] = Kit::default_pad(p);
         }
         self.tonal = Tonal::Off;
+        self.variety = KitVariety::DEFAULT;
+        self.kept_variety = None;
     }
 
     /// `DEFAULT`, built at run time (`default_pad`).
@@ -561,6 +597,8 @@ impl Kit {
         Kit {
             pads: PadId::ALL.map(Kit::default_pad),
             tonal: Tonal::Off,
+            variety: KitVariety::DEFAULT,
+            kept_variety: None,
         }
     }
 
@@ -578,6 +616,29 @@ impl Kit {
 
     pub fn set_tonal(&mut self, t: Tonal) {
         self.tonal = t;
+    }
+
+    /// KIT VARIETY (ADR 0372).
+    pub const fn variety(&self) -> KitVariety {
+        self.variety
+    }
+
+    pub fn set_variety(&mut self, variety: KitVariety) {
+        self.variety = variety;
+    }
+
+    /// The `KitVariety` record a closed door left unread, if any.
+    pub const fn kept_variety(&self) -> Option<&KitVarietyBytes> {
+        self.kept_variety.as_ref()
+    }
+
+    pub fn keep_variety(&mut self, kept: Option<KitVarietyBytes>) {
+        self.kept_variety = kept;
+    }
+
+    /// Pad `pad`'s VARIETY scaled by the kit's: what its hits draw at.
+    pub fn hit_variety(&self, pad: PadId) -> u8 {
+        HitVariety::of(self.pad(pad).variety, self.variety)
     }
 }
 
@@ -616,6 +677,7 @@ pub struct DrumHit {
     machine: Machine,
     params: Pad,
     pitch: Transpose,
+    variety: HitVariety,
 }
 
 impl DrumHit {
@@ -628,6 +690,7 @@ impl DrumHit {
                 machine,
                 params,
                 pitch,
+                variety: HitVariety::NONE,
             }),
             PadMachine::None => None,
         }
@@ -648,6 +711,15 @@ impl DrumHit {
 
     pub const fn pitch(&self) -> Transpose {
         self.pitch
+    }
+
+    /// The hit drawing at `variety` (ADR 0372).
+    pub const fn with_variety(self, variety: HitVariety) -> DrumHit {
+        DrumHit { variety, ..self }
+    }
+
+    pub const fn variety(&self) -> HitVariety {
+        self.variety
     }
 
     /// Its pad's sound, its choices as struck, borrowed.

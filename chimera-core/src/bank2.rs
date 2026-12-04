@@ -158,6 +158,9 @@ pub fn closed_text(
         ParamAddr::new(BlockRef::Va, VaParams::NOISE_KIND),
         ParamAddr::new(BlockRef::Delay, crate::dsp::delay::DelayParams::TYPE),
         ParamAddr::new(BlockRef::Chorus, crate::dsp::chorus::ChorusParams::MODE),
+        // DRUM VARIETY draws in bank 2 (ADR 0372): closed, every hit as set.
+        crate::ui::view::VARIETY,
+        crate::ui::view::KIT_VARIETY,
     ];
     let va_mode = || {
         addr == ParamAddr::new(BlockRef::Va, VaParams::MODE)
@@ -275,7 +278,7 @@ pub struct UiDoor {
     pit: fn(&mut crate::ui::UiState),
     pit_paint: fn(&mut dyn Paint, &crate::ui::pit_tuner::Shown),
     /// RANDOMIZE's roll (`randomize::kern`, ADR 0232).
-    roll: fn(&mut Sound, &crate::randomize::Randomize),
+    roll: RollPart,
     /// Each Part's TUNING made its table (`ui::tuning`, ADR 0240).
     tuning: fn(&mut crate::ui::UiState, &mut crate::storage::Card, &mut dyn Store),
     part_note: fn(
@@ -310,6 +313,13 @@ const _: () = assert!(core::mem::size_of::<UiDoor>() <= 32 * core::mem::size_of:
 
 /// A card row's head and how it loads (`SourceCell::kind`).
 type HeadKind = (SourceHead, LoadKind);
+/// `UiDoor::roll`'s entry.
+type RollPart = fn(
+    &mut crate::project::Project,
+    &mut Option<crate::randomize::KitBase>,
+    crate::project::PartId,
+    &crate::randomize::Randomize,
+);
 
 /// The ENV 1 cells a MODEL or DIRECTION turn writes, each with its value.
 type EnvWrites = &'static [(ParamId, f32)];
@@ -345,7 +355,7 @@ impl UiDoor {
         jog: crate::ui::jog::Jog::pass,
         pit: crate::ui::pit_tuner::calc::pass_in,
         pit_paint: crate::ui::pit_tuner::calc::paint_in,
-        roll: crate::randomize::kern::roll,
+        roll: crate::randomize::kern::roll_part,
         tuning: crate::ui::tuning::work_in,
         part_note: crate::ui::notes::silent::part_note,
         feel: crate::ui::feel::ask_in,
@@ -476,9 +486,17 @@ impl UiDoor {
         (self.pit_paint)(on, s)
     }
 
+    /// RANDOMIZE's turn: the Part's Sound, or on DRUM its pad or kit from
+    /// `held`'s base (ADR 0232, 0372).
     #[inline(always)]
-    pub(crate) fn roll(&self, s: &mut Sound, r: &crate::randomize::Randomize) {
-        (self.roll)(s, r)
+    pub(crate) fn roll(
+        &self,
+        project: &mut crate::project::Project,
+        held: &mut Option<crate::randomize::KitBase>,
+        part: crate::project::PartId,
+        rolls: &crate::randomize::Randomize,
+    ) {
+        (self.roll)(project, held, part, rolls)
     }
 
     #[inline(always)]

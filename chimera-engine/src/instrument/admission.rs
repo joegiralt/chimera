@@ -74,14 +74,34 @@ pub struct AdmitDoor {
     streams: fn(&AudioShared, &GateView<'_>) -> bool,
     make_room: fn(&mut Instrument, PickAt, Cost) -> Option<VoiceIdx>,
     open_block: fn(&mut Instrument, &mut FxBus, &AudioShared, super::bus::Billing),
+    vary: Vary,
     onset: fn(&Instrument, &mut super::Onsets, NoteEvent, &AudioShared) -> Turn,
 }
+
+/// `AdmitDoor::vary`'s entry.
+type Vary = fn(
+    &crate::dsp::drum::types::DrumHit,
+    crate::dsp::drum::types::HitSeed,
+    crate::dsp::drum::types::SampleRate,
+) -> Option<crate::dsp::drum::types::VariedHit>;
 
 /// `AdmitDoor::strike_ready`'s entry.
 type StrikeReady =
     fn(&mut Instrument, VoiceIdx, &crate::params::ParamSnapshot, MidiNote, super::Waiting) -> bool;
 
 impl AdmitDoor {
+    /// A hit's VARIETY draw at its strike (ADR 0372,
+    /// `dsp::drum::variety::vary`).
+    #[inline(always)]
+    pub(crate) fn vary(
+        &self,
+        hit: &crate::dsp::drum::types::DrumHit,
+        seed: crate::dsp::drum::types::HitSeed,
+        sr: crate::dsp::drum::types::SampleRate,
+    ) -> Option<crate::dsp::drum::types::VariedHit> {
+        (self.vary)(hit, seed, sr)
+    }
+
     #[inline(always)]
     pub(crate) fn clear_avail(&self, i: &Instrument) -> usize {
         (self.clear_avail)(i)
@@ -237,6 +257,7 @@ impl Instrument {
         streams: Self::streams_in,
         make_room: Self::make_room_in,
         open_block: Self::open_block_in,
+        vary: crate::dsp::drum::variety::vary,
         onset: Self::onset_in,
     };
 

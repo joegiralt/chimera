@@ -252,6 +252,7 @@ const fn once_bit(tag: RecordTag) -> u16 {
         | RecordTag::Scala
         | RecordTag::Kit
         | RecordTag::KitSound
+        | RecordTag::KitVariety
         | RecordTag::MapSection
         | RecordTag::MapRows => 0,
     }
@@ -466,6 +467,7 @@ impl SoundCheck {
                 | RecordTag::Scala
                 | RecordTag::Kit
                 | RecordTag::KitSound
+                | RecordTag::KitVariety
                 | RecordTag::MapSection
                 | RecordTag::MapRows
         ) || tag.is_orbit()
@@ -622,6 +624,7 @@ impl SoundCheck {
             | RecordTag::Scala
             | RecordTag::Kit
             | RecordTag::KitSound
+            | RecordTag::KitVariety
             | RecordTag::MapSection
             | RecordTag::MapRows => Err(FileError::Corrupt),
             RecordTag::Build | RecordTag::Note => Ok(()),

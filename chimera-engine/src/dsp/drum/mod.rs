@@ -11,4 +11,5 @@ pub mod laws;
 pub mod params;
 pub mod sound;
 pub mod types;
+pub mod variety;
 pub mod view;

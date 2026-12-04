@@ -11,6 +11,7 @@ use chimera_midi::value::U7;
 
 use crate::Velocity;
 use crate::block::{GlideMs, apply_offset};
+use crate::dsp::Unit;
 use crate::dsp::filter::FilterKind;
 use crate::dsp::knobs::coeff;
 use crate::dsp::lfo::{Lfo, LfoParams};
@@ -25,7 +26,7 @@ use super::sound::{
     AmpMode, EnvDecay, FilterShape, PadAmp, PadRoutes, PadSound, Places, RouteDest, RouteOffsets,
     RouteValues, Runs,
 };
-use super::types::{DrumHit, HitSeed, KernelBill, Pan, SampleRate};
+use super::types::{DrumHit, HitSeed, KernelBill, Pan, SampleRate, VariedHit};
 use super::view::{KIT_VIEW, KitSeq};
 
 /// A pad's PAN off centre, as the gains of the voice's mid (its Part's
@@ -238,8 +239,8 @@ impl FollowState {
 pub const FOLLOW_GLIDE_COST: Cost = Cost(75);
 
 /// A publish's block on top of the glide's, as an upper bound:
-/// `KitView::sound_if_newer` (168) with its 70-byte read at its three
-/// tries (3 × 5 × 76), the clear (79); the default pad (113) and its
+/// `KitView::sound_if_newer` (168) with its 71-byte read at its three
+/// tries (3 × 5 × 77), the clear (79); the default pad (113) and its
 /// copy; `PadSound::from_bytes` (316) with its loops over 57 bytes and
 /// their overhead, seven `Reader::f32_or` and two `Reader::env`; the
 /// decode branch's copies, 64 B, 3 × 80 B and 160 B, and two more 80 B,
@@ -247,8 +248,9 @@ pub const FOLLOW_GLIDE_COST: Cost = Cost(75);
 /// zero fill and the outlined normalize pieces (4 + 3, 7 divides more).
 /// The first count (115) missed the zero fill, the loop overhead, the
 /// outlined pieces, the two 80 B copies, `f32_or` and memcpy4's tail; the
-/// private #1080 review's recount reads about 127 a sample: 130. Unit read owed
-/// (private #1026).
+/// private #1080 review's recount reads about 127 a sample: 130. The
+/// VARIETY byte (ADR 0372) adds 15 a publish, under one a sample. Unit read
+/// owed (private #1026).
 pub const FOLLOW_DECODE_COST: Cost = Cost(130);
 
 impl DrumEngine {
@@ -279,15 +281,25 @@ impl DrumEngine {
     /// `hit` at `vel`, cutting what played: its pad's machine and knobs,
     /// `hit.pitch()` semitones over the pad's PITCH, its sound latched.
     /// The kernel plays at the pad's VEL law on `vel` (`PadAmp::level`),
-    /// before the filter, latched.
+    /// before the filter, latched. A hit its VARIETY drew (`varied`, ADR
+    /// 0372) plays the drawn params, its level under that gain.
     #[inline(never)]
     #[optimize(size)]
-    pub fn strike(&mut self, hit: &DrumHit, vel: Velocity, seed: HitSeed, sr: SampleRate) {
+    pub fn strike(
+        &mut self,
+        hit: &DrumHit,
+        vel: Velocity,
+        (seed, varied): (HitSeed, Option<&VariedHit>),
+        sr: SampleRate,
+    ) {
         let pad = hit.params();
-        let p = hit.kernel_params();
+        let level = pad.sound().amp().level(vel);
+        let (p, level) = match varied {
+            Some(drawn) => (drawn.params, Unit::new(level.get() * drawn.gain.get())),
+            None => (hit.kernel_params(), level),
+        };
         self.hit = Some(*hit);
-        self.kernel
-            .strike_in_place(p, pad.sound().amp().level(vel), seed, sr);
+        self.kernel.strike_in_place(p, level, seed, sr);
         self.pan = MidSide::of(pad.pan());
         self.amp = AmpEnv::strike(pad.sound().amp(), sr);
         self.mods = PadMods::strike(pad.sound(), sr);

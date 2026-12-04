@@ -102,7 +102,9 @@ fn put_part_end(
     };
     w.put(RecordTag::Origin, &origin)?;
     put_kit(w, kit)?;
-    put_kit_sounds(w, kit)
+    put_kit_sounds(w, kit)?;
+    // Bank 2's (ADR 0372): closed, the kept bytes (`Kit::kept_variety`).
+    crate::project::KitDoor::put_variety(w, kit)
 }
 
 /// The pool's source refs, absent ones included, in slot order (spec

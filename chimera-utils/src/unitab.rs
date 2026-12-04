@@ -94,7 +94,10 @@ fn sound_of(bytes: &[u8]) -> Result<Sound, String> {
         let mut d = SoundDecoder::new(&mut s);
         let mut f = Framer::new(bytes.len() as u32).map_err(|e| format!("{e:?}"))?;
         f.push(bytes, &mut |e| match e {
-            Event::Record(ReadTag::Known(RecordTag::Kit | RecordTag::KitSound), _) => Ok(()),
+            Event::Record(
+                ReadTag::Known(RecordTag::Kit | RecordTag::KitSound | RecordTag::KitVariety),
+                _,
+            ) => Ok(()),
             e if apply => d.apply(e),
             e => d.event(e),
         })

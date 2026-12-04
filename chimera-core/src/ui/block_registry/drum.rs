@@ -20,7 +20,7 @@ use crate::ui::page::PageLayout;
 // ---------------------------------------------------------------------------
 
 /// KIT, the home: which pad, its machine, level and pan, and the kit's
-/// TONAL (ADR 0270); the band the twelve pads.
+/// TONAL (ADR 0270) and KIT VARIETY (ADR 0372); the band the twelve pads.
 pub static DRUM_KIT: BlockDef = BlockDef {
     id: 4,
     name: "Kit",
@@ -33,11 +33,12 @@ pub static DRUM_KIT: BlockDef = BlockDef {
         ParamSlot::param(BlockRef::Pad, PadParams::LEVEL),
         ParamSlot::param(BlockRef::Pad, PadParams::PAN),
         ParamSlot::param(BlockRef::Kit, KitParams::TONAL),
-        EMPTY,
+        ParamSlot::param(BlockRef::Kit, KitParams::VARIETY),
     ],
 };
 
-/// KEYS: how the pad's hits meet: its choke group and retrigger.
+/// KEYS: how the pad is played: its choke group, retrigger and VARIETY
+/// (ADR 0372).
 pub static DRUM_KEYS: BlockDef = BlockDef {
     id: 5,
     name: "Keys",
@@ -48,7 +49,7 @@ pub static DRUM_KEYS: BlockDef = BlockDef {
         ParamSlot::select_pad(),
         ParamSlot::param(BlockRef::Pad, PadParams::CHOKE),
         ParamSlot::param(BlockRef::Pad, PadParams::RETRIG),
-        EMPTY,
+        ParamSlot::param(BlockRef::Pad, PadParams::VARIETY),
         EMPTY,
         EMPTY,
     ],

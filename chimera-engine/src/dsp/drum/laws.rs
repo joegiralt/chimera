@@ -12,6 +12,10 @@ use chimera_midi::value::U7;
 
 use crate::dsp::Unit;
 
+mod reads;
+
+pub use reads::KnobReads;
+
 use super::types::{
     Gain, Hz, Kernel, Knob, KnobSet, KnobValue, Machine, PerSecond, Ratio, Seconds, Semis,
     Transpose,
@@ -607,6 +611,7 @@ impl KernelParams {
     /// Played `by` semitones from the pad's tuned pitch (TONAL's note, ADR
     /// 0270): whatever PITCH sets moves, the rest stays. Machines without a PITCH
     /// knob (CLAP, SHAKER, NOISE) play as tuned.
+    #[inline(always)]
     pub fn transposed(self, by: Transpose) -> KernelParams {
         if by == Transpose::ZERO {
             return self;
@@ -682,26 +687,21 @@ struct Read<'a> {
     #[cfg(test)]
     m: &'static MachineSpec,
     k: &'a KnobSet,
-    /// Every knob through its law, in one loop (0 where the machine has
-    /// none): one call to `Law::at` for every machine's reads.
-    v: [f32; 8],
+    r: KnobReads,
     /// Tests: the knobs read that the machine lacks, a bit each.
     #[cfg(test)]
     missing: core::cell::Cell<u8>,
 }
 
 impl<'a> Read<'a> {
-    fn new(machine: Machine, k: &'a KnobSet) -> Read<'a> {
-        let m = spec(machine);
-        let mut v = [0.0; 8];
-        for (v, kn) in v.iter_mut().zip(Knob::ALL) {
-            *v = m.knob(kn).map_or(0.0, |s| s.law.at(k.get(kn)));
-        }
+    fn new(machine: Machine, knobs: &'a KnobSet, reads: KnobReads) -> Read<'a> {
+        #[cfg(not(test))]
+        let _: Machine = machine;
         Read {
             #[cfg(test)]
-            m,
-            k,
-            v,
+            m: spec(machine),
+            k: knobs,
+            r: reads,
             #[cfg(test)]
             missing: core::cell::Cell::new(0),
         }
@@ -711,13 +711,13 @@ impl<'a> Read<'a> {
     /// below hold that no resolve reads one).
     fn at(&self, kn: Knob) -> f32 {
         self.check(kn);
-        self.v[kn as usize]
+        self.r.law_of(kn)
     }
 
     /// The knob's raw 0..1, for a nested second law on it.
     fn u(&self, kn: Knob) -> f32 {
         self.check(kn);
-        self.k.get(kn).unit().get()
+        self.r.raw_of(kn)
     }
 
     #[cfg(test)]
@@ -733,7 +733,16 @@ impl<'a> Read<'a> {
 
 /// The pad's knobs as its machine's kernel params.
 pub fn resolve(machine: Machine, knobs: &KnobSet) -> KernelParams {
-    read(machine, &Read::new(machine, knobs))
+    resolve_reads(machine, knobs, KnobReads::of(machine, knobs))
+}
+
+/// `resolve` from reads already taken (`KnobReads::of`), moved or not.
+/// Strike setup, built for size (ADR 0267): bank 1's one copy, which
+/// VARIETY's draw (bank 2's) calls too.
+#[inline(never)]
+#[optimize(size)]
+pub fn resolve_reads(machine: Machine, knobs: &KnobSet, reads: KnobReads) -> KernelParams {
+    read(machine, &Read::new(machine, knobs, reads))
 }
 
 fn read(machine: Machine, r: &Read) -> KernelParams {
@@ -979,7 +988,7 @@ mod tests {
     fn resolves_read_only_their_knobs() {
         for m in Machine::ALL {
             let k = KnobSet::defaults(m);
-            let r = Read::new(m, &k);
+            let r = Read::new(m, &k, KnobReads::of(m, &k));
             read(m, &r);
             assert_eq!(r.missing.get(), 0, "{m:?} reads a knob it lacks");
         }
