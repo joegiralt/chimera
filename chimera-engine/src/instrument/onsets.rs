@@ -113,7 +113,7 @@ impl Instrument {
     /// queue for the next: the block's bookings with the note's, its starts
     /// so far and the note's own fit under `ONSET_PERCENT`. A block's first
     /// heard note-on starts, so a queue always empties, unless it is a hit
-    /// and its kit's choke, CUT or steal is still fading: the fade frees
+    /// and a choke or CUT in its own kit is still fading: the fade frees
     /// its room within two blocks (ADR 0379). One on a channel whose
     /// program change waits starts, so a chord's tail plays on the Sound
     /// its head did; and every one, past `WAIT_CAP` blocks of waiting. A
@@ -130,8 +130,8 @@ impl Instrument {
         let (booked, sounding) = *onsets.booked.get_or_insert_with(|| self.bookings());
         let (mut cost, mut parts) = (CHECK, sounding);
         let (mut bills, mut hits) = (Cost::ZERO, Cost::ZERO);
-        // A DRUM Part hearing the note has a voice fading out: its choke,
-        // CUT or steal, billed until its fade ends (`sounding_cost`).
+        // A DRUM Part hearing the note has a voice fading out of a choke or
+        // CUT (`dying`), billed until its fade ends (`sounding_cost`).
         let mut fade_frees_room = false;
         let each = shared.parts.iter().zip(PartId::ALL);
         for ((part, id), (bill, terms)) in each.zip(self.costs.iter().zip(&self.part_bills)) {

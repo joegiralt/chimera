@@ -624,6 +624,31 @@ fn a_drum_burst_is_paced_by_its_hits() {
     }
 }
 
+/// A block's first hit waits only on its own kit's fade (ADR 0379): Part
+/// 2's kit chokes one of its pads, and while it fades Part 1's first hit
+/// of the next block plays, past the onset limit though it is.
+#[test]
+fn a_fade_in_another_part_never_holds_a_hit() {
+    let (mut rig, _writer) = drum_rig(CPU_HZ_REV_V, BurstKit::Init);
+    for (index, part) in rig.shared.parts.iter_mut().enumerate() {
+        part.mix.channel = channel(match index {
+            0 => 0,
+            1 => 1,
+            _ => 15,
+        });
+    }
+    // KICK, SNARE, TOM 5 and pads 8 and 9 on Part 2: pad 9 chokes pad 8.
+    rig.send([36, 37, 40, 43, 44].map(|key| on(1, key)));
+    rig.block();
+    let slots = rig.inst.allocator().slots();
+    let fading = slots.iter().filter(|slot| slot.dying());
+    assert_eq!(fading.count(), 1, "Part 2's choke fades");
+    // Part 1's pad 9, the block's first note-on, takes it past 91 %.
+    rig.send([on(0, 44)]);
+    rig.block();
+    assert_eq!(rig.ons(), 1, "Part 2's fade held Part 1's hit");
+}
+
 /// DRUM pads struck together: in order, every hit taken.
 #[test]
 fn a_drum_burst_keeps_its_order() {
