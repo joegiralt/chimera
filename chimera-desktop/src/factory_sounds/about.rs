@@ -509,9 +509,11 @@ pub fn of(src: &Source) -> Result<Vec<Fact>, String> {
 /// The words a kit's facts add (`kit`): full words, and a choke
 /// group's letter after CHOKE.
 pub fn kit_word(prev: &str, word: &str) -> bool {
-    const WORDS: [&str; 19] = [
+    // NIMBLE's machines are named BD, SD and RIM (ADR 0381).
+    const WORDS: [&str; 23] = [
         "DRUM", "KIT", "PAD", "CHOKE", "TONAL", "TONE", "KICK", "SNARE", "TOM", "CLAP", "COWBELL",
-        "CYMBAL", "METAL", "HAT", "JINGLE", "BODY", "SHAKER", "PLAIN", "IMPULSE",
+        "CYMBAL", "METAL", "HAT", "JINGLE", "BODY", "SHAKER", "PLAIN", "IMPULSE", "NIMBLE", "BD",
+        "SD", "RIM",
     ];
     WORDS.contains(&word) || (prev == "CHOKE" && matches!(word, "A" | "B" | "C" | "D"))
 }
