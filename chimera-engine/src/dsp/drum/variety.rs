@@ -102,7 +102,7 @@ use Move::{Cents, Scale, Semis, Travel};
 
 /// The ranges table, in `Machine::ALL`'s order: starting values, set by
 /// ear on the A/B renders.
-static ROWS: [Row; 12] = [
+static ROWS: [Row; Machine::ALL.len()] = [
     // TONE KICK
     Row {
         level_db: 2.0,
@@ -239,7 +239,82 @@ static ROWS: [Row; 12] = [
         pitch: pitch(10.0),
         cells: cells(&[cell(B, Scale(0.12))]),
     },
+    // NIMBLE BD (ADR 0381): TONE KICK's cells on its knobs.
+    Row {
+        level_db: 2.0,
+        pitch: pitch(15.0),
+        cells: cells(&[
+            cell(B, Scale(0.12)),
+            hit(C, Semis(3.0)),
+            cell(D, Scale(0.15)),
+            hit(E, Travel(0.12)),
+            hit(F, Travel(0.08)),
+            hit(G, Cents(200.0)),
+        ]),
+    },
+    // NIMBLE TOM: TONE TOM's.
+    Row {
+        level_db: 2.0,
+        pitch: pitch(15.0),
+        cells: cells(&[
+            cell(B, Scale(0.12)),
+            hit(C, Semis(2.0)),
+            cell(D, Scale(0.15)),
+            hit(E, Travel(0.10)),
+            hit(F, Travel(0.08)),
+        ]),
+    },
+    // NIMBLE RIM: a stick's place on the rim.
+    Row {
+        level_db: 2.5,
+        pitch: pitch(25.0),
+        cells: cells(&[
+            cell(B, Scale(0.15)),
+            hit(E, Travel(0.12)),
+            hit(F, Travel(0.06)),
+            hit(G, Cents(250.0)),
+        ]),
+    },
+    // NIMBLE SD: TONE SNARE's, the wires' colour with the hit.
+    Row {
+        level_db: 2.5,
+        pitch: pitch(20.0),
+        cells: cells(&[
+            cell(B, Scale(0.12)),
+            hit(C, Travel(0.12)),
+            cell(D, Scale(0.20)),
+            hit(E, Cents(150.0)),
+            cell(F, Travel(0.06)),
+            hit(G, Semis(1.5)),
+            hit(H, Cents(150.0)),
+        ]),
+    },
+    // NIMBLE HAT: METAL HAT's.
+    Row {
+        level_db: 3.0,
+        pitch: pitch(20.0),
+        cells: cells(&[
+            cell(B, Scale(0.20)),
+            hit(C, Cents(250.0)),
+            cell(E, Travel(0.05)),
+            hit(F, Cents(200.0)),
+        ]),
+    },
+    // NIMBLE CLAP: TONE CLAP's, SPREAD the flam.
+    Row {
+        level_db: 2.5,
+        pitch: None,
+        cells: cells(&[
+            cell(B, Scale(0.15)),
+            hit(A, Cents(200.0)),
+            cell(D, Scale(0.25)),
+            cell(E, Travel(0.08)),
+            hit(G, Scale(0.20)),
+        ]),
+    },
 ];
+
+const _: () = assert!(ROWS.len() == Machine::ALL.len(), "a row for every machine");
 
 /// `machine`'s row; a machine without one draws nothing.
 pub fn row_of(machine: Machine) -> Option<&'static Row> {
@@ -337,7 +412,7 @@ fn ends(law: Law) -> Option<(f32, f32)> {
 #[optimize(size)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_drum.variety.shift"))]
 fn shift(machine: Machine, reads: &mut KnobReads, cell: &Cell, by: f32) {
-    let Some(knob) = spec(machine).knob(cell.knob) else {
+    let Some(knob) = spec(machine).and_then(|s| s.knob(cell.knob)) else {
         return;
     };
     let Some((lo, hi)) = ends(knob.law) else {

@@ -110,13 +110,18 @@ fn a_roll_keeps_what_plays_the_pad_and_its_tuning() {
                 Machine::ToneCowbell => &[Knob::A, Knob::C, Knob::H],
                 Machine::ToneCymbal => &[Knob::A, Knob::H],
                 Machine::PlainImpulse => &[Knob::A, Knob::C, Knob::D, Knob::G],
-                Machine::ToneClap => &[Knob::C],
+                Machine::ToneClap | Machine::NimbleClap => &[Knob::C],
                 Machine::BodyShaker | Machine::PlainNoise => &[],
                 Machine::ToneKick
                 | Machine::ToneTom
                 | Machine::MetalHat
                 | Machine::MetalJingle
-                | Machine::PlainSine => &[Knob::A],
+                | Machine::PlainSine
+                | Machine::NimbleBd
+                | Machine::NimbleTom
+                | Machine::NimbleRim
+                | Machine::NimbleSd
+                | Machine::NimbleHat => &[Knob::A],
             };
             for &kn in kept {
                 assert_eq!(

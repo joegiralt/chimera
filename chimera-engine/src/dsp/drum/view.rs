@@ -154,16 +154,16 @@ impl KitView {
         KitNote::new(note, Tonal::from_code(t).unwrap_or(Tonal::Off))
     }
 
-    /// Audio: `part`'s publishes so far, as `sound_if_newer` counts them.
+    /// Audio: `part`'s publishes so far, as `pad_if_newer` counts them.
     pub fn seq(&self, part: PartId) -> KitSeq {
         KitSeq(self.parts[part.index()].seq.load(Ordering::Acquire))
     }
 
-    /// Audio: `pad`'s sound on `part`'s kit if a publish came since `seen`,
-    /// which then moves on; else `None` from one load. It decodes only
-    /// after a publish, and never waits.
+    /// Audio: `pad` on `part`'s kit, its sound with it, if a publish came
+    /// since `seen`, which then moves on; else `None` from one load. It
+    /// decodes only after a publish, and never waits.
     #[inline(never)]
-    pub fn sound_if_newer(&self, part: PartId, pad: PadId, seen: &mut KitSeq) -> Option<PadSound> {
+    pub fn pad_if_newer(&self, part: PartId, pad: PadId, seen: &mut KitSeq) -> Option<Pad> {
         let v = &self.parts[part.index()];
         if v.seq.load(Ordering::Relaxed) == seen.0 {
             return None;
@@ -172,10 +172,8 @@ impl KitView {
         // Read mid-publish (odd), the next block reads again.
         *seen = KitSeq(s);
         let d = Kit::default_pad(pad);
-        Some(PadSound::from_bytes(
-            core::array::from_fn(|i| b[PAD_BYTES + i]),
-            d.sound(),
-        ))
+        let sound = PadSound::from_bytes(core::array::from_fn(|i| b[PAD_BYTES + i]), d.sound());
+        Some(Pad::from_bytes(core::array::from_fn(|i| b[i]), &d).with_sound(sound))
     }
 
     /// Audio: what a hit on `part`'s kit is billed (`kit_bill`), as last

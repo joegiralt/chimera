@@ -514,6 +514,12 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
       .text.*13chimera_board10selfupdate* .rodata.*13chimera_board10selfupdate*
       .text.*13chimera_image7flasher* .rodata.*13chimera_image7flasher*
       .text.*13chimera_image5bank1* .rodata.*13chimera_image5bank1*);\n";
+    // DRUM's NIMBLE line (ADR 0381, `NimbleDoor`): `drum::nimble`, its
+    // kernels, laws and specs, text and rodata; the first S6 group (S4-S5
+    // is full on ORBIT).
+    // libm's `tanf`, which only NIMBLE's band-passes call, beside them.
+    let nimble = "    *(.text.*14chimera_engine3dsp4drum6nimble* .rodata.*14chimera_engine3dsp4drum6nimble*
+      .text.*4libm4math4tanf* .rodata.*4libm4math4tanf* .text.*4libm4math6k_tanf* .rodata.*4libm4math6k_tanf*);\n";
     let s4 = format!(
         "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}{self_update}"
     );
@@ -645,6 +651,7 @@ ASSERT(__bank2_door == 0x08100100, "the door follows the 256-byte header");
         .replace("    /* MIDI UI SLOT */\n", midi_ui_slot)
         .replace("/* MIDI UI ASSERT */", midi_ui_assert)
         .replace("    /* S4 GROUPS */\n", &s4)
+        .replace("    /* S6 GROUPS */\n", nimble)
         .replace("    /* ED SLOT */\n", ed_slot)
         .replace("/* ED ASSERT */", ed_assert),
     )

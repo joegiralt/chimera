@@ -21,7 +21,7 @@ fn every_machine_name_fits_beside_its_icon() {
     use chimera_core::dsp::drum::types::Machine;
     use chimera_core::ui::components::{Layout, fit_gauge, layout};
     for m in Machine::ALL {
-        let name = chimera_core::dsp::drum::laws::spec(m).name;
+        let name = chimera_core::dsp::drum::laws::name(m);
         let g = Gauge::Drum(m.into());
         assert!(
             matches!(layout(name, &g), Layout::WithGauge | Layout::SmallBeside),

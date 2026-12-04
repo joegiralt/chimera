@@ -181,6 +181,10 @@ pub struct Bank2Door {
     /// 1's side).
     #[cfg(feature = "bank2")]
     pub fill: crate::dsp::modulator::func::FillDoor,
+    /// DRUM's NIMBLE line (ADR 0381; `KernelState`'s NIMBLE arms and
+    /// `laws::spec` are bank 1's side).
+    #[cfg(feature = "bank2")]
+    pub nimble: crate::dsp::drum::nimble::NimbleDoor,
 }
 
 // The table fits before the board's slot (the link would fail later, and
@@ -238,6 +242,7 @@ static DOOR: Bank2Door = Bank2Door {
     midi: crate::midi_in::MidiDoor::DOOR,
     depth: crate::dsp::voice::depth::DepthDoor::DOOR,
     fill: crate::dsp::modulator::func::FillDoor::DOOR,
+    nimble: crate::dsp::drum::nimble::NimbleDoor::DOOR,
 };
 
 #[cfg(feature = "bank2")]

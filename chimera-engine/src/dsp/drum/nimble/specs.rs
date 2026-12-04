@@ -1,0 +1,314 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! NIMBLE's knobs (ADR 0381): each machine's labels, laws and defaults, and
+//! their reads typed as its kernel's params. The prototypes' knobs keep
+//! their laws, so their defaults play what the owner heard (2026-12-04);
+//! a range the prototype stopped near its default runs on past it, its
+//! default moved to the same value. Each added knob's default plays the
+//! prototype's fixed value.
+
+use crate::dsp::Unit;
+use crate::dsp::drum::laws::{CLAPS, ClapCount, KnobSpec, Law, MachineSpec, NimbleReads, ValFmt};
+use crate::dsp::drum::types::{Gain, Hz, Knob, KnobValue, NimbleMachine, Ratio, Seconds, Semis};
+use chimera_midi::value::U7;
+
+use ValFmt::{Amount, Count, Hz as FHz, Ratio as FRatio, Semis as FSemis, Time};
+
+const fn knob(
+    machine: NimbleMachine,
+    at: Knob,
+    (label, short): (&'static str, &'static str),
+    law: Law,
+    fmt: ValFmt,
+) -> Option<KnobSpec> {
+    let default = match U7::new(machine.defaults()[at as usize]) {
+        Some(v) => v,
+        None => U7::MAX,
+    };
+    Some(KnobSpec {
+        label,
+        short,
+        law,
+        default: KnobValue::new(default),
+        fmt,
+    })
+}
+
+const fn expo(lo: f32, hi: f32) -> Law {
+    Law::Expo { lo, hi }
+}
+
+const fn lin(lo: f32, hi: f32) -> Law {
+    Law::Lin { lo, hi }
+}
+
+const PITCH: (&str, &str) = ("PITCH", "PTCH");
+const DECAY: (&str, &str) = ("DECAY", "DEC");
+const SWEEP: (&str, &str) = ("SWEEP", "SWP");
+const SWEEP_TIME: (&str, &str) = ("SWEEP TIME", "SWPT");
+const CLICK: (&str, &str) = ("CLICK", "CLCK");
+const DRIVE: (&str, &str) = ("DRIVE", "DRIV");
+const CLICK_TONE: (&str, &str) = ("CLICK TONE", "CTON");
+const CLICK_DECAY: (&str, &str) = ("CLICK DECAY", "CDEC");
+const TONE: (&str, &str) = ("TONE", "TONE");
+const NOISE: (&str, &str) = ("NOISE", "NOIS");
+const SPREAD: (&str, &str) = ("SPREAD", "SPRD");
+
+/// The resonator's eight on `machine`, its PITCH, DECAY, SWEEP and SWEEP
+/// TIME on their own laws; CLICK TONE's default is the prototype's fixed
+/// one-pole (0.35 a sample, about 3.3 kHz), CLICK DECAY's its 4 ms.
+const fn resonator(
+    machine: NimbleMachine,
+    name: &'static str,
+    short: &'static str,
+    [pitch, decay, sweep, sweep_time, click]: [Law; 5],
+) -> MachineSpec {
+    use Knob::{A, B, C, D, E, F, G, H};
+    let m = machine;
+    MachineSpec {
+        name,
+        short,
+        knobs: [
+            knob(m, A, PITCH, pitch, FHz),
+            knob(m, B, DECAY, decay, Time),
+            knob(m, C, SWEEP, sweep, FSemis),
+            knob(m, D, SWEEP_TIME, sweep_time, Time),
+            knob(m, E, CLICK, click, Amount),
+            // 1 + 3 × it: the prototype's `1 + 3k`.
+            knob(m, F, DRIVE, lin(0.0, 1.0), Amount),
+            knob(m, G, CLICK_TONE, expo(200.0, 20_000.0), FHz),
+            knob(m, H, CLICK_DECAY, expo(0.001, 0.05), Time),
+        ],
+    }
+}
+
+/// NIMBLE's specs, in `NimbleMachine::ALL`'s order.
+static SPECS: [MachineSpec; 6] = {
+    use Knob::{A, B, C, D, E, F, G, H};
+    use NimbleMachine::{Bd, Clap, Hat, Rim, Sd, Tom};
+    [
+        resonator(
+            Bd,
+            Bd.name(),
+            Bd.short(),
+            [
+                expo(30.0, 120.0),
+                expo(0.08, 2.5),
+                // The prototype's 2^(4k): four octaves.
+                lin(0.0, 48.0),
+                expo(0.004, 0.12),
+                lin(0.0, 0.6),
+            ],
+        ),
+        resonator(
+            Tom,
+            Tom.name(),
+            Tom.short(),
+            [
+                expo(50.0, 500.0),
+                expo(0.05, 2.0),
+                lin(0.0, 24.0),
+                expo(0.004, 0.3),
+                lin(0.0, 0.6),
+            ],
+        ),
+        resonator(
+            Rim,
+            Rim.name(),
+            Rim.short(),
+            [
+                expo(200.0, 4000.0),
+                expo(0.005, 0.5),
+                lin(0.0, 24.0),
+                expo(0.001, 0.05),
+                lin(0.0, 1.0),
+            ],
+        ),
+        MachineSpec {
+            name: Sd.name(),
+            short: Sd.short(),
+            knobs: [
+                knob(Sd, A, PITCH, expo(120.0, 320.0), FHz),
+                knob(Sd, B, DECAY, expo(0.05, 0.5), Time),
+                knob(Sd, C, ("SNAPPY", "SNPY"), lin(0.0, 0.9), Amount),
+                knob(Sd, D, ("SNAP DECAY", "SDEC"), expo(0.05, 0.6), Time),
+                // The wires' high-pass.
+                knob(Sd, E, TONE, expo(400.0, 4000.0), FHz),
+                // The upper head over the lower.
+                knob(Sd, F, ("BALANCE", "BAL"), lin(0.0, 1.0), Amount),
+                // Both heads' 8 ms drop: the prototype's fifth near 37.
+                knob(Sd, G, ("BEND", "BEND"), lin(0.0, 24.0), FSemis),
+                // The wires' low-pass: the prototype's 9 kHz near 93.
+                knob(Sd, H, ("LOW PASS", "LP"), expo(1000.0, 20_000.0), FHz),
+            ],
+        },
+        MachineSpec {
+            name: Hat.name(),
+            short: Hat.short(),
+            knobs: [
+                knob(Hat, A, PITCH, expo(150.0, 450.0), FHz),
+                // Closed at 20, open at 80.
+                knob(Hat, B, DECAY, expo(0.02, 1.2), Time),
+                // The band-pass: the prototype's 5–11 kHz at 100 is 94 here.
+                knob(Hat, C, TONE, expo(2000.0, 16_000.0), FHz),
+                // The six squares' spread from the lowest: 1 at 64, the
+                // TR-808's ratios.
+                knob(Hat, D, SPREAD, lin(0.0, 127.0 / 64.0), FRatio),
+                knob(Hat, E, NOISE, lin(0.0, 0.5), Amount),
+                // The prototype's 3–9 kHz at 70 is 96 here.
+                knob(Hat, F, ("HIGH PASS", "HP"), expo(500.0, 12_000.0), FHz),
+                // The band-pass's Q: the prototype's 1.4 near 47.
+                knob(Hat, G, ("RES", "RES"), expo(0.5, 8.0), FRatio),
+                None,
+            ],
+        },
+        MachineSpec {
+            name: Clap.name(),
+            short: Clap.short(),
+            knobs: [
+                // The prototype's 700–2500 Hz at 60 is 65 here.
+                knob(Clap, A, TONE, expo(300.0, 5000.0), FHz),
+                // The tail's T60: its 0.1–0.9 s at 50 is 54 here.
+                knob(Clap, B, DECAY, expo(0.05, 2.0), Time),
+                knob(Clap, C, ("CLAPS", "CLPS"), Law::Steps(&CLAPS), Count),
+                // The claps' gap: its 5–20 ms at 50 is 62 here.
+                knob(Clap, D, SPREAD, expo(0.002, 0.04), Time),
+                knob(Clap, E, ("TAIL", "TAIL"), lin(0.0, 1.0), Amount),
+                // Its 1–4 at 40 is 48 here.
+                knob(Clap, F, ("Q", "Q"), expo(0.5, 10.0), FRatio),
+                // Each clap's fall to 1/e: the prototype's 3.5 ms at 67.
+                knob(Clap, G, ("BURST", "BRST"), expo(0.0005, 0.02), Time),
+                None,
+            ],
+        },
+    ]
+};
+
+/// `n`'s spec.
+#[inline(never)]
+pub fn spec(n: NimbleMachine) -> &'static MachineSpec {
+    &SPECS[n.index()]
+}
+
+/// The resonator's params (BD, TOM, RIM).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ResonParams {
+    /// TONAL's pitch on it.
+    pub pitch: Hz,
+    pub decay: Seconds,
+    /// The sweep's start above PITCH.
+    pub sweep: Semis,
+    pub sweep_time: Seconds,
+    pub click: Gain,
+    pub drive: Unit,
+    pub click_tone: Hz,
+    pub click_decay: Seconds,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct SnareParams {
+    pub pitch: Hz,
+    pub decay: Seconds,
+    pub snappy: Gain,
+    pub snap_decay: Seconds,
+    /// The wires' high-pass.
+    pub tone: Hz,
+    /// The upper head over the lower, 0..1.
+    pub balance: Unit,
+    pub bend: Semis,
+    /// The wires' low-pass.
+    pub low_pass: Hz,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct HatParams {
+    pub pitch: Hz,
+    pub decay: Seconds,
+    pub tone: Hz,
+    pub spread: Ratio,
+    pub noise: Gain,
+    pub high_pass: Hz,
+    /// The band-pass's Q.
+    pub res: Ratio,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ClapParams {
+    pub tone: Hz,
+    /// The tail's T60.
+    pub decay: Seconds,
+    pub claps: ClapCount,
+    /// The gap between claps.
+    pub spread: Seconds,
+    pub tail: Unit,
+    pub q: Ratio,
+    /// Each clap's fall to 1/e.
+    pub burst: Seconds,
+}
+
+/// A NIMBLE hit's params, its kernel's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Typed {
+    Resonator(ResonParams),
+    Snare(SnareParams),
+    Hat(HatParams),
+    Clap(ClapParams),
+}
+
+/// `machine`'s reads `r` typed, PITCH moved by TONAL's factor `tonal`.
+pub(super) fn typed(machine: NimbleMachine, r: &NimbleReads, tonal: Ratio) -> Typed {
+    use Knob::{A, B, C, D, E, F, G, H};
+    let pitch = Hz::new(r.get(A) * tonal.get());
+    match machine {
+        NimbleMachine::Bd | NimbleMachine::Tom | NimbleMachine::Rim => {
+            Typed::Resonator(ResonParams {
+                pitch,
+                decay: Seconds::new(r.get(B)),
+                sweep: Semis::new(r.get(C)),
+                sweep_time: Seconds::new(r.get(D)),
+                click: Gain::new(r.get(E)),
+                drive: Unit::new(r.get(F)),
+                click_tone: Hz::new(r.get(G)),
+                click_decay: Seconds::new(r.get(H)),
+            })
+        }
+        NimbleMachine::Sd => Typed::Snare(SnareParams {
+            pitch,
+            decay: Seconds::new(r.get(B)),
+            snappy: Gain::new(r.get(C)),
+            snap_decay: Seconds::new(r.get(D)),
+            tone: Hz::new(r.get(E)),
+            balance: Unit::new(r.get(F)),
+            bend: Semis::new(r.get(G)),
+            low_pass: Hz::new(r.get(H)),
+        }),
+        NimbleMachine::Hat => Typed::Hat(HatParams {
+            pitch,
+            decay: Seconds::new(r.get(B)),
+            tone: Hz::new(r.get(C)),
+            spread: Ratio::new(r.get(D)),
+            noise: Gain::new(r.get(E)),
+            high_pass: Hz::new(r.get(F)),
+            res: Ratio::new(r.get(G)),
+        }),
+        // No PITCH: TONAL plays it as tuned (ADR 0270).
+        NimbleMachine::Clap => Typed::Clap(ClapParams {
+            tone: Hz::new(r.get(A)),
+            decay: Seconds::new(r.get(B)),
+            claps: claps(r.get(C)),
+            spread: Seconds::new(r.get(D)),
+            tail: Unit::new(r.get(E)),
+            q: Ratio::new(r.get(F)),
+            burst: Seconds::new(r.get(G)),
+        }),
+    }
+}
+
+/// CLAPS' read, one of `CLAPS`' steps, as a count.
+fn claps(v: f32) -> ClapCount {
+    match ClapCount::new(libm::roundf(v) as u8) {
+        Some(n) => n,
+        None => ClapCount::MAX,
+    }
+}

@@ -166,7 +166,7 @@ impl PadMods {
 /// seen, and its continuous values gliding to the pad's.
 #[derive(Clone, Copy, Debug)]
 struct Follow {
-    /// `KitView::sound_if_newer`'s.
+    /// `KitView::pad_if_newer`'s.
     seen: KitSeq,
     sr: SampleRate,
     /// The KNOB coefficient at `sr`, worked out at the first glide.
@@ -239,7 +239,7 @@ impl FollowState {
 pub const FOLLOW_GLIDE_COST: Cost = Cost(75);
 
 /// A publish's block on top of the glide's, as an upper bound:
-/// `KitView::sound_if_newer` (168) with its 71-byte read at its three
+/// `KitView::pad_if_newer` (168) with its 71-byte read at its three
 /// tries (3 × 5 × 77), the clear (79); the default pad (113) and its
 /// copy; `PadSound::from_bytes` (316) with its loops over 57 bytes and
 /// their overhead, seven `Reader::f32_or` and two `Reader::env`; the
@@ -334,8 +334,10 @@ impl DrumEngine {
             return;
         };
         let f = &mut self.follow;
-        if let Some(live) = KIT_VIEW.sound_if_newer(part, hit.pad(), &mut f.seen) {
-            let target = hit.params().sound().live_target(&live);
+        if let Some(live) = KIT_VIEW.pad_if_newer(part, hit.pad(), &mut f.seen) {
+            // A NIMBLE hit's knobs follow too (ADR 0381).
+            self.kernel.follow(&live);
+            let target = hit.params().sound().live_target(live.sound());
             if target != f.target {
                 f.target = target;
                 let at = f

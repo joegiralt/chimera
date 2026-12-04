@@ -36,6 +36,8 @@ pub enum Family {
     Metal,
     Body,
     Plain,
+    /// NIMBLE's (ADR 0381).
+    Nimble,
 }
 
 /// `m`'s instrument mark.
@@ -53,6 +55,13 @@ pub const fn instrument(m: Machine) -> Instrument {
         Machine::PlainSine => Instrument::Sine,
         Machine::PlainNoise => Instrument::Noise,
         Machine::PlainImpulse => Instrument::Impulse,
+        Machine::NimbleBd => Instrument::Kick,
+        Machine::NimbleTom => Instrument::Tom,
+        // The rim's stand-in, as INIT's IMPULSE is.
+        Machine::NimbleRim => Instrument::Impulse,
+        Machine::NimbleSd => Instrument::Snare,
+        Machine::NimbleHat => Instrument::Hat,
+        Machine::NimbleClap => Instrument::Clap,
     }
 }
 
@@ -68,13 +77,19 @@ pub const fn family(m: Machine) -> Family {
         Machine::MetalHat | Machine::MetalJingle => Family::Metal,
         Machine::BodyShaker => Family::Body,
         Machine::PlainSine | Machine::PlainNoise | Machine::PlainImpulse => Family::Plain,
+        Machine::NimbleBd
+        | Machine::NimbleTom
+        | Machine::NimbleRim
+        | Machine::NimbleSd
+        | Machine::NimbleHat
+        | Machine::NimbleClap => Family::Nimble,
     }
 }
 
 /// `m`'s whole name: its machine's, or `NONE`.
 pub fn name(m: PadMachine) -> &'static str {
     match m {
-        PadMachine::Machine(m) => crate::dsp::drum::laws::spec(m).name,
+        PadMachine::Machine(m) => crate::dsp::drum::laws::name(m),
         PadMachine::None => PadMachine::NONE_NAME,
     }
 }
@@ -354,6 +369,7 @@ static T: Letter = Letter::of(["###", ".#.", ".#.", ".#.", ".#."]);
 static M: Letter = Letter::of(["#.#", "###", "#.#", "#.#", "#.#"]);
 static B: Letter = Letter::of(["##.", "#.#", "##.", "#.#", "##."]);
 static P: Letter = Letter::of(["##.", "#.#", "##.", "#..", "#.."]);
+static N: Letter = Letter::of(["##.", "#.#", "#.#", "#.#", "#.#"]);
 
 /// `f`'s badge.
 pub fn letter(f: Family) -> &'static Letter {
@@ -362,6 +378,7 @@ pub fn letter(f: Family) -> &'static Letter {
         Family::Metal => &M,
         Family::Body => &B,
         Family::Plain => &P,
+        Family::Nimble => &N,
     }
 }
 
