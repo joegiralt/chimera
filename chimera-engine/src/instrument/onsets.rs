@@ -11,6 +11,8 @@ use chimera_hal::SAMPLE_RATE;
 use super::{AudioShared, BLOCK_OVERHEAD, Instrument};
 use crate::MidiNote;
 use crate::budget::{CONTROL_RESERVE, PART_REST};
+use crate::dsp::drum::sound::HitKernel;
+use crate::dsp::drum::view::KIT_VIEW;
 use crate::dsp::modal::{MAX_STRING_DELAY, ResonatorMode};
 use crate::hw::{AUDIO_BUDGET_PERCENT, Cost};
 use crate::note_queue::{NoteEvent, Turn};
@@ -32,6 +34,12 @@ pub const ONSET_PERCENT: u32 = 91; // the net's 95 less four
 pub const FIRST_START: Cost = Cost(550);
 pub const CHECK: f64 = 5.0;
 pub const START: f64 = 175.0;
+/// A DRUM hit's start, cycles a sample: ALGO's `START` until the unit
+/// fits its own (ADR 0379). The host times a DRUM drain at 1.3 times
+/// ALGO's, and the host compresses the engines' differences, so it is
+/// likely more.
+// UNIT-FIT (ADR 0379): read on rev V with the burst rig's method.
+pub const DRUM_START: f64 = START;
 pub const VA_START: f64 = 70.0;
 pub const PLUCK_START: f64 = 165.0;
 pub const PLUCK_LINE: f64 = 0.76;
@@ -95,7 +103,8 @@ fn start_cost(params: &ParamSnapshot, note: MidiNote) -> f64 {
             let line = f64::from(SAMPLE_RATE) / f64::from(freq);
             PLUCK_START + PLUCK_LINE * line.min(LONGEST_LINE)
         }
-        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Drum => START,
+        EngineType::Drum => DRUM_START,
+        EngineType::Algo | EngineType::Modal | EngineType::Tape => START,
     }
 }
 
@@ -103,11 +112,13 @@ impl Instrument {
     /// Whether `ev`, a live note-on, starts in this block or waits in its
     /// queue for the next: the block's bookings with the note's, its starts
     /// so far and the note's own fit under `ONSET_PERCENT`. A block's first
-    /// heard note-on always starts, so a queue always empties; so does one
-    /// on a channel whose program change waits, so a chord's tail plays on
-    /// the Sound its head did; and every one, past `WAIT_CAP` blocks of
-    /// waiting. A note past the budget steals or is refused, so the
-    /// bookings stand.
+    /// heard note-on starts, so a queue always empties, unless it is a hit
+    /// and a choke or CUT in its own kit is still fading: the fade frees
+    /// its room within two blocks (ADR 0379). One on a channel whose
+    /// program change waits starts, so a chord's tail plays on the Sound
+    /// its head did; and every one, past `WAIT_CAP` blocks of waiting. A
+    /// note past the budget steals or is refused, so its bookings stand; a
+    /// hit's are always booked, what it ends fading beside it.
     #[optimize(size)]
     pub(super) fn onset_in(
         &self,
@@ -117,25 +128,48 @@ impl Instrument {
     ) -> Turn {
         let heard = shared.mpe.master_of(ev.channel);
         let (booked, sounding) = *onsets.booked.get_or_insert_with(|| self.bookings());
-        let (mut cost, mut bills, mut parts) = (CHECK, Cost::ZERO, sounding);
+        let (mut cost, mut parts) = (CHECK, sounding);
+        let (mut bills, mut hits) = (Cost::ZERO, Cost::ZERO);
+        // A DRUM Part hearing the note has a voice fading out of a choke or
+        // CUT (`dying`), billed until its fade ends (`sounding_cost`).
+        let mut fade_frees_room = false;
         let each = shared.parts.iter().zip(PartId::ALL);
         for ((part, id), (bill, terms)) in each.zip(self.costs.iter().zip(&self.part_bills)) {
-            if part.mix.channel == heard {
-                cost += start_cost(&part.params, ev.note);
-                bills = bills + bill.whole();
-                if !parts.contains(id) {
-                    bills = bills + PART_REST + *terms;
-                    parts = parts.with(id);
-                }
+            if part.mix.channel != heard {
+                continue;
+            }
+            // A hit books its own pad's machine, as `drum_on` bills it, not
+            // the kit's costliest (ADR 0287, 0379); a NONE pad starts nothing.
+            let (booking, voice) = if part.params.engine() == EngineType::Drum {
+                let Some(hit) = KIT_VIEW.hit(id, ev.note) else {
+                    continue;
+                };
+                fade_frees_room |= self
+                    .alloc
+                    .slots()
+                    .iter()
+                    .any(|slot| slot.dying() && slot.part() == Some(id));
+                let kernel = HitKernel::Sounding(hit.bill(self.sample_rate));
+                (&mut hits, bill.hit(kernel))
+            } else {
+                (&mut bills, bill.whole())
+            };
+            *booking = *booking + voice;
+            cost += start_cost(&part.params, ev.note);
+            if !parts.contains(id) {
+                *booking = *booking + PART_REST + *terms;
+                parts = parts.with(id);
             }
         }
         let budget = self.alloc.budget().as_cost();
         // A note past the budget steals or is refused: the bookings stand.
+        // A hit's never do: what it chokes, CUTs or steals fades beside it
+        // (ADR 0379).
         let booked = if booked + bills <= budget {
             booked + bills
         } else {
             booked
-        };
+        } + hits;
         let load = f64::from((BLOCK_OVERHEAD + FIRST_START + booked).0) + onsets.cost + cost;
         // Cycles a sample stay far under `u32::MAX / 100` at any clock.
         let limit = f64::from(budget.0 / AUDIO_BUDGET_PERCENT * ONSET_PERCENT);
@@ -145,7 +179,7 @@ impl Instrument {
             crate::midi_in::PROGRAM_PENDING.load(Ordering::Relaxed) >> (heard.get() & 15) & 1 != 0;
         let capped = WAIT_CAP.is_some_and(|cap| onsets.waited >= cap);
         // A note no Part hears starts nothing: only the check is billed.
-        if load > limit && heard_any && onsets.started && !program && !capped {
+        if load > limit && heard_any && (onsets.started || fade_frees_room) && !program && !capped {
             onsets.waits = true;
             return Turn::Later;
         }

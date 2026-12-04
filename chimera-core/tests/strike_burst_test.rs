@@ -8,14 +8,16 @@
 mod common;
 use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard};
 
 use chimera_core::dsp::SendLevel;
+use chimera_core::dsp::drum::types::{ChokeGroup, Kit, PadId};
+use chimera_core::dsp::drum::view::{KitWriter, Struck};
 use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::hw::{CPU_HZ_REV_V, CPU_HZ_REV_Y, MAX_VOICES, SampleBudget};
 use chimera_core::instrument::{
-    AudioShared, BLOCK_OVERHEAD, CHECK, DacBlocks, FIRST_START, Instrument, LONGEST_LINE,
-    NoteOrigin, Onsets, PLUCK_LINE, PLUCK_START, START, VA_START,
+    AudioShared, BLOCK_OVERHEAD, CHECK, DRUM_START, DacBlocks, FIRST_START, Instrument,
+    LONGEST_LINE, NoteOrigin, Onsets, PLUCK_LINE, PLUCK_START, START, VA_START,
 };
 use chimera_core::note_queue::{
     BendEvent, ChannelMode, InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources,
@@ -24,6 +26,7 @@ use chimera_core::note_queue::{
 use chimera_core::params::EngineType;
 use chimera_core::part::PartMode;
 use chimera_core::preset::Sound;
+use chimera_core::project::PartId;
 use chimera_core::scope::ScopeWriter;
 use chimera_core::{MidiChannel, MidiNote, Velocity};
 use common::{SR, scope_writer};
@@ -202,7 +205,8 @@ impl Rig {
                 let line = 48_000.0 / (440.0 * 2f64.powf(semis / 12.0));
                 PLUCK_START + PLUCK_LINE * line.min(LONGEST_LINE)
             }
-            EngineType::Algo | EngineType::Tape | EngineType::Drum => START,
+            EngineType::Drum => DRUM_START,
+            EngineType::Algo | EngineType::Tape => START,
         };
         let parts = |number: u8| {
             let heard = |p: &&_| part_channel(p) == number;
@@ -499,10 +503,156 @@ fn unheard_notes_never_wait() {
     assert_eq!(rig.ons(), KEYS.len());
 }
 
+/// The kit writer is the process's: one DRUM rig publishes at a time.
+fn kit_writer() -> MutexGuard<'static, KitWriter> {
+    static WRITER: LazyLock<Mutex<KitWriter>> =
+        LazyLock::new(|| Mutex::new(KitWriter::take().expect("the kit writer, once")));
+    WRITER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The kits a DRUM burst strikes.
+#[derive(Clone, Copy, Debug)]
+enum BurstKit {
+    /// INIT's: 8 voice groups, A to D choking 4 of the 12 pads (ADR 0280).
+    Init,
+    /// INIT's, no pad choked: 12 groups.
+    #[cfg_attr(
+        feature = "master-tape",
+        expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
+    )]
+    NoChokes,
+}
+
+impl BurstKit {
+    fn kit(self) -> Kit {
+        let mut kit = Kit::init();
+        if let BurstKit::NoChokes = self {
+            for pad in PadId::ALL {
+                kit.pad_mut(pad).set_choke(ChokeGroup::Off);
+            }
+        }
+        kit
+    }
+}
+
+/// A DRUM rig on every Part with `kit` published, its writer held.
+fn drum_rig(hz: u32, kit: BurstKit) -> (Rig, MutexGuard<'static, KitWriter>) {
+    let mut writer = kit_writer();
+    writer.reset();
+    for part in PartId::ALL {
+        writer.publish(part, &kit.kit());
+        let _: Option<Struck> = writer.take_hit(part);
+    }
+    (Rig::new(EngineType::Drum, hz, Drain::Paced), writer)
+}
+
+/// The pads sounding on `rig`'s voices.
+#[cfg_attr(
+    feature = "master-tape",
+    expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
+)]
+fn pads_sounding(rig: &Rig) -> Vec<PadId> {
+    (0..MAX_VOICES)
+        .filter_map(|voice_index| {
+            let voice = rig.inst.voice(voice_index);
+            voice
+                .drum_hit()
+                .filter(|_| voice.is_active())
+                .map(|hit| hit.pad())
+        })
+        .collect()
+}
+
+/// Pads 1 to 12 struck one by one in a block, from silence: each block's
+/// model and note-ons, and the pads sounding at the end.
+#[cfg_attr(
+    feature = "master-tape",
+    expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
+)]
+fn drum_burst(hz: u32, kit: BurstKit) -> (Vec<(f32, usize)>, Vec<PadId>) {
+    let (mut rig, _writer) = drum_rig(hz, kit);
+    rig.send((36..48).map(|key| on(0, key)));
+    let run = rig.run(12);
+    (run, pads_sounding(&rig))
+}
+
+/// A full kit struck at once (ADR 0379): each hit booked at its own pad's
+/// machine, and a block's first hit waiting while its kit's choke, CUT or
+/// steal fades. Its peak, and no block past its deadline but the one
+/// `WAIT_CAP` lets go; on rev V, every choke group's last pad struck
+/// sounds at the end. Before ADR 0379, booked at the kit's costliest, INIT
+/// peaked at 105.4 % and 140.1 %, no chokes at 100.8 % and 110.9 %.
+// Fitted on the shipping bus: the master tape's leaves less room.
+#[cfg(not(feature = "master-tape"))]
+#[test]
+fn a_drum_burst_is_paced_by_its_hits() {
+    for (kit, hz, peak) in [
+        (BurstKit::Init, CPU_HZ_REV_V, 99.5),
+        (BurstKit::Init, CPU_HZ_REV_Y, 113.4),
+        (BurstKit::NoChokes, CPU_HZ_REV_V, 90.0),
+        (BurstKit::NoChokes, CPU_HZ_REV_Y, 91.5),
+    ] {
+        let (run, pads) = drum_burst(hz, kit);
+        println!("{kit:?} {hz}: {:.1} % {run:?} {pads:?}", worst(&run));
+        let most = worst(&run);
+        assert!(
+            (most - peak).abs() < 0.5,
+            "{kit:?} {hz}: {most:.1} for {peak}: {run:?}"
+        );
+        let over = run.iter().filter(|block| block.0 > 100.0).count();
+        assert!(over <= 1, "{kit:?} {hz}: {over} blocks over: {run:?}");
+        assert_eq!(
+            run.iter().map(|block| block.1).sum::<usize>(),
+            12,
+            "{kit:?} {hz}"
+        );
+        if let (BurstKit::Init, CPU_HZ_REV_V) = (kit, hz) {
+            let init = Kit::init();
+            for group in ChokeGroup::ALL
+                .into_iter()
+                .filter(|&choke| choke != ChokeGroup::Off)
+            {
+                let last = PadId::ALL
+                    .into_iter()
+                    .rfind(|&each| init.pad(each).choke() == group)
+                    .expect("INIT chokes every group");
+                assert!(pads.contains(&last), "{group:?}: {pads:?}");
+            }
+        }
+    }
+}
+
+/// A block's first hit waits only on its own kit's fade (ADR 0379): Part
+/// 2's kit chokes one of its pads, and while it fades Part 1's first hit
+/// of the next block plays, past the onset limit though it is.
+#[test]
+fn a_fade_in_another_part_never_holds_a_hit() {
+    let (mut rig, _writer) = drum_rig(CPU_HZ_REV_V, BurstKit::Init);
+    for (index, part) in rig.shared.parts.iter_mut().enumerate() {
+        part.mix.channel = channel(match index {
+            0 => 0,
+            1 => 1,
+            _ => 15,
+        });
+    }
+    // KICK, SNARE, TOM 5 and pads 8 and 9 on Part 2: pad 9 chokes pad 8.
+    rig.send([36, 37, 40, 43, 44].map(|key| on(1, key)));
+    rig.block();
+    let slots = rig.inst.allocator().slots();
+    let fading = slots.iter().filter(|slot| slot.dying());
+    assert_eq!(fading.count(), 1, "Part 2's choke fades");
+    // Part 1's pad 9, the block's first note-on, takes it past 91 %.
+    rig.send([on(0, 44)]);
+    rig.block();
+    assert_eq!(rig.ons(), 1, "Part 2's fade held Part 1's hit");
+}
+
 /// DRUM pads struck together: in order, every hit taken.
 #[test]
 fn a_drum_burst_keeps_its_order() {
-    let mut rig = Rig::new(EngineType::Drum, CPU_HZ_REV_V, Drain::Paced);
+    let (mut rig, _writer) = drum_rig(CPU_HZ_REV_V, BurstKit::Init);
     let sent: Vec<InEvent> = (36..52).map(|k| on(0, k)).collect();
     rig.send(sent.clone());
     let mut took = Vec::new();
