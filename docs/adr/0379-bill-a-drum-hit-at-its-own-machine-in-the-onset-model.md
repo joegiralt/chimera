@@ -3,10 +3,10 @@
 
 # 0379. Bill a DRUM hit at its own machine in the onset model
 
-- **Status:** Proposed (2026-12-04)
-- **Deciders:** owner (chose "bill drum hits by what they cost", 2026-12-04), firmware
+- **Status:** Accepted (2026-12-04)
+- **Deciders:** owner (chose "bill drum hits by what they cost" and approved merging this billing fix, 2026-12-04), firmware
 - **Applies to:** `chimera-engine/src/instrument/onsets.rs` (`onset_in`, `DRUM_START`), `chimera-engine/src/dsp/drum/types/machine.rs` (`Machine::cost`'s readings)
-- **Would supersede in part:** [0366](0366-a-blocks-live-note-ons-start-as-its-room-allows.md) decision 2 (a DRUM note's bill, its start cost, and the block's first note-on always playing, for a hit beside a fade); [0274](0274-drum-hits-billed-by-machine.md) "The constants" (how a machine's bill is read)
+- **Supersedes in part:** [0366](0366-a-blocks-live-note-ons-start-as-its-room-allows.md) decision 2 (a DRUM note's bill, its start cost, and the block's first note-on always playing, for a hit beside a fade); [0274](0274-drum-hits-billed-by-machine.md) "The constants" (how a machine's bill is read)
 
 ## Context
 The owner asked to give drums more room (2026-12-04). Pads 1–12 struck together, a block apart from nothing, through `strike_burst_test`'s model (budgets from `SampleBudget::for_cpu`):
@@ -51,6 +51,7 @@ Point 4 is a rename at the same value: no test can tell. Point 6 has no check un
 
   Point 3 moves INIT's over-budget blocks into the cap's block: rev Y's block 3 (107.0 %) is gone and the cap's block rises 2.1 points. Rev Y's block after it reads 98.2 %, the second fade block of the cap block's steals.
 - Hits sounding are unchanged (rev V 7 of 8, rev Y 6 of 8); only starts move, by up to `WAIT_CAP`. Renders are bit-identical: no golden drives the onset model.
+- The drum-machine stealing rule that followed this report (ADR 0380, branch `drum-room-041`) is held by the owner until cheaper drum lines are researched (2026-12-04).
 - Synth Parts are untouched. Bank 1 over `ef538be1`: default −80 B, ORBIT −56 B, bank2-gate −64 B (no growth; lines lowered to the measurement). Bank 2: default +128 B, ORBIT and bank2-gate +160 B. The bench sets were not measured apart; `just check` holds them.
 - **Owed on the unit (rev V):** the DRUM start (point 4) and every machine's worst marginal block at twelve voices (point 6). The report models 8 of 8 groups on rev V if the readings land at their values without the 10 %. Rev Y stays modelled. An ORBIT-and-kit burst test is still owed.
 
