@@ -12,9 +12,9 @@ use chimera_core::dsp::drum::view::KitWriter;
 use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::dsp::knobs::KnobPublisher;
 use chimera_core::hw::{BLOCK_SIZE, CPU_HZ_REV_V, DAC_PAIRS, SAMPLE_RATE, SampleBudget};
-use chimera_core::instrument::{AudioShared, DacBlocks, DacOut, Instrument, NoteOrigin};
+use chimera_core::instrument::{AudioShared, DacBlocks, DacOut, Instrument, NoteOrigin, Onsets};
 use chimera_core::note_queue::{
-    InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, SourceId,
+    InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, SourceId, Turn,
 };
 use chimera_core::orbit::door::OrbitPorts;
 use chimera_core::orbit::runner::{OrbitRunner, OrbitView};
@@ -280,6 +280,8 @@ struct Engine {
     sources: AudioToken,
     /// The card model, when on.
     streams: Option<DeskStreams>,
+    /// The live note-ons' pacing (ADR 0366), kept across blocks.
+    onsets: Onsets,
 }
 
 impl Engine {
@@ -299,6 +301,7 @@ impl Engine {
             view,
             sources,
             streams: None,
+            onsets: Onsets::default(),
         }
     }
 
@@ -333,7 +336,7 @@ impl Engine {
                 };
                 Self::run(
                     (&mut self.inst, &mut self.fx, &mut self.dac, &mut self.gate),
-                    (&mut self.runner, &mut self.sources),
+                    (&mut self.runner, &mut self.sources, &mut self.onsets),
                     (link, drain, shared, scope),
                     &mut ports,
                 );
@@ -343,7 +346,7 @@ impl Engine {
             }
             None => Self::run(
                 (&mut self.inst, &mut self.fx, &mut self.dac, &mut self.gate),
-                (&mut self.runner, &mut self.sources),
+                (&mut self.runner, &mut self.sources, &mut self.onsets),
                 (link, drain, shared, scope),
                 &mut NoPorts,
             ),
@@ -355,7 +358,7 @@ impl Engine {
     /// `block`'s notes and render, every voice's stream through `ports`.
     fn run<const N: usize, P: OrbitPorts>(
         (inst, fx, dac, gate): (&mut Instrument, &mut FxBus, &mut DacBlocks, &mut LoadGate),
-        (runner, sources): (&mut OrbitRunner, &mut AudioToken),
+        (runner, sources, onsets): (&mut OrbitRunner, &mut AudioToken, &mut Onsets),
         (link, drain, shared, scope): (
             &LoadLink,
             &mut NoteDrain<'_, N>,
@@ -373,17 +376,24 @@ impl Engine {
             |inst, reads, ports| {
                 if gate.before_block(link, inst, shared, Some(&mut *runner)) {
                     let now = runner.now();
-                    drain.drain_held(&HOLD, |src, ev| match ev {
-                        // Capture sees the raw key, before any snap.
-                        InEvent::Note(n) => {
-                            runner.live(n);
-                            inst.handle_streamed(n, shared, NoteOrigin::Live, reads, ports);
+                    onsets.next_block();
+                    drain.drain_held(&HOLD, |src, ev| {
+                        if inst.onset(onsets, ev, shared) == Turn::Later {
+                            return Turn::Later;
                         }
-                        InEvent::Bend(b) => inst.bend(b),
-                        InEvent::Sustain(p) => inst.sustain(p),
-                        InEvent::Mode(m) => inst.channel_mode(m),
-                        InEvent::Expr(e) => inst.expr(e),
-                        InEvent::Rt(rt) => runner.realtime(src.index(), rt, now),
+                        match ev {
+                            // Capture sees the raw key, before any snap.
+                            InEvent::Note(n) => {
+                                runner.live(n);
+                                inst.handle_streamed(n, shared, NoteOrigin::Live, reads, ports);
+                            }
+                            InEvent::Bend(b) => inst.bend(b),
+                            InEvent::Sustain(p) => inst.sustain(p),
+                            InEvent::Mode(m) => inst.channel_mode(m),
+                            InEvent::Expr(e) => inst.expr(e),
+                            InEvent::Rt(rt) => runner.realtime(src.index(), rt, now),
+                        }
+                        Turn::Now
                     });
                     runner.block_ported(inst, shared, reads, ports);
                 }

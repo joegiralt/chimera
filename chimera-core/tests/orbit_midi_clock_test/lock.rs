@@ -194,7 +194,10 @@ fn max_tempo_32_steps_fits_events() {
             assert!(tx.push(RealTime::Clock), "the queue holds the burst");
         }
         drain.drain(|s, e| match e {
-            InEvent::Rt(rt) => r.rt(s.index(), rt),
+            InEvent::Rt(rt) => {
+                r.rt(s.index(), rt);
+                Turn::Now
+            }
             InEvent::Note(n) => panic!("only clock was sent: {n:?}"),
             InEvent::Bend(_) | InEvent::Sustain(_) | InEvent::Mode(_) | InEvent::Expr(_) => {
                 panic!("only clock was sent")

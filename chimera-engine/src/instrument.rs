@@ -41,6 +41,7 @@ mod channel;
 mod handle;
 mod keys;
 mod mix;
+mod onsets;
 mod render;
 mod shared;
 mod start;
@@ -50,6 +51,13 @@ mod views;
 pub(crate) use keys::{HeldKeys, NoteSet};
 use mix::mix_sided;
 pub use mix::{MixState, Sides, mix_parts, pan_gains};
+pub use onsets::Onsets;
+/// ADR 0366's model's terms: for the tests, which fit them to the unit.
+#[cfg(any(test, feature = "test-support"))]
+pub use onsets::{
+    CHECK, FIRST_START, LONGEST_LINE, ONSET_PERCENT, PLUCK_LINE, PLUCK_START, START, VA_START,
+    WAIT_CAP,
+};
 pub use shared::{AudioShared, PartAudio, RESNAP_GLIDE_MS};
 use shared::{new_sound, shares_of};
 pub use views::{HEADS, LFO_VIEW, LfoAt, LfoView, PartHeads};

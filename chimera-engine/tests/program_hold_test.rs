@@ -15,7 +15,10 @@ use std::sync::atomic::Ordering;
 use chimera_engine::midi_in::{
     CtrlRing, DinPipe, DinSinks, HOLD_BLOCKS, PROGRAM_IN, PROGRAM_PENDING,
 };
-use chimera_engine::note_queue::{InEvent, NoteDrain, NoteEvent, NoteKind, NoteSources, SourceId};
+use chimera_engine::note_queue::{
+    ChannelMode, ChannelModeEvent, InEvent, NoteDrain, NoteEvent, NoteKind, NoteSources, SourceId,
+    Turn,
+};
 use chimera_engine::{MidiChannel, MidiNote, Velocity};
 
 static ONE: Mutex<()> = Mutex::new(());
@@ -32,6 +35,16 @@ fn note(c: u8, n: u8, on: bool) -> InEvent {
     })
 }
 
+/// A program change's mark on `channel`, as a pipe queues it after
+/// setting the channel's pending bit (ADR 0366): the hold holds what
+/// follows it.
+fn mark(channel: u8) -> InEvent {
+    InEvent::Mode(ChannelModeEvent {
+        channel: MidiChannel::new(channel).unwrap(),
+        mode: ChannelMode::Program,
+    })
+}
+
 /// Every note a drain hands on: (channel, note, on).
 fn notes<const N: usize>(d: &mut NoteDrain<'_, N>) -> Vec<(u8, u8, bool)> {
     let mut out = Vec::new();
@@ -43,6 +56,7 @@ fn notes<const N: usize>(d: &mut NoteDrain<'_, N>) -> Vec<(u8, u8, bool)> {
                 matches!(n.kind, NoteKind::On(_)),
             ));
         }
+        Turn::Now
     });
     out
 }
@@ -61,6 +75,7 @@ fn a_full_ready_ring_never_lets_a_held_channel_through() {
     let (mut prods, mut drain) = src.split().unwrap();
     let mut q = prods.take(SourceId::new(0)).unwrap();
     PROGRAM_PENDING.store(1 << 1, Ordering::Relaxed);
+    assert!(q.push(mark(1)));
     assert!(q.push(note(1, 60, true)));
     assert_eq!(notes(&mut drain), [], "held");
     // A load gate kept the drain shut: a queue of another channel's notes,
@@ -80,6 +95,48 @@ fn a_full_ready_ring_never_lets_a_held_channel_through() {
     assert_eq!(got.iter().filter(|e| e.0 == 2).count(), 30, "nothing lost");
 }
 
+/// A drain that leaves notes for later (ADR 0366) leaves some in a Ready
+/// ring: the next sort takes only the room left, so nothing is lost and
+/// every source and channel keeps its order.
+#[test]
+fn a_paced_drain_loses_nothing_under_the_hold() {
+    let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let src: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
+    let (mut prods, mut drain) = src.split().unwrap();
+    let mut queue = prods.take(SourceId::new(0)).unwrap();
+    let mut block = |got: &mut Vec<(u8, u8)>| {
+        let mut room = 3;
+        drain.drain_held(&HOLD, |_, event| {
+            if room == 0 {
+                return Turn::Later;
+            }
+            room -= 1;
+            if let InEvent::Note(played) = event {
+                got.push((played.channel.get(), played.note.get()));
+            }
+            Turn::Now
+        });
+    };
+    PROGRAM_PENDING.store(1 << 1, Ordering::Relaxed);
+    assert!(queue.push(mark(1)));
+    let mut got = Vec::new();
+    for key in 0..40 {
+        assert!(queue.push(note(2 - key % 2, key, true)));
+    }
+    for _ in 0..4 {
+        block(&mut got);
+    }
+    PROGRAM_PENDING.store(0, Ordering::Relaxed);
+    for _ in 0..16 {
+        block(&mut got);
+    }
+    for channel in [1, 2] {
+        let of: Vec<u8> = got.iter().filter(|e| e.0 == channel).map(|e| e.1).collect();
+        let want: Vec<u8> = (0..40).filter(|n| 2 - n % 2 == channel).collect();
+        assert_eq!(of, want, "channel {channel}");
+    }
+}
+
 /// Review of private #891: a full hold whose oldest event's source has no Ready
 /// room left drops nothing: the newer source waits in its queue.
 #[test]
@@ -90,6 +147,7 @@ fn a_full_hold_drops_nothing() {
     let mut a = prods.take(SourceId::new(0)).unwrap();
     let mut b = prods.take(SourceId::new(1)).unwrap();
     PROGRAM_PENDING.store(1 << 1, Ordering::Relaxed);
+    assert!(a.push(mark(1)));
     for n in 0..16 {
         assert!(a.push(note(1, n, true)));
     }
@@ -117,6 +175,7 @@ fn drained(d: &mut chimera_engine::note_queue::NoteDrain<'_, 1>) -> Vec<(u8, u8)
         {
             out.push((n.channel.get(), n.note.get()));
         }
+        Turn::Now
     });
     out
 }
@@ -185,4 +244,30 @@ fn a_program_change_holds_its_channel() {
         (4..20u8).map(|n| (1, n)).collect::<Vec<_>>()
     );
     PROGRAM_IN.store(false, Ordering::Relaxed);
+}
+
+/// A program change's mark lets go of no key (the re-review of chimera#56):
+/// USB's host still holds what it held, so a suspend after it lets go.
+#[test]
+fn a_program_change_keeps_usbs_keys_held() {
+    use chimera_engine::midi_in::{DinSinks, UsbSlot, lets_go};
+    let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let src: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
+    let (mut prods, _drain) = src.split().unwrap();
+    let mut queue = prods.take(SourceId::new(0)).unwrap();
+    let ring: CtrlRing = CtrlRing::new();
+    let mut usb = Box::new(UsbSlot::new());
+    PROGRAM_IN.store(true, Ordering::Relaxed);
+    usb.feed(
+        &[0x90, 60, 100, 0xC0, 5],
+        &mut DinSinks {
+            notes: &mut queue,
+            ctrl: &ring,
+            sysex: None,
+        },
+    );
+    PROGRAM_IN.store(false, Ordering::Relaxed);
+    PROGRAM_PENDING.store(0, Ordering::Relaxed);
+    assert!(usb.holds(), "60 is still down");
+    assert!(lets_go(chimera_midi::usb::Left::Suspend, usb.holds()));
 }

@@ -6,7 +6,7 @@
 
 use chimera_core::note_queue::{
     InEvent, MAX_NOTE_SOURCES, NOTE_OFF_RESERVE, NOTE_QUEUE_LEN, NoteEvent, NoteKind, NoteQueue,
-    NoteSources, RealTime, SourceId,
+    NoteSources, RealTime, SourceId, Turn,
 };
 use chimera_core::{MidiChannel, MidiNote, Velocity};
 use chimera_midi::stream::{Ctrl, Voice};
@@ -221,7 +221,10 @@ fn drain_pops_every_source_in_fixed_order() {
     a.push(ev(0, 60, 100));
     b.push(ev(1, 62, 0));
     let mut got = Vec::new();
-    drain.drain(|s, e| got.push((s, e)));
+    drain.drain(|source, event| {
+        got.push((source, event));
+        Turn::Now
+    });
     let note = |s, e| (s, InEvent::Note(e));
     assert_eq!(
         got,
@@ -270,4 +273,44 @@ fn queues_and_sources_split_once() {
     assert!(s.split().is_none());
     assert!(producers.take(A).is_some());
     assert!(producers.take(A).is_none());
+}
+
+/// A drain that leaves an event for later (ADR 0366): the events behind it
+/// wait, but real-time goes ahead, once, and the drain steps past the slot
+/// it left.
+#[test]
+fn a_waiting_event_lets_real_time_ahead() {
+    let sources: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
+    let (mut producers, mut drain) = sources.split().unwrap();
+    let mut queue = producers.take(SourceId::new(0)).unwrap();
+    for event in [
+        InEvent::Note(ev(0, 60, 100)),
+        InEvent::Note(ev(0, 61, 100)),
+        InEvent::Rt(RealTime::Clock),
+        InEvent::Note(ev(0, 62, 100)),
+    ] {
+        assert!(queue.push(event));
+    }
+    let mut got = Vec::new();
+    drain.drain(|_, event| {
+        if event == InEvent::Note(ev(0, 61, 100)) {
+            return Turn::Later;
+        }
+        got.push(event);
+        Turn::Now
+    });
+    assert_eq!(
+        got,
+        [InEvent::Note(ev(0, 60, 100)), InEvent::Rt(RealTime::Clock)]
+    );
+    got.clear();
+    drain.drain(|_, event| {
+        got.push(event);
+        Turn::Now
+    });
+    assert_eq!(
+        got,
+        [InEvent::Note(ev(0, 61, 100)), InEvent::Note(ev(0, 62, 100))],
+        "in order, the clock once"
+    );
 }

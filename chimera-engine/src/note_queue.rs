@@ -121,6 +121,10 @@ pub enum ChannelMode {
     ResetControllers,
     /// CC 123: let go of every held key (the pedal still holds).
     NotesOff,
+    /// A program change's place among its channel's events: the hold holds
+    /// what follows it, never what came before (ADR 0366). Nothing to a
+    /// Part.
+    Program,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -304,6 +308,7 @@ impl InEvent {
                     0 => ChannelMode::SoundOff,
                     1 => ChannelMode::ResetControllers,
                     2 => ChannelMode::NotesOff,
+                    3 => ChannelMode::Program,
                     _ => return None,
                 },
             })),
@@ -434,19 +439,56 @@ impl NoteQueue {
     /// Inlined: the drain and the hold (bank 2) each keep their own copy.
     #[inline(always)]
     pub(crate) fn pop(&self) -> Option<InEvent> {
-        self.pop_bits().and_then(InEvent::unpack)
+        // A slot that unpacks to nothing (`PASSED`) is skipped.
+        loop {
+            if let Some(ev) = InEvent::unpack(self.pop_bits()?) {
+                return Some(ev);
+            }
+        }
+    }
+
+    /// The first real-time message behind the oldest event to the head
+    /// (`realtime_first`).
+    #[inline(always)]
+    fn realtime_first(&self) -> bool {
+        let head = self.head.load(Ordering::Relaxed);
+        let tail = self.tail.load(Ordering::Acquire);
+        realtime_first(&self.slots, (head, tail)).is_some()
+    }
+
+    /// The first real-time message queued, packed, taken out and its slot
+    /// left `PASSED`, so it can go ahead in the Ready ring (`drain_held`).
+    #[inline(always)]
+    fn take_realtime(&self) -> Option<u32> {
+        let head = self.head.load(Ordering::Relaxed);
+        let tail = self.tail.load(Ordering::Acquire);
+        let (slot, _) = find_realtime(&self.slots, (head, tail), 0)?;
+        Some(slot.swap(PASSED, Ordering::Relaxed))
     }
 
     /// `pop`, still packed: the drain unpacks once for both its rings.
     #[inline(always)]
     fn pop_bits(&self) -> Option<u32> {
+        let bits = self.peek_bits()?;
+        self.advance();
+        Some(bits)
+    }
+
+    /// The oldest event, left in the queue.
+    #[inline(always)]
+    fn peek_bits(&self) -> Option<u32> {
         let head = self.head.load(Ordering::Relaxed);
         if head == self.tail.load(Ordering::Acquire) {
             return None;
         }
-        let bits = self.slots[head as usize % NOTE_QUEUE_LEN].load(Ordering::Relaxed);
+        Some(self.slots[head as usize % NOTE_QUEUE_LEN].load(Ordering::Relaxed))
+    }
+
+    /// The event `peek_bits` read is taken.
+    #[inline(always)]
+    fn advance(&self) {
+        let head = self.head.load(Ordering::Relaxed);
         self.head.store(head.wrapping_add(1), Ordering::Release);
-        Some(bits)
     }
 
     /// Events dropped because the queue was full.
@@ -493,6 +535,16 @@ impl Ready {
         true
     }
 
+    /// Slots free: what a sort may push.
+    pub(crate) fn room(&self) -> usize {
+        let (head, tail) = (
+            self.head.load(Ordering::Relaxed),
+            self.tail.load(Ordering::Relaxed),
+        );
+        let held = usize::try_from(tail.wrapping_sub(head)).unwrap_or(READY_LEN);
+        READY_LEN.saturating_sub(held)
+    }
+
     #[inline(always)]
     fn pop_bits(&self) -> Option<u32> {
         let h = self.head.load(Ordering::Relaxed);
@@ -502,6 +554,111 @@ impl Ready {
         self.head.store(h.wrapping_add(1), Ordering::Relaxed);
         Some(self.slots[h as usize % READY_LEN].load(Ordering::Relaxed))
     }
+
+    /// The first real-time message behind the oldest event to the head
+    /// (`realtime_first`).
+    #[inline(always)]
+    fn realtime_first(&self) -> bool {
+        let head = self.head.load(Ordering::Relaxed);
+        let tail = self.tail.load(Ordering::Relaxed);
+        realtime_first(&self.slots, (head, tail)).is_some()
+    }
+
+    /// Packed `bits` ahead of every event here; `false`: full.
+    #[inline(always)]
+    fn push_front(&self, bits: u32) -> bool {
+        if self.room() == 0 {
+            return false;
+        }
+        self.unpop();
+        let head = self.head.load(Ordering::Relaxed);
+        let at = usize::try_from(head).unwrap_or(0) % READY_LEN;
+        self.slots.get(at).is_some_and(|slot| {
+            slot.store(bits, Ordering::Relaxed);
+            true
+        })
+    }
+
+    /// The event `pop_bits` took, back at the head: both ends are the
+    /// audio thread's, so its slot is still there.
+    #[inline(always)]
+    fn unpop(&self) {
+        let head = self.head.load(Ordering::Relaxed);
+        self.head.store(head.wrapping_sub(1), Ordering::Relaxed);
+    }
+}
+
+/// A slot whose event went ahead of its place (`pass_realtime`): it
+/// unpacks to nothing, so the drain and the hold skip it.
+const PASSED: u32 = u32::MAX;
+
+/// A real-time message behind a source's waiting event moved ahead of it,
+/// the drain to take it next (ADR 0366): first in its Ready ring `ready`,
+/// else, the drain reading the queue (not `sorted`), from the queue into
+/// the ring's front. `false`: none. Bank 2's, through `mpe::Call::Ahead`.
+#[inline(always)]
+pub(crate) fn realtime_ahead(ready: Option<&Ready>, queue: &NoteQueue, sorted: bool) -> bool {
+    match ready {
+        Some(ring) => {
+            ring.realtime_first()
+                || (!sorted
+                    && ring.room() > 0
+                    && queue.take_realtime().is_some_and(|rt| ring.push_front(rt)))
+        }
+        None => queue.realtime_first(),
+    }
+}
+
+/// The first real-time message among a ring's events `head + from ..
+/// tail`, and its slot.
+#[inline(always)]
+fn find_realtime(
+    slots: &[AtomicU32],
+    (head, tail): (u32, u32),
+    from: u32,
+) -> Option<(&AtomicU32, InEvent)> {
+    (from..tail.wrapping_sub(head)).find_map(|ahead| {
+        let at = usize::try_from(head.wrapping_add(ahead)).unwrap_or(0) % slots.len();
+        let slot = slots.get(at)?;
+        match InEvent::unpack(slot.load(Ordering::Relaxed))? {
+            ev @ InEvent::Rt(_) => Some((slot, ev)),
+            InEvent::Note(_)
+            | InEvent::Bend(_)
+            | InEvent::Sustain(_)
+            | InEvent::Mode(_)
+            | InEvent::Expr(_) => None,
+        }
+    })
+}
+
+/// The first real-time message behind a ring's oldest event moved to its
+/// head, the events it passes one slot back, in order: MIDI lets clock and
+/// transport sit anywhere in the stream, so a note-on waiting for room
+/// (ADR 0366) never holds them. The slots between head and tail are the
+/// consumer's: the producer writes only at the tail. `None`: there is
+/// none.
+#[inline(always)]
+fn realtime_first(slots: &[AtomicU32], (head, tail): (u32, u32)) -> Option<()> {
+    let (found, _) = find_realtime(slots, (head, tail), 1)?;
+    let mut carry = found.load(Ordering::Relaxed);
+    for ahead in 0..tail.wrapping_sub(head) {
+        let at = usize::try_from(head.wrapping_add(ahead)).unwrap_or(0) % slots.len();
+        let slot = slots.get(at)?;
+        carry = slot.swap(carry, Ordering::Relaxed);
+        if core::ptr::eq(slot, found) {
+            break;
+        }
+    }
+    Some(())
+}
+
+/// What the drain's taker did with an event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Turn {
+    Now,
+    /// Not this block's: it and its source's later events stay queued, in
+    /// order (ADR 0366).
+    Later,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -542,11 +699,23 @@ impl<'a, const N: usize> NoteProducers<'a, N> {
 }
 
 impl<const N: usize> NoteDrain<'_, N> {
-    /// Every event, each with the source it came from.
-    pub fn drain(&mut self, mut f: impl FnMut(SourceId<N>, InEvent)) {
+    /// Every event `f` takes, each with the source it came from; a source
+    /// stops at the first it leaves for later.
+    pub fn drain(&mut self, mut f: impl FnMut(SourceId<N>, InEvent) -> Turn) {
         for (i, q) in self.0.queues.iter().enumerate() {
-            while let Some(ev) = q.pop() {
-                f(SourceId(i), ev);
+            while let Some(bits) = q.peek_bits() {
+                if let Some(ev) = InEvent::unpack(bits)
+                    && f(SourceId(i), ev) == Turn::Later
+                {
+                    // A real-time message behind it goes first: the loop
+                    // takes it, then meets the waiting event again.
+                    if crate::mpe::realtime_ahead(None, q, false) {
+                        continue;
+                    }
+                    break;
+                }
+                // Taken, or a slot that unpacks to nothing: skipped.
+                q.advance();
             }
         }
     }
@@ -556,16 +725,33 @@ impl<const N: usize> NoteDrain<'_, N> {
     /// this block plays only what the hold sorted into its `ready` rings;
     /// the rest of a queue waits for the next block's sort. Only builds
     /// with the MIDI map, which hear a program change, keep a hold.
-    pub fn drain_held(&mut self, h: &ProgramHold, mut f: impl FnMut(SourceId<N>, InEvent)) {
+    pub fn drain_held(&mut self, h: &ProgramHold, mut f: impl FnMut(SourceId<N>, InEvent) -> Turn) {
         let sorted = (!h.hold.is_empty() || PROGRAM_PENDING.load(Ordering::Relaxed) != 0)
             && crate::midi_in::hold(&h.hold, &self.0.queues, &h.ready);
         for ((i, q), r) in self.0.queues.iter().enumerate().zip(&h.ready) {
-            while let Some(bits) = r
-                .pop_bits()
-                .or_else(|| if sorted { None } else { q.pop_bits() })
-            {
-                if let Some(ev) = InEvent::unpack(bits) {
-                    f(SourceId(i), ev);
+            while let Some((bits, readied)) = r.pop_bits().map(|b| (b, true)).or_else(|| {
+                if sorted {
+                    None
+                } else {
+                    q.pop_bits().map(|b| (b, false))
+                }
+            }) {
+                if let Some(ev) = InEvent::unpack(bits)
+                    && f(SourceId(i), ev) == Turn::Later
+                {
+                    // Back at the head of the source's Ready ring: from it
+                    // there, from the queue into it, emptied first.
+                    if readied {
+                        r.unpop();
+                    } else {
+                        let pushed = r.push(ev);
+                        debug_assert!(pushed, "the Ready ring was empty");
+                    }
+                    // A real-time message behind it goes first: the loop
+                    // takes it, then meets the waiting event again.
+                    if !crate::mpe::realtime_ahead(Some(r), q, sorted) {
+                        break;
+                    }
                 }
             }
         }
@@ -630,5 +816,41 @@ impl<const N: usize> NoteSources<N> {
 
     pub fn drops(&self) -> [u32; N] {
         core::array::from_fn(|i| self.queues[i].dropped())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    extern crate std;
+    use super::*;
+    use std::boxed::Box;
+    use std::vec::Vec;
+
+    fn note_on(key: u8) -> InEvent {
+        InEvent::Note(NoteEvent {
+            channel: MidiChannel::new(0).unwrap(),
+            note: MidiNote::new(key).unwrap(),
+            kind: NoteKind::On(Velocity::new(100).unwrap()),
+        })
+    }
+
+    /// A slot that unpacks to nothing (`PASSED`, or anything not packed)
+    /// is stepped over, never waited on: the drain behind it goes on.
+    #[test]
+    fn the_drain_steps_past_a_slot_it_cannot_read() {
+        let sources: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
+        let (mut producers, mut drain) = sources.split().unwrap();
+        let mut producer = producers.take(SourceId::new(0)).unwrap();
+        for key in [60, 61, 62] {
+            assert!(producer.push(note_on(key)), "the queue takes it");
+        }
+        sources.queues[0].slots[1].store(PASSED, Ordering::Relaxed);
+        let mut got = Vec::new();
+        drain.drain(|_, event| {
+            got.push(event);
+            Turn::Now
+        });
+        assert_eq!(got, [note_on(60), note_on(62)], "past the bad slot");
+        drain.drain(|_, _| panic!("drained"));
     }
 }
