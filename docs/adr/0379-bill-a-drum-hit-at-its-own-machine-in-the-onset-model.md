@@ -52,7 +52,7 @@ Point 4 is a rename at the same value: no test can tell. Point 6 has no check un
   Point 3 moves INIT's over-budget blocks into the cap's block: rev Y's block 3 (107.0 %) is gone and the cap's block rises 2.1 points. Rev Y's block after it reads 98.2 %, the second fade block of the cap block's steals.
 - Hits sounding are unchanged (rev V 7 of 8, rev Y 6 of 8); only starts move, by up to `WAIT_CAP`. Renders are bit-identical: no golden drives the onset model.
 - The drum-machine stealing rule that followed this report (ADR 0380, branch `drum-room-041`) is held by the owner until cheaper drum lines are researched (2026-12-04).
-- Synth Parts are untouched. Bank 1 over `ef538be1`: default −80 B, ORBIT −56 B, bank2-gate −64 B (no growth; lines lowered to the measurement). Bank 2: default +128 B, ORBIT and bank2-gate +160 B. The bench sets were not measured apart; `just check` holds them.
+- Synth Parts are untouched. Bank 1 over `03c4b85e`'s lines: default −56 B, ORBIT and ORBIT with the USB config writer −48 B, bank2-gate −56 B; the bench sets −160 to +24 B (non-shipping, within ADR 0198's 64 B). Bank 2: +128 B on default, ORBIT and bank2-gate. Every line is set to its measurement.
 - **Owed on the unit (rev V):** the DRUM start (point 4) and every machine's worst marginal block at twelve voices (point 6). The report models 8 of 8 groups on rev V if the readings land at their values without the 10 %. Rev Y stays modelled. An ORBIT-and-kit burst test is still owed.
 
 ## Sources
