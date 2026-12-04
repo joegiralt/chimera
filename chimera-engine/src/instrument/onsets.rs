@@ -1,0 +1,169 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A block's live note-ons paced by its room (ADR 0366):
+//! `AdmitDoor::onset`'s entry, bank 2's, an S4 group (ADR 0272).
+
+use core::sync::atomic::Ordering;
+
+use chimera_hal::SAMPLE_RATE;
+
+use super::{AudioShared, BLOCK_OVERHEAD, Instrument};
+use crate::MidiNote;
+use crate::budget::{CONTROL_RESERVE, PART_REST};
+use crate::dsp::modal::{MAX_STRING_DELAY, ResonatorMode};
+use crate::hw::{AUDIO_BUDGET_PERCENT, Cost};
+use crate::note_queue::{NoteEvent, Turn};
+use crate::orbit::runner::OrbitRunner;
+use crate::params::{EngineType, ParamSnapshot};
+use crate::project::{PartId, PartSet};
+
+/// Percent of the deadline a block's model may reach with its starts:
+/// four under the load net's 95 (ADR 0273), the most the model read under
+/// the unit (ADR 0366). Eight INIT ALGO keys from silence, 0.4.0's shed,
+/// start seven and one.
+pub const ONSET_PERCENT: u32 = 91; // the net's 95 less four
+/// What a start costs its block over the voice's bill, cycles a sample,
+/// fitted to the unit's bursts (rev V, 2026-12-01, ADR 0366): the block's
+/// first (cold code, `recost`), then each voice's start; STRING's and
+/// SYMP's pluck also writes its line, `PLUCK_LINE` a sample of it.
+/// `CHECK` is this check's own, a note-on heard or not. Fractions, so
+/// the model runs in `f64`, which every count converts to.
+pub const FIRST_START: Cost = Cost(550);
+pub const CHECK: f64 = 5.0;
+pub const START: f64 = 175.0;
+pub const VA_START: f64 = 70.0;
+pub const PLUCK_START: f64 = 165.0;
+pub const PLUCK_LINE: f64 = 0.76;
+/// The longest line a pluck fills, samples: `MAX_STRING_DELAY`.
+pub const LONGEST_LINE: f64 = 981.0;
+const _: () = assert!(
+    MAX_STRING_DELAY == 981_usize,
+    "LONGEST_LINE is MAX_STRING_DELAY"
+);
+
+/// Blocks in a row a note-on may wait before a block takes every note-on
+/// whatever its load: four, so the last key of any burst starts within
+/// about 5 ms, the block it starts in free to pass the net (the owner,
+/// 2026-12-03, ADR 0366).
+pub const WAIT_CAP: Option<u32> = Some(4);
+
+/// What the live notes a block has started so far cost it to start, and
+/// the bookings as its first note-on found them, with each started note's
+/// since: read once a block, the check is cheap for every later note.
+/// Kept by the shell across blocks (`next_block`), so it counts the blocks
+/// in a row a note-on waited.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Onsets {
+    cost: f64,
+    booked: Option<(Cost, PartSet)>,
+    /// A heard note started this block.
+    started: bool,
+    /// A note-on waited this block.
+    waits: bool,
+    /// Blocks in a row before this one a note-on waited.
+    waited: u32,
+}
+
+impl Onsets {
+    /// A new block: its starts and bookings are its own.
+    pub fn next_block(&mut self) {
+        let waited = if self.waits {
+            self.waited.saturating_add(1)
+        } else {
+            0
+        };
+        *self = Self {
+            waited,
+            ..Self::default()
+        };
+    }
+}
+
+/// What starting `note` on `params` costs its block over the voice's bill.
+fn start_cost(params: &ParamSnapshot, note: MidiNote) -> f64 {
+    match params.engine() {
+        EngineType::Va => VA_START,
+        EngineType::Modal
+            if matches!(
+                params.modal.mode,
+                ResonatorMode::String | ResonatorMode::Sympathetic
+            ) =>
+        {
+            let pitch = f32::from(note.get()) + params.pitch.semitones();
+            let freq = 440.0_f32 * libm::exp2f((pitch - 69.0_f32) / 12.0_f32);
+            let line = f64::from(SAMPLE_RATE) / f64::from(freq);
+            PLUCK_START + PLUCK_LINE * line.min(LONGEST_LINE)
+        }
+        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Drum => START,
+    }
+}
+
+impl Instrument {
+    /// Whether `ev`, a live note-on, starts in this block or waits in its
+    /// queue for the next: the block's bookings with the note's, its starts
+    /// so far and the note's own fit under `ONSET_PERCENT`. A block's first
+    /// heard note-on always starts, so a queue always empties; so does one
+    /// on a channel whose program change waits, so a chord's tail plays on
+    /// the Sound its head did; and every one, past `WAIT_CAP` blocks of
+    /// waiting. A note past the budget steals or is refused, so the
+    /// bookings stand.
+    #[optimize(size)]
+    pub(super) fn onset_in(
+        &self,
+        onsets: &mut Onsets,
+        ev: NoteEvent,
+        shared: &AudioShared,
+    ) -> Turn {
+        let heard = shared.mpe.master_of(ev.channel);
+        let (booked, sounding) = *onsets.booked.get_or_insert_with(|| self.bookings());
+        let (mut cost, mut bills, mut parts) = (CHECK, Cost::ZERO, sounding);
+        let each = shared.parts.iter().zip(PartId::ALL);
+        for ((part, id), (bill, terms)) in each.zip(self.costs.iter().zip(&self.part_bills)) {
+            if part.mix.channel == heard {
+                cost += start_cost(&part.params, ev.note);
+                bills = bills + bill.whole();
+                if !parts.contains(id) {
+                    bills = bills + PART_REST + *terms;
+                    parts = parts.with(id);
+                }
+            }
+        }
+        let budget = self.alloc.budget().as_cost();
+        // A note past the budget steals or is refused: the bookings stand.
+        let booked = if booked + bills <= budget {
+            booked + bills
+        } else {
+            booked
+        };
+        let load = f64::from((BLOCK_OVERHEAD + FIRST_START + booked).0) + onsets.cost + cost;
+        // Cycles a sample stay far under `u32::MAX / 100` at any clock.
+        let limit = f64::from(budget.0 / AUDIO_BUDGET_PERCENT * ONSET_PERCENT);
+        let heard_any = cost > CHECK;
+        // The Parts' channel, an MPE member's master: whose program changes.
+        let program =
+            crate::midi_in::PROGRAM_PENDING.load(Ordering::Relaxed) >> (heard.get() & 15) & 1 != 0;
+        let capped = WAIT_CAP.is_some_and(|cap| onsets.waited >= cap);
+        // A note no Part hears starts nothing: only the check is billed.
+        if load > limit && heard_any && onsets.started && !program && !capped {
+            onsets.waits = true;
+            return Turn::Later;
+        }
+        onsets.started |= heard_any;
+        onsets.cost += cost;
+        onsets.booked = Some((booked, parts));
+        Turn::Now
+    }
+
+    /// The voices booked and the reserve, and the Parts whose terms it
+    /// holds: `reserved` from bank 1's out-of-line pieces alone, which
+    /// called here would leave bank 1's inlining.
+    fn bookings(&self) -> (Cost, PartSet) {
+        let orbit = match self.harmony {
+            Some(_) => OrbitRunner::COST + Self::BURST,
+            None => Cost::ZERO,
+        };
+        let reserved = self.bus_cost + CONTROL_RESERVE + self.part_terms() + orbit;
+        (self.alloc.sounding_cost() + reserved, self.reserved_parts())
+    }
+}

@@ -134,12 +134,13 @@ fn fb_bills_its_loop_and_the_moving_path() {
             base + kind.move_cost() + FB_COST + kind.open_cost(),
             "{kind:?}"
         );
-        // A CUTOFF route already bills the moving path: FB adds its loop.
+        // A CUTOFF route already bills the moving path, and at INIT's 20
+        // kHz CLEAN's open top (ADR 0371): FB adds its loop.
         let lfo = cutoff_lfo(20);
         let moving = Voice::filter_cost(&on(kind), &lfo);
         assert_eq!(
             Voice::filter_cost(&p, &lfo),
-            moving + FB_COST + kind.open_cost(),
+            moving + FB_COST,
             "{kind:?} routed"
         );
         // Routed FB at 0 stored bills it too.

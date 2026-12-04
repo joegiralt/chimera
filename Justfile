@@ -832,6 +832,51 @@ stack-check *features:
 loom:
     RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom cargo test -p chimera-core --features test-support --test loom_source_table --test loom_stream_slot --test loom_card_bus --release
 
+# The host tests of the unsafe code under Miri (ADR 0377, ADR 0378): the
+# engine's in-place builds, the ALGO kernel's rows and the reverb's scratch
+# and line indices (`unsafe_paths_test`), the stream rings and registry,
+# the triple buffer across threads, the arena and the scope; strict
+# provenance, and leaks allowed, as the host's arenas and projects are
+# leaked for `'static` on purpose. On riscv64: libm's x86 sqrt and exp are
+# inline asm, which Miri can't run, and the engine's ARM asm is
+# register-only (read, not run). Sweeps with no unsafe in them are
+# `#[cfg_attr(miri, ignore)]`. In parts (`just miri <part>`), each about
+# 95 minutes at most on the workstation, so each nightly job fits its 240;
+# `just miri` alone runs them all, about 7 hours. Needs the pinned nightly's `miri`
+# and `rust-src` (`rustup component add miri rust-src`); where rust-src
+# won't install, point MIRI_LIB_SRC at the `library/` of a rust-src from
+# the same rustc commit (`rustc -vV`'s commit-hash).
+miri part="all":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-ignore-leaks" CARGO_TARGET_DIR=target/miri
+    run() { cargo miri test --target riscv64gc-unknown-linux-gnu "$@"; }
+    lib() { run -p chimera-engine --features test-support --lib -- "$@"; }
+    # MODAL's two clear checks, about an hour together under Miri.
+    clears=(dsp::modal::tests::dirty_clear_is_bit_identical_to_the_full_clear dsp::modal::tests::the_clear_scales_with_the_dirty_extent)
+    part() {
+        case $1 in
+            modal-clears) lib --exact "${clears[@]}" ;;
+            modal) lib dsp::modal --skip "${clears[0]}" --skip "${clears[1]}" ;;
+            va) lib dsp::va ;;
+            dsp) lib dsp:: --skip dsp::modal --skip dsp::va --skip dsp::drum ;;
+            rest)
+                lib dsp::drum
+                lib --skip dsp::
+                run -p chimera-engine --features test-support --test unsafe_paths_test
+                run -p chimera-engine --features test-support,bank2 --test stream_registry_test --test stream_serve_test --test stream_slot_test --test stream_cursor_test --test stream_admit_test
+                run -p chimera-core --features test-support --test triple_buffer_test --test arena_test --test scope_test
+                ;;
+            out-ring) run -p chimera-engine --features test-support,bank2 --test out_ring_test ;;
+            *) echo "miri: no part '$1' (modal-clears, modal, va, dsp, rest, out-ring, all)" >&2; exit 1 ;;
+        esac
+    }
+    if [ "{{part}}" = all ]; then
+        for each in modal-clears modal va dsp rest out-ring; do part "$each"; done
+    else
+        part "{{part}}"
+    fi
+
 # Run tests
 test:
     cargo test {{host_crates}} --features chimera-hal/testkit

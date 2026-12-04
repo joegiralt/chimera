@@ -38,14 +38,24 @@ static mut DIN_CTRL: Option<&'static CtrlRing> = None;
 static mut DIN_OUT: Option<&'static OutRing> = None;
 
 /// DIN OUT's ring, before `init`: the handler pops it into the TX FIFO.
+///
+/// # Safety
+/// Before `init`: USART1's interrupt still masked.
 #[cfg(feature = "midi-map")]
-pub fn set_out(out: &'static OutRing) {
+pub unsafe fn set_out(out: &'static OutRing) {
     // SAFETY: before `init` unmasks USART1's interrupt, so nothing reads
     // `DIN_OUT` yet; from then on only the handler does.
     unsafe { *addr_of_mut!(DIN_OUT) = Some(out) };
 }
 
-pub fn init(nvic: &mut NVIC, pclk2_hz: u32, notes: NoteProducer<'static>, ctrl: &'static CtrlRing) {
+/// # Safety
+/// Once: a second call would write the handler's statics under it.
+pub unsafe fn init(
+    nvic: &mut NVIC,
+    pclk2_hz: u32,
+    notes: NoteProducer<'static>,
+    ctrl: &'static CtrlRing,
+) {
     // SAFETY: single-threaded init before USART1's interrupt is unmasked;
     // RCC's APB2ENR is read-modify-written only from `main`, and USART1 is
     // used nowhere else.

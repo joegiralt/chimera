@@ -85,13 +85,19 @@ fn real_time_keeps_its_order_in_the_queue() {
         assert!(tx.push(e));
     }
     let mut got = Vec::new();
-    drain.drain(|s, e| got.push((s, e)));
+    drain.drain(|source, event| {
+        got.push((source, event));
+        Turn::Now
+    });
     assert_eq!(got, sent.map(|e| (SRC, e)));
     for b in [0xF8, 0xFA, 0xFB, 0xFC] {
         let [rt] = queued(&[b])[..] else {
             panic!("real-time is queued")
         };
         assert!(tx.push(rt));
-        drain.drain(|_, e| assert_eq!(e, rt));
+        drain.drain(|_, event| {
+            assert_eq!(event, rt);
+            Turn::Now
+        });
     }
 }

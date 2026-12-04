@@ -18,8 +18,8 @@ use chimera_engine::audio_out::{Half, interleave};
 use chimera_engine::dsp::algo::engine::FormantViews;
 use chimera_engine::dsp::fx_bus::FxBus;
 use chimera_engine::hw::{BLOCK_SIZE, DAC_PAIRS, SAMPLE_RATE, SampleBudget};
-use chimera_engine::instrument::{AudioShared, DacBlocks, Instrument, NoteOrigin};
-use chimera_engine::note_queue::{InEvent, NoteDrain};
+use chimera_engine::instrument::{AudioShared, DacBlocks, Instrument, NoteOrigin, Onsets};
+use chimera_engine::note_queue::{InEvent, NoteDrain, Turn};
 use chimera_engine::orbit::door::OrbitPorts;
 use chimera_engine::part::DacPair;
 use chimera_engine::perf::load::LoadNet;
@@ -74,6 +74,8 @@ struct Engine {
     streams: AudioSide<'static>,
     /// The load net (ADR 0273): none where the cycle counter won't count.
     net: Option<LoadNet>,
+    /// The live note-ons' pacing (ADR 0366), kept across blocks.
+    onsets: Onsets,
 }
 
 static mut ENGINE: MaybeUninit<Engine> = MaybeUninit::uninit();
@@ -139,6 +141,7 @@ pub fn init(
             },
             streams,
             net,
+            onsets: Onsets::default(),
         });
     }
     // The console's `status` says whether the net runs.
@@ -150,7 +153,7 @@ pub fn init(
 }
 
 /// One half rendered before the audio interrupt runs (`prefill`).
-pub fn render_half(half: Half) {
+pub(super) fn render_half(half: Half) {
     // SAFETY: only `prefill` (before the audio interrupt is unmasked) calls
     // this, so no other reference to `ENGINE` is live.
     if let Some(e) = unsafe { engine() } {
@@ -207,6 +210,7 @@ fn render(e: &mut Engine, half: Half) {
         gate: &mut e.gate,
         notes: &mut e.notes,
         orbit: &mut e.orbit,
+        onsets: &mut e.onsets,
     };
     #[cfg(feature = "bench")]
     if chimera_board::CARD_BENCH {
@@ -337,6 +341,7 @@ struct Run<'a> {
     gate: &'a mut LoadGate,
     notes: &'a mut NoteDrain<'static, NOTE_SOURCES>,
     orbit: &'a mut chimera_board::orbit::Runner,
+    onsets: &'a mut Onsets,
 }
 
 /// The program-change hold (ADR 0224): AXI `.bss`, only where a program
@@ -357,21 +362,29 @@ fn block<P: OrbitPorts>(r: Run<'_>, shared: &AudioShared, ports: &mut P) {
         gate,
         notes,
         orbit,
+        onsets,
     } = r;
     inst.run_block_ported(sources, out, shared, ports, |inst, reads, ports| {
         if gate.before_block(&LOAD_LINK, inst, shared, orbit.runner()) {
             let now = orbit.now();
-            let play = |src: chimera_engine::note_queue::SourceId<NOTE_SOURCES>, ev| match ev {
-                // Capture sees the raw key, before any snap.
-                InEvent::Note(n) => {
-                    orbit.live(n);
-                    inst.handle_streamed(n, shared, NoteOrigin::Live, reads, ports);
+            onsets.next_block();
+            let play = |src: chimera_engine::note_queue::SourceId<NOTE_SOURCES>, ev| {
+                if inst.onset(onsets, ev, shared) == Turn::Later {
+                    return Turn::Later;
                 }
-                InEvent::Bend(b) => inst.bend(b),
-                InEvent::Sustain(p) => inst.sustain(p),
-                InEvent::Mode(m) => inst.channel_mode(m),
-                InEvent::Expr(e) => inst.expr(e),
-                InEvent::Rt(rt) => orbit.realtime(src.index(), rt, now),
+                match ev {
+                    // Capture sees the raw key, before any snap.
+                    InEvent::Note(n) => {
+                        orbit.live(n);
+                        inst.handle_streamed(n, shared, NoteOrigin::Live, reads, ports);
+                    }
+                    InEvent::Bend(b) => inst.bend(b),
+                    InEvent::Sustain(p) => inst.sustain(p),
+                    InEvent::Mode(m) => inst.channel_mode(m),
+                    InEvent::Expr(e) => inst.expr(e),
+                    InEvent::Rt(rt) => orbit.realtime(src.index(), rt, now),
+                }
+                Turn::Now
             };
             // Only the MIDI map hears a program change (ADR 0224): without
             // it, no hold.

@@ -9,8 +9,8 @@ use super::NO_SOURCES;
 #[cfg(feature = "tape")]
 use super::Streaming;
 use super::{
-    AdmitDoor, AudioShared, HeldKeys, Instrument, NoteOrigin, Paid, Plays, SYMPATHETIC, Waiting,
-    admission,
+    AdmitDoor, AudioShared, HeldKeys, Instrument, NoteOrigin, Onsets, Paid, Plays, SYMPATHETIC,
+    Waiting, admission,
 };
 use crate::dsp::engines::SlotKind;
 use crate::dsp::tape_engine::{COST_STREAM, TapeEngine};
@@ -18,7 +18,7 @@ use crate::dsp::voice::Voice;
 #[cfg(any(test, feature = "test-support"))]
 use crate::hw::MAX_VOICES;
 use crate::hw::{Cost, MAX_PARTS};
-use crate::note_queue::{NoteEvent, NoteKind};
+use crate::note_queue::{InEvent, NoteEvent, NoteKind, Turn};
 use crate::params::EngineType;
 use crate::project::PartId;
 use crate::source_table::GateView;
@@ -71,6 +71,29 @@ impl Instrument {
         {
             let _ = f;
             None
+        }
+    }
+
+    /// Whether the drain plays live `ev` this block or leaves it queued
+    /// (`AdmitDoor::onset`, ADR 0366): only a note-on ever waits.
+    #[inline(always)]
+    pub fn onset(&self, onsets: &mut Onsets, ev: InEvent, shared: &AudioShared) -> Turn {
+        match ev {
+            InEvent::Note(
+                note @ NoteEvent {
+                    kind: NoteKind::On(_),
+                    ..
+                },
+            ) => Self::admission(|d| d.onset(self, onsets, note, shared)).unwrap_or(Turn::Now),
+            InEvent::Note(NoteEvent {
+                kind: NoteKind::Off,
+                ..
+            })
+            | InEvent::Bend(_)
+            | InEvent::Sustain(_)
+            | InEvent::Mode(_)
+            | InEvent::Rt(_)
+            | InEvent::Expr(_) => Turn::Now,
         }
     }
 

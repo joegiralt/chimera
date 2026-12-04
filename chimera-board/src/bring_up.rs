@@ -1,13 +1,11 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#[cfg(not(feature = "sd-probe"))]
 use super::SynthParts;
 use super::display::Stm32Display;
 use super::{Board, STRAP_SETTLE_US, fp_flush_to_zero};
 #[cfg(feature = "usb-console")]
 use crate::usb;
-#[cfg(not(feature = "sd-probe"))]
 use crate::{bank2, probe, shared};
 use crate::{cache, clocks, dfu, display, sd};
 use chimera_core::board::{BoardId, Port};
@@ -16,17 +14,13 @@ use stm32h7xx_hal::gpio::Speed;
 use stm32h7xx_hal::{pac, prelude::*, spi};
 
 pub fn boot(mut cp: cortex_m::Peripherals, dp: pac::Peripherals, checked: dfu::Checked) -> Board {
-    #[cfg(not(feature = "sd-probe"))]
-    probe::paint_stack();
+    // SAFETY: the first thing `boot` does: no interrupt is enabled yet.
+    unsafe { probe::paint_stack() };
     fp_flush_to_zero(&mut cp.FPU);
-    // The probe never enters DFU: the check ran, nothing writes the marker.
-    #[cfg(feature = "sd-probe")]
-    let _ = checked.seen();
 
     // `dfu::after_reset` read RCC_RSR and cleared it for the next reset.
-    #[cfg(all(not(feature = "sd-probe"), feature = "usb-console"))]
+    #[cfg(feature = "usb-console")]
     let seen = checked.seen();
-    #[cfg(not(feature = "sd-probe"))]
     let reset_cause = checked.cause();
 
     cache::enable_d2_sram();
@@ -36,29 +30,23 @@ pub fn boot(mut cp: cortex_m::Peripherals, dp: pac::Peripherals, checked: dfu::C
     let ccdr = usb::route_kernel_clock(ccdr);
     cache::init(&mut cp.MPU, &mut cp.SCB, &mut cp.CPUID);
     // ITCM's state word-zeroed before anything builds into it (ADR 0286),
-    // at full clock. The probe has none.
+    // at full clock.
     // SAFETY: once: `main` takes the core's and the chip's peripherals
     // (`take().unwrap()`, a second take panics) and hands them to this one
     // call of `boot`, which consumes them. Here no interrupt is enabled yet
     // and nothing is in ITCM.
-    #[cfg(not(feature = "sd-probe"))]
     let itcm = unsafe { shared::zero_itcm() };
     // SAFETY: once, before audio and the rings' owner exist, so the eight
     // words (8 KiB apart, so in different lines) are nothing else's yet.
-    #[cfg(not(feature = "sd-probe"))]
     chimera_core::console::SRAM4
         .store(unsafe { cache::sram4_self_test(&mut cp.SCB, &shared::sram4_words()) });
-    #[cfg(not(feature = "sd-probe"))]
     shared::zero_rings(itcm);
     // SAFETY: `main`'s thread, which `synth` and its UI loop never leave.
     let thread = unsafe { crate::ui_thread::UiThread::claim() };
     // Bank 2 judged before anything could call into it (ADR 0137), a
     // fault's mark first; the cycle counter bounds its erase.
-    #[cfg(not(feature = "sd-probe"))]
     let _ = clocks::enable_cycle_counter(&mut cp.DCB, &mut cp.DWT);
-    #[cfg(not(feature = "sd-probe"))]
     let bank2 = bank2::boot_judge(&dp.RTC, clk.cpu_hz, thread);
-    #[cfg(not(feature = "sd-probe"))]
     shared::build_waves();
 
     let gpioa = dp.GPIOA.split(ccdr.peripheral.GPIOA);
@@ -171,7 +159,6 @@ pub fn boot(mut cp: cortex_m::Peripherals, dp: pac::Peripherals, checked: dfu::C
         clk,
         display,
         clocks: ccdr.clocks,
-        #[cfg(not(feature = "sd-probe"))]
         synth: SynthParts {
             reset_cause,
             bank2,

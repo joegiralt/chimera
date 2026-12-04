@@ -12,7 +12,7 @@ use chimera_engine::clock_plan::pll3_for;
 use chimera_engine::hw::{BlockBudget, SampleBudget};
 use chimera_engine::perf::load::LoadNet;
 
-pub fn prefill() {
+fn prefill() {
     engine::render_half(Half::First);
     engine::render_half(Half::Second);
 }
@@ -40,10 +40,17 @@ pub fn start(a: AudioStart<'_>) {
     dma::init(a.nvic);
     dma::start();
     sai::start();
+    // SAFETY: `boot` calls `start` once (its `start_audio`, with the one
+    // DIN producer), and `set_out` comes before `init`.
     #[cfg(all(feature = "midi-din", feature = "midi-map"))]
-    crate::midi_din::set_out(a.din_out);
+    unsafe {
+        crate::midi_din::set_out(a.din_out)
+    };
+    // SAFETY: as above.
     #[cfg(feature = "midi-din")]
-    crate::midi_din::init(a.nvic, a.pclk2_hz, a.din, a.din_ctrl);
+    unsafe {
+        crate::midi_din::init(a.nvic, a.pclk2_hz, a.din, a.din_ctrl)
+    };
     #[cfg(not(feature = "midi-din"))]
     let _ = a.pclk2_hz;
 }

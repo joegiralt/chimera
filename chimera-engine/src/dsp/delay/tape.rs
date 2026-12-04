@@ -481,6 +481,7 @@ mod tests {
 
     /// Every 61st f32, and every one in the range a tape loop meets most.
     #[test]
+    #[cfg_attr(miri, ignore = "a sweep, no unsafe: hours under Miri")]
     fn tanh_is_libms() {
         for bits in (0..=u32::MAX).step_by(61) {
             check(bits);

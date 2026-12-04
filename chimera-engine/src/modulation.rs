@@ -397,6 +397,19 @@ impl ModState {
         }
     }
 
+    /// Every source a route names, fixed or registry, at any amount: what
+    /// a block's sums may read (ADR 0373). Out of line and rolled: bank 1
+    /// keeps one small copy.
+    #[inline(never)]
+    #[optimize(size)]
+    pub fn sources_read(&self) -> SourceBits {
+        let fixed = self.fixed_present.iter().fold(0, |b, &p| b | p);
+        self.present
+            .iter()
+            .take(self.num_dests)
+            .fold(fixed, |b, &p| b | p)
+    }
+
     /// The column of `addr`, if any.
     pub fn find(&self, addr: ParamAddr) -> Option<usize> {
         (0..self.num_dests).find(|&d| self.dests[d] == addr)

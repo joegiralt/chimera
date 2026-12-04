@@ -26,7 +26,9 @@
 mod regs;
 
 use core::panic::PanicInfo;
-use core::ptr::{read_volatile, with_exposed_provenance, write_volatile};
+use core::ptr::{
+    read_volatile, with_exposed_provenance, with_exposed_provenance_mut, write_volatile,
+};
 use core::sync::atomic::{AtomicBool, Ordering};
 
 use embedded_hal::delay::DelayNs;
@@ -41,7 +43,8 @@ use chimera_image::bank1::{
     AbortWhy, BANK1_BASE, BANK1_END, BackupReg, Bank1Mark, Bank1Sector, Bank1Word, FlashWordBytes,
 };
 use chimera_image::flasher::{
-    BLOB_HEADER, Band, BarColours, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565, Plan,
+    BLOB_HEADER, Band, BarColours, FLASHER_STACK, ITCM_PLAN, ITCM_STACK_TOP, PLAN_LEN, PanelRgb565,
+    Plan,
 };
 use chimera_image::regs::{
     CCR_CLEAR, CR_LOCK, CR_PG, CR_SER, CR_START, KEYS, SR_DBECCERR, SR_ERRORS, address, busy,
@@ -49,6 +52,11 @@ use chimera_image::regs::{
 };
 
 use regs::{Reg, backup, flash, gpio, iwdg, scb, spi};
+
+const _: () = assert!(
+    address(ITCM_STACK_TOP) - (address(ITCM_PLAN) + PLAN_LEN) >= address(FLASHER_STACK),
+    "the flasher's stack runs into its plan"
+);
 
 /// The blob's first 64 bytes: 16 core vectors (all but SP and reset go to
 /// `fault`), then the blob's header at 0x40.
@@ -81,9 +89,14 @@ static mut BUFFER: [Block; 8] = [const {
     }
 }; 8];
 
+// Linker symbols: only their addresses mean anything. .bss holds several
+// statics, not one Rust allocation, so each word is written from its bare
+// address: no pointer stepped out of bounds for LLVM to exploit. Those
+// statics never expose their provenance, so the writes still sit outside
+// Rust's model; only asm would be wholly inside it.
 unsafe extern "C" {
-    static mut __sbss: u32;
-    static mut __ebss: u32;
+    static __sbss: [u32; 0];
+    static __ebss: [u32; 0];
 }
 
 /// # Safety
@@ -91,12 +104,13 @@ unsafe extern "C" {
 /// blob copied whole and nothing else running.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn flasher_reset() -> ! {
-    let mut word = &raw mut __sbss;
-    while word < &raw mut __ebss {
+    let end = (&raw const __ebss).addr();
+    let mut at = (&raw const __sbss).addr();
+    while at < end {
         // SAFETY: between the linker's .bss bounds, word aligned, inside
         // ITCM and this blob's own; nothing has read .bss yet.
-        unsafe { write_volatile(word, 0) };
-        word = word.wrapping_add(1);
+        unsafe { write_volatile(with_exposed_provenance_mut::<u32>(at), 0) };
+        at += size_of::<u32>();
     }
     regs::caches_and_mpu_off();
     regs::cycle_counter_on();
@@ -361,12 +375,7 @@ impl Flash for BankOne {
         assert!(word.get() >= BANK1_BASE && word.get() + 32 <= BANK1_END);
         regs::write(flash::CCR1, CCR_CLEAR);
         regs::write(flash::CR1, program_cr(regs::read(flash::CR1)));
-        for (index, quad) in data.as_chunks::<4>().0.iter().enumerate() {
-            regs::write(
-                word.get() + 4 * regs::offset(index),
-                u32::from_le_bytes(*quad),
-            );
-        }
+        regs::program(word, data);
         regs::barrier();
     }
 
@@ -388,7 +397,7 @@ impl Flash for BankOne {
 
     fn read(&mut self, word: Bank1Word) -> Option<FlashWordBytes> {
         regs::write(flash::CCR1, CCR_CLEAR);
-        let data = regs::masked_read(word.get());
+        let data = regs::masked_read(word);
         let bad = regs::read(flash::SR1) & SR_DBECCERR != 0;
         regs::write(flash::CCR1, CCR_CLEAR);
         (!bad).then_some(data)

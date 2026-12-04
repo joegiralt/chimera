@@ -21,7 +21,9 @@ use chimera_midi::value::Channel;
 use crate::MidiChannel;
 use crate::midi_map::codec::{self, Bounds, MapRecord};
 use crate::midi_map::{KeptMap, MidiMap};
-use crate::note_queue::{ChannelMode, ChannelModeEvent, InEvent, SustainEvent};
+use crate::note_queue::{
+    ChannelMode, ChannelModeEvent, InEvent, NoteEvent, NoteKind, SustainEvent,
+};
 use crate::storage::{RecordBuf, RecordTag, RecordWriter};
 use chimera_hal::store::StoreError;
 
@@ -473,9 +475,20 @@ impl<S: Sinks + ?Sized> Counted<'_, S> {
 
     /// Refused while NotesOff are owed, so none overtakes them; `false`:
     /// refused. A refused wheel or pressure is owed, not counted
-    /// (`ExprOwed`).
+    /// (`ExprOwed`). What lets go (a note-off, a pedal up, a channel mode)
+    /// never waits on owed expression: a paced drain (ADR 0366) can hold a
+    /// queue past `EXPR_RESERVE` for blocks, and a note-off refused there
+    /// is lost, its note stuck.
     fn push(&mut self, e: InEvent) -> bool {
-        let ok = self.settle() && self.out.note(e);
+        let lets_go = matches!(
+            e,
+            InEvent::Note(NoteEvent {
+                kind: NoteKind::Off,
+                ..
+            }) | InEvent::Sustain(SustainEvent { down: false, .. })
+                | InEvent::Mode(_)
+        );
+        let ok = self.settle(!lets_go) && self.out.note(e);
         self.expr.heard(e, ok);
         if ok {
             self.pedals.heard(e);
@@ -492,9 +505,10 @@ impl<S: Sinks + ?Sized> Counted<'_, S> {
     }
 
     /// The owed NotesOff, then the owed pedal-ups (the voices a NotesOff
-    /// leaves sustained go with the pedal), lowest channel first, until
-    /// one is refused; `true`: none left.
-    fn settle(&mut self) -> bool {
+    /// leaves sustained go with the pedal), lowest channel first, then the
+    /// owed expression if `expression`, until one is refused; `true`: none
+    /// left.
+    fn settle(&mut self, expression: bool) -> bool {
         for (bits, up) in [(&mut *self.owed, false), (&mut self.pedals.up, true)] {
             while *bits != 0 {
                 let channel = Channel::clamped(bits.trailing_zeros() as u8);
@@ -515,7 +529,7 @@ impl<S: Sinks + ?Sized> Counted<'_, S> {
                 *bits &= *bits - 1;
             }
         }
-        while let Some(e) = self.expr.next() {
+        while let Some(e) = self.expr.next().filter(|_| expression) {
             if !self.out.note(e) {
                 return false;
             }

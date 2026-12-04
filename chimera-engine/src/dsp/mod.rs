@@ -402,6 +402,7 @@ pub mod modulator;
 pub mod rev;
 pub mod reverb;
 pub mod ring;
+pub mod skips;
 pub mod tape;
 pub mod tape_engine;
 pub mod va;

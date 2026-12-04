@@ -226,7 +226,8 @@ chimera-engine/src/dsp/drum/view.rs 2
 chimera-engine/src/dsp/ease.rs 4
 chimera-engine/src/dsp/engines.rs 1
 chimera-engine/src/dsp/envelope.rs 8
-chimera-engine/src/dsp/filter/clean.rs 15
+chimera-engine/src/dsp/filter/clean.rs 13
+chimera-engine/src/dsp/filter/clean/open.rs 2
 chimera-engine/src/dsp/filter/coef.rs 13
 chimera-engine/src/dsp/filter/dirty.rs 6
 chimera-engine/src/dsp/filter/k2040.rs 6

@@ -172,6 +172,8 @@ impl Instrument {
                     }
                 }
             }
+            // The hold's mark (ADR 0366): nothing to a Part.
+            ChannelMode::Program => {}
             ChannelMode::SoundOff => {
                 crate::played::clear_channel(ch.get());
                 for vi in VoiceIdx::ALL {

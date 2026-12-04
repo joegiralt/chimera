@@ -156,9 +156,13 @@ fn formant_budget_keeps_three_voices() {
         *slot = OpKind::Formant;
     }
     let p = algs_with(AlgoId::A1, AlgoId::A1, at_n);
-    // On the shipping bus; beside the master tape's, with each Part's
-    // overhead billed (ADR 0343), two: the gate stays 0.3's (ADR 0262).
-    assert_eq!(voices(&p), (FLOOR_VOICES_FORMANT - 1, FLOOR_VOICES_FORMANT));
+    // Two on either bus: each Part's overhead billed (ADR 0343) and the
+    // heavy routing's CUTOFF route through LP4's open top (ADR 0371); the
+    // gate stays 0.3's (ADR 0262).
+    assert_eq!(
+        voices(&p),
+        (FLOOR_VOICES_FORMANT - 1, FLOOR_VOICES_FORMANT - 1)
+    );
     let over = AlgoEngine::cost(&p, &[false; OPS]).0 + OpKind::Formant.charge(false);
     assert!(floor(over) < FLOOR_VOICES_FORMANT);
 }

@@ -518,6 +518,7 @@ fn sets_over(e: &mut ModalEngine, p: &ModalParams, pool: &mut SymPool, blocks: u
 /// STRUCTURE, BRIGHT, the pitch (a glide's every block), MODES (a
 /// note-on). Held still, a block sets none.
 #[test]
+#[cfg_attr(miri, ignore = "a sweep, no unsafe: hours under Miri")]
 fn bank_sets_its_filters_only_when_their_inputs_move() {
     let p = ModalParams {
         mode: ResonatorMode::Modal,

@@ -138,6 +138,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "a sweep, no unsafe: hours under Miri")]
     fn body_gain_is_bounded() {
         let h = impulse_response(1.0);
         let mut peak: f64 = 0.0;

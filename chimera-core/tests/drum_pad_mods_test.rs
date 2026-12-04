@@ -222,6 +222,35 @@ fn part_lfos_reach_pads() {
     assert!(seen.len() >= 2 && hi > lo * 1.5, "{seen:?}");
 }
 
+/// A pad's route reads a Part LFO that no route of the Part reads: the
+/// LFO still runs for the pad (ADR 0373).
+#[test]
+fn a_part_lfo_only_a_pad_reads_still_runs() {
+    let pad_routes = routes([
+        route(RouteSource::Lfo1, RouteDest::Cutoff, 64),
+        PadRoute::OFF,
+        PadRoute::OFF,
+        PadRoute::OFF,
+    ]);
+    let mut part = sound();
+    part.lfos[0].rate = 5.0;
+    let (_w, mut rg) = rig(&kit(pad_routes), &part);
+    *rg.shared.parts[0].mod_state = ModState::with_sources(MAX_MOD_SOURCES);
+    hit(&mut rg, 100);
+    let mut seen: Vec<f32> = Vec::new();
+    for _ in 0..blocks(100) {
+        rg.render(1);
+        let now = cutoff(&rg);
+        if !seen.contains(&now) {
+            seen.push(now);
+        }
+    }
+    assert!(
+        seen.len() >= 2,
+        "the pad's LFO 1 route held CUTOFF at {seen:?}"
+    );
+}
+
 /// The pad's LFO moves the filter, and a route on its SPEED speeds it up.
 #[test]
 fn pad_lfo_and_its_speed() {

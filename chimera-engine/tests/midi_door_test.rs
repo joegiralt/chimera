@@ -13,7 +13,7 @@ use chimera_engine::bank2::DOOR_CELL;
 use chimera_engine::midi_in::{self, CtrlEvent, CtrlRing, DinSinks, PipeSlot};
 use chimera_engine::note_queue::{
     ChannelMode, ChannelModeEvent, Expr, ExprEvent, InEvent, NoteEvent, NoteKind, NoteQueue,
-    RealTime,
+    RealTime, Turn,
 };
 use chimera_engine::{MidiChannel, MidiNote, Velocity};
 use chimera_midi::ctl::{Ctl, FreeCc};
@@ -188,11 +188,21 @@ fn the_hold_is_the_doors() {
     });
     let count = |d: &mut chimera_engine::note_queue::NoteDrain<'_, 1>| {
         let mut n = 0;
-        d.drain_held(&HOLD, |_, _| n += 1);
+        d.drain_held(&HOLD, |_, _| {
+            n += 1;
+            Turn::Now
+        });
         n
     };
+    // A program change: its pending bit, then its mark, as a pipe queues
+    // them (ADR 0366).
+    let mark = InEvent::Mode(ChannelModeEvent {
+        channel: MidiChannel::new(4).unwrap(),
+        mode: ChannelMode::Program,
+    });
     PROGRAM_PENDING.store(1 << 4, Ordering::Relaxed);
     DOOR_CELL.open_host();
+    assert!(q.push(mark));
     assert!(q.push(on));
     assert_eq!(count(&mut drain), 0, "open: held");
     PROGRAM_PENDING.store(0, Ordering::Relaxed);

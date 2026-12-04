@@ -16,6 +16,7 @@ use super::{AudioShared, Instrument, NoteOrigin, Paid};
 use crate::MidiNote;
 use crate::dsp::fx_bus::FxBus;
 use crate::hw::{Cost, MAX_VOICES};
+use crate::note_queue::{NoteEvent, Turn};
 use crate::params::EngineType;
 use crate::part::PartMode;
 use crate::project::{PartId, SourceId};
@@ -74,6 +75,7 @@ pub struct AdmitDoor {
     make_room: fn(&mut Instrument, PickAt, Cost) -> Option<VoiceIdx>,
     open_block: fn(&mut Instrument, &mut FxBus, &AudioShared, super::bus::Billing),
     vary: Vary,
+    onset: fn(&Instrument, &mut super::Onsets, NoteEvent, &AudioShared) -> Turn,
 }
 
 /// `AdmitDoor::vary`'s entry.
@@ -166,6 +168,17 @@ impl AdmitDoor {
     }
 
     #[inline(always)]
+    pub(crate) fn onset(
+        &self,
+        inst: &Instrument,
+        onsets: &mut super::Onsets,
+        ev: NoteEvent,
+        shared: &AudioShared,
+    ) -> Turn {
+        (self.onset)(inst, onsets, ev, shared)
+    }
+
+    #[inline(always)]
     pub(crate) fn follows(&self, i: &Instrument) -> [Cost; MAX_VOICES] {
         (self.follows)(i)
     }
@@ -245,6 +258,7 @@ impl Instrument {
         make_room: Self::make_room_in,
         open_block: Self::open_block_in,
         vary: crate::dsp::drum::variety::vary,
+        onset: Self::onset_in,
     };
 
     /// Whether any Part plays TAPE on a streamed source: its notes may

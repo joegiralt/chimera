@@ -18,7 +18,7 @@ chimera-board/src/orbit.rs 6
 chimera-board/src/priority.rs 2
 chimera-board/src/probe.rs 5
 chimera-board/src/sd.rs 4
-chimera-board/src/shared.rs 7
+chimera-board/src/shared.rs 6
 chimera-board/src/usb.rs 18
 chimera-board/src/usb/out.rs 3
 chimera-board/src/usb/port.rs 2
@@ -1060,7 +1060,8 @@ chimera-engine/src/dsp/drum/view.rs 28
 chimera-engine/src/dsp/ease.rs 8
 chimera-engine/src/dsp/engines.rs 96
 chimera-engine/src/dsp/envelope.rs 39
-chimera-engine/src/dsp/filter/clean.rs 129
+chimera-engine/src/dsp/filter/clean.rs 113
+chimera-engine/src/dsp/filter/clean/open.rs 16
 chimera-engine/src/dsp/filter/coef.rs 12
 chimera-engine/src/dsp/filter/dirty.rs 34
 chimera-engine/src/dsp/filter/fed.rs 2

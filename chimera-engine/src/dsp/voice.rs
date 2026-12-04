@@ -20,6 +20,7 @@ use crate::dsp::knobs::Knobs;
 use crate::dsp::lfo::{Lfo, LfoClock};
 use crate::dsp::lpg::Lpg;
 use crate::dsp::modulator::{EnvSlot, LfoSlot};
+use crate::dsp::skips::{self, Skip};
 use crate::dsp::voice_fx::VoiceFx;
 use crate::dsp::voice_fx::params::Place;
 use crate::hw::{Cost, MAX_VOICES, VOICE_CHAIN_BYTES, VOICE_RAM_BUDGET};
@@ -512,11 +513,24 @@ impl Voice {
             depth::through(|d| (d.run)(mod_state, &v, lfos));
         }
         // The modulators run every block, fading or not, from the settings
-        // the voice plays (spec § Signal flow 1).
+        // the voice plays (spec § Signal flow 1), but one no route reads:
+        // an ENV, or an LFO but on a DRUM hit's pads or the LFO page's Part
+        // (ADR 0373). It reads 0 and keeps its state till a route comes.
         let src = &self.played;
         let mut mod_values = [0.0f32; MAX_MOD_SOURCES];
+        let gliding = knobs.routes_read_bits();
+        let read = if skips::forced(Skip::Modulators) {
+            SourceBits::MAX
+        } else {
+            mod_state.sources_read() | gliding | was.bits
+        };
+        let shown = matches!(self.slot, EngineSlot::Drum(_))
+            || crate::instrument::LFO_VIEW.watched() == Some(ctx.part.index());
         for (s, env) in EnvSlot::ALL.iter().zip(self.envs.iter_mut()) {
             let i = ModSource::of_env(*s).index();
+            if read & (1 << i) == 0 {
+                continue;
+            }
             let feed = gain
                 .as_mut()
                 .filter(|_| heard(i))
@@ -530,6 +544,9 @@ impl Voice {
             );
         }
         for (s, lfo) in LfoSlot::ALL.iter().zip(self.lfos.iter_mut()) {
+            if !shown && read & (1 << ModSource::of_lfo(*s).index()) == 0 {
+                continue;
+            }
             let p = &src.lfos[s.index()];
             if let Some(c) = clock {
                 lfo.follow(p, c.phases()[s.index()]);
@@ -577,7 +594,12 @@ impl Voice {
             live.morph_routed =
                 mod_state.moves_addr(ParamAddr::new(BlockRef::Algo, AlgoParams::MORPH));
             // The fixed FREQ, Q and FX columns; VCA's is per sample, above.
-            for c in [FixedCol::Freq, FixedCol::Q, FixedCol::Fx] {
+            // None routed and none gliding out: each sum is 0, no call.
+            let cols = [FixedCol::Freq, FixedCol::Q, FixedCol::Fx];
+            let unrouted = !skips::forced(Skip::FixedColumns)
+                && cols.iter().all(|&c| mod_state.fixed_present(c) == 0)
+                && gliding == 0;
+            for c in cols.into_iter().filter(|_| !unrouted) {
                 let off = knobs.fixed_sum(mod_state, c, &mod_values);
                 let a = c.addr();
                 if off != 0.0

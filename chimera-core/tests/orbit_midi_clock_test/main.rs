@@ -11,7 +11,9 @@ mod common;
 use chimera_core::instrument::NoteOrigin;
 use chimera_core::midi_in::{CtrlEvent, DinPipe, Sinks};
 use chimera_core::note_queue::{ChannelMode, ChannelModeEvent};
-use chimera_core::note_queue::{InEvent, NoteEvent, NoteKind, NoteSources, RealTime, SourceId};
+use chimera_core::note_queue::{
+    InEvent, NoteEvent, NoteKind, NoteSources, RealTime, SourceId, Turn,
+};
 use chimera_core::orbit::clock::{
     Bpm, ClockSource, MAX_BPM_EXT, Phase, Position, SyncMode, step_at, step_start,
 };
