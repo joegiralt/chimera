@@ -157,11 +157,13 @@ fn hf(x: &[f32]) -> f32 {
 }
 
 /// A knob turned by hand on a ringing hit, a detent a block, never steps:
-/// BD's PITCH on a held body (no sweep, no click, the longest DECAY) and
-/// SD's, the tones a staircase would spray with block-rate sidebands. The
-/// turn's high band stays within `MARGIN` dB of the louder of its two ends
-/// held. A pitch stepped once a block (the ramp's step dropped) sprays
-/// past it (see the ADR's Check).
+/// PITCH on BD, TOM and SD's held tones (no sweep, no click, the longest
+/// DECAY), which a staircase would spray with block-rate sidebands, and
+/// on HAT's squares. The turn's high band stays within `MARGIN` dB of the
+/// louder of its two ends held: a pitch stepped once a block sprays past
+/// it on the tones (−101 dB against −135 on BD). HAT's edges fill the
+/// band anyway, so its increments' ramp a sample is held by the engine's
+/// `a_live_edit_ramps_every_coefficient_a_sample`.
 #[test]
 fn a_turned_pitch_never_steps() {
     const MARGIN: f32 = 12.0;
@@ -169,6 +171,8 @@ fn a_turned_pitch_never_steps() {
         (Machine::NimbleBd, [0u8, 127, 0, 0, 0, 0, 77, 45]),
         (Machine::NimbleTom, [0, 127, 0, 0, 0, 0, 77, 45]),
         (Machine::NimbleSd, [0, 127, 0, 50, 35, 40, 0, 93]),
+        // HAT's squares alone, its longest DECAY, no noise.
+        (Machine::NimbleHat, [0, 127, 94, 64, 0, 96, 47, 0]),
     ] {
         let at = |pitch: u8| {
             let mut values = rest;

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! NIMBLE HAT (ADR 0381): six square oscillators at the TR-808's
-//! documented frequency ratios (Roland TR-808 service notes; Werner &
-//! Abel, "The TR-808 cymbal: a physically-informed, circuit-bendable,
-//! digital model", ICMC 2014), summed as their top bits, with noise, into
+//! documented frequency ratios (Roland TR-808 service notes; Werner, Abel
+//! & Smith, "The TR-808 cymbal: a physically-informed, circuit-bendable,
+//! digital model", ICMC–SMC 2014), summed as their top bits, with noise, into
 //! one zero-delay-feedback band-pass (Zavalishin 2012; Simper 2013) and a
 //! one-pole high-pass, under its envelope. Closed and open are DECAY, as
 //! METAL HAT's. A port of the drum-lines prototype's `NimbleHat` the owner
@@ -159,12 +159,25 @@ impl Hat {
         }
     }
 
-    /// Its coefficients now and where they ramp: the tests'.
+    /// Its coefficients now, their step a sample and their target, the
+    /// squares' increments among them: the tests'.
     #[cfg(test)]
-    pub(super) fn ramp(&self) -> (&Coefs, &Coefs) {
-        (&self.live.now, &self.live.to)
+    pub(super) fn ramp(&self) -> [super::std::vec::Vec<f32>; 3] {
+        // The squares' increments too, in turns (a step's sign kept).
+        let turns = |inc: &u32| (f64::from(*inc) / 4_294_967_296.0) as f32;
+        let signed = |step: &u32| {
+            (f64::from(i32::from_ne_bytes(step.to_ne_bytes())) / 4_294_967_296.0) as f32
+        };
+        let live = &self.live;
+        let mut out = [&live.now, &live.step, &live.to]
+            .map(|coefs| coefs.values().collect::<super::std::vec::Vec<f32>>());
+        out[0].extend(self.inc.iter().map(turns));
+        out[1].extend(self.inc_step.iter().map(signed));
+        out[2].extend(self.inc_to.iter().map(turns));
+        out
     }
 
+    /// A ramp done: on its target exactly.
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.land"))]
     pub(super) fn land(&mut self) {
         let live = &mut self.live;

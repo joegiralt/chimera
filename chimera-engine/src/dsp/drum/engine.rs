@@ -239,9 +239,11 @@ impl FollowState {
 pub const FOLLOW_GLIDE_COST: Cost = Cost(75);
 
 /// A publish's block on top of the glide's, as an upper bound:
-/// `KitView::pad_if_newer` (168) with its 71-byte read at its three
-/// tries (3 × 5 × 77), the clear (79); the default pad (113) and its
-/// copy; `PadSound::from_bytes` (316) with its loops over 57 bytes and
+/// `KitView::pad_if_newer` (120, 168 when it was `sound_if_newer`) with
+/// its 71-byte read at its three tries (3 × 5 × 77), the clear (79);
+/// `Pad::from_bytes` (127) and the 80 B pad's copy (75), which a NIMBLE
+/// hit's follow reads (ADR 0381; its own work is in its machine's bill);
+/// the default pad (113) and its copy; `PadSound::from_bytes` (316) with its loops over 57 bytes and
 /// their overhead, seven `Reader::f32_or` and two `Reader::env`; the
 /// decode branch's copies, 64 B, 3 × 80 B and 160 B, and two more 80 B,
 /// each with memcpy4's tail; both `PadSound::places` with their 20-trip
@@ -249,9 +251,10 @@ pub const FOLLOW_GLIDE_COST: Cost = Cost(75);
 /// The first count (115) missed the zero fill, the loop overhead, the
 /// outlined pieces, the two 80 B copies, `f32_or` and memcpy4's tail; the
 /// private #1080 review's recount reads about 127 a sample: 130. The
-/// VARIETY byte (ADR 0372) adds 15 a publish, under one a sample. Unit read
-/// owed (private #1026).
-pub const FOLLOW_DECODE_COST: Cost = Cost(130);
+/// VARIETY byte (ADR 0372) adds 15 a publish, under one a sample. The
+/// whole pad's decode (ADR 0381) adds 154 instructions, 4 a sample: 131,
+/// with the first recount's margin 135. Unit read owed (private #1026).
+pub const FOLLOW_DECODE_COST: Cost = Cost(135);
 
 impl DrumEngine {
     /// Idle: no hit.

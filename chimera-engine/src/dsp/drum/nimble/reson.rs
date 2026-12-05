@@ -109,13 +109,15 @@ impl Resonator {
         live.ramp = Ramp::Moving;
     }
 
-    /// A ramp done: on its target exactly.
-    /// Its coefficients now and where they ramp: the tests'.
+    /// Its coefficients now, their step a sample and their target: the
+    /// tests'.
     #[cfg(test)]
-    pub(super) fn ramp(&self) -> (&Coefs, &Coefs) {
-        (&self.live.now, &self.live.to)
+    pub(super) fn ramp(&self) -> [super::std::vec::Vec<f32>; 3] {
+        let live = &self.live;
+        [&live.now, &live.step, &live.to].map(|coefs| coefs.values().collect())
     }
 
+    /// A ramp done: on its target exactly.
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.reson.land"))]
     pub(super) fn land(&mut self) {
         let live = &mut self.live;

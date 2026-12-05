@@ -204,7 +204,8 @@ impl KernelState {
     }
 }
 
-/// A NIMBLE hit's block through bank 2's door; closed, silence.
+/// A NIMBLE hit's block through bank 2's door; closed, silence, and the
+/// hit ends.
 #[inline(always)]
 fn render_nimble(nimble: &mut Nimble, out: &mut Blk) {
     #[cfg(feature = "bank2")]
@@ -212,6 +213,9 @@ fn render_nimble(nimble: &mut Nimble, out: &mut Blk) {
         .with(|door| door.nimble.render(nimble, out))
         .is_none()
     {
+        // Closed while it rang (an install's erase): it ends here, so no
+        // voice holds and bills it to the reboot.
+        nimble.ringing = super::nimble::Ringing::Spent;
         out.fill(0.0);
     }
     #[cfg(not(feature = "bank2"))]

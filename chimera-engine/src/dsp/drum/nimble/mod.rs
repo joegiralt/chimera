@@ -27,10 +27,11 @@ use core::mem::MaybeUninit;
 
 pub use specs::spec;
 
+use self::parts::Ramp;
 use self::specs::{Typed, typed};
 use super::kernel::Blk;
-use super::laws::{MachineSpec, NimbleParams, NimbleReads};
-use super::types::{HitSeed, Knob, KnobSet, Machine, NimbleMachine, Ratio, SampleRate};
+use super::laws::{Law, MachineSpec, NimbleParams, NimbleReads};
+use super::types::{HitSeed, Knob, KnobSet, KnobValue, Machine, NimbleMachine, Ratio, SampleRate};
 use crate::block::GlideMs;
 use crate::dsp::Unit;
 use crate::dsp::knobs::coeff;
@@ -94,19 +95,15 @@ impl Voice {
         }
     }
 
-    /// Its coefficients now and their ramp's target: the tests'.
+    /// Its coefficients now, their step a sample and their target: the
+    /// tests'.
     #[cfg(test)]
-    fn ramp(&self) -> (std::vec::Vec<f32>, std::vec::Vec<f32>) {
-        fn both(
-            (now, to): (impl Iterator<Item = f32>, impl Iterator<Item = f32>),
-        ) -> (std::vec::Vec<f32>, std::vec::Vec<f32>) {
-            (now.collect(), to.collect())
-        }
+    fn ramp(&self) -> [std::vec::Vec<f32>; 3] {
         match self {
-            Voice::Resonator(kernel) => both((kernel.ramp().0.values(), kernel.ramp().1.values())),
-            Voice::Snare(kernel) => both((kernel.ramp().0.values(), kernel.ramp().1.values())),
-            Voice::Hat(kernel) => both((kernel.ramp().0.values(), kernel.ramp().1.values())),
-            Voice::Clap(kernel) => both((kernel.ramp().0.values(), kernel.ramp().1.values())),
+            Voice::Resonator(kernel) => kernel.ramp(),
+            Voice::Snare(kernel) => kernel.ramp(),
+            Voice::Hat(kernel) => kernel.ramp(),
+            Voice::Clap(kernel) => kernel.ramp(),
         }
     }
 
@@ -141,15 +138,87 @@ impl Voice {
     }
 }
 
-/// Whether a hit's knob reads glide toward a live edit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Glide {
-    Still,
-    Moving,
+/// Closer than this share of its knob law's span, a read lands on its
+/// target: at the KNOB coefficient a full-span jump lands in about 155
+/// blocks (0.2 s), and a step of a thousandth of the span is ramped
+/// across its block like every other.
+const LAND: f32 = 1e-3;
+
+/// Each knob's law span, `|hi − lo|` (0 where the machine has none).
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.spans"))]
+fn spans(machine: NimbleMachine) -> NimbleReads {
+    let laws = spec(machine);
+    let mut spans = NimbleReads::new([0.0; 8]);
+    for kn in Knob::ALL {
+        if let Some(knob) = laws.knob(kn) {
+            spans.set(kn, span(knob.law));
+        }
+    }
+    spans
 }
 
-/// Closer than this share of its target, a read lands on it.
-const LAND: f32 = 1e-5;
+/// A knob's law as a publish reads it (`Knobs::follow`): an exponential
+/// law as `lo · 2^(k · octaves)`, its octaves taken once at the strike
+/// (`exp2f` a turned knob where `Law::at`'s `powf` costs four times as
+/// much, the same value within a few ulps); every other law as
+/// `Law::at`.
+#[derive(Clone, Copy, Debug)]
+enum Curve {
+    /// The machine has no such knob.
+    Absent,
+    Expo {
+        lo: f32,
+        octaves: f32,
+    },
+    Law(Law),
+}
+
+impl Curve {
+    fn of(law: Law) -> Curve {
+        match law {
+            Law::Expo { lo, hi } => Curve::Expo {
+                lo,
+                octaves: libm::log2f(hi / lo),
+            },
+            Law::Lin { .. } | Law::Held { .. } | Law::Steps(_) => Curve::Law(law),
+        }
+    }
+
+    /// The knob at `value` through its law; `None` where it is absent.
+    fn at(self, value: KnobValue) -> Option<f32> {
+        match self {
+            Curve::Absent => None,
+            Curve::Expo { lo, octaves } => Some(lo * libm::exp2f(value.unit().get() * octaves)),
+            Curve::Law(law) => Some(law.at(value)),
+        }
+    }
+}
+
+/// Each knob's `Curve` on `machine`.
+#[inline(never)]
+#[optimize(size)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.curves"))]
+fn curves(machine: NimbleMachine) -> [Curve; 8] {
+    let laws = spec(machine);
+    Knob::ALL.map(|kn| {
+        laws.knob(kn)
+            .map_or(Curve::Absent, |knob| Curve::of(knob.law))
+    })
+}
+
+/// A law's span, its ends' distance.
+#[inline(always)]
+fn span(law: Law) -> f32 {
+    match law {
+        Law::Lin { lo, hi } | Law::Expo { lo, hi } | Law::Held { lo, hi, .. } => (hi - lo).abs(),
+        Law::Steps(steps) => match (steps.first(), steps.last()) {
+            (Some(first), Some(last)) => (last - first).abs(),
+            (Some(_) | None, None) | (None, Some(_)) => 0.0,
+        },
+    }
+}
 
 /// A hit's knobs as they follow its pad (ADR 0381).
 struct Knobs {
@@ -160,7 +229,11 @@ struct Knobs {
     /// The reads now, and where they glide.
     at: NimbleReads,
     to: NimbleReads,
-    glide: Glide,
+    /// Each knob's law span, for the landing, and its law as a publish
+    /// reads it.
+    span: NimbleReads,
+    curves: [Curve; 8],
+    glide: Ramp,
     /// The KNOB coefficient a block at the hit's rate.
     coef: f32,
 }
@@ -176,20 +249,20 @@ impl Knobs {
         if machine.nimble() != Some(self.machine) {
             return;
         }
-        let laws = spec(self.machine);
-        for kn in Knob::ALL {
+        for (kn, curve) in Knob::ALL.into_iter().zip(self.curves) {
             let value = knobs.get(kn);
             if value != self.seen.get(kn)
-                && let Some(ks) = laws.knob(kn)
+                && let Some(read) = curve.at(value)
             {
-                self.to.set(kn, ks.law.at(value));
-                self.glide = Glide::Moving;
+                self.to.set(kn, read);
+                self.glide = Ramp::Moving;
             }
         }
         self.seen = *knobs;
     }
 
-    /// A block of the glide: each read a step closer, landing exactly.
+    /// A block of the glide: each read a step closer, landing exactly on
+    /// its target within `LAND` of its law's span.
     #[inline(never)]
     #[optimize(size)]
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.ease"))]
@@ -198,7 +271,7 @@ impl Knobs {
         for kn in Knob::ALL {
             let (at, to) = (self.at.get(kn), self.to.get(kn));
             let next = to + (at - to) * self.coef;
-            if (next - to).abs() <= LAND * to.abs() + f32::MIN_POSITIVE {
+            if (next - to).abs() <= LAND * self.span.get(kn) {
                 self.at.set(kn, to);
             } else {
                 self.at.set(kn, next);
@@ -206,7 +279,7 @@ impl Knobs {
             }
         }
         if landed {
-            self.glide = Glide::Still;
+            self.glide = Ramp::Still;
         }
     }
 }
@@ -255,7 +328,9 @@ pub fn strike<'a>(
             seen: *params.knobs(),
             at: *params.reads(),
             to: *params.reads(),
-            glide: Glide::Still,
+            span: spans(machine),
+            curves: curves(machine),
+            glide: Ramp::Still,
             coef: coeff(GlideMs::KNOB, sr.get()),
         },
         strike,
@@ -272,8 +347,8 @@ pub fn render(hit: &mut Nimble, out: &mut Blk) {
         return;
     }
     match hit.knobs.glide {
-        Glide::Moving => glide(hit),
-        Glide::Still => hit.voice.land(),
+        Ramp::Moving => glide(hit),
+        Ramp::Still => hit.voice.land(),
     }
     hit.voice.render(out);
     if hit.voice.spent() && out.iter().all(|x| x.abs() < parts::FLOOR) {

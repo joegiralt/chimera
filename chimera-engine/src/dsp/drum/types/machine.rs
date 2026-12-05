@@ -128,27 +128,31 @@ impl NimbleMachine {
 }
 
 // NIMBLE's kernel bills, cycles a sample (ADR 0381). UNIT-FIT: each is
-// its hit's static count on the M7 (`tools/loop_count.py`, ADR 0056's
-// formula, the orbit release ELF) with its knobs moving, × 1.5, the
-// drum-lines report's unit over count, until a unit reading replaces it
-// by ADR 0274's formula. Moving is its render loop (every coefficient
-// ramped a sample, still or not), `nimble::render`'s quiet check (15), and
-// a gliding block's step (`nimble::glide`: the reads eased, typed and the
-// kernel's coefficients worked out with their libm calls) over 64.
-// Still, each is the moving bill less its glide.
+// its worst block's static count on the M7 (`tools/loop_count.py`, ADR
+// 0056's formula, the orbit release ELF) × 1.5, the drum-lines report's
+// unit over count, until a unit reading replaces it by ADR 0274's
+// formula. The worst block is a publish's while the knobs glide: the
+// render loop (every coefficient ramped a sample, still or not),
+// `nimble::render`'s quiet check (15), a gliding block's step
+// (`nimble::glide`: the reads eased, typed and the kernel's coefficients
+// worked out with their libm calls) and the publish's follow
+// (`Knobs::follow` with every knob turned: five `exp2f`, three `Law::at`,
+// 857 instructions and 25 divides, 28), each over 64. Still, a hit runs
+// its loop and the check alone.
 
 /// UNIT-FIT: NIMBLE's resonator (BD, TOM, RIM): loop 65 + 15 + glide 50
-/// (1,799 instructions, 21 divides a block) = 130, × 1.5. Still: 80.
-pub const RESONATOR_BILL: Cost = Cost(195);
-/// UNIT-FIT: NIMBLE SD: loop 105 + 15 + glide 67 (2,431, 28) = 187, ×
-/// 1.5. Still: 120.
-pub const SNARE_BILL: Cost = Cost(281);
-/// UNIT-FIT: NIMBLE HAT: loop 120 + 15 + glide 40 (1,489, 13) = 175, ×
-/// 1.5. Still: 135.
-pub const HAT_BILL: Cost = Cost(263);
-/// UNIT-FIT: NIMBLE CLAP: loop 145 (a clap's sample) + 15 + glide 38
-/// (1,391, 12) = 198, × 1.5. Still: 160.
-pub const CLAP_BILL: Cost = Cost(297);
+/// (1,799 instructions, 21 divides a block) + follow 28 = 158, × 1.5.
+/// Still: 80.
+pub const RESONATOR_BILL: Cost = Cost(237);
+/// UNIT-FIT: NIMBLE SD: loop 105 + 15 + glide 67 (2,431, 28) + follow 28
+/// = 215, × 1.5. Still: 120.
+pub const SNARE_BILL: Cost = Cost(323);
+/// UNIT-FIT: NIMBLE HAT: loop 120 + 15 + glide 40 (1,489, 13) + follow
+/// 28 = 203, × 1.5. Still: 135.
+pub const HAT_BILL: Cost = Cost(305);
+/// UNIT-FIT: NIMBLE CLAP: loop 90 (a clap's sample) + 15 + glide 38
+/// (1,391, 12) + follow 28 = 171, × 1.5. Still: 105.
+pub const CLAP_BILL: Cost = Cost(257);
 
 /// A pad's machine. Codes are permanent (ADR 0045): later machines take
 /// the next free code, and a code is never reused.
@@ -517,6 +521,21 @@ const _: () = {
     while i < BILLS {
         assert!(KernelBill::ALL[i].index() == i);
         i += 1;
+    }
+};
+
+// NIMBLE's defaults are knob positions, 0..=127: a typo fails the build,
+// never loads as U7::MAX.
+const _: () = {
+    let mut machines: &[NimbleMachine] = &NimbleMachine::ALL;
+    while let [machine, rest @ ..] = machines {
+        let defaults = machine.defaults();
+        let mut knobs: &[u8] = &defaults;
+        while let [knob, tail @ ..] = knobs {
+            assert!(*knob <= 127, "a NIMBLE default is a knob position, 0..=127");
+            knobs = tail;
+        }
+        machines = rest;
     }
 };
 

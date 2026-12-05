@@ -4,10 +4,9 @@
 //! NIMBLE SD (ADR 0381): two damped resonators, the heads at 1 : 1.83,
 //! their pitch bent down over 8 ms, beside noise through a one-pole
 //! low-pass and high-pass under its own envelope: the TR-808 snare's
-//! structure (Werner, Abel & Smith, DAFx-14, for the resonator; Gordon
-//! Reid, "Synth Secrets: Practical Snare Drum Synthesis", Sound On Sound,
-//! 2002). A port of the drum-lines prototype's `NimbleSnare` the owner
-//! heard (2026-12-04).
+//! structure (Roland TR-808 service notes; Werner, Abel & Smith, DAFx-14,
+//! for the resonator). A port of the drum-lines prototype's `NimbleSnare`
+//! the owner heard (2026-12-04).
 
 use super::Strike;
 use super::parts::{
@@ -135,12 +134,15 @@ impl Snare {
         live.ramp = Ramp::Moving;
     }
 
-    /// Its coefficients now and where they ramp: the tests'.
+    /// Its coefficients now, their step a sample and their target: the
+    /// tests'.
     #[cfg(test)]
-    pub(super) fn ramp(&self) -> (&Coefs, &Coefs) {
-        (&self.live.now, &self.live.to)
+    pub(super) fn ramp(&self) -> [super::std::vec::Vec<f32>; 3] {
+        let live = &self.live;
+        [&live.now, &live.step, &live.to].map(|coefs| coefs.values().collect())
     }
 
+    /// A ramp done: on its target exactly.
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.snare.land"))]
     pub(super) fn land(&mut self) {
         let live = &mut self.live;
