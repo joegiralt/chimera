@@ -678,19 +678,21 @@ fn a_nimble_kit_strikes_whole_beside_a_held_chord() {
             // OFF's pads all sound; a choke group's last struck.
             let want = match group {
                 ChokeGroup::Off => in_group,
-                _ => in_group.last().copied().into_iter().collect(),
+                ChokeGroup::A | ChokeGroup::B | ChokeGroup::C | ChokeGroup::D => {
+                    in_group.last().copied().into_iter().collect()
+                }
             };
-            for p in want {
+            for pad in want {
                 assert!(
-                    pads.contains(&p),
+                    pads.contains(&pad),
                     "{hz}: pad {} silent: {pads:?}",
-                    p.number()
+                    pad.number()
                 );
             }
         }
         let chord_voices = (0..MAX_VOICES)
-            .filter(|&v| {
-                let voice = rig.inst.voice(v);
+            .filter(|&index| {
+                let voice = rig.inst.voice(index);
                 voice.is_active() && voice.drum_hit().is_none()
             })
             .count();

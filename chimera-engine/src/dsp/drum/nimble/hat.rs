@@ -12,7 +12,7 @@
 
 use super::Strike;
 use super::parts::{
-    FLOOR, HighPass, Live, Ramp, Svf, SvfCoefs, high_pass, noise, ramped, seeded, t60,
+    FLOOR, HighPass, Live, PER_SAMPLE, Ramp, Svf, SvfCoefs, high_pass, noise, ramped, seeded, t60,
 };
 use super::specs::HatParams;
 use crate::dsp::drum::kernel::Blk;
@@ -22,22 +22,12 @@ use crate::dsp::drum::types::HitSeed;
 /// 522.7, 540 and 800 Hz over 205.3.
 const SQUARES: [f32; 6] = [1.0, 1.4827, 1.8003, 2.5460, 2.6303, 3.8968];
 
-/// Their phases at the strike, a whole turn 2^32: spread, as the
-/// prototype's.
-const PHASES: [u32; 6] = [
-    0,
-    0x3000_0000,
-    0x7000_0000,
-    0x1000_0000,
-    0x9000_0000,
-    0x5000_0000,
-];
+/// Their phases at the strike, in turns: spread, as the prototype's
+/// (0, 3, 7, 1, 9 and 5 sixteenths).
+const PHASES: [f32; 6] = [0.0, 0.1875, 0.4375, 0.0625, 0.5625, 0.3125];
 
 /// The prototype's output level at velocity 127.
 const GAIN: f32 = 1.5;
-
-/// A whole turn.
-const TURN: f32 = 4_294_967_296.0;
 
 ramped! {
     /// Its live coefficients but the squares' increments.
@@ -56,16 +46,16 @@ ramped! {
 impl Coefs {
     #[inline(never)]
     #[optimize(size)]
-    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.of.58"))]
-    fn of(p: &HatParams, s: &Strike) -> Coefs {
-        let b = SvfCoefs::band(p.tone.get(), p.res.get(), s.sr);
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.of"))]
+    fn of(params: &HatParams, strike: &Strike) -> Coefs {
+        let band = SvfCoefs::band(params.tone.get(), params.res.get(), strike.sr);
         Coefs {
-            a1: b.a1,
-            a2: b.a2,
-            a3: b.a3,
-            hp_a: high_pass(p.high_pass.get(), s.sr),
-            ke: t60(p.decay, s.sr),
-            noise: p.noise.get(),
+            a1: band.a1,
+            a2: band.a2,
+            a3: band.a3,
+            hp_a: high_pass(params.high_pass.get(), strike.sr),
+            ke: t60(params.decay, strike.sr),
+            noise: params.noise.get(),
         }
     }
 }
@@ -74,24 +64,23 @@ impl Coefs {
 /// of the rate.
 #[inline(never)]
 #[optimize(size)]
-#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.incs.75"))]
-fn incs(p: &HatParams, s: &Strike) -> [u32; 6] {
-    let top = 0.45 * s.sr.hz();
-    let f0 = p.pitch.get();
-    let spread = p.spread.get();
-    SQUARES.map(|r| {
-        let hz = (f0 * (1.0 + (r - 1.0) * spread)).clamp(0.0, top);
-        (hz / s.sr.hz() * TURN) as u32
-    })
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.incs"))]
+fn incs(params: &HatParams, strike: &Strike) -> [f32; 6] {
+    let top = 0.45_f32;
+    let f0 = params.pitch.get() / strike.sr.hz();
+    let spread = params.spread.get();
+    SQUARES.map(|ratio| crate::dsp::clampf(f0 * (1.0 + (ratio - 1.0) * spread), 0.0, top))
 }
 
 pub(in crate::dsp::drum) struct Hat {
     live: Live<Coefs>,
-    inc: [u32; 6],
-    /// Each increment's step a sample, and its target.
-    inc_step: [i32; 6],
-    inc_to: [u32; 6],
-    ph: [u32; 6],
+    /// Each square's increment a sample, in turns, its step a sample, and
+    /// its target.
+    inc: [f32; 6],
+    inc_step: [f32; 6],
+    inc_to: [f32; 6],
+    /// Each square's phase, in turns.
+    phase: [f32; 6],
     band: Svf,
     hp: HighPass,
     /// The envelope, 1 falling.
@@ -103,26 +92,26 @@ pub(in crate::dsp::drum) struct Hat {
 impl Hat {
     #[inline(never)]
     #[optimize(size)]
-    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.new.103"))]
-    pub(super) fn new(p: &HatParams, s: &Strike, seed: HitSeed) -> Hat {
-        let c = Coefs::of(p, s);
-        let inc = incs(p, s);
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.new"))]
+    pub(super) fn new(params: &HatParams, strike: &Strike, seed: HitSeed) -> Hat {
+        let coefs = Coefs::of(params, strike);
+        let inc = incs(params, strike);
         Hat {
             live: Live {
-                now: c,
+                now: coefs,
                 step: Coefs::ZERO,
-                to: c,
+                to: coefs,
                 ramp: Ramp::Still,
             },
             inc,
-            inc_step: [0; 6],
+            inc_step: [0.0; 6],
             inc_to: inc,
-            ph: PHASES,
+            phase: PHASES,
             band: Svf::default(),
             hp: HighPass::default(),
             env: 1.0,
             seed: seeded(seed.get()),
-            gain: GAIN * s.level.get(),
+            gain: GAIN * strike.level.get(),
         }
     }
 
@@ -130,69 +119,63 @@ impl Hat {
     #[optimize(size)]
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_nimble.hat.retarget.127")
+        unsafe(link_section = ".bank2_nimble.hat.retarget")
     )]
-    pub(super) fn retarget(&mut self, p: &HatParams, s: &Strike) {
-        let l = &mut self.live;
-        l.to = Coefs::of(p, s);
-        l.step = l.now.step_to(&l.to);
-        l.ramp = Ramp::Moving;
-        self.inc_to = incs(p, s);
+    pub(super) fn retarget(&mut self, params: &HatParams, strike: &Strike) {
+        let live = &mut self.live;
+        live.to = Coefs::of(params, strike);
+        live.step = live.now.step_to(&live.to);
+        live.ramp = Ramp::Moving;
+        self.inc_to = incs(params, strike);
         for ((step, &to), &now) in self.inc_step.iter_mut().zip(&self.inc_to).zip(&self.inc) {
-            // Both under 2^31: the difference fits.
-            *step = (to as i32 - now as i32) / crate::hw::BLOCK_SIZE as i32;
+            *step = (to - now) * PER_SAMPLE;
         }
     }
 
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.hat.land.139")
-    )]
     /// Its coefficients now and where they ramp: the tests'.
     #[cfg(test)]
     pub(super) fn ramp(&self) -> (&Coefs, &Coefs) {
         (&self.live.now, &self.live.to)
     }
 
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.land"))]
     pub(super) fn land(&mut self) {
-        let l = &mut self.live;
-        if l.ramp == Ramp::Moving {
-            l.now = l.to;
-            l.step = Coefs::ZERO;
-            l.ramp = Ramp::Still;
+        let live = &mut self.live;
+        if live.ramp == Ramp::Moving {
+            live.now = live.to;
+            live.step = Coefs::ZERO;
+            live.ramp = Ramp::Still;
             self.inc = self.inc_to;
-            self.inc_step = [0; 6];
+            self.inc_step = [0.0; 6];
         }
     }
 
     #[inline(never)]
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.hat.render.151")
-    )]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.render"))]
     pub(super) fn render(&mut self, out: &mut Blk) {
         let Live {
-            now: c, step: d, ..
+            now: coefs, step, ..
         } = &mut self.live;
-        for o in out.iter_mut() {
-            let mut sum: i32 = 0;
-            for ((ph, inc), step) in self.ph.iter_mut().zip(&mut self.inc).zip(&self.inc_step) {
-                *ph = ph.wrapping_add(*inc);
-                *inc = inc.wrapping_add(*step as u32);
-                sum += (*ph >> 31) as i32;
+        for sample in out.iter_mut() {
+            let mut high = 0_u8;
+            let squares = self.phase.iter_mut().zip(&mut self.inc).zip(&self.inc_step);
+            for ((phase, inc), step) in squares {
+                *phase += *inc;
+                if *phase >= 1.0 {
+                    *phase -= 1.0;
+                }
+                *inc += *step;
+                high += u8::from(*phase >= 0.5);
             }
-            let x = (sum as f32 - 3.0) * (1.0 / 3.0) + c.noise * noise(&mut self.seed);
-            let band = self.band.band(x, c.a1, c.a2, c.a3);
-            *o = self.gain * self.env * self.hp.tick(band, c.hp_a);
-            self.env *= c.ke;
-            c.advance(d);
+            let x = (f32::from(high) - 3.0) * (1.0 / 3.0) + coefs.noise * noise(&mut self.seed);
+            let band = self.band.band(x, coefs.a1, coefs.a2, coefs.a3);
+            *sample = self.gain * self.env * self.hp.tick(band, coefs.hp_a);
+            self.env *= coefs.ke;
+            coefs.advance(step);
         }
     }
 
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.hat.spent.170")
-    )]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.spent"))]
     pub(super) fn spent(&self) -> bool {
         self.env < FLOOR
     }

@@ -18,13 +18,15 @@ impl NimbleReads {
 
     /// Knob `kn` through its law.
     #[inline(always)]
-    pub const fn get(&self, kn: Knob) -> f32 {
-        self.0[kn as usize]
+    pub fn get(&self, kn: Knob) -> f32 {
+        self.0.get(kn.index()).copied().unwrap_or_default()
     }
 
     #[inline(always)]
-    pub const fn set(&mut self, kn: Knob, v: f32) {
-        self.0[kn as usize] = v;
+    pub fn set(&mut self, kn: Knob, read: f32) {
+        if let Some(at) = self.0.get_mut(kn.index()) {
+            *at = read;
+        }
     }
 }
 

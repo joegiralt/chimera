@@ -768,7 +768,7 @@ fn pad_sound_names_fit_their_cells() {
 
 /// A machine's spec: a host links bank 2's own, so NIMBLE's is there.
 fn spec(
-    m: chimera_core::dsp::drum::types::Machine,
+    machine: chimera_core::dsp::drum::types::Machine,
 ) -> &'static chimera_core::dsp::drum::laws::MachineSpec {
-    chimera_core::dsp::drum::laws::spec(m).expect("a host's specs are all linked")
+    chimera_core::dsp::drum::laws::spec(machine).expect("a host's specs are all linked")
 }

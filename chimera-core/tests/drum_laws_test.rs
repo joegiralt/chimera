@@ -464,7 +464,7 @@ fn field(m: Machine, k: Knob, p: &KernelParams) -> Option<f32> {
         (Plain(PlainParams::Impulse { width, .. }), G) => width.get(),
         (Plain(PlainParams::Noise(p)), A) => p.decay.get(),
         // NIMBLE's reads are its knobs' laws, typed in bank 2 (ADR 0381).
-        (KernelParams::Nimble(p), k) => p.reads().get(k),
+        (KernelParams::Nimble(nimble), knob) => nimble.reads().get(knob),
         _ => return None,
     })
 }
@@ -594,7 +594,7 @@ fn jingle_ring_stops_short_of_self_oscillation() {
 
 /// A machine's spec: a host links bank 2's own, so NIMBLE's is there.
 fn spec(
-    m: chimera_core::dsp::drum::types::Machine,
+    machine: chimera_core::dsp::drum::types::Machine,
 ) -> &'static chimera_core::dsp::drum::laws::MachineSpec {
-    chimera_core::dsp::drum::laws::spec(m).expect("a host's specs are all linked")
+    chimera_core::dsp::drum::laws::spec(machine).expect("a host's specs are all linked")
 }

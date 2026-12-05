@@ -360,8 +360,8 @@ fn drum_on(n: u8) -> UiState {
 
 /// Turns pad `n`'s MACHINE to NONE through its cell: a turn up from its
 /// machine to NONE's value, past slice 1's.
-fn to_none(ui: &mut UiState, n: u8) {
-    let at = ui.project().kit(P1).pad(pad(n)).machine().index();
+fn to_none(ui: &mut UiState, number: u8) {
+    let at = ui.project().kit(P1).pad(pad(number)).machine().index();
     let up = i8::try_from(PadMachine::None.index() - at).unwrap();
     assert!(ui.edit_addr(P1, machine_addr(), up, false));
 }
@@ -461,18 +461,18 @@ fn every_machine_value_has_its_own_glyph() {
     use chimera_core::ui::notes::BLANK;
     let glyphs: Vec<_> = Machine::ALL
         .into_iter()
-        .map(|m| {
+        .map(|machine| {
             (
-                *kit_band::mark(kit_band::instrument(m)),
-                kit_band::family(m),
+                *kit_band::mark(kit_band::instrument(machine)),
+                kit_band::family(machine),
             )
         })
         .collect();
-    for (a, x) in glyphs.iter().enumerate() {
-        for y in &glyphs[a + 1..] {
-            assert_ne!(x, y);
+    for (at, glyph) in glyphs.iter().enumerate() {
+        for other in &glyphs[at + 1..] {
+            assert_ne!(glyph, other);
         }
-        assert_ne!(x.0, BLANK);
+        assert_ne!(glyph.0, BLANK);
     }
     let marks: Vec<_> = Machine::ALL
         .into_iter()

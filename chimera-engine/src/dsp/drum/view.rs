@@ -173,7 +173,10 @@ impl KitView {
         *seen = KitSeq(s);
         let d = Kit::default_pad(pad);
         let sound = PadSound::from_bytes(core::array::from_fn(|i| b[PAD_BYTES + i]), d.sound());
-        Some(Pad::from_bytes(core::array::from_fn(|i| b[i]), &d).with_sound(sound))
+        let pad = b
+            .first_chunk::<PAD_BYTES>()
+            .map_or(d, |bytes| Pad::from_bytes(*bytes, &d));
+        Some(pad.with_sound(sound))
     }
 
     /// Audio: what a hit on `part`'s kit is billed (`kit_bill`), as last

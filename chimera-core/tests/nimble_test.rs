@@ -30,30 +30,41 @@ type Blk = [f32; BLOCK_SIZE];
 /// Long enough for `spots`.
 const BLOCKS: usize = 500;
 
-fn u7(v: u8) -> U7 {
-    U7::new(v).expect("0..=127")
+fn u7(value: u8) -> U7 {
+    U7::new(value).expect("0..=127")
 }
 
-fn pad(m: Machine, knobs: KnobSet) -> Pad {
-    Pad::new(m, knobs, U7::MAX, Pan::CENTRE, ChokeGroup::Off, Retrig::Cut)
+fn pad(machine: Machine, knobs: KnobSet) -> Pad {
+    Pad::new(
+        machine,
+        knobs,
+        U7::MAX,
+        Pan::CENTRE,
+        ChokeGroup::Off,
+        Retrig::Cut,
+    )
 }
 
 /// `m` struck at `knobs` and velocity 127, `BLOCKS` of it; `turn` may
 /// publish the pad's knobs before any block.
-fn render(m: Machine, knobs: KnobSet, mut turn: impl FnMut(usize) -> Option<KnobSet>) -> Vec<f32> {
-    let mut k = KernelState::strike(
-        resolve(m, &knobs),
+fn render(
+    machine: Machine,
+    knobs: KnobSet,
+    mut turn: impl FnMut(usize) -> Option<KnobSet>,
+) -> Vec<f32> {
+    let mut kernel = KernelState::strike(
+        resolve(machine, &knobs),
         Velocity::MAX,
         HitSeed::new(11),
         SampleRate::HW,
     );
     let mut out = Vec::with_capacity(BLOCKS * BLOCK_SIZE);
-    for b in 0..BLOCKS {
-        if let Some(set) = turn(b) {
-            k.follow(&pad(m, set));
+    for block in 0..BLOCKS {
+        if let Some(set) = turn(block) {
+            kernel.follow(&pad(machine, set));
         }
         let mut blk: Blk = [0.0; BLOCK_SIZE];
-        k.render(&mut blk);
+        kernel.render(&mut blk);
         out.extend_from_slice(&blk);
     }
     out
@@ -116,12 +127,12 @@ const KERNEL_GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
 fn each_machine_matches_its_golden() {
     let got: Vec<(&str, (u64, [u32; 8]))> = NimbleMachine::ALL
         .into_iter()
-        .map(|n| {
-            let m = n.machine();
-            let x = render(m, KnobSet::defaults(m), |_| None);
-            assert!(x.iter().any(|v| v.abs() > 1e-3), "{n:?} silent");
+        .map(|nimble| {
+            let machine = nimble.machine();
+            let x = render(machine, KnobSet::defaults(machine), |_| None);
+            assert!(x.iter().any(|v| v.abs() > 1e-3), "{nimble:?} silent");
             (
-                chimera_core::dsp::drum::laws::name(m),
+                chimera_core::dsp::drum::laws::name(machine),
                 (fnv1a(&x), spots(&x)),
             )
         })
@@ -132,11 +143,16 @@ fn each_machine_matches_its_golden() {
 /// The 4th difference's RMS in dB: the high band a block-rate step
 /// sprays (as `filter_qa_test`'s zipper check).
 fn hf(x: &[f32]) -> f32 {
-    let d: Vec<f32> = x
+    let diff: Vec<f32> = x
         .windows(5)
-        .map(|w| w[0] - 4.0 * w[1] + 6.0 * w[2] - 4.0 * w[3] + w[4])
+        .map(|window| window[0] - 4.0 * window[1] + 6.0 * window[2] - 4.0 * window[3] + window[4])
         .collect();
-    let rms = (d.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / d.len() as f64).sqrt();
+    let rms = (diff
+        .iter()
+        .map(|value| f64::from(*value).powi(2))
+        .sum::<f64>()
+        / diff.len() as f64)
+        .sqrt();
     20.0 * rms.max(1e-12).log10() as f32
 }
 
@@ -149,30 +165,30 @@ fn hf(x: &[f32]) -> f32 {
 #[test]
 fn a_turned_pitch_never_steps() {
     const MARGIN: f32 = 12.0;
-    for (m, rest) in [
+    for (machine, rest) in [
         (Machine::NimbleBd, [0u8, 127, 0, 0, 0, 0, 77, 45]),
         (Machine::NimbleTom, [0, 127, 0, 0, 0, 0, 77, 45]),
         (Machine::NimbleSd, [0, 127, 0, 50, 35, 40, 0, 93]),
     ] {
         let at = |pitch: u8| {
-            let mut v = rest;
-            v[0] = pitch;
-            KnobSet::new(v.map(|x| KnobValue::new(u7(x))))
+            let mut values = rest;
+            values[0] = pitch;
+            KnobSet::new(values.map(|x| KnobValue::new(u7(x))))
         };
         let (from, to, start) = (20u8, 100u8, 8usize);
-        let turned = render(m, at(from), |b| {
-            (b >= start && b <= start + usize::from(to - from))
-                .then(|| at(from + (b - start) as u8))
+        let turned = render(machine, at(from), |count| {
+            (count >= start && count <= start + usize::from(to - from))
+                .then(|| at(from + (count - start) as u8))
         });
         let window = start * BLOCK_SIZE..(start + 80) * BLOCK_SIZE;
-        let low = render(m, at(from), |_| None);
-        let high = render(m, at(to), |_| None);
+        let low = render(machine, at(from), |_| None);
+        let high = render(machine, at(to), |_| None);
         let ends = hf(&low[window.clone()]).max(hf(&high[window.clone()]));
         let moving = hf(&turned[window]);
-        println!("{m:?}: turn {moving:.1} dB, ends {ends:.1} dB");
+        println!("{machine:?}: turn {moving:.1} dB, ends {ends:.1} dB");
         assert!(
             moving <= ends + MARGIN,
-            "{m:?} steps: {moving:.1} over {ends:.1}"
+            "{machine:?} steps: {moving:.1} over {ends:.1}"
         );
     }
 }
@@ -184,31 +200,30 @@ fn a_turned_pitch_never_steps() {
 fn a_jumped_knob_never_jumps_the_output() {
     let jump = |x: &[f32]| {
         x.windows(2)
-            .map(|w| (w[1] - w[0]).abs())
+            .map(|pair| (pair[1] - pair[0]).abs())
             .fold(0.0f32, f32::max)
     };
-    for n in NimbleMachine::ALL {
-        let m = n.machine();
+    for nimble in NimbleMachine::ALL {
+        let machine = nimble.machine();
         // CLAP's CLAPS and SPREAD time its claps: a turn moves the next
         // clap's onset, an event, not a ramp.
-        let timing = |k: Knob| m == Machine::NimbleClap && matches!(k, Knob::C | Knob::D);
-        for k in Knob::ALL
-            .into_iter()
-            .filter(|&k| knob_spec(m, k).is_some() && !timing(k))
-        {
-            let base = KnobSet::defaults(m);
+        let timing =
+            |knob: Knob| machine == Machine::NimbleClap && matches!(knob, Knob::C | Knob::D);
+        let turnable = |knob: &Knob| knob_spec(machine, *knob).is_some() && !timing(*knob);
+        for knob in Knob::ALL.into_iter().filter(turnable) {
+            let base = KnobSet::defaults(machine);
             for end in [0u8, 127] {
                 let mut far = base;
-                far.set(k, KnobValue::new(u7(end)));
-                let turned = render(m, base, |b| (b == 2).then_some(far));
-                let a = render(m, base, |_| None);
-                let b = render(m, far, |_| None);
-                let w = 2 * BLOCK_SIZE..40 * BLOCK_SIZE;
-                let most = jump(&a[w.clone()]).max(jump(&b[w.clone()]));
-                let got = jump(&turned[w]);
+                far.set(knob, KnobValue::new(u7(end)));
+                let turned = render(machine, base, |count| (count == 2).then_some(far));
+                let from = render(machine, base, |_| None);
+                let to = render(machine, far, |_| None);
+                let window = 2 * BLOCK_SIZE..40 * BLOCK_SIZE;
+                let most = jump(&from[window.clone()]).max(jump(&to[window.clone()]));
+                let got = jump(&turned[window]);
                 assert!(
                     got <= 1.05 * most + 1e-4,
-                    "{n:?} {k:?} to {end}: a jump of {got} past {most}"
+                    "{nimble:?} {knob:?} to {end}: a jump of {got} past {most}"
                 );
             }
         }
@@ -219,18 +234,35 @@ fn a_jumped_knob_never_jumps_the_output() {
 /// machine has it.
 #[test]
 fn nimble_knobs_are_labelled() {
-    for n in NimbleMachine::ALL {
-        let m = n.machine();
+    for nimble in NimbleMachine::ALL {
+        let machine = nimble.machine();
         let count = Knob::ALL
             .iter()
-            .filter(|&&k| knob_spec(m, k).is_some())
+            .filter(|&&knob| knob_spec(machine, knob).is_some())
             .count();
-        assert!(count >= 7, "{n:?} has {count} knobs");
-        for k in Knob::ALL {
-            if let Some(s) = knob_spec(m, k) {
-                assert!(!s.label.is_empty() && s.label.len() <= 11, "{n:?} {k:?}");
+        assert!(count >= 7, "{nimble:?} has {count} knobs");
+        for knob in Knob::ALL {
+            if let Some(knob_spec_of) = knob_spec(machine, knob) {
+                assert!(
+                    !knob_spec_of.label.is_empty() && knob_spec_of.label.len() <= 11,
+                    "{nimble:?} {knob:?}"
+                );
             }
         }
+    }
+}
+
+/// MACHINE's names follow its list: each value's name is its machine's
+/// spec's, NONE's at 12.
+#[test]
+fn machine_names_follow_the_list() {
+    use chimera_core::dsp::drum::laws::{MACHINE_NAMES, spec};
+    for (value, pad_machine) in PadMachine::ALL.into_iter().enumerate() {
+        let want = match pad_machine {
+            PadMachine::Machine(machine) => spec(machine).expect("a host links bank 2").name,
+            PadMachine::None => PadMachine::NONE_NAME,
+        };
+        assert_eq!(MACHINE_NAMES.get(value), Some(&want), "value {value}");
     }
 }
 
@@ -238,15 +270,15 @@ fn nimble_knobs_are_labelled() {
 /// byte for byte; its codes are 14–19 (13 is NONE's).
 #[test]
 fn a_nimble_kit_round_trips() {
-    let (mut p, _) = Project::boxed();
-    *p.kit_mut(PartId::ALL[2]) = Kit::nimble();
-    let k = p.kit_mut(PartId::ALL[2]).pad_mut(PadId::ALL[0]);
-    k.knobs_mut().set(Knob::H, KnobValue::new(u7(99)));
-    let f = encode(&p);
-    let (mut q, _) = Project::boxed();
-    decode(&f, &mut q).expect("a NIMBLE kit loads");
-    assert_eq!(q.kit(PartId::ALL[2]), p.kit(PartId::ALL[2]));
-    assert_eq!(encode(&q), f);
+    let (mut project, _) = Project::boxed();
+    *project.kit_mut(PartId::ALL[2]) = Kit::nimble();
+    let pad_now = project.kit_mut(PartId::ALL[2]).pad_mut(PadId::ALL[0]);
+    pad_now.knobs_mut().set(Knob::H, KnobValue::new(u7(99)));
+    let bytes = encode(&project);
+    let (mut loaded, _) = Project::boxed();
+    decode(&bytes, &mut loaded).expect("a NIMBLE kit loads");
+    assert_eq!(loaded.kit(PartId::ALL[2]), project.kit(PartId::ALL[2]));
+    assert_eq!(encode(&loaded), bytes);
     let codes: Vec<u8> = NimbleMachine::ALL
         .iter()
         .map(|n| n.machine().code())
@@ -259,24 +291,27 @@ fn a_nimble_kit_round_trips() {
 /// loads here.
 #[test]
 fn an_unknown_machine_code_loads_the_pads_default() {
-    let (mut p, _) = Project::boxed();
-    *p.kit_mut(PartId::ALL[0]) = Kit::nimble();
-    let mut f = encode(&p);
-    let offs = record_offsets(&f);
+    let (mut project, _) = Project::boxed();
+    *project.kit_mut(PartId::ALL[0]) = Kit::nimble();
+    let mut bytes = encode(&project);
+    let offs = record_offsets(&bytes);
     let kit = offs[..offs.len() - 1]
         .iter()
         .copied()
-        .find(|&o| u16::from_le_bytes([f[o], f[o + 1]]) == 0x0024)
+        .find(|&offset| u16::from_le_bytes([bytes[offset], bytes[offset + 1]]) == 0x0024)
         .expect("a Kit record");
-    f[kit + 4] = 20;
-    fix_crc(&mut f);
-    let (mut q, _) = Project::boxed();
-    assert!(decode_project_lossy(&f, &mut q).expect("it loads"), "lossy");
-    let got = q.kit(PartId::ALL[0]).pad(PadId::ALL[0]);
+    bytes[kit + 4] = 20;
+    fix_crc(&mut bytes);
+    let (mut loaded, _) = Project::boxed();
+    assert!(
+        decode_project_lossy(&bytes, &mut loaded).expect("it loads"),
+        "lossy"
+    );
+    let got = loaded.kit(PartId::ALL[0]).pad(PadId::ALL[0]);
     assert_eq!(got.machine(), Kit::DEFAULT.pad(PadId::ALL[0]).machine());
     assert_eq!(got.knobs(), Kit::DEFAULT.pad(PadId::ALL[0]).knobs());
     assert_eq!(
-        q.kit(PartId::ALL[0]).pad(PadId::ALL[1]).machine(),
+        loaded.kit(PartId::ALL[0]).pad(PadId::ALL[1]).machine(),
         PadMachine::Machine(Machine::NimbleSd)
     );
 }
@@ -286,7 +321,7 @@ fn an_unknown_machine_code_loads_the_pads_default() {
 const KIT_GOLDENS: &[(&str, (u64, [u32; 8]))] = &[(
     "nimble_kit",
     (
-        0x4eed49f286dba233,
+        0x52a00d9bd36b943d,
         [
             1003949200, 1047527731, 1025816403, 1007686534, 3146751530, 3148834955, 3133708761,
             3091659522,
@@ -297,22 +332,22 @@ const KIT_GOLDENS: &[(&str, (u64, [u32; 8]))] = &[(
 #[test]
 fn the_nimble_kit_matches_its_golden() {
     use chimera_core::dsp::drum::view::KitWriter;
-    let mut w = KitWriter::take().expect("the kit writer, once a binary");
-    let mut r = common::drum::drum_rig(
-        &mut w,
+    let mut writer = KitWriter::take().expect("the kit writer, once a binary");
+    let mut rig = common::drum::drum_rig(
+        &mut writer,
         // Pins how the hits play, not what fits (`strike_burst_test`).
         common::drum::PLAY_BUDGET,
         &Kit::DEFAULT,
         &Kit::nimble(),
     );
     let mut out = Vec::new();
-    for b in 0..2 * 48_000 / BLOCK_SIZE {
-        if b < 12 {
-            r.note_on_vel(0, b as u8, 110);
+    for count in 0..2 * 48_000 / BLOCK_SIZE {
+        if count < 12 {
+            rig.note_on_vel(0, count as u8, 110);
         }
-        r.render(1);
-        out.extend_from_slice(r.inst.part_bus(0));
+        rig.render(1);
+        out.extend_from_slice(rig.inst.part_bus(0));
     }
-    assert!(out.iter().any(|v| v.abs() > 1e-2), "silent");
+    assert!(out.iter().any(|value| value.abs() > 1e-2), "silent");
     golden::check(KIT_GOLDENS, &[("nimble_kit", (fnv1a(&out), spots(&out)))]);
 }

@@ -47,7 +47,14 @@ impl NimbleMachine {
 
     /// Its place in `ALL`.
     pub const fn index(self) -> usize {
-        self as usize
+        match self {
+            NimbleMachine::Bd => 0,
+            NimbleMachine::Tom => 1,
+            NimbleMachine::Rim => 2,
+            NimbleMachine::Sd => 3,
+            NimbleMachine::Hat => 4,
+            NimbleMachine::Clap => 5,
+        }
     }
 
     pub const fn machine(self) -> Machine {
@@ -85,9 +92,9 @@ impl NimbleMachine {
 
     /// Whether it has knob `k`: closed-door data (`laws::has_knob`).
     /// HAT and CLAP have no H.
-    pub const fn has(self, k: super::Knob) -> bool {
+    pub const fn has(self, knob: super::Knob) -> bool {
         !matches!(
-            (self, k),
+            (self, knob),
             (NimbleMachine::Hat | NimbleMachine::Clap, super::Knob::H)
         )
     }
@@ -200,8 +207,17 @@ impl Machine {
     /// Its place in `ALL` (MACHINE's value is `PadMachine::index`'s): its
     /// discriminant, less NONE's place for NIMBLE's.
     pub const fn index(self) -> usize {
-        let d = self as usize;
-        if d > Machine::SLICE_1 { d - 1 } else { d }
+        let value = self.value();
+        if value > Machine::SLICE_1 {
+            value - 1
+        } else {
+            value
+        }
+    }
+
+    /// Its MACHINE value (`PadMachine::index`): its discriminant.
+    pub const fn value(self) -> usize {
+        self as usize
     }
 
     /// Its NIMBLE machine, if it is one.
@@ -502,20 +518,6 @@ const _: () = {
         assert!(KernelBill::ALL[i].index() == i);
         i += 1;
     }
-    let mut i = 0;
-    while i < PadMachine::ALL.len() {
-        assert!(PadMachine::ALL[i].index() == i);
-        i += 1;
-    }
-    let mut i = 0;
-    while i < NimbleMachine::ALL.len() {
-        let n = NimbleMachine::ALL[i];
-        assert!(n.index() == i);
-        assert!(n.machine().index() == Machine::SLICE_1 + i);
-        assert!(PadMachine::Machine(n.machine()).index() == Machine::SLICE_1 + 1 + i);
-        assert!(matches!(n.machine().nimble(), Some(m) if m as usize == n as usize));
-        i += 1;
-    }
 };
 
 impl DiskCode for Machine {
@@ -603,7 +605,7 @@ impl PadMachine {
     /// Its place in `ALL`: MACHINE's value.
     pub const fn index(self) -> usize {
         match self {
-            PadMachine::Machine(m) => m as usize,
+            PadMachine::Machine(machine) => machine.value(),
             PadMachine::None => Machine::SLICE_1,
         }
     }

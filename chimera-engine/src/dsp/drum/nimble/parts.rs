@@ -9,7 +9,11 @@ use crate::dsp::drum::types::{SampleRate, Seconds};
 use crate::hw::BLOCK_SIZE;
 
 /// A block's samples, as a ramp's step divides them.
-pub(super) const PER_SAMPLE: f32 = 1.0 / BLOCK_SIZE as f32;
+pub(super) const PER_SAMPLE: f32 = 1.0 / 64.0;
+const _: () = assert!(
+    BLOCK_SIZE == 64,
+    "PER_SAMPLE is a block's samples' reciprocal"
+);
 
 /// −80 dB: under it, a hit has rung out (`kernel::FLOOR`'s).
 pub(super) const FLOOR: f32 = 1e-4;
@@ -25,11 +29,11 @@ pub(super) enum Ramp {
 /// Xorshift32 (Marsaglia, "Xorshift RNGs", JSS 2003), its top 23 bits
 /// as a float in −1..1: the prototypes' noise.
 #[inline(always)]
-pub(super) fn noise(s: &mut u32) -> f32 {
-    *s ^= *s << 13;
-    *s ^= *s >> 17;
-    *s ^= *s << 5;
-    f32::from_bits(0x4000_0000 | (*s >> 9)) - 3.0
+pub(super) fn noise(state: &mut u32) -> f32 {
+    *state ^= *state << 13_u32;
+    *state ^= *state >> 17_u32;
+    *state ^= *state << 5_u32;
+    f32::from_bits(0x4000_0000 | (*state >> 9_u32)) - 3.0
 }
 
 /// A hit's noise state from its seed: never 0, which xorshift holds.
@@ -40,44 +44,32 @@ pub(super) const fn seeded(seed: u32) -> u32 {
 /// Cubic soft clip: unity slope at 0, flat at ±1 from ±1.5.
 #[inline(always)]
 pub(super) fn soft(x: f32) -> f32 {
-    let x = x.clamp(-1.5, 1.5);
+    let x = crate::dsp::clampf(x, -1.5, 1.5);
     x - x * x * x * (4.0 / 27.0)
 }
 
 /// The per-sample factor that falls 60 dB in `t`.
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.parts.t60.47")
-)]
-pub(super) fn t60(t: Seconds, sr: SampleRate) -> f32 {
-    libm::expf(-6.907_755 / (t.get().max(1e-4) * sr.hz()))
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.parts.t60"))]
+pub(super) fn t60(time: Seconds, sr: SampleRate) -> f32 {
+    libm::expf(-6.907_755 / (time.get().max(1e-4) * sr.hz()))
 }
 
 /// The per-sample factor that falls to 1/e in `t`.
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.parts.tau.52")
-)]
-pub(super) fn tau(t: Seconds, sr: SampleRate) -> f32 {
-    libm::expf(-1.0 / (t.get().max(1e-5) * sr.hz()))
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.parts.tau"))]
+pub(super) fn tau(time: Seconds, sr: SampleRate) -> f32 {
+    libm::expf(-1.0 / (time.get().max(1e-5) * sr.hz()))
 }
 
 /// The highest a kernel plays: 0.45 of the rate.
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.parts.top.57")
-)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.parts.top"))]
 fn top(hz: f32, sr: SampleRate) -> f32 {
-    hz.clamp(0.0, 0.45 * sr.hz())
+    crate::dsp::clampf(hz, 0.0, 0.45 * sr.hz())
 }
 
 /// The coupled-form ("magic circle") rotation for `hz`: 2 sin(π f / fs)
 /// (Gordon & Smith, "A sine generation algorithm for VLSI
 /// applications", ICMC 1985).
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.parts.rot.64")
-)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.parts.rot"))]
 pub(super) fn rot(hz: f32, sr: SampleRate) -> f32 {
     2.0 * libm::sinf(core::f32::consts::PI * top(hz, sr) / sr.hz())
 }
@@ -85,7 +77,7 @@ pub(super) fn rot(hz: f32, sr: SampleRate) -> f32 {
 /// A one-pole low-pass's coefficient at `hz`.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_nimble.parts.low_pass.69")
+    unsafe(link_section = ".bank2_nimble.parts.low_pass")
 )]
 pub(super) fn low_pass(hz: f32, sr: SampleRate) -> f32 {
     1.0 - libm::expf(-core::f32::consts::TAU * top(hz, sr) / sr.hz())
@@ -94,7 +86,7 @@ pub(super) fn low_pass(hz: f32, sr: SampleRate) -> f32 {
 /// A one-pole high-pass's (a leaky differentiator's) coefficient at `hz`.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_nimble.parts.high_pass.74")
+    unsafe(link_section = ".bank2_nimble.parts.high_pass")
 )]
 pub(super) fn high_pass(hz: f32, sr: SampleRate) -> f32 {
     libm::expf(-core::f32::consts::TAU * top(hz, sr) / sr.hz())
@@ -109,8 +101,8 @@ pub(super) struct HighPass {
 
 impl HighPass {
     #[inline(always)]
-    pub(super) fn tick(&mut self, x: f32, a: f32) -> f32 {
-        self.y = a * (self.y + x - self.x1);
+    pub(super) fn tick(&mut self, x: f32, coef: f32) -> f32 {
+        self.y = coef * (self.y + x - self.x1);
         self.x1 = x;
         self.y
     }
@@ -119,33 +111,33 @@ impl HighPass {
 /// A damped coupled-form resonator's state: the TR-808's bridged-T,
 /// pulsed (Werner, Abel & Smith, "A physically-informed, circuit-bendable,
 /// digital model of the Roland TR-808 bass drum circuit", DAFx-14), rung
-/// as a magic circle that `r` decays. Struck at `c` = 1.
+/// as a magic circle that its decay damps. Struck at cosine 1.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Ring {
-    s: f32,
-    c: f32,
+    sine: f32,
+    cosine: f32,
 }
 
 impl Ring {
-    pub(super) const STRUCK: Ring = Ring { s: 0.0, c: 1.0 };
+    pub(super) const STRUCK: Ring = Ring {
+        sine: 0.0,
+        cosine: 1.0,
+    };
 
-    /// The next sample at rotation `e`, decayed by `r`.
+    /// The next sample at `rotation`, decayed by `decay`.
     #[inline(always)]
-    pub(super) fn tick(&mut self, e: f32, r: f32) -> f32 {
-        self.s += e * self.c;
-        self.c -= e * self.s;
-        self.s *= r;
-        self.c *= r;
-        self.s
+    pub(super) fn tick(&mut self, rotation: f32, decay: f32) -> f32 {
+        self.sine += rotation * self.cosine;
+        self.cosine -= rotation * self.sine;
+        self.sine *= decay;
+        self.cosine *= decay;
+        self.sine
     }
 
     /// Its energy under −80 dB.
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.parts.spent.118")
-    )]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.parts.spent"))]
     pub(super) fn spent(&self) -> bool {
-        self.s * self.s + self.c * self.c < FLOOR * FLOOR
+        self.sine * self.sine + self.cosine * self.cosine < FLOOR * FLOOR
     }
 }
 
@@ -160,21 +152,18 @@ pub(super) struct SvfCoefs {
 }
 
 impl SvfCoefs {
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.parts.band.134")
-    )]
-    pub(super) fn band(hz: f32, q: f32, sr: SampleRate) -> SvfCoefs {
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.parts.band"))]
+    pub(super) fn band(hz: f32, res: f32, sr: SampleRate) -> SvfCoefs {
         // tan as sin over cos: both are bank 1's already, where `tanf`
         // would be one more libm routine for NIMBLE alone.
         let x = core::f32::consts::PI * top(hz, sr) / sr.hz();
-        let g = libm::sinf(x) / libm::cosf(x);
-        let k = 1.0 / q.max(0.05);
-        let a1 = 1.0 / (1.0 + g * (g + k));
+        let gain = libm::sinf(x) / libm::cosf(x);
+        let damping = 1.0 / res.max(0.05);
+        let a1 = 1.0 / (1.0 + gain * (gain + damping));
         SvfCoefs {
             a1,
-            a2: g * a1,
-            a3: g * g * a1,
+            a2: gain * a1,
+            a3: gain * gain * a1,
         }
     }
 }
@@ -220,8 +209,8 @@ macro_rules! ramped {
 
             /// One sample's step.
             #[inline(always)]
-            pub(super) fn advance(&mut self, d: &$Name) {
-                $(self.$field += d.$field;)+
+            pub(super) fn advance(&mut self, step: &$Name) {
+                $(self.$field += step.$field;)+
             }
 
             /// Its values, in field order: the tests' view of a ramp.

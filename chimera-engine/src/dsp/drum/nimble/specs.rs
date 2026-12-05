@@ -22,8 +22,19 @@ const fn knob(
     law: Law,
     fmt: ValFmt,
 ) -> Option<KnobSpec> {
-    let default = match U7::new(machine.defaults()[at as usize]) {
-        Some(v) => v,
+    let [ka, kb, kc, kd, ke, kf, kg, kh] = machine.defaults();
+    let position = match at {
+        Knob::A => ka,
+        Knob::B => kb,
+        Knob::C => kc,
+        Knob::D => kd,
+        Knob::E => ke,
+        Knob::F => kf,
+        Knob::G => kg,
+        Knob::H => kh,
+    };
+    let default = match U7::new(position) {
+        Some(value) => value,
         None => U7::MAX,
     };
     Some(KnobSpec {
@@ -65,20 +76,19 @@ const fn resonator(
     [pitch, decay, sweep, sweep_time, click]: [Law; 5],
 ) -> MachineSpec {
     use Knob::{A, B, C, D, E, F, G, H};
-    let m = machine;
     MachineSpec {
         name,
         short,
         knobs: [
-            knob(m, A, PITCH, pitch, FHz),
-            knob(m, B, DECAY, decay, Time),
-            knob(m, C, SWEEP, sweep, FSemis),
-            knob(m, D, SWEEP_TIME, sweep_time, Time),
-            knob(m, E, CLICK, click, Amount),
+            knob(machine, A, PITCH, pitch, FHz),
+            knob(machine, B, DECAY, decay, Time),
+            knob(machine, C, SWEEP, sweep, FSemis),
+            knob(machine, D, SWEEP_TIME, sweep_time, Time),
+            knob(machine, E, CLICK, click, Amount),
             // 1 + 3 × it: the prototype's `1 + 3k`.
-            knob(m, F, DRIVE, lin(0.0, 1.0), Amount),
-            knob(m, G, CLICK_TONE, expo(200.0, 20_000.0), FHz),
-            knob(m, H, CLICK_DECAY, expo(0.001, 0.05), Time),
+            knob(machine, F, DRIVE, lin(0.0, 1.0), Amount),
+            knob(machine, G, CLICK_TONE, expo(200.0, 20_000.0), FHz),
+            knob(machine, H, CLICK_DECAY, expo(0.001, 0.05), Time),
         ],
     }
 }
@@ -187,12 +197,17 @@ static SPECS: [MachineSpec; 6] = {
 
 /// `n`'s spec.
 #[inline(never)]
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.specs.spec.189")
-)]
-pub fn spec(n: NimbleMachine) -> &'static MachineSpec {
-    &SPECS[n.index()]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.specs.spec"))]
+pub fn spec(machine: NimbleMachine) -> &'static MachineSpec {
+    let [bd, tom, rim, sd, hat, clap] = &SPECS;
+    match machine {
+        NimbleMachine::Bd => bd,
+        NimbleMachine::Tom => tom,
+        NimbleMachine::Rim => rim,
+        NimbleMachine::Sd => sd,
+        NimbleMachine::Hat => hat,
+        NimbleMachine::Clap => clap,
+    }
 }
 
 /// The resonator's params (BD, TOM, RIM).
@@ -246,7 +261,7 @@ pub(super) struct ClapParams {
     /// The gap between claps.
     pub spread: Seconds,
     pub tail: Unit,
-    pub q: Ratio,
+    pub res: Ratio,
     /// Each clap's fall to 1/e.
     pub burst: Seconds,
 }
@@ -260,69 +275,64 @@ pub(super) enum Typed {
     Clap(ClapParams),
 }
 
-/// `machine`'s reads `r` typed, PITCH moved by TONAL's factor `tonal`.
+/// `machine`'s reads `reads` typed, PITCH moved by TONAL's factor `tonal`.
 #[inline(never)]
 #[optimize(size)]
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.specs.typed.261")
-)]
-pub(super) fn typed(machine: NimbleMachine, r: &NimbleReads, tonal: Ratio) -> Typed {
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.specs.typed"))]
+pub(super) fn typed(machine: NimbleMachine, reads: &NimbleReads, tonal: Ratio) -> Typed {
     use Knob::{A, B, C, D, E, F, G, H};
-    let pitch = Hz::new(r.get(A) * tonal.get());
+    let pitch = Hz::new(reads.get(A) * tonal.get());
     match machine {
         NimbleMachine::Bd | NimbleMachine::Tom | NimbleMachine::Rim => {
             Typed::Resonator(ResonParams {
                 pitch,
-                decay: Seconds::new(r.get(B)),
-                sweep: Semis::new(r.get(C)),
-                sweep_time: Seconds::new(r.get(D)),
-                click: Gain::new(r.get(E)),
-                drive: Unit::new(r.get(F)),
-                click_tone: Hz::new(r.get(G)),
-                click_decay: Seconds::new(r.get(H)),
+                decay: Seconds::new(reads.get(B)),
+                sweep: Semis::new(reads.get(C)),
+                sweep_time: Seconds::new(reads.get(D)),
+                click: Gain::new(reads.get(E)),
+                drive: Unit::new(reads.get(F)),
+                click_tone: Hz::new(reads.get(G)),
+                click_decay: Seconds::new(reads.get(H)),
             })
         }
         NimbleMachine::Sd => Typed::Snare(SnareParams {
             pitch,
-            decay: Seconds::new(r.get(B)),
-            snappy: Gain::new(r.get(C)),
-            snap_decay: Seconds::new(r.get(D)),
-            tone: Hz::new(r.get(E)),
-            balance: Unit::new(r.get(F)),
-            bend: Semis::new(r.get(G)),
-            low_pass: Hz::new(r.get(H)),
+            decay: Seconds::new(reads.get(B)),
+            snappy: Gain::new(reads.get(C)),
+            snap_decay: Seconds::new(reads.get(D)),
+            tone: Hz::new(reads.get(E)),
+            balance: Unit::new(reads.get(F)),
+            bend: Semis::new(reads.get(G)),
+            low_pass: Hz::new(reads.get(H)),
         }),
         NimbleMachine::Hat => Typed::Hat(HatParams {
             pitch,
-            decay: Seconds::new(r.get(B)),
-            tone: Hz::new(r.get(C)),
-            spread: Ratio::new(r.get(D)),
-            noise: Gain::new(r.get(E)),
-            high_pass: Hz::new(r.get(F)),
-            res: Ratio::new(r.get(G)),
+            decay: Seconds::new(reads.get(B)),
+            tone: Hz::new(reads.get(C)),
+            spread: Ratio::new(reads.get(D)),
+            noise: Gain::new(reads.get(E)),
+            high_pass: Hz::new(reads.get(F)),
+            res: Ratio::new(reads.get(G)),
         }),
         // No PITCH: TONAL plays it as tuned (ADR 0270).
         NimbleMachine::Clap => Typed::Clap(ClapParams {
-            tone: Hz::new(r.get(A)),
-            decay: Seconds::new(r.get(B)),
-            claps: claps(r.get(C)),
-            spread: Seconds::new(r.get(D)),
-            tail: Unit::new(r.get(E)),
-            q: Ratio::new(r.get(F)),
-            burst: Seconds::new(r.get(G)),
+            tone: Hz::new(reads.get(A)),
+            decay: Seconds::new(reads.get(B)),
+            claps: claps(reads.get(C)),
+            spread: Seconds::new(reads.get(D)),
+            tail: Unit::new(reads.get(E)),
+            res: Ratio::new(reads.get(F)),
+            burst: Seconds::new(reads.get(G)),
         }),
     }
 }
 
 /// CLAPS' read, one of `CLAPS`' steps, as a count.
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.specs.claps.310")
-)]
-fn claps(v: f32) -> ClapCount {
-    match ClapCount::new(libm::roundf(v) as u8) {
-        Some(n) => n,
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.specs.claps"))]
+fn claps(count: f32) -> ClapCount {
+    let whole = (1..=ClapCount::MAX.get()).find(|&n| f32::from(n) >= count - 0.5);
+    match whole.and_then(ClapCount::new) {
+        Some(claps) => claps,
         None => ClapCount::MAX,
     }
 }

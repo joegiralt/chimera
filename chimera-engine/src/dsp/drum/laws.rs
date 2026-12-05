@@ -590,7 +590,7 @@ impl KernelParams {
             KernelParams::Metal(_) => Kernel::Metal,
             KernelParams::Burst(_) => Kernel::Burst,
             KernelParams::Plain(_) => Kernel::Plain,
-            KernelParams::Nimble(p) => Kernel::Nimble(p.machine().kernel()),
+            KernelParams::Nimble(params) => Kernel::Nimble(params.machine().kernel()),
         }
     }
 }
@@ -664,11 +664,12 @@ impl KernelParams {
                 })
             }
             // Its PITCH law works it out in bank 2.
-            KernelParams::Nimble(p) if p.machine().machine().pitched() => {
-                KernelParams::Nimble(p.at_pitch(by))
+            KernelParams::Nimble(params) if params.machine().machine().pitched() => {
+                KernelParams::Nimble(params.at_pitch(by))
             }
-            KernelParams::Nimble(_) => self,
-            KernelParams::Burst(_) | KernelParams::Plain(PlainParams::Noise(_)) => self,
+            KernelParams::Nimble(_)
+            | KernelParams::Burst(_)
+            | KernelParams::Plain(PlainParams::Noise(_)) => self,
         }
     }
 }
@@ -769,8 +770,12 @@ fn read(machine: Machine, r: &Read) -> KernelParams {
 }
 
 /// A NIMBLE machine's reads as they are: bank 2 types them (ADR 0381).
-fn nimble(n: NimbleMachine, r: &Read) -> KernelParams {
-    KernelParams::Nimble(NimbleParams::new(n, NimbleReads::new(r.r.law), *r.k))
+fn nimble(machine: NimbleMachine, read: &Read) -> KernelParams {
+    KernelParams::Nimble(NimbleParams::new(
+        machine,
+        NimbleReads::new(read.r.law),
+        *read.k,
+    ))
 }
 
 /// PITCH, SWEEP and SWEEP TIME on A, C and D.

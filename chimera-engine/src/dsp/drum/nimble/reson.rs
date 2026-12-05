@@ -22,7 +22,7 @@ ramped! {
         /// SWEEP's rotation above it, at the sweep's start.
         de,
         /// DECAY's fall a sample.
-        r,
+        decay,
         /// SWEEP TIME's fall a sample.
         kp,
         click,
@@ -38,21 +38,21 @@ ramped! {
 impl Coefs {
     #[inline(never)]
     #[optimize(size)]
-    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.reson.of.40"))]
-    fn of(p: &ResonParams, s: &Strike) -> Coefs {
-        let sr = s.sr;
-        let f0 = p.pitch.get();
-        let top = f0 * libm::exp2f(p.sweep.get() / 12.0);
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.reson.of"))]
+    fn of(params: &ResonParams, strike: &Strike) -> Coefs {
+        let sr = strike.sr;
+        let f0 = params.pitch.get();
+        let top = f0 * libm::exp2f(params.sweep.get() / 12.0);
         let e0 = rot(f0, sr);
         Coefs {
             e0,
             de: rot(top, sr) - e0,
-            r: t60(p.decay, sr),
-            kp: tau(p.sweep_time, sr),
-            click: p.click.get(),
-            kc: t60(p.click_decay, sr),
-            lp_a: low_pass(p.click_tone.get(), sr),
-            drive: 1.0 + 3.0 * p.drive.get(),
+            decay: t60(params.decay, sr),
+            kp: tau(params.sweep_time, sr),
+            click: params.click.get(),
+            kc: t60(params.click_decay, sr),
+            lp_a: low_pass(params.click_tone.get(), sr),
+            drive: 1.0 + 3.0 * params.drive.get(),
         }
     }
 }
@@ -76,17 +76,14 @@ pub(in crate::dsp::drum) struct Resonator {
 impl Resonator {
     #[inline(never)]
     #[optimize(size)]
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.reson.new.77")
-    )]
-    pub(super) fn new(p: &ResonParams, s: &Strike, seed: HitSeed) -> Resonator {
-        let c = Coefs::of(p, s);
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.reson.new"))]
+    pub(super) fn new(params: &ResonParams, strike: &Strike, seed: HitSeed) -> Resonator {
+        let coefs = Coefs::of(params, strike);
         Resonator {
             live: Live {
-                now: c,
+                now: coefs,
                 step: Coefs::ZERO,
-                to: c,
+                to: coefs,
                 ramp: Ramp::Still,
             },
             ring: Ring::STRUCK,
@@ -94,70 +91,64 @@ impl Resonator {
             click: 1.0,
             lp: 0.0,
             seed: seeded(seed.get()),
-            gain: GAIN * s.level.get(),
+            gain: GAIN * strike.level.get(),
         }
     }
 
-    /// Its coefficients ramp to `p`'s over the next block.
+    /// Its coefficients ramp to `params`'s over the next block.
     #[inline(never)]
     #[optimize(size)]
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_nimble.reson.retarget.98")
+        unsafe(link_section = ".bank2_nimble.reson.retarget")
     )]
-    pub(super) fn retarget(&mut self, p: &ResonParams, s: &Strike) {
-        let l = &mut self.live;
-        l.to = Coefs::of(p, s);
-        l.step = l.now.step_to(&l.to);
-        l.ramp = Ramp::Moving;
+    pub(super) fn retarget(&mut self, params: &ResonParams, strike: &Strike) {
+        let live = &mut self.live;
+        live.to = Coefs::of(params, strike);
+        live.step = live.now.step_to(&live.to);
+        live.ramp = Ramp::Moving;
     }
 
     /// A ramp done: on its target exactly.
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.reson.land.106")
-    )]
     /// Its coefficients now and where they ramp: the tests'.
     #[cfg(test)]
     pub(super) fn ramp(&self) -> (&Coefs, &Coefs) {
         (&self.live.now, &self.live.to)
     }
 
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.reson.land"))]
     pub(super) fn land(&mut self) {
-        let l = &mut self.live;
-        if l.ramp == Ramp::Moving {
-            l.now = l.to;
-            l.step = Coefs::ZERO;
-            l.ramp = Ramp::Still;
+        let live = &mut self.live;
+        if live.ramp == Ramp::Moving {
+            live.now = live.to;
+            live.step = Coefs::ZERO;
+            live.ramp = Ramp::Still;
         }
     }
 
     #[inline(never)]
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_nimble.reson.render.116")
+        unsafe(link_section = ".bank2_nimble.reson.render")
     )]
     pub(super) fn render(&mut self, out: &mut Blk) {
         let Live {
-            now: c, step: d, ..
+            now: coefs, step, ..
         } = &mut self.live;
-        for o in out.iter_mut() {
-            let e = c.e0 + c.de * self.sweep;
-            self.sweep *= c.kp;
-            let body = self.ring.tick(e, c.r);
-            self.lp += c.lp_a * (noise(&mut self.seed) - self.lp);
-            let x = body + self.lp * c.click * self.click;
-            self.click *= c.kc;
-            *o = self.gain * soft(c.drive * x);
-            c.advance(d);
+        for sample in out.iter_mut() {
+            let rotation = coefs.e0 + coefs.de * self.sweep;
+            self.sweep *= coefs.kp;
+            let body = self.ring.tick(rotation, coefs.decay);
+            self.lp += coefs.lp_a * (noise(&mut self.seed) - self.lp);
+            let x = body + self.lp * coefs.click * self.click;
+            self.click *= coefs.kc;
+            *sample = self.gain * soft(coefs.drive * x);
+            coefs.advance(step);
         }
     }
 
     /// Rung out: the ring and the click under −80 dB.
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.reson.spent.133")
-    )]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.reson.spent"))]
     pub(super) fn spent(&self) -> bool {
         self.ring.spent() && self.live.now.click * self.click < FLOOR
     }

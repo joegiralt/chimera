@@ -64,83 +64,79 @@ enum Voice {
 impl Voice {
     #[inline(never)]
     #[optimize(size)]
-    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.new.63"))]
-    fn new(p: &Typed, s: &Strike, seed: HitSeed) -> Voice {
-        match p {
-            Typed::Resonator(p) => Voice::Resonator(reson::Resonator::new(p, s, seed)),
-            Typed::Snare(p) => Voice::Snare(snare::Snare::new(p, s, seed)),
-            Typed::Hat(p) => Voice::Hat(hat::Hat::new(p, s, seed)),
-            Typed::Clap(p) => Voice::Clap(clap::Clap::new(p, s, seed)),
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.new"))]
+    fn new(params: &Typed, strike: &Strike, seed: HitSeed) -> Voice {
+        match params {
+            Typed::Resonator(params) => {
+                Voice::Resonator(reson::Resonator::new(params, strike, seed))
+            }
+            Typed::Snare(params) => Voice::Snare(snare::Snare::new(params, strike, seed)),
+            Typed::Hat(params) => Voice::Hat(hat::Hat::new(params, strike, seed)),
+            Typed::Clap(params) => Voice::Clap(clap::Clap::new(params, strike, seed)),
         }
     }
 
-    /// Its coefficients ramp to `p`'s over the next block; `p` is always
+    /// Its coefficients ramp to `params`'s over the next block; `params` is always
     /// its own kernel's (`typed` of its machine).
     #[inline(never)]
     #[optimize(size)]
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_nimble.mod.retarget.76")
+        unsafe(link_section = ".bank2_nimble.mod.retarget")
     )]
-    fn retarget(&mut self, p: &Typed, s: &Strike) {
-        match (self, p) {
-            (Voice::Resonator(v), Typed::Resonator(p)) => v.retarget(p, s),
-            (Voice::Snare(v), Typed::Snare(p)) => v.retarget(p, s),
-            (Voice::Hat(v), Typed::Hat(p)) => v.retarget(p, s),
-            (Voice::Clap(v), Typed::Clap(p)) => v.retarget(p, s),
+    fn retarget(&mut self, params: &Typed, strike: &Strike) {
+        match (self, params) {
+            (Voice::Resonator(kernel), Typed::Resonator(params)) => kernel.retarget(params, strike),
+            (Voice::Snare(kernel), Typed::Snare(params)) => kernel.retarget(params, strike),
+            (Voice::Hat(kernel), Typed::Hat(params)) => kernel.retarget(params, strike),
+            (Voice::Clap(kernel), Typed::Clap(params)) => kernel.retarget(params, strike),
             (Voice::Resonator(_) | Voice::Snare(_) | Voice::Hat(_) | Voice::Clap(_), _) => {}
         }
     }
 
-    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.land.86"))]
     /// Its coefficients now and their ramp's target: the tests'.
     #[cfg(test)]
     fn ramp(&self) -> (std::vec::Vec<f32>, std::vec::Vec<f32>) {
-        fn both<'a>(
+        fn both(
             (now, to): (impl Iterator<Item = f32>, impl Iterator<Item = f32>),
         ) -> (std::vec::Vec<f32>, std::vec::Vec<f32>) {
             (now.collect(), to.collect())
         }
         match self {
-            Voice::Resonator(v) => both((v.ramp().0.values(), v.ramp().1.values())),
-            Voice::Snare(v) => both((v.ramp().0.values(), v.ramp().1.values())),
-            Voice::Hat(v) => both((v.ramp().0.values(), v.ramp().1.values())),
-            Voice::Clap(v) => both((v.ramp().0.values(), v.ramp().1.values())),
+            Voice::Resonator(kernel) => both((kernel.ramp().0.values(), kernel.ramp().1.values())),
+            Voice::Snare(kernel) => both((kernel.ramp().0.values(), kernel.ramp().1.values())),
+            Voice::Hat(kernel) => both((kernel.ramp().0.values(), kernel.ramp().1.values())),
+            Voice::Clap(kernel) => both((kernel.ramp().0.values(), kernel.ramp().1.values())),
         }
     }
 
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.land"))]
     fn land(&mut self) {
         match self {
-            Voice::Resonator(v) => v.land(),
-            Voice::Snare(v) => v.land(),
-            Voice::Hat(v) => v.land(),
-            Voice::Clap(v) => v.land(),
+            Voice::Resonator(kernel) => kernel.land(),
+            Voice::Snare(kernel) => kernel.land(),
+            Voice::Hat(kernel) => kernel.land(),
+            Voice::Clap(kernel) => kernel.land(),
         }
     }
 
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.mod.render.95")
-    )]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.render"))]
     fn render(&mut self, out: &mut Blk) {
         match self {
-            Voice::Resonator(v) => v.render(out),
-            Voice::Snare(v) => v.render(out),
-            Voice::Hat(v) => v.render(out),
-            Voice::Clap(v) => v.render(out),
+            Voice::Resonator(kernel) => kernel.render(out),
+            Voice::Snare(kernel) => kernel.render(out),
+            Voice::Hat(kernel) => kernel.render(out),
+            Voice::Clap(kernel) => kernel.render(out),
         }
     }
 
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.mod.spent.104")
-    )]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.spent"))]
     fn spent(&self) -> bool {
         match self {
-            Voice::Resonator(v) => v.spent(),
-            Voice::Snare(v) => v.spent(),
-            Voice::Hat(v) => v.spent(),
-            Voice::Clap(v) => v.spent(),
+            Voice::Resonator(kernel) => kernel.spent(),
+            Voice::Snare(kernel) => kernel.spent(),
+            Voice::Hat(kernel) => kernel.spent(),
+            Voice::Clap(kernel) => kernel.spent(),
         }
     }
 }
@@ -166,7 +162,7 @@ struct Knobs {
     to: NimbleReads,
     glide: Glide,
     /// The KNOB coefficient a block at the hit's rate.
-    k: f32,
+    coef: f32,
 }
 
 impl Knobs {
@@ -175,21 +171,18 @@ impl Knobs {
     /// ringing hit) moves nothing: the hit plays its own to its end.
     #[inline(never)]
     #[optimize(size)]
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.mod.follow.144")
-    )]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.follow"))]
     fn follow(&mut self, machine: Machine, knobs: &KnobSet) {
         if machine.nimble() != Some(self.machine) {
             return;
         }
         let laws = spec(self.machine);
         for kn in Knob::ALL {
-            let v = knobs.get(kn);
-            if v != self.seen.get(kn)
+            let value = knobs.get(kn);
+            if value != self.seen.get(kn)
                 && let Some(ks) = laws.knob(kn)
             {
-                self.to.set(kn, ks.law.at(v));
+                self.to.set(kn, ks.law.at(value));
                 self.glide = Glide::Moving;
             }
         }
@@ -199,15 +192,12 @@ impl Knobs {
     /// A block of the glide: each read a step closer, landing exactly.
     #[inline(never)]
     #[optimize(size)]
-    #[cfg_attr(
-        target_os = "none",
-        unsafe(link_section = ".bank2_nimble.mod.ease.164")
-    )]
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.ease"))]
     fn ease(&mut self) {
         let mut landed = true;
         for kn in Knob::ALL {
             let (at, to) = (self.at.get(kn), self.to.get(kn));
-            let next = to + (at - to) * self.k;
+            let next = to + (at - to) * self.coef;
             if (next - to).abs() <= LAND * to.abs() + f32::MIN_POSITIVE {
                 self.at.set(kn, to);
             } else {
@@ -239,37 +229,34 @@ impl Nimble {
     }
 }
 
-/// `p` struck at `level` into `slot`, cutting what played.
+/// `params` struck at `level` into `slot`, cutting what played.
 #[inline(never)]
 #[optimize(size)]
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.mod.strike.203")
-)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.strike"))]
 pub fn strike<'a>(
     slot: &'a mut MaybeUninit<Nimble>,
-    p: &NimbleParams,
+    params: &NimbleParams,
     level: Unit,
     seed: HitSeed,
     sr: SampleRate,
 ) -> &'a mut Nimble {
-    let machine = p.machine();
+    let machine = params.machine();
     let strike = Strike {
         level,
         sr,
-        tonal: Ratio::new(libm::exp2f(f32::from(p.pitch().get()) / 12.0)),
+        tonal: Ratio::new(libm::exp2f(f32::from(params.pitch().get()) / 12.0)),
     };
-    let voice = Voice::new(&typed(machine, p.reads(), strike.tonal), &strike, seed);
+    let voice = Voice::new(&typed(machine, params.reads(), strike.tonal), &strike, seed);
     slot.write(Nimble {
         ringing: Ringing::Sounding,
         voice,
         knobs: Knobs {
             machine,
-            seen: *p.knobs(),
-            at: *p.reads(),
-            to: *p.reads(),
+            seen: *params.knobs(),
+            at: *params.reads(),
+            to: *params.reads(),
             glide: Glide::Still,
-            k: coeff(GlideMs::KNOB, sr.get()),
+            coef: coeff(GlideMs::KNOB, sr.get()),
         },
         strike,
     })
@@ -278,22 +265,19 @@ pub fn strike<'a>(
 /// The hit's next block: a glide's step first, its coefficients ramping
 /// across the block.
 #[inline(never)]
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.mod.render.235")
-)]
-pub fn render(n: &mut Nimble, out: &mut Blk) {
-    if n.ringing == Ringing::Spent {
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.render"))]
+pub fn render(hit: &mut Nimble, out: &mut Blk) {
+    if hit.ringing == Ringing::Spent {
         out.fill(0.0);
         return;
     }
-    match n.knobs.glide {
-        Glide::Moving => glide(n),
-        Glide::Still => n.voice.land(),
+    match hit.knobs.glide {
+        Glide::Moving => glide(hit),
+        Glide::Still => hit.voice.land(),
     }
-    n.voice.render(out);
-    if n.voice.spent() && out.iter().all(|v| v.abs() < parts::FLOOR) {
-        n.ringing = Ringing::Spent;
+    hit.voice.render(out);
+    if hit.voice.spent() && out.iter().all(|x| x.abs() < parts::FLOOR) {
+        hit.ringing = Ringing::Spent;
     }
 }
 
@@ -301,25 +285,19 @@ pub fn render(n: &mut Nimble, out: &mut Blk) {
 /// ramping to theirs. Per block, built for size (ADR 0267).
 #[inline(never)]
 #[optimize(size)]
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.mod.glide.254")
-)]
-fn glide(n: &mut Nimble) {
-    n.knobs.ease();
-    let p = typed(n.knobs.machine, &n.knobs.at, n.strike.tonal);
-    n.voice.retarget(&p, &n.strike);
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.glide"))]
+fn glide(hit: &mut Nimble) {
+    hit.knobs.ease();
+    let params = typed(hit.knobs.machine, &hit.knobs.at, hit.strike.tonal);
+    hit.voice.retarget(&params, &hit.strike);
 }
 
 /// The hit's pad published `machine` and `knobs`: its live edits.
 #[inline(never)]
 #[optimize(size)]
-#[cfg_attr(
-    target_os = "none",
-    unsafe(link_section = ".bank2_nimble.mod.follow.263")
-)]
-pub fn follow(n: &mut Nimble, machine: Machine, knobs: &KnobSet) {
-    n.knobs.follow(machine, knobs);
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.follow"))]
+pub fn follow(hit: &mut Nimble, machine: Machine, knobs: &KnobSet) {
+    hit.knobs.follow(machine, knobs);
 }
 
 /// What bank 1 may call of NIMBLE (ADR 0381): bank 2's with `bank2`.
@@ -346,30 +324,30 @@ impl NimbleDoor {
     };
 
     #[inline(always)]
-    pub fn spec(&self, n: NimbleMachine) -> &'static MachineSpec {
-        (self.spec)(n)
+    pub fn spec(&self, hit: NimbleMachine) -> &'static MachineSpec {
+        (self.spec)(hit)
     }
 
     #[inline(always)]
     pub fn strike<'a>(
         &self,
         slot: &'a mut MaybeUninit<Nimble>,
-        p: &NimbleParams,
+        params: &NimbleParams,
         level: Unit,
         seed: HitSeed,
         sr: SampleRate,
     ) -> &'a mut Nimble {
-        (self.strike)(slot, p, level, seed, sr)
+        (self.strike)(slot, params, level, seed, sr)
     }
 
     #[inline(always)]
-    pub fn render(&self, n: &mut Nimble, out: &mut Blk) {
-        (self.render)(n, out)
+    pub fn render(&self, hit: &mut Nimble, out: &mut Blk) {
+        (self.render)(hit, out)
     }
 
     #[inline(always)]
-    pub fn follow(&self, n: &mut Nimble, machine: Machine, knobs: &KnobSet) {
-        (self.follow)(n, machine, knobs)
+    pub fn follow(&self, hit: &mut Nimble, machine: Machine, knobs: &KnobSet) {
+        (self.follow)(hit, machine, knobs)
     }
 }
 

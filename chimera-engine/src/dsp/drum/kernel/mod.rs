@@ -92,7 +92,7 @@ impl KernelState {
                 KernelParams::Metal(p) => self.rebuild_metal(|s| Metal::init_in_place(s, p, h)),
                 KernelParams::Burst(p) => self.rebuild_burst(|s| s.write(Burst::new(p, h))),
                 KernelParams::Plain(p) => self.rebuild_plain(|s| s.write(Plain::new(p, h))),
-                KernelParams::Nimble(p) => self.strike_nimble(&p, h),
+                KernelParams::Nimble(params) => self.strike_nimble(&params, h),
             }
         }
     }
@@ -104,13 +104,14 @@ impl KernelState {
     /// As `strike_in_place`'s rebuilds: the door's `strike` writes every
     /// field.
     #[inline(always)]
-    unsafe fn strike_nimble(&mut self, p: &NimbleParams, h: Hit) {
+    unsafe fn strike_nimble(&mut self, params: &NimbleParams, hit: Hit) {
+        let Hit { level, seed, sr } = hit;
         #[cfg(feature = "bank2")]
         let open = crate::bank2::DOOR_CELL
-            .with(|d| {
+            .with(|door| {
                 // SAFETY: the door's `strike` writes the whole `Nimble`.
                 unsafe {
-                    self.rebuild_nimble(|s| d.nimble.strike(s, p, h.level, h.seed, h.sr));
+                    self.rebuild_nimble(|slot| door.nimble.strike(slot, params, level, seed, sr));
                 }
             })
             .is_some();
@@ -118,13 +119,13 @@ impl KernelState {
         let open = {
             // SAFETY: `nimble::strike` writes the whole `Nimble`.
             unsafe {
-                self.rebuild_nimble(|s| super::nimble::strike(s, p, h.level, h.seed, h.sr));
+                self.rebuild_nimble(|slot| super::nimble::strike(slot, params, level, seed, sr));
             }
             true
         };
         if !open {
             // SAFETY: `Idle` has no fields.
-            unsafe { self.rebuild_idle(|s| s.write(Idle)) };
+            unsafe { self.rebuild_idle(|slot| slot.write(Idle)) };
         }
     }
 
@@ -132,14 +133,17 @@ impl KernelState {
     /// (ADR 0381); the other kernels' stay latched (ADR 0269).
     #[inline(always)]
     pub fn follow(&mut self, pad: &super::types::Pad) {
-        let (KernelState::Nimble(k), super::types::PadMachine::Machine(m)) = (self, pad.machine())
+        let (KernelState::Nimble(nimble), super::types::PadMachine::Machine(machine)) =
+            (self, pad.machine())
         else {
             return;
         };
+        // Closed, nothing follows: the hit plays as struck.
         #[cfg(feature = "bank2")]
-        let _ = crate::bank2::DOOR_CELL.with(|d| d.nimble.follow(k, m, pad.knobs()));
+        let _: Option<()> =
+            crate::bank2::DOOR_CELL.with(|door| door.nimble.follow(nimble, machine, pad.knobs()));
         #[cfg(not(feature = "bank2"))]
-        super::nimble::follow(k, m, pad.knobs());
+        super::nimble::follow(nimble, machine, pad.knobs());
     }
 
     /// The hit's next block.
@@ -164,7 +168,7 @@ impl KernelState {
             KernelState::Metal(k) => k.render::<TICKED>(out),
             KernelState::Burst(k) => k.render(out),
             KernelState::Plain(k) => k.render::<TICKED>(out),
-            KernelState::Nimble(k) => render_nimble(k, out),
+            KernelState::Nimble(nimble) => render_nimble(nimble, out),
         }
         for o in out.iter_mut() {
             *o = ceiling(*o);
@@ -195,23 +199,23 @@ impl KernelState {
             KernelState::Metal(k) => k.finished(),
             KernelState::Burst(k) => k.finished(),
             KernelState::Plain(k) => k.finished(),
-            KernelState::Nimble(k) => k.finished(),
+            KernelState::Nimble(nimble) => nimble.finished(),
         }
     }
 }
 
 /// A NIMBLE hit's block through bank 2's door; closed, silence.
 #[inline(always)]
-fn render_nimble(k: &mut Nimble, out: &mut Blk) {
+fn render_nimble(nimble: &mut Nimble, out: &mut Blk) {
     #[cfg(feature = "bank2")]
     if crate::bank2::DOOR_CELL
-        .with(|d| d.nimble.render(k, out))
+        .with(|door| door.nimble.render(nimble, out))
         .is_none()
     {
         out.fill(0.0);
     }
     #[cfg(not(feature = "bank2"))]
-    super::nimble::render(k, out);
+    super::nimble::render(nimble, out);
 }
 
 /// Above +3.5 dBFS a hit bends toward +6 dBFS and never reaches it (C1 at

@@ -615,7 +615,8 @@ impl Kit {
     pub fn nimble() -> Kit {
         use ChokeGroup::{A, B, C, Off};
         use Machine::{NimbleBd, NimbleClap, NimbleHat, NimbleRim, NimbleSd, NimbleTom};
-        let rows: [(Machine, ChokeGroup, &[(Knob, u8)]); PADS as usize] = [
+        type Row = (Machine, ChokeGroup, &'static [(Knob, u8)]);
+        let rows: [Row; PadId::ALL.len()] = [
             (NimbleBd, Off, &[]),
             (NimbleSd, Off, &[]),
             (NimbleRim, A, &[]),
@@ -649,14 +650,14 @@ impl Kit {
             ),
         ];
         let mut kit = Kit::init();
-        for (p, (m, choke, knobs)) in PadId::ALL.into_iter().zip(rows) {
-            let mut set = KnobSet::defaults(m);
-            for &(k, v) in knobs {
-                set.set(k, KnobValue(U7::new(v).unwrap_or(U7::MAX)));
+        for (pad, (machine, choke, knobs)) in PadId::ALL.into_iter().zip(rows) {
+            let mut set = KnobSet::defaults(machine);
+            for &(knob, value) in knobs {
+                set.set(knob, KnobValue(U7::new(value).unwrap_or(U7::MAX)));
             }
-            let sound = *kit.pad(p).sound();
-            *kit.pad_mut(p) =
-                Pad::new(m, set, U7::MAX, Pan::CENTRE, choke, Retrig::Cut).with_sound(sound);
+            let sound = *kit.pad(pad).sound();
+            *kit.pad_mut(pad) =
+                Pad::new(machine, set, U7::MAX, Pan::CENTRE, choke, Retrig::Cut).with_sound(sound);
         }
         kit
     }

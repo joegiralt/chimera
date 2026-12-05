@@ -5,73 +5,89 @@
 //! bank 1's table, NIMBLE's spec through bank 2's door and its names and
 //! defaults as closed-door data.
 
-use super::super::types::{Knob, KnobSet, Machine, NimbleMachine, PadMachine};
+use super::super::types::{Knob, KnobSet, KnobValue, Machine, NimbleMachine, PadMachine};
 use super::{KnobSpec, MachineSpec, SPECS, kv};
 
 /// The machine's names, knobs, laws and defaults: a NIMBLE machine's
 /// through bank 2's door (ADR 0381), `None` while it is closed. Out of
 /// line: bank 1's one door call for every caller.
 #[inline(never)]
-pub fn spec(m: Machine) -> Option<&'static MachineSpec> {
-    match m.nimble() {
-        None => Some(slice_1(m)),
-        Some(n) => nimble_spec(n),
+pub fn spec(machine: Machine) -> Option<&'static MachineSpec> {
+    match machine.nimble() {
+        None => Some(slice_1(machine)),
+        Some(nimble) => nimble_spec(nimble),
     }
 }
 
-/// `n`'s spec: bank 2's, through the door.
+/// `nimble`'s spec: bank 2's, through the door.
 #[inline(always)]
-fn nimble_spec(n: NimbleMachine) -> Option<&'static MachineSpec> {
+fn nimble_spec(nimble: NimbleMachine) -> Option<&'static MachineSpec> {
     #[cfg(feature = "bank2")]
     {
-        crate::bank2::DOOR_CELL.with(|d| d.nimble.spec(n))
+        crate::bank2::DOOR_CELL.with(|door| door.nimble.spec(nimble))
     }
     #[cfg(not(feature = "bank2"))]
     {
-        Some(crate::dsp::drum::nimble::spec(n))
+        Some(crate::dsp::drum::nimble::spec(nimble))
     }
 }
 
-/// Knob `k` of machine `m`, if it has one (and, NIMBLE's, bank 2 is open).
+/// Knob `knob` of `machine`, if it has one (and, NIMBLE's, bank 2 is
+/// open).
 #[inline(always)]
-pub fn knob_spec(m: Machine, k: Knob) -> Option<KnobSpec> {
-    spec(m).and_then(|s| s.knob(k))
+pub fn knob_spec(machine: Machine, knob: Knob) -> Option<KnobSpec> {
+    spec(machine).and_then(|laws| laws.knob(knob))
 }
 
-/// Machine `m` has knob `k`: closed-door data for NIMBLE's, so a knob's
+/// `machine` has knob `knob`: closed-door data for NIMBLE's, so a knob's
 /// edit is kept with bank 2 closed.
-pub const fn has_knob(m: Machine, k: Knob) -> bool {
-    match m.nimble() {
-        Some(n) => n.has(k),
-        None => slice_1(m).knob(k).is_some(),
+pub const fn has_knob(machine: Machine, knob: Knob) -> bool {
+    match machine.nimble() {
+        Some(nimble) => nimble.has(knob),
+        None => slice_1(machine).knob(knob).is_some(),
     }
 }
 
-/// Slice 1's machine `m`'s spec, bank 1's.
-const fn slice_1(m: Machine) -> &'static MachineSpec {
-    &SPECS[m.index()]
+/// Slice 1's `machine`'s spec, bank 1's.
+const fn slice_1(machine: Machine) -> &'static MachineSpec {
+    &SPECS[machine.index()]
+}
+
+/// `machine`'s whole name: closed-door data for NIMBLE's (ADR 0381).
+const fn name_of(machine: Machine) -> &'static str {
+    match machine.nimble() {
+        Some(nimble) => nimble.name(),
+        None => slice_1(machine).name,
+    }
 }
 
 /// MACHINE's names, in `PadMachine::ALL`'s order: slice 1's, NONE (ADR
-/// 0318), then NIMBLE's, closed-door data (ADR 0381).
-pub static MACHINE_NAMES: [&str; PadMachine::ALL.len()] = {
-    let mut n = [PadMachine::NONE_NAME; PadMachine::ALL.len()];
-    let mut i = 0;
-    while i < PadMachine::ALL.len() {
-        if let PadMachine::Machine(m) = PadMachine::ALL[i] {
-            n[i] = match m.nimble() {
-                Some(x) => x.name(),
-                None => slice_1(m).name,
-            };
-        }
-        i += 1;
-    }
-    n
-};
+/// 0318), then NIMBLE's (`machine_names_follow_the_list` holds the order).
+pub static MACHINE_NAMES: [&str; PadMachine::ALL.len()] = [
+    name_of(Machine::ToneKick),
+    name_of(Machine::ToneSnare),
+    name_of(Machine::ToneTom),
+    name_of(Machine::ToneClap),
+    name_of(Machine::ToneCowbell),
+    name_of(Machine::ToneCymbal),
+    name_of(Machine::MetalHat),
+    name_of(Machine::MetalJingle),
+    name_of(Machine::BodyShaker),
+    name_of(Machine::PlainSine),
+    name_of(Machine::PlainNoise),
+    name_of(Machine::PlainImpulse),
+    PadMachine::NONE_NAME,
+    name_of(Machine::NimbleBd),
+    name_of(Machine::NimbleTom),
+    name_of(Machine::NimbleRim),
+    name_of(Machine::NimbleSd),
+    name_of(Machine::NimbleHat),
+    name_of(Machine::NimbleClap),
+];
 
 /// The machine's whole name.
-pub fn name(m: Machine) -> &'static str {
-    let at = PadMachine::Machine(m).index();
+pub fn name(machine: Machine) -> &'static str {
+    let at = PadMachine::Machine(machine).index();
     MACHINE_NAMES
         .get(at)
         .copied()
@@ -79,41 +95,57 @@ pub fn name(m: Machine) -> &'static str {
 }
 
 /// The machine's short name: closed-door data for NIMBLE's.
-pub fn short(m: Machine) -> &'static str {
-    match m.nimble() {
-        Some(n) => n.short(),
-        None => slice_1(m).short,
+pub fn short(machine: Machine) -> &'static str {
+    match machine.nimble() {
+        Some(nimble) => nimble.short(),
+        None => slice_1(machine).short,
+    }
+}
+
+/// A knob's default, 0 where the machine has none.
+const fn default_of(knob: Option<KnobSpec>) -> KnobValue {
+    match knob {
+        Some(spec) => spec.default,
+        None => KnobValue::ZERO,
+    }
+}
+
+/// `machine`'s defaults: NIMBLE's closed-door table, slice 1's specs'.
+const fn defaults_of(machine: Machine) -> KnobSet {
+    match machine.nimble() {
+        Some(nimble) => {
+            let [ka, kb, kc, kd, ke, kf, kg, kh] = nimble.defaults();
+            KnobSet::new([
+                kv(ka),
+                kv(kb),
+                kv(kc),
+                kv(kd),
+                kv(ke),
+                kv(kf),
+                kv(kg),
+                kv(kh),
+            ])
+        }
+        None => {
+            let [ka, kb, kc, kd, ke, kf, kg, kh] = slice_1(machine).knobs;
+            KnobSet::new([
+                default_of(ka),
+                default_of(kb),
+                default_of(kc),
+                default_of(kd),
+                default_of(ke),
+                default_of(kf),
+                default_of(kg),
+                default_of(kh),
+            ])
+        }
     }
 }
 
 impl KnobSet {
     /// The machine's defaults; unused knobs 0. NIMBLE's are bank 1's
     /// closed-door data (`NimbleMachine::defaults`).
-    pub const fn defaults(m: Machine) -> KnobSet {
-        DEFAULTS[m.index()]
+    pub const fn defaults(machine: Machine) -> KnobSet {
+        defaults_of(machine)
     }
 }
-
-/// Every machine's defaults, in `Machine::ALL`'s order: one table, so a
-/// MACHINE turn copies a row.
-static DEFAULTS: [KnobSet; Machine::ALL.len()] = {
-    let mut t = [KnobSet::ZERO; Machine::ALL.len()];
-    let mut at = 0;
-    while at < Machine::ALL.len() {
-        let m = Machine::ALL[at];
-        let mut i = 0;
-        while i < Knob::ALL.len() {
-            match m.nimble() {
-                Some(n) => t[at].set(Knob::ALL[i], kv(n.defaults()[i])),
-                None => {
-                    if let Some(ks) = slice_1(m).knobs[i] {
-                        t[at].set(Knob::ALL[i], ks.default);
-                    }
-                }
-            }
-            i += 1;
-        }
-        at += 1;
-    }
-    t
-};
