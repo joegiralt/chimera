@@ -34,7 +34,7 @@ Today's DRUM kernels bill 577–1,457 cycles a sample; INIT's 12 pads need 11,73
 
 ## Consequences
 - The NIMBLE kit struck whole beside a held VA triad peaks at 79.0 % (rev V) and 88.0 % (rev Y) by the model; INIT alone at 99.5 % and 113.4 %. A four-note chord fills the 12-voice pool.
-- Bank 1 grows BANK1_RANGE B on the shipping sets, about 50 B over the owner's first measurement (the follow's wiring); bank 2 about 11.6 KB, 250 KB of S6–S7 left.
+- Bank 1 grows 980–1,020 B on the shipping sets, about 60 B over the owner's first measurement (the follow's wiring and the closed door's end of a ringing hit); bank 2 about 14.4 KB, 247 KB of S6–S7 left.
 - Owed on the unit (rev V): each kernel struck alone, still and turned, for the bills. The owner's ear on TOM, RIM and the kit. LFO and envelope routes to machine knobs: 0.5.
 
 ## Sources
