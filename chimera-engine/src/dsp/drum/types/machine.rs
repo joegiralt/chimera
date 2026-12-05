@@ -11,11 +11,156 @@ pub enum Kernel {
     Metal,
     Burst,
     Plain,
+    /// NIMBLE's (ADR 0381): bank 2's, behind the DRUM door.
+    Nimble(NimbleKernel),
 }
+
+/// NIMBLE's four kernels (ADR 0381): BD, TOM and RIM share the resonator.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NimbleKernel {
+    Resonator,
+    Snare,
+    Hat,
+    Clap,
+}
+
+/// A NIMBLE machine (ADR 0381): the cheap line, its kernels in bank 2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NimbleMachine {
+    Bd,
+    Tom,
+    Rim,
+    Sd,
+    Hat,
+    Clap,
+}
+
+impl NimbleMachine {
+    pub const ALL: [NimbleMachine; 6] = [
+        NimbleMachine::Bd,
+        NimbleMachine::Tom,
+        NimbleMachine::Rim,
+        NimbleMachine::Sd,
+        NimbleMachine::Hat,
+        NimbleMachine::Clap,
+    ];
+
+    /// Its place in `ALL`.
+    pub const fn index(self) -> usize {
+        match self {
+            NimbleMachine::Bd => 0,
+            NimbleMachine::Tom => 1,
+            NimbleMachine::Rim => 2,
+            NimbleMachine::Sd => 3,
+            NimbleMachine::Hat => 4,
+            NimbleMachine::Clap => 5,
+        }
+    }
+
+    pub const fn machine(self) -> Machine {
+        match self {
+            NimbleMachine::Bd => Machine::NimbleBd,
+            NimbleMachine::Tom => Machine::NimbleTom,
+            NimbleMachine::Rim => Machine::NimbleRim,
+            NimbleMachine::Sd => Machine::NimbleSd,
+            NimbleMachine::Hat => Machine::NimbleHat,
+            NimbleMachine::Clap => Machine::NimbleClap,
+        }
+    }
+
+    pub const fn kernel(self) -> NimbleKernel {
+        match self {
+            NimbleMachine::Bd | NimbleMachine::Tom | NimbleMachine::Rim => NimbleKernel::Resonator,
+            NimbleMachine::Sd => NimbleKernel::Snare,
+            NimbleMachine::Hat => NimbleKernel::Hat,
+            NimbleMachine::Clap => NimbleKernel::Clap,
+        }
+    }
+
+    /// Its names, closed-door data (ADR 0198): the MACHINE list and the
+    /// KIT band say them with bank 2 closed.
+    pub const fn name(self) -> &'static str {
+        match self {
+            NimbleMachine::Bd => "NIMBLE BD",
+            NimbleMachine::Tom => "NIMBLE TOM",
+            NimbleMachine::Rim => "NIMBLE RIM",
+            NimbleMachine::Sd => "NIMBLE SD",
+            NimbleMachine::Hat => "NIMBLE HAT",
+            NimbleMachine::Clap => "NIMBLE CLAP",
+        }
+    }
+
+    /// Whether it has knob `k`: closed-door data (`laws::has_knob`).
+    /// HAT and CLAP have no H.
+    pub const fn has(self, knob: super::Knob) -> bool {
+        !matches!(
+            (self, knob),
+            (NimbleMachine::Hat | NimbleMachine::Clap, super::Knob::H)
+        )
+    }
+
+    /// Its short name, closed-door data: the MACHINE cell's last resort.
+    pub const fn short(self) -> &'static str {
+        match self {
+            NimbleMachine::Bd => "BD",
+            NimbleMachine::Tom => "TOM",
+            NimbleMachine::Rim => "RIM",
+            NimbleMachine::Sd => "SD",
+            NimbleMachine::Hat => "HAT",
+            NimbleMachine::Clap => "CLAP",
+        }
+    }
+
+    /// Its knobs' defaults, closed-door data: a MACHINE turn loads them
+    /// with bank 2 closed, and bank 2's specs take theirs from here. The
+    /// prototypes' settings the owner heard (2026-12-04): BD's 808, SD's,
+    /// HAT's closed, CLAP's; TOM and RIM new.
+    pub const fn defaults(self) -> [u8; 8] {
+        match self {
+            NimbleMachine::Bd => [40, 70, 20, 30, 25, 10, 77, 45],
+            NimbleMachine::Tom => [50, 70, 30, 50, 20, 0, 77, 45],
+            NimbleMachine::Rim => [91, 49, 10, 30, 50, 90, 100, 30],
+            NimbleMachine::Sd => [50, 45, 60, 50, 35, 40, 37, 93],
+            NimbleMachine::Hat => [64, 20, 94, 64, 20, 96, 47, 0],
+            NimbleMachine::Clap => [65, 54, 60, 62, 70, 48, 67, 0],
+        }
+    }
+}
+
+// NIMBLE's kernel bills, cycles a sample (ADR 0381). UNIT-FIT: each is
+// its worst block's static count on the M7 (`tools/loop_count.py`, ADR
+// 0056's formula, the orbit release ELF) × 1.5, the drum-lines report's
+// unit over count, until a unit reading replaces it by ADR 0274's
+// formula. The worst block is a publish's while the knobs glide: the
+// render loop (every coefficient ramped a sample, still or not),
+// `nimble::render`'s quiet check (15), a gliding block's step
+// (`nimble::glide`: the reads eased, typed and the kernel's coefficients
+// worked out with their libm calls) and the publish's follow
+// (`Knobs::follow` with every knob turned: five `exp2f`, three `Law::at`,
+// 857 instructions and 25 divides, 28), each over 64. Still, a hit runs
+// its loop and the check alone.
+
+/// UNIT-FIT: NIMBLE's resonator (BD, TOM, RIM): loop 65 + 15 + glide 50
+/// (1,799 instructions, 21 divides a block) + follow 28 = 158, × 1.5.
+/// Still: 80.
+pub const RESONATOR_BILL: Cost = Cost(237);
+/// UNIT-FIT: NIMBLE SD: loop 105 + 15 + glide 67 (2,431, 28) + follow 28
+/// = 215, × 1.5. Still: 120.
+pub const SNARE_BILL: Cost = Cost(323);
+/// UNIT-FIT: NIMBLE HAT: loop 120 + 15 + glide 40 (1,489, 13) + follow
+/// 28 = 203, × 1.5. Still: 135.
+pub const HAT_BILL: Cost = Cost(305);
+/// UNIT-FIT: NIMBLE CLAP: loop 90 (a clap's sample) + 15 + glide 38
+/// (1,391, 12) + follow 28 = 171, × 1.5. Still: 105.
+pub const CLAP_BILL: Cost = Cost(257);
 
 /// A pad's machine. Codes are permanent (ADR 0045): later machines take
 /// the next free code, and a code is never reused.
+///
+/// Its discriminant is its MACHINE value (`PadMachine::index`): NIMBLE's
+/// start past NONE's 12 (ADR 0318, 0381), so no value moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
 pub enum Machine {
     ToneKick,
     ToneSnare,
@@ -29,10 +174,17 @@ pub enum Machine {
     PlainSine,
     PlainNoise,
     PlainImpulse,
+    NimbleBd = 13,
+    NimbleTom,
+    NimbleRim,
+    NimbleSd,
+    NimbleHat,
+    NimbleClap,
 }
 
 impl Machine {
-    pub const ALL: [Machine; 12] = [
+    /// Today's machines (slice 1's), then NIMBLE's (ADR 0381).
+    pub const ALL: [Machine; 18] = [
         Machine::ToneKick,
         Machine::ToneSnare,
         Machine::ToneTom,
@@ -45,11 +197,55 @@ impl Machine {
         Machine::PlainSine,
         Machine::PlainNoise,
         Machine::PlainImpulse,
+        Machine::NimbleBd,
+        Machine::NimbleTom,
+        Machine::NimbleRim,
+        Machine::NimbleSd,
+        Machine::NimbleHat,
+        Machine::NimbleClap,
     ];
 
-    /// Its place in `ALL`: MACHINE's value.
+    /// The machines before NIMBLE's: slice 1's, their laws in bank 1.
+    pub const SLICE_1: usize = 12;
+
+    /// Its place in `ALL` (MACHINE's value is `PadMachine::index`'s): its
+    /// discriminant, less NONE's place for NIMBLE's.
     pub const fn index(self) -> usize {
+        let value = self.value();
+        if value > Machine::SLICE_1 {
+            value - 1
+        } else {
+            value
+        }
+    }
+
+    /// Its MACHINE value (`PadMachine::index`): its discriminant.
+    pub const fn value(self) -> usize {
         self as usize
+    }
+
+    /// Its NIMBLE machine, if it is one.
+    pub const fn nimble(self) -> Option<NimbleMachine> {
+        match self {
+            Machine::NimbleBd => Some(NimbleMachine::Bd),
+            Machine::NimbleTom => Some(NimbleMachine::Tom),
+            Machine::NimbleRim => Some(NimbleMachine::Rim),
+            Machine::NimbleSd => Some(NimbleMachine::Sd),
+            Machine::NimbleHat => Some(NimbleMachine::Hat),
+            Machine::NimbleClap => Some(NimbleMachine::Clap),
+            Machine::ToneKick
+            | Machine::ToneSnare
+            | Machine::ToneTom
+            | Machine::ToneClap
+            | Machine::ToneCowbell
+            | Machine::ToneCymbal
+            | Machine::MetalHat
+            | Machine::MetalJingle
+            | Machine::BodyShaker
+            | Machine::PlainSine
+            | Machine::PlainNoise
+            | Machine::PlainImpulse => None,
+        }
     }
 
     /// It has a PITCH a TONAL note moves; CLAP, SHAKER and NOISE play the
@@ -57,7 +253,7 @@ impl Machine {
     pub const fn pitched(self) -> bool {
         !matches!(
             self,
-            Machine::ToneClap | Machine::BodyShaker | Machine::PlainNoise
+            Machine::ToneClap | Machine::BodyShaker | Machine::PlainNoise | Machine::NimbleClap
         )
     }
 
@@ -76,6 +272,13 @@ impl Machine {
             Machine::PlainSine => 10,
             Machine::PlainNoise => 11,
             Machine::PlainImpulse => 12,
+            // 13 is NONE's (ADR 0318).
+            Machine::NimbleBd => 14,
+            Machine::NimbleTom => 15,
+            Machine::NimbleRim => 16,
+            Machine::NimbleSd => 17,
+            Machine::NimbleHat => 18,
+            Machine::NimbleClap => 19,
         }
     }
 
@@ -90,6 +293,12 @@ impl Machine {
             | Machine::MetalHat
             | Machine::MetalJingle => Kernel::Metal,
             Machine::PlainSine | Machine::PlainNoise | Machine::PlainImpulse => Kernel::Plain,
+            Machine::NimbleBd | Machine::NimbleTom | Machine::NimbleRim => {
+                Kernel::Nimble(NimbleKernel::Resonator)
+            }
+            Machine::NimbleSd => Kernel::Nimble(NimbleKernel::Snare),
+            Machine::NimbleHat => Kernel::Nimble(NimbleKernel::Hat),
+            Machine::NimbleClap => Kernel::Nimble(NimbleKernel::Clap),
         }
     }
 
@@ -119,6 +328,11 @@ impl Machine {
             Machine::PlainSine => 577, // est. 600: unmeasured; desktop 1,100 ns, under CLAP's 1,360 (600)
             Machine::PlainNoise => 577, // est. 600: unmeasured; desktop 1,090 ns, under CLAP's 1,360 (600)
             Machine::PlainImpulse => 577, // 600 (pad 3, DECAY 1.12 s head; plateau 500; ADR 0275)
+            // UNIT-FIT (ADR 0381): static counts × 1.5.
+            Machine::NimbleBd | Machine::NimbleTom | Machine::NimbleRim => RESONATOR_BILL.0,
+            Machine::NimbleSd => SNARE_BILL.0,
+            Machine::NimbleHat => HAT_BILL.0,
+            Machine::NimbleClap => CLAP_BILL.0,
         })
     }
 }
@@ -250,7 +464,13 @@ impl KernelBill {
                 | Machine::MetalJingle
                 | Machine::BodyShaker
                 | Machine::PlainSine
-                | Machine::PlainNoise,
+                | Machine::PlainNoise
+                | Machine::NimbleBd
+                | Machine::NimbleTom
+                | Machine::NimbleRim
+                | Machine::NimbleSd
+                | Machine::NimbleHat
+                | Machine::NimbleClap,
                 PulsePace::Swept | PulsePace::Floored | PulsePace::FlooredSwept,
             ) => KernelBill::Machine(m),
         }
@@ -304,6 +524,21 @@ const _: () = {
     }
 };
 
+// NIMBLE's defaults are knob positions, 0..=127: a typo fails the build,
+// never loads as U7::MAX.
+const _: () = {
+    let mut machines: &[NimbleMachine] = &NimbleMachine::ALL;
+    while let [machine, rest @ ..] = machines {
+        let defaults = machine.defaults();
+        let mut knobs: &[u8] = &defaults;
+        while let [knob, tail @ ..] = knobs {
+            assert!(*knob <= 127, "a NIMBLE default is a knob position, 0..=127");
+            knobs = tail;
+        }
+        machines = rest;
+    }
+};
+
 impl DiskCode for Machine {
     fn disk_code(self) -> u8 {
         self.code()
@@ -323,6 +558,12 @@ impl DiskCode for Machine {
             Machine::PlainSine => "PLAIN_SINE",
             Machine::PlainNoise => "PLAIN_NOISE",
             Machine::PlainImpulse => "PLAIN_IMPULSE",
+            Machine::NimbleBd => "NIMBLE_BD",
+            Machine::NimbleTom => "NIMBLE_TOM",
+            Machine::NimbleRim => "NIMBLE_RIM",
+            Machine::NimbleSd => "NIMBLE_SD",
+            Machine::NimbleHat => "NIMBLE_HAT",
+            Machine::NimbleClap => "NIMBLE_CLAP",
         }
     }
 
@@ -340,6 +581,12 @@ impl DiskCode for Machine {
             10 => Machine::PlainSine,
             11 => Machine::PlainNoise,
             12 => Machine::PlainImpulse,
+            14 => Machine::NimbleBd,
+            15 => Machine::NimbleTom,
+            16 => Machine::NimbleRim,
+            17 => Machine::NimbleSd,
+            18 => Machine::NimbleHat,
+            19 => Machine::NimbleClap,
             _ => return None,
         })
     }
@@ -354,13 +601,15 @@ pub enum PadMachine {
 }
 
 impl PadMachine {
-    /// MACHINE's values: `Machine::ALL`'s, in its order, then NONE, so no
-    /// machine's value moves (ADR 0318).
+    /// MACHINE's values: slice 1's machines in `Machine::ALL`'s order,
+    /// NONE (ADR 0318), then NIMBLE's (ADR 0381): appended, so no value
+    /// moves.
     pub const ALL: [PadMachine; Machine::ALL.len() + 1] = {
         let mut a = [PadMachine::None; Machine::ALL.len() + 1];
         let mut i = 0;
         while i < Machine::ALL.len() {
-            a[i] = PadMachine::Machine(Machine::ALL[i]);
+            let at = if i < Machine::SLICE_1 { i } else { i + 1 };
+            a[at] = PadMachine::Machine(Machine::ALL[i]);
             i += 1;
         }
         a
@@ -375,8 +624,8 @@ impl PadMachine {
     /// Its place in `ALL`: MACHINE's value.
     pub const fn index(self) -> usize {
         match self {
-            PadMachine::Machine(m) => m.index(),
-            PadMachine::None => Machine::ALL.len(),
+            PadMachine::Machine(machine) => machine.value(),
+            PadMachine::None => Machine::SLICE_1,
         }
     }
 

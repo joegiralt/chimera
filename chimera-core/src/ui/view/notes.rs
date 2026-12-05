@@ -9,7 +9,7 @@ use crate::addr::{BlockRef, ParamAddr};
 use crate::dsp::algo::kinds::{self};
 use crate::dsp::algo::params::AlgoParams;
 use crate::dsp::delay::{DELAY_SPECS, DelayParams};
-use crate::dsp::drum::laws::spec;
+use crate::dsp::drum::laws::name;
 use crate::dsp::drum::params::PadParams;
 use crate::dsp::drum::types::PadMachine;
 use crate::dsp::filter::FilterKind;
@@ -97,7 +97,7 @@ pub fn tonal_note(addr: ParamAddr, ctx: &SlotCtx) -> Option<crate::project::Line
         }
     };
     let m = Some(m).filter(|m| !m.pitched())?;
-    let name = spec(m).name;
+    let name = name(m);
     let mut l = crate::project::Line::new("NO PITCH ON ");
     let _ = l.write_str(name.rsplit(' ').next().unwrap_or(name));
     Some(l)

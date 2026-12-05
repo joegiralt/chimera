@@ -12,13 +12,17 @@ use chimera_midi::value::U7;
 
 use crate::dsp::Unit;
 
+mod lookup;
+mod nimble;
 mod reads;
 
+pub use lookup::{MACHINE_NAMES, has_knob, knob_spec, name, short, spec};
+pub use nimble::{NimbleParams, NimbleReads};
 pub use reads::KnobReads;
 
 use super::types::{
-    Gain, Hz, Kernel, Knob, KnobSet, KnobValue, Machine, PerSecond, Ratio, Seconds, Semis,
-    Transpose,
+    Gain, Hz, Kernel, Knob, KnobSet, KnobValue, Machine, NimbleMachine, PerSecond, Ratio, Seconds,
+    Semis, Transpose,
 };
 
 /// The prototype's `expo`: `k` (0..1) from `lo` to `hi` exponentially.
@@ -148,13 +152,15 @@ const fn expo_(lo: f32, hi: f32) -> Law {
 /// A plain 0..1 amount.
 const AMOUNT: Law = Law::Lin { lo: 0.0, hi: 1.0 };
 
-const CLAPS: [f32; 8] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+/// CLAPS' steps: TONE CLAP's and NIMBLE CLAP's.
+pub static CLAPS: [f32; 8] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
 
 use ValFmt::{Amount, Count, Hz as FHz, Octaves, Ratio as FRatio, Semis as FSemis, Tilt, Time};
 
 /// Every slice-1 machine, in `Machine::ALL`'s order; defaults are the
-/// prototypes' `classic` settings, MORE's their `more`.
-static SPECS: [MachineSpec; 12] = [
+/// prototypes' `classic` settings, MORE's their `more`. NIMBLE's are bank
+/// 2's (`nimble::specs`, ADR 0381).
+static SPECS: [MachineSpec; Machine::SLICE_1] = [
     MachineSpec {
         name: "TONE KICK",
         short: "KICK",
@@ -344,26 +350,6 @@ static SPECS: [MachineSpec; 12] = [
         ],
     },
 ];
-
-/// The machine's names, knobs, laws and defaults.
-pub const fn spec(m: Machine) -> &'static MachineSpec {
-    &SPECS[m as usize]
-}
-
-impl KnobSet {
-    /// The machine's defaults; unused knobs 0.
-    pub const fn defaults(m: Machine) -> KnobSet {
-        let mut s = KnobSet::ZERO;
-        let mut i = 0;
-        while i < Knob::ALL.len() {
-            if let Some(ks) = spec(m).knobs[i] {
-                s.set(Knob::ALL[i], ks.default);
-            }
-            i += 1;
-        }
-        s
-    }
-}
 
 // ------------------------------------------------------------- params
 
@@ -594,6 +580,7 @@ pub enum KernelParams {
     Metal(MetalParams),
     Burst(BurstParams),
     Plain(PlainParams),
+    Nimble(NimbleParams),
 }
 
 impl KernelParams {
@@ -603,6 +590,7 @@ impl KernelParams {
             KernelParams::Metal(_) => Kernel::Metal,
             KernelParams::Burst(_) => Kernel::Burst,
             KernelParams::Plain(_) => Kernel::Plain,
+            KernelParams::Nimble(params) => Kernel::Nimble(params.machine().kernel()),
         }
     }
 }
@@ -675,7 +663,13 @@ impl KernelParams {
                     width,
                 })
             }
-            KernelParams::Burst(_) | KernelParams::Plain(PlainParams::Noise(_)) => self,
+            // Its PITCH law works it out in bank 2.
+            KernelParams::Nimble(params) if params.machine().machine().pitched() => {
+                KernelParams::Nimble(params.at_pitch(by))
+            }
+            KernelParams::Nimble(_)
+            | KernelParams::Burst(_)
+            | KernelParams::Plain(PlainParams::Noise(_)) => self,
         }
     }
 }
@@ -685,7 +679,7 @@ impl KernelParams {
 /// A machine's knobs as its laws read them.
 struct Read<'a> {
     #[cfg(test)]
-    m: &'static MachineSpec,
+    m: Option<&'static MachineSpec>,
     k: &'a KnobSet,
     r: KnobReads,
     /// Tests: the knobs read that the machine lacks, a bit each.
@@ -722,7 +716,7 @@ impl<'a> Read<'a> {
 
     #[cfg(test)]
     fn check(&self, kn: Knob) {
-        if self.m.knob(kn).is_none() {
+        if self.m.and_then(|m| m.knob(kn)).is_none() {
             self.missing.set(self.missing.get() | 1 << kn as u8);
         }
     }
@@ -766,7 +760,22 @@ fn read(machine: Machine, r: &Read) -> KernelParams {
             decay: Seconds::new(r.at(Knob::B)),
             width: Unit::new(r.at(Knob::G)),
         }),
+        Machine::NimbleBd => nimble(NimbleMachine::Bd, r),
+        Machine::NimbleTom => nimble(NimbleMachine::Tom, r),
+        Machine::NimbleRim => nimble(NimbleMachine::Rim, r),
+        Machine::NimbleSd => nimble(NimbleMachine::Sd, r),
+        Machine::NimbleHat => nimble(NimbleMachine::Hat, r),
+        Machine::NimbleClap => nimble(NimbleMachine::Clap, r),
     }
+}
+
+/// A NIMBLE machine's reads as they are: bank 2 types them (ADR 0381).
+fn nimble(machine: NimbleMachine, read: &Read) -> KernelParams {
+    KernelParams::Nimble(NimbleParams::new(
+        machine,
+        NimbleReads::new(read.r.law),
+        *read.k,
+    ))
 }
 
 /// PITCH, SWEEP and SWEEP TIME on A, C and D.

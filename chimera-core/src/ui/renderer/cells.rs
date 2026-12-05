@@ -371,15 +371,18 @@ pub fn pad_machine_cell(m: crate::dsp::drum::types::PadMachine) -> &'static str 
     let crate::dsp::drum::types::PadMachine::Machine(m) = m else {
         return crate::dsp::drum::types::PadMachine::NONE_NAME;
     };
-    let s = crate::dsp::drum::laws::spec(m);
+    let (name, short) = (
+        crate::dsp::drum::laws::name(m),
+        crate::dsp::drum::laws::short(m),
+    );
     let fits = |t: &str| draw::text_width(&theme::FONT_VALUE, t, 0) <= CELL_VALUE_W;
-    let last = s.name.rsplit(' ').next().unwrap_or(s.name);
-    if fits(s.name) {
-        s.name
+    let last = name.rsplit(' ').next().unwrap_or(name);
+    if fits(name) {
+        name
     } else if fits(last) {
         last
     } else {
-        s.short
+        short
     }
 }
 

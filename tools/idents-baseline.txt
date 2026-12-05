@@ -235,7 +235,7 @@ chimera-core/src/ui/push.rs 1
 chimera-core/src/ui/region.rs 11
 chimera-core/src/ui/render.rs 43
 chimera-core/src/ui/renderer.rs 39
-chimera-core/src/ui/renderer/cells.rs 47
+chimera-core/src/ui/renderer/cells.rs 46
 chimera-core/src/ui/renderer/focus.rs 18
 chimera-core/src/ui/renderer/viz_draw.rs 62
 chimera-core/src/ui/reverb_panel.rs 30
@@ -1043,8 +1043,8 @@ chimera-engine/src/dsp/drum/kernel/metal.rs 78
 chimera-engine/src/dsp/drum/kernel/mod.rs 65
 chimera-engine/src/dsp/drum/kernel/plain.rs 25
 chimera-engine/src/dsp/drum/kernel/tone.rs 32
-chimera-engine/src/dsp/drum/laws.rs 45
-chimera-engine/src/dsp/drum/params.rs 30
+chimera-engine/src/dsp/drum/laws.rs 41
+chimera-engine/src/dsp/drum/params.rs 28
 chimera-engine/src/dsp/drum/sound.rs 46
 chimera-engine/src/dsp/drum/sound/amp.rs 6
 chimera-engine/src/dsp/drum/sound/bill.rs 12
@@ -1054,7 +1054,7 @@ chimera-engine/src/dsp/drum/sound/pad_filter.rs 8
 chimera-engine/src/dsp/drum/sound/places.rs 4
 chimera-engine/src/dsp/drum/sound/routes.rs 24
 chimera-engine/src/dsp/drum/types.rs 60
-chimera-engine/src/dsp/drum/types/machine.rs 26
+chimera-engine/src/dsp/drum/types/machine.rs 25
 chimera-engine/src/dsp/drum/types/units.rs 6
 chimera-engine/src/dsp/drum/view.rs 28
 chimera-engine/src/dsp/ease.rs 8

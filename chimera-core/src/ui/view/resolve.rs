@@ -7,7 +7,7 @@ use super::notes::{DELAY_NOTE, DELAY_TIME};
 use crate::addr::{BlockRef, ParamAddr};
 use crate::block::ValFmt;
 use crate::dsp::delay::{DELAY_SPECS, DelaySync};
-use crate::dsp::drum::laws::spec;
+use crate::dsp::drum::laws::knob_spec;
 use crate::dsp::drum::params::PadParams;
 use crate::dsp::drum::sound::PadFilter;
 use crate::dsp::drum::types::{Knob, PadMachine};
@@ -236,7 +236,7 @@ fn knob_view(k: Knob, ctx: &SlotCtx) -> View {
     let Some(PadMachine::Machine(m)) = ctx.pad else {
         return View::Empty;
     };
-    match spec(m).knob(k) {
+    match knob_spec(m, k) {
         Some(s) => View::Param {
             addr: ParamAddr::new(BlockRef::Pad, PadParams::knob(k)),
             label: s.label,

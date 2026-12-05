@@ -8,7 +8,6 @@
 //! `PadRoute` edit the selected pad's, on DRUM's FLT, AMP and MOD pages.
 
 use chimera_core::addr::{BlockRef, ParamAddr};
-use chimera_core::dsp::drum::laws::spec;
 use chimera_core::dsp::drum::params::PadParams;
 use chimera_core::dsp::drum::types::{ChokeGroup, Kit, Knob, KnobSet, Machine, PadId, Tonal};
 use chimera_core::dsp::drum::view::{KIT_VIEW, KitWriter};
@@ -765,4 +764,11 @@ fn pad_sound_names_fit_their_cells() {
             }
         }
     }
+}
+
+/// A machine's spec: a host links bank 2's own, so NIMBLE's is there.
+fn spec(
+    machine: chimera_core::dsp::drum::types::Machine,
+) -> &'static chimera_core::dsp::drum::laws::MachineSpec {
+    chimera_core::dsp::drum::laws::spec(machine).expect("a host's specs are all linked")
 }

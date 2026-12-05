@@ -32,7 +32,8 @@ use crate::hw::BLOCK_SIZE;
 use crate::in_place::in_place_enum;
 use crate::params::FilterParams;
 
-use super::laws::{KernelParams, MetalParams, PlainParams, Sweep, resolve};
+use super::laws::{KernelParams, MetalParams, NimbleParams, PlainParams, Sweep, resolve};
+use super::nimble::Nimble;
 use super::types::{DrumHit, Gain, HitSeed, Hz, KernelBill, PulsePace, SampleRate, Seconds, Semis};
 
 pub(super) type Blk = [f32; BLOCK_SIZE];
@@ -51,6 +52,7 @@ in_place_enum! {
         Metal(Metal) => rebuild_metal, init_metal;
         Burst(Burst) => rebuild_burst, init_burst;
         Plain(Plain) => rebuild_plain, init_plain;
+        Nimble(Nimble) => rebuild_nimble, init_nimble;
     }
 }
 
@@ -90,8 +92,58 @@ impl KernelState {
                 KernelParams::Metal(p) => self.rebuild_metal(|s| Metal::init_in_place(s, p, h)),
                 KernelParams::Burst(p) => self.rebuild_burst(|s| s.write(Burst::new(p, h))),
                 KernelParams::Plain(p) => self.rebuild_plain(|s| s.write(Plain::new(p, h))),
+                KernelParams::Nimble(params) => self.strike_nimble(&params, h),
             }
         }
+    }
+
+    /// A NIMBLE hit through bank 2's door (ADR 0381); closed, Idle: the
+    /// pad plays nothing.
+    ///
+    /// # Safety
+    /// As `strike_in_place`'s rebuilds: the door's `strike` writes every
+    /// field.
+    #[inline(always)]
+    unsafe fn strike_nimble(&mut self, params: &NimbleParams, hit: Hit) {
+        let Hit { level, seed, sr } = hit;
+        #[cfg(feature = "bank2")]
+        let open = crate::bank2::DOOR_CELL
+            .with(|door| {
+                // SAFETY: the door's `strike` writes the whole `Nimble`.
+                unsafe {
+                    self.rebuild_nimble(|slot| door.nimble.strike(slot, params, level, seed, sr));
+                }
+            })
+            .is_some();
+        #[cfg(not(feature = "bank2"))]
+        let open = {
+            // SAFETY: `nimble::strike` writes the whole `Nimble`.
+            unsafe {
+                self.rebuild_nimble(|slot| super::nimble::strike(slot, params, level, seed, sr));
+            }
+            true
+        };
+        if !open {
+            // SAFETY: `Idle` has no fields.
+            unsafe { self.rebuild_idle(|slot| slot.write(Idle)) };
+        }
+    }
+
+    /// Its pad published `pad`: a NIMBLE hit's knobs follow its edits
+    /// (ADR 0381); the other kernels' stay latched (ADR 0269).
+    #[inline(always)]
+    pub fn follow(&mut self, pad: &super::types::Pad) {
+        let (KernelState::Nimble(nimble), super::types::PadMachine::Machine(machine)) =
+            (self, pad.machine())
+        else {
+            return;
+        };
+        // Closed, nothing follows: the hit plays as struck.
+        #[cfg(feature = "bank2")]
+        let _: Option<()> =
+            crate::bank2::DOOR_CELL.with(|door| door.nimble.follow(nimble, machine, pad.knobs()));
+        #[cfg(not(feature = "bank2"))]
+        super::nimble::follow(nimble, machine, pad.knobs());
     }
 
     /// The hit's next block.
@@ -116,6 +168,7 @@ impl KernelState {
             KernelState::Metal(k) => k.render::<TICKED>(out),
             KernelState::Burst(k) => k.render(out),
             KernelState::Plain(k) => k.render::<TICKED>(out),
+            KernelState::Nimble(nimble) => render_nimble(nimble, out),
         }
         for o in out.iter_mut() {
             *o = ceiling(*o);
@@ -128,7 +181,10 @@ impl KernelState {
     /// floored. Kernels without pulses run none.
     pub fn pace(&self) -> PulsePace {
         match self {
-            KernelState::Idle(_) | KernelState::Tone(_) | KernelState::Burst(_) => PulsePace::Runs,
+            KernelState::Idle(_)
+            | KernelState::Tone(_)
+            | KernelState::Burst(_)
+            | KernelState::Nimble(_) => PulsePace::Runs,
             KernelState::Metal(k) => k.pace(),
             KernelState::Plain(k) => k.pace(),
         }
@@ -143,8 +199,27 @@ impl KernelState {
             KernelState::Metal(k) => k.finished(),
             KernelState::Burst(k) => k.finished(),
             KernelState::Plain(k) => k.finished(),
+            KernelState::Nimble(nimble) => nimble.finished(),
         }
     }
+}
+
+/// A NIMBLE hit's block through bank 2's door; closed, silence, and the
+/// hit ends.
+#[inline(always)]
+fn render_nimble(nimble: &mut Nimble, out: &mut Blk) {
+    #[cfg(feature = "bank2")]
+    if crate::bank2::DOOR_CELL
+        .with(|door| door.nimble.render(nimble, out))
+        .is_none()
+    {
+        // Closed while it rang (an install's erase): it ends here, so no
+        // voice holds and bills it to the reboot.
+        nimble.ringing = super::nimble::Ringing::Spent;
+        out.fill(0.0);
+    }
+    #[cfg(not(feature = "bank2"))]
+    super::nimble::render(nimble, out);
 }
 
 /// Above +3.5 dBFS a hit bends toward +6 dBFS and never reaches it (C1 at
@@ -202,7 +277,8 @@ impl KernelParams {
             KernelParams::Metal(MetalParams::Bank(_) | MetalParams::Jingle(_))
             | KernelParams::Plain(PlainParams::Sine { .. } | PlainParams::Noise(_))
             | KernelParams::Tone(_)
-            | KernelParams::Burst(_) => PulsePace::Runs,
+            | KernelParams::Burst(_)
+            | KernelParams::Nimble(_) => PulsePace::Runs,
         }
     }
 }

@@ -8,6 +8,7 @@ pub mod engine;
 pub mod groups;
 pub mod kernel;
 pub mod laws;
+pub mod nimble;
 pub mod params;
 pub mod sound;
 pub mod types;

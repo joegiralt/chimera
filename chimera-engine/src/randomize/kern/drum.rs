@@ -37,7 +37,7 @@ use Dim::{Env, Mix, Osc, Tone};
 /// Each machine's knobs A–H by the amount that rolls them; `None` never
 /// rolls (pitch, tuning, counts, what bills).
 #[rustfmt::skip]
-static DIMS: [[Option<Dim>; 8]; 12] = [
+static DIMS: [[Option<Dim>; 8]; Machine::ALL.len()] = [
     // KICK: PITCH, DECAY, SWEEP, SWEEP TIME, CLICK, DRIVE, START, HARMONICS
     [None, Some(Env), Some(Osc), Some(Env), Some(Tone), Some(Tone), Some(Osc), Some(Osc)],
     // SNARE: PITCH, DECAY, BUMP, SNAP, SNAP DECAY, TONE, INTERVAL, DRIVE
@@ -63,6 +63,17 @@ static DIMS: [[Option<Dim>; 8]; 12] = [
     [Some(Env), Some(Tone), None, None, None, None, None, None],
     // IMPULSE: PITCH, DECAY; never SWEEP, SWEEP TIME or WIDTH (they bill)
     [None, Some(Env), None, None, None, None, None, None],
+    // NIMBLE BD, TOM, RIM: PITCH, DECAY, SWEEP, SWEEP TIME, CLICK, DRIVE,
+    // CLICK TONE, CLICK DECAY (ADR 0381)
+    [None, Some(Env), Some(Osc), Some(Env), Some(Tone), Some(Tone), Some(Tone), Some(Env)],
+    [None, Some(Env), Some(Osc), Some(Env), Some(Tone), Some(Tone), Some(Tone), Some(Env)],
+    [None, Some(Env), Some(Osc), Some(Env), Some(Tone), Some(Tone), Some(Tone), Some(Env)],
+    // NIMBLE SD: PITCH, DECAY, SNAPPY, SNAP DECAY, TONE, BALANCE, BEND, LOW PASS
+    [None, Some(Env), Some(Tone), Some(Env), Some(Tone), Some(Osc), Some(Osc), Some(Tone)],
+    // NIMBLE HAT: PITCH, DECAY, TONE, SPREAD, NOISE, HIGH PASS, RES
+    [None, Some(Env), Some(Tone), Some(Osc), Some(Mix), Some(Mix), Some(Osc), None],
+    // NIMBLE CLAP: TONE, DECAY, CLAPS, SPREAD, TAIL, Q, BURST
+    [Some(Tone), Some(Env), None, Some(Osc), None, Some(Osc), Some(Env), None],
 ];
 
 /// A window's half-width in steps of a 0..=127 cell: PURE 16, RICH 40,
@@ -142,7 +153,7 @@ fn knobs(machine: Machine, dim: Dim, amount: Amount, rng: &mut Rng, pad: &mut Pa
         .filter(|(_, d)| **d == Some(dim))
     {
         // Its voiced default, read off the spec: no `KnobSet` built.
-        let Some(knob) = laws.knob(kn) else {
+        let Some(knob) = laws.and_then(|l| l.knob(kn)) else {
             continue;
         };
         let centre = f32::from(knob.default.get().get());

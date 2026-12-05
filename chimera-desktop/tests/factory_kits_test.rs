@@ -281,3 +281,14 @@ fn every_committed_kit_loads_from_the_factory_shelf_with_its_kit() {
         );
     }
 }
+
+/// The factory NIMBLE kit (ADR 0381) is `Kit::nimble`, line for line.
+#[test]
+fn the_nimble_kit_is_kit_nimble() {
+    let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
+    let nimble = all
+        .iter()
+        .find(|src| src.name.as_str() == "NIMBLE")
+        .expect("drum.toml holds NIMBLE");
+    assert_eq!(nimble.kit, Kit::nimble());
+}

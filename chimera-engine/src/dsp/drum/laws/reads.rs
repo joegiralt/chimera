@@ -25,7 +25,9 @@ impl KnobReads {
         };
         let slots = reads.law.iter_mut().zip(reads.raw.iter_mut());
         for ((law, raw), kn) in slots.zip(Knob::ALL) {
-            *law = laws.knob(kn).map_or(0.0, |s| s.law.at(knobs.get(kn)));
+            *law = laws
+                .and_then(|spec| spec.knob(kn))
+                .map_or(0.0, |knob| knob.law.at(knobs.get(kn)));
             *raw = knobs.get(kn).unit().get();
         }
         reads
