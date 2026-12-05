@@ -22,7 +22,7 @@ Bank 1 is frozen (ADR 0198). The line's closed-door data and stubs measure 920�
 6. **Live knobs.** A publish of the hit's pad MUST move only the knobs it changed (VARIETY's draw stays on the rest); each glides to its law value at the KNOB coefficient a block and lands exactly; every kernel coefficient MUST ramp a sample across the block (`parts::ramped!`). A publish of another machine moves nothing.
 7. **Placement.** Kernels, laws and specs MUST be in bank 2's first S6 group (`.bank2_nimble.*` sections, so the outliner pulls nothing into bank 1), reached only through `NimbleDoor` (`spec`, `strike`, `render`, `follow`). Their band-passes take tan as `sinf`/`cosf`, bank 1's already: `tanf` linked for them alone was 768 B, and a bank-2 copy broke `bench-algo,master-tape`, whose bank 1 calls it. Closed: a NIMBLE pad strikes nothing, its knobs show nothing, and it loads and saves.
 8. **Bank-1 exception (owner, 2026-12-04):** the door's stubs and the closed-door data (names, defaults, idents, `has_knob`), measured below.
-9. **Bills, UNIT-FIT.** Each kernel bills its static count on the M7 with its knobs moving × 1.5 (`RESONATOR_BILL` 203, `SNARE_BILL` 296, `HAT_BILL` 282, `CLAP_BILL` 282), until a unit reading replaces it by ADR 0274's formula.
+9. **Bills, UNIT-FIT.** Each kernel bills its static count on the M7 with its knobs moving × 1.5 (`RESONATOR_BILL` 195, `SNARE_BILL` 281, `HAT_BILL` 263, `CLAP_BILL` 297), until a unit reading replaces it by ADR 0274's formula.
 10. **The factory kit NIMBLE** (`Kit::nimble`, drum.toml `S9100209`): INIT's layout on the line, eight voice groups. INIT, TINZ and every other kit and Sound are unchanged.
 
 ## Check
@@ -38,9 +38,9 @@ Bank 1 is frozen (ADR 0198). The line's closed-door data and stubs measure 920�
 - **Replace TONE CLAP with NIMBLE CLAP:** the owner kept today's machines' names.
 
 ## Consequences
-- **Peaks** (`strike_burst_test`, model): the NIMBLE kit struck whole beside a held VA triad: rev V 77.8 %, rev Y 84.2 %; every hit taken, all eight groups and the chord sounding. INIT alone peaks at 99.5 % and 113.4 %. A four-note chord fills the 12-voice pool with the kit's 8 groups, and on rev Y a late hit then steals a chord voice: the pool binds, not cycles.
+- **Peaks** (`strike_burst_test`, model): the NIMBLE kit struck whole beside a held VA triad: rev V 77.3 %, rev Y 83.8 %; every hit taken, all eight groups and the chord sounding. INIT alone peaks at 99.5 % and 113.4 %. A four-note chord fills the 12-voice pool with the kit's 8 groups, and on rev Y a late hit then steals a chord voice: the pool binds, not cycles.
 - **Flash** over `164eced2`, each set's measurement: bank 1 orbit +1,004 B, default and bank2-gate +1,036, orbit with the USB config writer +1,028, the bench sets +892 to +1,212 (non-shipping); bank 2 +11,616 (default) and +11,648 (orbit, bank2-gate), about 11 KB of it in S6 (250,208 B of S6–S7 still free) and the VARIETY and RANDOMIZE rows in S4. The owner's ~1 KB was given on the first measurement (920–960 B); the follow wiring and the bills' tables since add about 50 B.
-- **Cycles** (static, a sample): still 85 (resonator), 130 (SD), 145 (HAT), 150 (CLAP); moving 135, 197, 188, 188. The moving share is a gliding block's retarget (38–67 a sample while a knob glides): the bills take it whole. Billed, 2.0× (CLAP) to 5.2× (HAT) under today's nearest.
+- **Cycles** (static, a sample): still 80 (resonator), 120 (SD), 135 (HAT), 160 (CLAP); moving 130, 187, 175, 198. The moving share is a gliding block's retarget (38–67 a sample while a knob glides): the bills take it whole. Billed, 1.9× (CLAP) to 5.5× (HAT) under today's nearest.
 - **Owed on the unit (rev V):** each NIMBLE kernel struck alone, still and with a knob moving (ADR 0274), replacing the `UNIT-FIT` bills. The owner's ear on TOM and RIM: no prototype of them was heard.
 - **Open, 0.5:** pad LFO and envelope routes to machine knobs (any machine); 2OP, ROM and BODY.
 - `docs/guide` does not yet describe NIMBLE's pages; annotated screenshots owed with the guide pass.

@@ -12,7 +12,7 @@
 
 use super::Strike;
 use super::parts::{
-    FLOOR, HighPass, Live, PER_SAMPLE, Ramp, Svf, SvfCoefs, high_pass, noise, ramped, seeded, t60,
+    FLOOR, HighPass, Live, Ramp, Svf, SvfCoefs, high_pass, noise, ramped, seeded, t60,
 };
 use super::specs::HatParams;
 use crate::dsp::drum::kernel::Blk;
@@ -22,9 +22,30 @@ use crate::dsp::drum::types::HitSeed;
 /// 522.7, 540 and 800 Hz over 205.3.
 const SQUARES: [f32; 6] = [1.0, 1.4827, 1.8003, 2.5460, 2.6303, 3.8968];
 
-/// Their phases at the strike, in turns: spread, as the prototype's
-/// (0, 3, 7, 1, 9 and 5 sixteenths).
-const PHASES: [f32; 6] = [0.0, 0.1875, 0.4375, 0.0625, 0.5625, 0.3125];
+/// Their phases at the strike, a whole turn 2^32: spread, as the
+/// prototype's.
+const PHASES: [u32; 6] = [
+    0,
+    0x3000_0000,
+    0x7000_0000,
+    0x1000_0000,
+    0x9000_0000,
+    0x5000_0000,
+];
+
+/// `turns` (0..1) as a phase increment, a whole turn 2^32: `1 + turns`'s
+/// 23 mantissa bits, the top of the turn's 32 (a resolution of 2^-23 of a
+/// turn, 6 mHz at 48 kHz).
+fn turn_bits(turns: f32) -> u32 {
+    ((1.0 + turns).to_bits() & 0x007F_FFFF) << 9_u32
+}
+
+/// `to` less `from` over a block, the step a sample of a ramp between two
+/// increments (wrapping, as their difference is under half a turn).
+fn step_bits(from: u32, to: u32) -> u32 {
+    let signed = i32::from_ne_bytes(to.wrapping_sub(from).to_ne_bytes());
+    u32::from_ne_bytes((signed / 64_i32).to_ne_bytes())
+}
 
 /// The prototype's output level at velocity 127.
 const GAIN: f32 = 1.5;
@@ -65,22 +86,28 @@ impl Coefs {
 #[inline(never)]
 #[optimize(size)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.hat.incs"))]
-fn incs(params: &HatParams, strike: &Strike) -> [f32; 6] {
+fn incs(params: &HatParams, strike: &Strike) -> [u32; 6] {
     let top = 0.45_f32;
     let f0 = params.pitch.get() / strike.sr.hz();
     let spread = params.spread.get();
-    SQUARES.map(|ratio| crate::dsp::clampf(f0 * (1.0 + (ratio - 1.0) * spread), 0.0, top))
+    SQUARES.map(|ratio| {
+        turn_bits(crate::dsp::clampf(
+            f0 * (1.0 + (ratio - 1.0) * spread),
+            0.0,
+            top,
+        ))
+    })
 }
 
 pub(in crate::dsp::drum) struct Hat {
     live: Live<Coefs>,
-    /// Each square's increment a sample, in turns, its step a sample, and
-    /// its target.
-    inc: [f32; 6],
-    inc_step: [f32; 6],
-    inc_to: [f32; 6],
-    /// Each square's phase, in turns.
-    phase: [f32; 6],
+    /// Each square's increment a sample, a whole turn 2^32, its step a
+    /// sample (wrapping), and its target.
+    inc: [u32; 6],
+    inc_step: [u32; 6],
+    inc_to: [u32; 6],
+    /// Each square's phase, a whole turn 2^32.
+    phase: [u32; 6],
     band: Svf,
     hp: HighPass,
     /// The envelope, 1 falling.
@@ -104,7 +131,7 @@ impl Hat {
                 ramp: Ramp::Still,
             },
             inc,
-            inc_step: [0.0; 6],
+            inc_step: [0; 6],
             inc_to: inc,
             phase: PHASES,
             band: Svf::default(),
@@ -128,7 +155,7 @@ impl Hat {
         live.ramp = Ramp::Moving;
         self.inc_to = incs(params, strike);
         for ((step, &to), &now) in self.inc_step.iter_mut().zip(&self.inc_to).zip(&self.inc) {
-            *step = (to - now) * PER_SAMPLE;
+            *step = step_bits(now, to);
         }
     }
 
@@ -146,7 +173,7 @@ impl Hat {
             live.step = Coefs::ZERO;
             live.ramp = Ramp::Still;
             self.inc = self.inc_to;
-            self.inc_step = [0.0; 6];
+            self.inc_step = [0; 6];
         }
     }
 
@@ -157,17 +184,15 @@ impl Hat {
             now: coefs, step, ..
         } = &mut self.live;
         for sample in out.iter_mut() {
-            let mut high = 0_u8;
+            let mut high = 0_u32;
             let squares = self.phase.iter_mut().zip(&mut self.inc).zip(&self.inc_step);
             for ((phase, inc), step) in squares {
-                *phase += *inc;
-                if *phase >= 1.0 {
-                    *phase -= 1.0;
-                }
-                *inc += *step;
-                high += u8::from(*phase >= 0.5);
+                *phase = phase.wrapping_add(*inc);
+                *inc = inc.wrapping_add(*step);
+                high += *phase >> 31_u32;
             }
-            let x = (f32::from(high) - 3.0) * (1.0 / 3.0) + coefs.noise * noise(&mut self.seed);
+            let count = f32::from(u8::try_from(high).unwrap_or(3));
+            let x = (count - 3.0) * (1.0 / 3.0) + coefs.noise * noise(&mut self.seed);
             let band = self.band.band(x, coefs.a1, coefs.a2, coefs.a3);
             *sample = self.gain * self.env * self.hp.tick(band, coefs.hp_a);
             self.env *= coefs.ke;

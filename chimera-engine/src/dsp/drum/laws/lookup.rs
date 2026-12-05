@@ -144,8 +144,43 @@ const fn defaults_of(machine: Machine) -> KnobSet {
 
 impl KnobSet {
     /// The machine's defaults; unused knobs 0. NIMBLE's are bank 1's
-    /// closed-door data (`NimbleMachine::defaults`).
+    /// closed-door data (`NimbleMachine::defaults`). A row of one table at
+    /// run time, so a MACHINE turn copies it.
+    #[inline(never)]
+    #[optimize(size)]
     pub const fn defaults(machine: Machine) -> KnobSet {
-        defaults_of(machine)
+        let at = machine.index();
+        let mut rest: &[KnobSet] = &DEFAULTS;
+        let mut row = 0;
+        while let [first, tail @ ..] = rest {
+            if row == at {
+                return *first;
+            }
+            rest = tail;
+            row += 1;
+        }
+        KnobSet::ZERO
     }
 }
+
+/// Every machine's defaults, in `Machine::ALL`'s order.
+static DEFAULTS: [KnobSet; Machine::ALL.len()] = [
+    defaults_of(Machine::ToneKick),
+    defaults_of(Machine::ToneSnare),
+    defaults_of(Machine::ToneTom),
+    defaults_of(Machine::ToneClap),
+    defaults_of(Machine::ToneCowbell),
+    defaults_of(Machine::ToneCymbal),
+    defaults_of(Machine::MetalHat),
+    defaults_of(Machine::MetalJingle),
+    defaults_of(Machine::BodyShaker),
+    defaults_of(Machine::PlainSine),
+    defaults_of(Machine::PlainNoise),
+    defaults_of(Machine::PlainImpulse),
+    defaults_of(Machine::NimbleBd),
+    defaults_of(Machine::NimbleTom),
+    defaults_of(Machine::NimbleRim),
+    defaults_of(Machine::NimbleSd),
+    defaults_of(Machine::NimbleHat),
+    defaults_of(Machine::NimbleClap),
+];

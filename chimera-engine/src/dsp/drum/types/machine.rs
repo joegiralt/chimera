@@ -137,18 +137,18 @@ impl NimbleMachine {
 // kernel's coefficients worked out with their libm calls) over 64.
 // Still, each is the moving bill less its glide.
 
-/// UNIT-FIT: NIMBLE's resonator (BD, TOM, RIM): loop 70 + 15 + glide 50
-/// (1,799 instructions, 21 divides a block) = 135, × 1.5. Still: 85.
-pub const RESONATOR_BILL: Cost = Cost(203);
-/// UNIT-FIT: NIMBLE SD: loop 115 + 15 + glide 67 (2,431, 28) = 197, ×
-/// 1.5. Still: 130.
-pub const SNARE_BILL: Cost = Cost(296);
-/// UNIT-FIT: NIMBLE HAT: loop 130 + 15 + glide 43 (1,547, 18) = 188, ×
-/// 1.5. Still: 145.
-pub const HAT_BILL: Cost = Cost(282);
-/// UNIT-FIT: NIMBLE CLAP: loop 135 (a clap's sample) + 15 + glide 38
-/// (1,391, 12) = 188, × 1.5. Still: 150.
-pub const CLAP_BILL: Cost = Cost(282);
+/// UNIT-FIT: NIMBLE's resonator (BD, TOM, RIM): loop 65 + 15 + glide 50
+/// (1,799 instructions, 21 divides a block) = 130, × 1.5. Still: 80.
+pub const RESONATOR_BILL: Cost = Cost(195);
+/// UNIT-FIT: NIMBLE SD: loop 105 + 15 + glide 67 (2,431, 28) = 187, ×
+/// 1.5. Still: 120.
+pub const SNARE_BILL: Cost = Cost(281);
+/// UNIT-FIT: NIMBLE HAT: loop 120 + 15 + glide 40 (1,489, 13) = 175, ×
+/// 1.5. Still: 135.
+pub const HAT_BILL: Cost = Cost(263);
+/// UNIT-FIT: NIMBLE CLAP: loop 145 (a clap's sample) + 15 + glide 38
+/// (1,391, 12) = 198, × 1.5. Still: 160.
+pub const CLAP_BILL: Cost = Cost(297);
 
 /// A pad's machine. Codes are permanent (ADR 0045): later machines take
 /// the next free code, and a code is never reused.
