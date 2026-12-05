@@ -138,26 +138,13 @@ impl Voice {
     }
 }
 
-/// Closer than this share of its knob law's span, a read lands on its
-/// target: at the KNOB coefficient a full-span jump lands in about 155
-/// blocks (0.2 s), and a step of a thousandth of the span is ramped
-/// across its block like every other.
+/// Within this share of its target (an exponential law) or of its law's
+/// span (any other), a glide stops slowing: it steps on at the pace it
+/// had there and lands, so its last step is never bigger than the one
+/// before it. A linear law's full-span jump lands in about 180 blocks
+/// (0.25 s), an exponential one turned down its whole hundredfold in
+/// about 260.
 const LAND: f32 = 1e-3;
-
-/// Each knob's law span, `|hi − lo|` (0 where the machine has none).
-#[inline(never)]
-#[optimize(size)]
-#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.spans"))]
-fn spans(machine: NimbleMachine) -> NimbleReads {
-    let laws = spec(machine);
-    let mut spans = NimbleReads::new([0.0; 8]);
-    for kn in Knob::ALL {
-        if let Some(knob) = laws.knob(kn) {
-            spans.set(kn, span(knob.law));
-        }
-    }
-    spans
-}
 
 /// A knob's law as a publish reads it (`Knobs::follow`): an exponential
 /// law as `lo · 2^(k · octaves)`, its octaves taken once at the strike
@@ -186,6 +173,15 @@ impl Curve {
         }
     }
 
+    /// How near `read` a glide to it stops slowing (`LAND`).
+    fn near(self, read: f32) -> f32 {
+        match self {
+            Curve::Absent => 0.0,
+            Curve::Expo { .. } => LAND * read.abs(),
+            Curve::Law(law) => LAND * span(law),
+        }
+    }
+
     /// The knob at `value` through its law; `None` where it is absent.
     fn at(self, value: KnobValue) -> Option<f32> {
         match self {
@@ -202,10 +198,13 @@ impl Curve {
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.curves"))]
 fn curves(machine: NimbleMachine) -> [Curve; 8] {
     let laws = spec(machine);
-    Knob::ALL.map(|kn| {
-        laws.knob(kn)
-            .map_or(Curve::Absent, |knob| Curve::of(knob.law))
-    })
+    let mut curves = [Curve::Absent; 8];
+    for (kn, curve) in Knob::ALL.into_iter().zip(&mut curves) {
+        if let Some(knob) = laws.knob(kn) {
+            *curve = Curve::of(knob.law);
+        }
+    }
+    curves
 }
 
 /// A law's span, its ends' distance.
@@ -229,9 +228,9 @@ struct Knobs {
     /// The reads now, and where they glide.
     at: NimbleReads,
     to: NimbleReads,
-    /// Each knob's law span, for the landing, and its law as a publish
-    /// reads it.
-    span: NimbleReads,
+    /// How near its target each glide stops slowing, and each knob's law
+    /// as a publish reads it.
+    near: NimbleReads,
     curves: [Curve; 8],
     glide: Ramp,
     /// The KNOB coefficient a block at the hit's rate.
@@ -255,6 +254,7 @@ impl Knobs {
                 && let Some(read) = curve.at(value)
             {
                 self.to.set(kn, read);
+                self.near.set(kn, curve.near(read));
                 self.glide = Ramp::Moving;
             }
         }
@@ -262,7 +262,8 @@ impl Knobs {
     }
 
     /// A block of the glide: each read a step closer, landing exactly on
-    /// its target within `LAND` of its law's span.
+    /// its target at the pace it had `near` it, so it lands without a
+    /// step.
     #[inline(never)]
     #[optimize(size)]
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.mod.ease"))]
@@ -270,11 +271,12 @@ impl Knobs {
         let mut landed = true;
         for kn in Knob::ALL {
             let (at, to) = (self.at.get(kn), self.to.get(kn));
-            let next = to + (at - to) * self.coef;
-            if (next - to).abs() <= LAND * self.span.get(kn) {
+            let left = to - at;
+            let pace = left.abs().max(self.near.get(kn)) * (1.0 - self.coef);
+            if left.abs() <= pace {
                 self.at.set(kn, to);
             } else {
-                self.at.set(kn, next);
+                self.at.set(kn, at + pace.copysign(left));
                 landed = false;
             }
         }
@@ -328,7 +330,7 @@ pub fn strike<'a>(
             seen: *params.knobs(),
             at: *params.reads(),
             to: *params.reads(),
-            span: spans(machine),
+            near: NimbleReads::new([0.0; 8]),
             curves: curves(machine),
             glide: Ramp::Still,
             coef: coeff(GlideMs::KNOB, sr.get()),

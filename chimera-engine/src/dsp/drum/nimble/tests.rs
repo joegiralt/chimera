@@ -598,11 +598,12 @@ fn a_live_edit_ramps_every_coefficient_a_sample() {
 /// A glide lands on its knobs' law values exactly within its time: a
 /// full-span jump of every knob, and each knob turned down to a law value
 /// of 0 (BD's CLICK, TOM's SWEEP, CLAP's TAIL, HAT's NOISE, …), lands in
-/// 160 blocks (the KNOB glide's 155 to a thousandth of the span, and a
-/// margin), so no hit glides, and bills its moving path, for its life.
+/// 280 blocks (`LAND`'s 180 for a linear law's full span, 260 for an
+/// exponential law down its whole hundredfold, and a margin), so no hit
+/// glides, and bills its moving path, for its life.
 #[test]
 fn a_glide_lands_within_its_time() {
-    const BLOCKS: usize = 160;
+    const BLOCKS: usize = 280;
     for machine in NimbleMachine::ALL {
         let defaults = KnobSet::defaults(machine.machine());
         let mut edits: Vec<(std::string::String, KnobSet)> = Vec::new();
@@ -639,6 +640,43 @@ fn a_glide_lands_within_its_time() {
             }
             std::println!("{machine:?} {name}: landed in {blocks} blocks");
         }
+    }
+}
+
+/// An exponential knob turned down its whole span never steps as it
+/// lands: its last block's step is no bigger than the one before it, on
+/// the pitches and filters most heard (a snap within a share of the span
+/// jumped 16–40 cents, about 22 times the step before, in the last
+/// block).
+#[test]
+fn an_exponential_glide_lands_without_a_step() {
+    let turns = [
+        (NimbleMachine::Tom, Knob::A),
+        (NimbleMachine::Rim, Knob::A),
+        (NimbleMachine::Sd, Knob::H),
+        (NimbleMachine::Hat, Knob::F),
+        (NimbleMachine::Bd, Knob::G),
+    ];
+    for (machine, kn) in turns {
+        let mut top = KnobSet::defaults(machine.machine());
+        top.set(kn, KnobValue::new(U7::MAX));
+        let mut bottom = top;
+        bottom.set(kn, KnobValue::ZERO);
+        let mut struck = hit(machine, &top);
+        follow(&mut struck, machine.machine(), &bottom);
+        let mut steps: Vec<f32> = Vec::new();
+        while struck.knobs.glide == Ramp::Moving {
+            let before = struck.knobs.at.get(kn);
+            struck.knobs.ease();
+            steps.push(before - struck.knobs.at.get(kn));
+        }
+        let [.., previous, last] = steps[..] else {
+            panic!("{machine:?} {kn:?} landed at once");
+        };
+        assert!(
+            last <= previous,
+            "{machine:?} {kn:?}: the last step {last}, {previous} before it"
+        );
     }
 }
 
