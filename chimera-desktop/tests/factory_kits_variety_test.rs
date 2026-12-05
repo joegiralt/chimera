@@ -135,10 +135,11 @@ fn every_factory_kit_ships_at_0_and_plays_as_before_at_any_kit_scale() {
     }
 }
 
-/// BOOM BOX at VARIETY 96: the draw, pinned. `GOLDEN_RECORD=1` prints it.
+/// BOOM BOX at VARIETY 96: the draw, pinned (re-recorded for ADR 0382's
+/// 9 dB). `GOLDEN_RECORD=1` prints it.
 #[test]
 fn drum_variety_kit_golden() {
-    const WANT: u64 = 0xc4b3_6575_29a1_abe1;
+    const WANT: u64 = 0x97c4_2b97_361f_4f9d;
     let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
     let src = all
         .iter()

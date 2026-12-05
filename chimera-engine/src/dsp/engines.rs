@@ -130,6 +130,11 @@ in_place_enum! {
 /// plays about 7 dB over it; factory TAPE Sounds trim their OUT LEVEL.
 pub const TAPE_OUT_GAIN: f32 = 4.236;
 
+/// DRUM's `out_gain` (ADR 0382): +9 dB, the owner's pick by ear over a held
+/// VA chord (2026-12-05). Its kernels peak near full scale, but at OUT
+/// LEVEL's default a hit sat 9 to 10 dB under a VA INIT note.
+pub const DRUM_OUT_GAIN: f32 = 2.818_383;
+
 impl EngineSlot {
     /// By value, through the stack: tests only. A voice builds its slot in
     /// place (`init_in_place`).
@@ -191,11 +196,11 @@ impl EngineSlot {
     }
 
     /// The engine's output gain at the VCA (ADR 0058): Algo is the
-    /// reference. DRUM's kernels are set near full scale, as ALGO's
-    /// carriers.
+    /// reference.
     pub fn out_gain(&self) -> f32 {
         match self {
-            Self::Algo(_) | Self::Drum(_) => 1.0,
+            Self::Algo(_) => 1.0,
+            Self::Drum(_) => DRUM_OUT_GAIN,
             Self::Tape(_) => TAPE_OUT_GAIN,
             Self::Va(_) => VA_OUT_GAIN,
             Self::Modal(m) => m.out_gain(),
