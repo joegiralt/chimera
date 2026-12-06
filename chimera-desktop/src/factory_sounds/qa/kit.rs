@@ -33,6 +33,24 @@ const OFFSET_S: f32 = 0.25;
 /// not a transient's low end (which a held note's DC gate would read).
 pub const OFFSET_DB: f32 = -60.0;
 
+/// Kit `src`'s groove, dry, as the limiter gate plays it.
+fn groove_take(src: &Source) -> Result<Take, String> {
+    let snd = dried(&to_sound(src)?);
+    let groove = audition_plan(src, Audition::Groove)?;
+    Ok(play(&snd, &src.kit, src.demo, &groove))
+}
+
+/// The most gain reduction, dB, the limiter takes on kit `src`'s groove:
+/// the limiter gate's reading (at most `LIMIT_SINGLE_DB`).
+pub fn groove_limited_db(src: &Source) -> Result<f32, String> {
+    Ok(groove_take(src)?.reduced_db)
+}
+
+/// Kit `src`'s groove, dry: its peak and RMS, dBFS.
+pub fn groove_peak_rms(src: &Source) -> Result<(f32, f32), String> {
+    Ok(peak_rms(&groove_take(src)?.stereo))
+}
+
 /// Every gate on kit `src`, and its renders: the groove as heard (its
 /// sends on), then each pad alone.
 pub fn gates(src: &Source) -> Result<Report, String> {
@@ -50,7 +68,7 @@ pub fn gates(src: &Source) -> Result<Report, String> {
     };
 
     let groove = audition_plan(src, Audition::Groove)?;
-    let take = play(&snd, &src.kit, src.demo, &groove);
+    let take = groove_take(src)?;
     let lufs = listen::lufs(&take.stereo);
     let (peak, rms) = peak_rms(&take.stereo);
     let level = match &src.level {

@@ -132,7 +132,8 @@ pub const TAPE_OUT_GAIN: f32 = 4.236;
 
 /// DRUM's `out_gain` (ADR 0382): +9 dB, the owner's pick by ear over a held
 /// VA chord (2026-12-05). Its kernels peak near full scale, but at OUT
-/// LEVEL's default a hit sat 9 to 10 dB under a VA INIT note.
+/// LEVEL's default a hit sat 9 to 11 dB under a VA INIT note; each
+/// factory kit's `trim` holds its groove to the kit limiter gate.
 pub const DRUM_OUT_GAIN: f32 = 2.818_383;
 
 impl EngineSlot {
