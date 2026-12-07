@@ -885,24 +885,25 @@ fn tape_goldens_match() {
 /// pad's VEL law is its kernel's level (design ruling 2026-11-14, ADR
 /// 0269), and the fixture's pads are on VEL 0.6. At VEL 1 it is slice 1's
 /// own render, bit for bit (`drum_slice1_vel_test`). Re-recorded for private #963
-/// (ADR 0316): a pad's STRIKE hits at its level, so VEL 0.6's.
+/// (ADR 0316): a pad's STRIKE hits at its level, so VEL 0.6's. Re-recorded
+/// for ADR 0382: DRUM's 9 dB at the VCA.
 const DRUM_GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
     (
         "drum_slice1_kit",
         (
-            0x241f2ed2b7338765,
+            0xac57fa2509b1514b,
             [
-                746962870, 1017080472, 1023637572, 996942397, 3154439718, 3154438215, 3127904708,
-                974432302,
+                758938191, 1029744111, 1035551774, 1009148155, 3166393086, 3166390969, 3140034878,
+                986807409,
             ],
         ),
     ),
     (
         "drum_slice1_kit_lr",
         (
-            0x5dc84f6617e44bbe,
+            0x177912f633516067,
             [
-                0, 3147695438, 3171463568, 1017082813, 966338201, 959734228, 3149906471, 3148883336,
+                0, 3160321651, 3183517856, 1029747412, 978833819, 972960101, 3162971317, 3161995628,
             ],
         ),
     ),
