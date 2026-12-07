@@ -6,7 +6,8 @@
 //! VEL 1 renders slice 1's golden, from before the VEL ruling re-recorded
 //! it, bit for bit, but where a pad's STRIKE runs: slice 1 struck at
 //! the velocity on top of the kernel's level, the law twice, and a hit now
-//! strikes at full height (private #963, ADR 0316; re-recorded). Its own binary:
+//! strikes at full height (private #963, ADR 0316; re-recorded), and DRUM
+//! plays 9 dB up at the VCA (ADR 0382; re-recorded). Its own binary:
 //! hit seeds are global, so the render must be the process's first.
 
 mod common;
@@ -31,20 +32,20 @@ fn drum_slice1_at_vel_1_is_slice_1() {
             (
                 "drum_slice1_kit",
                 (
-                    0xcb96f64f73aefdaa,
+                    0x336d115dfcb75510,
                     [
-                        744912150, 1015558077, 1021473894, 994788127, 3152333225, 3152330541,
-                        3125716523, 973063543,
+                        757227801, 1027598765, 1033867035, 1007630265, 3164681199, 3164679307,
+                        3138493093, 984889125,
                     ],
                 ),
             ),
             (
                 "drum_slice1_kit_lr",
                 (
-                    0x4d4eb14cbe6e7cc3,
+                    0x2644b1938fbd9729,
                     [
-                        0, 3147987561, 3169244927, 1015640034, 965129506, 958479304, 3148154150,
-                        3147272863,
+                        0, 3160733310, 3181553174, 1027714263, 977130538, 971191676, 3160968062,
+                        3159726164,
                     ],
                 ),
             ),

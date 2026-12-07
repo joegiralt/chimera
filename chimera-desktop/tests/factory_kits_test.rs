@@ -282,6 +282,65 @@ fn every_committed_kit_loads_from_the_factory_shelf_with_its_kit() {
     }
 }
 
+/// Every factory kit's groove passes the kit QA's limiter gate (ADR 0382:
+/// DRUM plays 9 dB up and each kit's `trim` holds its groove under
+/// `LIMIT_SINGLE_DB`).
+#[test]
+fn every_factory_kit_groove_passes_the_limiter_gate() {
+    use chimera_desktop::factory_sounds::qa::{kit, measure::LIMIT_SINGLE_DB};
+    let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
+    let kits: Vec<_> = all
+        .iter()
+        .filter(|s| s.engine == EngineType::Drum)
+        .collect();
+    assert!(!kits.is_empty());
+    for src in kits {
+        let limited = kit::groove_limited_db(src).unwrap();
+        assert!(
+            limited <= LIMIT_SINGLE_DB,
+            "{}: its groove limited {limited:.2} dB, over {LIMIT_SINGLE_DB}",
+            src.name.as_str()
+        );
+    }
+}
+
+/// The trims ADR 0382 measured: each kit's highest `trim`, to 0.1 dB, its
+/// groove under the limiter gate, with its groove's peak and RMS before
+/// (DRUM 9 dB down at the old trim) and after. `--ignored --nocapture`.
+#[test]
+#[ignore = "measures ADR 0382's trims"]
+fn measure_kit_trims() {
+    use chimera_desktop::factory_sounds::qa::{kit, measure::LIMIT_SINGLE_DB};
+    let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
+    for src in all.iter().filter(|s| s.engine == EngineType::Drum) {
+        let at = |trim: f32| {
+            let mut trimmed = src.clone();
+            trimmed.trim = trim;
+            trimmed
+        };
+        let today = kit::groove_peak_rms(&at(src.trim - 9.0)).unwrap();
+        let mut trim = ((src.trim - 9.0) * 10.0).round() / 10.0;
+        while kit::groove_limited_db(&at(trim + 0.1)).unwrap() <= LIMIT_SINGLE_DB && trim < src.trim
+        {
+            trim = ((trim + 0.1) * 10.0).round() / 10.0;
+        }
+        let after = kit::groove_peak_rms(&at(trim)).unwrap();
+        println!(
+            "{}: trim {:+.1} -> {:+.1} ({:+.1}); untrimmed {:.2} dB limited, trimmed {:.2}; peak {:.1} -> {:.1}, RMS {:.1} -> {:.1}",
+            src.name.as_str(),
+            src.trim,
+            trim,
+            trim - src.trim,
+            kit::groove_limited_db(src).unwrap(),
+            kit::groove_limited_db(&at(trim)).unwrap(),
+            today.0,
+            after.0,
+            today.1,
+            after.1
+        );
+    }
+}
+
 /// The factory NIMBLE kit (ADR 0381) is `Kit::nimble`, line for line.
 #[test]
 fn the_nimble_kit_is_kit_nimble() {
