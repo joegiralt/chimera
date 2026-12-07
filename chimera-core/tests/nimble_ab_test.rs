@@ -45,6 +45,10 @@ fn rig(writer: &mut KitWriter, kit: &Kit) -> InstRig {
             1 => {
                 *part.params = va.params.clone();
                 *part.mod_state = va.mod_state.clone();
+                // The quiet bed (`drum_bed_ab_test`): filter at 1.2 kHz,
+                // the Part about −18 LUFS alone, no limiting.
+                part.params.filter.cutoff = 1200.0;
+                part.mix.level = 0.348;
             }
             _ => {}
         }
@@ -327,7 +331,7 @@ fn sweeps(set: &mut Set) {
 }
 
 fn grooves(set: &mut Set) {
-    // The kits' groove over a held VA chord (C minor 9 on Part 2), two
+    // The kits' groove over the quiet bed (C minor on Part 2), two
     // bars at 120 BPM: the NIMBLE kit's (drum.toml's groove), then INIT's
     // on the same pads.
     let groove: [(u8, &str); 6] = [
@@ -341,12 +345,12 @@ fn grooves(set: &mut Set) {
     for (file, name, kit) in [
         (
             "groove-nimble-over-chord.wav",
-            "NIMBLE kit groove over a held VA chord",
+            "NIMBLE kit groove over the quiet bed",
             Kit::nimble(),
         ),
         (
             "groove-init-over-chord.wav",
-            "INIT kit groove over a held VA chord",
+            "INIT kit groove over the quiet bed",
             Kit::init(),
         ),
     ] {
@@ -354,7 +358,7 @@ fn grooves(set: &mut Set) {
         let step = BPS / 8;
         let lr = render(&mut played, step * 32 + BPS, |rig, count| {
             if count == 0 {
-                for note in [48, 51, 55, 58, 62] {
+                for note in [60, 63, 67] {
                     rig.note_on_vel(1, note, 90);
                 }
             }
@@ -370,7 +374,7 @@ fn grooves(set: &mut Set) {
                 }
             }
         });
-        set.put(file, name, "groove", "kit vs kit, the same chord", &lr);
+        set.put(file, name, "groove", "kit vs kit, the same bed", &lr);
     }
 }
 

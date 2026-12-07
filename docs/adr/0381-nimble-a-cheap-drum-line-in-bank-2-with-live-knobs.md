@@ -20,7 +20,7 @@ Today's DRUM kernels bill 577–1,457 cycles a sample; INIT's 12 pads need 11,73
 6. Kernels, laws and specs MUST be in bank 2's first S6 group (`.bank2_nimble.*` sections), reached only through `NimbleDoor`. Closed, a NIMBLE pad loads, saves and shows its name, strikes nothing, and a hit ringing when the door closes ends.
 7. Bank-1 exception (owner, 2026-12-04): the door's stubs and the closed-door data (names, defaults, idents).
 8. Bills, UNIT-FIT: each kernel's worst block (a publish while its knobs glide), static count × 1.5: `RESONATOR_BILL` 237, `SNARE_BILL` 323, `HAT_BILL` 305, `CLAP_BILL` 257, until unit readings replace them (ADR 0274). `FOLLOW_DECODE_COST` rises to 135 for the whole pad's decode.
-9. A factory kit NIMBLE (`Kit::nimble`, `S9100209`). INIT, TINZ and every other kit and Sound are unchanged.
+9. Factory kits on the line: NIMBLE (`Kit::nimble`, `S9100209`), and 6OH6, 8OH8 and 9OH9 (`S9100210`–`S9100212`), inspired by the 606, 808 and 909 and not emulations of them; each trimmed to its QA limiter gate as ADR 0382 trims every factory kit. A NONE pad is exempt from the kit QA's pad gates. INIT, TINZ and every other kit and Sound are unchanged.
 
 ## Check
 - `chimera-engine` `drum::nimble::tests`: the nulls (BD, SD, HAT, CLAP), the defaults' constants, every knob changes and moves a hit, the per-sample ramp, the glide's landing and its stepless end, CLAPS' tail.
