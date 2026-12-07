@@ -20,6 +20,7 @@ use chimera_core::params::{EngineType, ParamSnapshot};
 use chimera_core::preset::Sound;
 use chimera_core::project::PartId;
 use chimera_midi::value::U7;
+use common::bed::{BED, BED_CUTOFF_HZ, BED_PART_LEVEL, BED_VEL};
 use common::inst_rig::InstRig;
 
 const BPS: usize = 48_000 / BLOCK_SIZE;
@@ -45,10 +46,8 @@ fn rig(writer: &mut KitWriter, kit: &Kit) -> InstRig {
             1 => {
                 *part.params = va.params.clone();
                 *part.mod_state = va.mod_state.clone();
-                // The quiet bed (`drum_bed_ab_test`): filter at 1.2 kHz,
-                // the Part about −18 LUFS alone, no limiting.
-                part.params.filter.cutoff = 1200.0;
-                part.mix.level = 0.348;
+                part.params.filter.cutoff = BED_CUTOFF_HZ;
+                part.mix.level = BED_PART_LEVEL;
             }
             _ => {}
         }
@@ -358,8 +357,8 @@ fn grooves(set: &mut Set) {
         let step = BPS / 8;
         let lr = render(&mut played, step * 32 + BPS, |rig, count| {
             if count == 0 {
-                for note in [60, 63, 67] {
-                    rig.note_on_vel(1, note, 90);
+                for note in BED {
+                    rig.note_on_vel(1, note, BED_VEL);
                 }
             }
             if count % step == 0 && count / step < 32 {

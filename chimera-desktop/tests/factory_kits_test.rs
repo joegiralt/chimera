@@ -390,6 +390,49 @@ fn the_oh_kits_grooves_are_pinned() {
     }
 }
 
+/// Every factory kit passes the kit QA, and its pad gates are exempt on
+/// exactly its NONE pads (ADR 0381): a NONE pad has nothing to hear, every
+/// other pad is measured.
+#[test]
+fn every_factory_kit_passes_qa_and_exempts_only_its_none_pads() {
+    use chimera_desktop::factory_sounds::qa::{Check, kit, measure::Verdict};
+    let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
+    let kits: Vec<_> = all
+        .iter()
+        .filter(|s| s.engine == EngineType::Drum)
+        .collect();
+    assert!(!kits.is_empty());
+    for src in kits {
+        let name = src.name.as_str();
+        let report = kit::gates(src).unwrap();
+        for pad in PadId::ALL {
+            let none = match src.kit.pad(pad).machine() {
+                PadMachine::None => true,
+                PadMachine::Machine(_) => false,
+            };
+            let verdicts: Vec<_> = report
+                .gates
+                .iter()
+                .filter(|gate| gate.check == Check::Pad(pad))
+                .map(|gate| &gate.verdict)
+                .collect();
+            assert_eq!(verdicts.len(), 1, "{name}: pad {pad:?} has one pad gate");
+            assert_eq!(
+                matches!(verdicts[0], Verdict::Exempt(_)),
+                none,
+                "{name}: pad {pad:?} exempt exactly when NONE"
+            );
+        }
+        let failed: Vec<_> = report
+            .gates
+            .iter()
+            .filter(|gate| gate.verdict == Verdict::Fail)
+            .map(|gate| format!("{:?} {:.2}", gate.check, gate.value))
+            .collect();
+        assert!(report.passes(), "{name} fails QA: {failed:?}");
+    }
+}
+
 /// QA's every gate on the NIMBLE-line kits.
 #[test]
 #[ignore = "prints the kit gates"]

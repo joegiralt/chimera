@@ -13,6 +13,7 @@
 mod common;
 
 use chimera_core::MidiChannel;
+use chimera_core::dsp::Db;
 use chimera_core::dsp::SendLevel;
 use chimera_core::dsp::drum::types::Kit;
 use chimera_core::dsp::drum::view::KitWriter;
@@ -21,22 +22,19 @@ use chimera_core::params::{EngineType, INIT_VOLUME, ParamSnapshot};
 use chimera_core::part::DacPair;
 use chimera_core::preset::Sound;
 use chimera_core::project::PartId;
+use common::bed::{BED, BED_CUTOFF_HZ, BED_PART_LEVEL, BED_VEL};
 use common::inst_rig::InstRig;
 
 const BPS: usize = 48_000 / BLOCK_SIZE;
 const SR: f64 = 48_000.0;
-/// The bed: C minor, mid register, velocity 90, VA INIT's filter at 1.2 kHz.
-pub const BED: [u8; 3] = [60, 63, 67];
-const BED_VEL: u8 = 90;
-const BED_CUTOFF_HZ: f32 = 1200.0;
 const BED_LUFS: f32 = -18.0;
 
 #[derive(Clone, Copy)]
 struct Setup {
-    drum_db: f32,
+    drum_db: Db,
     bed_level: f32,
     /// Both Parts' trim, dB: −30 reads the mix under the limiter's knee.
-    all_db: f32,
+    all_db: Db,
     stems: bool,
 }
 
@@ -47,7 +45,7 @@ fn rig(writer: &mut KitWriter, kit: &Kit, setup: Setup) -> InstRig {
     }
     let mut rig = InstRig::with_budget(common::drum::PLAY_BUDGET);
     let va = Sound::init(EngineType::Va);
-    let trim = |db: f32| 10f32.powf(db / 20.0);
+    let trim = |db: Db| 10f32.powf(db.get() / 20.0);
     for (index, part) in rig.shared.parts.iter_mut().enumerate() {
         part.mix.channel = MidiChannel::new(match index {
             0 => 0,
@@ -58,7 +56,7 @@ fn rig(writer: &mut KitWriter, kit: &Kit, setup: Setup) -> InstRig {
         match index {
             0 => {
                 *part.params = ParamSnapshot::for_engine(EngineType::Drum);
-                part.params.out.volume = INIT_VOLUME * trim(setup.drum_db + setup.all_db);
+                part.params.out.volume = INIT_VOLUME * trim(setup.drum_db) * trim(setup.all_db);
                 if setup.stems {
                     part.mix.output = DacPair::P2;
                 }
@@ -239,21 +237,27 @@ fn drum_bed_set() {
     let mut writer = KitWriter::take().unwrap();
     let init = Kit::init();
     // The bed's Part level for −18 LUFS alone: once at 0.8, then scaled.
-    let alone = |writer: &mut KitWriter, bed_level: f32, all_db: f32| {
+    let alone = |writer: &mut KitWriter, bed_level: f32, all_db: Db| {
         let setup = Setup {
-            drum_db: 0.0,
+            drum_db: Db::ZERO,
             bed_level,
             all_db,
             stems: false,
         };
         groove(writer, &init, setup, false, true).0
     };
-    let first = common::sweep::lufs(&alone(&mut writer, 0.8, 0.0));
+    let first = common::sweep::lufs(&alone(&mut writer, 0.8, Db::ZERO));
     let bed_level = 0.8 * 10f32.powf((BED_LUFS - first) / 20.0);
-    let bed = alone(&mut writer, bed_level, 0.0);
+    assert!(
+        (bed_level - BED_PART_LEVEL).abs() < 0.005,
+        "the bed levels at {bed_level:.3}: set common::bed's BED_PART_LEVEL"
+    );
+    let bed = alone(&mut writer, bed_level, Db::ZERO);
     let bed_lufs = common::sweep::lufs(&bed);
-    let (bed_gr_mean, bed_gr_max) =
-        reduction(&mono(&bed), &mono(&alone(&mut writer, bed_level, -30.0)));
+    let (bed_gr_mean, bed_gr_max) = reduction(
+        &mono(&bed),
+        &mono(&alone(&mut writer, bed_level, Db::new(-30.0))),
+    );
     wav(&dir.join("bed-alone.wav"), &bed);
     println!(
         "bed: Part level {bed_level:.3}, {bed_lufs:.1} LUFS, peak {:.1} dBFS, limiting {bed_gr_mean:.2} mean / {bed_gr_max:.2} max dB",
@@ -265,13 +269,17 @@ fn drum_bed_set() {
     )];
     for (name, kit) in [("nimble", Kit::nimble()), ("init", Kit::init())] {
         for (tag, about, drum_db) in [
-            ("before", "drums 9 dB down, as before ADR 0382", -9.0f32),
-            ("now", "drums at today's level (ADR 0382)", 0.0),
+            (
+                "before",
+                "drums 9 dB down, as before ADR 0382",
+                Db::new(-9.0),
+            ),
+            ("now", "drums at today's level (ADR 0382)", Db::ZERO),
         ] {
             let setup = Setup {
                 drum_db,
                 bed_level,
-                all_db: 0.0,
+                all_db: Db::ZERO,
                 stems: false,
             };
             let (mix, _) = groove(&mut writer, &kit, setup, true, true);
@@ -279,7 +287,7 @@ fn drum_bed_set() {
                 &mut writer,
                 &kit,
                 Setup {
-                    all_db: -30.0,
+                    all_db: Db::new(-30.0),
                     ..setup
                 },
                 true,

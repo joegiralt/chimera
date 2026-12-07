@@ -846,8 +846,8 @@ groove = "100: 1 X.........X.....; 2 ....X.......X...; 8 x.x.x.x.x.x.x.x.; 9 ...
 # Inspired by the 808's voices on the NIMBLE line (ADR 0381): a long tuned
 # kick; a two-tone snare; rim; clap; three toms; closed and open hats
 # choked together (C); a cymbal. No cowbell machine, so pad 11 is a clave
-# (a high, short ping) and pad 12 maracas (hat noise, high-passed), choked
-# with the rim and clap as one switch (A).
+# (a high, short ping), choked with the rim and clap as one switch (A), and
+# pad 12 maracas (hat noise, high-passed), unchoked.
 # Kick: 50 Hz, 0.8 s, a four-semitone drop, a little click.
 PAD1.MACHINE = "NIMBLE BD"
 PAD1.KNOB_A = "47"

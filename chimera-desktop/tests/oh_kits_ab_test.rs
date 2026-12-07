@@ -28,10 +28,10 @@ use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 
 const SOURCES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../tools/factory-sounds");
 const KITS: [&str; 3] = ["6OH6", "8OH8", "9OH9"];
-const BED: [u8; 3] = [60, 63, 67];
-const BED_VEL: u8 = 90;
-const BED_CUTOFF_HZ: f32 = 1200.0;
-const BED_PART_LEVEL: f32 = 0.348;
+
+#[path = "../../chimera-core/tests/common/bed.rs"]
+mod bed;
+use bed::{BED, BED_CUTOFF_HZ, BED_PART_LEVEL, BED_VEL};
 
 static WRITER: LazyLock<Mutex<KitWriter>> =
     LazyLock::new(|| Mutex::new(KitWriter::take().expect("the kit writer, once")));

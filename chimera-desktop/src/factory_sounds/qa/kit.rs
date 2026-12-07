@@ -10,7 +10,7 @@
 //! phrase), not by LUFS: a groove's crest is far over a held note's, so
 //! its loudness is reported, not gated.
 
-use chimera_core::dsp::drum::types::PadId;
+use chimera_core::dsp::drum::types::{PadId, PadMachine};
 
 use super::super::about;
 use super::super::phrase::pad_plan;
@@ -105,9 +105,13 @@ pub fn gates(src: &Source) -> Result<Report, String> {
     renders.push(heard(Audition::Groove, heard_take, &with, Some(limited)));
 
     // A NONE pad (ADR 0318) has no machine: nothing to hear, so no gate.
-    let (pads, empty): (Vec<PadId>, Vec<PadId>) = PadId::ALL
-        .into_iter()
-        .partition(|&pad| src.kit.pad(pad).machine().machine().is_some());
+    let (pads, empty): (Vec<PadId>, Vec<PadId>) =
+        PadId::ALL
+            .into_iter()
+            .partition(|&pad| match src.kit.pad(pad).machine() {
+                PadMachine::Machine(_) => true,
+                PadMachine::None => false,
+            });
     for pad in empty {
         gate(
             Check::Pad(pad),
