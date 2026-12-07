@@ -289,7 +289,10 @@ fn every_committed_kit_loads_from_the_factory_shelf_with_its_kit() {
 fn every_factory_kit_groove_passes_the_limiter_gate() {
     use chimera_desktop::factory_sounds::qa::{kit, measure::LIMIT_SINGLE_DB};
     let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
-    let kits: Vec<_> = all.iter().filter(|s| s.engine == EngineType::Drum).collect();
+    let kits: Vec<_> = all
+        .iter()
+        .filter(|s| s.engine == EngineType::Drum)
+        .collect();
     assert!(!kits.is_empty());
     for src in kits {
         let limited = kit::groove_limited_db(src).unwrap();
@@ -317,7 +320,8 @@ fn measure_kit_trims() {
         };
         let today = kit::groove_peak_rms(&at(src.trim - 9.0)).unwrap();
         let mut trim = ((src.trim - 9.0) * 10.0).round() / 10.0;
-        while kit::groove_limited_db(&at(trim + 0.1)).unwrap() <= LIMIT_SINGLE_DB && trim < src.trim {
+        while kit::groove_limited_db(&at(trim + 0.1)).unwrap() <= LIMIT_SINGLE_DB && trim < src.trim
+        {
             trim = ((trim + 0.1) * 10.0).round() / 10.0;
         }
         let after = kit::groove_peak_rms(&at(trim)).unwrap();
