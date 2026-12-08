@@ -3,10 +3,10 @@
 
 # 0381. NIMBLE: a cheap DRUM line in bank 2, its knobs live
 
-- **Status:** Proposed (2026-12-04): the owner accepts it once he has heard the clips
+- **Status:** Accepted (2026-12-08)
 - **Deciders:** owner (2026-12-04: ship the NIMBLE line in 0.4.1, "the nimble stuff sounds just as good as the regular stuff"; a bank-1 exception of 100–300 B first, then about 1 KB, 924–964 B measured, for the line with live knobs; LFO and envelope routes to machine knobs left to 0.5), firmware
 - **Applies to:** `chimera-engine/src/dsp/drum/nimble/**`; `types/machine.rs` (`NimbleMachine`, the `*_BILL`s), `laws/` (`lookup.rs`, `nimble.rs`), `kernel/mod.rs`, `engine.rs` (`follow`, `FOLLOW_DECODE_COST`), `view.rs` (`pad_if_newer`); `chimera-stm32/build.rs` (the S6 group); `tools/bank*-budget.txt`; `tools/factory-sounds/drum.toml` (NIMBLE)
-- **Would supersede in part:** [0318](0318-a-pad-s-machine-can-be-none.md) "Its place in the list: last"; [0269](0269-per-pad-filter-amp-and-modulation.md) "The machine's knobs … stay latched", for NIMBLE's machines only.
+- **Supersedes in part:** [0318](0318-a-pad-s-machine-can-be-none.md) "Its place in the list: last"; [0269](0269-per-pad-filter-amp-and-modulation.md) "The machine's knobs … stay latched", for NIMBLE's machines only.
 
 ## Context
 Today's DRUM kernels bill 577–1,457 cycles a sample; INIT's 12 pads need 11,730 against rev V's 7,121 of room for hits (drum-lines and drum-room reports, 2026-12-04). The owner heard the drum-lines report's clean-room prototypes and chose to ship them in 0.4.1 beside today's machines, with every knob live on a ringing hit. Bank 1 is frozen (ADR 0198).
