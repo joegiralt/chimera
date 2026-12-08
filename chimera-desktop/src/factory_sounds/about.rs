@@ -10,7 +10,7 @@ use chimera_core::addr::{BlockRead, BlockRef, Op, ParamAddr};
 use chimera_core::block::ValFmt;
 use chimera_core::dsp::algo::kinds::OpKind;
 use chimera_core::dsp::algo::params::{AlgoOpParams, AlgoParams};
-use chimera_core::dsp::drum::laws::spec;
+use chimera_core::dsp::drum::laws::name;
 use chimera_core::dsp::drum::types::{ChokeGroup, Kit, PadId, PadMachine, Tonal};
 use chimera_core::dsp::lfo::LfoParams;
 use chimera_core::dsp::modal::{EXCITER_NAMES, ModalPage, ModalParams, page_cells};
@@ -509,9 +509,12 @@ pub fn of(src: &Source) -> Result<Vec<Fact>, String> {
 /// The words a kit's facts add (`kit`): full words, and a choke
 /// group's letter after CHOKE.
 pub fn kit_word(prev: &str, word: &str) -> bool {
-    const WORDS: [&str; 19] = [
+    // NIMBLE's machines are named BD, SD and RIM (ADR 0381); an empty pad's
+    // MACHINE is NONE (ADR 0318).
+    const WORDS: [&str; 24] = [
         "DRUM", "KIT", "PAD", "CHOKE", "TONAL", "TONE", "KICK", "SNARE", "TOM", "CLAP", "COWBELL",
-        "CYMBAL", "METAL", "HAT", "JINGLE", "BODY", "SHAKER", "PLAIN", "IMPULSE",
+        "CYMBAL", "METAL", "HAT", "JINGLE", "BODY", "SHAKER", "PLAIN", "IMPULSE", "NIMBLE", "BD",
+        "SD", "RIM", "NONE",
     ];
     WORDS.contains(&word) || (prev == "CHOKE" && matches!(word, "A" | "B" | "C" | "D"))
 }
@@ -523,7 +526,7 @@ fn kit(kit: &Kit) -> Vec<String> {
         .map(|id| {
             let pad = kit.pad(id);
             let machine = match pad.machine() {
-                PadMachine::Machine(machine) => spec(machine).name,
+                PadMachine::Machine(machine) => name(machine),
                 PadMachine::None => "NONE",
             };
             let choke = match pad.choke() {

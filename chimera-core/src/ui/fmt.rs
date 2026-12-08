@@ -109,10 +109,10 @@ fn fmt_knob(
     m: crate::dsp::drum::types::Machine,
     k: crate::dsp::drum::types::Knob,
 ) {
-    use crate::dsp::drum::laws::{ValFmt as F, spec};
+    use crate::dsp::drum::laws::{ValFmt as F, knob_spec};
     use crate::dsp::drum::types::KnobValue;
     use core::fmt::Write;
-    let Some(s) = spec(m).knob(k) else {
+    let Some(s) = knob_spec(m, k) else {
         return;
     };
     let pos = chimera_midi::value::U7::new(libm::roundf(val * 127.0) as u8)

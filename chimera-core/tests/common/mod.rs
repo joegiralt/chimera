@@ -13,6 +13,7 @@
     reason = "each test binary uses only some of these"
 )]
 
+pub mod bed;
 pub mod codec_util;
 pub mod console_fake;
 pub mod drum;

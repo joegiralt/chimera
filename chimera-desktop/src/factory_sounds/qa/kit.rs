@@ -10,7 +10,7 @@
 //! phrase), not by LUFS: a groove's crest is far over a held note's, so
 //! its loudness is reported, not gated.
 
-use chimera_core::dsp::drum::types::PadId;
+use chimera_core::dsp::drum::types::{PadId, PadMachine};
 
 use super::super::about;
 use super::super::phrase::pad_plan;
@@ -44,6 +44,12 @@ fn groove_take(src: &Source) -> Result<Take, String> {
 /// the limiter gate's reading (at most `LIMIT_SINGLE_DB`).
 pub fn groove_limited_db(src: &Source) -> Result<f32, String> {
     Ok(groove_take(src)?.reduced_db)
+}
+
+/// Kit `src`'s groove, dry, as the limiter gate plays it: interleaved
+/// stereo after the limiter.
+pub fn groove_render(src: &Source) -> Result<Vec<f32>, String> {
+    Ok(groove_take(src)?.stereo)
 }
 
 /// Kit `src`'s groove, dry: its peak and RMS, dBFS.
@@ -98,7 +104,21 @@ pub fn gates(src: &Source) -> Result<Report, String> {
     let limited = heard_take.reduced_db;
     renders.push(heard(Audition::Groove, heard_take, &with, Some(limited)));
 
-    let pads: Vec<(PadId, Take)> = PadId::ALL
+    // A NONE pad (ADR 0318) has no machine: nothing to hear, so no gate.
+    let (pads, empty): (Vec<PadId>, Vec<PadId>) =
+        PadId::ALL
+            .into_iter()
+            .partition(|&pad| match src.kit.pad(pad).machine() {
+                PadMachine::Machine(_) => true,
+                PadMachine::None => false,
+            });
+    for pad in empty {
+        gate(
+            Check::Pad(pad),
+            (0.0, Verdict::Exempt("NONE: no machine".into())),
+        );
+    }
+    let pads: Vec<(PadId, Take)> = pads
         .into_iter()
         .map(|pad| (pad, play(&snd, &src.kit, src.demo, &pad_plan(pad))))
         .collect();

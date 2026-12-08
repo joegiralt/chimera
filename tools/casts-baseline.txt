@@ -213,7 +213,7 @@ chimera-engine/src/dsp/drum/groups.rs 3
 chimera-engine/src/dsp/drum/kernel/burst.rs 4
 chimera-engine/src/dsp/drum/kernel/metal.rs 3
 chimera-engine/src/dsp/drum/kernel/mod.rs 1
-chimera-engine/src/dsp/drum/laws.rs 4
+chimera-engine/src/dsp/drum/laws.rs 3
 chimera-engine/src/dsp/drum/params.rs 34
 chimera-engine/src/dsp/drum/sound.rs 4
 chimera-engine/src/dsp/drum/sound/bill.rs 9

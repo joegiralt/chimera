@@ -6,7 +6,7 @@
 //! range, triangular about the set value; cells off the table, and pitch
 //! on a TONAL note, never move; no hit changes its bill.
 
-use chimera_core::dsp::drum::laws::{KnobReads, Law, ValFmt, spec};
+use chimera_core::dsp::drum::laws::{KnobReads, Law, ValFmt};
 use chimera_core::dsp::drum::types::ChokeGroup;
 use chimera_core::dsp::drum::types::{
     DrumHit, HitSeed, HitVariety, Knob, KnobSet, Machine, Pad, PadId, Pan, SampleRate, Transpose,
@@ -225,4 +225,11 @@ fn a_harder_draw_drops_the_level_less() {
         correlation < -0.6,
         "a harder hit drops less: correlation {correlation:.2}"
     );
+}
+
+/// A machine's spec: a host links bank 2's own, so NIMBLE's is there.
+fn spec(
+    machine: chimera_core::dsp::drum::types::Machine,
+) -> &'static chimera_core::dsp::drum::laws::MachineSpec {
+    chimera_core::dsp::drum::laws::spec(machine).expect("a host's specs are all linked")
 }

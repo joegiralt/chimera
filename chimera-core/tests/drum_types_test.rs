@@ -100,23 +100,43 @@ fn tonal_codes_are_stable() {
 #[test]
 fn machine_codes_are_stable() {
     let codes: Vec<u8> = Machine::ALL.iter().map(|m| m.code()).collect();
-    assert_eq!(codes, (1..=12).collect::<Vec<u8>>());
+    // 13 is NONE's (ADR 0318); NIMBLE's follow it (ADR 0381).
+    assert_eq!(codes, (1..=12).chain(14..=19).collect::<Vec<u8>>());
     for m in Machine::ALL {
         assert_eq!(m.disk_code(), m.code());
         assert_eq!(Machine::from_disk_code(m.code()), Some(m));
     }
     assert_eq!(Machine::from_disk_code(0), None);
     assert_eq!(Machine::from_disk_code(13), None);
+    assert_eq!(Machine::from_disk_code(20), None);
 }
 
 #[test]
 fn machine_kernels() {
     use Kernel::*;
+    use chimera_core::dsp::drum::types::NimbleKernel;
     let k: Vec<Kernel> = Machine::ALL.iter().map(|m| m.kernel()).collect();
     assert_eq!(
         k,
         [
-            Tone, Tone, Tone, Burst, Metal, Metal, Metal, Metal, Burst, Plain, Plain, Plain
+            Tone,
+            Tone,
+            Tone,
+            Burst,
+            Metal,
+            Metal,
+            Metal,
+            Metal,
+            Burst,
+            Plain,
+            Plain,
+            Plain,
+            Nimble(NimbleKernel::Resonator),
+            Nimble(NimbleKernel::Resonator),
+            Nimble(NimbleKernel::Resonator),
+            Nimble(NimbleKernel::Snare),
+            Nimble(NimbleKernel::Hat),
+            Nimble(NimbleKernel::Clap),
         ]
     );
 }

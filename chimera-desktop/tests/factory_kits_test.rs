@@ -319,11 +319,15 @@ fn measure_kit_trims() {
             trimmed
         };
         let today = kit::groove_peak_rms(&at(src.trim - 9.0)).unwrap();
-        let mut trim = ((src.trim - 9.0) * 10.0).round() / 10.0;
-        while kit::groove_limited_db(&at(trim + 0.1)).unwrap() <= LIMIT_SINGLE_DB && trim < src.trim
-        {
-            trim = ((trim + 0.1) * 10.0).round() / 10.0;
+        let limited = |trim: f32| kit::groove_limited_db(&at(trim)).unwrap();
+        let mut trim = src.trim;
+        while limited(trim) > LIMIT_SINGLE_DB {
+            trim -= 1.0;
         }
+        while limited(trim + 0.1) <= LIMIT_SINGLE_DB && trim + 0.1 <= src.trim + 1e-3 {
+            trim += 0.1;
+        }
+        let trim = (trim * 10.0).round() / 10.0;
         let after = kit::groove_peak_rms(&at(trim)).unwrap();
         println!(
             "{}: trim {:+.1} -> {:+.1} ({:+.1}); untrimmed {:.2} dB limited, trimmed {:.2}; peak {:.1} -> {:.1}, RMS {:.1} -> {:.1}",
@@ -338,5 +342,111 @@ fn measure_kit_trims() {
             today.1,
             after.1
         );
+    }
+}
+
+/// The factory NIMBLE kit (ADR 0381) is `Kit::nimble`, line for line.
+#[test]
+fn the_nimble_kit_is_kit_nimble() {
+    let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
+    let nimble = all
+        .iter()
+        .find(|src| src.name.as_str() == "NIMBLE")
+        .expect("drum.toml holds NIMBLE");
+    assert_eq!(nimble.kit, Kit::nimble());
+}
+
+/// The kits inspired by the 606, 808 and 909 on the NIMBLE line: each
+/// one's groove, dry through the limiter, pinned. `GOLDEN_RECORD=1`
+/// prints them.
+#[test]
+fn the_oh_kits_grooves_are_pinned() {
+    use chimera_desktop::factory_sounds::qa::kit;
+    const WANT: [(&str, u64); 3] = [
+        ("6OH6", 0xee4c_1996_058e_87fd),
+        ("8OH8", 0xf059_9881_5a13_c1e9),
+        ("9OH9", 0x051a_7bab_8ee3_7b21),
+    ];
+    let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
+    for (name, want) in WANT {
+        let src = all.iter().find(|src| src.name.as_str() == name).unwrap();
+        let got = kit::groove_render(src).unwrap().iter().fold(
+            0xcbf2_9ce4_8422_2325_u64,
+            |hash, sample| {
+                sample
+                    .to_bits()
+                    .to_le_bytes()
+                    .iter()
+                    .fold(hash, |hash, byte| {
+                        (hash ^ u64::from(*byte)).wrapping_mul(0x100_0000_01b3)
+                    })
+            },
+        );
+        if std::env::var_os("GOLDEN_RECORD").is_some() {
+            println!("{name}: {got:#018x}");
+            continue;
+        }
+        assert_eq!(got, want, "{name}: GOLDEN_RECORD=1 prints it");
+    }
+}
+
+/// Every factory kit passes the kit QA, and its pad gates are exempt on
+/// exactly its NONE pads (ADR 0381): a NONE pad has nothing to hear, every
+/// other pad is measured.
+#[test]
+fn every_factory_kit_passes_qa_and_exempts_only_its_none_pads() {
+    use chimera_desktop::factory_sounds::qa::{Check, kit, measure::Verdict};
+    let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
+    let kits: Vec<_> = all
+        .iter()
+        .filter(|s| s.engine == EngineType::Drum)
+        .collect();
+    assert!(!kits.is_empty());
+    for src in kits {
+        let name = src.name.as_str();
+        let report = kit::gates(src).unwrap();
+        for pad in PadId::ALL {
+            let none = match src.kit.pad(pad).machine() {
+                PadMachine::None => true,
+                PadMachine::Machine(_) => false,
+            };
+            let verdicts: Vec<_> = report
+                .gates
+                .iter()
+                .filter(|gate| gate.check == Check::Pad(pad))
+                .map(|gate| &gate.verdict)
+                .collect();
+            assert_eq!(verdicts.len(), 1, "{name}: pad {pad:?} has one pad gate");
+            assert_eq!(
+                matches!(verdicts[0], Verdict::Exempt(_)),
+                none,
+                "{name}: pad {pad:?} exempt exactly when NONE"
+            );
+        }
+        let failed: Vec<_> = report
+            .gates
+            .iter()
+            .filter(|gate| gate.verdict == Verdict::Fail)
+            .map(|gate| format!("{:?} {:.2}", gate.check, gate.value))
+            .collect();
+        assert!(report.passes(), "{name} fails QA: {failed:?}");
+    }
+}
+
+/// QA's every gate on the NIMBLE-line kits.
+#[test]
+#[ignore = "prints the kit gates"]
+fn nimble_line_kits_gates() {
+    use chimera_desktop::factory_sounds::qa::kit;
+    let all = build::sources(std::path::Path::new(SOURCES)).unwrap();
+    for name in ["NIMBLE", "6OH6", "8OH8", "9OH9"] {
+        let src = all.iter().find(|src| src.name.as_str() == name).unwrap();
+        let report = kit::gates(src).unwrap();
+        for gate in &report.gates {
+            println!(
+                "{name} {:?} {:.2} {:?}",
+                gate.check, gate.value, gate.verdict
+            );
+        }
     }
 }

@@ -15,7 +15,7 @@ use crate::dsp::modulator::EnvSpeed;
 use crate::dsp::tape_engine::params::Retrig;
 use crate::params::{ENV_SPECS, EnvParams, FILTER_SPECS, FilterParams, OUT_SPECS, OutParams};
 
-use super::laws::spec;
+use super::laws::{MACHINE_NAMES, has_knob};
 use super::sound::{
     Amount, AmpMode, EnvDecay, EnvPos, LfoMode, PadAmp, PadEnv, PadFilter, PadLfo, PadRoute,
     RouteDest, RouteSource,
@@ -65,17 +65,6 @@ impl PadParams {
         Self::knob_of(id).map(|k| f32::from(KnobSet::defaults(m).get(k).get().get()))
     }
 }
-
-/// MACHINE's names, in `PadMachine::ALL`'s order: NONE last (ADR 0318).
-static MACHINE_NAMES: [&str; PadMachine::ALL.len()] = {
-    let mut n = [PadMachine::NONE_NAME; PadMachine::ALL.len()];
-    let mut i = 0;
-    while i < Machine::ALL.len() {
-        n[i] = spec(Machine::ALL[i]).name;
-        i += 1;
-    }
-    n
-};
 
 const CHOKE_NAMES: [&str; 5] = ["OFF", "A", "B", "C", "D"];
 const RETRIG_NAMES: [&str; 2] = ["STACK", "CUT"];
@@ -214,7 +203,7 @@ impl Block for Pad {
         let u7 = |v: f32| U7::new(v as u8).unwrap_or(U7::MAX);
         if let Some(k) = PadParams::knob_of(id) {
             if let PadMachine::Machine(m) = self.machine()
-                && spec(m).knob(k).is_some()
+                && has_knob(m, k)
             {
                 self.knobs_mut().set(k, KnobValue::new(u7(v)));
             }

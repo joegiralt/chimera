@@ -7,7 +7,7 @@
 use chimera_core::block::DiskCode;
 use chimera_core::dsp::drum::laws::{
     BurstParams, ClapCount, Hardness, KernelParams, Law, MetalParams, NoiseTone, PlainParams,
-    ToneParams, resolve, spec,
+    ToneParams, resolve,
 };
 use chimera_core::dsp::drum::types::{Knob, KnobSet, KnobValue, Machine, PerSecond};
 use chimera_midi::value::U7;
@@ -463,6 +463,8 @@ fn field(m: Machine, k: Knob, p: &KernelParams) -> Option<f32> {
         }
         (Plain(PlainParams::Impulse { width, .. }), G) => width.get(),
         (Plain(PlainParams::Noise(p)), A) => p.decay.get(),
+        // NIMBLE's reads are its knobs' laws, typed in bank 2 (ADR 0381).
+        (KernelParams::Nimble(nimble), knob) => nimble.reads().get(knob),
         _ => return None,
     })
 }
@@ -588,4 +590,11 @@ fn jingle_ring_stops_short_of_self_oscillation() {
     let law = spec(Machine::MetalJingle).knob(Knob::F).unwrap().law;
     assert_eq!(law.at(kv(127)), 0.945);
     assert_eq!(law.at(kv(64)), 0.5 + (0.95 - 0.5) * (64.0 / 127.0));
+}
+
+/// A machine's spec: a host links bank 2's own, so NIMBLE's is there.
+fn spec(
+    machine: chimera_core::dsp::drum::types::Machine,
+) -> &'static chimera_core::dsp::drum::laws::MachineSpec {
+    chimera_core::dsp::drum::laws::spec(machine).expect("a host's specs are all linked")
 }

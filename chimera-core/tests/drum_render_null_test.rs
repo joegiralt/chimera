@@ -103,9 +103,11 @@ const BEFORE: &[(Machine, u64)] = &[
 #[test]
 fn every_machine_renders_as_before() {
     let kit = Kit::init();
-    let now: Vec<(Machine, u64)> = Machine::ALL
-        .into_iter()
-        .map(|m| (m, print(m, &kit)))
+    // Slice 1's machines: NIMBLE's (ADR 0381) have their own goldens
+    // (`nimble_test`).
+    let now: Vec<(Machine, u64)> = Machine::ALL[..Machine::SLICE_1]
+        .iter()
+        .map(|&m| (m, print(m, &kit)))
         .collect();
     assert_eq!(now, BEFORE);
 }

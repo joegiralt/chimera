@@ -16,7 +16,10 @@ mod machine;
 mod units;
 mod variety;
 
-pub use machine::{Kernel, KernelBill, Machine, PadMachine, PulsePace, Ticking};
+pub use machine::{
+    CLAP_BILL, HAT_BILL, Kernel, KernelBill, Machine, NimbleKernel, NimbleMachine, PadMachine,
+    PulsePace, RESONATOR_BILL, SNARE_BILL, Ticking,
+};
 pub use units::{Gain, HitSeed, PerSecond, Ratio, SampleRate, Seconds, Semis};
 pub use variety::{HitVariety, KIT_VARIETY_BYTES, KitVariety, KitVarietyBytes, VariedHit, Variety};
 
@@ -600,6 +603,63 @@ impl Kit {
             variety: KitVariety::DEFAULT,
             kept_variety: None,
         }
+    }
+
+    /// The factory NIMBLE kit (ADR 0381): DRUM INIT's layout on NIMBLE's
+    /// line, its pads' sound INIT's. 1 BD (the 808 the owner heard), 2 SD,
+    /// 3 RIM, 4 CLAP, 5–7 TOM low to high, 8 HAT closed, 9 open, 10 a long
+    /// HAT for the cymbal, 11 BD at the 909 settings, 12 a two-clap snap.
+    /// The hats choke together (C), RIM and CLAP (A), the upper toms (B):
+    /// eight voice groups. `tools/factory-sounds/drum.toml`'s NIMBLE is
+    /// this kit (`factory_kits_test`). Host only: the firmware links none.
+    pub fn nimble() -> Kit {
+        use ChokeGroup::{A, B, C, Off};
+        use Machine::{NimbleBd, NimbleClap, NimbleHat, NimbleRim, NimbleSd, NimbleTom};
+        type Row = (Machine, ChokeGroup, &'static [(Knob, u8)]);
+        let rows: [Row; PadId::ALL.len()] = [
+            (NimbleBd, Off, &[]),
+            (NimbleSd, Off, &[]),
+            (NimbleRim, A, &[]),
+            (NimbleClap, A, &[]),
+            (NimbleTom, Off, &[(Knob::A, 30)]),
+            (NimbleTom, B, &[(Knob::A, 50)]),
+            (NimbleTom, B, &[(Knob::A, 70)]),
+            (NimbleHat, C, &[(Knob::B, 20)]),
+            (NimbleHat, C, &[(Knob::B, 80)]),
+            (
+                NimbleHat,
+                C,
+                &[(Knob::A, 40), (Knob::B, 105), (Knob::C, 80)],
+            ),
+            (
+                NimbleBd,
+                Off,
+                &[
+                    (Knob::A, 55),
+                    (Knob::B, 45),
+                    (Knob::C, 70),
+                    (Knob::D, 25),
+                    (Knob::E, 60),
+                    (Knob::F, 40),
+                ],
+            ),
+            (
+                NimbleClap,
+                Off,
+                &[(Knob::B, 20), (Knob::C, 10), (Knob::E, 30)],
+            ),
+        ];
+        let mut kit = Kit::init();
+        for (pad, (machine, choke, knobs)) in PadId::ALL.into_iter().zip(rows) {
+            let mut set = KnobSet::defaults(machine);
+            for &(knob, value) in knobs {
+                set.set(knob, KnobValue(U7::new(value).unwrap_or(U7::MAX)));
+            }
+            let sound = *kit.pad(pad).sound();
+            *kit.pad_mut(pad) =
+                Pad::new(machine, set, U7::MAX, Pan::CENTRE, choke, Retrig::Cut).with_sound(sound);
+        }
+        kit
     }
 
     pub const fn pad(&self, p: PadId) -> &Pad {

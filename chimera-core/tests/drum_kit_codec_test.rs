@@ -10,7 +10,6 @@
 mod common;
 
 use chimera_core::dsp::Unit;
-use chimera_core::dsp::drum::laws::spec;
 use chimera_core::dsp::drum::sound::{
     Amount, AmpMode, EnvDecay, EnvPos, LfoMode, PAD_SOUND_BYTES, PadEnv, PadFilter, PadRoute,
     PadSound, RouteDest, RouteId, RouteSource,
@@ -779,4 +778,11 @@ fn slice1_rule_reads_the_finished_sound() {
         let s = q.kit(a).pad(n).sound().filter();
         assert_eq!((s.kind(), s.mode()), (FilterKind::Dirty, FilterMode::Hp12));
     }
+}
+
+/// A machine's spec: a host links bank 2's own, so NIMBLE's is there.
+fn spec(
+    machine: chimera_core::dsp::drum::types::Machine,
+) -> &'static chimera_core::dsp::drum::laws::MachineSpec {
+    chimera_core::dsp::drum::laws::spec(machine).expect("a host's specs are all linked")
 }

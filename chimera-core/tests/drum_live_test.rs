@@ -267,23 +267,23 @@ fn machine_knobs_stay_latched() {
     assert_eq!(held, edited);
 }
 
-/// No publish, no read: `sound_if_newer` is `None` while the view's `seq`
+/// No publish, no read: `pad_if_newer` is `None` while the view's `seq`
 /// stands, a publish that changes nothing included.
 #[test]
 fn no_publish_no_read() {
     let mut k = kit();
     let (mut w, _r) = rig(&k);
     let mut seen = KIT_VIEW.seq(P1);
-    assert_eq!(KIT_VIEW.sound_if_newer(P1, pad(9), &mut seen), None);
+    assert_eq!(KIT_VIEW.pad_if_newer(P1, pad(9), &mut seen), None);
     w.publish(P1, &k);
-    assert_eq!(KIT_VIEW.sound_if_newer(P1, pad(9), &mut seen), None);
+    assert_eq!(KIT_VIEW.pad_if_newer(P1, pad(9), &mut seen), None);
     edit(&mut k, 9, |s| s.filter_mut().set_cutoff(Hz::new(800.0)));
     w.publish(P1, &k);
     let s = KIT_VIEW
-        .sound_if_newer(P1, pad(9), &mut seen)
+        .pad_if_newer(P1, pad(9), &mut seen)
         .expect("a publish");
-    assert_eq!(s.filter().cutoff(), Hz::new(800.0));
-    assert_eq!(KIT_VIEW.sound_if_newer(P1, pad(9), &mut seen), None);
+    assert_eq!(s.sound().filter().cutoff(), Hz::new(800.0));
+    assert_eq!(KIT_VIEW.pad_if_newer(P1, pad(9), &mut seen), None);
 }
 
 /// An AMP DECAY turned down on a ringing hit ends it; untouched, it rings

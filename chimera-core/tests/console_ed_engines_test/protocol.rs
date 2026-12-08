@@ -299,16 +299,17 @@ fn writes_editor_engines_fixture() {
     );
 }
 
-/// ADR 0318: NONE is MACHINE's last option and a panel of its own (no
-/// knobs); the editor sets it by its number and reads it back.
+/// ADR 0318: NONE is a MACHINE option, its number 12 past slice 1's
+/// (NIMBLE's follow it, ADR 0381), and a panel of its own (no knobs); the
+/// editor sets it by its number and reads it back.
 #[test]
 fn none_is_a_machine_option_and_panel() {
     let mut f = fake(EngineType::Drum);
     let text = page_texts(&mut f, EngineType::Drum).join("");
-    let none = Machine::ALL.len();
+    let none = Machine::SLICE_1;
     assert!(
         text.contains(&format!("opt PAD1.MACHINE {none} \"NONE\"\n")),
-        "NONE listed last"
+        "NONE at 12"
     );
     assert!(text.contains("panel PAD1_MCH NONE\n"));
     let (_, m, _) = since(&mut f, 0);

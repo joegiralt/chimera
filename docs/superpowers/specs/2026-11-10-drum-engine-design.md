@@ -229,3 +229,7 @@ From the physical-modelling survey (private notes physical modelling models.md`,
 - **Hunt–Crossley mallet** (Avanzini & Marogna, TASLP 2010; Stulov felt): contact force F = kζ^α + λζ^α·ζ̇, so contact time follows velocity and **a soft hit is darker, not just quieter**. It becomes the MALLET and STICK exciters' law (see TRANS: exciters for BODY), with HARDNESS and MASS. The contact is a delay-free loop: solve it with a precomputed table or a fixed 1–3-step iteration, never an open-ended loop (the audio thread never blocks); clamp it and check by ear (Papetti et al., TASLP 2011). Cost negligible on average: it runs 1–5 ms a hit.
 - **Provenance:** papers only (CC-BY or equations); avoid the Sound Design Toolkit's code (GPLv3). Patent search still owed before release (the survey's note).
 - **Order:** host prototypes in `chimera-utils/src/drums/` with `just drum-render` renders for the owner's ear first; then the unit's cycle count.
+
+## NIMBLE, the cheap line (owner 2026-12-04, ADR 0381)
+
+After the drum-lines report's clean-room prototypes, the owner chose to ship a cheap line in 0.4.1 beside the machines above, which keep their names: NIMBLE BD, TOM and RIM on one resonator kernel, NIMBLE SD, NIMBLE HAT (closed and open by DECAY) and NIMBLE CLAP. Codes 14–19, MACHINE values 13–18 after NONE's 12. Their knobs are live on a ringing hit, glided and ramped a sample. Kernels in bank 2's S6. The factory kit NIMBLE plays them in INIT's layout. 2OP, the ROM layer and BODY stay in 0.5.
