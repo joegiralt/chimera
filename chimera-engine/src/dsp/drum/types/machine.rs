@@ -94,7 +94,8 @@ impl NimbleMachine {
             NimbleMachine::Sd => "NIMBLE SD",
             NimbleMachine::Hat => "NIMBLE HAT",
             NimbleMachine::Clap => "NIMBLE CLAP",
-            NimbleMachine::Cowbell => "NIMBLE COWBELL",
+            // NIMBLE COWBELL would crowd its icon (`every_machine_name_fits_beside_its_icon`).
+            NimbleMachine::Cowbell => "NIMBLE BELL",
         }
     }
 
@@ -157,8 +158,13 @@ pub const SNARE_BILL: Cost = Cost(297);
 pub const HAT_BILL: Cost = Cost(267);
 /// NIMBLE CLAP: turned read 351.
 pub const CLAP_BILL: Cost = Cost(272);
-/// UNIT-FIT, NIMBLE COWBELL (ADR 0386): no unit reading yet.
-pub const COWBELL_BILL: Cost = Cost(0);
+/// UNIT-FIT, NIMBLE COWBELL (ADR 0386): no unit reading yet. Host
+/// estimate from HAT's reading scaled by the M7 static counts
+/// (`tools/loop_count.py`, orbit release ELF): HAT's loop 120 a sample
+/// against COWBELL's 60, beside the 15 of `nimble::render` and a glide's
+/// 37 both share; HAT's kernel read 265 for its count of 172, so COWBELL's
+/// 112 reads about 173. Billed 225, 30 % over, until the unit reads it.
+pub const COWBELL_BILL: Cost = Cost(225);
 
 /// A pad's machine. Codes are permanent (ADR 0045): later machines take
 /// the next free code, and a code is never reused.

@@ -26,8 +26,9 @@ const INTERVAL: f32 = 800.0 / 540.0;
 /// edges don't land together.
 const PHASES: [u32; 2] = [0, 0x5000_0000];
 
-/// The output level at velocity 127: NIMBLE HAT's peak, near enough.
-const GAIN: f32 = 1.6;
+/// The output level at velocity 127: its defaults peak near −3 dBFS, as
+/// NIMBLE BD's, SD's and CLAP's do.
+const GAIN: f32 = 1.0;
 
 ramped! {
     /// Its live coefficients but the squares' increments.
@@ -151,7 +152,10 @@ impl Cowbell {
     }
 
     /// A ramp done: on its target exactly.
-    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.cowbell.land"))]
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_nimble.cowbell.land")
+    )]
     pub(super) fn land(&mut self) {
         let live = &mut self.live;
         if live.ramp == Ramp::Moving {

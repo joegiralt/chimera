@@ -17,8 +17,8 @@ mod units;
 mod variety;
 
 pub use machine::{
-    CLAP_BILL, COWBELL_BILL, HAT_BILL, Kernel, KernelBill, Machine, NimbleKernel, NimbleMachine, PadMachine,
-    PulsePace, RESONATOR_BILL, SNARE_BILL, Ticking,
+    CLAP_BILL, COWBELL_BILL, HAT_BILL, Kernel, KernelBill, Machine, NimbleKernel, NimbleMachine,
+    PadMachine, PulsePace, RESONATOR_BILL, SNARE_BILL, Ticking,
 };
 pub use units::{Gain, HitSeed, PerSecond, Ratio, SampleRate, Seconds, Semis};
 pub use variety::{HitVariety, KIT_VARIETY_BYTES, KitVariety, KitVarietyBytes, VariedHit, Variety};

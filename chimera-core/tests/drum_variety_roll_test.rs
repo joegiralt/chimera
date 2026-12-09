@@ -109,6 +109,7 @@ fn a_roll_keeps_what_plays_the_pad_and_its_tuning() {
                 Machine::ToneSnare => &[Knob::A, Knob::C, Knob::G],
                 Machine::ToneCowbell => &[Knob::A, Knob::C, Knob::H],
                 Machine::ToneCymbal => &[Knob::A, Knob::H],
+                Machine::NimbleCowbell => &[Knob::A, Knob::G],
                 Machine::PlainImpulse => &[Knob::A, Knob::C, Knob::D, Knob::G],
                 Machine::ToneClap | Machine::NimbleClap => &[Knob::C],
                 Machine::BodyShaker | Machine::PlainNoise => &[],

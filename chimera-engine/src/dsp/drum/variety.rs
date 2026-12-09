@@ -320,9 +320,9 @@ static ROWS: [Row; Machine::ALL.len()] = [
         pitch: pitch(8.0),
         cells: cells(&[
             cell(B, Scale(0.10)),
-            hit(C, Scale(0.15)),
+            cell(C, Scale(0.15)),
             cell(D, Travel(0.05)),
-            hit(E, Cents(150.0)),
+            hit(E, Cents(100.0)),
             cell(F, Travel(0.05)),
         ]),
     },
