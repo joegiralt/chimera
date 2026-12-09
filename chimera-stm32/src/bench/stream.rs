@@ -13,7 +13,8 @@ pub(super) const STREAM_RATE: u16 = 24_000;
 /// KB/s. A held streamed voice that fast spans a chunk edge every 80
 /// blocks or so, never every block: HIT strikes every block instead, each
 /// a new start on its head and its ring asked again. (COST_STREAM's +100
-/// was measured at C4 − 4 to + 3, under the old 466 KB/s placeholder.)
+/// was measured at C4 − 4 to + 3, under the old 466 KB/s placeholder; the
+/// 0.4.1 unit read +101 and +94 here, ADR 0384.)
 pub(super) const STREAM_LOW: u8 = 53;
 
 /// A TAPE STREAM row: its label, the Sound over WALK with TAPE and AGE at
@@ -223,7 +224,7 @@ pub(super) fn strike(
 /// TAPE STREAM (slice 1 § 10.4, private #596): each row's eight voices streamed
 /// less the same eight on RAM sources (the LOOP row's), cold, over 8:
 /// what streaming adds a voice, `refresh_bills` and the ports in:
-/// `COST_STREAM`'s measure. `None` rings: not lent, nothing timed.
+/// `COST_STREAM`'s measure, printed over it. `None` rings: not lent, nothing timed.
 #[inline(never)]
 pub(super) fn stream_page(
     (inst_slot, fx_slot, shared_slot): Slots<'_>,
@@ -276,12 +277,14 @@ pub(super) fn stream_page(
         match (streamed, ram) {
             (Some((s, n)), Some(r)) => {
                 let per = s.saturating_sub(r) / BENCH_SOURCES as u32;
-                // Within `FmtBuf`'s 32: +PER over the 8 voices' STREAMED/RAM
-                // cycles, S streams, U underruns.
+                // Within `FmtBuf`'s 32: +PER/its bill `COST_STREAM` (ADR
+                // 0384), the 8 voices' STREAMED-RAM cycles, S streams, U
+                // underruns.
                 let _ = write!(
                     line,
-                    "{} +{per} {s}/{r} S{n} U{}",
+                    "{} +{per}/{} {s}-{r} S{n} U{}",
                     row.0,
+                    COST_STREAM.0,
                     st.stats.underruns.load(Ordering::Relaxed)
                 );
             }

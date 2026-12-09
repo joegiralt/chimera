@@ -11,7 +11,9 @@ use common::InstRig;
 use common::tape::{OneSource, held_plain, sine};
 
 use chimera_core::dsp::tape_engine::heads::loop_extra;
-use chimera_core::dsp::tape_engine::{COST_LOOP, COST_PING, COST_TRON, TapeMachine, Way};
+use chimera_core::dsp::tape_engine::{
+    COST_LOOP, COST_PING, COST_TRON, Direction, TapeMachine, TapeModel, Tron, Way,
+};
 use chimera_core::hw::{Cost, SampleBudget};
 use chimera_core::note_queue::{NoteEvent, NoteKind};
 use chimera_core::params::{EngineType, ParamSnapshot};
@@ -155,5 +157,81 @@ fn admission_books_the_loop_and_holds_it() {
             held_on.0 >= model.0 + extra,
             "note {note}: held {held_on:?}"
         );
+    }
+}
+
+/// The 0.4.1 unit's TAPE COLD rows (rev V, main 0bb80398, ADR 0384): each
+/// loop row, set up as bench-tape sets it on its source, books at note-on
+/// at or over what it read a voice. The bench used to print the model's
+/// floor beside these (596 for LOOP 64), not the band booked over it.
+#[test]
+fn the_0_4_1_rows_book_over_their_readings() {
+    // bench-tape's `tiny`: SIZE 0, XFADE ½, ROOT 0, `inc` at the clamp.
+    fn tiny(p: &mut ParamSnapshot, d: Direction) {
+        (p.tape.machine, p.tape.direction) = (TapeMachine::of(TapeModel::Walk), d);
+        (p.tape.size, p.tape.xfade, p.tape.root) = (0.0, 0.5, 0.0);
+    }
+    fn reverse(p: &mut ParamSnapshot) {
+        (p.tape.start, p.tape.end) = (1.0, 0.0);
+    }
+    let least = held_plain(&sine(24_000, 16.0, 64), 24_000);
+    let short = held_plain(&sine(8_000, 16.0, 1_024), 8_000);
+    let long = held_plain(&sine(24_000, 100.0, 12_000), 24_000);
+    type Setup = fn(&mut ParamSnapshot);
+    let rows: [(&str, &[u8], Setup, u32); 8] = [
+        ("LOOP 64", &least, |p| tiny(p, Direction::Loop), 636),
+        (
+            "REV 64",
+            &least,
+            |p| {
+                tiny(p, Direction::Loop);
+                reverse(p);
+            },
+            623,
+        ),
+        ("PING 64", &least, |p| tiny(p, Direction::Ping), 505),
+        ("LOOP 256", &short, |p| tiny(p, Direction::Loop), 507),
+        (
+            "REV 256",
+            &short,
+            |p| {
+                tiny(p, Direction::Loop);
+                reverse(p);
+            },
+            491,
+        ),
+        ("PING 256", &short, |p| tiny(p, Direction::Ping), 407),
+        (
+            "TRON",
+            &least,
+            |p| {
+                tiny(p, Direction::Forward);
+                p.tape.tron = Tron::On;
+            },
+            779,
+        ),
+        (
+            "LOOP 40",
+            &long,
+            |p| (p.tape.size, p.tape.xfade) = (0.55, 0.5),
+            621,
+        ),
+    ];
+    for (name, held, setup, read) in rows {
+        let mut src = OneSource::new(held);
+        let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
+        let mut p = ParamSnapshot::for_engine(EngineType::Tape);
+        (p.tape.tape, p.tape.age) = (0.5, 0.5);
+        setup(&mut p);
+        *rig.shared.parts[0].params = p;
+        rig.shared.parts[0].source = Some(src.id);
+        let ev = NoteEvent {
+            channel: rig.shared.parts[0].mix.channel,
+            note: MidiNote::new(120).unwrap(),
+            kind: NoteKind::On(Velocity::DEFAULT),
+        };
+        rig.inst.handle_with(ev, &rig.shared, &src.view());
+        let booked = rig.inst.allocator().sounding_cost().0;
+        assert!(booked >= read, "{name}: booked {booked} < read {read}");
     }
 }

@@ -164,8 +164,9 @@ pub const COST_AGE: Cost = Cost(30);
 /// and HIT both +100 a voice over the same eight on RAM sources; the gain's
 /// `vdiv.f32` a sample (14 cycles, not pipelined, the ELF's `render_reads`)
 /// is gone since, and at rest so is its loop (private #698): 100 − 14, rounded up.
-/// The unit's bench re-measures it once the card's stress run frees it.
-pub const COST_STREAM: Cost = Cost(90);
+/// The 0.4.1 unit (TAPE STREAM, rev V, main 0bb80398) reads LOOP +101 and
+/// HIT +94: 101 rounded up to 5 (ADR 0384).
+pub const COST_STREAM: Cost = Cost(105);
 /// TRANSWAVE's pitch can cross a level (`COST_WAVE_LEVEL`) in a note past
 /// this many cents: the hysteresis' 0.35 to 0.715 step, ±6.2 st.
 pub const LEVEL_CENTS: f32 = 620.0;
