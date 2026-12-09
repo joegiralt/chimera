@@ -56,7 +56,7 @@ pub use onsets::Onsets;
 #[cfg(any(test, feature = "test-support"))]
 pub use onsets::{
     CHECK, DRUM_START, FIRST_START, LONGEST_LINE, ONSET_PERCENT, PLUCK_LINE, PLUCK_START, START,
-    VA_START, WAIT_CAP,
+    VA_START, VARIED_START, WAIT_CAP, drum_start,
 };
 pub use shared::{AudioShared, PartAudio, RESNAP_GLIDE_MS};
 use shared::{new_sound, shares_of};

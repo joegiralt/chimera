@@ -25,14 +25,17 @@ fn a_bumped_cowbell_bills_its_head_then_its_plateau() {
     let bell = key(pad(11));
     let mut k = Kit::DEFAULT;
     k.pad_mut(pad(11)).knobs_mut().set(Knob::B, at(127));
-    assert_eq!(kernel_booked(&mut w, &k, bell, 0), Some(billed(700)));
+    assert_eq!(
+        kernel_booked(&mut w, &k, bell, 0),
+        Some(Machine::ToneCowbell.cost().0)
+    );
     k.pad_mut(pad(11)).knobs_mut().set(Knob::H, at(127));
     assert_eq!(kernel_booked(&mut w, &k, bell, 0), Some(billed(2000)));
     assert_eq!(kernel_booked(&mut w, &k, bell, 1), Some(billed(2000)));
     // 200 ms on, the 6 ms bump is spent.
     assert_eq!(
         kernel_booked(&mut w, &k, bell, SR_BLOCKS / 5),
-        Some(billed(700))
+        Some(Machine::ToneCowbell.cost().0)
     );
 }
 
@@ -44,12 +47,15 @@ fn a_swept_impulse_bills_its_sweep_then_its_plateau() {
     let imp = key(pad(3));
     let mut k = Kit::DEFAULT;
     k.pad_mut(pad(3)).knobs_mut().set(Knob::B, at(127));
-    assert_eq!(kernel_booked(&mut w, &k, imp, 0), Some(billed(600)));
+    assert_eq!(
+        kernel_booked(&mut w, &k, imp, 0),
+        Some(Machine::PlainImpulse.cost().0)
+    );
     k.pad_mut(pad(3)).knobs_mut().set(Knob::C, at(64));
     assert_eq!(kernel_booked(&mut w, &k, imp, 0), Some(billed(1300)));
     assert_eq!(
         kernel_booked(&mut w, &k, imp, SR_BLOCKS / 5),
-        Some(billed(600))
+        Some(Machine::PlainImpulse.cost().0)
     );
 }
 
@@ -68,7 +74,10 @@ fn a_floored_impulse_bills_its_floor_and_its_sweep() {
     for (kn, v) in [(Knob::A, 127), (Knob::B, 127), (Knob::G, 127)] {
         knobs.set(kn, at(v));
     }
-    assert_eq!(kernel_booked(&mut w, &k, 60, 0), Some(billed(600)));
+    assert_eq!(
+        kernel_booked(&mut w, &k, 60, 0),
+        Some(Machine::PlainImpulse.cost().0)
+    );
     assert_eq!(kernel_booked(&mut w, &k, 72, 0), Some(billed(2000)));
     assert_eq!(
         kernel_booked(&mut w, &k, 72, SR_BLOCKS / 5),
@@ -86,7 +95,7 @@ fn a_floored_impulse_bills_its_floor_and_its_sweep() {
     assert_eq!(kernel_booked(&mut w, &k, 60, 0), Some(billed(2700)));
     assert_eq!(
         kernel_booked(&mut w, &k, 60, SR_BLOCKS / 2),
-        Some(billed(600))
+        Some(Machine::PlainImpulse.cost().0)
     );
     // The dearest bill there is: a DRUM voice's with no kit read.
     assert_eq!(KernelBill::MAX_COST.0, billed(2700));

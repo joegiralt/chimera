@@ -44,7 +44,7 @@ pub(super) const HOLD: fn(&mut ParamSnapshot, u32) -> Hit = |_, _| Hit::Hold;
 /// TINY's cases, each in its own model's bill: SIZE 0 on the fewest
 /// frames, then each in its shortest legal loop at XFADE ½.
 #[unsafe(link_section = ".bank2.rodata.bench")]
-pub(super) static TAPE_ROWS: [TapeRow; 20] = [
+pub(super) static TAPE_ROWS: [TapeRow; 21] = [
     ("LOOP", Tapes::Long, |p| p.tape.xfade = 0.5, HOLD),
     (
         "STRETCH",
@@ -132,6 +132,13 @@ pub(super) static TAPE_ROWS: [TapeRow; 20] = [
             p.tape.size = 1.0;
             p.tape.slice = chimera_engine::dsp::tape_engine::SliceCode::new(17);
         },
+        |_, _| Hit::Again,
+    ),
+    // INIT TAPE as it ships, its CLEAN LP4 at the open top (ADR 0374).
+    (
+        "TAPE 1SHOT",
+        Tapes::Long,
+        |p| *p = snapshot(EngineType::Tape),
         |_, _| Hit::Again,
     ),
     (

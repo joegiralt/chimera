@@ -30,7 +30,7 @@ use chimera_board::{Display, bench_screen};
 use chimera_core::console::Report;
 use chimera_core::ui::fmt::FmtBuf;
 use chimera_core::ui::{draw, theme};
-use chimera_engine::addr::{BlockRef, ParamAddr};
+use chimera_engine::addr::{BlockRef, Op, ParamAddr};
 use chimera_engine::audio_out::{DacSample, interleave};
 use chimera_engine::dsp::SendLevel;
 use chimera_engine::dsp::algo::algorithms::AlgoId;

@@ -205,7 +205,7 @@ impl Rig {
                 let line = 48_000.0 / (440.0 * 2f64.powf(semis / 12.0));
                 PLUCK_START + PLUCK_LINE * line.min(LONGEST_LINE)
             }
-            EngineType::Drum => DRUM_START,
+            EngineType::Drum => f64::from(DRUM_START.0),
             EngineType::Algo | EngineType::Tape => START,
         };
         let parts = |number: u8| {
@@ -217,7 +217,8 @@ impl Rig {
             + self.inst.bus_cost().0 as f32
             + chimera_core::budget::CONTROL_RESERVE.0 as f32
             + self.inst.part_terms_now().0 as f32;
-        if !starts.is_empty() {
+        // A block of DRUM hits alone reads no first start (ADR 0383).
+        if !starts.is_empty() && engine != EngineType::Drum {
             cost += FIRST_START.0 as f32;
         }
         // The check's own, on a paced drain.
@@ -583,16 +584,18 @@ fn drum_burst(hz: u32, kit: BurstKit) -> (Vec<(f32, usize)>, Vec<PadId>) {
 /// steal fades. Its peak, and no block past its deadline but the one
 /// `WAIT_CAP` lets go; on rev V, every choke group's last pad struck
 /// sounds at the end. Before ADR 0379, booked at the kit's costliest, INIT
-/// peaked at 105.4 % and 140.1 %, no chokes at 100.8 % and 110.9 %.
+/// peaked at 105.4 % and 140.1 %, no chokes at 100.8 % and 110.9 %; ADR
+/// 0379's at its unfitted start, 99.5 %, 113.4 %, 90.0 % and 91.5 %. At
+/// ADR 0383's unit-fitted bills and start, every block is under the net.
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
 fn a_drum_burst_is_paced_by_its_hits() {
     for (kit, hz, peak) in [
-        (BurstKit::Init, CPU_HZ_REV_V, 99.5),
-        (BurstKit::Init, CPU_HZ_REV_Y, 113.4),
-        (BurstKit::NoChokes, CPU_HZ_REV_V, 90.0),
-        (BurstKit::NoChokes, CPU_HZ_REV_Y, 91.5),
+        (BurstKit::Init, CPU_HZ_REV_V, 83.2),
+        (BurstKit::Init, CPU_HZ_REV_Y, 87.7),
+        (BurstKit::NoChokes, CPU_HZ_REV_V, 87.2),
+        (BurstKit::NoChokes, CPU_HZ_REV_Y, 92.7),
     ] {
         let (run, pads) = drum_burst(hz, kit);
         println!("{kit:?} {hz}: {:.1} % {run:?} {pads:?}", worst(&run));
@@ -625,10 +628,12 @@ fn a_drum_burst_is_paced_by_its_hits() {
 }
 
 /// The NIMBLE kit (ADR 0381) struck whole beside a held VA triad: every
-/// hit taken, every group's last pad and the chord sounding, no block
-/// late, rev V and Y (INIT alone: 99.5 % and 113.4 %). Its 8 groups and a
-/// triad leave a voice for the chokes' fades; a 4-note chord fills the
-/// pool, and rev Y's paced hits then steal a chord voice.
+/// hit taken, every group's last pad and the chord sounding, rev V and Y.
+/// At ADR 0383's starts rev V's blocks stay under the net; rev Y's last
+/// three hits wait out the cap, whose block reads 100.1 % (79.0 % and 88.0
+/// % at ADR 0381's unfitted start). Its 8 groups and a triad leave a voice
+/// for the chokes' fades; a 4-note chord fills the pool, and rev Y's paced
+/// hits then steal a chord voice.
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
@@ -666,7 +671,8 @@ fn a_nimble_kit_strikes_whole_beside_a_held_chord() {
         let run = rig.run(12);
         let most = worst(&run);
         println!("NIMBLE {hz}: {most:.1} % {run:?} {:?}", pads_sounding(&rig));
-        assert!(most < 100.0, "{hz}: {most:.1} % {run:?}");
+        // The block `WAIT_CAP` lets go may pass the net (ADR 0366).
+        assert!(worst(&run[..CAP]) < 95.0, "{hz}: {run:?}");
         assert!((most - peak).abs() < 0.5, "{hz}: {most:.1} for {peak}");
         assert_eq!(run.iter().map(|block| block.1).sum::<usize>(), 12, "{hz}");
         let pads = pads_sounding(&rig);
@@ -704,7 +710,7 @@ fn a_nimble_kit_strikes_whole_beside_a_held_chord() {
 #[cfg(not(feature = "master-tape"))]
 const CHORD: [u8; 3] = [60, 64, 67];
 #[cfg(not(feature = "master-tape"))]
-const NIMBLE_PEAKS: [f32; 2] = [79.0, 88.0];
+const NIMBLE_PEAKS: [f32; 2] = [84.5, 100.1];
 
 /// A block's first hit waits only on its own kit's fade (ADR 0379): Part
 /// 2's kit chokes one of its pads, and while it fades Part 1's first hit

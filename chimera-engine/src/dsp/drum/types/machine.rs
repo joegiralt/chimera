@@ -127,32 +127,22 @@ impl NimbleMachine {
     }
 }
 
-// NIMBLE's kernel bills, cycles a sample (ADR 0381). UNIT-FIT: each is
-// its worst block's static count on the M7 (`tools/loop_count.py`, ADR
-// 0056's formula, the orbit release ELF) × 1.5, the drum-lines report's
-// unit over count, until a unit reading replaces it by ADR 0274's
-// formula. The worst block is a publish's while the knobs glide: the
-// render loop (every coefficient ramped a sample, still or not),
-// `nimble::render`'s quiet check (15), a gliding block's step
-// (`nimble::glide`: the reads eased, typed and the kernel's coefficients
-// worked out with their libm calls) and the publish's follow
-// (`Knobs::follow` with every knob turned: five `exp2f`, three `Law::at`,
-// 857 instructions and 25 divides, 28), each over 64. Still, a hit runs
-// its loop and the check alone.
+// NIMBLE's kernel bills, cycles a sample (ADR 0383, after ADR 0381's
+// counts): each is its machines' costliest whole hit on the unit with
+// its knobs turned (a publish and a glide every block, the follow's
+// decode in it), rounded up to 5, less the 83 of the rest of the voice
+// at INIT's pad. Rev V at 480 MHz, worst marginal block (ADR 0262),
+// main ea6460f6, 2026-12-08. The kernel and the rest can't be told apart
+// in a whole hit: the bill covers both.
 
-/// UNIT-FIT: NIMBLE's resonator (BD, TOM, RIM): loop 65 + 15 + glide 50
-/// (1,799 instructions, 21 divides a block) + follow 28 = 158, × 1.5.
-/// Still: 80.
-pub const RESONATOR_BILL: Cost = Cost(237);
-/// UNIT-FIT: NIMBLE SD: loop 105 + 15 + glide 67 (2,431, 28) + follow 28
-/// = 215, × 1.5. Still: 120.
-pub const SNARE_BILL: Cost = Cost(323);
-/// UNIT-FIT: NIMBLE HAT: loop 120 + 15 + glide 40 (1,489, 13) + follow
-/// 28 = 203, × 1.5. Still: 135.
-pub const HAT_BILL: Cost = Cost(305);
-/// UNIT-FIT: NIMBLE CLAP: loop 90 (a clap's sample) + 15 + glide 38
-/// (1,391, 12) + follow 28 = 171, × 1.5. Still: 105.
-pub const CLAP_BILL: Cost = Cost(257);
+/// NIMBLE's resonator (BD, TOM, RIM): TOM and RIM turned read 351.
+pub const RESONATOR_BILL: Cost = Cost(272);
+/// NIMBLE SD: turned read 380.
+pub const SNARE_BILL: Cost = Cost(297);
+/// NIMBLE HAT: turned read 348.
+pub const HAT_BILL: Cost = Cost(267);
+/// NIMBLE CLAP: turned read 351.
+pub const CLAP_BILL: Cost = Cost(272);
 
 /// A pad's machine. Codes are permanent (ADR 0045): later machines take
 /// the next free code, and a code is never reused.
@@ -303,32 +293,27 @@ impl Machine {
     }
 
     /// Cycles/sample of its kernel (private #951): a hit's `EngineSlot::cost`.
-    /// Each is INIT DRUM's pad struck alone on the unit, whole voice over
-    /// idle × 1.1 by ADR 0056's count, less the 83 the rest of INIT DRUM's
-    /// bill holds (chain, AMP, pads' mods). Unit: `stats` load_pct 80 ms
-    /// after a vel-127 strike, 1 % = 100, rev V at 480 MHz, 9c2cfd1d,
-    /// 2026-11-14. load_pct averages its window, so a hit that ended in it
-    /// reads low (*): those, and the machines INIT DRUM doesn't play, are
-    /// placed from desktop release ns per block against measured
-    /// machines, erring high. COWBELL and IMPULSE are re-read on eb442a48,
-    /// 2026-11-16, at the top of their spread (ADR 0275): their pulses
-    /// rendering as square runs; a sample at a time they bill
-    /// `Ticking::cost` (ADR 0287).
+    /// Each is its machine's whole hit on the unit, rounded up to 5, less
+    /// the 83 the rest of INIT DRUM's bill holds (chain, AMP, pads' mods),
+    /// ADR 0383: the slope of the worst marginal block over 0 to 8 pads
+    /// struck (ADR 0262), DECAY and AMP at 127, VARIETY 0, rev V at 480
+    /// MHz, main ea6460f6, 2026-12-08. JINGLE's reading took 3 hits, the
+    /// most its old bill admitted.
     pub const fn cost(self) -> Cost {
         Cost(match self {
-            Machine::ToneKick => 797,     // 800 (pad 1)
-            Machine::ToneSnare => 797,    // 800 (pad 2)
-            Machine::ToneTom => 687,      // 700 (pads 5–7)
-            Machine::ToneClap => 577,     // 600 (pad 4)
-            Machine::ToneCowbell => 687, // 700 (pad 11, BUMP 0 and the plateau after BUMP; ADR 0287)
-            Machine::ToneCymbal => 1457, // 1400 (pad 10)
-            Machine::MetalHat => 1457,   // 1400 (pad 9, open; closed pad 8 ends inside the window)
-            Machine::MetalJingle => 1677, // est. 1600: unmeasured; desktop 7,000 ns, 1.12 × HAT's 6,250
-            Machine::BodyShaker => 687, // est. 700: pad 12 read 300 *; desktop 1,370 ns, CLAP's 1,360 (600)
-            Machine::PlainSine => 577, // est. 600: unmeasured; desktop 1,100 ns, under CLAP's 1,360 (600)
-            Machine::PlainNoise => 577, // est. 600: unmeasured; desktop 1,090 ns, under CLAP's 1,360 (600)
-            Machine::PlainImpulse => 577, // 600 (pad 3, DECAY 1.12 s head; plateau 500; ADR 0275)
-            // UNIT-FIT (ADR 0381): static counts × 1.5.
+            Machine::ToneKick => 397,     // 480
+            Machine::ToneSnare => 397,    // 480
+            Machine::ToneTom => 312,      // 391
+            Machine::ToneClap => 337,     // 417
+            Machine::ToneCowbell => 417,  // 500 (BUMP 0; bumped, `Ticking`)
+            Machine::ToneCymbal => 887,   // 970
+            Machine::MetalHat => 817,     // 900
+            Machine::MetalJingle => 1017, // 1,100
+            Machine::BodyShaker => 387,   // 468
+            Machine::PlainSine => 207,    // 290
+            Machine::PlainNoise => 217,   // 300
+            Machine::PlainImpulse => 297, // 380 (runs; swept or floored, `Ticking`)
+            // NIMBLE's: their knobs turned.
             Machine::NimbleBd | Machine::NimbleTom | Machine::NimbleRim => RESONATOR_BILL.0,
             Machine::NimbleSd => SNARE_BILL.0,
             Machine::NimbleHat => HAT_BILL.0,

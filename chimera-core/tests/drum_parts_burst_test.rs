@@ -1,0 +1,318 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! DRUM pads struck in one block across several Parts, each Part on its
+//! own channel (the 2026-12-08 unit session's bursts, rev V): the onset
+//! model's pacing against the unit-fitted bills and start terms.
+
+#[path = "common/mod.rs"]
+mod common;
+use std::sync::atomic::Ordering;
+use std::sync::{LazyLock, Mutex, MutexGuard};
+
+use chimera_core::dsp::SendLevel;
+use chimera_core::dsp::drum::types::Kit;
+use chimera_core::dsp::drum::view::{KIT_VIEW, KitWriter, Struck};
+use chimera_core::dsp::fx_bus::FxBus;
+use chimera_core::hw::{CPU_HZ_REV_V, CPU_HZ_REV_Y, SampleBudget};
+use chimera_core::instrument::{
+    AudioShared, BLOCK_OVERHEAD, CHECK, DacBlocks, FIRST_START, Instrument, NoteOrigin, Onsets,
+    START, VA_START, drum_start,
+};
+use chimera_core::note_queue::{
+    InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, ProgramHold, SourceId, Turn,
+};
+use chimera_core::orbit::ring::Harmony;
+use chimera_core::orbit::runner::OrbitRunner;
+use chimera_core::params::EngineType;
+use chimera_core::preset::Sound;
+use chimera_core::project::PartId;
+use chimera_core::scope::ScopeWriter;
+use chimera_core::{MidiChannel, MidiNote, Velocity};
+use chimera_theory::{Chord, Key, PitchClass, Quality, Scale};
+use common::{SR, scope_writer};
+
+const USB: SourceId<2> = SourceId::new(1);
+
+/// The kit writer is the process's: one rig publishes at a time.
+fn kit_writer() -> MutexGuard<'static, KitWriter> {
+    static WRITER: LazyLock<Mutex<KitWriter>> =
+        LazyLock::new(|| Mutex::new(KitWriter::take().expect("the kit writer, once")));
+    WRITER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// What a Part plays in a case: a kit, or a synth Sound for a chord.
+#[derive(Clone, Copy, Debug)]
+enum Plays {
+    Init,
+    Nimble,
+    Algo,
+}
+
+/// Six Parts, Part n on channel n − 1, the first `plays.len()` playing.
+struct Rig {
+    inst: Box<Instrument>,
+    fx: Box<FxBus>,
+    dac: Box<DacBlocks>,
+    scope: ScopeWriter,
+    shared: AudioShared,
+    notes: NoteDrain<'static, 2>,
+    port: NoteProducer<'static>,
+    hz: u32,
+    took: Vec<NoteEvent>,
+    hold: &'static ProgramHold,
+    onsets: Onsets,
+    _writer: MutexGuard<'static, KitWriter>,
+}
+
+fn channel(number: u8) -> MidiChannel {
+    MidiChannel::new(number).unwrap()
+}
+
+fn on(part: u8, key: u8) -> InEvent {
+    InEvent::Note(NoteEvent {
+        channel: channel(part),
+        note: MidiNote::new(key).unwrap(),
+        kind: NoteKind::On(Velocity::new(127).unwrap()),
+    })
+}
+
+impl Rig {
+    fn new(hz: u32, plays: &[Plays]) -> Self {
+        let mut writer = kit_writer();
+        writer.reset();
+        let mut shared = AudioShared::default();
+        for (index, (part, id)) in shared.parts.iter_mut().zip(PartId::ALL).enumerate() {
+            let what = plays.get(index).copied().unwrap_or(Plays::Init);
+            let sound = Sound::init(match what {
+                Plays::Init | Plays::Nimble => EngineType::Drum,
+                Plays::Algo => EngineType::Algo,
+            });
+            *part.params = sound.params.clone();
+            *part.mod_state = sound.mod_state.clone();
+            part.params.out.sends = [SendLevel::OFF; 3];
+            part.mix.channel = channel(index as u8);
+            let kit = match what {
+                Plays::Nimble => Kit::nimble(),
+                Plays::Init | Plays::Algo => Kit::init(),
+            };
+            writer.publish(id, &kit);
+            let _: Option<Struck> = writer.take_hit(id);
+        }
+        chimera_core::midi_in::PROGRAM_PENDING.store(0, Ordering::Relaxed);
+        let sources: &'static NoteSources<2> = Box::leak(Box::new(NoteSources::new()));
+        let (mut producers, notes) = sources.split().unwrap();
+        let port = producers.take(USB).unwrap();
+        let mut rig = Self {
+            inst: Box::new(Instrument::new(SR, SampleBudget::for_cpu(hz))),
+            fx: Box::new(FxBus::new()),
+            dac: Box::new(DacBlocks::new()),
+            scope: scope_writer(),
+            shared,
+            notes,
+            port,
+            hz,
+            took: Vec::new(),
+            hold: Box::leak(Box::new(ProgramHold::new())),
+            onsets: Onsets::default(),
+            _writer: writer,
+        };
+        // ORBIT plays, as through the unit's bursts: its reserve is booked.
+        rig.inst.set_harmony(Some(Harmony {
+            key: Key::new(PitchClass::A, Scale::MINOR),
+            chord: Chord::new(PitchClass::A, Quality::Min),
+        }));
+        for _ in 0..3_000 {
+            rig.block();
+        }
+        rig
+    }
+
+    /// One block through the shells' paced drain; its model in percent
+    /// of the deadline.
+    fn block(&mut self) -> f32 {
+        self.took.clear();
+        let (inst, shared, took) = (&mut *self.inst, &self.shared, &mut self.took);
+        let onsets = &mut self.onsets;
+        onsets.next_block();
+        self.notes.drain_held(self.hold, |_, ev| {
+            if inst.onset(onsets, ev, shared) == Turn::Later {
+                return Turn::Later;
+            }
+            if let InEvent::Note(played) = ev {
+                took.push(played);
+                inst.handle_from(played, shared, NoteOrigin::Live);
+            }
+            Turn::Now
+        });
+        let cost = self.model();
+        self.inst
+            .render(&mut self.fx, &mut self.dac, &self.shared, &mut self.scope);
+        cost
+    }
+
+    /// The block as the unit reads it: the bookings, the reserve, the
+    /// block's floor and each heard start by `onsets.rs`'s terms.
+    fn model(&self) -> f32 {
+        let (mut starts, mut notes) = (0.0, false);
+        for played in &self.took {
+            for (part, id) in self.shared.parts.iter().zip(PartId::ALL) {
+                if part.mix.channel != played.channel {
+                    continue;
+                }
+                starts += match part.params.engine() {
+                    EngineType::Drum => match KIT_VIEW.hit(id, played.note) {
+                        Some(hit) => f64::from(drum_start(hit.variety()).0),
+                        None => 0.0,
+                    },
+                    EngineType::Va => {
+                        notes = true;
+                        VA_START
+                    }
+                    EngineType::Algo | EngineType::Modal | EngineType::Tape => {
+                        notes = true;
+                        START
+                    }
+                };
+            }
+        }
+        let mut cost = f64::from(
+            (BLOCK_OVERHEAD
+                + self.inst.allocator().sounding_cost()
+                + self.inst.bus_cost()
+                + chimera_core::budget::CONTROL_RESERVE
+                + self.inst.part_terms_now()
+                + OrbitRunner::COST
+                + Instrument::BURST)
+                .0,
+        );
+        // A block of DRUM hits alone reads no first start (ADR 0383).
+        if notes {
+            cost += f64::from(FIRST_START.0);
+        }
+        cost += CHECK * self.took.len() as f64 + starts;
+        (cost * 100.0 * 48_000.0 / f64::from(self.hz)) as f32
+    }
+
+    /// `burst` sent in one write, then `blocks` blocks: each block's model
+    /// and note-ons.
+    fn strike(&mut self, burst: &[InEvent], blocks: usize) -> Vec<(f32, usize)> {
+        let dropped = burst.iter().filter(|&&ev| !self.port.push(ev)).count();
+        assert_eq!(dropped, 0, "the queue holds the burst");
+        (0..blocks)
+            .map(|_| {
+                let cost = self.block();
+                (cost, self.took.len())
+            })
+            .collect()
+    }
+}
+
+/// Pads 1 to `pads` of each of `parts` kits, Part by Part, as the unit's
+/// burst script sends them.
+fn pads(parts: u8, pads: u8) -> Vec<InEvent> {
+    (0..parts)
+        .flat_map(|part| (36..36 + pads).map(move |key| on(part, key)))
+        .collect()
+}
+
+fn worst(run: &[(f32, usize)]) -> f32 {
+    run.iter().map(|block| block.0).fold(0.0, f32::max)
+}
+
+/// The block each note-on started in, in the order sent.
+fn started(run: &[(f32, usize)]) -> Vec<usize> {
+    run.iter()
+        .enumerate()
+        .flat_map(|(block, &(_, ons))| std::iter::repeat_n(block, ons))
+        .collect()
+}
+
+/// Blocks a note-on waits at most (`WAIT_CAP`, ADR 0366).
+const CAP: usize = match chimera_core::instrument::WAIT_CAP {
+    Some(blocks) => blocks as usize,
+    None => usize::MAX,
+};
+
+/// The unit's musical bursts (2026-12-08, all under 92 % with no overrun),
+/// with the block their last note-on started in on rev V by the model of
+/// main ea6460f6 (`DRUM_START` 175, ADR 0274's machine bills) and by
+/// ADR 0383's: one kit's twelve pads, three pads of four kits, six of two,
+/// NIMBLE's twelve with an ALGO chord.
+fn musical() -> [(&'static str, Vec<Plays>, Vec<InEvent>, usize, usize); 8] {
+    use Plays::{Algo, Init, Nimble};
+    let mut chord = pads(1, 12);
+    chord.extend([60, 64, 67, 71].map(|key| on(1, key)));
+    [
+        ("INIT 12", vec![Init], pads(1, 12), 4, 3),
+        ("NIMBLE 12", vec![Nimble], pads(1, 12), 1, 2),
+        ("NIMBLE 3x4", vec![Nimble; 4], pads(4, 3), 1, 3),
+        ("NIMBLE 6x2", vec![Nimble; 2], pads(2, 6), 1, 2),
+        ("INIT 3x4", vec![Init; 4], pads(4, 3), 4, 4),
+        ("INIT 4x2", vec![Init; 2], pads(2, 4), 2, 1),
+        ("INIT 6x2", vec![Init; 2], pads(2, 6), 4, 2),
+        ("NIMBLE 12 + ALGO 4", vec![Nimble, Algo], chord, 2, 3),
+    ]
+}
+
+/// The bursts that overran on the unit: 24 and 48 pads across two and
+/// four kits, NIMBLE's (the unit's NIMBLE and 8OH8, both on the line) and
+/// INIT's.
+fn stress() -> [(&'static str, Vec<Plays>, Vec<InEvent>); 4] {
+    use Plays::{Init, Nimble};
+    [
+        ("NIMBLE 12x2", vec![Nimble; 2], pads(2, 12)),
+        ("NIMBLE 12x4", vec![Nimble; 4], pads(4, 12)),
+        ("INIT 12x2", vec![Init; 2], pads(2, 12)),
+        ("INIT 12x4", vec![Init; 4], pads(4, 12)),
+    ]
+}
+
+fn last(run: &[(f32, usize)]) -> usize {
+    run.iter().rposition(|block| block.1 > 0).unwrap_or(0)
+}
+
+/// The unit's musical bursts on rev V: every hit taken by the cap's block,
+/// no block past its deadline, and each burst's last hit where the model
+/// puts it. Billed at their measured starts, NIMBLE's start up to two
+/// blocks (2.7 ms) later than main's model put them; INIT's no later.
+#[cfg(not(feature = "master-tape"))]
+#[test]
+fn the_units_musical_bursts_stay_in_their_blocks() {
+    for (name, plays, burst, before, now) in musical() {
+        let mut rig = Rig::new(CPU_HZ_REV_V, &plays);
+        let run = rig.strike(&burst, 12);
+        println!("{name}: {:.1} % {:?}", worst(&run), started(&run));
+        assert_eq!(started(&run).len(), burst.len(), "{name}: every hit");
+        assert!(worst(&run) < 100.0, "{name}: {run:?}");
+        assert_eq!(last(&run), now, "{name}: {run:?}");
+        assert!(now <= CAP && now <= before + 2, "{name}");
+    }
+}
+
+/// 24 and 48 pads struck in one block across two and four DRUM Parts, rev
+/// V and Y: every block before the cap's stays under the load net, each
+/// paced against the whole instrument, and every hit starts by the cap's
+/// block. That block takes what is left whatever its load (ADR 0366), as
+/// on the unit: its model's peak, pinned.
+#[cfg(not(feature = "master-tape"))]
+#[test]
+fn a_multi_part_burst_is_paced_up_to_the_cap() {
+    let peaks = [
+        (CPU_HZ_REV_V, [110.4, 261.2, 152.6, 297.8]),
+        (CPU_HZ_REV_Y, [168.8, 343.0, 187.0, 361.2]),
+    ];
+    for (hz, peak) in peaks {
+        for ((name, plays, burst), peak) in stress().into_iter().zip(peak) {
+            let mut rig = Rig::new(hz, &plays);
+            let run = rig.strike(&burst, 12);
+            println!("{hz} {name}: {:.1} % {:?}", worst(&run), started(&run));
+            assert_eq!(started(&run).len(), burst.len(), "{name}: every hit");
+            assert_eq!(last(&run), CAP, "{name}: {run:?}");
+            assert!(worst(&run[..CAP]) < 95.0, "{hz} {name}: {run:?}");
+            assert!((run[CAP].0 - peak).abs() < 0.5, "{hz} {name}: {run:?}");
+        }
+    }
+}

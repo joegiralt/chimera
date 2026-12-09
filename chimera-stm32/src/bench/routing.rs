@@ -3,7 +3,7 @@
 
 use super::*;
 
-pub(super) const ROUTING_ROWS: usize = 97;
+pub(super) const ROUTING_ROWS: usize = 102;
 pub(super) const ROUTING_PAGE: usize = 10; // rows a ROUTING screen: ten from y 46 at `ROW_H` 25 end at 283
 
 /// A ROUTING row: its label, the Part it plays (params and matrix), set
@@ -310,7 +310,62 @@ pub(super) static ROUTING: [RoutingRow; ROUTING_ROWS] = [
     // its coefficients re-worked and lerped each one.
     ("EQ", |p| eq(p, Tilt::at(Tilt::MAX_STEP)), STILL),
     ("EQ MOVE", |p| eq(p, Tilt::at(Tilt::MIN_STEP)), eq_turn),
+    // The chain levers' rows (ADR 0373, 0374, 0375): INIT's Sounds as they
+    // ship, INIT ALGO with all six modulators read, 1 OP with five silent
+    // operators kept prepared, and CLEAN LP4 under its open top (each
+    // against 1 OP).
+    ("INIT ALGO", |p| init(p, EngineType::Algo), STILL),
+    ("6 READ", six_read, STILL),
+    ("5 HELD", five_held, STILL),
+    ("LP4 10K", |p| one_op(p).filter.cutoff = 10_000.0, STILL),
+    ("INIT MDL", |p| init(p, EngineType::Modal), STILL),
 ];
+
+/// `e`'s INIT Sound, its params and matrix. Out of line: setup, never
+/// timed.
+#[inline(never)]
+pub(super) fn init(p: &mut PartAudio, e: EngineType) {
+    let sound = Sound::init(e);
+    (*p.params, *p.mod_state) = (sound.params, sound.mod_state);
+}
+
+/// INIT ALGO with its three ENVs and three LFOs each on a quiet
+/// destination: every modulator slot read (ADR 0373).
+pub(super) fn six_read(p: &mut PartAudio) {
+    init(p, EngineType::Algo);
+    let sources = [
+        ModSource::Env1,
+        ModSource::Env2,
+        ModSource::Env3,
+        ModSource::Lfo1,
+        ModSource::Lfo2,
+        ModSource::Lfo3,
+    ];
+    for (source, dest) in sources.into_iter().zip(quiet_dests()) {
+        let routed = p.mod_state.set_route_addr(source.index(), dest, 32);
+        debug_assert!(routed, "the matrix has room for six routes");
+    }
+}
+
+/// 1 OP with the wheel, at rest, routed into the other five operators'
+/// LEVEL: each silent, yet prepared every block (ADR 0375).
+pub(super) fn five_held(p: &mut PartAudio) {
+    one_op(p);
+    let level = |op| {
+        (
+            ModSource::Wheel,
+            ParamAddr::new(BlockRef::AlgoOp(op), AlgoOpParams::LEVEL),
+            127,
+        )
+    };
+    *p.mod_state = matrix(&[
+        level(Op::B),
+        level(Op::C),
+        level(Op::D),
+        level(Op::E),
+        level(Op::F),
+    ]);
+}
 
 /// 1 OP through its Part's EQ at `t`, LO CUT on.
 pub(super) fn eq(p: &mut PartAudio, t: Tilt) {
