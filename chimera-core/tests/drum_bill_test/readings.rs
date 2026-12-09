@@ -3,56 +3,68 @@
 
 use super::*;
 
-/// INIT DRUM's pads struck alone on the unit, whole voice over idle,
-/// cycles a sample (`.superpowers/sdd/2026-11-14-drum-perf/
-/// unit-costs-9c2cfd1d.md`: rev V, build 9c2cfd1d, 2026-11-14). Pad 8, the
-/// closed hat, ended inside the window and read nothing; pads 3 and 12
-/// ended inside it too, so read low. JINGLE, SINE and NOISE are not in
-/// INIT DRUM: unmeasured, so not here. Pads 3 and 11 re-read on eb442a48,
-/// 2026-11-16 (ADR 0275); pad 11 at INIT's BUMP 0 (ADR 0287).
-const READ: [(u8, u32); 11] = [
-    (1, 800),
-    (2, 800),
-    (3, 600),
-    (4, 600),
-    (5, 700),
-    (6, 700),
-    (7, 700),
-    (9, 1400),
-    (10, 1400),
-    (11, 700),
-    (12, 300),
+/// Each machine's whole hit on the unit, cycles a sample (ADR 0383): the
+/// slope of the worst marginal block over 0 to 8 pads struck (ADR 0262),
+/// DECAY and AMP at 127, VARIETY 0, rev V at 480 MHz, main ea6460f6,
+/// 2026-12-08 (`unit-041.md` § 2a). NIMBLE's with their knobs turned, the
+/// costliest of a kernel's machines.
+const READ: [(Machine, u32); 18] = [
+    (Machine::ToneKick, 480),
+    (Machine::ToneSnare, 480),
+    (Machine::ToneTom, 391),
+    (Machine::ToneClap, 417),
+    (Machine::ToneCowbell, 500),
+    (Machine::ToneCymbal, 970),
+    (Machine::MetalHat, 900),
+    (Machine::MetalJingle, 1100),
+    (Machine::BodyShaker, 468),
+    (Machine::PlainSine, 290),
+    (Machine::PlainNoise, 300),
+    (Machine::PlainImpulse, 380),
+    (Machine::NimbleBd, 351),
+    (Machine::NimbleTom, 351),
+    (Machine::NimbleRim, 351),
+    (Machine::NimbleSd, 380),
+    (Machine::NimbleHat, 348),
+    (Machine::NimbleClap, 351),
 ];
 
-/// The unit's reading of INIT DRUM's pad `n`.
+/// The rest of INIT DRUM's bill, beside its kernel (ADR 0274).
+const REST: u32 = 83;
+
+/// The unit's whole hit of the machine INIT DRUM's pad `n` plays.
 fn reading(n: PadId) -> Option<u32> {
-    READ.iter().find(|&&(p, _)| pad(p) == n).map(|&(_, r)| r)
+    let m = Kit::DEFAULT.pad(n).machine().machine()?;
+    READ.iter().find(|&&(r, _)| r == m).map(|&(_, read)| read)
 }
 
 /// Each INIT DRUM pad, struck alone through the admission on rev V, is
-/// booked at least its unit reading × 1.1 (ADR 0056's margin).
+/// booked at least its machine's whole hit on the unit.
 #[test]
 fn every_pad_books_its_reading() {
     let mut w = common::drum::locked(&WRITER);
-    for (n, read) in READ {
+    for n in PadId::ALL {
+        let Some(read) = reading(n) else { continue };
         let mut r = drum_rig(&mut w, &Kit::DEFAULT);
-        let k = key(pad(n));
+        let k = key(n);
         r.note_on_vel(0, k, 127);
         let c = booked(&r, k).0;
-        assert!(c * 10 >= read * 11, "pad {n}: {c} for {read} × 1.1");
+        assert!(c >= read, "pad {}: {c} for {read}", n.number());
     }
 }
 
-/// A machine the unit read bills `ceil(1.1 × reading) − 83` (ADR 0274),
-/// exactly: nothing high, nothing low. Pad 12 (BODY SHAKER) read low and
-/// is an estimate, so it is out.
+/// Every machine bills its whole hit rounded up to 5, less the rest
+/// (ADR 0383, by ADR 0262's rule), exactly: nothing high, nothing low.
 #[test]
 fn a_read_machine_bills_its_reading() {
-    for (n, read) in READ.into_iter().filter(|&(n, _)| n != 12) {
-        let m = Kit::DEFAULT.pad(pad(n)).machine().machine().unwrap();
-        assert_eq!(m.cost().0, (read * 11).div_ceil(10) - 83, "pad {n}");
+    for m in Machine::ALL {
+        let (_, read) = READ
+            .iter()
+            .find(|&&(r, _)| r == m)
+            .expect("every machine read");
+        assert_eq!(m.cost().0, read.div_ceil(5) * 5 - REST, "{m:?}");
     }
-    // COWBELL's BUMP 127 worst block, read the same day (ADR 0287).
+    // COWBELL's BUMP 127 worst block, read on 2026-11-16 (ADR 0287).
     assert_eq!(Ticking::CowbellSwept.cost().0, billed(2000));
 }
 
@@ -96,7 +108,7 @@ fn a_part_bills_its_costliest_machine() {
 
 /// INIT DRUM's 12 pads struck 60 ms apart, three times over, on rev V's
 /// budget, each key up a block later: every sounding hit is booked at
-/// least its pad's unit reading × 1.1 (`READ`), and only the hits the
+/// least its machine's whole hit on the unit (`READ`), and only the hits the
 /// one steal can't make room for are refused.
 #[test]
 fn init_drum_roll_stays_in_budget() {
@@ -127,11 +139,7 @@ fn init_drum_roll_stays_in_budget() {
             n += 1;
             let c = slots[v].cost().0;
             if let Some(read) = reading(h.pad()) {
-                assert!(
-                    c * 10 >= read * 11,
-                    "block {blk}: {:?} {c} for {read}",
-                    h.pad()
-                );
+                assert!(c >= read, "block {blk}: {:?} {c} for {read}", h.pad());
             }
         }
         let live: u32 = slots

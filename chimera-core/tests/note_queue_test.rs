@@ -6,7 +6,7 @@
 
 use chimera_core::note_queue::{
     InEvent, MAX_NOTE_SOURCES, NOTE_OFF_RESERVE, NOTE_QUEUE_LEN, NoteEvent, NoteKind, NoteQueue,
-    NoteSources, RealTime, SourceId, Turn,
+    NoteSources, ProgramHold, RealTime, SourceId, Turn,
 };
 use chimera_core::{MidiChannel, MidiNote, Velocity};
 use chimera_midi::stream::{Ctrl, Voice};
@@ -313,4 +313,38 @@ fn a_waiting_event_lets_real_time_ahead() {
         [InEvent::Note(ev(0, 61, 100)), InEvent::Note(ev(0, 62, 100))],
         "in order, the clock once"
     );
+}
+
+/// A dropped event leaves its queue, held or not, and the source's later
+/// events play behind it (ADR 0383).
+#[test]
+fn a_dropped_event_leaves_its_queue() {
+    let sources: &'static NoteSources<1> = Box::leak(Box::new(NoteSources::new()));
+    let (mut producers, mut drain) = sources.split().unwrap();
+    let mut queue = producers.take(SourceId::new(0)).unwrap();
+    let hold: &'static ProgramHold = Box::leak(Box::new(ProgramHold::new()));
+    for held in [false, true] {
+        for key in [60, 61, 62] {
+            assert!(queue.push(InEvent::Note(ev(0, key, 100))));
+        }
+        let mut got = Vec::new();
+        let mut take = |_, event| {
+            if event == InEvent::Note(ev(0, 61, 100)) {
+                return Turn::Dropped;
+            }
+            got.push(event);
+            Turn::Now
+        };
+        if held {
+            drain.drain_held(hold, &mut take);
+        } else {
+            drain.drain(&mut take);
+        }
+        drain.drain(|_, event| panic!("{event:?} left behind"));
+        assert_eq!(
+            got,
+            [InEvent::Note(ev(0, 60, 100)), InEvent::Note(ev(0, 62, 100))],
+            "held {held}"
+        );
+    }
 }

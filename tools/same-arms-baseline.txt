@@ -25,7 +25,7 @@ chimera-desktop/tests/sound_bill_test.rs 2
 chimera-engine/src/addr.rs 2
 chimera-engine/src/block.rs 2
 chimera-engine/src/dsp/algo/env.rs 2
-chimera-engine/src/dsp/drum/types/machine.rs 15
+chimera-engine/src/dsp/drum/types/machine.rs 6
 chimera-engine/src/dsp/filter/dirty.rs 2
 chimera-engine/src/dsp/knobs.rs 2
 chimera-engine/src/dsp/lfo.rs 2

@@ -26,30 +26,21 @@ fn hat_after_kicks(w: &mut KitWriter, n: usize) -> (bool, u32) {
 }
 
 /// Rev V's budget, where `drum_hits_test` and `drum_e2e_test` play at
-/// twice it: a fresh closed HAT among four KICK tails sounds; among eight
-/// it is refused, as the one tail a hit may steal frees too little.
+/// twice it: a fresh closed HAT among four KICK tails sounds, and among
+/// eight, billed at their unit readings (ADR 0383; at ADR 0274's bills the
+/// one tail it may steal freed too little, and it was refused).
 #[test]
 fn a_hat_among_kick_tails_on_rev_v() {
     let mut w = common::drum::locked(&WRITER);
     assert_eq!(hat_after_kicks(&mut w, 4), (true, 0));
-    // Beside the master tape's bus fewer tails sound, and the HAT fits
-    // (ADR 0343).
-    let among_eight = if cfg!(feature = "master-tape") {
-        (true, 0)
-    } else {
-        (false, 1)
-    };
-    assert_eq!(hat_after_kicks(&mut w, 8), among_eight);
+    assert_eq!(hat_after_kicks(&mut w, 8), (true, 0));
 }
 
 /// INIT DRUM's 12 pads a block apart, keys held, on rev V's budget (the
-/// e2e test plays them at twice it). At default the CYMBAL (pad 10) books
-/// by stealing a KICK and waits out its fade, and the COWBELL (pad 11),
-/// in its choke group D, chokes it unheard a block later: one choke, no
-/// budget refusal. With `master-tape` the bus bills 1494, not 1190, and
-/// the CYMBAL is refused at admission; the COWBELL at INIT's BUMP 0 bills
-/// its plateau (ADR 0287) and plays: one refusal, no choke. Each unheard
-/// pad is counted refused either way.
+/// e2e test plays them at twice it). Billed at their unit readings (ADR
+/// 0383), every pad finds room and sounds: no choke of an unheard hit, no
+/// refusal (at ADR 0274's bills the CYMBAL, pad 10, waited out a KICK's
+/// fade and the COWBELL choked it unheard), on the master tape's bus too.
 #[test]
 fn twelve_pads_a_block_apart_on_rev_v() {
     let mut w = common::drum::locked(&WRITER);
@@ -79,19 +70,9 @@ fn twelve_pads_a_block_apart_on_rev_v() {
         .filter(|p| !heard[p.index()])
         .map(PadId::number)
         .collect();
-    let (want_unheard, want_chokes, want_refusals): (&[u8], u32, u32) =
-        if cfg!(feature = "master-tape") {
-            (&[10], 0, 1)
-        } else {
-            (&[10], 1, 0)
-        };
-    assert_eq!(unheard, want_unheard, "pads never heard");
-    assert_eq!((chokes, refusals), (want_chokes, want_refusals));
-    assert_eq!(
-        r.inst.allocator().refused(),
-        want_chokes + want_refusals,
-        "refused"
-    );
+    assert_eq!(unheard, Vec::<u8>::new(), "pads never heard");
+    assert_eq!((chokes, refusals), (0, 0));
+    assert_eq!(r.inst.allocator().refused(), 0, "refused");
 }
 
 /// The load net (ADR 0273) sheds only a sounding voice. A closed HAT
