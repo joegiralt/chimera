@@ -28,10 +28,11 @@ The hits that sounded in blocks 5–6 were struck by block 4: a hit that takes a
 
 ## Decision
 1. Once a block has started a note, a note-on heard only by DRUM Parts, with no program change waiting, MUST be decided before any pad is read when the block has no room for the cheapest hit (`CHECK` + `DRUM_START` over what it holds): it waits, or past `WAIT_CAP` drops. That is the turn the full check would give a hit, so no hit plays or drops differently.
-2. `PAD_READ` MUST be 85 (81 rounded up to 5, ADR 0383 point 1): what a check that reads a pad costs when no hit starts from it. The block bills it for each pad read for a hit that waits or drops (`Onsets::unstarted_reads`), and a NONE pad's note bills it as its start. A started hit's read stays inside `DRUM_START`.
+2. `PAD_READ` MUST be 85 (81 rounded up to 5, ADR 0383 point 1): what a check that reads a pad costs when no hit starts from it. The block MUST bill it for each pad read that starts no hit (`Onsets::unstarted_reads`): a hit's that waits or drops, and a NONE pad's. A NONE pad's note MUST stay a note that starts nothing: its read is billed but it is not a start, so the block's first real hit still starts whatever its room, and the NONE note never waits or drops on the full check. A started hit's read stays inside `DRUM_START`.
+3. A note-on that waits or drops, by the full check or by point 1, MUST bill its `CHECK` to the block, as a started one does.
 
 ## Check
-`drum_parts_burst_test::the_cap_block_reads_no_pad_for_a_hit_it_drops`: INIT 12x4 and 56 of 12x5 on rev V and Y, ORBIT playing and stopped, with the model billing `PAD_READ` for each pad read for a hit that does not start: the cap's block reads at most one pad and every block stays under 95 %. Without point 1 it reads 34 pads and models 117.7 %. `a_multi_part_burst_holds_its_budget_through_the_cap` keeps ADR 0383's drops and starts.
+`drum_parts_burst_test::the_cap_block_reads_no_pad_for_a_hit_it_drops`: INIT 12x4 and 56 of 12x5 on rev V and Y, ORBIT playing and stopped, with the model billing `PAD_READ` for each pad read for a hit that does not start: the cap's block reads at most one pad and every block stays under 95 %. Without point 1 it reads 34 pads and models 117.7 %. It pins the note-ons started and the hits dropped in each of blocks 0–5, and which hits start, for each case. `a_none_note_leaves_the_first_hit_its_start` holds point 2's NONE note: billed as a start, it made a CYMBAL with no room wait a block. `a_multi_part_burst_holds_its_budget_through_the_cap` keeps ADR 0383's drops and starts.
 
 ## Alternatives considered
 - **Bill each read and leave the drop as it is:** the cap's block must still read every queued hit; billing can't make the reads cheaper.
@@ -41,7 +42,7 @@ The hits that sounded in blocks 5–6 were struck by block 4: a hit that takes a
 
 ## Consequences
 - **Unit (rev V, this change's ORBIT build, 2026-12-09):** INIT 12x2, 12x4 and 12x5, 6 bursts each with ORBIT playing and stopped, peak at 67–92 % with no overrun or shed (101–113 % and one overrun a burst before). The table's rows read flat at 92–93 %: a dropped hit, a NONE pad's note and an unheard note now cost the block alike.
-- **Sound:** none: every hit that played still plays in the same block, and every drop is the same. A note-on for a NONE pad can now wait or drop in a full block; it plays nothing either way, and ORBIT doesn't capture a dropped note.
+- **Sound:** none: every hit that played still plays in the same block, and every drop is the same. A note-on for a NONE pad can now wait or drop in a block with no room for any hit (point 1); it plays nothing either way, and ORBIT doesn't capture a dropped note.
 - **Model:** a waiting hit's read is billed now: plain INIT 12's worst block 83.7 → 84.2 % (`a_varied_kit_bills_its_starts`).
 - **Flash:** bank 1 −8 B on every set (`Onsets` keeps the count); bank 2 +448 B on default, ORBIT and bank2-gate (`onset_in`, in S4), their lines raised under this ADR.
 - **Open:** the pad is still decoded twice for each started hit.
