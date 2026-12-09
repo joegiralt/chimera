@@ -24,7 +24,7 @@ use chimera_core::name::ProjectName;
 use chimera_core::part::PartMode;
 use chimera_core::part::PartParams;
 use chimera_core::project::{
-    PROJECT_DEMO_TOP, PartFrom, PartId, PartSource, Project, ReplaceGuard, encode_project,
+    PROJECT_DEMO_TOP, PartFrom, PartId, PartSave, PartSource, Project, ReplaceGuard, encode_project,
 };
 use chimera_core::storage::{FileKind, Generation, Header, ProjectId, ValidAddr, write_file};
 
@@ -451,7 +451,8 @@ pub fn coverage(demos: &[Demo], sounds: &[Source]) -> Result<Coverage, String> {
 }
 
 /// `d` on NEW's template: its name and FX, then each Part loaded from a
-/// pool slot holding its Sound, with its mode and channel. The slot is
+/// pool slot holding its Sound (a DRUM Part with the Sound's kit), with
+/// its mode and channel. The slot is
 /// found by a library load's own check (`Project::needs_for`): any slot
 /// already holding the Sound (by `sound_crc`, NEW's own included), else
 /// the first free one, refused unless the arena fits it.
@@ -486,6 +487,11 @@ pub fn build(d: &Demo, sounds: &[Source]) -> Result<Box<Project>, String> {
         let c = ReplaceGuard::check(&p, template, to)
             .map_err(|n| fail(format!("the load asks {:?}", n.prompt())))?;
         p.replace_part(c).map_err(|e| fail(format!("{e:?}")))?;
+        // A DRUM Part plays its Sound's kit, as a library load lands it.
+        match source::part_save(src, &snd) {
+            PartSave::Drum { kit, .. } => *p.kit_mut(dp.part) = *kit,
+            PartSave::Sound(_) => {}
+        }
         let e = p.edit_part(dp.part);
         e.mix.set_mode(dp.mode);
         e.mix.channel = dp.channel;

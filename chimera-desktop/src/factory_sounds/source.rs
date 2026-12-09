@@ -24,7 +24,7 @@ mod patch;
 
 pub use check::{check, ports, public};
 pub(crate) use file::VecSink;
-pub use file::{file_bytes, set_trims};
+pub use file::{file_bytes, part_save, set_trims};
 pub use kit::Groove;
 use kit::{groove, kit_line};
 pub(crate) use lines::page_value;

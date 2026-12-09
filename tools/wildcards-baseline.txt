@@ -153,7 +153,6 @@ chimera-desktop/src/factory_sounds/about.rs 7
 chimera-desktop/src/factory_sounds/phrase.rs 2
 chimera-desktop/src/factory_sounds/project.rs 1
 chimera-desktop/src/factory_sounds/source.rs 2
-chimera-desktop/src/factory_sounds/source/file.rs 1
 chimera-desktop/src/factory_sounds/source/kit.rs 1
 chimera-desktop/src/factory_sounds/source/lines.rs 1
 chimera-desktop/src/listen/script.rs 2
