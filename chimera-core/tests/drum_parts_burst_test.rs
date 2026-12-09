@@ -19,7 +19,7 @@ use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::hw::{CPU_HZ_REV_V, CPU_HZ_REV_Y, SampleBudget};
 use chimera_core::instrument::{
     AudioShared, BLOCK_OVERHEAD, CHECK, DRUM_START, DacBlocks, FIRST_START, Instrument, NoteOrigin,
-    Onsets, START, VA_START, VARIED_START, drum_start,
+    Onsets, PAD_READ, START, VA_START, VARIED_START, drum_start,
 };
 use chimera_core::note_queue::{
     InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, ProgramHold, SourceId, Turn,
@@ -73,6 +73,8 @@ struct Rig {
     played: Vec<NoteEvent>,
     hold: &'static ProgramHold,
     onsets: Onsets,
+    /// ORBIT plays: its reserve is booked.
+    orbit: bool,
     _writer: MutexGuard<'static, KitWriter>,
 }
 
@@ -129,6 +131,7 @@ impl Rig {
             played: Vec::new(),
             hold: Box::leak(Box::new(ProgramHold::new())),
             onsets: Onsets::default(),
+            orbit: true,
             _writer: writer,
         };
         // ORBIT plays, as through the unit's bursts: its reserve is booked.
@@ -180,7 +183,8 @@ impl Rig {
                 starts += match part.params.engine() {
                     EngineType::Drum => match KIT_VIEW.hit(id, played.note) {
                         Some(hit) => f64::from(drum_start(hit.variety()).0),
-                        None => 0.0,
+                        // A NONE pad's note: its pad read (ADR 0385).
+                        None => f64::from(PAD_READ.0),
                     },
                     EngineType::Va => {
                         notes = true;
@@ -198,17 +202,27 @@ impl Rig {
                 + self.inst.allocator().sounding_cost()
                 + self.inst.bus_cost()
                 + chimera_core::budget::CONTROL_RESERVE
-                + self.inst.part_terms_now()
-                + OrbitRunner::COST
-                + Instrument::BURST)
-                .0,
+                + self.inst.part_terms_now())
+            .0,
         );
+        if self.orbit {
+            cost += f64::from((OrbitRunner::COST + Instrument::BURST).0);
+        }
         // A block of DRUM hits alone reads no first start (ADR 0383).
         if notes {
             cost += f64::from(FIRST_START.0);
         }
+        // Each pad a check read for a hit that did not start (ADR 0385).
+        cost += f64::from(PAD_READ.0) * f64::from(self.onsets.unstarted_reads());
         cost += CHECK * (self.took.len() + self.dropped) as f64 + starts;
         (cost * 100.0 * 48_000.0 / f64::from(self.hz)) as f32
+    }
+
+    /// ORBIT stopped: its reserve no longer booked.
+    fn orbit_stopped(mut self) -> Self {
+        self.inst.set_harmony(None);
+        self.orbit = false;
+        self
     }
 
     /// `burst` sent in one write, then `blocks` blocks: each block's model,
@@ -225,6 +239,7 @@ impl Rig {
                     load,
                     took: self.took.len(),
                     dropped: self.dropped,
+                    reads: self.onsets.unstarted_reads(),
                 }
             })
             .collect()
@@ -232,12 +247,14 @@ impl Rig {
 }
 
 /// One block of a burst: its model in percent of the deadline, the
-/// note-ons it started and the hits it dropped.
+/// note-ons it started, the hits it dropped and the pads it read for
+/// hits that did not start.
 #[derive(Debug)]
 struct Block {
     load: f32,
     took: usize,
     dropped: usize,
+    reads: u32,
 }
 
 /// INIT's kit at its most varied: every pad's VARIETY 127, KIT 200 %.
@@ -469,7 +486,8 @@ fn a_varied_hit_starts_at_its_measured_cost() {
 
 /// INIT's twelve pads at their most varied, rev V: each start billed
 /// `VARIED_START` more: the same blocks, its worst 88.2 % against plain
-/// INIT's 83.7 %, every block under the net and none dropped.
+/// INIT's 84.2 % (a waiting hit's pad read billed, ADR 0385), every block
+/// under the net and none dropped.
 #[test]
 fn a_varied_kit_bills_its_starts() {
     let plain = Rig::new(CPU_HZ_REV_V, &[Plays::Init]).strike(&pads(1, 12), 12);
@@ -477,6 +495,37 @@ fn a_varied_kit_bills_its_starts() {
     println!("varied: {:.1} % {:?}", worst(&run), started(&run));
     assert_eq!(started(&run), started(&plain), "{run:?}");
     assert_eq!(dropped(&run), 0, "{run:?}");
-    assert!((worst(&plain) - 83.7).abs() < 0.1, "{plain:?}");
+    assert!((worst(&plain) - 84.2).abs() < 0.1, "{plain:?}");
     assert!((worst(&run) - 88.2).abs() < 0.1, "{run:?}");
+}
+
+/// The unit's overrunning slams (rev V, main 0bb80398, 2026-12-09): four
+/// and five INIT kits struck at once, ORBIT playing or stopped, read 101 to
+/// 113 % in the cap's block, each dropped hit's check 81 cycles a sample
+/// over its `CHECK` (ADR 0385). Five kits' 60 note-ons leave 56 in the
+/// queue. Billed for the pads they read, the cap's block reads at most one
+/// pad for a hit that does not start and every block stays under the net.
+#[test]
+fn the_cap_block_reads_no_pad_for_a_hit_it_drops() {
+    for hz in [CPU_HZ_REV_V, CPU_HZ_REV_Y] {
+        for orbit in [true, false] {
+            for (name, burst) in [
+                ("INIT 12x4", pads(4, 12)),
+                ("INIT 12x5", pads(5, 12)[..56].to_vec()),
+            ] {
+                let rig = Rig::new(hz, &[Plays::Init; 5]);
+                let mut rig = if orbit { rig } else { rig.orbit_stopped() };
+                let run = rig.strike(&burst, 12);
+                let cap = &run[CAP];
+                println!(
+                    "{hz} {name} ORBIT {orbit}: {:.1} % cap {cap:?} started {}",
+                    worst(&run),
+                    started(&run).len()
+                );
+                assert!(cap.dropped > 20, "{hz} {name} {orbit}: {cap:?}");
+                assert!(cap.reads <= 1, "{hz} {name} {orbit}: {cap:?}");
+                assert!(worst(&run) < 95.0, "{hz} {name} {orbit}: {run:?}");
+            }
+        }
+    }
 }
