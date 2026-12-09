@@ -259,8 +259,12 @@ pub(super) struct Squares<const N: usize> {
 }
 
 impl<const N: usize> Squares<N> {
+    /// `tick`'s count fits a `u8`: a bank of more squares fails the build.
+    const COUNTED: () = assert!(N < 256, "at most 255 squares");
+
     /// Struck at `phase`, playing `inc`.
     pub(super) const fn new(phase: [u32; N], inc: [u32; N]) -> Squares<N> {
+        let () = Self::COUNTED;
         Squares {
             phase,
             inc,
@@ -284,17 +288,17 @@ impl<const N: usize> Squares<N> {
         self.step = [0; N];
     }
 
-    /// A sample on: how many squares are high.
+    /// A sample on: how many squares are high (`COUNTED`: no wrap).
     #[inline(always)]
-    pub(super) fn tick(&mut self) -> u32 {
-        let mut high = 0_u32;
+    pub(super) fn tick(&mut self) -> f32 {
+        let mut high = 0_u8;
         let squares = self.phase.iter_mut().zip(&mut self.inc).zip(&self.step);
         for ((phase, inc), step) in squares {
             *phase = phase.wrapping_add(*inc);
             *inc = inc.wrapping_add(*step);
-            high += *phase >> 31_u32;
+            high += u8::from(*phase >= 1_u32 << 31_u32);
         }
-        high
+        f32::from(high)
     }
 
     /// Their increments now, their step a sample (its sign kept) and their

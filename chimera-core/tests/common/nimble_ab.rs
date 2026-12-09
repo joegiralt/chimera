@@ -107,3 +107,78 @@ pub fn one(machine: Machine, knobs: &[(Knob, u8)]) -> Kit {
     *pad.knobs_mut() = set;
     kit
 }
+
+/// One written clip, for the manifest.
+pub struct Clip {
+    pub file: String,
+    pub name: String,
+    /// The A/B pair it belongs to, where the set pairs its clips.
+    pub pair: Option<String>,
+    pub note: String,
+    pub peak: f64,
+}
+
+/// A listening set: its folder, the kit writer and the clips so far.
+pub struct Set {
+    pub dir: std::path::PathBuf,
+    pub writer: KitWriter,
+    pub clips: Vec<Clip>,
+}
+
+impl Set {
+    /// The set in `$var`'s folder, else `~/dev/reviews/<fallback>`.
+    pub fn new(var: &str, fallback: &str) -> Set {
+        let dir = std::env::var(var).unwrap_or_else(|_| {
+            format!(
+                "{}/dev/reviews/{fallback}",
+                std::env::var("HOME").expect("HOME")
+            )
+        });
+        let dir = std::path::PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).expect("the folder");
+        Set {
+            dir,
+            writer: KitWriter::take().expect("the kit writer, once a binary"),
+            clips: Vec::new(),
+        }
+    }
+
+    /// `lr` written as `file`, listed with its name, pair and note.
+    pub fn put(&mut self, file: &str, name: &str, pair: Option<&str>, note: &str, lr: &[f32]) {
+        wav(&self.dir.join(file), lr);
+        self.clips.push(Clip {
+            file: file.into(),
+            name: name.into(),
+            pair: pair.map(Into::into),
+            note: note.into(),
+            peak: peak_db(lr),
+        });
+    }
+
+    /// `manifest.json` under `about`, and each clip's peak printed.
+    pub fn manifest(&self, about: &str) {
+        let entries: Vec<String> = self
+            .clips
+            .iter()
+            .map(|clip| {
+                let pair = clip
+                    .pair
+                    .as_ref()
+                    .map(|pair| format!(", \"pair\": \"{pair}\""))
+                    .unwrap_or_default();
+                format!(
+                    "    {{\"file\": \"{}\", \"name\": \"{}\"{pair}, \"note\": \"{}\", \"peak_dbfs\": {:.1}}}",
+                    clip.file, clip.name, clip.note, clip.peak
+                )
+            })
+            .collect();
+        let manifest = format!(
+            "{{\n  \"about\": \"{about}\",\n  \"clips\": [\n{}\n  ]\n}}\n",
+            entries.join(",\n")
+        );
+        std::fs::write(self.dir.join("manifest.json"), manifest).expect("the manifest");
+        for clip in &self.clips {
+            println!("{:42} {:6.1} dBFS  {}", clip.file, clip.peak, clip.note);
+        }
+    }
+}

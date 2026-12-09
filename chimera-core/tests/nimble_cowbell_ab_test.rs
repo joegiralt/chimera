@@ -14,34 +14,8 @@
 mod common;
 
 use chimera_core::dsp::drum::types::{Kit, Knob, KnobSet, Machine, PadId};
-use chimera_core::dsp::drum::view::KitWriter;
 use chimera_core::project::PartId;
-use common::nimble_ab::{BPS, kv, one, peak_db, render, rig, wav};
-
-struct Clip {
-    file: String,
-    name: String,
-    note: String,
-    peak: f64,
-}
-
-struct Set {
-    dir: std::path::PathBuf,
-    writer: KitWriter,
-    clips: Vec<Clip>,
-}
-
-impl Set {
-    fn put(&mut self, file: &str, name: &str, note: &str, lr: &[f32]) {
-        wav(&self.dir.join(file), lr);
-        self.clips.push(Clip {
-            file: file.into(),
-            name: name.into(),
-            note: note.into(),
-            peak: peak_db(lr),
-        });
-    }
-}
+use common::nimble_ab::{BPS, Set, kv, one, render, rig};
 
 /// A short phrase on pad 1 at 120 BPM: quarter, quarter, eighth, eighth,
 /// quarter, velocities 127 and 100.
@@ -56,7 +30,7 @@ fn phrase(set: &mut Set, file: &str, name: &str, note: &str, kit: &Kit) {
             rig.note_on_vel(0, 36, vel);
         }
     });
-    set.put(file, name, note, &lr);
+    set.put(file, name, None, note, &lr);
 }
 
 fn settings(set: &mut Set) {
@@ -145,6 +119,7 @@ fn sweep(set: &mut Set) {
     set.put(
         "sweep-cowbell-pitch.wav",
         "NIMBLE BELL PITCH swept",
+        None,
         "PITCH 0 → 127 → 0 under eighths",
         &lr,
     );
@@ -194,51 +169,21 @@ fn grooves(set: &mut Set) {
         set.put(
             file,
             name,
+            None,
             "NIMBLE BD, SD and HATs, the bell on pad 11; the same pattern",
             &lr,
         );
     }
 }
 
-fn manifest(set: &Set) {
-    let entries: Vec<String> = set
-        .clips
-        .iter()
-        .map(|clip| {
-            format!(
-                "    {{\"file\": \"{}\", \"name\": \"{}\", \"what\": \"{}\", \"peak_dbfs\": {:.1}}}",
-                clip.file, clip.name, clip.note, clip.peak
-            )
-        })
-        .collect();
-    let manifest = format!(
-        "{{\n  \"about\": \"NIMBLE BELL, the NIMBLE cowbell (ADR 0386, Proposed): inspired by the classic analog cowbell, two squares a fixed interval apart into one band-pass under a two-stage envelope. Through the whole Instrument on DRUM, pad FILTER and AMP at their defaults, sends off, pair 1 L/R, 48 kHz stereo float, never normalised. Phrases are five hits at 120 BPM; the grooves are four bars, the same pattern with each cowbell.\",\n  \"clips\": [\n{}\n  ]\n}}\n",
-        entries.join(",\n")
-    );
-    std::fs::write(set.dir.join("manifest.json"), manifest).expect("the manifest");
-    for clip in &set.clips {
-        println!("{:32} {:6.1} dBFS  {}", clip.file, clip.peak, clip.name);
-    }
-}
+const ABOUT: &str = "NIMBLE BELL, the NIMBLE cowbell (ADR 0386, Proposed): inspired by the classic analog cowbell, two squares a fixed interval apart into one band-pass under a two-stage envelope. Through the whole Instrument on DRUM, pad FILTER and AMP at their defaults, sends off, pair 1 L/R, 48 kHz stereo float, never normalised. Phrases are five hits at 120 BPM; the grooves are four bars, the same pattern with each cowbell.";
 
 #[test]
 #[ignore = "QA renders for the owner: --ignored --nocapture"]
 fn nimble_cowbell_listening_set() {
-    let dir = std::env::var("COWBELL_AB_DIR").unwrap_or_else(|_| {
-        format!(
-            "{}/dev/reviews/nimble-cowbell-ab",
-            std::env::var("HOME").expect("HOME")
-        )
-    });
-    let dir = std::path::PathBuf::from(dir);
-    std::fs::create_dir_all(&dir).expect("the folder");
-    let mut set = Set {
-        dir,
-        writer: KitWriter::take().expect("the kit writer, once a binary"),
-        clips: Vec::new(),
-    };
+    let mut set = Set::new("COWBELL_AB_DIR", "nimble-cowbell-ab");
     settings(&mut set);
     sweep(&mut set);
     grooves(&mut set);
-    manifest(&set);
+    set.manifest(ABOUT);
 }

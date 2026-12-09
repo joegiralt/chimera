@@ -157,7 +157,7 @@ impl Cowbell {
         } = &mut self.live;
         for sample in out.iter_mut() {
             // The squares high, summed: −1, 0 or 1 about the middle.
-            let high = f32::from(u8::try_from(self.squares.tick()).unwrap_or(1));
+            let high = self.squares.tick();
             let band = self.band.band(high - 1.0, coefs.a1, coefs.a2, coefs.a3);
             let env = self.strike_env + coefs.tail * (self.tail_env - self.strike_env);
             *sample = self.gain * env * band;
