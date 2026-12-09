@@ -678,74 +678,60 @@ impl Kit {
     pub fn tone() -> Kit {
         use ChokeGroup::{A, B, C, D, Off};
         use Machine::*;
-        type Row = (Machine, ChokeGroup, Option<(Knob, u8)>);
-        let rows: [Row; PadId::ALL.len()] = [
-            (ToneKick, Off, None),
-            (ToneSnare, Off, None),
-            (PlainImpulse, A, None),
-            (ToneClap, A, None),
-            (ToneTom, Off, Some((Knob::A, 30))),
-            (ToneTom, B, Some((Knob::A, 50))),
-            (ToneTom, B, Some((Knob::A, 70))),
-            (MetalHat, C, Some((Knob::B, 20))),
-            (MetalHat, C, Some((Knob::B, 80))),
-            (ToneCymbal, D, None),
-            (ToneCowbell, D, None),
-            (BodyShaker, Off, None),
+        let at = KnobSet::defaults;
+        let rows: [InitRow; PadId::ALL.len()] = [
+            (ToneKick, Off, at(ToneKick)),
+            (ToneSnare, Off, at(ToneSnare)),
+            (PlainImpulse, A, at(PlainImpulse)),
+            (ToneClap, A, at(ToneClap)),
+            (ToneTom, Off, at(ToneTom).with(Knob::A, 30)),
+            (ToneTom, B, at(ToneTom).with(Knob::A, 50)),
+            (ToneTom, B, at(ToneTom).with(Knob::A, 70)),
+            (MetalHat, C, at(MetalHat).with(Knob::B, 20)),
+            (MetalHat, C, at(MetalHat).with(Knob::B, 80)),
+            (ToneCymbal, D, at(ToneCymbal)),
+            (ToneCowbell, D, at(ToneCowbell)),
+            (BodyShaker, Off, at(BodyShaker)),
         ];
         let mut kit = Kit::init();
-        for (pad, (machine, choke, knob)) in PadId::ALL.into_iter().zip(rows) {
-            let mut set = KnobSet::defaults(machine);
-            if let Some((knob, value)) = knob {
-                set.set(knob, KnobValue(U7::new(value).unwrap_or(U7::MAX)));
-            }
-            *kit.pad_mut(pad) = Pad::new(machine, set, U7::MAX, Pan::CENTRE, choke, Retrig::Cut);
+        for (pad, row) in PadId::ALL.into_iter().zip(rows) {
+            *kit.pad_mut(pad) = Kit::row_pad(row);
         }
         kit
     }
 
     /// The factory NIMBLE kit (ADR 0381): DRUM INIT's (ADR 0387) with
-    /// pad 11 a BD at the 909 settings and 12 a two-clap snap, neither
-    /// choked. `tools/factory-sounds/drum.toml`'s NIMBLE is this kit
+    /// pad 11 a second BD (PITCH 55, DECAY 45, SWEEP 70, SWEEP TIME 25,
+    /// CLICK 60, DRIVE 40) and 12 a two-clap snap, neither choked. `tools/factory-sounds/drum.toml`'s NIMBLE is this kit
     /// (`factory_kits_test`). Host only: the firmware links none.
     pub fn nimble() -> Kit {
+        use Knob::{A, B, C, D, E, F};
         use Machine::{NimbleBd, NimbleClap};
-        type Row = (PadId, Machine, &'static [(Knob, u8)]);
-        let rows: [Row; 2] = [
+        let rows = [
             (
                 PadId(10),
                 NimbleBd,
-                &[
-                    (Knob::A, 55),
-                    (Knob::B, 45),
-                    (Knob::C, 70),
-                    (Knob::D, 25),
-                    (Knob::E, 60),
-                    (Knob::F, 40),
-                ],
+                KnobSet::defaults(NimbleBd)
+                    .with(A, 55)
+                    .with(B, 45)
+                    .with(C, 70)
+                    .with(D, 25)
+                    .with(E, 60)
+                    .with(F, 40),
             ),
             (
                 PadId(11),
                 NimbleClap,
-                &[(Knob::B, 20), (Knob::C, 10), (Knob::E, 30)],
+                KnobSet::defaults(NimbleClap)
+                    .with(B, 20)
+                    .with(C, 10)
+                    .with(E, 30),
             ),
         ];
         let mut kit = Kit::init();
-        for (pad, machine, knobs) in rows {
-            let mut set = KnobSet::defaults(machine);
-            for &(knob, value) in knobs {
-                set.set(knob, KnobValue(U7::new(value).unwrap_or(U7::MAX)));
-            }
+        for (pad, machine, set) in rows {
             let sound = *kit.pad(pad).sound();
-            *kit.pad_mut(pad) = Pad::new(
-                machine,
-                set,
-                U7::MAX,
-                Pan::CENTRE,
-                ChokeGroup::Off,
-                Retrig::Cut,
-            )
-            .with_sound(sound);
+            *kit.pad_mut(pad) = Kit::row_pad((machine, ChokeGroup::Off, set)).with_sound(sound);
         }
         kit
     }

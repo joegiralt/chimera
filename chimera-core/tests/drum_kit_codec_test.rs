@@ -345,19 +345,33 @@ fn default_kit_is_the_rytm_layout() {
     assert!(decay(8) < decay(9) && decay(9) < decay(10));
     assert!(decay(11) > decay(3));
     assert!(decay(8) < decay(12));
-    // Pads 1–4 at their machines' defaults, the rest only off them where
-    // their row moves them.
-    for number in [1, 2, 3, 4] {
-        let at = k.pad(pad(number));
-        let machine = at.machine().machine().unwrap();
-        assert_eq!(*at.knobs(), KnobSet::defaults(machine), "pad {number}");
-    }
-    let tom = KnobSet::defaults(NimbleTom);
-    for number in [5, 6, 7] {
-        for knob in Knob::ALL.into_iter().filter(|&knob| knob != Knob::A) {
-            let got = k.pad(pad(number)).knobs().get(knob);
-            assert_eq!(got, tom.get(knob), "pad {number}");
+    // Every pad's KnobSet by value: its machine's defaults, moved only
+    // where ADR 0387 decision 1 moves it.
+    let moved: [&[(Knob, u8)]; 12] = [
+        &[],
+        &[],
+        &[],
+        &[],
+        &[(Knob::A, 30)],
+        &[(Knob::A, 50)],
+        &[(Knob::A, 70)],
+        &[(Knob::B, 20)],
+        &[(Knob::B, 80)],
+        &[(Knob::A, 40), (Knob::B, 105), (Knob::C, 80)],
+        &[(Knob::A, 44), (Knob::B, 88), (Knob::C, 0), (Knob::E, 30)],
+        &[
+            (Knob::B, 35),
+            (Knob::C, 110),
+            (Knob::D, 100),
+            (Knob::E, 127),
+        ],
+    ];
+    for ((number, machine), moves) in (1..=12).zip(machines).zip(moved) {
+        let mut want = KnobSet::defaults(machine);
+        for &(knob, position) in moves {
+            want.set(knob, KnobValue::new(U7::new(position).unwrap()));
         }
+        assert_eq!(*k.pad(pad(number)).knobs(), want, "pad {number}");
     }
 }
 

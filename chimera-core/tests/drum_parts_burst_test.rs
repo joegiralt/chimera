@@ -528,10 +528,10 @@ struct CapPin {
 }
 
 /// The unit's overrunning slams (rev V, main 0bb80398, 2026-12-09): four
-/// and five TONE kits (INIT's then) struck at once, ORBIT playing or stopped, read 101 to
-/// 113 % in the cap's block, each dropped hit's check 81 cycles a sample
-/// over its `CHECK` (ADR 0385). Five kits' 60 note-ons leave 56 in the
-/// queue. Billed for the pads they read, the cap's block reads at most one
+/// and five TONE kits (INIT's then) struck at once, ORBIT playing or
+/// stopped, read 101 to 113 % in the cap's block, each dropped hit's
+/// check 81 cycles a sample over its `CHECK` (ADR 0385). Five kits' 60
+/// note-ons leave 56 in the queue. Billed for the pads they read, the cap's block reads at most one
 /// pad for a hit that does not start and every block stays under the net.
 #[test]
 fn the_cap_block_reads_no_pad_for_a_hit_it_drops() {
@@ -599,10 +599,10 @@ fn the_cap_block_reads_no_pad_for_a_hit_it_drops() {
 }
 
 /// A NONE pad's note starts nothing (ADR 0385): its read billed, it leaves
-/// the block's first hit its first start. Eleven pads of four kits ring on
-/// rev Y (the TONE kit); then a NONE note and a CYMBAL, which has no room, in one write
-/// both start in the strike's block, the CYMBAL as its first hit. Billed
-/// as a start, the NONE note made the CYMBAL wait a block.
+/// the block's first hit its first start. Eleven pads of four TONE kits
+/// ring on rev Y; then a NONE note and a CYMBAL, which has no room, in
+/// one write both start in the strike's block, the CYMBAL as its first
+/// hit. Billed as a start, the NONE note made the CYMBAL wait a block.
 #[test]
 fn a_none_note_leaves_the_first_hit_its_start() {
     let mut rig = Rig::new(CPU_HZ_REV_Y, &[Plays::Holed; 4]);

@@ -111,8 +111,8 @@ fn a_none_pad_round_trips_its_bytes() {
 }
 
 /// A kit from before NONE (the TONE kit's machines) loads exactly as it
-/// did: every machine's code is itself, and a code this firmware doesn't know is still the pad's
-/// default.
+/// did: every machine's code is itself, and a code this firmware
+/// doesn't know is still the pad's default.
 #[test]
 fn an_old_kit_loads_as_before() {
     for p in PadId::ALL {
