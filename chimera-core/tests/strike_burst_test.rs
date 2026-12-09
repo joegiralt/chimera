@@ -521,9 +521,16 @@ fn kit_writer() -> MutexGuard<'static, KitWriter> {
 /// The kits a DRUM burst strikes.
 #[derive(Clone, Copy, Debug)]
 enum BurstKit {
-    /// INIT's: 8 voice groups, A to D choking 4 of the 12 pads (ADR 0280).
+    /// The TONE kit (`Kit::tone`, INIT's before ADR 0387), the costly
+    /// machines: 8 voice groups, A to D choking 4 of the 12 pads (ADR 0280).
+    Tone,
+    /// INIT's on the NIMBLE line (ADR 0387): 8 voice groups, A to C.
+    #[cfg_attr(
+        feature = "master-tape",
+        expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
+    )]
     Init,
-    /// INIT's, no pad choked: 12 groups.
+    /// The TONE kit, no pad choked: 12 groups.
     #[cfg_attr(
         feature = "master-tape",
         expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
@@ -533,7 +540,10 @@ enum BurstKit {
 
 impl BurstKit {
     fn kit(self) -> Kit {
-        let mut kit = Kit::init();
+        let mut kit = match self {
+            BurstKit::Init => Kit::init(),
+            BurstKit::Tone | BurstKit::NoChokes => Kit::tone(),
+        };
         if let BurstKit::NoChokes = self {
             for pad in PadId::ALL {
                 kit.pad_mut(pad).set_choke(ChokeGroup::Off);
@@ -588,19 +598,22 @@ fn drum_burst(hz: u32, kit: BurstKit) -> (Vec<(f32, usize)>, Vec<PadId>) {
 /// machine, and a block's first hit waiting while its kit's choke, CUT or
 /// steal fades. Its peak, and no block past the net, the cap's included
 /// (ADR 0383); on rev V, every choke group's last pad struck sounds at
-/// the end. Before ADR 0379, booked at the kit's costliest, INIT
+/// the end. Before ADR 0379, booked at the kit's costliest, TONE
 /// peaked at 105.4 % and 140.1 %, no chokes at 100.8 % and 110.9 %; ADR
 /// 0379's at its unfitted start, 99.5 %, 113.4 %, 90.0 % and 91.5 %. At
 /// ADR 0383's unit-fitted bills and start, every block is under the net;
 /// on rev Y the no-chokes kit's last hit finds no room past the cap and
-/// is dropped (92.7 % before the drop).
+/// is dropped (92.7 % before the drop). INIT's on the NIMBLE line (ADR
+/// 0387) starts all 12 in two blocks on rev V, three on rev Y.
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
 fn a_drum_burst_is_paced_by_its_hits() {
     for (kit, hz, peak, hits) in [
-        (BurstKit::Init, CPU_HZ_REV_V, 83.2, 12),
-        (BurstKit::Init, CPU_HZ_REV_Y, 87.7, 12),
+        (BurstKit::Tone, CPU_HZ_REV_V, 83.2, 12),
+        (BurstKit::Tone, CPU_HZ_REV_Y, 87.7, 12),
+        (BurstKit::Init, CPU_HZ_REV_V, 88.6, 12),
+        (BurstKit::Init, CPU_HZ_REV_Y, 83.0, 12),
         (BurstKit::NoChokes, CPU_HZ_REV_V, 87.2, 12),
         (BurstKit::NoChokes, CPU_HZ_REV_Y, 87.7, 11),
     ] {
@@ -617,16 +630,18 @@ fn a_drum_burst_is_paced_by_its_hits() {
             hits,
             "{kit:?} {hz}"
         );
-        if let (BurstKit::Init, CPU_HZ_REV_V) = (kit, hz) {
-            let init = Kit::init();
+        if let (BurstKit::Tone | BurstKit::Init, CPU_HZ_REV_V) = (kit, hz) {
+            let struck = kit.kit();
             for group in ChokeGroup::ALL
                 .into_iter()
                 .filter(|&choke| choke != ChokeGroup::Off)
             {
-                let last = PadId::ALL
+                let Some(last) = PadId::ALL
                     .into_iter()
-                    .rfind(|&each| init.pad(each).choke() == group)
-                    .expect("INIT chokes every group");
+                    .rfind(|&each| struck.pad(each).choke() == group)
+                else {
+                    continue;
+                };
                 assert!(pads.contains(&last), "{group:?}: {pads:?}");
             }
         }
@@ -727,7 +742,7 @@ const NIMBLE_PEAKS: [(f32, usize); 2] = [(84.5, 12), (89.7, 10)];
 /// of the next block plays, past the onset limit though it is.
 #[test]
 fn a_fade_in_another_part_never_holds_a_hit() {
-    let (mut rig, _writer) = drum_rig(CPU_HZ_REV_V, BurstKit::Init);
+    let (mut rig, _writer) = drum_rig(CPU_HZ_REV_V, BurstKit::Tone);
     for (index, part) in rig.shared.parts.iter_mut().enumerate() {
         part.mix.channel = channel(match index {
             0 => 0,
@@ -752,7 +767,7 @@ fn a_fade_in_another_part_never_holds_a_hit() {
 /// and are dropped (ADR 0383).
 #[test]
 fn a_drum_burst_keeps_its_order() {
-    let (mut rig, _writer) = drum_rig(CPU_HZ_REV_V, BurstKit::Init);
+    let (mut rig, _writer) = drum_rig(CPU_HZ_REV_V, BurstKit::Tone);
     let sent: Vec<InEvent> = (36..52).map(|k| on(0, k)).collect();
     rig.send(sent.clone());
     let mut took = Vec::new();

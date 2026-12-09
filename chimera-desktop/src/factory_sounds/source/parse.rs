@@ -143,7 +143,7 @@ pub(super) fn sound(
         params: Vec::new(),
         mods: Vec::new(),
         taps: Vec::new(),
-        kit: Kit::DEFAULT,
+        kit: Kit::tone(),
         groove: None,
         trim: 0.0,
         trim_line: 0,

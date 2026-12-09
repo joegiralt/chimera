@@ -3,9 +3,9 @@
 
 use super::*;
 
-/// `Kit::DEFAULT` with pad `n`'s sound edited by `f`.
+/// `Kit::tone()` with pad `n`'s sound edited by `f`.
 fn pad_with(n: u8, f: impl FnOnce(&mut PadSound)) -> Kit {
-    let mut kit = Kit::DEFAULT;
+    let mut kit = Kit::tone();
     f(kit.pad_mut(pad(n)).sound_mut());
     kit
 }
@@ -56,7 +56,7 @@ fn a_routed_hit_keeps_its_mods_bill_at_amount_zero() {
 fn an_amp_hit_keeps_its_amp_bill_when_opened() {
     let shaped = pad_with(10, |s| *s.amp_mut().env_mut() = *PadSound::DEFAULT.env());
     assert_eq!(shaped.pad(pad(10)).sound().mods(), PadMods::Amp);
-    let [before, mid, landed] = rebooked(10, &shaped, &Kit::DEFAULT);
+    let [before, mid, landed] = rebooked(10, &shaped, &Kit::tone());
     assert_eq!((mid, landed), (before, before));
 }
 
@@ -90,10 +90,10 @@ fn a_hit_whose_filter_route_rises_books_its_moving_path() {
 fn a_stolen_hit_follows_its_own_parts_kit() {
     let mut w = common::drum::locked(&WRITER);
     let budget = chimera_core::hw::SampleBudget::for_cpu(u32::MAX);
-    let mut r = common::drum::drum_rig(&mut w, budget, &Kit::DEFAULT, &Kit::DEFAULT);
+    let mut r = common::drum::drum_rig(&mut w, budget, &Kit::tone(), &Kit::tone());
     // The other Parts' kits a publish off Part 1's, so reading theirs
     // would see a publish.
-    let mut other = Kit::DEFAULT;
+    let mut other = Kit::tone();
     other
         .pad_mut(pad(1))
         .sound_mut()
@@ -133,7 +133,7 @@ fn a_stolen_hit_follows_its_own_parts_kit() {
 #[test]
 fn a_kits_glide_bills_its_pads_not_the_masked_sound() {
     use chimera_core::dsp::knobs::Gliding;
-    let mut kit = Kit::DEFAULT;
+    let mut kit = Kit::tone();
     for n in 1..=12 {
         kit.pad_mut(pad(n))
             .sound_mut()

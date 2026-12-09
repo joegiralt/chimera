@@ -5,6 +5,7 @@
 //! it did, bit for bit, whatever KIT VARIETY is; with VARIETY every
 //! strike draws again (a CUT re-hit too) and a hit's draw holds while it
 //! rings; the Part's hit seeds run as they did.
+//! On the TONE kit (`Kit::tone`, INIT's before ADR 0387).
 
 mod common;
 
@@ -22,7 +23,7 @@ static WRITER: LazyLock<Mutex<KitWriter>> =
 
 /// Every pad at `amount`, KIT at `pct`.
 fn kit(amount: u8, pct: u8) -> Kit {
-    let mut varied = Kit::DEFAULT;
+    let mut varied = Kit::tone();
     for each in PadId::ALL {
         varied
             .pad_mut(each)
@@ -36,7 +37,7 @@ fn kit(amount: u8, pct: u8) -> Kit {
 /// `every` blocks apart for `blocks` blocks; and the Part's next seed.
 fn render(played: &Kit, notes: &[u8], every: usize, blocks: usize) -> (Vec<f32>, u32) {
     let mut writer = common::drum::locked(&WRITER);
-    let mut rig = drum_rig(&mut writer, PLAY_BUDGET, &Kit::DEFAULT, played);
+    let mut rig = drum_rig(&mut writer, PLAY_BUDGET, &Kit::tone(), played);
     let mut out = Vec::new();
     for block in 0..blocks {
         if block % every == 0 {
@@ -54,7 +55,7 @@ const GROOVE: [u8; 8] = [0, 7, 1, 7, 0, 8, 1, 11];
 
 #[test]
 fn at_pad_zero_any_kit_scale_plays_bit_for_bit() {
-    let (plain, seed) = render(&Kit::DEFAULT, &GROOVE, 40, 640);
+    let (plain, seed) = render(&Kit::tone(), &GROOVE, 40, 640);
     assert!(plain.iter().any(|x| x.abs() > 1e-3), "silent");
     for pct in [0, 100, 200] {
         let (got, got_seed) = render(&kit(0, pct), &GROOVE, 40, 640);
@@ -70,7 +71,7 @@ fn at_pad_zero_any_kit_scale_plays_bit_for_bit() {
 
 #[test]
 fn variety_moves_the_hits_and_keeps_the_seed_sequence() {
-    let (plain, seed) = render(&Kit::DEFAULT, &GROOVE, 40, 640);
+    let (plain, seed) = render(&Kit::tone(), &GROOVE, 40, 640);
     let (varied, varied_seed) = render(&kit(127, 100), &GROOVE, 40, 640);
     assert_ne!(plain, varied);
     assert_eq!(varied_seed, seed, "VARIETY draws on its own stream");
@@ -129,7 +130,7 @@ fn pad_peak(played: &Kit, pad: PadId) -> f32 {
 fn a_wild_kit_roll_plays_never_silent_never_deafening() {
     use chimera_core::randomize::kern::roll_kit;
     use chimera_core::randomize::{Amount, Randomize, Seed, Target};
-    let base = Kit::DEFAULT;
+    let base = Kit::tone();
     let voiced: Vec<f32> = PadId::ALL
         .iter()
         .map(|&each| pad_peak(&base, each))
@@ -175,7 +176,7 @@ fn the_loudest_varied_hit_stays_near_the_hit_as_set() {
         out.iter().fold(0f32, |most, sample| most.max(sample.abs()))
     };
     for machine in Machine::ALL {
-        let mut as_set = Kit::DEFAULT;
+        let mut as_set = Kit::tone();
         *as_set.pad_mut(PadId::ALL[0]) = Pad::new(
             machine,
             KnobSet::defaults(machine),
@@ -221,7 +222,7 @@ fn a_tonal_note_strikes_with_its_pitch_fixed() {
     let mut tonal = kit(100, 150);
     tonal.set_tonal(Tonal::Pad(PadId::ALL[0]));
     let mut writer = common::drum::locked(&WRITER);
-    let _rig = drum_rig(&mut writer, PLAY_BUDGET, &Kit::DEFAULT, &tonal);
+    let _rig = drum_rig(&mut writer, PLAY_BUDGET, &Kit::tone(), &tonal);
     let struck = |note: u8| {
         KIT_VIEW
             .hit(PartId::ALL[0], MidiNote::new(note).unwrap())

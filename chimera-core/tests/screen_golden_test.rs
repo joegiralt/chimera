@@ -669,33 +669,33 @@ const GOLDENS: &[(&str, u64)] = &[
     // 0270's TONAL cell; drum_kit_machine's MACHINE reads BELL, its short;
     // drum_more's band draws the focused MACHINE's icon, large;
     // drum_kit_tonal's band says MIX + -/+ PAD, which steps the pad there.
-    ("drum_kit", 0x60683ef2c8e06a3d),
-    ("drum_kit_hint", 0x27cdc6830f32e982),
-    ("drum_kit_machine", 0xc684307c92055b6a),
+    ("drum_kit", 0xcd4f3af69ca77c68),
+    ("drum_kit_hint", 0x64a119199ecbe3df),
+    ("drum_kit_machine", 0x3641a38bbd3fe338),
     // ADR 0318: pad 1 on NONE, MACHINE touched.
-    ("drum_kit_none", 0x1b35e286ce0c05cf),
-    ("drum_kit_tonal", 0x6de5052691997de0),
-    ("drum_kit_tonal_clap", 0xe8831ce361a2dad9),
+    ("drum_kit_none", 0x9ea57c9c6f3fbad0),
+    ("drum_kit_tonal", 0xd5beb6f31b44ec68),
+    ("drum_kit_tonal_clap", 0xe7c171b29184e861),
     // drum_keys re-recorded for ADR 0280: CHOKE's hint line reads GROUPS 8/8.
-    ("drum_keys", 0x435ed4eb88fa816e),
-    ("drum_kit_variety", 0x7dd99287ef32563c),
-    ("drum_keys_variety", 0xb08e070631828ce6),
-    ("drum_keys_ninth", 0x4ac3747ca1153900),
-    ("drum_mch_kick", 0x7ae0bddf1c94b338),
-    ("drum_mch_noise", 0xf5461cef3ef044be),
-    ("drum_more", 0xfe656955eb63a3db),
+    ("drum_keys", 0x538c7d57d70c7642),
+    ("drum_kit_variety", 0x146c603fbc20e07c),
+    ("drum_keys_variety", 0x67e4b6dae44006da),
+    ("drum_keys_ninth", 0xa47153d247644be4),
+    ("drum_mch_kick", 0x594cf5845ea621b7),
+    ("drum_mch_noise", 0x356244c38796f3cd),
+    ("drum_more", 0xee8182ab4e490390),
     // DRUM's FLT, AMP and MOD pages on pad 2 (ADR 0269, slice 2 Task 7):
     // the pad's curve and AHD, FMD's SEM OUTPUT the pad's; AMP's VEL lit (the pad's own).
-    ("drum_flt_ladder", 0x193b8e8e23a46442),
-    ("drum_flt_sem", 0xeedc70c4cc9574be),
-    ("drum_flt_hint", 0xccf8e1fb22330f04),
-    ("drum_flt_fx_hint", 0x25a3921478d46209),
-    ("drum_fmd_sem", 0xbbcb0e8e59f85ea9),
-    ("drum_amp", 0x4883991e77cc914a),
-    ("drum_gate", 0x99818d344ed1222c),
-    ("drum_penv", 0xe7daf76b66dfc85c),
-    ("drum_plfo", 0x4288bb33f5c25535),
-    ("drum_route", 0x63d94ff420faf8b4),
+    ("drum_flt_ladder", 0x43be25e55710a1df),
+    ("drum_flt_sem", 0xc8012392d4981bc3),
+    ("drum_flt_hint", 0x3a5a046f6b3281e5),
+    ("drum_flt_fx_hint", 0xda5f12f5e007c358),
+    ("drum_fmd_sem", 0x5b7b565a12fe0aa8),
+    ("drum_amp", 0xbc5941949314d5df),
+    ("drum_gate", 0xb501eeb461d297a5),
+    ("drum_penv", 0xe4bb0864e3d62285),
+    ("drum_plfo", 0xa6fcb88f71721ed4),
+    ("drum_route", 0xf64831c15ebfa721),
 ];
 
 #[test]

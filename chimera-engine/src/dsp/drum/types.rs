@@ -188,6 +188,19 @@ impl KnobSet {
     pub const fn set(&mut self, k: Knob, v: KnobValue) {
         self.0[k as usize] = v;
     }
+
+    /// Itself with `k` at position `v`, for compile-time tables (INIT's
+    /// rows): a position past 127 fails the build.
+    const fn with(mut self, knob: Knob, position: u8) -> KnobSet {
+        self.set(
+            knob,
+            KnobValue(match U7::new(position) {
+                Some(value) => value,
+                None => panic!("a knob position is 0..=127"),
+            }),
+        );
+        self
+    }
 }
 
 /// A pad's choke group: a hit cuts the sounding pads of its group.
@@ -519,68 +532,119 @@ pub struct Kit {
     kept_variety: Option<KitVarietyBytes>,
 }
 
+/// A pad's machine, choke group and knobs.
+type InitRow = (Machine, ChokeGroup, KnobSet);
+
+/// DRUM INIT's pads' rows (`Kit::init_row`), worked out at compile time:
+/// what `Kit::default_pad` reads.
+static INIT_ROWS: [InitRow; PadId::ALL.len()] = [
+    Kit::init_row(PadId(0)),
+    Kit::init_row(PadId(1)),
+    Kit::init_row(PadId(2)),
+    Kit::init_row(PadId(3)),
+    Kit::init_row(PadId(4)),
+    Kit::init_row(PadId(5)),
+    Kit::init_row(PadId(6)),
+    Kit::init_row(PadId(7)),
+    Kit::init_row(PadId(8)),
+    Kit::init_row(PadId(9)),
+    Kit::init_row(PadId(10)),
+    Kit::init_row(PadId(11)),
+];
+
 impl Kit {
-    /// DRUM INIT's kit: the Rytm's layout on slice 1's machines, each at
-    /// its own defaults, CUT on its own re-strike (2026-11-10 ruling 9).
-    /// Pads 1–12: KICK, SNARE, IMPULSE (the rim's stand-in), CLAP, three
-    /// TOMs (low, mid, high by PITCH), HAT closed (short DECAY) and open,
-    /// CYMBAL, COWBELL, SHAKER. Chokes as the Rytm's pairs: A 3+4, B 6+7,
-    /// C 8+9, D 10+11.
-    pub const DEFAULT: Kit = {
-        let mut pads = [Kit::init_pad(PadId(0)); PADS as usize];
-        let mut i = 1;
-        while i < PADS {
-            pads[i as usize] = Kit::init_pad(PadId(i));
-            i += 1;
-        }
-        Kit {
-            pads,
-            tonal: Tonal::Off,
-            variety: KitVariety::DEFAULT,
-            kept_variety: None,
-        }
+    /// DRUM INIT's kit (ADR 0387): the Rytm's layout on the NIMBLE line
+    /// (ADR 0381), CUT on its own re-strike (2026-11-10 ruling 9). Pads
+    /// 1–12: BD, SD, RIM, CLAP, three TOMs (low, mid, high by PITCH), HAT
+    /// closed (short DECAY), open and long (the cymbal), RIM low and long
+    /// (the cowbell's stand-in), HAT short and noisy (the shaker's). Chokes:
+    /// A 3+4, B 6+7, C 8–10: eight voice groups.
+    pub const DEFAULT: Kit = Kit {
+        pads: [
+            Kit::init_pad(PadId(0)),
+            Kit::init_pad(PadId(1)),
+            Kit::init_pad(PadId(2)),
+            Kit::init_pad(PadId(3)),
+            Kit::init_pad(PadId(4)),
+            Kit::init_pad(PadId(5)),
+            Kit::init_pad(PadId(6)),
+            Kit::init_pad(PadId(7)),
+            Kit::init_pad(PadId(8)),
+            Kit::init_pad(PadId(9)),
+            Kit::init_pad(PadId(10)),
+            Kit::init_pad(PadId(11)),
+        ],
+        tonal: Tonal::Off,
+        variety: KitVariety::DEFAULT,
+        kept_variety: None,
     };
 
-    /// `DEFAULT`'s pad `p`, built from its row: one machine, choke and
-    /// knob a pad, not `DEFAULT`'s 80 B pads copied.
-    const fn init_pad(p: PadId) -> Pad {
-        use ChokeGroup::{A, B, C, D, Off};
-        use Machine::*;
-        // TOM's PITCH 50 (113 Hz) the mid, 30 and 70 a fourth-odd either
-        // side; HAT's DECAY 20 (40 ms) closed, 80 (0.3 s) open.
-        let (m, choke, knob) = match p.0 {
-            0 => (ToneKick, Off, None),
-            1 => (ToneSnare, Off, None),
-            2 => (PlainImpulse, A, None),
-            3 => (ToneClap, A, None),
-            4 => (ToneTom, Off, Some((Knob::A, 30))),
-            5 => (ToneTom, B, Some((Knob::A, 50))),
-            6 => (ToneTom, B, Some((Knob::A, 70))),
-            7 => (MetalHat, C, Some((Knob::B, 20))),
-            8 => (MetalHat, C, Some((Knob::B, 80))),
-            9 => (ToneCymbal, D, None),
-            10 => (ToneCowbell, D, None),
-            _ => (BodyShaker, Off, None),
-        };
-        let mut knobs = KnobSet::defaults(m);
-        if let Some((k, v)) = knob {
-            knobs.set(
-                k,
-                KnobValue(match U7::new(v) {
-                    Some(u) => u,
-                    None => panic!("a knob position is 0..=127"),
-                }),
-            );
-        }
-        Pad::new(m, knobs, U7::MAX, Pan::CENTRE, choke, Retrig::Cut)
+    /// `row`'s pad, level 127, centred, CUT.
+    const fn row_pad((machine, choke, knobs): InitRow) -> Pad {
+        Pad::new(machine, knobs, U7::MAX, Pan::CENTRE, choke, Retrig::Cut)
     }
 
-    /// `DEFAULT`'s pad `p`, built at run time: the firmware keeps no
-    /// copy of `DEFAULT` (964 B) in flash.
+    /// `DEFAULT`'s pad `p`, worked out at compile time.
+    const fn init_pad(p: PadId) -> Pad {
+        Kit::row_pad(Kit::init_row(p))
+    }
+
+    /// `DEFAULT`'s pad `p`'s row: its machine, choke and knobs, those
+    /// moved off the machine's defaults listed; worked out at compile time
+    /// (`INIT_ROWS`).
+    const fn init_row(p: PadId) -> InitRow {
+        use ChokeGroup::{A, B, C, Off};
+        use Knob::{A as KA, B as KB, C as KC, D as KD, E as KE};
+        use Machine::{NimbleBd, NimbleClap, NimbleHat, NimbleRim, NimbleSd, NimbleTom};
+        const fn at(machine: Machine) -> KnobSet {
+            KnobSet::defaults(machine)
+        }
+        // TOM's PITCH 30, 50, 70 low to high; HAT's DECAY 20 (38 ms)
+        // closed, 80 (0.3 s) open; pad 10 the factory NIMBLE kit's long
+        // HAT. Pad 11: RIM at 560 Hz, 0.12 s, no sweep, a softer click;
+        // pad 12: HAT at 62 ms, bright, all noise.
+        match p.0 {
+            0 => (NimbleBd, Off, at(NimbleBd)),
+            1 => (NimbleSd, Off, at(NimbleSd)),
+            2 => (NimbleRim, A, at(NimbleRim)),
+            3 => (NimbleClap, A, at(NimbleClap)),
+            4 => (NimbleTom, Off, at(NimbleTom).with(KA, 30)),
+            5 => (NimbleTom, B, at(NimbleTom).with(KA, 50)),
+            6 => (NimbleTom, B, at(NimbleTom).with(KA, 70)),
+            7 => (NimbleHat, C, at(NimbleHat).with(KB, 20)),
+            8 => (NimbleHat, C, at(NimbleHat).with(KB, 80)),
+            9 => (
+                NimbleHat,
+                C,
+                at(NimbleHat).with(KA, 40).with(KB, 105).with(KC, 80),
+            ),
+            10 => (
+                NimbleRim,
+                Off,
+                at(NimbleRim)
+                    .with(KA, 44)
+                    .with(KB, 88)
+                    .with(KC, 0)
+                    .with(KE, 30),
+            ),
+            _ => (
+                NimbleHat,
+                Off,
+                at(NimbleHat)
+                    .with(KB, 35)
+                    .with(KC, 110)
+                    .with(KD, 100)
+                    .with(KE, 127),
+            ),
+        }
+    }
+
+    /// `DEFAULT`'s pad `p`, built at run time from `INIT_ROWS` (10 B a
+    /// pad): the firmware keeps no copy of `DEFAULT` (964 B) in flash.
     #[inline(never)]
     #[optimize(size)]
     pub fn default_pad(p: PadId) -> Pad {
-        Kit::init_pad(p)
+        Kit::row_pad(INIT_ROWS[p.index()])
     }
 
     /// Back to `DEFAULT`, in place (`default_pad`).
@@ -605,35 +669,52 @@ impl Kit {
         }
     }
 
-    /// The factory NIMBLE kit (ADR 0381): DRUM INIT's layout on NIMBLE's
-    /// line, its pads' sound INIT's. 1 BD (the 808 the owner heard), 2 SD,
-    /// 3 RIM, 4 CLAP, 5–7 TOM low to high, 8 HAT closed, 9 open, 10 a long
-    /// HAT for the cymbal, 11 BD at the 909 settings, 12 a two-clap snap.
-    /// The hats choke together (C), RIM and CLAP (A), the upper toms (B):
-    /// eight voice groups. `tools/factory-sounds/drum.toml`'s NIMBLE is
-    /// this kit (`factory_kits_test`). Host only: the firmware links none.
-    pub fn nimble() -> Kit {
-        use ChokeGroup::{A, B, C, Off};
-        use Machine::{NimbleBd, NimbleClap, NimbleHat, NimbleRim, NimbleSd, NimbleTom};
-        type Row = (Machine, ChokeGroup, &'static [(Knob, u8)]);
+    /// The TONE kit: DRUM INIT's before ADR 0387, on slice 1's machines.
+    /// KICK, SNARE, IMPULSE, CLAP, three TOMs, HAT closed and open,
+    /// CYMBAL, COWBELL, SHAKER; chokes A 3+4, B 6+7, C 8+9, D 10+11. The
+    /// factory sources' base (`tools/factory-sounds`), so their kits keep
+    /// their bytes and approvals, and the bill tests' heavy kit. Host
+    /// only: the firmware links none.
+    pub fn tone() -> Kit {
+        use ChokeGroup::{A, B, C, D, Off};
+        use Machine::*;
+        type Row = (Machine, ChokeGroup, Option<(Knob, u8)>);
         let rows: [Row; PadId::ALL.len()] = [
-            (NimbleBd, Off, &[]),
-            (NimbleSd, Off, &[]),
-            (NimbleRim, A, &[]),
-            (NimbleClap, A, &[]),
-            (NimbleTom, Off, &[(Knob::A, 30)]),
-            (NimbleTom, B, &[(Knob::A, 50)]),
-            (NimbleTom, B, &[(Knob::A, 70)]),
-            (NimbleHat, C, &[(Knob::B, 20)]),
-            (NimbleHat, C, &[(Knob::B, 80)]),
+            (ToneKick, Off, None),
+            (ToneSnare, Off, None),
+            (PlainImpulse, A, None),
+            (ToneClap, A, None),
+            (ToneTom, Off, Some((Knob::A, 30))),
+            (ToneTom, B, Some((Knob::A, 50))),
+            (ToneTom, B, Some((Knob::A, 70))),
+            (MetalHat, C, Some((Knob::B, 20))),
+            (MetalHat, C, Some((Knob::B, 80))),
+            (ToneCymbal, D, None),
+            (ToneCowbell, D, None),
+            (BodyShaker, Off, None),
+        ];
+        let mut kit = Kit::init();
+        for (pad, (machine, choke, knob)) in PadId::ALL.into_iter().zip(rows) {
+            let mut set = KnobSet::defaults(machine);
+            if let Some((knob, value)) = knob {
+                set.set(knob, KnobValue(U7::new(value).unwrap_or(U7::MAX)));
+            }
+            *kit.pad_mut(pad) = Pad::new(machine, set, U7::MAX, Pan::CENTRE, choke, Retrig::Cut);
+        }
+        kit
+    }
+
+    /// The factory NIMBLE kit (ADR 0381): DRUM INIT's (ADR 0387) with
+    /// pad 11 a BD at the 909 settings and 12 a two-clap snap, neither
+    /// choked. `tools/factory-sounds/drum.toml`'s NIMBLE is this kit
+    /// (`factory_kits_test`). Host only: the firmware links none.
+    pub fn nimble() -> Kit {
+        use Machine::{NimbleBd, NimbleClap};
+        type Row = (PadId, Machine, &'static [(Knob, u8)]);
+        let rows: [Row; 2] = [
             (
-                NimbleHat,
-                C,
-                &[(Knob::A, 40), (Knob::B, 105), (Knob::C, 80)],
-            ),
-            (
+                PadId(10),
                 NimbleBd,
-                Off,
                 &[
                     (Knob::A, 55),
                     (Knob::B, 45),
@@ -644,20 +725,27 @@ impl Kit {
                 ],
             ),
             (
+                PadId(11),
                 NimbleClap,
-                Off,
                 &[(Knob::B, 20), (Knob::C, 10), (Knob::E, 30)],
             ),
         ];
         let mut kit = Kit::init();
-        for (pad, (machine, choke, knobs)) in PadId::ALL.into_iter().zip(rows) {
+        for (pad, machine, knobs) in rows {
             let mut set = KnobSet::defaults(machine);
             for &(knob, value) in knobs {
                 set.set(knob, KnobValue(U7::new(value).unwrap_or(U7::MAX)));
             }
             let sound = *kit.pad(pad).sound();
-            *kit.pad_mut(pad) =
-                Pad::new(machine, set, U7::MAX, Pan::CENTRE, choke, Retrig::Cut).with_sound(sound);
+            *kit.pad_mut(pad) = Pad::new(
+                machine,
+                set,
+                U7::MAX,
+                Pan::CENTRE,
+                ChokeGroup::Off,
+                Retrig::Cut,
+            )
+            .with_sound(sound);
         }
         kit
     }

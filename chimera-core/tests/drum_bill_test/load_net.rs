@@ -7,7 +7,7 @@ use super::*;
 /// closed HAT: the pads heard over the next four blocks, and the notes
 /// refused.
 fn hat_after_kicks(w: &mut KitWriter, n: usize) -> (bool, u32) {
-    let mut k = Kit::DEFAULT;
+    let mut k = Kit::tone();
     k.pad_mut(pad(1)).set_retrig(Retrig::Stack);
     let mut r = drum_rig(w, &k);
     for _ in 0..n {
@@ -36,7 +36,7 @@ fn a_hat_among_kick_tails_on_rev_v() {
     assert_eq!(hat_after_kicks(&mut w, 8), (true, 0));
 }
 
-/// INIT DRUM's 12 pads a block apart, keys held, on rev V's budget (the
+/// The TONE kit's 12 pads a block apart, keys held, on rev V's budget (the
 /// e2e test plays them at twice it). Billed at their unit readings (ADR
 /// 0383), every pad finds room and sounds: no choke of an unheard hit, no
 /// refusal (at ADR 0274's bills the CYMBAL, pad 10, waited out a KICK's
@@ -44,7 +44,7 @@ fn a_hat_among_kick_tails_on_rev_v() {
 #[test]
 fn twelve_pads_a_block_apart_on_rev_v() {
     let mut w = common::drum::locked(&WRITER);
-    let mut r = drum_rig(&mut w, &Kit::DEFAULT);
+    let mut r = drum_rig(&mut w, &Kit::tone());
     let mut heard = [false; 12];
     let (mut chokes, mut refusals) = (0, 0);
     for b in 0..15u8 {
@@ -82,7 +82,7 @@ fn twelve_pads_a_block_apart_on_rev_v() {
 #[test]
 fn the_load_net_sheds_only_a_sounding_voice() {
     let mut w = common::drum::locked(&WRITER);
-    let mut r = drum_rig(&mut w, &Kit::DEFAULT);
+    let mut r = drum_rig(&mut w, &Kit::tone());
     r.note_on_vel(0, key(pad(8)), 127);
     r.render(SR_BLOCKS / 2);
     assert_eq!(

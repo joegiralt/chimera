@@ -65,7 +65,7 @@ fn fails(text: &str, line: usize, what: &str) {
 }
 
 #[test]
-fn a_kit_starts_from_drum_init_and_takes_its_lines() {
+fn a_kit_starts_from_the_tone_kit_and_takes_its_lines() {
     let kit_src = &run(KIT).unwrap()[0];
     assert_eq!(kit_src.engine, EngineType::Drum);
     let kit = &kit_src.kit;
@@ -84,12 +84,12 @@ fn a_kit_starts_from_drum_init_and_takes_its_lines() {
             .get(),
         -40
     );
-    // Every other pad is DRUM INIT's.
+    // Every other pad is the TONE kit's (`Kit::tone`, INIT's before ADR 0387).
     for other in PadId::ALL
         .into_iter()
         .filter(|&other| other != PadId::ALL[1])
     {
-        assert_eq!(kit.pad(other), Kit::DEFAULT.pad(other));
+        assert_eq!(kit.pad(other), Kit::tone().pad(other));
     }
     let groove = kit_src.groove.as_ref().unwrap();
     assert_eq!(groove.bpm, 120.0);
