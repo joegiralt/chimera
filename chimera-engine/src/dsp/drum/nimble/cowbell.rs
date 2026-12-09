@@ -185,7 +185,8 @@ impl Cowbell {
             *low_inc = low_inc.wrapping_add(low_step);
             *high_inc = high_inc.wrapping_add(high_step);
             // Each square's top bit, summed: −1, 0 or 1.
-            let both = f32::from(u8::from(*low >= 1 << 31) + u8::from(*high >= 1 << 31));
+            let both =
+                f32::from(u8::from(*low >= 1_u32 << 31_u32) + u8::from(*high >= 1_u32 << 31_u32));
             let band = self.band.band(both - 1.0, coefs.a1, coefs.a2, coefs.a3);
             let env = self.strike_env + coefs.tail * (self.tail_env - self.strike_env);
             *sample = self.gain * env * band;
