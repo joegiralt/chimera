@@ -238,24 +238,82 @@ const CAP: usize = match chimera_core::instrument::WAIT_CAP {
     None => usize::MAX,
 };
 
+/// A burst and the block its last note-on started in, on main and with
+/// ADR 0383.
+struct Musical {
+    name: &'static str,
+    kits: Vec<Plays>,
+    burst: Vec<InEvent>,
+    before: usize,
+    now: usize,
+}
+
 /// The unit's musical bursts (2026-12-08, all under 92 % with no overrun),
 /// with the block their last note-on started in on rev V by the model of
 /// main ea6460f6 (`DRUM_START` 175, ADR 0274's machine bills) and by
 /// ADR 0383's: one kit's twelve pads, three pads of four kits, six of two,
 /// NIMBLE's twelve with an ALGO chord.
-fn musical() -> [(&'static str, Vec<Plays>, Vec<InEvent>, usize, usize); 8] {
+fn musical() -> [Musical; 8] {
     use Plays::{Algo, Init, Nimble};
     let mut chord = pads(1, 12);
     chord.extend([60, 64, 67, 71].map(|key| on(1, key)));
     [
-        ("INIT 12", vec![Init], pads(1, 12), 4, 3),
-        ("NIMBLE 12", vec![Nimble], pads(1, 12), 1, 2),
-        ("NIMBLE 3x4", vec![Nimble; 4], pads(4, 3), 1, 3),
-        ("NIMBLE 6x2", vec![Nimble; 2], pads(2, 6), 1, 2),
-        ("INIT 3x4", vec![Init; 4], pads(4, 3), 4, 4),
-        ("INIT 4x2", vec![Init; 2], pads(2, 4), 2, 1),
-        ("INIT 6x2", vec![Init; 2], pads(2, 6), 4, 2),
-        ("NIMBLE 12 + ALGO 4", vec![Nimble, Algo], chord, 2, 3),
+        Musical {
+            name: "INIT 12",
+            kits: vec![Init],
+            burst: pads(1, 12),
+            before: 4,
+            now: 3,
+        },
+        Musical {
+            name: "NIMBLE 12",
+            kits: vec![Nimble],
+            burst: pads(1, 12),
+            before: 1,
+            now: 2,
+        },
+        Musical {
+            name: "NIMBLE 3x4",
+            kits: vec![Nimble; 4],
+            burst: pads(4, 3),
+            before: 1,
+            now: 3,
+        },
+        Musical {
+            name: "NIMBLE 6x2",
+            kits: vec![Nimble; 2],
+            burst: pads(2, 6),
+            before: 1,
+            now: 2,
+        },
+        Musical {
+            name: "INIT 3x4",
+            kits: vec![Init; 4],
+            burst: pads(4, 3),
+            before: 4,
+            now: 4,
+        },
+        Musical {
+            name: "INIT 4x2",
+            kits: vec![Init; 2],
+            burst: pads(2, 4),
+            before: 2,
+            now: 1,
+        },
+        Musical {
+            name: "INIT 6x2",
+            kits: vec![Init; 2],
+            burst: pads(2, 6),
+            before: 4,
+            now: 2,
+        },
+        Musical {
+            name: "NIMBLE 12 + ALGO 4",
+            kits: vec![Nimble, Algo],
+            burst: chord,
+            before: 2,
+            now: 3,
+        },
     ]
 }
 
@@ -282,8 +340,15 @@ fn last(run: &[(f32, usize)]) -> usize {
 /// blocks (2.7 ms) later than main's model put them; INIT's no later.
 #[test]
 fn the_units_musical_bursts_stay_in_their_blocks() {
-    for (name, plays, burst, before, now) in musical() {
-        let mut rig = Rig::new(CPU_HZ_REV_V, &plays);
+    for Musical {
+        name,
+        kits,
+        burst,
+        before,
+        now,
+    } in musical()
+    {
+        let mut rig = Rig::new(CPU_HZ_REV_V, &kits);
         let run = rig.strike(&burst, 12);
         println!("{name}: {:.1} % {:?}", worst(&run), started(&run));
         assert_eq!(started(&run).len(), burst.len(), "{name}: every hit");
