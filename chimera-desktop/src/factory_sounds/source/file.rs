@@ -5,6 +5,7 @@ use super::Source;
 use super::to_sound;
 use crate::listen::value_line;
 use chimera_core::params::EngineType;
+use chimera_core::preset::Sound;
 use chimera_core::project::{KitPut, PartSave, encode_factory_sound};
 use chimera_core::storage::{BuildStamp, FileKind, Generation, Header, write_file};
 use chimera_hal::store::{ByteSink, StoreError};
@@ -27,14 +28,7 @@ pub fn file_bytes(s: &Source, stamp: &BuildStamp) -> Result<Vec<u8>, String> {
         generation: Generation::FIRST,
         name: Some(snd.name),
     };
-    // A DRUM Sound's kit follows it, as a Part's library save writes it.
-    let save = match s.engine {
-        EngineType::Drum => PartSave::Drum {
-            sound: &snd,
-            kit: &s.kit,
-        },
-        _ => PartSave::Sound(&snd),
-    };
+    let save = part_save(s, &snd);
     let mut put = KitPut::NotDrum;
     let mut sink = VecSink(Vec::new());
     write_file(&mut sink, &h, &mut |writer| {
@@ -46,6 +40,21 @@ pub fn file_bytes(s: &Source, stamp: &BuildStamp) -> Result<Vec<u8>, String> {
         return Err(format!("{}: the kit's door is closed", s.at(s.id_line)));
     }
     Ok(sink.0)
+}
+
+/// `source` built as `snd`, as a Part holds it: a DRUM Sound with its kit, as
+/// a Part's library save writes it and a library load lands it. The card
+/// file and a demo's Part both take it, so neither drops the kit.
+pub fn part_save<'a>(source: &'a Source, snd: &'a Sound) -> PartSave<'a> {
+    match source.engine {
+        EngineType::Drum => PartSave::Drum {
+            sound: snd,
+            kit: &source.kit,
+        },
+        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => {
+            PartSave::Sound(snd)
+        }
+    }
 }
 
 /// `text` with each Source's `trim` line set to its new value (one place
