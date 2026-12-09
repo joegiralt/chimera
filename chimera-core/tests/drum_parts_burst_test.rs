@@ -3,7 +3,9 @@
 
 //! DRUM pads struck in one block across several Parts, each Part on its
 //! own channel (the 2026-12-08 unit session's bursts, rev V): the onset
-//! model's pacing against the unit-fitted bills and start terms.
+//! model's pacing against the unit-fitted bills and start terms. Fitted
+//! on the shipping bus: the master tape's leaves less room.
+#![cfg(not(feature = "master-tape"))]
 
 #[path = "common/mod.rs"]
 mod common;
@@ -278,7 +280,6 @@ fn last(run: &[(f32, usize)]) -> usize {
 /// no block past its deadline, and each burst's last hit where the model
 /// puts it. Billed at their measured starts, NIMBLE's start up to two
 /// blocks (2.7 ms) later than main's model put them; INIT's no later.
-#[cfg(not(feature = "master-tape"))]
 #[test]
 fn the_units_musical_bursts_stay_in_their_blocks() {
     for (name, plays, burst, before, now) in musical() {
@@ -297,7 +298,6 @@ fn the_units_musical_bursts_stay_in_their_blocks() {
 /// paced against the whole instrument, and every hit starts by the cap's
 /// block. That block takes what is left whatever its load (ADR 0366), as
 /// on the unit: its model's peak, pinned.
-#[cfg(not(feature = "master-tape"))]
 #[test]
 fn a_multi_part_burst_is_paced_up_to_the_cap() {
     let peaks = [
