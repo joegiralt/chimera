@@ -43,7 +43,7 @@ The 0.4.1 unit session (rev V at 480 MHz, main `ea6460f6`, 2026-12-08; logs in t
 - **Bursts (model):** every block stays under the net, the cap's too (at most 89.7 %). 24 and 48 pads drop 5 and 29 NIMBLE hits on rev V (10 and 34 on rev Y), 10 and 34 INIT hits (14 and 38). On rev Y one kit's 12 pads can drop too: the no-chokes kit 1, NIMBLE beside a triad 2. The unit's musical bursts on rev V drop none. NIMBLE's start up to two blocks (2.7 ms) later than main's model had them (accepted for now; the next unit session re-reads them); INIT's no later.
 - **Sound where admission binds:** hits the old bills refused or stole now ring. PATCH PERC's QA groove (PLAIN SINE and NOISE, rev V) took 1.65 dB of limiting against the 1 dB gate (`factory_kits_test`); its `trim` comes down by ADR 0382's rule, its approval left for the owner's ear. Every golden and ORBIT song hash holds.
 - **Bus:** five more cycles on two sets; no factory Sound's voice count moves (`sound_bill_test`).
-- **Bank 1:** constants in place and the drains' third turn (BANK1_DELTA); the bench sets' lines move with their rows. Bank 2: the start's term, `Started` and the drop.
+- **Bank 1:** constants in place and the drains' third turn (+120 B default and bank2-gate, −72 ORBIT, −80 ORBIT with usb-config-writer); the bench sets' lines move with their rows. Bank 2: the start's term, `Started` and the drop.
 - **Owed on the unit:** the bursts at these bills, the new bench rows, and the rest of a NIMBLE hit (a NONE-like pad). Settles ADR 0372's owed varied start.
 
 ## Sources
