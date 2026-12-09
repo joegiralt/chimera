@@ -165,7 +165,9 @@ impl Hat {
             now: coefs, step, ..
         } = &mut self.live;
         for sample in out.iter_mut() {
-            let count = self.squares.tick();
+            // ponytail: the fallback can't run (six squares count to 6); kept
+            // because a typed u8 count cost HAT 5 cycles a sample.
+            let count = f32::from(u8::try_from(self.squares.tick()).unwrap_or(3));
             let x = (count - 3.0) * (1.0 / 3.0) + coefs.noise * noise(&mut self.seed);
             let band = self.band.band(x, coefs.a1, coefs.a2, coefs.a3);
             *sample = self.gain * self.env * self.hp.tick(band, coefs.hp_a);
