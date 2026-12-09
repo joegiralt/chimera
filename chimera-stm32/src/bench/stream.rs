@@ -14,7 +14,7 @@ pub(super) const STREAM_RATE: u16 = 24_000;
 /// blocks or so, never every block: HIT strikes every block instead, each
 /// a new start on its head and its ring asked again. (COST_STREAM's +100
 /// was measured at C4 − 4 to + 3, under the old 466 KB/s placeholder; the
-/// 0.4.1 unit read +101 and +94 here, ADR 0384.)
+/// unit read +101 and +94 here on main 0bb80398, ADR 0384.)
 pub(super) const STREAM_LOW: u8 = 53;
 
 /// A TAPE STREAM row: its label, the Sound over WALK with TAPE and AGE at
@@ -277,9 +277,8 @@ pub(super) fn stream_page(
         match (streamed, ram) {
             (Some((s, n)), Some(r)) => {
                 let per = s.saturating_sub(r) / BENCH_SOURCES as u32;
-                // Within `FmtBuf`'s 32: +PER/its bill `COST_STREAM` (ADR
-                // 0384), the 8 voices' STREAMED-RAM cycles, S streams, U
-                // underruns.
+                // Within `FmtBuf`'s 32: +PER/its bill `COST_STREAM`, the 8
+                // voices' STREAMED-RAM cycles, S streams, U underruns.
                 let _ = write!(
                     line,
                     "{} +{per}/{} {s}-{r} S{n} U{}",

@@ -242,6 +242,13 @@ pub(super) type Slots<'t> = (
 /// Cold runs a row takes, its worst block kept.
 pub(super) const COLD_RUNS: u32 = 4;
 
+/// A row's timing: its worst block, cycles a sample, and what admission
+/// booked its notes at note-on.
+pub(super) struct Timed {
+    pub(super) worst: u32,
+    pub(super) booked: Cost,
+}
+
 impl TapeRig<'_> {
     /// The worst block of `COLD_RUNS` runs of `TIMED_BLOCKS`, cycles a
     /// sample, `voices` notes of `row` down, each on its own source of
@@ -256,7 +263,7 @@ impl TapeRig<'_> {
         &(_, _, setup, each): &TapeRow,
         ids: &[SourceId; BENCH_SOURCES],
         (voices, cold): (usize, bool),
-    ) -> (u32, Cost) {
+    ) -> Timed {
         // SAFETY: the bench runs alone, before interrupts are unmasked;
         // `main`'s SCB and CPUID aren't in use until it returns, and these
         // only clean and invalidate the D-cache.
@@ -290,7 +297,10 @@ impl TapeRig<'_> {
         }
         // The row's notes die with its `Instrument`: nothing reads now.
         self.sources.store_sounding(0);
-        (worst / BLOCK_SIZE as u32, booked)
+        Timed {
+            worst: worst / BLOCK_SIZE as u32,
+            booked,
+        }
     }
 
     /// A strike's whole block in cycles, not a sample's: `voices` notes
@@ -470,7 +480,7 @@ pub(super) fn free_sources(project: &mut Project, sources: &mut AudioToken) {
 /// next: `/VOICE` is the worst cold block with eight voices less with
 /// none, over 8; LOOP's warm reading beside it shows the cold one is
 /// cold; `8 VOICES` is LOOP's whole render, the bus in. Each line ends in
-/// the bill admission booked a voice (ADR 0384): the model's, its loop
+/// the bill admission booked a voice: the model's, its loop
 /// band and the rest of the voice, the figure the reading must not pass.
 /// `FULL`: the arena has no room for the row's eight sources beside the
 /// booted project's (LOOP's take 144 KB of 160 KB): boot NEW.
@@ -497,16 +507,16 @@ pub(super) fn tape_page(
         match tape_sources(project, row.1) {
             Some(ids) => {
                 let perf = project.perf();
-                let (none, _) = rig.time_cold(perf, row, &ids, (0, true));
-                let (all, booked) = rig.time_cold(perf, row, &ids, (BENCH_SOURCES, true));
-                let per = all.saturating_sub(none) / BENCH_SOURCES as u32;
-                let bill = booked.0 / BENCH_SOURCES as u32;
+                let none = rig.time_cold(perf, row, &ids, (0, true)).worst;
+                let all = rig.time_cold(perf, row, &ids, (BENCH_SOURCES, true));
+                let per = all.worst.saturating_sub(none) / BENCH_SOURCES as u32;
+                let bill = all.booked.0 / BENCH_SOURCES as u32;
                 let _ = write!(line, "{} {per}/{bill}", row.0);
                 if i == 0 {
-                    let (warm, _) = rig.time_cold(perf, row, &ids, (BENCH_SOURCES, false));
-                    let (warm0, _) = rig.time_cold(perf, row, &ids, (0, false));
+                    let warm = rig.time_cold(perf, row, &ids, (BENCH_SOURCES, false)).worst;
+                    let warm0 = rig.time_cold(perf, row, &ids, (0, false)).worst;
                     let warm = warm.saturating_sub(warm0) / BENCH_SOURCES as u32;
-                    let _ = write!(line, " WARM {warm} 8V {all}");
+                    let _ = write!(line, " WARM {warm} 8V {}", all.worst);
                 }
             }
             None => {

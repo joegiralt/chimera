@@ -131,11 +131,13 @@ fn stretch_bills_by_type() {
     }
 }
 
-/// A streamed note bills `COST_STREAM` over its voice (ADR 0384: the 0.4.1
-/// unit's TAPE STREAM +101, rounded up to 5), and the voices it is admitted
-/// beside the reserve on rev V, rev Y, rev V with ORBIT and with the master
-/// tape, TAPE and AGE off and both at 0.5, at its loop's floor and capped
-/// at the streams' eight rings.
+/// `COST_STREAM` is TAPE STREAM's +101 on main 0bb80398, rounded up to 5
+/// (ADR 0384), and the voices a streamed note's bill admits beside the
+/// reserve on rev V, rev Y, rev V with ORBIT and with the master tape, TAPE
+/// and AGE off and both at 0.5, at its loop's floor and capped at the
+/// streams' eight rings. The bill is summed here as admission sums it
+/// (`Voice::cost` + `COST_STREAM`, `handle.rs`), not booked through it:
+/// `tape_stream_test`'s `streamed_note_bills_its_stream_term` books it.
 #[test]
 fn a_streamed_note_bills_its_reading() {
     use chimera_core::dsp::tape_engine::{COST_STREAM, TapeModel};

@@ -59,7 +59,11 @@ fn every_band_bills_its_pass_length() {
     }
 }
 
-/// Every TAPE COLD row the unit read is billed at or over it.
+/// Every TAPE COLD row the 0.3 unit read is billed at or over it: the
+/// readings the bands were set from (ADR 0218), summed by hand. It stays
+/// beside `the_0bb80398_rows_book_over_their_readings`, which books today's
+/// lower readings through admission, so a band can't drop under the
+/// figure that set it without a new ADR moving these.
 #[test]
 fn every_band_holds_the_unit_s_reading() {
     let row = |model: Cost, w, frames, fade, hz, inc| {
@@ -160,12 +164,12 @@ fn admission_books_the_loop_and_holds_it() {
     }
 }
 
-/// The 0.4.1 unit's TAPE COLD rows (rev V, main 0bb80398, ADR 0384): each
+/// The unit's TAPE COLD rows on main 0bb80398 (rev V, 2026-12-09): each
 /// loop row, set up as bench-tape sets it on its source, books at note-on
 /// at or over what it read a voice. The bench used to print the model's
 /// floor beside these (596 for LOOP 64), not the band booked over it.
 #[test]
-fn the_0_4_1_rows_book_over_their_readings() {
+fn the_0bb80398_rows_book_over_their_readings() {
     // bench-tape's `tiny`: SIZE 0, XFADE ½, ROOT 0, `inc` at the clamp.
     fn tiny(sound: &mut ParamSnapshot, way: Direction) {
         let tape = &mut sound.tape;
