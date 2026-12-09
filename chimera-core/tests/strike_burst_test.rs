@@ -158,8 +158,13 @@ impl Rig {
         onsets.next_block();
         let paced = self.drain == Drain::Paced;
         self.notes.drain_held(self.hold, |_, ev| {
-            if paced && inst.onset(onsets, ev, shared) == Turn::Later {
-                return Turn::Later;
+            let turn = if paced {
+                inst.onset(onsets, ev, shared)
+            } else {
+                Turn::Now
+            };
+            if turn != Turn::Now {
+                return turn;
             }
             took.push(ev);
             match ev {
@@ -581,21 +586,23 @@ fn drum_burst(hz: u32, kit: BurstKit) -> (Vec<(f32, usize)>, Vec<PadId>) {
 
 /// A full kit struck at once (ADR 0379): each hit booked at its own pad's
 /// machine, and a block's first hit waiting while its kit's choke, CUT or
-/// steal fades. Its peak, and no block past its deadline but the one
-/// `WAIT_CAP` lets go; on rev V, every choke group's last pad struck
-/// sounds at the end. Before ADR 0379, booked at the kit's costliest, INIT
+/// steal fades. Its peak, and no block past the net, the cap's included
+/// (ADR 0383); on rev V, every choke group's last pad struck sounds at
+/// the end. Before ADR 0379, booked at the kit's costliest, INIT
 /// peaked at 105.4 % and 140.1 %, no chokes at 100.8 % and 110.9 %; ADR
 /// 0379's at its unfitted start, 99.5 %, 113.4 %, 90.0 % and 91.5 %. At
-/// ADR 0383's unit-fitted bills and start, every block is under the net.
+/// ADR 0383's unit-fitted bills and start, every block is under the net;
+/// on rev Y the no-chokes kit's last hit finds no room past the cap and
+/// is dropped (92.7 % before the drop).
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
 fn a_drum_burst_is_paced_by_its_hits() {
-    for (kit, hz, peak) in [
-        (BurstKit::Init, CPU_HZ_REV_V, 83.2),
-        (BurstKit::Init, CPU_HZ_REV_Y, 87.7),
-        (BurstKit::NoChokes, CPU_HZ_REV_V, 87.2),
-        (BurstKit::NoChokes, CPU_HZ_REV_Y, 92.7),
+    for (kit, hz, peak, hits) in [
+        (BurstKit::Init, CPU_HZ_REV_V, 83.2, 12),
+        (BurstKit::Init, CPU_HZ_REV_Y, 87.7, 12),
+        (BurstKit::NoChokes, CPU_HZ_REV_V, 87.2, 12),
+        (BurstKit::NoChokes, CPU_HZ_REV_Y, 87.7, 11),
     ] {
         let (run, pads) = drum_burst(hz, kit);
         println!("{kit:?} {hz}: {:.1} % {run:?} {pads:?}", worst(&run));
@@ -604,11 +611,10 @@ fn a_drum_burst_is_paced_by_its_hits() {
             (most - peak).abs() < 0.5,
             "{kit:?} {hz}: {most:.1} for {peak}: {run:?}"
         );
-        let over = run.iter().filter(|block| block.0 > 100.0).count();
-        assert!(over <= 1, "{kit:?} {hz}: {over} blocks over: {run:?}");
+        assert!(most < 95.0, "{kit:?} {hz}: {run:?}");
         assert_eq!(
             run.iter().map(|block| block.1).sum::<usize>(),
-            12,
+            hits,
             "{kit:?} {hz}"
         );
         if let (BurstKit::Init, CPU_HZ_REV_V) = (kit, hz) {
@@ -629,16 +635,17 @@ fn a_drum_burst_is_paced_by_its_hits() {
 
 /// The NIMBLE kit (ADR 0381) struck whole beside a held VA triad: every
 /// hit taken, every group's last pad and the chord sounding, rev V and Y.
-/// At ADR 0383's starts rev V's blocks stay under the net; rev Y's last
-/// three hits wait out the cap, whose block reads 100.1 % (79.0 % and 88.0
-/// % at ADR 0381's unfitted start). Its 8 groups and a triad leave a voice
+/// At ADR 0383's starts every block stays under the net; on rev Y two
+/// hits find no room past the cap and are dropped, so only rev V checks
+/// the pads (the cap's block read 100.1 % before the drop; 79.0 % and
+/// 88.0 % at ADR 0381's unfitted start). Its 8 groups and a triad leave a voice
 /// for the chokes' fades; a 4-note chord fills the pool, and rev Y's paced
 /// hits then steal a chord voice.
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
 fn a_nimble_kit_strikes_whole_beside_a_held_chord() {
-    for (hz, peak) in [CPU_HZ_REV_V, CPU_HZ_REV_Y].into_iter().zip(NIMBLE_PEAKS) {
+    for (hz, (peak, hits)) in [CPU_HZ_REV_V, CPU_HZ_REV_Y].into_iter().zip(NIMBLE_PEAKS) {
         let mut writer = kit_writer();
         writer.reset();
         let kit = Kit::nimble();
@@ -671,10 +678,12 @@ fn a_nimble_kit_strikes_whole_beside_a_held_chord() {
         let run = rig.run(12);
         let most = worst(&run);
         println!("NIMBLE {hz}: {most:.1} % {run:?} {:?}", pads_sounding(&rig));
-        // The block `WAIT_CAP` lets go may pass the net (ADR 0366).
-        assert!(worst(&run[..CAP]) < 95.0, "{hz}: {run:?}");
+        assert!(most < 95.0, "{hz}: {run:?}");
         assert!((most - peak).abs() < 0.5, "{hz}: {most:.1} for {peak}");
-        assert_eq!(run.iter().map(|block| block.1).sum::<usize>(), 12, "{hz}");
+        assert_eq!(run.iter().map(|block| block.1).sum::<usize>(), hits, "{hz}");
+        if hits < 12 {
+            continue;
+        }
         let pads = pads_sounding(&rig);
         for group in ChokeGroup::ALL {
             let in_group: Vec<PadId> = PadId::ALL
@@ -706,11 +715,12 @@ fn a_nimble_kit_strikes_whole_beside_a_held_chord() {
     }
 }
 
-/// The held chord, C major on Part 2, and the burst's peaks, rev V and Y.
+/// The held chord, C major on Part 2, and the burst's peaks and hits
+/// started, rev V and Y.
 #[cfg(not(feature = "master-tape"))]
 const CHORD: [u8; 3] = [60, 64, 67];
 #[cfg(not(feature = "master-tape"))]
-const NIMBLE_PEAKS: [f32; 2] = [84.5, 100.1];
+const NIMBLE_PEAKS: [(f32, usize); 2] = [(84.5, 12), (89.7, 10)];
 
 /// A block's first hit waits only on its own kit's fade (ADR 0379): Part
 /// 2's kit chokes one of its pads, and while it fades Part 1's first hit

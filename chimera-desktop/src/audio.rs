@@ -378,8 +378,9 @@ impl Engine {
                     let now = runner.now();
                     onsets.next_block();
                     drain.drain_held(&HOLD, |src, ev| {
-                        if inst.onset(onsets, ev, shared) == Turn::Later {
-                            return Turn::Later;
+                        let turn = inst.onset(onsets, ev, shared);
+                        if turn != Turn::Now {
+                            return turn;
                         }
                         match ev {
                             // Capture sees the raw key, before any snap.

@@ -55,10 +55,10 @@ const _: () = assert!(
     "LONGEST_LINE is MAX_STRING_DELAY"
 );
 
-/// Blocks in a row a note-on may wait before a block takes every note-on
-/// whatever its load: four, so the last key of any burst starts within
-/// about 5 ms, the block it starts in free to pass the net (the owner,
-/// 2026-12-03, ADR 0366).
+/// Blocks in a row a note-on may wait before a block takes every synth
+/// note-on whatever its load and drops the hits with no room: four, so the
+/// last key of any burst starts within about 5 ms (the owner, 2026-12-03,
+/// ADR 0366; hits dropped, 2026-12-09, ADR 0383).
 pub const WAIT_CAP: Option<u32> = Some(4);
 
 /// What the live notes a block has started so far cost it to start, and
@@ -91,6 +91,14 @@ enum Started {
 }
 
 impl Onsets {
+    /// A note-on starting: its cost and bookings the block's.
+    fn start(&mut self, started: Started, cost: f64, booked: (Cost, PartSet)) -> Turn {
+        self.started = started;
+        self.cost += cost;
+        self.booked = Some(booked);
+        Turn::Now
+    }
+
     /// A new block: its starts and bookings are its own.
     pub fn next_block(&mut self) {
         let waited = if self.waits {
@@ -144,7 +152,8 @@ impl Instrument {
     /// and a choke or CUT in its own kit is still fading: the fade frees
     /// its room within two blocks (ADR 0379). One on a channel whose
     /// program change waits starts, so a chord's tail plays on the Sound
-    /// its head did; and every one, past `WAIT_CAP` blocks of waiting. A
+    /// its head did; and past `WAIT_CAP` blocks of waiting every synth
+    /// note starts, and a hit with no room is dropped (ADR 0383). A
     /// note past the budget steals or is refused, so its bookings stand; a
     /// hit's are always booked, what it ends fading beside it.
     #[optimize(size)]
@@ -220,14 +229,20 @@ impl Instrument {
         let capped = WAIT_CAP.is_some_and(|cap| onsets.waited >= cap);
         // A note no Part hears starts nothing: only the check is billed.
         let after_a_start = onsets.started != Started::Nothing;
-        if load > limit && heard_any && (after_a_start || fade_frees_room) && !program && !capped {
-            onsets.waits = true;
-            return Turn::Later;
+        if load > limit && heard_any && (after_a_start || fade_frees_room) && !program {
+            // Past the cap a hit with no room is dropped, so the cap's
+            // block holds its budget; the older hits took the room first
+            // (ADR 0383). A synth note still starts.
+            return match (capped, notes) {
+                (false, _) => {
+                    onsets.waits = true;
+                    Turn::Later
+                }
+                (true, false) => Turn::Dropped,
+                (true, true) => onsets.start(started, cost, (booked, parts)),
+            };
         }
-        onsets.started = started;
-        onsets.cost += cost;
-        onsets.booked = Some((booked, parts));
-        Turn::Now
+        onsets.start(started, cost, (booked, parts))
     }
 
     /// The voices booked and the reserve, and the Parts whose terms it

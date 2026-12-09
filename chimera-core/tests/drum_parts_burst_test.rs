@@ -64,6 +64,8 @@ struct Rig {
     port: NoteProducer<'static>,
     hz: u32,
     took: Vec<NoteEvent>,
+    /// Hits this block dropped past the cap (ADR 0383).
+    dropped: usize,
     hold: &'static ProgramHold,
     onsets: Onsets,
     _writer: MutexGuard<'static, KitWriter>,
@@ -117,6 +119,7 @@ impl Rig {
             port,
             hz,
             took: Vec::new(),
+            dropped: 0,
             hold: Box::leak(Box::new(ProgramHold::new())),
             onsets: Onsets::default(),
             _writer: writer,
@@ -136,12 +139,15 @@ impl Rig {
     /// of the deadline.
     fn block(&mut self) -> f32 {
         self.took.clear();
+        self.dropped = 0;
         let (inst, shared, took) = (&mut *self.inst, &self.shared, &mut self.took);
-        let onsets = &mut self.onsets;
+        let (onsets, dropped) = (&mut self.onsets, &mut self.dropped);
         onsets.next_block();
         self.notes.drain_held(self.hold, |_, ev| {
-            if inst.onset(onsets, ev, shared) == Turn::Later {
-                return Turn::Later;
+            let turn = inst.onset(onsets, ev, shared);
+            *dropped += usize::from(turn == Turn::Dropped);
+            if turn != Turn::Now {
+                return turn;
             }
             if let InEvent::Note(played) = ev {
                 took.push(played);
@@ -194,22 +200,32 @@ impl Rig {
         if notes {
             cost += f64::from(FIRST_START.0);
         }
-        cost += CHECK * self.took.len() as f64 + starts;
+        cost += CHECK * (self.took.len() + self.dropped) as f64 + starts;
         (cost * 100.0 * 48_000.0 / f64::from(self.hz)) as f32
     }
 
-    /// `burst` sent in one write, then `blocks` blocks: each block's model
-    /// and note-ons.
-    fn strike(&mut self, burst: &[InEvent], blocks: usize) -> Vec<(f32, usize)> {
-        let dropped = burst.iter().filter(|&&ev| !self.port.push(ev)).count();
-        assert_eq!(dropped, 0, "the queue holds the burst");
+    /// `burst` sent in one write, then `blocks` blocks: each block's model,
+    /// note-ons started and hits dropped.
+    fn strike(&mut self, burst: &[InEvent], blocks: usize) -> Vec<Block> {
+        let full = burst.iter().filter(|&&ev| !self.port.push(ev)).count();
+        assert_eq!(full, 0, "the queue holds the burst");
         (0..blocks)
-            .map(|_| {
-                let cost = self.block();
-                (cost, self.took.len())
+            .map(|_| Block {
+                load: self.block(),
+                took: self.took.len(),
+                dropped: self.dropped,
             })
             .collect()
     }
+}
+
+/// One block of a burst: its model in percent of the deadline, the
+/// note-ons it started and the hits it dropped.
+#[derive(Debug)]
+struct Block {
+    load: f32,
+    took: usize,
+    dropped: usize,
 }
 
 /// Pads 1 to `pads` of each of `parts` kits, Part by Part, as the unit's
@@ -220,15 +236,15 @@ fn pads(parts: u8, pads: u8) -> Vec<InEvent> {
         .collect()
 }
 
-fn worst(run: &[(f32, usize)]) -> f32 {
-    run.iter().map(|block| block.0).fold(0.0, f32::max)
+fn worst(run: &[Block]) -> f32 {
+    run.iter().map(|block| block.load).fold(0.0, f32::max)
 }
 
 /// The block each note-on started in, in the order sent.
-fn started(run: &[(f32, usize)]) -> Vec<usize> {
+fn started(run: &[Block]) -> Vec<usize> {
     run.iter()
         .enumerate()
-        .flat_map(|(block, &(_, ons))| std::iter::repeat_n(block, ons))
+        .flat_map(|(at, block)| std::iter::repeat_n(at, block.took))
         .collect()
 }
 
@@ -330,14 +346,19 @@ fn stress() -> [(&'static str, Vec<Plays>, Vec<InEvent>); 4] {
     ]
 }
 
-fn last(run: &[(f32, usize)]) -> usize {
-    run.iter().rposition(|block| block.1 > 0).unwrap_or(0)
+fn last(run: &[Block]) -> usize {
+    run.iter().rposition(|block| block.took > 0).unwrap_or(0)
 }
 
-/// The unit's musical bursts on rev V: every hit taken by the cap's block,
-/// no block past its deadline, and each burst's last hit where the model
-/// puts it. Billed at their measured starts, NIMBLE's start up to two
-/// blocks (2.7 ms) later than main's model put them; INIT's no later.
+fn dropped(run: &[Block]) -> usize {
+    run.iter().map(|block| block.dropped).sum()
+}
+
+/// The unit's musical bursts on rev V: every hit started, none dropped,
+/// by the cap's block, no block past its deadline, and each burst's last hit
+/// where the model puts it. Billed at their measured starts, NIMBLE's
+/// start up to two blocks (2.7 ms) later than main's model put them
+/// (accepted, the owner 2026-12-09); INIT's no later.
 #[test]
 fn the_units_musical_bursts_stay_in_their_blocks() {
     for Musical {
@@ -352,6 +373,7 @@ fn the_units_musical_bursts_stay_in_their_blocks() {
         let run = rig.strike(&burst, 12);
         println!("{name}: {:.1} % {:?}", worst(&run), started(&run));
         assert_eq!(started(&run).len(), burst.len(), "{name}: every hit");
+        assert_eq!(dropped(&run), 0, "{name}: no hit lost");
         assert!(worst(&run) < 100.0, "{name}: {run:?}");
         assert_eq!(last(&run), now, "{name}: {run:?}");
         assert!(now <= CAP && now <= before + 2, "{name}");
@@ -359,25 +381,34 @@ fn the_units_musical_bursts_stay_in_their_blocks() {
 }
 
 /// 24 and 48 pads struck in one block across two and four DRUM Parts, rev
-/// V and Y: every block before the cap's stays under the load net, each
-/// paced against the whole instrument, and every hit starts by the cap's
-/// block. That block takes what is left whatever its load (ADR 0366), as
-/// on the unit: its model's peak, pinned.
+/// V and Y: every block, the cap's too, stays under the load net, each
+/// paced against the whole instrument. Past the cap the hits with no room
+/// are dropped (ADR 0383): how many, pinned, with every other hit started
+/// by the cap's block.
 #[test]
-fn a_multi_part_burst_is_paced_up_to_the_cap() {
-    let peaks = [
-        (CPU_HZ_REV_V, [110.4, 261.2, 152.6, 297.8]),
-        (CPU_HZ_REV_Y, [168.8, 343.0, 187.0, 361.2]),
+fn a_multi_part_burst_holds_its_budget_through_the_cap() {
+    let lost = [
+        (CPU_HZ_REV_V, [5, 29, 10, 34]),
+        (CPU_HZ_REV_Y, [10, 34, 14, 38]),
     ];
-    for (hz, peak) in peaks {
-        for ((name, plays, burst), peak) in stress().into_iter().zip(peak) {
+    for (hz, lost) in lost {
+        for ((name, plays, burst), lost) in stress().into_iter().zip(lost) {
             let mut rig = Rig::new(hz, &plays);
             let run = rig.strike(&burst, 12);
-            println!("{hz} {name}: {:.1} % {:?}", worst(&run), started(&run));
-            assert_eq!(started(&run).len(), burst.len(), "{name}: every hit");
-            assert_eq!(last(&run), CAP, "{name}: {run:?}");
-            assert!(worst(&run[..CAP]) < 95.0, "{hz} {name}: {run:?}");
-            assert!((run[CAP].0 - peak).abs() < 0.5, "{hz} {name}: {run:?}");
+            println!(
+                "{hz} {name}: {:.1} % {:?} dropped {}",
+                worst(&run),
+                started(&run),
+                dropped(&run)
+            );
+            assert_eq!(
+                started(&run).len() + dropped(&run),
+                burst.len(),
+                "{name}: every hit"
+            );
+            assert!(last(&run) <= CAP, "{name}: {run:?}");
+            assert!(worst(&run) < 95.0, "{hz} {name}: {run:?}");
+            assert_eq!(dropped(&run), lost, "{hz} {name}: {run:?}");
         }
     }
 }

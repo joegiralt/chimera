@@ -659,6 +659,9 @@ pub enum Turn {
     /// Not this block's: it and its source's later events stay queued, in
     /// order (ADR 0366).
     Later,
+    /// Taken from its queue, never played: a DRUM hit with no room in the
+    /// block past the wait cap (ADR 0383).
+    Dropped,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

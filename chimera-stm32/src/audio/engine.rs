@@ -369,8 +369,9 @@ fn block<P: OrbitPorts>(r: Run<'_>, shared: &AudioShared, ports: &mut P) {
             let now = orbit.now();
             onsets.next_block();
             let play = |src: chimera_engine::note_queue::SourceId<NOTE_SOURCES>, ev| {
-                if inst.onset(onsets, ev, shared) == Turn::Later {
-                    return Turn::Later;
+                let turn = inst.onset(onsets, ev, shared);
+                if turn != Turn::Now {
+                    return turn;
                 }
                 match ev {
                     // Capture sees the raw key, before any snap.
