@@ -11,7 +11,9 @@ use common::InstRig;
 use common::tape::{OneSource, held_plain, sine};
 
 use chimera_core::dsp::tape_engine::heads::loop_extra;
-use chimera_core::dsp::tape_engine::{COST_LOOP, COST_PING, COST_TRON, TapeMachine, Way};
+use chimera_core::dsp::tape_engine::{
+    COST_LOOP, COST_PING, COST_TRON, Direction, TapeMachine, TapeModel, Tron, Way,
+};
 use chimera_core::hw::{Cost, SampleBudget};
 use chimera_core::note_queue::{NoteEvent, NoteKind};
 use chimera_core::params::{EngineType, ParamSnapshot};
@@ -57,7 +59,11 @@ fn every_band_bills_its_pass_length() {
     }
 }
 
-/// Every TAPE COLD row the unit read is billed at or over it.
+/// Every TAPE COLD row the 0.3 unit read is billed at or over it: the
+/// readings the bands were set from (ADR 0218), summed by hand. It stays
+/// beside `the_0bb80398_rows_book_over_their_readings`, which books today's
+/// lower readings through admission, so a band can't drop under the
+/// figure that set it without a new ADR moving these.
 #[test]
 fn every_band_holds_the_unit_s_reading() {
     let row = |model: Cost, w, frames, fade, hz, inc| {
@@ -155,5 +161,92 @@ fn admission_books_the_loop_and_holds_it() {
             held_on.0 >= model.0 + extra,
             "note {note}: held {held_on:?}"
         );
+    }
+}
+
+/// The unit's TAPE COLD rows on main 0bb80398 (rev V, 2026-12-09): each
+/// loop row, set up as bench-tape sets it on its source, books at note-on
+/// at or over what it read a voice. The bench used to print the model's
+/// floor beside these (596 for LOOP 64), not the band booked over it.
+#[test]
+fn the_0bb80398_rows_book_over_their_readings() {
+    // bench-tape's `tiny`: SIZE 0, XFADE ½, ROOT 0, `inc` at the clamp.
+    fn tiny(sound: &mut ParamSnapshot, way: Direction) {
+        let tape = &mut sound.tape;
+        (tape.machine, tape.direction) = (TapeMachine::of(TapeModel::Walk), way);
+        (tape.size, tape.xfade, tape.root) = (0.0, 0.5, 0.0);
+    }
+    fn reverse(sound: &mut ParamSnapshot) {
+        (sound.tape.start, sound.tape.end) = (1.0, 0.0);
+    }
+    let least = held_plain(&sine(24_000, 16.0, 64), 24_000);
+    let short = held_plain(&sine(8_000, 16.0, 1_024), 8_000);
+    let long = held_plain(&sine(24_000, 100.0, 12_000), 24_000);
+    type Setup = fn(&mut ParamSnapshot);
+    let rows: [(&str, &[u8], Setup, u32); 8] = [
+        ("LOOP 64", &least, |sound| tiny(sound, Direction::Loop), 636),
+        (
+            "REV 64",
+            &least,
+            |sound| {
+                tiny(sound, Direction::Loop);
+                reverse(sound);
+            },
+            623,
+        ),
+        ("PING 64", &least, |sound| tiny(sound, Direction::Ping), 505),
+        (
+            "LOOP 256",
+            &short,
+            |sound| tiny(sound, Direction::Loop),
+            507,
+        ),
+        (
+            "REV 256",
+            &short,
+            |sound| {
+                tiny(sound, Direction::Loop);
+                reverse(sound);
+            },
+            491,
+        ),
+        (
+            "PING 256",
+            &short,
+            |sound| tiny(sound, Direction::Ping),
+            407,
+        ),
+        (
+            "TRON",
+            &least,
+            |sound| {
+                tiny(sound, Direction::Forward);
+                sound.tape.tron = Tron::On;
+            },
+            779,
+        ),
+        (
+            "LOOP 40",
+            &long,
+            |sound| (sound.tape.size, sound.tape.xfade) = (0.55, 0.5),
+            621,
+        ),
+    ];
+    for (name, held, setup, read) in rows {
+        let mut src = OneSource::new(held);
+        let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
+        let mut sound = ParamSnapshot::for_engine(EngineType::Tape);
+        (sound.tape.tape, sound.tape.age) = (0.5, 0.5);
+        setup(&mut sound);
+        *rig.shared.parts[0].params = sound;
+        rig.shared.parts[0].source = Some(src.id);
+        let ev = NoteEvent {
+            channel: rig.shared.parts[0].mix.channel,
+            note: MidiNote::new(120).unwrap(),
+            kind: NoteKind::On(Velocity::DEFAULT),
+        };
+        rig.inst.handle_with(ev, &rig.shared, &src.view());
+        let booked = rig.inst.allocator().sounding_cost().0;
+        assert!(booked >= read, "{name}: booked {booked} < read {read}");
     }
 }

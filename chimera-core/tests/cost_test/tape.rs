@@ -130,3 +130,43 @@ fn stretch_bills_by_type() {
         }
     }
 }
+
+/// `COST_STREAM` is TAPE STREAM's +101 on main 0bb80398, rounded up to 5
+/// (ADR 0384), and the voices a streamed note's bill admits beside the
+/// reserve on rev V, rev Y, rev V with ORBIT and with the master tape, TAPE
+/// and AGE off and both at 0.5, at its loop's floor and capped at the
+/// streams' eight rings. The bill is summed here as admission sums it
+/// (`Voice::cost` + `COST_STREAM`, `handle.rs`), not booked through it:
+/// `tape_stream_test`'s `streamed_note_bills_its_stream_term` books it.
+#[test]
+fn a_streamed_note_bills_its_reading() {
+    use chimera_core::dsp::tape_engine::{COST_STREAM, TapeModel};
+    use chimera_core::hw::STREAM_VOICES;
+    assert_eq!(COST_STREAM, Cost(105));
+    let rooms = {
+        let rev_v = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0;
+        let rev_y = SampleBudget::for_cpu(CPU_HZ_REV_Y).as_cost().0;
+        [
+            rev_v - reserved(),
+            rev_y - reserved(),
+            rev_v - reserved() - orbit_cost(),
+            rev_v - reserved_tape(),
+        ]
+    };
+    let at = |voice: u32| rooms.map(|room| (room / voice).min(STREAM_VOICES as u32));
+    // At 90 LOOP and TRON had 8 on rev V with TAPE and AGE off, ONE 8 on
+    // rev Y.
+    for (way, off, both) in [
+        (Way::One, [8, 7, 8, 8], [8, 7, 8, 8]),
+        (Way::Loop, [7, 6, 7, 7], [7, 5, 7, 7]),
+        (Way::Tron, [7, 6, 7, 7], [7, 5, 7, 7]),
+    ] {
+        let mut sound = tape_sound(TapeModel::Walk);
+        sound.tape.set_way(way);
+        for (stored, want) in [(0.0, off), (0.5, both)] {
+            (sound.tape.tape, sound.tape.age) = (stored, stored);
+            let voice = Voice::cost(&sound, &ModState::new()) + COST_STREAM;
+            assert_eq!(at(voice.0), want, "{way:?} streamed at {stored}");
+        }
+    }
+}
