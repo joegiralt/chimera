@@ -142,29 +142,29 @@ fn a_streamed_note_bills_its_reading() {
     use chimera_core::hw::STREAM_VOICES;
     assert_eq!(COST_STREAM, Cost(105));
     let rooms = {
-        let v = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0;
-        let y = SampleBudget::for_cpu(CPU_HZ_REV_Y).as_cost().0;
+        let rev_v = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0;
+        let rev_y = SampleBudget::for_cpu(CPU_HZ_REV_Y).as_cost().0;
         [
-            v - reserved(),
-            y - reserved(),
-            v - reserved() - orbit_cost(),
-            v - reserved_tape(),
+            rev_v - reserved(),
+            rev_y - reserved(),
+            rev_v - reserved() - orbit_cost(),
+            rev_v - reserved_tape(),
         ]
     };
-    let at = |voice: u32| rooms.map(|r| (r / voice).min(STREAM_VOICES as u32));
+    let at = |voice: u32| rooms.map(|room| (room / voice).min(STREAM_VOICES as u32));
     // At 90 LOOP and TRON had 8 on rev V with TAPE and AGE off, ONE 8 on
     // rev Y.
-    for (w, off, both) in [
+    for (way, off, both) in [
         (Way::One, [8, 7, 8, 8], [8, 7, 8, 8]),
         (Way::Loop, [7, 6, 7, 7], [7, 5, 7, 7]),
         (Way::Tron, [7, 6, 7, 7], [7, 5, 7, 7]),
     ] {
-        let mut p = tape_sound(TapeModel::Walk);
-        p.tape.set_way(w);
+        let mut sound = tape_sound(TapeModel::Walk);
+        sound.tape.set_way(way);
         for (stored, want) in [(0.0, off), (0.5, both)] {
-            (p.tape.tape, p.tape.age) = (stored, stored);
-            let voice = Voice::cost(&p, &ModState::new()) + COST_STREAM;
-            assert_eq!(at(voice.0), want, "{w:?} streamed at {stored}");
+            (sound.tape.tape, sound.tape.age) = (stored, stored);
+            let voice = Voice::cost(&sound, &ModState::new()) + COST_STREAM;
+            assert_eq!(at(voice.0), want, "{way:?} streamed at {stored}");
         }
     }
 }

@@ -167,63 +167,74 @@ fn admission_books_the_loop_and_holds_it() {
 #[test]
 fn the_0_4_1_rows_book_over_their_readings() {
     // bench-tape's `tiny`: SIZE 0, XFADE ½, ROOT 0, `inc` at the clamp.
-    fn tiny(p: &mut ParamSnapshot, d: Direction) {
-        (p.tape.machine, p.tape.direction) = (TapeMachine::of(TapeModel::Walk), d);
-        (p.tape.size, p.tape.xfade, p.tape.root) = (0.0, 0.5, 0.0);
+    fn tiny(sound: &mut ParamSnapshot, way: Direction) {
+        let tape = &mut sound.tape;
+        (tape.machine, tape.direction) = (TapeMachine::of(TapeModel::Walk), way);
+        (tape.size, tape.xfade, tape.root) = (0.0, 0.5, 0.0);
     }
-    fn reverse(p: &mut ParamSnapshot) {
-        (p.tape.start, p.tape.end) = (1.0, 0.0);
+    fn reverse(sound: &mut ParamSnapshot) {
+        (sound.tape.start, sound.tape.end) = (1.0, 0.0);
     }
     let least = held_plain(&sine(24_000, 16.0, 64), 24_000);
     let short = held_plain(&sine(8_000, 16.0, 1_024), 8_000);
     let long = held_plain(&sine(24_000, 100.0, 12_000), 24_000);
     type Setup = fn(&mut ParamSnapshot);
     let rows: [(&str, &[u8], Setup, u32); 8] = [
-        ("LOOP 64", &least, |p| tiny(p, Direction::Loop), 636),
+        ("LOOP 64", &least, |sound| tiny(sound, Direction::Loop), 636),
         (
             "REV 64",
             &least,
-            |p| {
-                tiny(p, Direction::Loop);
-                reverse(p);
+            |sound| {
+                tiny(sound, Direction::Loop);
+                reverse(sound);
             },
             623,
         ),
-        ("PING 64", &least, |p| tiny(p, Direction::Ping), 505),
-        ("LOOP 256", &short, |p| tiny(p, Direction::Loop), 507),
+        ("PING 64", &least, |sound| tiny(sound, Direction::Ping), 505),
+        (
+            "LOOP 256",
+            &short,
+            |sound| tiny(sound, Direction::Loop),
+            507,
+        ),
         (
             "REV 256",
             &short,
-            |p| {
-                tiny(p, Direction::Loop);
-                reverse(p);
+            |sound| {
+                tiny(sound, Direction::Loop);
+                reverse(sound);
             },
             491,
         ),
-        ("PING 256", &short, |p| tiny(p, Direction::Ping), 407),
+        (
+            "PING 256",
+            &short,
+            |sound| tiny(sound, Direction::Ping),
+            407,
+        ),
         (
             "TRON",
             &least,
-            |p| {
-                tiny(p, Direction::Forward);
-                p.tape.tron = Tron::On;
+            |sound| {
+                tiny(sound, Direction::Forward);
+                sound.tape.tron = Tron::On;
             },
             779,
         ),
         (
             "LOOP 40",
             &long,
-            |p| (p.tape.size, p.tape.xfade) = (0.55, 0.5),
+            |sound| (sound.tape.size, sound.tape.xfade) = (0.55, 0.5),
             621,
         ),
     ];
     for (name, held, setup, read) in rows {
         let mut src = OneSource::new(held);
         let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
-        let mut p = ParamSnapshot::for_engine(EngineType::Tape);
-        (p.tape.tape, p.tape.age) = (0.5, 0.5);
-        setup(&mut p);
-        *rig.shared.parts[0].params = p;
+        let mut sound = ParamSnapshot::for_engine(EngineType::Tape);
+        (sound.tape.tape, sound.tape.age) = (0.5, 0.5);
+        setup(&mut sound);
+        *rig.shared.parts[0].params = sound;
         rig.shared.parts[0].source = Some(src.id);
         let ev = NoteEvent {
             channel: rig.shared.parts[0].mix.channel,
