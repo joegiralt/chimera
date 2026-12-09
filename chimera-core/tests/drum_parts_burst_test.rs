@@ -514,6 +514,17 @@ fn a_varied_kit_bills_its_starts() {
     assert!((worst(&run) - 88.2).abs() < 0.1, "{run:?}");
 }
 
+/// A cap test's case pinned: its clock and ORBIT, the note-ons started in
+/// blocks 0 to 5, the cap's drops for 12x4 and 12x5, and the burst's
+/// positions among its oldest that did not start.
+struct CapPin {
+    hz: u32,
+    orbit: bool,
+    took: [usize; 6],
+    drops: [usize; 2],
+    skipped: &'static [usize],
+}
+
 /// The unit's overrunning slams (rev V, main 0bb80398, 2026-12-09): four
 /// and five INIT kits struck at once, ORBIT playing or stopped, read 101 to
 /// 113 % in the cap's block, each dropped hit's check 81 cycles a sample
@@ -526,13 +537,27 @@ fn the_cap_block_reads_no_pad_for_a_hit_it_drops() {
     // ORBIT, each the same for 12x4 and 12x5 but the cap's drops; the
     // hits started are the burst's oldest, but those `skipped` (rev Y's
     // CYMBAL, whose room the cap's COWBELL fits).
-    let pins: [(u32, bool, [usize; 6], [usize; 2], &[usize]); 4] = [
-        (CPU_HZ_REV_V, true, [6, 3, 1, 2, 2, 0], [34, 42], &[]),
-        (CPU_HZ_REV_V, false, [7, 3, 2, 3, 2, 0], [31, 39], &[]),
-        (CPU_HZ_REV_Y, true, [5, 2, 1, 1, 1, 0], [38, 46], &[9]),
-        (CPU_HZ_REV_Y, false, [6, 2, 1, 1, 2, 0], [36, 44], &[]),
+    let pin = |hz, orbit, took, drops, skipped| CapPin {
+        hz,
+        orbit,
+        took,
+        drops,
+        skipped,
+    };
+    let pins = [
+        pin(CPU_HZ_REV_V, true, [6, 3, 1, 2, 2, 0], [34, 42], &[]),
+        pin(CPU_HZ_REV_V, false, [7, 3, 2, 3, 2, 0], [31, 39], &[]),
+        pin(CPU_HZ_REV_Y, true, [5, 2, 1, 1, 1, 0], [38, 46], &[9]),
+        pin(CPU_HZ_REV_Y, false, [6, 2, 1, 1, 2, 0], [36, 44], &[]),
     ];
-    for (hz, orbit, took, drops, skipped) in pins {
+    for CapPin {
+        hz,
+        orbit,
+        took,
+        drops,
+        skipped,
+    } in pins
+    {
         {
             let cases = [
                 ("INIT 12x4", pads(4, 12)),
