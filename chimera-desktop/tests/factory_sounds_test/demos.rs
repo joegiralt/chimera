@@ -662,3 +662,24 @@ fn held_demos_are_checked_not_built_and_their_effects_pend() {
         .count();
     assert_eq!(wavs, 0);
 }
+
+/// A demo's DRUM Part plays its Sound's kit, as a library load of the
+/// Sound's file lands it: never INIT's kit under a factory kit's name.
+#[test]
+fn a_demo_drum_part_carries_its_kit() {
+    use chimera_core::dsp::drum::types::Kit;
+    let dir = std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../tools/factory-sounds"
+    ));
+    let sounds = build::sources(dir).unwrap();
+    let nimble = sounds.iter().find(|s| s.name.as_str() == "NIMBLE").unwrap();
+    assert_ne!(nimble.kit, Kit::DEFAULT);
+    let text = "[[project]]\nid = \"P0000001\"\nname = \"KITS\"\ntry = \"Play\"\npart.1 = \"NIMBLE, POLY, CH 1\"\n";
+    let project = decoded(&run_demo(text, &sounds).unwrap());
+    assert_eq!(project.part(PartId::ALL[0]).sound.name.as_str(), "NIMBLE");
+    assert!(
+        *project.kit(PartId::ALL[0]) == nimble.kit,
+        "INIT's kit, not NIMBLE's"
+    );
+}
