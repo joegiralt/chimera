@@ -464,7 +464,7 @@ PAD9.LEVEL = "127"
 PAD5.LEVEL = "95"
 PAD6.LEVEL = "95"
 PAD3.LEVEL = "100"
-trim = "-12.2"
+trim = "-13.4"
 
 [[sound]]
 id = "S9100206"
