@@ -14,8 +14,7 @@
 //! Its squares are naive, so they alias, as HAT's do.
 
 use super::Strike;
-use super::hat::{step_bits, turn_bits};
-use super::parts::{FLOOR, Live, Ramp, Svf, SvfCoefs, ramped, t60};
+use super::parts::{FLOOR, Live, Ramp, Squares, Svf, SvfCoefs, ramped, t60, turn_bits};
 use super::specs::CowbellParams;
 use crate::dsp::drum::kernel::Blk;
 
@@ -25,10 +24,6 @@ const INTERVAL: f32 = 800.0 / 540.0;
 /// Their phases at the strike, a whole turn 2^32: apart, so the first
 /// edges don't land together.
 const PHASES: [u32; 2] = [0, 0x5000_0000];
-
-/// The output level at velocity 127: its defaults peak near −3 dBFS, as
-/// NIMBLE BD's, SD's and CLAP's do.
-const GAIN: f32 = 1.0;
 
 ramped! {
     /// Its live coefficients but the squares' increments.
@@ -78,17 +73,13 @@ fn incs(params: &CowbellParams, strike: &Strike) -> [u32; 2] {
 
 pub(in crate::dsp::drum) struct Cowbell {
     live: Live<Coefs>,
-    /// Each square's increment a sample, a whole turn 2^32, its step a
-    /// sample (wrapping), and its target.
-    inc: [u32; 2],
-    inc_step: [u32; 2],
-    inc_to: [u32; 2],
-    /// Each square's phase, a whole turn 2^32.
-    phase: [u32; 2],
+    squares: Squares<2>,
     band: Svf,
     /// The two stages, each 1 falling.
     strike_env: f32,
     tail_env: f32,
+    /// The hit's level: at velocity 127 its defaults peak near −3 dBFS, as
+    /// NIMBLE BD's, SD's and CLAP's do, with no gain of its own.
     gain: f32,
 }
 
@@ -98,7 +89,6 @@ impl Cowbell {
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.cowbell.new"))]
     pub(super) fn new(params: &CowbellParams, strike: &Strike) -> Cowbell {
         let coefs = Coefs::of(params, strike);
-        let inc = incs(params, strike);
         Cowbell {
             live: Live {
                 now: coefs,
@@ -106,14 +96,11 @@ impl Cowbell {
                 to: coefs,
                 ramp: Ramp::Still,
             },
-            inc,
-            inc_step: [0; 2],
-            inc_to: inc,
-            phase: PHASES,
+            squares: Squares::new(PHASES, incs(params, strike)),
             band: Svf::default(),
             strike_env: 1.0,
             tail_env: 1.0,
-            gain: GAIN * strike.level.get(),
+            gain: strike.level.get(),
         }
     }
 
@@ -128,26 +115,19 @@ impl Cowbell {
         live.to = Coefs::of(params, strike);
         live.step = live.now.step_to(&live.to);
         live.ramp = Ramp::Moving;
-        self.inc_to = incs(params, strike);
-        for ((step, &to), &now) in self.inc_step.iter_mut().zip(&self.inc_to).zip(&self.inc) {
-            *step = step_bits(now, to);
-        }
+        self.squares.retarget(incs(params, strike));
     }
 
     /// Its coefficients now, their step a sample and their target, the
     /// squares' increments among them: the tests'.
     #[cfg(test)]
     pub(super) fn ramp(&self) -> [super::std::vec::Vec<f32>; 3] {
-        let turns = |inc: &u32| (f64::from(*inc) / 4_294_967_296.0) as f32;
-        let signed = |step: &u32| {
-            (f64::from(i32::from_ne_bytes(step.to_ne_bytes())) / 4_294_967_296.0) as f32
-        };
         let live = &self.live;
         let mut out = [&live.now, &live.step, &live.to]
             .map(|coefs| coefs.values().collect::<super::std::vec::Vec<f32>>());
-        out[0].extend(self.inc.iter().map(turns));
-        out[1].extend(self.inc_step.iter().map(signed));
-        out[2].extend(self.inc_to.iter().map(turns));
+        for (row, turns) in out.iter_mut().zip(self.squares.turns()) {
+            row.extend(turns);
+        }
         out
     }
 
@@ -162,8 +142,7 @@ impl Cowbell {
             live.now = live.to;
             live.step = Coefs::ZERO;
             live.ramp = Ramp::Still;
-            self.inc = self.inc_to;
-            self.inc_step = [0; 2];
+            self.squares.land();
         }
     }
 
@@ -176,18 +155,10 @@ impl Cowbell {
         let Live {
             now: coefs, step, ..
         } = &mut self.live;
-        let [low, high] = &mut self.phase;
-        let [low_inc, high_inc] = &mut self.inc;
-        let [low_step, high_step] = self.inc_step;
         for sample in out.iter_mut() {
-            *low = low.wrapping_add(*low_inc);
-            *high = high.wrapping_add(*high_inc);
-            *low_inc = low_inc.wrapping_add(low_step);
-            *high_inc = high_inc.wrapping_add(high_step);
-            // Each square's top bit, summed: −1, 0 or 1.
-            let both =
-                f32::from(u8::from(*low >= 1_u32 << 31_u32) + u8::from(*high >= 1_u32 << 31_u32));
-            let band = self.band.band(both - 1.0, coefs.a1, coefs.a2, coefs.a3);
+            // The squares high, summed: −1, 0 or 1 about the middle.
+            let high = f32::from(u8::try_from(self.squares.tick()).unwrap_or(1));
+            let band = self.band.band(high - 1.0, coefs.a1, coefs.a2, coefs.a3);
             let env = self.strike_env + coefs.tail * (self.tail_env - self.strike_env);
             *sample = self.gain * env * band;
             self.strike_env *= coefs.k_strike;

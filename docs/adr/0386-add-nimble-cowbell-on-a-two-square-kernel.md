@@ -4,14 +4,15 @@
 # 0386. Add NIMBLE COWBELL: two squares into a band-pass, a NIMBLE kernel of its own
 
 - **Status:** Proposed (2026-12-09)
-- **Deciders:** owner (2026-12-09: a NIMBLE cowbell, if it can be cheap), firmware
+- **Deciders:** owner (2026-12-09: a NIMBLE cowbell, if it can be cheap; the bank-1 extension in decision 7 still needs the owner's OK), firmware
+- **Would supersede in part:** [0381](0381-nimble-a-cheap-drum-line-in-bank-2-with-live-knobs.md) decision 7 (the bank-1 exception's size) and decision 8's method (static count × 1.5), for NIMBLE BELL only.
 - **Applies to:** `chimera-engine/src/dsp/drum/nimble/cowbell.rs`, `nimble/{mod,specs}.rs`; `types/machine.rs` (`NimbleMachine::Cowbell`, `Machine::NimbleCowbell`, `NimbleKernel::Cowbell`, `COWBELL_BILL`); `laws/lookup.rs`, `laws.rs`, `variety.rs`, `randomize/kern/drum.rs`; `chimera-core/src/ui/kit_band.rs`; `tools/bank*-budget.txt`
 
 ## Context
 The owner asked for a cowbell on the NIMBLE line (ADR 0381) if it is cheap. TONE COWBELL bills 417, 2,117 bumped (ADR 0383, 0287). NIMBLE HAT already plays squares into a ZDF band-pass and bills 267, from its unit reading of 348 with its knobs turned (ADR 0383). The classic analog-drum-machine cowbell is two squares at 540 and 800 Hz, summed, under a two-stage envelope, into a band-pass (TR-808 service notes; Werner, Abel & Smith, AES 137, 2014). Bank 1 is frozen (ADR 0198).
 
 ## Decision
-1. **The machine.** `NimbleMachine::Cowbell` on a fifth NIMBLE kernel, `NimbleKernel::Cowbell`: two naive squares (HAT's `turn_bits`/`step_bits` phases) summed to −1, 0 or 1, into HAT's band-pass (`SvfCoefs::band`, `Svf`), under a strike stage plus a tail stage mixed by TAIL. No noise, no high-pass. Credited in `cowbell.rs`; no firmware code or tables.
+1. **The machine.** `NimbleMachine::Cowbell` on a fifth NIMBLE kernel, `NimbleKernel::Cowbell`: two naive squares summed to −1, 0 or 1, into HAT's band-pass (`SvfCoefs::band`, `Svf`), under a strike stage plus a tail stage mixed by TAIL. No noise, no high-pass. HAT and BELL MUST share one square bank, `parts::Squares<N>` (phases, increments and their per-sample ramp); HAT's golden stays bit-identical. The output has no gain stage of its own: at velocity 127 the defaults peak near −3 dBFS, as BD, SD and CLAP do. Credited in `cowbell.rs`; no firmware code or tables.
 2. **Codes.** MACHINE value 19 and disk code 20 (`NIMBLE_COWBELL`), appended: no value or code moves (ADR 0045, 0381 decision 2).
 3. **Name.** `NIMBLE BELL`, short `BELL`: `NIMBLE COWBELL` does not fit beside its icon (`every_machine_name_fits_beside_its_icon`). The UI never names a product.
 4. **Knobs** (H unused), laws and defaults (the classic at its defaults):
@@ -27,9 +28,9 @@ The owner asked for a cowbell on the NIMBLE line (ADR 0381) if it is cheap. TONE
    | G SPREAD | interval over 540:800, 0–2 (1 at 64) | 64 (800/540) |
 
    The 540 and 800 Hz and the interval are documented; TONE, RES and the stage lengths are a design choice set before the owner listens.
-5. **Live knobs, VARIETY, RANDOMIZE** as the rest of NIMBLE (ADR 0381 decision 5). VARIETY and RANDOMIZE never move PITCH or SPREAD.
-6. **Bill, UNIT-FIT:** `COWBELL_BILL` 225, from the host estimate with a 30 % margin, until a unit reading replaces it by ADR 0383's rule. The M7 static counts (`tools/loop_count.py`, the orbit release ELF of this branch): COWBELL's loop 60 cycles a sample against HAT's 120, beside `nimble::render`'s 15 and a glide's 37 that both share. HAT's kernel read 265 on the unit (348 less the 83 rest) for its count of 172. COWBELL's 112 scales to about 173.
-7. The kernel MUST live in `.bank2_nimble.cowbell.*` behind `NimbleDoor`. Only closed-door data goes in bank 1: the name, the short name, the defaults, the ident and the match arms.
+5. **Live knobs, VARIETY, RANDOMIZE** as the rest of NIMBLE (ADR 0381 decision 5). VARIETY moves PITCH up to ±8 cents, as TONE COWBELL's, and never SPREAD. RANDOMIZE never moves PITCH or SPREAD.
+6. **Bill, UNIT-FIT:** `COWBELL_BILL` 225, from the host estimate with a 30 % margin, until a unit reading replaces it by ADR 0383's rule. This departs from ADR 0381 decision 8 (static count × 1.5). That rule underbilled: CLAP was counted 257 and read 268 (351 less the 83 rest). Scaling HAT's unit reading by the two kernels' counts carries the unit's real ratio of cycles to count, so it is the stricter estimate. The M7 static counts (`tools/loop_count.py`, the orbit release ELF of this branch): COWBELL's loop 60 cycles a sample against HAT's 120, beside `nimble::render`'s 15 and a glide's 37 that both share. HAT's kernel read 265 on the unit (348 less the 83 rest) for its count of 172. COWBELL's 112 scales to about 173.
+7. The kernel MUST live in `.bank2_nimble.cowbell.*` behind `NimbleDoor`. Only closed-door data goes in bank 1: the name, the short name, the defaults, the ident and the match arms. This extends ADR 0381's bank-1 exception, which the owner set at about 1 KB for six machines. With BELL, NIMBLE's gross is 1,092 B default and 1,084 B ORBIT (1,012 and 1,004 B under ADR 0381). The extension needs the owner's OK.
 
 ## Check
 - `chimera-engine` `drum::nimble::tests` (each over `NimbleMachine::ALL`): sounds and ends, every knob changes and moves a hit, the per-sample ramp, glides landing.

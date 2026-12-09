@@ -5,80 +5,18 @@
 //! default hit, a few knob settings, PITCH swept under a hit pattern, and
 //! a four-bar groove of NIMBLE BD, SD and HAT with the cowbell, then the
 //! same groove with TONE COWBELL in its place. Through the whole
-//! `Instrument` (pad FILTER and AMP at their defaults, sends off), pair
+//! `Instrument` (`common::nimble_ab`'s rig: pad FILTER and AMP at their
+//! defaults, sends off, Part 2 idle), pair
 //! 1's L/R, never normalised. QA only:
 //! `cargo test --release -p chimera-core --test nimble_cowbell_ab_test -- --ignored --nocapture`
 //! (`COWBELL_AB_DIR` the folder, `~/dev/reviews/nimble-cowbell-ab` by default).
 
 mod common;
 
-use chimera_core::MidiChannel;
-use chimera_core::dsp::SendLevel;
-use chimera_core::dsp::drum::types::{Kit, Knob, KnobSet, KnobValue, Machine, PadId};
+use chimera_core::dsp::drum::types::{Kit, Knob, KnobSet, Machine, PadId};
 use chimera_core::dsp::drum::view::KitWriter;
-use chimera_core::hw::BLOCK_SIZE;
-use chimera_core::params::{EngineType, ParamSnapshot};
 use chimera_core::project::PartId;
-use chimera_midi::value::U7;
-use common::inst_rig::InstRig;
-
-const BPS: usize = 48_000 / BLOCK_SIZE;
-
-/// A rig: Part 1 DRUM on channel 1 playing `kit`, the rest off channel;
-/// every send off.
-fn rig(writer: &mut KitWriter, kit: &Kit) -> InstRig {
-    for part in PartId::ALL {
-        writer.publish(part, kit);
-        let _: Option<chimera_core::dsp::drum::view::Struck> = writer.take_hit(part);
-    }
-    let mut rig = InstRig::with_budget(common::drum::PLAY_BUDGET);
-    for (index, part) in rig.shared.parts.iter_mut().enumerate() {
-        part.mix.channel = MidiChannel::new(if index == 0 { 0 } else { 15 }).expect("a channel");
-        if index == 0 {
-            *part.params = ParamSnapshot::for_engine(EngineType::Drum);
-        }
-        part.params.out.sends = [SendLevel::OFF; 3];
-    }
-    rig
-}
-
-fn render(rig: &mut InstRig, blocks: usize, mut each: impl FnMut(&mut InstRig, usize)) -> Vec<f32> {
-    let mut out = Vec::with_capacity(blocks * 2 * BLOCK_SIZE);
-    for count in 0..blocks {
-        each(rig, count);
-        rig.render(1);
-        out.extend_from_slice(&rig.out()[0]);
-    }
-    out
-}
-
-fn peak_db(x: &[f32]) -> f64 {
-    20.0 * f64::from(x.iter().fold(0.0f32, |most, value| most.max(value.abs())))
-        .max(1e-9)
-        .log10()
-}
-
-fn kv(value: u8) -> KnobValue {
-    KnobValue::new(U7::new(value).expect("0..=127"))
-}
-
-/// `machine` at its defaults moved by `knobs`.
-fn set_of(machine: Machine, knobs: &[(Knob, u8)]) -> KnobSet {
-    let mut set = KnobSet::defaults(machine);
-    for &(knob, value) in knobs {
-        set.set(knob, kv(value));
-    }
-    set
-}
-
-/// A kit of `machine` on pad 1 at `knobs`, INIT's otherwise.
-fn one(machine: Machine, knobs: &[(Knob, u8)]) -> Kit {
-    let mut kit = Kit::init();
-    let pad = kit.pad_mut(PadId::ALL[0]);
-    pad.set_machine(machine.into());
-    *pad.knobs_mut() = set_of(machine, knobs);
-    kit
-}
+use common::nimble_ab::{BPS, kv, one, peak_db, render, rig, wav};
 
 struct Clip {
     file: String,
@@ -95,7 +33,7 @@ struct Set {
 
 impl Set {
     fn put(&mut self, file: &str, name: &str, note: &str, lr: &[f32]) {
-        chimera_core_wav(&self.dir.join(file), lr);
+        wav(&self.dir.join(file), lr);
         self.clips.push(Clip {
             file: file.into(),
             name: name.into(),
@@ -103,28 +41,6 @@ impl Set {
             peak: peak_db(lr),
         });
     }
-}
-
-/// 48 kHz stereo float, interleaved.
-fn chimera_core_wav(path: &std::path::Path, lr: &[f32]) {
-    let data = (lr.len() * 4) as u32;
-    let mut bytes = Vec::with_capacity(44 + lr.len() * 4);
-    bytes.extend_from_slice(b"RIFF");
-    bytes.extend_from_slice(&(36 + data).to_le_bytes());
-    bytes.extend_from_slice(b"WAVEfmt ");
-    bytes.extend_from_slice(&16u32.to_le_bytes());
-    bytes.extend_from_slice(&3u16.to_le_bytes());
-    bytes.extend_from_slice(&2u16.to_le_bytes());
-    bytes.extend_from_slice(&48_000u32.to_le_bytes());
-    bytes.extend_from_slice(&(48_000u32 * 8).to_le_bytes());
-    bytes.extend_from_slice(&8u16.to_le_bytes());
-    bytes.extend_from_slice(&32u16.to_le_bytes());
-    bytes.extend_from_slice(b"data");
-    bytes.extend_from_slice(&data.to_le_bytes());
-    for x in lr {
-        bytes.extend_from_slice(&x.to_le_bytes());
-    }
-    std::fs::write(path, bytes).expect("the WAV");
 }
 
 /// A short phrase on pad 1 at 120 BPM: quarter, quarter, eighth, eighth,

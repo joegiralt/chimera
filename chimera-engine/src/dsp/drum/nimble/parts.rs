@@ -233,3 +233,82 @@ pub(super) struct Live<C> {
     pub to: C,
     pub ramp: Ramp,
 }
+
+/// `turns` (0..1) as a phase increment, a whole turn 2^32: `1 + turns`'s
+/// 23 mantissa bits, the top of the turn's 32 (a resolution of 2^-23 of a
+/// turn, 6 mHz at 48 kHz).
+pub(super) fn turn_bits(turns: f32) -> u32 {
+    ((1.0 + turns).to_bits() & 0x007F_FFFF) << 9_u32
+}
+
+/// `to` less `from` over a block, the step a sample of a ramp between two
+/// increments (wrapping, as their difference is under half a turn).
+fn step_bits(from: u32, to: u32) -> u32 {
+    let signed = i32::from_ne_bytes(to.wrapping_sub(from).to_ne_bytes());
+    u32::from_ne_bytes((signed / 64_i32).to_ne_bytes())
+}
+
+/// `N` naive squares (HAT's six, COWBELL's two): each one's phase and
+/// increment a sample, a whole turn 2^32, the increment's step a sample
+/// (wrapping) while it ramps, and its target.
+pub(super) struct Squares<const N: usize> {
+    phase: [u32; N],
+    inc: [u32; N],
+    step: [u32; N],
+    to: [u32; N],
+}
+
+impl<const N: usize> Squares<N> {
+    /// Struck at `phase`, playing `inc`.
+    pub(super) const fn new(phase: [u32; N], inc: [u32; N]) -> Squares<N> {
+        Squares {
+            phase,
+            inc,
+            step: [0; N],
+            to: inc,
+        }
+    }
+
+    /// Their increments ramp to `to` a sample across the next block.
+    pub(super) fn retarget(&mut self, to: [u32; N]) {
+        self.to = to;
+        for ((step, &to), &now) in self.step.iter_mut().zip(&self.to).zip(&self.inc) {
+            *step = step_bits(now, to);
+        }
+    }
+
+    /// A ramp done: on their targets exactly.
+    #[inline(always)]
+    pub(super) fn land(&mut self) {
+        self.inc = self.to;
+        self.step = [0; N];
+    }
+
+    /// A sample on: how many squares are high.
+    #[inline(always)]
+    pub(super) fn tick(&mut self) -> u32 {
+        let mut high = 0_u32;
+        let squares = self.phase.iter_mut().zip(&mut self.inc).zip(&self.step);
+        for ((phase, inc), step) in squares {
+            *phase = phase.wrapping_add(*inc);
+            *inc = inc.wrapping_add(*step);
+            high += *phase >> 31_u32;
+        }
+        high
+    }
+
+    /// Their increments now, their step a sample (its sign kept) and their
+    /// targets, in turns: the tests' view of a ramp.
+    #[cfg(test)]
+    pub(super) fn turns(&self) -> [[f32; N]; 3] {
+        let turns = |inc: &u32| (f64::from(*inc) / 4_294_967_296.0) as f32;
+        let signed = |step: &u32| {
+            (f64::from(i32::from_ne_bytes(step.to_ne_bytes())) / 4_294_967_296.0) as f32
+        };
+        [
+            self.inc.each_ref().map(turns),
+            self.step.each_ref().map(signed),
+            self.to.each_ref().map(turns),
+        ]
+    }
+}
