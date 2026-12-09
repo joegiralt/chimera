@@ -747,7 +747,9 @@ fn a_fade_in_another_part_never_holds_a_hit() {
     assert_eq!(rig.ons(), 1, "Part 2's fade held Part 1's hit");
 }
 
-/// DRUM pads struck together: in order, every hit taken.
+/// DRUM pads struck together: in order, every hit taken; on the master
+/// tape's bus, which leaves less room, the last two find none past the cap
+/// and are dropped (ADR 0383).
 #[test]
 fn a_drum_burst_keeps_its_order() {
     let (mut rig, _writer) = drum_rig(CPU_HZ_REV_V, BurstKit::Init);
@@ -758,7 +760,8 @@ fn a_drum_burst_keeps_its_order() {
         rig.block();
         took.extend(rig.took.iter().copied());
     }
-    assert_eq!(took, sent);
+    let dropped = if cfg!(feature = "master-tape") { 2 } else { 0 };
+    assert_eq!(took, sent[..sent.len() - dropped]);
 }
 
 /// Bytes into a source's queue through the DIN parser, as a cable brings
