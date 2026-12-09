@@ -314,25 +314,29 @@ pub(super) static ROUTING: [RoutingRow; ROUTING_ROWS] = [
     // ship, INIT ALGO with all six modulators read, 1 OP with five silent
     // operators kept prepared, and CLEAN LP4 under its open top (each
     // against 1 OP).
-    ("INIT ALGO", |p| init(p, EngineType::Algo), STILL),
+    ("INIT ALGO", |part| init(part, EngineType::Algo), STILL),
     ("6 READ", six_read, STILL),
     ("5 HELD", five_held, STILL),
-    ("LP4 10K", |p| one_op(p).filter.cutoff = 10_000.0, STILL),
-    ("INIT MDL", |p| init(p, EngineType::Modal), STILL),
+    (
+        "LP4 10K",
+        |part| one_op(part).filter.cutoff = 10_000.0,
+        STILL,
+    ),
+    ("INIT MDL", |part| init(part, EngineType::Modal), STILL),
 ];
 
-/// `e`'s INIT Sound, its params and matrix. Out of line: setup, never
-/// timed.
+/// `engine`'s INIT Sound, its params and matrix. Out of line: setup,
+/// never timed.
 #[inline(never)]
-pub(super) fn init(p: &mut PartAudio, e: EngineType) {
-    let sound = Sound::init(e);
-    (*p.params, *p.mod_state) = (sound.params, sound.mod_state);
+pub(super) fn init(part: &mut PartAudio, engine: EngineType) {
+    let sound = Sound::init(engine);
+    (*part.params, *part.mod_state) = (sound.params, sound.mod_state);
 }
 
 /// INIT ALGO with its three ENVs and three LFOs each on a quiet
 /// destination: every modulator slot read (ADR 0373).
-pub(super) fn six_read(p: &mut PartAudio) {
-    init(p, EngineType::Algo);
+pub(super) fn six_read(part: &mut PartAudio) {
+    init(part, EngineType::Algo);
     let sources = [
         ModSource::Env1,
         ModSource::Env2,
@@ -342,15 +346,15 @@ pub(super) fn six_read(p: &mut PartAudio) {
         ModSource::Lfo3,
     ];
     for (source, dest) in sources.into_iter().zip(quiet_dests()) {
-        let routed = p.mod_state.set_route_addr(source.index(), dest, 32);
+        let routed = part.mod_state.set_route_addr(source.index(), dest, 32);
         debug_assert!(routed, "the matrix has room for six routes");
     }
 }
 
 /// 1 OP with the wheel, at rest, routed into the other five operators'
 /// LEVEL: each silent, yet prepared every block (ADR 0375).
-pub(super) fn five_held(p: &mut PartAudio) {
-    one_op(p);
+pub(super) fn five_held(part: &mut PartAudio) {
+    one_op(part);
     let level = |op| {
         (
             ModSource::Wheel,
@@ -358,7 +362,7 @@ pub(super) fn five_held(p: &mut PartAudio) {
             127,
         )
     };
-    *p.mod_state = matrix(&[
+    *part.mod_state = matrix(&[
         level(Op::B),
         level(Op::C),
         level(Op::D),
