@@ -390,7 +390,7 @@ note = "SWEPT SINES, PINGS, NOISE"
 demo = "poly"
 plays = ""
 home = "C4"
-approved = "round 7 14C6D4C4"
+approved = "round 8 3DC9404F"
 groove = "128: 1 X..x....x.x.....; 2 ....X......x..X.; 3 ..x.....x.....x.; 5 .x.....x...x....; 6 ......x.....x...; 7 ...x.......x...x; 8 xxoxxoxxxoxxoxxx; 11 ..........x....."
 # A sine thud swept down 34 semitones.
 PAD1.MACHINE = "PLAIN SINE"
