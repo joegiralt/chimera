@@ -40,9 +40,7 @@ fn a_hat_among_kick_tails_on_rev_v() {
 /// e2e test plays them at twice it). Billed at their unit readings (ADR
 /// 0383), every pad finds room and sounds: no choke of an unheard hit, no
 /// refusal (at ADR 0274's bills the CYMBAL, pad 10, waited out a KICK's
-/// fade and the COWBELL choked it unheard). With `master-tape` the bus
-/// bills 1494, not 1190, and the CYMBAL is refused at admission: one
-/// refusal, no choke. Each unheard pad is counted refused.
+/// fade and the COWBELL choked it unheard), on the master tape's bus too.
 #[test]
 fn twelve_pads_a_block_apart_on_rev_v() {
     let mut w = common::drum::locked(&WRITER);
@@ -72,19 +70,9 @@ fn twelve_pads_a_block_apart_on_rev_v() {
         .filter(|p| !heard[p.index()])
         .map(PadId::number)
         .collect();
-    let (want_unheard, want_chokes, want_refusals): (&[u8], u32, u32) =
-        if cfg!(feature = "master-tape") {
-            (&[10], 0, 1)
-        } else {
-            (&[], 0, 0)
-        };
-    assert_eq!(unheard, want_unheard, "pads never heard");
-    assert_eq!((chokes, refusals), (want_chokes, want_refusals));
-    assert_eq!(
-        r.inst.allocator().refused(),
-        want_chokes + want_refusals,
-        "refused"
-    );
+    assert_eq!(unheard, Vec::<u8>::new(), "pads never heard");
+    assert_eq!((chokes, refusals), (0, 0));
+    assert_eq!(r.inst.allocator().refused(), 0, "refused");
 }
 
 /// The load net (ADR 0273) sheds only a sounding voice. A closed HAT
