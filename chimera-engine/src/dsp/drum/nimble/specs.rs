@@ -94,9 +94,9 @@ const fn resonator(
 }
 
 /// NIMBLE's specs, in `NimbleMachine::ALL`'s order.
-static SPECS: [MachineSpec; 6] = {
+static SPECS: [MachineSpec; 7] = {
     use Knob::{A, B, C, D, E, F, G, H};
-    use NimbleMachine::{Bd, Clap, Hat, Rim, Sd, Tom};
+    use NimbleMachine::{Bd, Clap, Cowbell, Hat, Rim, Sd, Tom};
     [
         resonator(
             Bd,
@@ -192,6 +192,27 @@ static SPECS: [MachineSpec; 6] = {
                 None,
             ],
         },
+        // The classic analog cowbell (ADR 0386): its lower square at 540
+        // Hz near 64, its upper 800/540 over it at SPREAD 64.
+        MachineSpec {
+            name: Cowbell.name(),
+            short: Cowbell.short(),
+            knobs: [
+                knob(Cowbell, A, PITCH, expo(270.0, 1080.0), FHz),
+                // The tail's T60.
+                knob(Cowbell, B, DECAY, expo(0.05, 2.0), Time),
+                // The loud first stage's T60.
+                knob(Cowbell, C, ("STRIKE", "STRK"), expo(0.002, 0.2), Time),
+                // The tail's level under the strike.
+                knob(Cowbell, D, ("TAIL", "TAIL"), lin(0.0, 1.0), Amount),
+                // The band-pass's centre.
+                knob(Cowbell, E, TONE, expo(500.0, 10_000.0), FHz),
+                knob(Cowbell, F, ("RES", "RES"), expo(0.5, 8.0), FRatio),
+                // The upper square's interval: 1 at 64, the classic 800/540.
+                knob(Cowbell, G, SPREAD, lin(0.0, 127.0 / 64.0), FRatio),
+                None,
+            ],
+        },
     ]
 };
 
@@ -199,7 +220,7 @@ static SPECS: [MachineSpec; 6] = {
 #[inline(never)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_nimble.specs.spec"))]
 pub fn spec(machine: NimbleMachine) -> &'static MachineSpec {
-    let [bd, tom, rim, sd, hat, clap] = &SPECS;
+    let [bd, tom, rim, sd, hat, clap, cowbell] = &SPECS;
     match machine {
         NimbleMachine::Bd => bd,
         NimbleMachine::Tom => tom,
@@ -207,6 +228,7 @@ pub fn spec(machine: NimbleMachine) -> &'static MachineSpec {
         NimbleMachine::Sd => sd,
         NimbleMachine::Hat => hat,
         NimbleMachine::Clap => clap,
+        NimbleMachine::Cowbell => cowbell,
     }
 }
 
@@ -266,6 +288,23 @@ pub(super) struct ClapParams {
     pub burst: Seconds,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct CowbellParams {
+    /// The lower square's.
+    pub pitch: Hz,
+    /// The tail's T60.
+    pub decay: Seconds,
+    /// The strike's T60.
+    pub strike: Seconds,
+    /// The tail's level under the strike's, 0..1.
+    pub tail: Unit,
+    /// The band-pass's centre and Q.
+    pub tone: Hz,
+    pub res: Ratio,
+    /// The upper square's interval over the classic's.
+    pub spread: Ratio,
+}
+
 /// A NIMBLE hit's params, its kernel's.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Typed {
@@ -273,6 +312,7 @@ pub(super) enum Typed {
     Snare(SnareParams),
     Hat(HatParams),
     Clap(ClapParams),
+    Cowbell(CowbellParams),
 }
 
 /// `machine`'s reads `reads` typed, PITCH moved by TONAL's factor `tonal`.
@@ -323,6 +363,15 @@ pub(super) fn typed(machine: NimbleMachine, reads: &NimbleReads, tonal: Ratio) -
             tail: Unit::new(reads.get(E)),
             res: Ratio::new(reads.get(F)),
             burst: Seconds::new(reads.get(G)),
+        }),
+        NimbleMachine::Cowbell => Typed::Cowbell(CowbellParams {
+            pitch,
+            decay: Seconds::new(reads.get(B)),
+            strike: Seconds::new(reads.get(C)),
+            tail: Unit::new(reads.get(D)),
+            tone: Hz::new(reads.get(E)),
+            res: Ratio::new(reads.get(F)),
+            spread: Ratio::new(reads.get(G)),
         }),
     }
 }

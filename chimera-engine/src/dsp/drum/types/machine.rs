@@ -22,6 +22,8 @@ pub enum NimbleKernel {
     Snare,
     Hat,
     Clap,
+    /// COWBELL's: two squares into a band-pass (ADR 0386).
+    Cowbell,
 }
 
 /// A NIMBLE machine (ADR 0381): the cheap line, its kernels in bank 2.
@@ -33,16 +35,18 @@ pub enum NimbleMachine {
     Sd,
     Hat,
     Clap,
+    Cowbell,
 }
 
 impl NimbleMachine {
-    pub const ALL: [NimbleMachine; 6] = [
+    pub const ALL: [NimbleMachine; 7] = [
         NimbleMachine::Bd,
         NimbleMachine::Tom,
         NimbleMachine::Rim,
         NimbleMachine::Sd,
         NimbleMachine::Hat,
         NimbleMachine::Clap,
+        NimbleMachine::Cowbell,
     ];
 
     /// Its place in `ALL`.
@@ -54,6 +58,7 @@ impl NimbleMachine {
             NimbleMachine::Sd => 3,
             NimbleMachine::Hat => 4,
             NimbleMachine::Clap => 5,
+            NimbleMachine::Cowbell => 6,
         }
     }
 
@@ -65,6 +70,7 @@ impl NimbleMachine {
             NimbleMachine::Sd => Machine::NimbleSd,
             NimbleMachine::Hat => Machine::NimbleHat,
             NimbleMachine::Clap => Machine::NimbleClap,
+            NimbleMachine::Cowbell => Machine::NimbleCowbell,
         }
     }
 
@@ -74,6 +80,7 @@ impl NimbleMachine {
             NimbleMachine::Sd => NimbleKernel::Snare,
             NimbleMachine::Hat => NimbleKernel::Hat,
             NimbleMachine::Clap => NimbleKernel::Clap,
+            NimbleMachine::Cowbell => NimbleKernel::Cowbell,
         }
     }
 
@@ -87,15 +94,19 @@ impl NimbleMachine {
             NimbleMachine::Sd => "NIMBLE SD",
             NimbleMachine::Hat => "NIMBLE HAT",
             NimbleMachine::Clap => "NIMBLE CLAP",
+            NimbleMachine::Cowbell => "NIMBLE COWBELL",
         }
     }
 
     /// Whether it has knob `k`: closed-door data (`laws::has_knob`).
-    /// HAT and CLAP have no H.
+    /// HAT, CLAP and COWBELL have no H.
     pub const fn has(self, knob: super::Knob) -> bool {
         !matches!(
             (self, knob),
-            (NimbleMachine::Hat | NimbleMachine::Clap, super::Knob::H)
+            (
+                NimbleMachine::Hat | NimbleMachine::Clap | NimbleMachine::Cowbell,
+                super::Knob::H
+            )
         )
     }
 
@@ -108,13 +119,15 @@ impl NimbleMachine {
             NimbleMachine::Sd => "SD",
             NimbleMachine::Hat => "HAT",
             NimbleMachine::Clap => "CLAP",
+            NimbleMachine::Cowbell => "BELL",
         }
     }
 
     /// Its knobs' defaults, closed-door data: a MACHINE turn loads them
     /// with bank 2 closed, and bank 2's specs take theirs from here. The
     /// prototypes' settings the owner heard (2026-12-04): BD's 808, SD's,
-    /// HAT's closed, CLAP's; TOM and RIM new.
+    /// HAT's closed, CLAP's; TOM and RIM new; COWBELL's the classic
+    /// analog cowbell's (ADR 0386).
     pub const fn defaults(self) -> [u8; 8] {
         match self {
             NimbleMachine::Bd => [40, 70, 20, 30, 25, 10, 77, 45],
@@ -123,6 +136,7 @@ impl NimbleMachine {
             NimbleMachine::Sd => [50, 45, 60, 50, 35, 40, 37, 93],
             NimbleMachine::Hat => [64, 20, 94, 64, 20, 96, 47, 0],
             NimbleMachine::Clap => [65, 54, 60, 62, 70, 48, 67, 0],
+            NimbleMachine::Cowbell => [64, 72, 75, 38, 71, 32, 64, 0],
         }
     }
 }
@@ -143,6 +157,8 @@ pub const SNARE_BILL: Cost = Cost(297);
 pub const HAT_BILL: Cost = Cost(267);
 /// NIMBLE CLAP: turned read 351.
 pub const CLAP_BILL: Cost = Cost(272);
+/// UNIT-FIT, NIMBLE COWBELL (ADR 0386): no unit reading yet.
+pub const COWBELL_BILL: Cost = Cost(0);
 
 /// A pad's machine. Codes are permanent (ADR 0045): later machines take
 /// the next free code, and a code is never reused.
@@ -170,11 +186,12 @@ pub enum Machine {
     NimbleSd,
     NimbleHat,
     NimbleClap,
+    NimbleCowbell,
 }
 
 impl Machine {
     /// Today's machines (slice 1's), then NIMBLE's (ADR 0381).
-    pub const ALL: [Machine; 18] = [
+    pub const ALL: [Machine; 19] = [
         Machine::ToneKick,
         Machine::ToneSnare,
         Machine::ToneTom,
@@ -193,6 +210,7 @@ impl Machine {
         Machine::NimbleSd,
         Machine::NimbleHat,
         Machine::NimbleClap,
+        Machine::NimbleCowbell,
     ];
 
     /// The machines before NIMBLE's: slice 1's, their laws in bank 1.
@@ -223,6 +241,7 @@ impl Machine {
             Machine::NimbleSd => Some(NimbleMachine::Sd),
             Machine::NimbleHat => Some(NimbleMachine::Hat),
             Machine::NimbleClap => Some(NimbleMachine::Clap),
+            Machine::NimbleCowbell => Some(NimbleMachine::Cowbell),
             Machine::ToneKick
             | Machine::ToneSnare
             | Machine::ToneTom
@@ -269,6 +288,7 @@ impl Machine {
             Machine::NimbleSd => 17,
             Machine::NimbleHat => 18,
             Machine::NimbleClap => 19,
+            Machine::NimbleCowbell => 20,
         }
     }
 
@@ -289,6 +309,7 @@ impl Machine {
             Machine::NimbleSd => Kernel::Nimble(NimbleKernel::Snare),
             Machine::NimbleHat => Kernel::Nimble(NimbleKernel::Hat),
             Machine::NimbleClap => Kernel::Nimble(NimbleKernel::Clap),
+            Machine::NimbleCowbell => Kernel::Nimble(NimbleKernel::Cowbell),
         }
     }
 
@@ -318,6 +339,7 @@ impl Machine {
             Machine::NimbleSd => SNARE_BILL.0,
             Machine::NimbleHat => HAT_BILL.0,
             Machine::NimbleClap => CLAP_BILL.0,
+            Machine::NimbleCowbell => COWBELL_BILL.0,
         })
     }
 }
@@ -455,7 +477,8 @@ impl KernelBill {
                 | Machine::NimbleRim
                 | Machine::NimbleSd
                 | Machine::NimbleHat
-                | Machine::NimbleClap,
+                | Machine::NimbleClap
+                | Machine::NimbleCowbell,
                 PulsePace::Swept | PulsePace::Floored | PulsePace::FlooredSwept,
             ) => KernelBill::Machine(m),
         }
@@ -549,6 +572,7 @@ impl DiskCode for Machine {
             Machine::NimbleSd => "NIMBLE_SD",
             Machine::NimbleHat => "NIMBLE_HAT",
             Machine::NimbleClap => "NIMBLE_CLAP",
+            Machine::NimbleCowbell => "NIMBLE_COWBELL",
         }
     }
 
@@ -572,6 +596,7 @@ impl DiskCode for Machine {
             17 => Machine::NimbleSd,
             18 => Machine::NimbleHat,
             19 => Machine::NimbleClap,
+            20 => Machine::NimbleCowbell,
             _ => return None,
         })
     }

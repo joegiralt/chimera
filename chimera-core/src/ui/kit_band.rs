@@ -47,7 +47,7 @@ pub const fn instrument(m: Machine) -> Instrument {
         Machine::ToneSnare | Machine::NimbleSd => Instrument::Snare,
         Machine::ToneTom | Machine::NimbleTom => Instrument::Tom,
         Machine::ToneClap | Machine::NimbleClap => Instrument::Clap,
-        Machine::ToneCowbell => Instrument::Cowbell,
+        Machine::ToneCowbell | Machine::NimbleCowbell => Instrument::Cowbell,
         Machine::ToneCymbal => Instrument::Cymbal,
         Machine::MetalHat | Machine::NimbleHat => Instrument::Hat,
         Machine::MetalJingle => Instrument::Jingle,
@@ -76,7 +76,8 @@ pub const fn family(m: Machine) -> Family {
         | Machine::NimbleRim
         | Machine::NimbleSd
         | Machine::NimbleHat
-        | Machine::NimbleClap => Family::Nimble,
+        | Machine::NimbleClap
+        | Machine::NimbleCowbell => Family::Nimble,
     }
 }
 

@@ -766,6 +766,7 @@ fn read(machine: Machine, r: &Read) -> KernelParams {
         Machine::NimbleSd => nimble(NimbleMachine::Sd, r),
         Machine::NimbleHat => nimble(NimbleMachine::Hat, r),
         Machine::NimbleClap => nimble(NimbleMachine::Clap, r),
+        Machine::NimbleCowbell => nimble(NimbleMachine::Cowbell, r),
     }
 }
 

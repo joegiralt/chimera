@@ -83,6 +83,7 @@ pub static MACHINE_NAMES: [&str; PadMachine::ALL.len()] = [
     name_of(Machine::NimbleSd),
     name_of(Machine::NimbleHat),
     name_of(Machine::NimbleClap),
+    name_of(Machine::NimbleCowbell),
 ];
 
 /// The machine's whole name.
@@ -183,4 +184,5 @@ static DEFAULTS: [KnobSet; Machine::ALL.len()] = [
     defaults_of(Machine::NimbleSd),
     defaults_of(Machine::NimbleHat),
     defaults_of(Machine::NimbleClap),
+    defaults_of(Machine::NimbleCowbell),
 ];

@@ -36,13 +36,13 @@ const PHASES: [u32; 6] = [
 /// `turns` (0..1) as a phase increment, a whole turn 2^32: `1 + turns`'s
 /// 23 mantissa bits, the top of the turn's 32 (a resolution of 2^-23 of a
 /// turn, 6 mHz at 48 kHz).
-fn turn_bits(turns: f32) -> u32 {
+pub(super) fn turn_bits(turns: f32) -> u32 {
     ((1.0 + turns).to_bits() & 0x007F_FFFF) << 9_u32
 }
 
 /// `to` less `from` over a block, the step a sample of a ramp between two
 /// increments (wrapping, as their difference is under half a turn).
-fn step_bits(from: u32, to: u32) -> u32 {
+pub(super) fn step_bits(from: u32, to: u32) -> u32 {
     let signed = i32::from_ne_bytes(to.wrapping_sub(from).to_ne_bytes());
     u32::from_ne_bytes((signed / 64_i32).to_ne_bytes())
 }
