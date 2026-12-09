@@ -13,13 +13,13 @@ use std::sync::atomic::Ordering;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
 use chimera_core::dsp::SendLevel;
-use chimera_core::dsp::drum::types::{HitVariety, Kit, KitVariety, PadId, Variety};
+use chimera_core::dsp::drum::types::{HitVariety, Kit, KitVariety, PadId, PadMachine, Variety};
 use chimera_core::dsp::drum::view::{KIT_VIEW, KitWriter, Struck};
 use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::hw::{CPU_HZ_REV_V, CPU_HZ_REV_Y, SampleBudget};
 use chimera_core::instrument::{
     AudioShared, BLOCK_OVERHEAD, CHECK, DRUM_START, DacBlocks, FIRST_START, Instrument, NoteOrigin,
-    Onsets, START, VA_START, VARIED_START, drum_start,
+    Onsets, PAD_READ, START, VA_START, VARIED_START, drum_start,
 };
 use chimera_core::note_queue::{
     InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, ProgramHold, SourceId, Turn,
@@ -54,6 +54,8 @@ enum Plays {
     Tone,
     /// The TONE kit, every pad's VARIETY 127 at KIT 200 %.
     Varied,
+    /// The TONE kit, pad 12 NONE.
+    Holed,
     Nimble,
     Algo,
 }
@@ -71,10 +73,14 @@ struct Rig {
     took: Vec<NoteEvent>,
     /// Hits this block dropped past the cap (ADR 0383).
     dropped: usize,
+    /// Note-ons this block left waiting.
+    later: usize,
     /// Every note-on started since the last strike, in the drain's order.
     played: Vec<NoteEvent>,
     hold: &'static ProgramHold,
     onsets: Onsets,
+    /// ORBIT plays: its reserve is booked.
+    orbit: bool,
     _writer: MutexGuard<'static, KitWriter>,
 }
 
@@ -98,7 +104,7 @@ impl Rig {
         for (index, (part, id)) in shared.parts.iter_mut().zip(PartId::ALL).enumerate() {
             let what = plays.get(index).copied().unwrap_or(Plays::Tone);
             let sound = Sound::init(match what {
-                Plays::Tone | Plays::Varied | Plays::Nimble => EngineType::Drum,
+                Plays::Tone | Plays::Varied | Plays::Holed | Plays::Nimble => EngineType::Drum,
                 Plays::Algo => EngineType::Algo,
             });
             *part.params = sound.params.clone();
@@ -109,6 +115,7 @@ impl Rig {
                 Plays::Nimble => Kit::nimble(),
                 Plays::Tone | Plays::Algo => Kit::tone(),
                 Plays::Varied => varied(),
+                Plays::Holed => holed(),
             };
             writer.publish(id, &kit);
             let _: Option<Struck> = writer.take_hit(id);
@@ -128,9 +135,11 @@ impl Rig {
             hz,
             took: Vec::new(),
             dropped: 0,
+            later: 0,
             played: Vec::new(),
             hold: Box::leak(Box::new(ProgramHold::new())),
             onsets: Onsets::default(),
+            orbit: true,
             _writer: writer,
         };
         // ORBIT plays, as through the unit's bursts: its reserve is booked.
@@ -149,12 +158,14 @@ impl Rig {
     fn block(&mut self) -> f32 {
         self.took.clear();
         self.dropped = 0;
+        self.later = 0;
         let (inst, shared, took) = (&mut *self.inst, &self.shared, &mut self.took);
-        let (onsets, dropped) = (&mut self.onsets, &mut self.dropped);
+        let (onsets, dropped, later) = (&mut self.onsets, &mut self.dropped, &mut self.later);
         onsets.next_block();
         self.notes.drain_held(self.hold, |_, ev| {
             let turn = inst.onset(onsets, ev, shared);
             *dropped += usize::from(turn == Turn::Dropped);
+            *later += usize::from(turn == Turn::Later);
             if turn != Turn::Now {
                 return turn;
             }
@@ -182,6 +193,7 @@ impl Rig {
                 starts += match part.params.engine() {
                     EngineType::Drum => match KIT_VIEW.hit(id, played.note) {
                         Some(hit) => f64::from(drum_start(hit.variety()).0),
+                        // A NONE pad's note: its read is `unstarted_reads`'.
                         None => 0.0,
                     },
                     EngineType::Va => {
@@ -200,17 +212,27 @@ impl Rig {
                 + self.inst.allocator().sounding_cost()
                 + self.inst.bus_cost()
                 + chimera_core::budget::CONTROL_RESERVE
-                + self.inst.part_terms_now()
-                + OrbitRunner::COST
-                + Instrument::BURST)
-                .0,
+                + self.inst.part_terms_now())
+            .0,
         );
+        if self.orbit {
+            cost += f64::from((OrbitRunner::COST + Instrument::BURST).0);
+        }
         // A block of DRUM hits alone reads no first start (ADR 0383).
         if notes {
             cost += f64::from(FIRST_START.0);
         }
-        cost += CHECK * (self.took.len() + self.dropped) as f64 + starts;
+        // Each pad a check read for a hit that did not start (ADR 0385).
+        cost += f64::from(PAD_READ.0) * f64::from(self.onsets.unstarted_reads());
+        cost += CHECK * (self.took.len() + self.dropped + self.later) as f64 + starts;
         (cost * 100.0 * 48_000.0 / f64::from(self.hz)) as f32
+    }
+
+    /// ORBIT stopped: its reserve no longer booked.
+    fn orbit_stopped(mut self) -> Self {
+        self.inst.set_harmony(None);
+        self.orbit = false;
+        self
     }
 
     /// `burst` sent in one write, then `blocks` blocks: each block's model,
@@ -227,6 +249,7 @@ impl Rig {
                     load,
                     took: self.took.len(),
                     dropped: self.dropped,
+                    reads: self.onsets.unstarted_reads(),
                 }
             })
             .collect()
@@ -234,12 +257,21 @@ impl Rig {
 }
 
 /// One block of a burst: its model in percent of the deadline, the
-/// note-ons it started and the hits it dropped.
+/// note-ons it started, the hits it dropped and the pads it read for
+/// hits that did not start.
 #[derive(Debug)]
 struct Block {
     load: f32,
     took: usize,
     dropped: usize,
+    reads: u32,
+}
+
+/// The TONE kit, its pad 12 NONE (key 47).
+fn holed() -> Kit {
+    let mut kit = Kit::tone();
+    kit.pad_mut(PadId::ALL[11]).set_machine(PadMachine::None);
+    kit
 }
 
 /// The TONE kit at its most varied: every pad's VARIETY 127, KIT 200 %.
@@ -471,7 +503,8 @@ fn a_varied_hit_starts_at_its_measured_cost() {
 
 /// The TONE kit's twelve pads at their most varied, rev V: each start billed
 /// `VARIED_START` more: the same blocks, its worst 88.2 % against plain
-/// TONE's 83.7 %, every block under the net and none dropped.
+/// TONE's 84.2 % (a waiting hit's pad read billed, ADR 0385), every block
+/// under the net and none dropped.
 #[test]
 fn a_varied_kit_bills_its_starts() {
     let plain = Rig::new(CPU_HZ_REV_V, &[Plays::Tone]).strike(&pads(1, 12), 12);
@@ -479,6 +512,103 @@ fn a_varied_kit_bills_its_starts() {
     println!("varied: {:.1} % {:?}", worst(&run), started(&run));
     assert_eq!(started(&run), started(&plain), "{run:?}");
     assert_eq!(dropped(&run), 0, "{run:?}");
-    assert!((worst(&plain) - 83.7).abs() < 0.1, "{plain:?}");
+    assert!((worst(&plain) - 84.2).abs() < 0.1, "{plain:?}");
     assert!((worst(&run) - 88.2).abs() < 0.1, "{run:?}");
+}
+
+/// A cap test's case pinned: its clock and ORBIT, the note-ons started in
+/// blocks 0 to 5, the cap's drops for 12x4 and 12x5, and the burst's
+/// positions among its oldest that did not start.
+struct CapPin {
+    hz: u32,
+    orbit: bool,
+    took: [usize; 6],
+    drops: [usize; 2],
+    skipped: &'static [usize],
+}
+
+/// The unit's overrunning slams (rev V, main 0bb80398, 2026-12-09): four
+/// and five TONE kits (INIT's then) struck at once, ORBIT playing or stopped, read 101 to
+/// 113 % in the cap's block, each dropped hit's check 81 cycles a sample
+/// over its `CHECK` (ADR 0385). Five kits' 60 note-ons leave 56 in the
+/// queue. Billed for the pads they read, the cap's block reads at most one
+/// pad for a hit that does not start and every block stays under the net.
+#[test]
+fn the_cap_block_reads_no_pad_for_a_hit_it_drops() {
+    // Note-ons started and hits dropped in blocks 0 to 5, by clock and
+    // ORBIT, each the same for 12x4 and 12x5 but the cap's drops; the
+    // hits started are the burst's oldest, but those `skipped` (rev Y's
+    // CYMBAL, whose room the cap's COWBELL fits).
+    let pin = |hz, orbit, took, drops, skipped| CapPin {
+        hz,
+        orbit,
+        took,
+        drops,
+        skipped,
+    };
+    let pins = [
+        pin(CPU_HZ_REV_V, true, [6, 3, 1, 2, 2, 0], [34, 42], &[]),
+        pin(CPU_HZ_REV_V, false, [7, 3, 2, 3, 2, 0], [31, 39], &[]),
+        pin(CPU_HZ_REV_Y, true, [5, 2, 1, 1, 1, 0], [38, 46], &[9]),
+        pin(CPU_HZ_REV_Y, false, [6, 2, 1, 1, 2, 0], [36, 44], &[]),
+    ];
+    for CapPin {
+        hz,
+        orbit,
+        took,
+        drops,
+        skipped,
+    } in pins
+    {
+        {
+            let cases = [
+                ("TONE 12x4", pads(4, 12)),
+                ("TONE 12x5", pads(5, 12)[..56].to_vec()),
+            ];
+            for ((name, burst), drop) in cases.into_iter().zip(drops) {
+                let blocks = (took.to_vec(), vec![0, 0, 0, 0, drop, 0]);
+                let rig = Rig::new(hz, &[Plays::Tone; 5]);
+                let mut rig = if orbit { rig } else { rig.orbit_stopped() };
+                let run = rig.strike(&burst, 12);
+                let cap = &run[CAP];
+                println!(
+                    "{hz} {name} ORBIT {orbit}: {:.1} % cap {cap:?} started {}",
+                    worst(&run),
+                    started(&run).len()
+                );
+                let each = &run[..=CAP + 1];
+                let read = (
+                    each.iter().map(|block| block.took).collect::<Vec<_>>(),
+                    each.iter().map(|block| block.dropped).collect::<Vec<_>>(),
+                );
+                assert_eq!(read, blocks, "{hz} {name} {orbit}");
+                let played: Vec<usize> = rig
+                    .played
+                    .iter()
+                    .filter_map(|&on| burst.iter().position(|&ev| ev == InEvent::Note(on)))
+                    .collect();
+                let oldest: Vec<usize> = (0..took.iter().sum::<usize>() + skipped.len())
+                    .filter(|at| !skipped.contains(at))
+                    .collect();
+                assert_eq!(played, oldest, "{hz} {name} {orbit}: the hits started");
+                assert!(cap.reads <= 1, "{hz} {name} {orbit}: {cap:?}");
+                assert!(worst(&run) < 95.0, "{hz} {name} {orbit}: {run:?}");
+            }
+        }
+    }
+}
+
+/// A NONE pad's note starts nothing (ADR 0385): its read billed, it leaves
+/// the block's first hit its first start. Eleven pads of four kits ring on
+/// rev Y (the TONE kit); then a NONE note and a CYMBAL, which has no room, in one write
+/// both start in the strike's block, the CYMBAL as its first hit. Billed
+/// as a start, the NONE note made the CYMBAL wait a block.
+#[test]
+fn a_none_note_leaves_the_first_hit_its_start() {
+    let mut rig = Rig::new(CPU_HZ_REV_Y, &[Plays::Holed; 4]);
+    let _: Vec<Block> = rig.strike(&pads(4, 11), CAP + 1);
+    let run = rig.strike(&[on(0, 47), on(1, 45)], 4);
+    println!("{run:?}");
+    assert_eq!(run[0].took, 2, "{run:?}");
+    assert_eq!(run[0].reads, 1, "the NONE pad's read: {run:?}");
 }

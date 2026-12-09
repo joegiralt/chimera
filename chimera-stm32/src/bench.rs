@@ -54,7 +54,7 @@ use chimera_engine::dsp::rev::sync::Tempo;
 use chimera_engine::dsp::reverb::ReverbType;
 use chimera_engine::dsp::tape_engine::read::{DESC_LEN, Descriptor, MIN_SOURCE_FRAMES, Shape};
 use chimera_engine::dsp::tape_engine::{
-    Direction, StretchType, TapeMachine, TapeModel, Tron, wave,
+    COST_STREAM, Direction, StretchType, TapeMachine, TapeModel, Tron, wave,
 };
 use chimera_engine::dsp::va::VaMode;
 use chimera_engine::dsp::va::noise::NoiseKind;
@@ -64,7 +64,7 @@ use chimera_engine::dsp::voice_fx::params::FxType;
 use chimera_engine::factory::{Demo, demo_sound};
 use chimera_engine::factory::{FACTORY_LEN, factory_sound};
 use chimera_engine::hw::{
-    BASE_VOICES, BLOCK_SIZE, BlockBudget, MAX_PARTS, MAX_VOICES, SAMPLE_RATE, STREAM_VOICES,
+    BASE_VOICES, BLOCK_SIZE, BlockBudget, Cost, MAX_PARTS, MAX_VOICES, SAMPLE_RATE, STREAM_VOICES,
     SampleBudget, VOICE_RAM_BUDGET,
 };
 use chimera_engine::instrument::{

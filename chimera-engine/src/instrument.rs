@@ -55,8 +55,8 @@ pub use onsets::Onsets;
 /// ADR 0366's model's terms: for the tests, which fit them to the unit.
 #[cfg(any(test, feature = "test-support"))]
 pub use onsets::{
-    CHECK, DRUM_START, FIRST_START, LONGEST_LINE, ONSET_PERCENT, PLUCK_LINE, PLUCK_START, START,
-    VA_START, VARIED_START, WAIT_CAP, drum_start,
+    CHECK, DRUM_START, FIRST_START, LONGEST_LINE, ONSET_PERCENT, PAD_READ, PLUCK_LINE, PLUCK_START,
+    START, VA_START, VARIED_START, WAIT_CAP, drum_start,
 };
 pub use shared::{AudioShared, PartAudio, RESNAP_GLIDE_MS};
 use shared::{new_sound, shares_of};

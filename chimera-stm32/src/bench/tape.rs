@@ -242,12 +242,20 @@ pub(super) type Slots<'t> = (
 /// Cold runs a row takes, its worst block kept.
 pub(super) const COLD_RUNS: u32 = 4;
 
+/// A row's timing: its worst block, cycles a sample, and what admission
+/// booked its notes at note-on.
+pub(super) struct Timed {
+    pub(super) worst: u32,
+    pub(super) booked: Cost,
+}
+
 impl TapeRig<'_> {
     /// The worst block of `COLD_RUNS` runs of `TIMED_BLOCKS`, cycles a
     /// sample, `voices` notes of `row` down, each on its own source of
-    /// `ids`. With `cold` the D-cache is cleaned and invalidated before
-    /// every timed block, so a block starts with nothing cached, as one
-    /// after the UI's would.
+    /// `ids`, and what admission booked for them at note-on (the model's
+    /// bill, its loop band and the rest of the voice). With `cold` the
+    /// D-cache is cleaned and invalidated before every timed block, so a
+    /// block starts with nothing cached, as one after the UI's would.
     #[inline(never)]
     fn time_cold(
         &mut self,
@@ -255,12 +263,12 @@ impl TapeRig<'_> {
         &(_, _, setup, each): &TapeRow,
         ids: &[SourceId; BENCH_SOURCES],
         (voices, cold): (usize, bool),
-    ) -> u32 {
+    ) -> Timed {
         // SAFETY: the bench runs alone, before interrupts are unmasked;
         // `main`'s SCB and CPUID aren't in use until it returns, and these
         // only clean and invalidate the D-cache.
         let mut cp = unsafe { cortex_m::Peripherals::steal() };
-        let mut worst = 0u32;
+        let (mut worst, mut booked) = (0u32, Cost::ZERO);
         for _ in 0..COLD_RUNS {
             let budget = SampleBudget::for_cpu(u32::MAX);
             let inst = Instrument::init_in_place(self.inst_slot, SAMPLE_RATE, budget);
@@ -271,6 +279,7 @@ impl TapeRig<'_> {
             (p.params.tape.tape, p.params.tape.age) = (0.5, 0.5);
             setup(&mut p.params);
             hit(self.sources, inst, shared, (ids, voices), Hit::Again);
+            booked = inst.allocator().sounding_cost();
             for b in 0..WARM_BLOCKS + TIMED_BLOCKS {
                 let h = each(&mut shared.parts[0].params, b);
                 hit(self.sources, inst, shared, (ids, voices), h);
@@ -288,7 +297,10 @@ impl TapeRig<'_> {
         }
         // The row's notes die with its `Instrument`: nothing reads now.
         self.sources.store_sounding(0);
-        worst / BLOCK_SIZE as u32
+        Timed {
+            worst: worst / BLOCK_SIZE as u32,
+            booked,
+        }
     }
 
     /// A strike's whole block in cycles, not a sample's: `voices` notes
@@ -468,7 +480,10 @@ pub(super) fn free_sources(project: &mut Project, sources: &mut AudioToken) {
 /// next: `/VOICE` is the worst cold block with eight voices less with
 /// none, over 8; LOOP's warm reading beside it shows the cold one is
 /// cold; `8 VOICES` is LOOP's whole render, the bus in. Each line ends in
-/// its bill, the chain's 30 in.
+/// the bill admission booked a voice: the model's, its loop
+/// band and the rest of the voice, the figure the reading must not pass.
+/// `FULL`: the arena has no room for the row's eight sources beside the
+/// booted project's (LOOP's take 144 KB of 160 KB): boot NEW.
 #[inline(never)]
 pub(super) fn tape_page(
     (inst_slot, fx_slot, shared_slot): Slots<'_>,
@@ -489,22 +504,19 @@ pub(super) fn tape_page(
     let mut line = FmtBuf::new();
     for (i, row) in TAPE_ROWS.iter().enumerate() {
         line.clear();
-        let mut bill = snapshot(EngineType::Tape);
-        (bill.tape.tape, bill.tape.age) = (0.5, 0.5);
-        (row.2)(&mut bill);
-        let bill = Voice::CHAIN_COST.0 + EngineSlot::cost(&bill, &ModState::new()).0;
         match tape_sources(project, row.1) {
             Some(ids) => {
                 let perf = project.perf();
-                let none = rig.time_cold(perf, row, &ids, (0, true));
+                let none = rig.time_cold(perf, row, &ids, (0, true)).worst;
                 let all = rig.time_cold(perf, row, &ids, (BENCH_SOURCES, true));
-                let per = all.saturating_sub(none) / BENCH_SOURCES as u32;
+                let per = all.worst.saturating_sub(none) / BENCH_SOURCES as u32;
+                let bill = all.booked.0 / BENCH_SOURCES as u32;
                 let _ = write!(line, "{} {per}/{bill}", row.0);
                 if i == 0 {
-                    let warm = rig.time_cold(perf, row, &ids, (BENCH_SOURCES, false));
-                    let warm0 = rig.time_cold(perf, row, &ids, (0, false));
+                    let warm = rig.time_cold(perf, row, &ids, (BENCH_SOURCES, false)).worst;
+                    let warm0 = rig.time_cold(perf, row, &ids, (0, false)).worst;
                     let warm = warm.saturating_sub(warm0) / BENCH_SOURCES as u32;
-                    let _ = write!(line, " WARM {warm} 8V {all}");
+                    let _ = write!(line, " WARM {warm} 8V {}", all.worst);
                 }
             }
             None => {
