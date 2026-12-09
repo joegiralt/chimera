@@ -44,7 +44,7 @@ The hits that sounded in blocks 5–6 were struck by block 4: a hit that takes a
 - **Unit (rev V, this change's ORBIT build, 2026-12-09):** INIT 12x2, 12x4 and 12x5, 6 bursts each with ORBIT playing and stopped, peak at 67–92 % with no overrun or shed (101–113 % and one overrun a burst before). The table's rows read flat at 92–93 %: a dropped hit, a NONE pad's note and an unheard note now cost the block alike.
 - **Sound:** none: every hit that played still plays in the same block, and every drop is the same. A note-on for a NONE pad can now wait or drop in a block with no room for any hit (point 1); it plays nothing either way, and ORBIT doesn't capture a dropped note.
 - **Model:** a waiting hit's read is billed now: plain INIT 12's worst block 83.7 → 84.2 % (`a_varied_kit_bills_its_starts`).
-- **Flash:** bank 1 −8 B on every set (`Onsets` keeps the count); bank 2 +448 B on default, ORBIT and bank2-gate (`onset_in`, in S4), their lines raised under this ADR.
+- **Flash:** bank 1 −8 B on every set (`Onsets` keeps the count); bank 2 +576 B on default, ORBIT and bank2-gate (`onset_in`, in S4), their lines raised under this ADR.
 - **Open:** the pad is still decoded twice for each started hit.
 
 ## Sources
