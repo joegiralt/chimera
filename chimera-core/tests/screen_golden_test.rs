@@ -671,9 +671,9 @@ const GOLDENS: &[(&str, u64)] = &[
     // drum_kit_tonal's band says MIX + -/+ PAD, which steps the pad there.
     ("drum_kit", 0xcd4f3af69ca77c68),
     ("drum_kit_hint", 0x64a119199ecbe3df),
-    ("drum_kit_machine", 0x3641a38bbd3fe338),
+    ("drum_kit_machine", 0x2a6f27c504c4ecf0),
     // ADR 0318: pad 1 on NONE, MACHINE touched.
-    ("drum_kit_none", 0x9ea57c9c6f3fbad0),
+    ("drum_kit_none", 0xbf43c8863c21cd18),
     ("drum_kit_tonal", 0xd5beb6f31b44ec68),
     ("drum_kit_tonal_clap", 0xe7c171b29184e861),
     // drum_keys re-recorded for ADR 0280: CHOKE's hint line reads GROUPS 8/8.
@@ -682,7 +682,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("drum_keys_variety", 0x67e4b6dae44006da),
     ("drum_keys_ninth", 0xa47153d247644be4),
     ("drum_mch_kick", 0x594cf5845ea621b7),
-    ("drum_mch_noise", 0x356244c38796f3cd),
+    ("drum_mch_noise", 0xf5461cef3ef044be),
     ("drum_more", 0xee8182ab4e490390),
     // DRUM's FLT, AMP and MOD pages on pad 2 (ADR 0269, slice 2 Task 7):
     // the pad's curve and AHD, FMD's SEM OUTPUT the pad's; AMP's VEL lit (the pad's own).

@@ -632,16 +632,17 @@ fn a_drum_burst_is_paced_by_its_hits() {
         );
         if let (BurstKit::Tone | BurstKit::Init, CPU_HZ_REV_V) = (kit, hz) {
             let struck = kit.kit();
-            for group in ChokeGroup::ALL
-                .into_iter()
-                .filter(|&choke| choke != ChokeGroup::Off)
-            {
-                let Some(last) = PadId::ALL
+            // The groups the kit uses: TONE's A to D, NIMBLE INIT's A to C.
+            for group in ChokeGroup::ALL.into_iter().filter(|&choke| {
+                choke != ChokeGroup::Off
+                    && PadId::ALL
+                        .into_iter()
+                        .any(|each| struck.pad(each).choke() == choke)
+            }) {
+                let last = PadId::ALL
                     .into_iter()
                     .rfind(|&each| struck.pad(each).choke() == group)
-                else {
-                    continue;
-                };
+                    .expect("the kit chokes every group it uses");
                 assert!(pads.contains(&last), "{group:?}: {pads:?}");
             }
         }
