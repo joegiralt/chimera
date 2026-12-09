@@ -13,13 +13,13 @@ use std::sync::atomic::Ordering;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
 use chimera_core::dsp::SendLevel;
-use chimera_core::dsp::drum::types::Kit;
+use chimera_core::dsp::drum::types::{HitVariety, Kit, KitVariety, PadId, Variety};
 use chimera_core::dsp::drum::view::{KIT_VIEW, KitWriter, Struck};
 use chimera_core::dsp::fx_bus::FxBus;
 use chimera_core::hw::{CPU_HZ_REV_V, CPU_HZ_REV_Y, SampleBudget};
 use chimera_core::instrument::{
-    AudioShared, BLOCK_OVERHEAD, CHECK, DacBlocks, FIRST_START, Instrument, NoteOrigin, Onsets,
-    START, VA_START, drum_start,
+    AudioShared, BLOCK_OVERHEAD, CHECK, DRUM_START, DacBlocks, FIRST_START, Instrument, NoteOrigin,
+    Onsets, START, VA_START, VARIED_START, drum_start,
 };
 use chimera_core::note_queue::{
     InEvent, NoteDrain, NoteEvent, NoteKind, NoteProducer, NoteSources, ProgramHold, SourceId, Turn,
@@ -31,6 +31,7 @@ use chimera_core::preset::Sound;
 use chimera_core::project::PartId;
 use chimera_core::scope::ScopeWriter;
 use chimera_core::{MidiChannel, MidiNote, Velocity};
+use chimera_midi::value::U7;
 use chimera_theory::{Chord, Key, PitchClass, Quality, Scale};
 use common::{SR, scope_writer};
 
@@ -49,6 +50,8 @@ fn kit_writer() -> MutexGuard<'static, KitWriter> {
 #[derive(Clone, Copy, Debug)]
 enum Plays {
     Init,
+    /// INIT's kit, every pad's VARIETY 127 at KIT 200 %.
+    Varied,
     Nimble,
     Algo,
 }
@@ -66,6 +69,8 @@ struct Rig {
     took: Vec<NoteEvent>,
     /// Hits this block dropped past the cap (ADR 0383).
     dropped: usize,
+    /// Every note-on started since the last strike, in the drain's order.
+    played: Vec<NoteEvent>,
     hold: &'static ProgramHold,
     onsets: Onsets,
     _writer: MutexGuard<'static, KitWriter>,
@@ -91,7 +96,7 @@ impl Rig {
         for (index, (part, id)) in shared.parts.iter_mut().zip(PartId::ALL).enumerate() {
             let what = plays.get(index).copied().unwrap_or(Plays::Init);
             let sound = Sound::init(match what {
-                Plays::Init | Plays::Nimble => EngineType::Drum,
+                Plays::Init | Plays::Varied | Plays::Nimble => EngineType::Drum,
                 Plays::Algo => EngineType::Algo,
             });
             *part.params = sound.params.clone();
@@ -101,6 +106,7 @@ impl Rig {
             let kit = match what {
                 Plays::Nimble => Kit::nimble(),
                 Plays::Init | Plays::Algo => Kit::init(),
+                Plays::Varied => varied(),
             };
             writer.publish(id, &kit);
             let _: Option<Struck> = writer.take_hit(id);
@@ -120,6 +126,7 @@ impl Rig {
             hz,
             took: Vec::new(),
             dropped: 0,
+            played: Vec::new(),
             hold: Box::leak(Box::new(ProgramHold::new())),
             onsets: Onsets::default(),
             _writer: writer,
@@ -207,13 +214,18 @@ impl Rig {
     /// `burst` sent in one write, then `blocks` blocks: each block's model,
     /// note-ons started and hits dropped.
     fn strike(&mut self, burst: &[InEvent], blocks: usize) -> Vec<Block> {
+        self.played.clear();
         let full = burst.iter().filter(|&&ev| !self.port.push(ev)).count();
         assert_eq!(full, 0, "the queue holds the burst");
         (0..blocks)
-            .map(|_| Block {
-                load: self.block(),
-                took: self.took.len(),
-                dropped: self.dropped,
+            .map(|_| {
+                let load = self.block();
+                self.played.extend_from_slice(&self.took);
+                Block {
+                    load,
+                    took: self.took.len(),
+                    dropped: self.dropped,
+                }
             })
             .collect()
     }
@@ -226,6 +238,16 @@ struct Block {
     load: f32,
     took: usize,
     dropped: usize,
+}
+
+/// INIT's kit at its most varied: every pad's VARIETY 127, KIT 200 %.
+fn varied() -> Kit {
+    let mut kit = Kit::init();
+    for pad in PadId::ALL {
+        kit.pad_mut(pad).set_variety(Variety::new(U7::MAX));
+    }
+    kit.set_variety(KitVariety::new(200).expect("KIT 200 %"));
+    kit
 }
 
 /// Pads 1 to `pads` of each of `parts` kits, Part by Part, as the unit's
@@ -409,6 +431,52 @@ fn a_multi_part_burst_holds_its_budget_through_the_cap() {
             assert!(last(&run) <= CAP, "{name}: {run:?}");
             assert!(worst(&run) < 95.0, "{hz} {name}: {run:?}");
             assert_eq!(dropped(&run), lost, "{hz} {name}: {run:?}");
+            // One source, in order: every hit started before the cap's
+            // block is older than every hit dropped, which are the newest
+            // that found no room there; a newer one that fits still plays.
+            let played: Vec<InEvent> = rig.played.iter().map(|&on| InEvent::Note(on)).collect();
+            let mut rest = burst.iter();
+            assert!(
+                played.iter().all(|on| rest.any(|ev| ev == on)),
+                "{hz} {name}: in order"
+            );
+            let before_cap: usize = run[..CAP].iter().map(|block| block.took).sum();
+            let lost_at: Vec<usize> = burst
+                .iter()
+                .enumerate()
+                .filter(|(_, ev)| !played.contains(ev))
+                .map(|(at, _)| at)
+                .collect();
+            assert!(
+                lost_at.iter().all(|&at| at >= before_cap),
+                "{hz} {name}: the newest drop: {lost_at:?}"
+            );
         }
     }
+}
+
+/// A varied hit's start is `VARIED_START` over a plain one's (ADR 0372,
+/// 0383): 680 against 600.
+#[test]
+fn a_varied_hit_starts_at_its_measured_cost() {
+    assert_eq!(drum_start(HitVariety::NONE), DRUM_START);
+    assert_eq!(
+        drum_start(HitVariety::new(127, false)),
+        DRUM_START + VARIED_START
+    );
+    assert_eq!((DRUM_START + VARIED_START).0, 680);
+}
+
+/// INIT's twelve pads at their most varied, rev V: each start billed
+/// `VARIED_START` more: the same blocks, its worst 88.2 % against plain
+/// INIT's 83.7 %, every block under the net and none dropped.
+#[test]
+fn a_varied_kit_bills_its_starts() {
+    let plain = Rig::new(CPU_HZ_REV_V, &[Plays::Init]).strike(&pads(1, 12), 12);
+    let run = Rig::new(CPU_HZ_REV_V, &[Plays::Varied]).strike(&pads(1, 12), 12);
+    println!("varied: {:.1} % {:?}", worst(&run), started(&run));
+    assert_eq!(started(&run), started(&plain), "{run:?}");
+    assert_eq!(dropped(&run), 0, "{run:?}");
+    assert!((worst(&plain) - 83.7).abs() < 0.1, "{plain:?}");
+    assert!((worst(&run) - 88.2).abs() < 0.1, "{run:?}");
 }
