@@ -45,7 +45,7 @@ The owner asked for a cowbell on the NIMBLE line (ADR 0381) if it is cheap. TONE
 
 ## Consequences
 - Voices: on the estimate, a bell bills 42 under HAT. Neither rev V nor rev Y was measured.
-- Bank 1 +80 B on default, ORBIT, the gate and the USB-writer builds (default 893,296 B, ORBIT 908,536 B), +96 to +112 B on the bench sets. ORBIT now sits 8,968 B under the 917,504 B SD-flash limit. Bank 2 +2,048 B on default and the gate, +2,080 B on ORBIT, almost all in S6 (247,648 B left).
+- Bank 1 +80 B on default, ORBIT, the gate and the USB-writer builds (default 893,296 B, ORBIT 908,536 B), +96 to +112 B on the bench sets. ORBIT now sits 8,968 B under the 917,504 B SD-flash limit. Bank 2 +2,144 B on default and the gate, +2,176 B on ORBIT, almost all in S6 (247,552 B left). The shared square bank accounts for 96 B of that. HAT's static count stays 120 cycles a sample.
 - Owed: the unit reading (NIMBLE BELL struck alone, still and turned) to replace the 225, and the owner's ear on TONE, RES and the stage lengths. No factory kit uses it yet.
 - The DRUM guide (chimera-releases) doesn't list the machine yet.
 
