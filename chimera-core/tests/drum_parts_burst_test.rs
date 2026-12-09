@@ -604,7 +604,7 @@ fn the_cap_block_reads_no_pad_for_a_hit_it_drops() {
 #[test]
 fn a_none_note_leaves_the_first_hit_its_start() {
     let mut rig = Rig::new(CPU_HZ_REV_Y, &[Plays::Holed; 4]);
-    let _ = rig.strike(&pads(4, 11), CAP + 1);
+    let _: Vec<Block> = rig.strike(&pads(4, 11), CAP + 1);
     let run = rig.strike(&[on(0, 47), on(1, 45)], 4);
     println!("{run:?}");
     assert_eq!(run[0].took, 2, "{run:?}");
