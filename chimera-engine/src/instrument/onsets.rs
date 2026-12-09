@@ -47,7 +47,7 @@ pub const DRUM_START: Cost = Cost(600);
 pub const VARIED_START: Cost = Cost(80);
 /// What a check reading a DRUM Part's pad costs its block, cycles a sample,
 /// when no hit starts from it (ADR 0385): the pad's decode and bill, for a
-/// hit that waits or drops, or a NONE pad's note. Read on the unit (rev V,
+/// hit that waits or drops, or a NONE pad's note, which starts nothing. Read on the unit (rev V,
 /// main 0bb80398, 2026-12-09) as each added INIT hit's dropped check, 81,
 /// and NONE note, 77, in the cap's block; rounded up to 5. A started
 /// hit's is in `DRUM_START`.
@@ -79,7 +79,7 @@ pub struct Onsets {
     booked: Option<(Cost, PartSet)>,
     /// What this block has started.
     started: Started,
-    /// Pads this block read for a hit that did not start: each `PAD_READ`.
+    /// Pads this block read that started no hit: each `PAD_READ`.
     unstarted_reads: u32,
     /// A note-on waited this block.
     waits: bool,
@@ -118,8 +118,10 @@ impl Onsets {
         Turn::Now
     }
 
-    /// No room for a hit: it waits, or past the cap drops (ADR 0383).
+    /// No room for a hit: it waits, or past the cap drops (ADR 0383); its
+    /// check billed.
     fn no_room(&mut self, capped: bool) -> Turn {
+        self.cost += CHECK;
         if capped {
             Turn::Dropped
         } else {
@@ -128,12 +130,13 @@ impl Onsets {
         }
     }
 
-    /// Pads this block read for a hit that did not start (ADR 0385).
+    /// Pads this block read that started no hit (ADR 0385): for a hit that
+    /// waited or dropped, or a NONE pad's note.
     pub fn unstarted_reads(&self) -> u32 {
         self.unstarted_reads
     }
 
-    /// The block's starts so far and the pads it read for none.
+    /// The block's starts and checks so far and the pads it read for none.
     fn read_cost(&self) -> f64 {
         self.cost + f64::from(PAD_READ.0) * f64::from(self.unstarted_reads)
     }
@@ -211,7 +214,6 @@ impl Instrument {
         let program =
             crate::midi_in::PROGRAM_PENDING.load(Ordering::Relaxed) >> (heard.get() & 15) & 1 != 0;
         let capped = WAIT_CAP.is_some_and(|cap| onsets.waited >= cap);
-        // A note no Part hears starts nothing: only the check is billed.
         let after_a_start = onsets.started != Started::Nothing;
         // After a start, a block with no room left for the cheapest hit
         // decides a note only DRUM Parts hear before reading a pad: a read
@@ -229,8 +231,9 @@ impl Instrument {
         // CUT (`dying`), billed until its fade ends (`sounding_cost`).
         let mut fade_frees_room = false;
         let mut notes = false;
-        // Pads read: what a hit that does not start leaves its block.
-        let mut reads = 0;
+        // Pads read, and of them NONE pads': what starts no hit leaves its
+        // block, `PAD_READ` each (ADR 0385).
+        let (mut reads, mut none_reads) = (0, 0);
         let each = shared.parts.iter().zip(PartId::ALL);
         for ((part, id), (bill, terms)) in each.zip(self.costs.iter().zip(&self.part_bills)) {
             if part.mix.channel != heard {
@@ -241,7 +244,7 @@ impl Instrument {
             let (booking, voice) = if part.params.engine() == EngineType::Drum {
                 reads += 1;
                 let Some(hit) = KIT_VIEW.hit(id, ev.note) else {
-                    cost += f64::from(PAD_READ.0);
+                    none_reads += 1;
                     continue;
                 };
                 fade_frees_room |= self
@@ -271,6 +274,8 @@ impl Instrument {
         } else {
             booked
         } + hits;
+        // A note no Part hears, or only NONE pads, starts nothing: only its
+        // check and reads are billed.
         let heard_any = cost > CHECK;
         let started = onsets.started.max(match (notes, heard_any) {
             (true, _) => Started::Notes,
@@ -283,12 +288,12 @@ impl Instrument {
             // Past the cap a hit with no room is dropped, so the cap's
             // block holds its budget; the older hits took the room first
             // (ADR 0383). A synth note still starts.
-            if capped && notes {
-                return onsets.start(started, cost, (booked, parts));
+            if !(capped && notes) {
+                onsets.unstarted_reads += reads;
+                return onsets.no_room(capped);
             }
-            onsets.unstarted_reads += reads;
-            return onsets.no_room(capped);
         }
+        onsets.unstarted_reads += none_reads;
         onsets.start(started, cost, (booked, parts))
     }
 
