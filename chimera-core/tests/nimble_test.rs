@@ -121,6 +121,16 @@ const KERNEL_GOLDENS: &[(&str, (u64, [u32; 8]))] = &[
             ],
         ),
     ),
+    (
+        "NIMBLE BELL",
+        (
+            0xbbc375c0177c16a1,
+            [
+                3189097020, 3183933437, 1001044827, 975329550, 3090872282, 3062693347, 3105958024,
+                0,
+            ],
+        ),
+    ),
 ];
 
 #[test]
@@ -173,6 +183,8 @@ fn a_turned_pitch_never_steps() {
         (Machine::NimbleSd, [0, 127, 0, 50, 35, 40, 0, 93]),
         // HAT's squares alone, its longest DECAY, no noise.
         (Machine::NimbleHat, [0, 127, 94, 64, 0, 96, 47, 0]),
+        // COWBELL's squares, its longest tail.
+        (Machine::NimbleCowbell, [0, 127, 75, 100, 71, 32, 64, 0]),
     ] {
         let at = |pitch: u8| {
             let mut values = rest;
@@ -278,6 +290,9 @@ fn a_nimble_kit_round_trips() {
     *project.kit_mut(PartId::ALL[2]) = Kit::nimble();
     let pad_now = project.kit_mut(PartId::ALL[2]).pad_mut(PadId::ALL[0]);
     pad_now.knobs_mut().set(Knob::H, KnobValue::new(u7(99)));
+    let mut bell = KnobSet::defaults(Machine::NimbleCowbell);
+    bell.set(Knob::E, KnobValue::new(u7(90)));
+    *project.kit_mut(PartId::ALL[2]).pad_mut(PadId::ALL[11]) = pad(Machine::NimbleCowbell, bell);
     let bytes = encode(&project);
     let (mut loaded, _) = Project::boxed();
     decode(&bytes, &mut loaded).expect("a NIMBLE kit loads");
@@ -287,11 +302,11 @@ fn a_nimble_kit_round_trips() {
         .iter()
         .map(|n| n.machine().code())
         .collect();
-    assert_eq!(codes, [14, 15, 16, 17, 18, 19]);
+    assert_eq!(codes, [14, 15, 16, 17, 18, 19, 20]);
 }
 
-/// A firmware before NIMBLE reads codes 14–19 as unknown and loads each
-/// such pad as its default, lossy: as a code past this firmware's (20)
+/// A firmware before NIMBLE reads codes 14–20 as unknown and loads each
+/// such pad as its default, lossy: as a code past this firmware's (21)
 /// loads here.
 #[test]
 fn an_unknown_machine_code_loads_the_pads_default() {
@@ -304,7 +319,7 @@ fn an_unknown_machine_code_loads_the_pads_default() {
         .copied()
         .find(|&offset| u16::from_le_bytes([bytes[offset], bytes[offset + 1]]) == 0x0024)
         .expect("a Kit record");
-    bytes[kit + 4] = 20;
+    bytes[kit + 4] = 21;
     fix_crc(&mut bytes);
     let (mut loaded, _) = Project::boxed();
     assert!(

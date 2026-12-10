@@ -304,14 +304,24 @@ fn a_kit_record_of_the_wrong_shape_or_twice_is_refused() {
 }
 
 /// INIT's kit (ADR 0387): the Rytm's layout on the NIMBLE line, the
-/// cymbal a long HAT, the cowbell a low RIM, the shaker a short HAT.
+/// cymbal a long HAT, the cowbell BELL, the shaker a short HAT.
 #[test]
 fn default_kit_is_the_rytm_layout() {
     use Machine::*;
     let k = Kit::DEFAULT;
     let machines = [
-        NimbleBd, NimbleSd, NimbleRim, NimbleClap, NimbleTom, NimbleTom, NimbleTom, NimbleHat,
-        NimbleHat, NimbleHat, NimbleRim, NimbleHat,
+        NimbleBd,
+        NimbleSd,
+        NimbleRim,
+        NimbleClap,
+        NimbleTom,
+        NimbleTom,
+        NimbleTom,
+        NimbleHat,
+        NimbleHat,
+        NimbleHat,
+        NimbleCowbell,
+        NimbleHat,
     ];
     for (n, m) in PadId::ALL.into_iter().zip(machines) {
         assert_eq!(k.pad(n).machine(), m.into(), "pad {}", n.number());
@@ -333,17 +343,21 @@ fn default_kit_is_the_rytm_layout() {
         assert_eq!(choke(number), ChokeGroup::Off, "pad {number}");
     }
     // Toms low, mid, high by PITCH; the closed hat shorter than the open,
-    // the open than the cymbal; the cowbell's RIM lower and longer than
-    // the rim's, the shaker longer than the closed hat.
+    // the open than the cymbal; the cowbell's BELL at the RIM stand-in's
+    // 560 Hz and 0.12 s (ADR 0386); the shaker longer than the closed hat.
     assert_eq!(spec(NimbleTom).knob(Knob::A).unwrap().label, "PITCH");
     let pitch = |n: u8| k.pad(pad(n)).knobs().get(Knob::A);
     assert!(pitch(5) < pitch(6) && pitch(6) < pitch(7));
-    assert!(pitch(11) < pitch(3));
     assert_eq!(spec(NimbleHat).knob(Knob::B).unwrap().label, "DECAY");
     assert_eq!(spec(NimbleRim).knob(Knob::B).unwrap().label, "DECAY");
     let decay = |n: u8| k.pad(pad(n)).knobs().get(Knob::B);
     assert!(decay(8) < decay(9) && decay(9) < decay(10));
-    assert!(decay(11) > decay(3));
+    let law = |knob: Knob| {
+        let bell = spec(NimbleCowbell).knob(knob).unwrap();
+        bell.law.at(k.pad(pad(11)).knobs().get(knob))
+    };
+    assert!((law(Knob::A) - 560.0).abs() < 10.0, "{}", law(Knob::A));
+    assert!((law(Knob::B) - 0.12).abs() < 0.005, "{}", law(Knob::B));
     assert!(decay(8) < decay(12));
     // Every pad's KnobSet by value: its machine's defaults, moved only
     // where ADR 0387 decision 1 moves it.
@@ -358,7 +372,7 @@ fn default_kit_is_the_rytm_layout() {
         &[(Knob::B, 20)],
         &[(Knob::B, 80)],
         &[(Knob::A, 40), (Knob::B, 105), (Knob::C, 80)],
-        &[(Knob::A, 44), (Knob::B, 88), (Knob::C, 0), (Knob::E, 30)],
+        &[], // pad 11: its whole set, below
         &[
             (Knob::B, 35),
             (Knob::C, 110),
@@ -366,13 +380,22 @@ fn default_kit_is_the_rytm_layout() {
             (Knob::E, 127),
         ],
     ];
-    for ((number, machine), moves) in (1..=12).zip(machines).zip(moved) {
+    for ((number, machine), moves) in (1..=12)
+        .zip(machines)
+        .zip(moved)
+        .filter(|((number, _), _)| *number != 11)
+    {
         let mut want = KnobSet::defaults(machine);
         for &(knob, position) in moves {
             want.set(knob, KnobValue::new(U7::new(position).unwrap()));
         }
         assert_eq!(*k.pad(pad(number)).knobs(), want, "pad {number}");
     }
+    // Pad 11's whole KnobSet by value, A to H: BELL's defaults but PITCH
+    // and DECAY, H unused.
+    let bell =
+        [68, 30, 75, 38, 71, 32, 64, 0].map(|position| KnobValue::new(U7::new(position).unwrap()));
+    assert_eq!(*k.pad(pad(11)).knobs(), KnobSet::new(bell));
 }
 
 /// DRUM INIT is a browser INIT row and one of NEW's INIT Sounds.

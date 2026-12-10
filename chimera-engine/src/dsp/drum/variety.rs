@@ -313,6 +313,19 @@ static ROWS: [Row; Machine::ALL.len()] = [
             hit(G, Scale(0.20)),
         ]),
     },
+    // NIMBLE COWBELL: TONE COWBELL's, its two stages' lengths and the
+    // tail's level; never SPREAD, the bell's interval.
+    Row {
+        level_db: 2.0,
+        pitch: pitch(8.0),
+        cells: cells(&[
+            cell(B, Scale(0.10)),
+            cell(C, Scale(0.15)),
+            cell(D, Travel(0.05)),
+            hit(E, Cents(100.0)),
+            cell(F, Travel(0.05)),
+        ]),
+    },
 ];
 
 const _: () = assert!(ROWS.len() == Machine::ALL.len(), "a row for every machine");

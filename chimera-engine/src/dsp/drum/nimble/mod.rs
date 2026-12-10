@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! NIMBLE (ADR 0381): DRUM's cheap line, six machines on four kernels,
+//! NIMBLE (ADR 0381): DRUM's cheap line, seven machines on five kernels,
 //! clean-room ports of the drum-lines prototypes the owner heard
-//! (2026-12-04), each credited in its kernel. Bank 2's (`bank2.x` globs
+//! (2026-12-04) and COWBELL (ADR 0386), each credited in its kernel. Bank 2's (`bank2.x` globs
 //! this module): bank 1 reaches it only through `NimbleDoor`, and closed
 //! a NIMBLE pad plays nothing.
 //!
@@ -17,6 +17,7 @@
 extern crate std;
 
 mod clap;
+mod cowbell;
 mod hat;
 mod parts;
 mod reson;
@@ -60,6 +61,7 @@ enum Voice {
     Snare(snare::Snare),
     Hat(hat::Hat),
     Clap(clap::Clap),
+    Cowbell(cowbell::Cowbell),
 }
 
 impl Voice {
@@ -74,6 +76,7 @@ impl Voice {
             Typed::Snare(params) => Voice::Snare(snare::Snare::new(params, strike, seed)),
             Typed::Hat(params) => Voice::Hat(hat::Hat::new(params, strike, seed)),
             Typed::Clap(params) => Voice::Clap(clap::Clap::new(params, strike, seed)),
+            Typed::Cowbell(params) => Voice::Cowbell(cowbell::Cowbell::new(params, strike)),
         }
     }
 
@@ -91,7 +94,15 @@ impl Voice {
             (Voice::Snare(kernel), Typed::Snare(params)) => kernel.retarget(params, strike),
             (Voice::Hat(kernel), Typed::Hat(params)) => kernel.retarget(params, strike),
             (Voice::Clap(kernel), Typed::Clap(params)) => kernel.retarget(params, strike),
-            (Voice::Resonator(_) | Voice::Snare(_) | Voice::Hat(_) | Voice::Clap(_), _) => {}
+            (Voice::Cowbell(kernel), Typed::Cowbell(params)) => kernel.retarget(params, strike),
+            (
+                Voice::Resonator(_)
+                | Voice::Snare(_)
+                | Voice::Hat(_)
+                | Voice::Clap(_)
+                | Voice::Cowbell(_),
+                _,
+            ) => {}
         }
     }
 
@@ -104,6 +115,7 @@ impl Voice {
             Voice::Snare(kernel) => kernel.ramp(),
             Voice::Hat(kernel) => kernel.ramp(),
             Voice::Clap(kernel) => kernel.ramp(),
+            Voice::Cowbell(kernel) => kernel.ramp(),
         }
     }
 
@@ -114,6 +126,7 @@ impl Voice {
             Voice::Snare(kernel) => kernel.land(),
             Voice::Hat(kernel) => kernel.land(),
             Voice::Clap(kernel) => kernel.land(),
+            Voice::Cowbell(kernel) => kernel.land(),
         }
     }
 
@@ -124,6 +137,7 @@ impl Voice {
             Voice::Snare(kernel) => kernel.render(out),
             Voice::Hat(kernel) => kernel.render(out),
             Voice::Clap(kernel) => kernel.render(out),
+            Voice::Cowbell(kernel) => kernel.render(out),
         }
     }
 
@@ -134,6 +148,7 @@ impl Voice {
             Voice::Snare(kernel) => kernel.spent(),
             Voice::Hat(kernel) => kernel.spent(),
             Voice::Clap(kernel) => kernel.spent(),
+            Voice::Cowbell(kernel) => kernel.spent(),
         }
     }
 }

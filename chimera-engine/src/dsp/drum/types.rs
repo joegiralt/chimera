@@ -17,8 +17,8 @@ mod units;
 mod variety;
 
 pub use machine::{
-    CLAP_BILL, HAT_BILL, Kernel, KernelBill, Machine, NimbleKernel, NimbleMachine, PadMachine,
-    PulsePace, RESONATOR_BILL, SNARE_BILL, Ticking,
+    CLAP_BILL, COWBELL_BILL, HAT_BILL, Kernel, KernelBill, Machine, NimbleKernel, NimbleMachine,
+    PadMachine, PulsePace, RESONATOR_BILL, SNARE_BILL, Ticking,
 };
 pub use units::{Gain, HitSeed, PerSecond, Ratio, SampleRate, Seconds, Semis};
 pub use variety::{HitVariety, KIT_VARIETY_BYTES, KitVariety, KitVarietyBytes, VariedHit, Variety};
@@ -556,8 +556,8 @@ impl Kit {
     /// DRUM INIT's kit (ADR 0387): the Rytm's layout on the NIMBLE line
     /// (ADR 0381), CUT on its own re-strike (2026-11-10 ruling 9). Pads
     /// 1–12: BD, SD, RIM, CLAP, three TOMs (low, mid, high by PITCH), HAT
-    /// closed (short DECAY), open and long (the cymbal), RIM low and long
-    /// (the cowbell's stand-in), HAT short and noisy (the shaker's). Chokes:
+    /// closed (short DECAY), open and long (the cymbal), BELL (the cowbell,
+    /// ADR 0386), HAT short and noisy (the shaker's). Chokes:
     /// A 3+4, B 6+7, C 8–10: eight voice groups.
     pub const DEFAULT: Kit = Kit {
         pads: [
@@ -595,14 +595,16 @@ impl Kit {
     const fn init_row(p: PadId) -> InitRow {
         use ChokeGroup::{A, B, C, Off};
         use Knob::{A as KA, B as KB, C as KC, D as KD, E as KE};
-        use Machine::{NimbleBd, NimbleClap, NimbleHat, NimbleRim, NimbleSd, NimbleTom};
+        use Machine::{
+            NimbleBd, NimbleClap, NimbleCowbell, NimbleHat, NimbleRim, NimbleSd, NimbleTom,
+        };
         const fn at(machine: Machine) -> KnobSet {
             KnobSet::defaults(machine)
         }
         // TOM's PITCH 30, 50, 70 low to high; HAT's DECAY 20 (38 ms)
         // closed, 80 (0.3 s) open; pad 10 the factory NIMBLE kit's long
-        // HAT. Pad 11: RIM at 560 Hz, 0.12 s, no sweep, a softer click;
-        // pad 12: HAT at 62 ms, bright, all noise.
+        // HAT. Pad 11: BELL at the RIM stand-in's 560 Hz and 0.12 s (ADR
+        // 0386); pad 12: HAT at 62 ms, bright, all noise.
         match p.0 {
             0 => (NimbleBd, Off, at(NimbleBd)),
             1 => (NimbleSd, Off, at(NimbleSd)),
@@ -619,13 +621,9 @@ impl Kit {
                 at(NimbleHat).with(KA, 40).with(KB, 105).with(KC, 80),
             ),
             10 => (
-                NimbleRim,
+                NimbleCowbell,
                 Off,
-                at(NimbleRim)
-                    .with(KA, 44)
-                    .with(KB, 88)
-                    .with(KC, 0)
-                    .with(KE, 30),
+                at(NimbleCowbell).with(KA, 68).with(KB, 30),
             ),
             _ => (
                 NimbleHat,

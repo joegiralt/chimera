@@ -74,6 +74,9 @@ static DIMS: [[Option<Dim>; 8]; Machine::ALL.len()] = [
     [None, Some(Env), Some(Tone), Some(Osc), Some(Mix), Some(Mix), Some(Osc), None],
     // NIMBLE CLAP: TONE, DECAY, CLAPS, SPREAD, TAIL, Q, BURST
     [Some(Tone), Some(Env), None, Some(Osc), None, Some(Osc), Some(Env), None],
+    // NIMBLE COWBELL: PITCH, DECAY, STRIKE, TAIL, TONE, RES; never SPREAD,
+    // its tuning, as COWBELL's INTERVAL (ADR 0386)
+    [None, Some(Env), Some(Env), Some(Mix), Some(Tone), Some(Tone), None, None],
 ];
 
 /// A window's half-width in steps of a 0..=127 cell: PURE 16, RICH 40,

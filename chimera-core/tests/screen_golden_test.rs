@@ -669,18 +669,18 @@ const GOLDENS: &[(&str, u64)] = &[
     // 0270's TONAL cell; drum_kit_machine's MACHINE reads BELL, its short;
     // drum_more's band draws the focused MACHINE's icon, large;
     // drum_kit_tonal's band says MIX + -/+ PAD, which steps the pad there.
-    ("drum_kit", 0xcd4f3af69ca77c68),
-    ("drum_kit_hint", 0x64a119199ecbe3df),
+    ("drum_kit", 0x56d07745de098d61),
+    ("drum_kit_hint", 0xbc1f7defc070fe9a),
     ("drum_kit_machine", 0x2a6f27c504c4ecf0),
     // ADR 0318: pad 1 on NONE, MACHINE touched.
-    ("drum_kit_none", 0xbf43c8863c21cd18),
-    ("drum_kit_tonal", 0xd5beb6f31b44ec68),
-    ("drum_kit_tonal_clap", 0xe7c171b29184e861),
+    ("drum_kit_none", 0xe6a86b0c50cb22e5),
+    ("drum_kit_tonal", 0x4abc16a2fbe08a2d),
+    ("drum_kit_tonal_clap", 0xe097d5da7b629a74),
     // drum_keys re-recorded for ADR 0280: CHOKE's hint line reads GROUPS 8/8.
-    ("drum_keys", 0x538c7d57d70c7642),
-    ("drum_kit_variety", 0x146c603fbc20e07c),
-    ("drum_keys_variety", 0x67e4b6dae44006da),
-    ("drum_keys_ninth", 0xa47153d247644be4),
+    ("drum_keys", 0x64deb452cc630c17),
+    ("drum_kit_variety", 0x6ae03d6a088612e1),
+    ("drum_keys_variety", 0xc83f6b6dc14b5b5f),
+    ("drum_keys_ninth", 0xe4a86de3f66faca5),
     ("drum_mch_kick", 0x594cf5845ea621b7),
     ("drum_mch_noise", 0xf5461cef3ef044be),
     ("drum_more", 0xee8182ab4e490390),

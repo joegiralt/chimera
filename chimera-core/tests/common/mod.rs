@@ -22,6 +22,7 @@ pub mod filter_ref;
 pub mod formant;
 pub mod golden;
 pub mod inst_rig;
+pub mod nimble_ab;
 pub mod orbit;
 pub mod part_rig;
 pub mod project;

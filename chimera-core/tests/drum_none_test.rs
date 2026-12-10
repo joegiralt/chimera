@@ -92,7 +92,7 @@ fn none_is_code_13_and_listed_after_slice_1() {
     }
     assert_eq!(PadMachine::from_index(PadMachine::ALL.len()), None);
     assert_eq!(PadMachine::from_disk_code(0), None);
-    assert_eq!(PadMachine::from_disk_code(20), None);
+    assert_eq!(PadMachine::from_disk_code(21), None);
 }
 
 /// A NONE pad's bytes carry code 13 and read back NONE, its other bytes
@@ -121,7 +121,7 @@ fn an_old_kit_loads_as_before() {
         assert!((1..=12).contains(&b[0]), "{p:?}");
         assert_eq!(Pad::from_bytes(b, &d), d, "{p:?}");
         let mut unknown = b;
-        unknown[0] = 20;
+        unknown[0] = 21;
         let got = Pad::from_bytes(unknown, &d);
         assert_eq!(got.machine(), d.machine(), "{p:?}");
         assert_eq!(got.knobs(), d.knobs(), "{p:?}");

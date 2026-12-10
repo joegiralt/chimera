@@ -100,15 +100,15 @@ fn tonal_codes_are_stable() {
 #[test]
 fn machine_codes_are_stable() {
     let codes: Vec<u8> = Machine::ALL.iter().map(|m| m.code()).collect();
-    // 13 is NONE's (ADR 0318); NIMBLE's follow it (ADR 0381).
-    assert_eq!(codes, (1..=12).chain(14..=19).collect::<Vec<u8>>());
+    // 13 is NONE's (ADR 0318); NIMBLE's follow it (ADR 0381, 0386).
+    assert_eq!(codes, (1..=12).chain(14..=20).collect::<Vec<u8>>());
     for m in Machine::ALL {
         assert_eq!(m.disk_code(), m.code());
         assert_eq!(Machine::from_disk_code(m.code()), Some(m));
     }
     assert_eq!(Machine::from_disk_code(0), None);
     assert_eq!(Machine::from_disk_code(13), None);
-    assert_eq!(Machine::from_disk_code(20), None);
+    assert_eq!(Machine::from_disk_code(21), None);
 }
 
 #[test]
@@ -137,6 +137,7 @@ fn machine_kernels() {
             Nimble(NimbleKernel::Snare),
             Nimble(NimbleKernel::Hat),
             Nimble(NimbleKernel::Clap),
+            Nimble(NimbleKernel::Cowbell),
         ]
     );
 }

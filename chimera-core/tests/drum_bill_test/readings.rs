@@ -29,6 +29,24 @@ const READ: [(Machine, u32); 18] = [
     (Machine::NimbleClap, 351),
 ];
 
+/// Machines the unit hasn't read yet, billed from a host estimate with a
+/// margin (UNIT-FIT): NIMBLE COWBELL (ADR 0386).
+const UNREAD: [Machine; 1] = [Machine::NimbleCowbell];
+
+/// NIMBLE COWBELL's host estimate, its kernel's cycles a sample (ADR
+/// 0386): HAT's unit kernel scaled by the two kernels' M7 static counts.
+const COWBELL_ESTIMATE: u32 = 173;
+
+/// An unread machine bills its estimate with a clear margin, and NIMBLE
+/// COWBELL no more than NIMBLE HAT, its kin with three times the squares.
+#[test]
+fn an_unread_machine_bills_over_its_estimate() {
+    let bell = Machine::NimbleCowbell.cost().0;
+    assert!(bell >= COWBELL_ESTIMATE + COWBELL_ESTIMATE / 4, "{bell}");
+    assert!(bell <= Machine::NimbleHat.cost().0, "{bell}");
+    assert_eq!(bell % 5, 0, "{bell}");
+}
+
 /// The rest of the TONE kit's bill, beside its kernel (ADR 0274).
 const REST: u32 = 83;
 
@@ -58,10 +76,10 @@ fn every_pad_books_its_reading() {
 #[test]
 fn a_read_machine_bills_its_reading() {
     for m in Machine::ALL {
-        let (_, read) = READ
-            .iter()
-            .find(|&&(r, _)| r == m)
-            .expect("every machine read");
+        let Some(&(_, read)) = READ.iter().find(|&&(r, _)| r == m) else {
+            assert!(UNREAD.contains(&m), "{m:?}: no reading and no estimate");
+            continue;
+        };
         assert_eq!(m.cost().0, read.div_ceil(5) * 5 - REST, "{m:?}");
     }
     // COWBELL's BUMP 127 worst block, read on 2026-11-16 (ADR 0287).
