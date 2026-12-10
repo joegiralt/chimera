@@ -6,7 +6,7 @@
 - **Status:** Proposed (2026-12-09)
 - **Deciders:** owner (2026-12-09: a NIMBLE cowbell, if it can be cheap; 2026-12-10: its sound, the name BELL and the bank-1 +80 B approved, and INIT's pad 11 moved to it), firmware (pad 11's knobs)
 - **Would supersede in part:** [0381](0381-nimble-a-cheap-drum-line-in-bank-2-with-live-knobs.md) decision 7 (the bank-1 exception's size) and decision 8's method (static count × 1.5), for NIMBLE BELL only; [0387](0387-drum-init-s-kit-plays-the-nimble-line.md) decision 1's pad 11 (the RIM stand-in).
-- **Applies to:** `chimera-engine/src/dsp/drum/nimble/cowbell.rs`, `nimble/{mod,specs}.rs`; `types/machine.rs` (`NimbleMachine::Cowbell`, `Machine::NimbleCowbell`, `NimbleKernel::Cowbell`, `COWBELL_BILL`); `laws/lookup.rs`, `laws.rs`, `variety.rs`, `randomize/kern/drum.rs`; `chimera-core/src/ui/kit_band.rs`; `tools/bank*-budget.txt`
+- **Applies to:** `chimera-engine/src/dsp/drum/nimble/cowbell.rs`, `nimble/{mod,specs}.rs`; `types/machine.rs` (`NimbleMachine::Cowbell`, `Machine::NimbleCowbell`, `NimbleKernel::Cowbell`, `COWBELL_BILL`); `laws/lookup.rs`, `laws.rs`, `variety.rs`, `randomize/kern/drum.rs`; `chimera-core/src/ui/kit_band.rs`; `chimera-engine/src/dsp/drum/types.rs` (`Kit::init_row`); `tools/bank*-budget.txt`
 
 ## Context
 The owner asked for a cowbell on the NIMBLE line (ADR 0381) if it is cheap. TONE COWBELL bills 417, 2,117 bumped (ADR 0383, 0287). NIMBLE HAT already plays squares into a ZDF band-pass and bills 267, from its unit reading of 348 with its knobs turned (ADR 0383). The classic analog-drum-machine cowbell is two squares at 540 and 800 Hz, summed, under a two-stage envelope, into a band-pass (TR-808 service notes; Werner, Abel & Smith, AES 137, 2014). Bank 1 is frozen (ADR 0198).
@@ -30,7 +30,7 @@ The owner asked for a cowbell on the NIMBLE line (ADR 0381) if it is cheap. TONE
    The 540 and 800 Hz and the interval are documented; TONE, RES and the stage lengths are a design choice set before the owner listens.
 5. **Live knobs, VARIETY, RANDOMIZE** as the rest of NIMBLE (ADR 0381 decision 5). VARIETY moves PITCH up to ±8 cents, as TONE COWBELL's, and never SPREAD. RANDOMIZE never moves PITCH or SPREAD.
 6. **Bill, UNIT-FIT:** `COWBELL_BILL` 225, from the host estimate with a 30 % margin, until a unit reading replaces it by ADR 0383's rule. This departs from ADR 0381 decision 8 (static count × 1.5). That rule underbilled: CLAP was counted 257 and read 268 (351 less the 83 rest). Scaling HAT's unit reading by the two kernels' counts carries the unit's real ratio of cycles to count, so it is the stricter estimate. The M7 static counts (`tools/loop_count.py`, the orbit release ELF of this branch): COWBELL's loop 60 cycles a sample against HAT's 120, beside `nimble::render`'s 15 and a glide's 37 that both share. HAT's kernel read 265 on the unit (348 less the 83 rest) for its count of 172. COWBELL's 112 scales to about 173.
-7. The kernel MUST live in `.bank2_nimble.cowbell.*` behind `NimbleDoor`. Only closed-door data goes in bank 1: the name, the short name, the defaults, the ident and the match arms. This extends ADR 0381's bank-1 exception, which the owner set at about 1 KB for six machines. With BELL, NIMBLE's gross is 1,092 B default and 1,084 B ORBIT (1,012 and 1,004 B under ADR 0381). The owner approved the extension (2026-12-10).
+7. The kernel MUST live in `.bank2_nimble.cowbell.*` behind `NimbleDoor`. Only closed-door data goes in bank 1: the name, the short name, the defaults, the ident and the match arms. This extends ADR 0381's bank-1 exception, which the owner set at about 1 KB for six machines. With BELL, NIMBLE's gross is 1,092 B on default and ORBIT (1,012 B under ADR 0381). The owner approved the extension (2026-12-10).
 8. **INIT's pad 11.** `Kit::DEFAULT`'s pad 11 (the cowbell's place) MUST be NIMBLE BELL at PITCH 68 and DECAY 30, every other knob its default: the RIM stand-in's 560 Hz and 0.12 s T60 (ADR 0387), now as the lower square and the tail. Pads 1–10 and 12 stay as ADR 0387 has them.
 
 ## Check
@@ -47,7 +47,7 @@ The owner asked for a cowbell on the NIMBLE line (ADR 0381) if it is cheap. TONE
 
 ## Consequences
 - Voices: on the estimate, a bell bills 42 under HAT. Neither rev V nor rev Y was measured.
-- Bank 1 +80 B on default, ORBIT, the gate and the USB-writer builds (default 893,296 B, ORBIT 908,536 B), +96 to +112 B on the bench sets. ORBIT now sits 8,968 B under the 917,504 B SD-flash limit. Bank 2 +2,144 B on default and the gate, +2,176 B on ORBIT, almost all in S6 (247,552 B left). The shared square bank accounts for 96 B of that. HAT's static count stays 120 cycles a sample.
+- Bank 1 over main 70a1977d: +80 B on default, the gate and the USB-writer builds (default 893,296 B); ORBIT +88 B (908,544 B: +80 BELL, +8 booked as merged with main); −96 to +136 B on the bench and probe sets. ORBIT now sits 8,960 B under the 917,504 B SD-flash limit. Bank 2 +2,144 B on default and the gate, +2,176 B on ORBIT, almost all in S6 (247,552 B left). The shared square bank accounts for 96 B of that. HAT's static count stays 120 cycles a sample.
 - Owed: the unit reading (NIMBLE BELL struck alone, still and turned) to replace the 225. INIT's pad 11 is the only factory place it plays.
 - The DRUM guide (chimera-releases) doesn't list the machine yet.
 

@@ -556,8 +556,8 @@ impl Kit {
     /// DRUM INIT's kit (ADR 0387): the Rytm's layout on the NIMBLE line
     /// (ADR 0381), CUT on its own re-strike (2026-11-10 ruling 9). Pads
     /// 1–12: BD, SD, RIM, CLAP, three TOMs (low, mid, high by PITCH), HAT
-    /// closed (short DECAY), open and long (the cymbal), RIM low and long
-    /// (the cowbell's stand-in), HAT short and noisy (the shaker's). Chokes:
+    /// closed (short DECAY), open and long (the cymbal), BELL (the cowbell,
+    /// ADR 0386), HAT short and noisy (the shaker's). Chokes:
     /// A 3+4, B 6+7, C 8–10: eight voice groups.
     pub const DEFAULT: Kit = Kit {
         pads: [

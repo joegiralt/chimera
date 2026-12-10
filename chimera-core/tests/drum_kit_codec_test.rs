@@ -304,7 +304,7 @@ fn a_kit_record_of_the_wrong_shape_or_twice_is_refused() {
 }
 
 /// INIT's kit (ADR 0387): the Rytm's layout on the NIMBLE line, the
-/// cymbal a long HAT, the cowbell a low RIM, the shaker a short HAT.
+/// cymbal a long HAT, the cowbell BELL, the shaker a short HAT.
 #[test]
 fn default_kit_is_the_rytm_layout() {
     use Machine::*;
@@ -372,7 +372,7 @@ fn default_kit_is_the_rytm_layout() {
         &[(Knob::B, 20)],
         &[(Knob::B, 80)],
         &[(Knob::A, 40), (Knob::B, 105), (Knob::C, 80)],
-        &[(Knob::A, 68), (Knob::B, 30)],
+        &[], // pad 11: its whole set, below
         &[
             (Knob::B, 35),
             (Knob::C, 110),
@@ -380,7 +380,11 @@ fn default_kit_is_the_rytm_layout() {
             (Knob::E, 127),
         ],
     ];
-    for ((number, machine), moves) in (1..=12).zip(machines).zip(moved) {
+    for ((number, machine), moves) in (1..=12)
+        .zip(machines)
+        .zip(moved)
+        .filter(|((number, _), _)| *number != 11)
+    {
         let mut want = KnobSet::defaults(machine);
         for &(knob, position) in moves {
             want.set(knob, KnobValue::new(U7::new(position).unwrap()));
