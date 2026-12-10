@@ -29,7 +29,7 @@ fn a_2040_pad_bills_above_svf() {
 #[test]
 fn default_kit_bills_as_slice1() {
     let p = drum_init();
-    assert_eq!(drum(&p, &Kit::DEFAULT), cost(&p));
+    assert_eq!(drum(&p, &Kit::tone()), cost(&p));
     // A loaded slice-1 kit: every pad its Sound's filter.
     let mut p = drum_init();
     p.filter.set_kind(FilterKind::Ladder);
@@ -37,7 +37,7 @@ fn default_kit_bills_as_slice1() {
     p.filter.level = 0.8;
     p.filter.stability = 0.5;
     p.out.gate = [0.4, 0.2, 0.0];
-    let mut kit = Kit::DEFAULT;
+    let mut kit = Kit::tone();
     for id in PadId::ALL {
         *kit.pad_mut(id).sound_mut() = PadSound::from_sound(&p);
     }
@@ -61,7 +61,7 @@ fn a_clean_pad_under_a_hot_chip_bills_its_level() {
         let mut p = as_kind(&drum_init(), k);
         p.filter.level = 0.8;
         for pk in [FilterKind::Svf, FilterKind::Dirty] {
-            let mut kit = Kit::DEFAULT;
+            let mut kit = Kit::tone();
             for id in PadId::ALL {
                 kit.pad_mut(id).sound_mut().filter_mut().set_kind(pk);
             }
@@ -79,7 +79,7 @@ fn a_moving_dirty_sound_bills_its_pads_move() {
         let want = cost(&as_kind(&p, k));
         assert!(drum(&p, &pad5_on(k)) >= want, "{k:?}");
     }
-    let mut kit = Kit::DEFAULT;
+    let mut kit = Kit::tone();
     for id in PadId::ALL {
         kit.pad_mut(id)
             .sound_mut()
@@ -111,7 +111,7 @@ fn a_routed_pad_bills_its_move() {
 #[test]
 fn an_amp_only_pad_bills_its_amp() {
     let p = drum_init();
-    let mut kit = Kit::DEFAULT;
+    let mut kit = Kit::tone();
     let s = kit.pad_mut(pad(2)).sound_mut();
     *s.amp_mut().env_mut() = *PadSound::DEFAULT.env();
     assert!(!s.amp().env().is_open());
@@ -131,7 +131,7 @@ fn a_volume_route_bills_mods_not_a_move() {
         ),
     );
     assert_eq!(s.mods(), PadMods::Routed);
-    let mut kit = Kit::DEFAULT;
+    let mut kit = Kit::tone();
     *kit.pad_mut(pad(1)).sound_mut() = s;
     let p = drum_init();
     assert_eq!(drum(&p, &kit).0, cost(&p).0 + PAD_ROUTED_COST.0);
@@ -144,30 +144,30 @@ fn the_view_carries_each_parts_bill() {
     let kit = pad5_on(FilterKind::Sem);
     let (p1, p2) = (PartId::ALL[0], PartId::ALL[1]);
     w.publish(p1, &kit);
-    w.publish(p2, &Kit::DEFAULT);
+    w.publish(p2, &Kit::tone());
     assert_eq!(KIT_VIEW.bill(p1), kit_bill(&kit));
-    assert_eq!(KIT_VIEW.bill(p2), kit_bill(&Kit::DEFAULT));
-    assert_ne!(kit_bill(&kit), kit_bill(&Kit::DEFAULT));
-    w.publish(p1, &Kit::DEFAULT);
-    assert_eq!(KIT_VIEW.bill(p1), kit_bill(&Kit::DEFAULT));
+    assert_eq!(KIT_VIEW.bill(p2), kit_bill(&Kit::tone()));
+    assert_ne!(kit_bill(&kit), kit_bill(&Kit::tone()));
+    w.publish(p1, &Kit::tone());
+    assert_eq!(KIT_VIEW.bill(p1), kit_bill(&Kit::tone()));
 }
 
 #[test]
 fn a_pads_gate_bills_the_lpg() {
     let p = drum_init();
     assert!(!p.out.gated());
-    let mut kit = Kit::DEFAULT;
+    let mut kit = Kit::tone();
     kit.pad_mut(pad(3))
         .sound_mut()
         .amp_mut()
         .set_gate(lpg::Knobs::of([0.5, 0.0, 0.0]));
     assert!(kit_bill(&kit).gated());
-    assert!(drum(&p, &kit).0 >= drum(&p, &Kit::DEFAULT).0 + LPG_COST.0);
+    assert!(drum(&p, &kit).0 >= drum(&p, &Kit::tone()).0 + LPG_COST.0);
     // The Sound's gate is the pads' on DRUM: a gated Sound over open pads
     // runs none.
     let mut g = drum_init();
     g.out.gate = [0.5, 0.0, 0.0];
-    assert_eq!(drum(&g, &Kit::DEFAULT), drum(&p, &Kit::DEFAULT));
+    assert_eq!(drum(&g, &Kit::tone()), drum(&p, &Kit::tone()));
 }
 
 #[test]
@@ -176,6 +176,6 @@ fn the_sounds_shape_bills_only_before_a_publish() {
     let m = ModState::new();
     assert_eq!(Voice::drum_cost(&p, &m, KitBill::NONE).whole(), cost(&p));
     // Published: the pads' CLEAN, not the Sound's masked LADDER.
-    assert_eq!(drum(&p, &Kit::DEFAULT), cost(&as_kind(&p, FilterKind::Svf)));
-    assert!(drum(&p, &Kit::DEFAULT) < cost(&p));
+    assert_eq!(drum(&p, &Kit::tone()), cost(&as_kind(&p, FilterKind::Svf)));
+    assert!(drum(&p, &Kit::tone()) < cost(&p));
 }

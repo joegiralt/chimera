@@ -49,10 +49,12 @@ fn kit_writer() -> MutexGuard<'static, KitWriter> {
 /// What a Part plays in a case: a kit, or a synth Sound for a chord.
 #[derive(Clone, Copy, Debug)]
 enum Plays {
-    Init,
-    /// INIT's kit, every pad's VARIETY 127 at KIT 200 %.
+    /// The TONE kit (`Kit::tone`, INIT's before ADR 0387): the costly
+    /// machines.
+    Tone,
+    /// The TONE kit, every pad's VARIETY 127 at KIT 200 %.
     Varied,
-    /// INIT's kit, pad 12 NONE.
+    /// The TONE kit, pad 12 NONE.
     Holed,
     Nimble,
     Algo,
@@ -100,9 +102,9 @@ impl Rig {
         writer.reset();
         let mut shared = AudioShared::default();
         for (index, (part, id)) in shared.parts.iter_mut().zip(PartId::ALL).enumerate() {
-            let what = plays.get(index).copied().unwrap_or(Plays::Init);
+            let what = plays.get(index).copied().unwrap_or(Plays::Tone);
             let sound = Sound::init(match what {
-                Plays::Init | Plays::Varied | Plays::Holed | Plays::Nimble => EngineType::Drum,
+                Plays::Tone | Plays::Varied | Plays::Holed | Plays::Nimble => EngineType::Drum,
                 Plays::Algo => EngineType::Algo,
             });
             *part.params = sound.params.clone();
@@ -111,7 +113,7 @@ impl Rig {
             part.mix.channel = channel(index as u8);
             let kit = match what {
                 Plays::Nimble => Kit::nimble(),
-                Plays::Init | Plays::Algo => Kit::init(),
+                Plays::Tone | Plays::Algo => Kit::tone(),
                 Plays::Varied => varied(),
                 Plays::Holed => holed(),
             };
@@ -265,16 +267,16 @@ struct Block {
     reads: u32,
 }
 
-/// INIT's kit, its pad 12 NONE (key 47).
+/// The TONE kit, its pad 12 NONE (key 47).
 fn holed() -> Kit {
-    let mut kit = Kit::init();
+    let mut kit = Kit::tone();
     kit.pad_mut(PadId::ALL[11]).set_machine(PadMachine::None);
     kit
 }
 
-/// INIT's kit at its most varied: every pad's VARIETY 127, KIT 200 %.
+/// The TONE kit at its most varied: every pad's VARIETY 127, KIT 200 %.
 fn varied() -> Kit {
-    let mut kit = Kit::init();
+    let mut kit = Kit::tone();
     for pad in PadId::ALL {
         kit.pad_mut(pad).set_variety(Variety::new(U7::MAX));
     }
@@ -324,13 +326,13 @@ struct Musical {
 /// ADR 0383's: one kit's twelve pads, three pads of four kits, six of two,
 /// NIMBLE's twelve with an ALGO chord.
 fn musical() -> [Musical; 8] {
-    use Plays::{Algo, Init, Nimble};
+    use Plays::{Algo, Nimble, Tone};
     let mut chord = pads(1, 12);
     chord.extend([60, 64, 67, 71].map(|key| on(1, key)));
     [
         Musical {
-            name: "INIT 12",
-            kits: vec![Init],
+            name: "TONE 12",
+            kits: vec![Tone],
             burst: pads(1, 12),
             before: 4,
             now: 3,
@@ -357,22 +359,22 @@ fn musical() -> [Musical; 8] {
             now: 2,
         },
         Musical {
-            name: "INIT 3x4",
-            kits: vec![Init; 4],
+            name: "TONE 3x4",
+            kits: vec![Tone; 4],
             burst: pads(4, 3),
             before: 4,
             now: 4,
         },
         Musical {
-            name: "INIT 4x2",
-            kits: vec![Init; 2],
+            name: "TONE 4x2",
+            kits: vec![Tone; 2],
             burst: pads(2, 4),
             before: 2,
             now: 1,
         },
         Musical {
-            name: "INIT 6x2",
-            kits: vec![Init; 2],
+            name: "TONE 6x2",
+            kits: vec![Tone; 2],
             burst: pads(2, 6),
             before: 4,
             now: 2,
@@ -389,14 +391,14 @@ fn musical() -> [Musical; 8] {
 
 /// The bursts that overran on the unit: 24 and 48 pads across two and
 /// four kits, NIMBLE's (the unit's NIMBLE and 8OH8, both on the line) and
-/// INIT's.
+/// the TONE kit's (INIT's on the unit then).
 fn stress() -> [(&'static str, Vec<Plays>, Vec<InEvent>); 4] {
-    use Plays::{Init, Nimble};
+    use Plays::{Nimble, Tone};
     [
         ("NIMBLE 12x2", vec![Nimble; 2], pads(2, 12)),
         ("NIMBLE 12x4", vec![Nimble; 4], pads(4, 12)),
-        ("INIT 12x2", vec![Init; 2], pads(2, 12)),
-        ("INIT 12x4", vec![Init; 4], pads(4, 12)),
+        ("TONE 12x2", vec![Tone; 2], pads(2, 12)),
+        ("TONE 12x4", vec![Tone; 4], pads(4, 12)),
     ]
 }
 
@@ -412,7 +414,7 @@ fn dropped(run: &[Block]) -> usize {
 /// by the cap's block, no block past its deadline, and each burst's last hit
 /// where the model puts it. Billed at their measured starts, NIMBLE's
 /// start up to two blocks (2.7 ms) later than main's model put them
-/// (accepted, the owner 2026-12-09); INIT's no later.
+/// (accepted, the owner 2026-12-09); the TONE kit's no later.
 #[test]
 fn the_units_musical_bursts_stay_in_their_blocks() {
     for Musical {
@@ -499,13 +501,13 @@ fn a_varied_hit_starts_at_its_measured_cost() {
     assert_eq!((DRUM_START + VARIED_START).0, 680);
 }
 
-/// INIT's twelve pads at their most varied, rev V: each start billed
+/// The TONE kit's twelve pads at their most varied, rev V: each start billed
 /// `VARIED_START` more: the same blocks, its worst 88.2 % against plain
-/// INIT's 84.2 % (a waiting hit's pad read billed, ADR 0385), every block
+/// TONE's 84.2 % (a waiting hit's pad read billed, ADR 0385), every block
 /// under the net and none dropped.
 #[test]
 fn a_varied_kit_bills_its_starts() {
-    let plain = Rig::new(CPU_HZ_REV_V, &[Plays::Init]).strike(&pads(1, 12), 12);
+    let plain = Rig::new(CPU_HZ_REV_V, &[Plays::Tone]).strike(&pads(1, 12), 12);
     let run = Rig::new(CPU_HZ_REV_V, &[Plays::Varied]).strike(&pads(1, 12), 12);
     println!("varied: {:.1} % {:?}", worst(&run), started(&run));
     assert_eq!(started(&run), started(&plain), "{run:?}");
@@ -526,10 +528,10 @@ struct CapPin {
 }
 
 /// The unit's overrunning slams (rev V, main 0bb80398, 2026-12-09): four
-/// and five INIT kits struck at once, ORBIT playing or stopped, read 101 to
-/// 113 % in the cap's block, each dropped hit's check 81 cycles a sample
-/// over its `CHECK` (ADR 0385). Five kits' 60 note-ons leave 56 in the
-/// queue. Billed for the pads they read, the cap's block reads at most one
+/// and five TONE kits (INIT's then) struck at once, ORBIT playing or
+/// stopped, read 101 to 113 % in the cap's block, each dropped hit's
+/// check 81 cycles a sample over its `CHECK` (ADR 0385). Five kits' 60
+/// note-ons leave 56 in the queue. Billed for the pads they read, the cap's block reads at most one
 /// pad for a hit that does not start and every block stays under the net.
 #[test]
 fn the_cap_block_reads_no_pad_for_a_hit_it_drops() {
@@ -560,12 +562,12 @@ fn the_cap_block_reads_no_pad_for_a_hit_it_drops() {
     {
         {
             let cases = [
-                ("INIT 12x4", pads(4, 12)),
-                ("INIT 12x5", pads(5, 12)[..56].to_vec()),
+                ("TONE 12x4", pads(4, 12)),
+                ("TONE 12x5", pads(5, 12)[..56].to_vec()),
             ];
             for ((name, burst), drop) in cases.into_iter().zip(drops) {
                 let blocks = (took.to_vec(), vec![0, 0, 0, 0, drop, 0]);
-                let rig = Rig::new(hz, &[Plays::Init; 5]);
+                let rig = Rig::new(hz, &[Plays::Tone; 5]);
                 let mut rig = if orbit { rig } else { rig.orbit_stopped() };
                 let run = rig.strike(&burst, 12);
                 let cap = &run[CAP];
@@ -597,10 +599,10 @@ fn the_cap_block_reads_no_pad_for_a_hit_it_drops() {
 }
 
 /// A NONE pad's note starts nothing (ADR 0385): its read billed, it leaves
-/// the block's first hit its first start. Eleven pads of four kits ring on
-/// rev Y; then a NONE note and a CYMBAL, which has no room, in one write
-/// both start in the strike's block, the CYMBAL as its first hit. Billed
-/// as a start, the NONE note made the CYMBAL wait a block.
+/// the block's first hit its first start. Eleven pads of four TONE kits
+/// ring on rev Y; then a NONE note and a CYMBAL, which has no room, in
+/// one write both start in the strike's block, the CYMBAL as its first
+/// hit. Billed as a start, the NONE note made the CYMBAL wait a block.
 #[test]
 fn a_none_note_leaves_the_first_hit_its_start() {
     let mut rig = Rig::new(CPU_HZ_REV_Y, &[Plays::Holed; 4]);

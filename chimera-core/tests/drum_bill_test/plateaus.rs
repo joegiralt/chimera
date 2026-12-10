@@ -23,7 +23,7 @@ fn kernel_booked(w: &mut KitWriter, kit: &Kit, key: u8, after: usize) -> Option<
 fn a_bumped_cowbell_bills_its_head_then_its_plateau() {
     let mut w = common::drum::locked(&WRITER);
     let bell = key(pad(11));
-    let mut k = Kit::DEFAULT;
+    let mut k = Kit::tone();
     k.pad_mut(pad(11)).knobs_mut().set(Knob::B, at(127));
     assert_eq!(
         kernel_booked(&mut w, &k, bell, 0),
@@ -45,7 +45,7 @@ fn a_bumped_cowbell_bills_its_head_then_its_plateau() {
 fn a_swept_impulse_bills_its_sweep_then_its_plateau() {
     let mut w = common::drum::locked(&WRITER);
     let imp = key(pad(3));
-    let mut k = Kit::DEFAULT;
+    let mut k = Kit::tone();
     k.pad_mut(pad(3)).knobs_mut().set(Knob::B, at(127));
     assert_eq!(
         kernel_booked(&mut w, &k, imp, 0),
@@ -68,7 +68,7 @@ fn a_swept_impulse_bills_its_sweep_then_its_plateau() {
 #[test]
 fn a_floored_impulse_bills_its_floor_and_its_sweep() {
     let mut w = common::drum::locked(&WRITER);
-    let mut k = Kit::DEFAULT;
+    let mut k = Kit::tone();
     k.set_tonal(Tonal::Pad(pad(3)));
     let knobs = k.pad_mut(pad(3)).knobs_mut();
     for (kn, v) in [(Knob::A, 127), (Knob::B, 127), (Knob::G, 127)] {
@@ -148,7 +148,7 @@ fn kicks_held(kit: &Kit, n: usize) -> usize {
 /// it held back fit one more.
 #[test]
 fn a_none_dear_pad_admits_another_hit() {
-    let mut dear = Kit::DEFAULT;
+    let mut dear = Kit::tone();
     dear.pad_mut(pad(1)).set_retrig(Retrig::Stack);
     let s = dear.pad_mut(pad(7)).sound_mut();
     s.filter_mut().set_kind(FilterKind::Ladder);

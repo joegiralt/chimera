@@ -165,8 +165,9 @@ fn kit_record_is_frozen_and_not_critical() {
     // Part 2's pad 1: machine, A–H, level, pan, choke, retrig.
     assert_eq!(
         kits[1].1[..PAD_BYTES],
-        // TONE KICK's defaults under C and H's edits, as METAL JINGLE.
-        [8, 40, 80, 5, 40, 20, 10, 0, 127, 33, 0xC0, 4, 0][..],
+        // NIMBLE BD's defaults (INIT's pad 1, ADR 0387) under C and H's
+        // edits, as METAL JINGLE.
+        [8, 40, 70, 5, 30, 25, 10, 77, 127, 33, 0xC0, 4, 0][..],
         "{:?}",
         &kits[1].1[..PAD_BYTES]
     );
@@ -302,59 +303,75 @@ fn a_kit_record_of_the_wrong_shape_or_twice_is_refused() {
     assert_eq!(decode(&g, &mut q), Err(FileError::Corrupt));
 }
 
+/// INIT's kit (ADR 0387): the Rytm's layout on the NIMBLE line, the
+/// cymbal a long HAT, the cowbell a low RIM, the shaker a short HAT.
 #[test]
 fn default_kit_is_the_rytm_layout() {
     use Machine::*;
     let k = Kit::DEFAULT;
     let machines = [
-        ToneKick,
-        ToneSnare,
-        PlainImpulse,
-        ToneClap,
-        ToneTom,
-        ToneTom,
-        ToneTom,
-        MetalHat,
-        MetalHat,
-        ToneCymbal,
-        ToneCowbell,
-        BodyShaker,
+        NimbleBd, NimbleSd, NimbleRim, NimbleClap, NimbleTom, NimbleTom, NimbleTom, NimbleHat,
+        NimbleHat, NimbleHat, NimbleRim, NimbleHat,
     ];
     for (n, m) in PadId::ALL.into_iter().zip(machines) {
         assert_eq!(k.pad(n).machine(), m.into(), "pad {}", n.number());
         assert_eq!(k.pad(n).retrig(), Retrig::Cut, "pad {}", n.number());
         assert_eq!(k.pad(n).pan(), Pan::CENTRE);
+        assert_eq!(k.pad(n), &Kit::default_pad(n), "pad {}", n.number());
     }
     let choke = |n: u8| k.pad(pad(n)).choke();
-    for (group, pair) in [
-        (ChokeGroup::A, [3, 4]),
-        (ChokeGroup::B, [6, 7]),
-        (ChokeGroup::C, [8, 9]),
-        (ChokeGroup::D, [10, 11]),
+    for (group, pads) in [
+        (ChokeGroup::A, &[3, 4][..]),
+        (ChokeGroup::B, &[6, 7]),
+        (ChokeGroup::C, &[8, 9, 10]),
     ] {
-        assert_eq!(pair.map(choke), [group; 2]);
+        for &number in pads {
+            assert_eq!(choke(number), group, "pad {number}");
+        }
     }
-    for n in [1, 2, 5, 12] {
-        assert_eq!(choke(n), ChokeGroup::Off, "pad {n}");
+    for number in [1, 2, 5, 11, 12] {
+        assert_eq!(choke(number), ChokeGroup::Off, "pad {number}");
     }
-    // Toms low, mid, high by PITCH; the closed hat shorter than the open.
-    assert_eq!(spec(ToneTom).knob(Knob::A).unwrap().label, "PITCH");
+    // Toms low, mid, high by PITCH; the closed hat shorter than the open,
+    // the open than the cymbal; the cowbell's RIM lower and longer than
+    // the rim's, the shaker longer than the closed hat.
+    assert_eq!(spec(NimbleTom).knob(Knob::A).unwrap().label, "PITCH");
     let pitch = |n: u8| k.pad(pad(n)).knobs().get(Knob::A);
     assert!(pitch(5) < pitch(6) && pitch(6) < pitch(7));
-    assert_eq!(spec(MetalHat).knob(Knob::B).unwrap().label, "DECAY");
+    assert!(pitch(11) < pitch(3));
+    assert_eq!(spec(NimbleHat).knob(Knob::B).unwrap().label, "DECAY");
+    assert_eq!(spec(NimbleRim).knob(Knob::B).unwrap().label, "DECAY");
     let decay = |n: u8| k.pad(pad(n)).knobs().get(Knob::B);
-    assert!(decay(8) < decay(9));
-    // Every other knob the machine's own default.
-    for n in PadId::ALL {
-        let (m, got) = (k.pad(n).machine().machine().unwrap(), k.pad(n).knobs());
-        let mut want = KnobSet::defaults(m);
-        if m == ToneTom {
-            want.set(Knob::A, got.get(Knob::A));
+    assert!(decay(8) < decay(9) && decay(9) < decay(10));
+    assert!(decay(11) > decay(3));
+    assert!(decay(8) < decay(12));
+    // Every pad's KnobSet by value: its machine's defaults, moved only
+    // where ADR 0387 decision 1 moves it.
+    let moved: [&[(Knob, u8)]; 12] = [
+        &[],
+        &[],
+        &[],
+        &[],
+        &[(Knob::A, 30)],
+        &[(Knob::A, 50)],
+        &[(Knob::A, 70)],
+        &[(Knob::B, 20)],
+        &[(Knob::B, 80)],
+        &[(Knob::A, 40), (Knob::B, 105), (Knob::C, 80)],
+        &[(Knob::A, 44), (Knob::B, 88), (Knob::C, 0), (Knob::E, 30)],
+        &[
+            (Knob::B, 35),
+            (Knob::C, 110),
+            (Knob::D, 100),
+            (Knob::E, 127),
+        ],
+    ];
+    for ((number, machine), moves) in (1..=12).zip(machines).zip(moved) {
+        let mut want = KnobSet::defaults(machine);
+        for &(knob, position) in moves {
+            want.set(knob, KnobValue::new(U7::new(position).unwrap()));
         }
-        if m == MetalHat {
-            want.set(Knob::B, got.get(Knob::B));
-        }
-        assert_eq!(*got, want, "pad {}", n.number());
+        assert_eq!(*k.pad(pad(number)).knobs(), want, "pad {number}");
     }
 }
 

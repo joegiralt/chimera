@@ -29,23 +29,23 @@ const READ: [(Machine, u32); 18] = [
     (Machine::NimbleClap, 351),
 ];
 
-/// The rest of INIT DRUM's bill, beside its kernel (ADR 0274).
+/// The rest of the TONE kit's bill, beside its kernel (ADR 0274).
 const REST: u32 = 83;
 
-/// The unit's whole hit of the machine INIT DRUM's pad `n` plays.
+/// The unit's whole hit of the machine the TONE kit's pad `n` plays.
 fn reading(n: PadId) -> Option<u32> {
-    let m = Kit::DEFAULT.pad(n).machine().machine()?;
+    let m = Kit::tone().pad(n).machine().machine()?;
     READ.iter().find(|&&(r, _)| r == m).map(|&(_, read)| read)
 }
 
-/// Each INIT DRUM pad, struck alone through the admission on rev V, is
+/// Each TONE kit pad, struck alone through the admission on rev V, is
 /// booked at least its machine's whole hit on the unit.
 #[test]
 fn every_pad_books_its_reading() {
     let mut w = common::drum::locked(&WRITER);
     for n in PadId::ALL {
         let Some(read) = reading(n) else { continue };
-        let mut r = drum_rig(&mut w, &Kit::DEFAULT);
+        let mut r = drum_rig(&mut w, &Kit::tone());
         let k = key(n);
         r.note_on_vel(0, k, 127);
         let c = booked(&r, k).0;
@@ -73,9 +73,9 @@ fn a_part_bills_its_costliest_machine() {
     let kicks = kicks();
     assert_eq!(kit_bill(&kicks).kernel(), Machine::ToneKick.cost());
     // A Part bills the worst its machines can run up, at any knobs and
-    // pitch: INIT's IMPULSE floored and swept, a COWBELL bumped.
+    // pitch: the TONE kit's IMPULSE floored and swept, a COWBELL bumped.
     assert_eq!(
-        kit_bill(&Kit::DEFAULT).kernel(),
+        kit_bill(&Kit::tone()).kernel(),
         Ticking::ImpulseFlooredSwept.cost()
     );
     let mut bell = kicks;
@@ -94,7 +94,7 @@ fn a_part_bills_its_costliest_machine() {
     );
     // A hit of a cheaper machine bills under its Part; an ended one, no
     // kernel.
-    let part = Voice::drum_cost(&p, &ModState::new(), kit_bill(&Kit::DEFAULT));
+    let part = Voice::drum_cost(&p, &ModState::new(), kit_bill(&Kit::tone()));
     let kick = part.hit(HitKernel::Sounding(KernelBill::Machine(Machine::ToneKick)));
     assert!(kick < part.whole());
     assert_eq!(
@@ -106,14 +106,14 @@ fn a_part_bills_its_costliest_machine() {
     assert_eq!(part.hit(HitKernel::Ended) + Machine::ToneKick.cost(), kick);
 }
 
-/// INIT DRUM's 12 pads struck 60 ms apart, three times over, on rev V's
+/// The TONE kit's 12 pads struck 60 ms apart, three times over, on rev V's
 /// budget, each key up a block later: every sounding hit is booked at
 /// least its machine's whole hit on the unit (`READ`), and only the hits the
 /// one steal can't make room for are refused.
 #[test]
 fn init_drum_roll_stays_in_budget() {
     let mut w = common::drum::locked(&WRITER);
-    let mut r = drum_rig(&mut w, &Kit::DEFAULT);
+    let mut r = drum_rig(&mut w, &Kit::tone());
     let budget = REV_V_BUDGET;
     let gap = (0.06 * common::SR as f32) as usize / chimera_hal::BLOCK_SIZE;
     let reserved = FxBus::COST.0 + CONTROL_RESERVE.0;

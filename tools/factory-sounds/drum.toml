@@ -2,13 +2,14 @@
 # va.toml, S9100201 up, each a DRUM Sound with its kit. Original sound
 # design on the current machines (TONE, METAL, BODY SHAKER, PLAIN), inspired
 # by the character of classic drum machines and percussion, never claiming
-# to be them; no samples. A kit starts from DRUM INIT's (pads 1-12: KICK,
-# SNARE, rim, CLAP, three TOMs, closed and open HAT, CYMBAL, COWBELL,
-# SHAKER; chokes A 3+4, B 6+7, C 8+9, D 10+11) and its lines change it, in
-# file order, by the editor's addresses (ADR 0285): KIT.TONAL, PAD<n>.MACHINE
-# (first: it resets the pad's knobs), PAD<n>.KNOB_A-H, LEVEL, PAN, CHOKE,
-# RETRIG, PAD<n>_FLT / _AMP / _ENV / _LFO / _RT1-4.<cell>. A kit holds at
-# most eight voice groups (ADR 0280). groove = "<bpm>: <pad> <16 steps>; …"
+# to be them; no samples. A kit starts from DRUM INIT's before ADR 0387
+# (`Kit::tone`; pads 1-12: KICK, SNARE, rim, CLAP, three TOMs, closed
+# and open HAT, CYMBAL, COWBELL, SHAKER; chokes A 3+4, B 6+7, C 8+9,
+# D 10+11) and its lines change it, in file order, by the editor's
+# addresses (ADR 0285): KIT.TONAL, PAD<n>.MACHINE (first: it resets the
+# pad's knobs), PAD<n>.KNOB_A-H, LEVEL, PAN, CHOKE, RETRIG,
+# PAD<n>_FLT / _AMP / _ENV / _LFO / _RT1-4.<cell>. A kit holds at most
+# eight voice groups (ADR 0280). groove = "<bpm>: <pad> <16 steps>; …"
 # is the bar its QA plays twice (. rest, o 60, x 100, X 127), each hit on
 # its pad's own key (notes 0-11).
 

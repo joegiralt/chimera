@@ -66,8 +66,11 @@ fn machine_addr() -> ParamAddr {
 }
 
 /// A UI on Part 1 with pad `n` selected.
+/// Part 1 on the TONE kit (`Kit::tone`, INIT's before ADR 0387), pad `n`
+/// selected: its pads' machines are the ones these cells pin.
 fn ui_on(n: u8) -> UiState {
     let mut ui = UiState::new();
+    *ui.project_mut().kit_mut(P1) = Kit::tone();
     ui.select_pad(P1, pad(n));
     ui
 }
@@ -146,7 +149,7 @@ fn a_machine_change_resets_that_pad_s_knobs() {
     assert_eq!(p.machine(), Machine::MetalHat.into());
     assert_eq!(*p.knobs(), KnobSet::defaults(Machine::MetalHat));
     // Its other settings stay.
-    assert_eq!(p.choke(), Kit::DEFAULT.pad(pad(5)).choke());
+    assert_eq!(p.choke(), Kit::tone().pad(pad(5)).choke());
 }
 
 #[test]
@@ -226,7 +229,7 @@ fn choke_and_retrig_cells_round_trip() {
         };
         n[p.get(id) as usize].to_owned()
     }
-    let base = *Kit::DEFAULT.pad(pad(1));
+    let base = *Kit::tone().pad(pad(1));
     for c in ChokeGroup::ALL {
         let mut p = base;
         p.set_choke(c);

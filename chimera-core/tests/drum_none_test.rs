@@ -110,13 +110,13 @@ fn a_none_pad_round_trips_its_bytes() {
     assert_eq!(back.to_bytes(), b);
 }
 
-/// A kit from before NONE loads exactly as it did: every machine's code
-/// is itself, and a code this firmware doesn't know is still the pad's
-/// default.
+/// A kit from before NONE (the TONE kit's machines) loads exactly as it
+/// did: every machine's code is itself, and a code this firmware
+/// doesn't know is still the pad's default.
 #[test]
 fn an_old_kit_loads_as_before() {
     for p in PadId::ALL {
-        let d = Kit::default_pad(p);
+        let d = *Kit::tone().pad(p);
         let b = d.to_bytes();
         assert!((1..=12).contains(&b[0]), "{p:?}");
         assert_eq!(Pad::from_bytes(b, &d), d, "{p:?}");
@@ -358,12 +358,12 @@ fn drum_on(n: u8) -> UiState {
     ui
 }
 
-/// Turns pad `n`'s MACHINE to NONE through its cell: a turn up from its
-/// machine to NONE's value, past slice 1's.
+/// Turns pad `n`'s MACHINE to NONE through its cell: a turn from its
+/// machine to NONE's value, down from NIMBLE's (INIT's, ADR 0387).
 fn to_none(ui: &mut UiState, number: u8) {
     let at = ui.project().kit(P1).pad(pad(number)).machine().index();
-    let up = i8::try_from(PadMachine::None.index() - at).unwrap();
-    assert!(ui.edit_addr(P1, machine_addr(), up, false));
+    let turn = i8::try_from(PadMachine::None.index()).unwrap() - i8::try_from(at).unwrap();
+    assert!(ui.edit_addr(P1, machine_addr(), turn, false));
 }
 
 #[test]

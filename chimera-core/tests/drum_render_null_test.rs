@@ -102,7 +102,8 @@ const BEFORE: &[(Machine, u64)] = &[
 
 #[test]
 fn every_machine_renders_as_before() {
-    let kit = Kit::init();
+    // The TONE kit (`Kit::tone`, INIT's before ADR 0387), the prints'.
+    let kit = Kit::tone();
     // Slice 1's machines: NIMBLE's (ADR 0381) have their own goldens
     // (`nimble_test`).
     let now: Vec<(Machine, u64)> = Machine::ALL[..Machine::SLICE_1]
