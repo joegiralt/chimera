@@ -6292,7 +6292,7 @@ param PAD10_RT4.AMOUNT "AMOUNT" stepped lin -127 127 1 0 -
 OK
 page 139 PAD11_KIT of 165
 panel PAD11_KIT -
-param PAD11.MACHINE "MACHINE" choice lin 0 19 1 15 -
+param PAD11.MACHINE "MACHINE" choice lin 0 19 1 19 -
 opt PAD11.MACHINE 0 "TONE KICK"
 opt PAD11.MACHINE 1 "TONE SNARE"
 opt PAD11.MACHINE 2 "TONE TOM"
@@ -6346,135 +6346,135 @@ param PAD11.VARIETY "VARIETY" stepped lin 0 127 1 0 -
 OK
 page 141 PAD11_MCH of 165
 panel PAD11_MCH TONE-KICK
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "CLICK" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "DRIVE" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "CLICK" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "DRIVE" stepped lin 0 127 1 32 -
 panel PAD11_MCH TONE-SNARE
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "BUMP" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SNAP" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "SNAP DECAY" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "TONE" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "BUMP" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SNAP" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "SNAP DECAY" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "TONE" stepped lin 0 127 1 32 -
 panel PAD11_MCH TONE-TOM
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "NOISE" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "DAMP" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "NOISE" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "DAMP" stepped lin 0 127 1 32 -
 panel PAD11_MCH TONE-CLAP
-param PAD11.KNOB_A "TONE" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "CLAPS" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SPREAD" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "TAIL" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "RING" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "TONE" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "CLAPS" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SPREAD" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "TAIL" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "RING" stepped lin 0 127 1 32 -
 panel PAD11_MCH TONE-COWBELL
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "INTERVAL" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "TONE" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "RING" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "DRIVE" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "INTERVAL" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "TONE" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "RING" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "DRIVE" stepped lin 0 127 1 32 -
 panel PAD11_MCH TONE-CYMBAL
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "TONE" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SPREAD" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "RING" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "SHIMMER" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "TONE" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SPREAD" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "RING" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "SHIMMER" stepped lin 0 127 1 32 -
 panel PAD11_MCH METAL-HAT
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "TONE" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SPREAD" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "RING" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "NOISE" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "TONE" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SPREAD" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "RING" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "NOISE" stepped lin 0 127 1 32 -
 panel PAD11_MCH METAL-JINGLE
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "JINGLES" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SHAKE" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "TONE" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "RING" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "JINGLES" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SHAKE" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "TONE" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "RING" stepped lin 0 127 1 32 -
 panel PAD11_MCH BODY-SHAKER
-param PAD11.KNOB_A "GRAINS" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "GRAIN LENGTH" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "TONE" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "SHAKE" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "RING" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "GRAINS" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "GRAIN LENGTH" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "TONE" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "SHAKE" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "RING" stepped lin 0 127 1 32 -
 panel PAD11_MCH PLAIN-SINE
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 30 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 38 -
 panel PAD11_MCH PLAIN-NOISE
-param PAD11.KNOB_A "DECAY" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "TONE" stepped lin 0 127 1 88 -
+param PAD11.KNOB_A "DECAY" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "TONE" stepped lin 0 127 1 30 -
 panel PAD11_MCH PLAIN-IMPULSE
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 30 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 38 -
 panel PAD11_MCH NONE
 panel PAD11_MCH NIMBLE-BD
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "CLICK" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "DRIVE" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "CLICK" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "DRIVE" stepped lin 0 127 1 32 -
 panel PAD11_MCH NIMBLE-TOM
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "CLICK" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "DRIVE" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "CLICK" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "DRIVE" stepped lin 0 127 1 32 -
 panel PAD11_MCH NIMBLE-RIM
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "CLICK" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "DRIVE" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "SWEEP" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SWEEP TIME" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "CLICK" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "DRIVE" stepped lin 0 127 1 32 -
 panel PAD11_MCH NIMBLE-SD
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "SNAPPY" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SNAP DECAY" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "TONE" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "BALANCE" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "SNAPPY" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SNAP DECAY" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "TONE" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "BALANCE" stepped lin 0 127 1 32 -
 panel PAD11_MCH NIMBLE-HAT
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "TONE" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SPREAD" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "NOISE" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "HIGH PASS" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "TONE" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SPREAD" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "NOISE" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "HIGH PASS" stepped lin 0 127 1 32 -
 panel PAD11_MCH NIMBLE-CLAP
-param PAD11.KNOB_A "TONE" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "CLAPS" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "SPREAD" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "TAIL" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "Q" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "TONE" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "CLAPS" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "SPREAD" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "TAIL" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "Q" stepped lin 0 127 1 32 -
 panel PAD11_MCH NIMBLE-BELL
-param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 44 -
-param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 88 -
-param PAD11.KNOB_C "STRIKE" stepped lin 0 127 1 0 -
-param PAD11.KNOB_D "TAIL" stepped lin 0 127 1 30 -
-param PAD11.KNOB_E "TONE" stepped lin 0 127 1 30 -
-param PAD11.KNOB_F "RES" stepped lin 0 127 1 90 -
+param PAD11.KNOB_A "PITCH" stepped lin 0 127 1 68 -
+param PAD11.KNOB_B "DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_C "STRIKE" stepped lin 0 127 1 75 -
+param PAD11.KNOB_D "TAIL" stepped lin 0 127 1 38 -
+param PAD11.KNOB_E "TONE" stepped lin 0 127 1 71 -
+param PAD11.KNOB_F "RES" stepped lin 0 127 1 32 -
 OK
 page 142 PAD11_MORE of 165
 panel PAD11_MORE -
-param PAD11.MACHINE "MACHINE" choice lin 0 19 1 15 -
+param PAD11.MACHINE "MACHINE" choice lin 0 19 1 19 -
 opt PAD11.MACHINE 0 "TONE KICK"
 opt PAD11.MACHINE 1 "TONE SNARE"
 opt PAD11.MACHINE 2 "TONE TOM"
@@ -6496,54 +6496,54 @@ opt PAD11.MACHINE 17 "NIMBLE HAT"
 opt PAD11.MACHINE 18 "NIMBLE CLAP"
 opt PAD11.MACHINE 19 "NIMBLE BELL"
 panel PAD11_MCH TONE-KICK
-param PAD11.KNOB_G "START" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "HARMONICS" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "START" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "HARMONICS" stepped lin 0 127 1 0 -
 panel PAD11_MCH TONE-SNARE
-param PAD11.KNOB_G "INTERVAL" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "DRIVE" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "INTERVAL" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "DRIVE" stepped lin 0 127 1 0 -
 panel PAD11_MCH TONE-TOM
-param PAD11.KNOB_G "DRIVE" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "DRIVE TYPE" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "DRIVE" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "DRIVE TYPE" stepped lin 0 127 1 0 -
 panel PAD11_MCH TONE-CLAP
-param PAD11.KNOB_G "HARDNESS" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "ROOM TONE" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "HARDNESS" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "ROOM TONE" stepped lin 0 127 1 0 -
 panel PAD11_MCH TONE-COWBELL
-param PAD11.KNOB_G "DAMP" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "BUMP" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "DAMP" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "BUMP" stepped lin 0 127 1 0 -
 panel PAD11_MCH TONE-CYMBAL
-param PAD11.KNOB_G "TOP" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "TOP TUNE" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "TOP" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "TOP TUNE" stepped lin 0 127 1 0 -
 panel PAD11_MCH METAL-HAT
-param PAD11.KNOB_G "HIGH PASS" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "LOW PASS" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "HIGH PASS" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "LOW PASS" stepped lin 0 127 1 0 -
 panel PAD11_MCH METAL-JINGLE
-param PAD11.KNOB_G "HEAD" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "SPREAD" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "HEAD" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "SPREAD" stepped lin 0 127 1 0 -
 panel PAD11_MCH BODY-SHAKER
-param PAD11.KNOB_G "HARDNESS" stepped lin 0 127 1 100 -
+param PAD11.KNOB_G "HARDNESS" stepped lin 0 127 1 64 -
 panel PAD11_MCH PLAIN-SINE
 panel PAD11_MCH PLAIN-NOISE
 panel PAD11_MCH PLAIN-IMPULSE
-param PAD11.KNOB_G "WIDTH" stepped lin 0 127 1 100 -
+param PAD11.KNOB_G "WIDTH" stepped lin 0 127 1 64 -
 panel PAD11_MCH NONE
 panel PAD11_MCH NIMBLE-BD
-param PAD11.KNOB_G "CLICK TONE" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "CLICK DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "CLICK TONE" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "CLICK DECAY" stepped lin 0 127 1 0 -
 panel PAD11_MCH NIMBLE-TOM
-param PAD11.KNOB_G "CLICK TONE" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "CLICK DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "CLICK TONE" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "CLICK DECAY" stepped lin 0 127 1 0 -
 panel PAD11_MCH NIMBLE-RIM
-param PAD11.KNOB_G "CLICK TONE" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "CLICK DECAY" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "CLICK TONE" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "CLICK DECAY" stepped lin 0 127 1 0 -
 panel PAD11_MCH NIMBLE-SD
-param PAD11.KNOB_G "BEND" stepped lin 0 127 1 100 -
-param PAD11.KNOB_H "LOW PASS" stepped lin 0 127 1 30 -
+param PAD11.KNOB_G "BEND" stepped lin 0 127 1 64 -
+param PAD11.KNOB_H "LOW PASS" stepped lin 0 127 1 0 -
 panel PAD11_MCH NIMBLE-HAT
-param PAD11.KNOB_G "RES" stepped lin 0 127 1 100 -
+param PAD11.KNOB_G "RES" stepped lin 0 127 1 64 -
 panel PAD11_MCH NIMBLE-CLAP
-param PAD11.KNOB_G "BURST" stepped lin 0 127 1 100 -
+param PAD11.KNOB_G "BURST" stepped lin 0 127 1 64 -
 panel PAD11_MCH NIMBLE-BELL
-param PAD11.KNOB_G "SPREAD" stepped lin 0 127 1 100 -
+param PAD11.KNOB_G "SPREAD" stepped lin 0 127 1 64 -
 OK
 page 143 PAD11_FLT of 165
 panel PAD11_FLT -

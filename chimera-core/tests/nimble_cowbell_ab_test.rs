@@ -176,7 +176,97 @@ fn grooves(set: &mut Set) {
     }
 }
 
-const ABOUT: &str = "NIMBLE BELL, the NIMBLE cowbell (ADR 0386, Proposed): inspired by the classic analog cowbell, two squares a fixed interval apart into one band-pass under a two-stage envelope. Through the whole Instrument on DRUM, pad FILTER and AMP at their defaults, sends off, pair 1 L/R, 48 kHz stereo float, never normalised. Phrases are five hits at 120 BPM; the grooves are four bars, the same pattern with each cowbell.";
+/// INIT's pad 11 before ADR 0386 moved it to BELL: the RIM stand-in of
+/// ADR 0387 (PITCH 44, DECAY 88, SWEEP 0, CLICK 30).
+fn init_before() -> Kit {
+    let mut kit = Kit::DEFAULT;
+    let pad = kit.pad_mut(PadId::ALL[10]);
+    pad.set_machine(Machine::NimbleRim.into());
+    let mut rim = KnobSet::defaults(Machine::NimbleRim);
+    for (knob, value) in [(Knob::A, 44), (Knob::B, 88), (Knob::C, 0), (Knob::E, 30)] {
+        rim.set(knob, kv(value));
+    }
+    *pad.knobs_mut() = rim;
+    kit
+}
+
+/// ADR 0387's INIT beat, four bars at 120 BPM: `(pad, bars, steps)`, `X`
+/// velocity 127, `x` 100, `o` 60.
+const INIT_BEAT: [(u8, &[usize], &str); 13] = [
+    (1, &[0, 1, 2, 3], "X.......X.x....."),
+    (2, &[0, 1, 2, 3], "....X.......X..."),
+    (8, &[0, 1, 2, 3], "x.x.x.x.x.x.x..."),
+    (9, &[0, 1, 2], "..............X."),
+    (10, &[0], "X..............."),
+    (3, &[1, 3], "...o......o....."),
+    (4, &[3], "....x.......x..."),
+    (11, &[2, 3], "..x...x...x...x."),
+    (12, &[2, 3], ".o.o.o.o.o.o.o.o"),
+    (7, &[3], "..............x."),
+    (6, &[3], "...............x"),
+    (5, &[1], ".............x.x"),
+    (6, &[1], "..............x."),
+];
+
+fn init_pad11(set: &mut Set) {
+    // INIT's pad 11 alone, then INIT's beat, with the RIM stand-in and
+    // with BELL.
+    for (tag, kit, what) in [
+        (
+            "before",
+            init_before(),
+            "NIMBLE RIM stand-in (PITCH 44, DECAY 88, SWEEP 0, CLICK 30)",
+        ),
+        (
+            "after",
+            Kit::DEFAULT,
+            "NIMBLE BELL (PITCH 68, DECAY 30, the rest its defaults)",
+        ),
+    ] {
+        let mut played = rig(&mut set.writer, &kit);
+        let lr = render(&mut played, BPS * 2, |rig, count| {
+            if count == 2 {
+                rig.note_on_vel(0, 35 + 11, 127);
+            }
+        });
+        set.put(
+            &format!("init-pad11-{tag}.wav"),
+            &format!("INIT pad 11 {tag}"),
+            Some("init-pad11"),
+            &format!("INIT's pad 11 alone at velocity 127: {what}"),
+            &lr,
+        );
+        let mut played = rig(&mut set.writer, &kit);
+        let step = BPS / 8;
+        let lr = render(&mut played, step * 64 + 2 * BPS, |rig, count| {
+            if count % step != 0 || count / step >= 64 {
+                return;
+            }
+            let (bar, at) = (count / step / 16, (count / step) % 16);
+            for (pad, bars, row) in INIT_BEAT {
+                if !bars.contains(&bar) {
+                    continue;
+                }
+                let vel = match row.as_bytes()[at] {
+                    b'X' => 127,
+                    b'x' => 100,
+                    b'o' => 60,
+                    _ => continue,
+                };
+                rig.note_on_vel(0, 35 + pad, vel);
+            }
+        });
+        set.put(
+            &format!("init-beat-{tag}.wav"),
+            &format!("INIT beat {tag}"),
+            Some("init-beat"),
+            &format!("ADR 0387's four-bar INIT beat at 120 BPM, pad 11 the {what}"),
+            &lr,
+        );
+    }
+}
+
+const ABOUT: &str = "NIMBLE BELL, the NIMBLE cowbell (ADR 0386, Proposed): inspired by the classic analog cowbell, two squares a fixed interval apart into one band-pass under a two-stage envelope. Through the whole Instrument on DRUM, pad FILTER and AMP at their defaults, sends off, pair 1 L/R, 48 kHz stereo float, never normalised. Phrases are five hits at 120 BPM; the grooves are four bars, the same pattern with each cowbell. The init clips are DRUM INIT's kit (pads FILTER and AMP as INIT has them, sends off) before and after pad 11 moved from the RIM stand-in to BELL.";
 
 #[test]
 #[ignore = "QA renders for the owner: --ignored --nocapture"]
@@ -185,5 +275,6 @@ fn nimble_cowbell_listening_set() {
     settings(&mut set);
     sweep(&mut set);
     grooves(&mut set);
+    init_pad11(&mut set);
     set.manifest(ABOUT);
 }

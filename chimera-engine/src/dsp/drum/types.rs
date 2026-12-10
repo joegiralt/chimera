@@ -595,14 +595,16 @@ impl Kit {
     const fn init_row(p: PadId) -> InitRow {
         use ChokeGroup::{A, B, C, Off};
         use Knob::{A as KA, B as KB, C as KC, D as KD, E as KE};
-        use Machine::{NimbleBd, NimbleClap, NimbleHat, NimbleRim, NimbleSd, NimbleTom};
+        use Machine::{
+            NimbleBd, NimbleClap, NimbleCowbell, NimbleHat, NimbleRim, NimbleSd, NimbleTom,
+        };
         const fn at(machine: Machine) -> KnobSet {
             KnobSet::defaults(machine)
         }
         // TOM's PITCH 30, 50, 70 low to high; HAT's DECAY 20 (38 ms)
         // closed, 80 (0.3 s) open; pad 10 the factory NIMBLE kit's long
-        // HAT. Pad 11: RIM at 560 Hz, 0.12 s, no sweep, a softer click;
-        // pad 12: HAT at 62 ms, bright, all noise.
+        // HAT. Pad 11: BELL at the RIM stand-in's 560 Hz and 0.12 s (ADR
+        // 0386); pad 12: HAT at 62 ms, bright, all noise.
         match p.0 {
             0 => (NimbleBd, Off, at(NimbleBd)),
             1 => (NimbleSd, Off, at(NimbleSd)),
@@ -619,13 +621,9 @@ impl Kit {
                 at(NimbleHat).with(KA, 40).with(KB, 105).with(KC, 80),
             ),
             10 => (
-                NimbleRim,
+                NimbleCowbell,
                 Off,
-                at(NimbleRim)
-                    .with(KA, 44)
-                    .with(KB, 88)
-                    .with(KC, 0)
-                    .with(KE, 30),
+                at(NimbleCowbell).with(KA, 68).with(KB, 30),
             ),
             _ => (
                 NimbleHat,
