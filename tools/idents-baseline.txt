@@ -449,7 +449,7 @@ chimera-core/tests/drum_groups_door_test.rs 1
 chimera-core/tests/drum_groups_test.rs 52
 chimera-core/tests/drum_hits_test.rs 72
 chimera-core/tests/drum_kernel_test.rs 11
-chimera-core/tests/drum_kit_codec_test.rs 156
+chimera-core/tests/drum_kit_codec_test.rs 153
 chimera-core/tests/drum_laws_test.rs 110
 chimera-core/tests/drum_live_test.rs 56
 chimera-core/tests/drum_metal_null_test.rs 11
@@ -1053,7 +1053,7 @@ chimera-engine/src/dsp/drum/sound/lfo.rs 6
 chimera-engine/src/dsp/drum/sound/pad_filter.rs 8
 chimera-engine/src/dsp/drum/sound/places.rs 4
 chimera-engine/src/dsp/drum/sound/routes.rs 24
-chimera-engine/src/dsp/drum/types.rs 60
+chimera-engine/src/dsp/drum/types.rs 56
 chimera-engine/src/dsp/drum/types/machine.rs 25
 chimera-engine/src/dsp/drum/types/units.rs 6
 chimera-engine/src/dsp/drum/view.rs 28

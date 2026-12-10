@@ -11,7 +11,7 @@ mod screen;
 
 use chimera_core::addr::{BlockRef, ParamAddr};
 use chimera_core::dsp::drum::params::PadParams;
-use chimera_core::dsp::drum::types::{Knob, KnobSet, Machine, PadId, PadSet};
+use chimera_core::dsp::drum::types::{Kit, Knob, KnobSet, Machine, PadId, PadSet};
 use chimera_core::params::EngineType;
 use chimera_core::project::PartId;
 use chimera_core::ui::UiState;
@@ -321,8 +321,11 @@ fn the_header_names_the_pad_and_its_machine() {
     let mut ui = drum();
     ui.select_pad(P1, pad(2));
     let h = ui.page_header();
-    assert_eq!(h.context.as_str(), "PART 1 · 02 TONE SNARE");
+    assert_eq!(h.context.as_str(), "PART 1 · 02 NIMBLE SD");
     assert_eq!(h.name.as_str(), "KIT");
+    // A longer machine name: the TONE kit's (`Kit::tone`) SNARE.
+    *ui.project_mut().kit_mut(P1) = Kit::tone();
+    assert_eq!(ui.page_header().context.as_str(), "PART 1 · 02 TONE SNARE");
     feed(&mut ui, Input::press(ButtonId::Plus));
     feed(&mut ui, Input::press(ButtonId::Plus));
     // FLT is the pad's: TONE SNARE in full, the page its short name.
@@ -348,14 +351,14 @@ fn pad_pages_cells() {
         labels(&DRUM_KEYS),
         ["PAD", "CHOKE", "RETRIG", "VARIETY", "--", "--"]
     );
-    // Pad 1 is TONE KICK.
+    // Pad 1 is NIMBLE BD (ADR 0387).
     assert_eq!(
         labels(&DRUM_MCH),
         ["PITCH", "DECAY", "SWEEP", "SWEEP TIME", "CLICK", "DRIVE"]
     );
     assert_eq!(
         labels(&DRUM_MORE),
-        ["MACHINE", "START", "HARMONICS", "--", "--", "--"]
+        ["MACHINE", "CLICK TONE", "CLICK DECAY", "--", "--", "--"]
     );
 }
 

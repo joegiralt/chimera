@@ -9,7 +9,6 @@ use core::sync::atomic::Ordering;
 use chimera_hal::SAMPLE_RATE;
 
 use super::{AudioShared, BLOCK_OVERHEAD, Instrument};
-use crate::MidiNote;
 use crate::budget::{CONTROL_RESERVE, PART_REST};
 use crate::dsp::drum::sound::HitKernel;
 use crate::dsp::drum::types::HitVariety;
@@ -20,6 +19,7 @@ use crate::note_queue::{NoteEvent, Turn};
 use crate::orbit::runner::OrbitRunner;
 use crate::params::{EngineType, ParamSnapshot};
 use crate::project::{PartId, PartSet};
+use crate::{MidiChannel, MidiNote};
 
 /// Percent of the deadline a block's model may reach with its starts:
 /// four under the load net's 95 (ADR 0273), the most the model read under
@@ -45,6 +45,13 @@ pub const DRUM_START: Cost = Cost(600);
 /// What a varied hit's start adds (ADR 0372, 0383): VARIETY 127 at KIT
 /// 200 % against 0, read the same way, up to 77 a hit over 2 to 8 pads.
 pub const VARIED_START: Cost = Cost(80);
+/// What a check reading a DRUM Part's pad costs its block, cycles a sample,
+/// when no hit starts from it (ADR 0385): the pad's decode and bill, for a
+/// hit that waits or drops, or a NONE pad's note, which starts nothing. Read on the unit (rev V,
+/// main 0bb80398, 2026-12-09) as each added INIT hit's dropped check, 81,
+/// and NONE note, 77, in the cap's block; rounded up to 5. A started
+/// hit's is in `DRUM_START`.
+pub const PAD_READ: Cost = Cost(85);
 pub const VA_START: f64 = 70.0;
 pub const PLUCK_START: f64 = 165.0;
 pub const PLUCK_LINE: f64 = 0.76;
@@ -72,6 +79,8 @@ pub struct Onsets {
     booked: Option<(Cost, PartSet)>,
     /// What this block has started.
     started: Started,
+    /// Pads this block read that started no hit: each `PAD_READ`.
+    unstarted_reads: u32,
     /// A note-on waited this block.
     waits: bool,
     /// Blocks in a row before this one a note-on waited.
@@ -90,6 +99,16 @@ enum Started {
     Notes,
 }
 
+impl Started {
+    /// The first start's cold code the block pays.
+    fn first(self) -> Cost {
+        match self {
+            Started::Notes => FIRST_START,
+            Started::Hits | Started::Nothing => Cost::ZERO,
+        }
+    }
+}
+
 impl Onsets {
     /// A note-on starting: its cost and bookings the block's.
     fn start(&mut self, started: Started, cost: f64, booked: (Cost, PartSet)) -> Turn {
@@ -97,6 +116,29 @@ impl Onsets {
         self.cost += cost;
         self.booked = Some(booked);
         Turn::Now
+    }
+
+    /// No room for a hit: it waits, or past the cap drops (ADR 0383); its
+    /// check billed.
+    fn no_room(&mut self, capped: bool) -> Turn {
+        self.cost += CHECK;
+        if capped {
+            Turn::Dropped
+        } else {
+            self.waits = true;
+            Turn::Later
+        }
+    }
+
+    /// Pads this block read that started no hit (ADR 0385): for a hit that
+    /// waited or dropped, or a NONE pad's note.
+    pub fn unstarted_reads(&self) -> u32 {
+        self.unstarted_reads
+    }
+
+    /// The block's starts and checks so far and the pads it read for none.
+    fn read_cost(&self) -> f64 {
+        self.cost + f64::from(PAD_READ.0) * f64::from(self.unstarted_reads)
     }
 
     /// A new block: its starts and bookings are its own.
@@ -165,12 +207,33 @@ impl Instrument {
     ) -> Turn {
         let heard = shared.mpe.master_of(ev.channel);
         let (booked, sounding) = *onsets.booked.get_or_insert_with(|| self.bookings());
+        let budget = self.alloc.budget().as_cost();
+        // Cycles a sample stay far under `u32::MAX / 100` at any clock.
+        let limit = f64::from(budget.0 / AUDIO_BUDGET_PERCENT * ONSET_PERCENT);
+        // The Parts' channel, an MPE member's master: whose program changes.
+        let program =
+            crate::midi_in::PROGRAM_PENDING.load(Ordering::Relaxed) >> (heard.get() & 15) & 1 != 0;
+        let capped = WAIT_CAP.is_some_and(|cap| onsets.waited >= cap);
+        let after_a_start = onsets.started != Started::Nothing;
+        // After a start, a block with no room left for the cheapest hit
+        // decides a note only DRUM Parts hear before reading a pad: a read
+        // costs `PAD_READ`, and the cap's block asks every queued hit
+        // (ADR 0385).
+        let floor = f64::from((BLOCK_OVERHEAD + onsets.started.first() + booked + DRUM_START).0)
+            + onsets.read_cost()
+            + CHECK;
+        if after_a_start && !program && floor > limit && self.only_kits_hear(shared, heard) {
+            return onsets.no_room(capped);
+        }
         let (mut cost, mut parts) = (CHECK, sounding);
         let (mut bills, mut hits) = (Cost::ZERO, Cost::ZERO);
         // A DRUM Part hearing the note has a voice fading out of a choke or
         // CUT (`dying`), billed until its fade ends (`sounding_cost`).
         let mut fade_frees_room = false;
         let mut notes = false;
+        // Pads read, and of them NONE pads': what starts no hit leaves its
+        // block, `PAD_READ` each (ADR 0385).
+        let (mut reads, mut none_reads) = (0, 0);
         let each = shared.parts.iter().zip(PartId::ALL);
         for ((part, id), (bill, terms)) in each.zip(self.costs.iter().zip(&self.part_bills)) {
             if part.mix.channel != heard {
@@ -179,7 +242,9 @@ impl Instrument {
             // A hit books its own pad's machine, as `drum_on` bills it, not
             // the kit's costliest (ADR 0287, 0379); a NONE pad starts nothing.
             let (booking, voice) = if part.params.engine() == EngineType::Drum {
+                reads += 1;
                 let Some(hit) = KIT_VIEW.hit(id, ev.note) else {
+                    none_reads += 1;
                     continue;
                 };
                 fade_frees_room |= self
@@ -201,7 +266,6 @@ impl Instrument {
                 parts = parts.with(id);
             }
         }
-        let budget = self.alloc.budget().as_cost();
         // A note past the budget steals or is refused: the bookings stand.
         // A hit's never do: what it chokes, CUTs or steals fades beside it
         // (ADR 0379).
@@ -210,39 +274,38 @@ impl Instrument {
         } else {
             booked
         } + hits;
+        // A note no Part hears, or only NONE pads, starts nothing: only its
+        // check and reads are billed.
         let heard_any = cost > CHECK;
         let started = onsets.started.max(match (notes, heard_any) {
             (true, _) => Started::Notes,
             (false, true) => Started::Hits,
             (false, false) => Started::Nothing,
         });
-        let first = match started {
-            Started::Notes => FIRST_START,
-            Started::Hits | Started::Nothing => Cost::ZERO,
-        };
-        let load = f64::from((BLOCK_OVERHEAD + first + booked).0) + onsets.cost + cost;
-        // Cycles a sample stay far under `u32::MAX / 100` at any clock.
-        let limit = f64::from(budget.0 / AUDIO_BUDGET_PERCENT * ONSET_PERCENT);
-        // The Parts' channel, an MPE member's master: whose program changes.
-        let program =
-            crate::midi_in::PROGRAM_PENDING.load(Ordering::Relaxed) >> (heard.get() & 15) & 1 != 0;
-        let capped = WAIT_CAP.is_some_and(|cap| onsets.waited >= cap);
-        // A note no Part hears starts nothing: only the check is billed.
-        let after_a_start = onsets.started != Started::Nothing;
+        let load =
+            f64::from((BLOCK_OVERHEAD + started.first() + booked).0) + onsets.read_cost() + cost;
         if load > limit && heard_any && (after_a_start || fade_frees_room) && !program {
             // Past the cap a hit with no room is dropped, so the cap's
             // block holds its budget; the older hits took the room first
             // (ADR 0383). A synth note still starts.
-            return match (capped, notes) {
-                (false, _) => {
-                    onsets.waits = true;
-                    Turn::Later
-                }
-                (true, false) => Turn::Dropped,
-                (true, true) => onsets.start(started, cost, (booked, parts)),
-            };
+            if !(capped && notes) {
+                onsets.unstarted_reads += reads;
+                return onsets.no_room(capped);
+            }
         }
+        onsets.unstarted_reads += none_reads;
         onsets.start(started, cost, (booked, parts))
+    }
+
+    /// Whether the Parts on `channel` are DRUM Parts, one at least: a note
+    /// they hear starts a hit or nothing, never a synth voice.
+    fn only_kits_hear(&self, shared: &AudioShared, channel: MidiChannel) -> bool {
+        let mut engines = shared
+            .parts
+            .iter()
+            .filter(|part| part.mix.channel == channel)
+            .map(|part| part.params.engine());
+        engines.next() == Some(EngineType::Drum) && engines.all(|e| e == EngineType::Drum)
     }
 
     /// The voices booked and the reserve, and the Parts whose terms it

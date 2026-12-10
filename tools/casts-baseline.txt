@@ -219,7 +219,7 @@ chimera-engine/src/dsp/drum/sound.rs 4
 chimera-engine/src/dsp/drum/sound/bill.rs 9
 chimera-engine/src/dsp/drum/sound/lfo.rs 1
 chimera-engine/src/dsp/drum/sound/routes.rs 4
-chimera-engine/src/dsp/drum/types.rs 16
+chimera-engine/src/dsp/drum/types.rs 14
 chimera-engine/src/dsp/drum/types/machine.rs 4
 chimera-engine/src/dsp/drum/types/units.rs 1
 chimera-engine/src/dsp/drum/view.rs 2

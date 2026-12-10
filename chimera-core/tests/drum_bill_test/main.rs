@@ -59,9 +59,9 @@ fn cost(p: &ParamSnapshot) -> Cost {
     Voice::cost(p, &ModState::new())
 }
 
-/// `Kit::DEFAULT` with pad 5 on `k`.
+/// `Kit::tone()` with pad 5 on `k`.
 fn pad5_on(k: FilterKind) -> Kit {
-    let mut kit = Kit::DEFAULT;
+    let mut kit = Kit::tone();
     kit.pad_mut(pad(5)).sound_mut().filter_mut().set_kind(k);
     kit
 }
@@ -71,7 +71,7 @@ const SR_BLOCKS: usize = common::SR as usize / chimera_hal::BLOCK_SIZE;
 
 /// Every pad on TONE KICK.
 fn kicks() -> Kit {
-    let mut k = Kit::DEFAULT;
+    let mut k = Kit::tone();
     for id in PadId::ALL {
         k.pad_mut(id).set_machine(Machine::ToneKick.into());
     }
@@ -103,7 +103,7 @@ fn route(s: &mut PadSound, i: usize, src: RouteSource, dest: RouteDest, a: i8) {
     s.routes_mut().set(RouteId::ALL[i], r);
 }
 
-/// The MIDI key INIT DRUM's pad `p` answers to.
+/// The MIDI key the TONE kit's pad `p` answers to.
 fn key(p: PadId) -> u8 {
     p.index() as u8
 }

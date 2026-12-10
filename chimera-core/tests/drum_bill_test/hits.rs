@@ -48,7 +48,7 @@ fn a_ringing_hit_bills_the_filter_it_runs() {
     r.note_on_vel(0, key(pad(5)), 127);
     r.render(1);
     let struck = booked(&r, key(pad(5)));
-    w.publish(PartId::ALL[0], &Kit::DEFAULT);
+    w.publish(PartId::ALL[0], &Kit::tone());
     r.render(2);
     assert!(sounding(&r).contains(&pad(5)), "pad 5 still rings");
     assert_eq!(booked(&r, key(pad(5))), struck);
@@ -63,11 +63,11 @@ fn a_followed_publish_books_its_hits_decode_and_glide() {
     use chimera_core::dsp::Hz;
     use chimera_core::dsp::drum::engine::{FOLLOW_DECODE_COST, FOLLOW_GLIDE_COST};
     let mut w = common::drum::locked(&WRITER);
-    let mut r = drum_rig(&mut w, &Kit::DEFAULT);
+    let mut r = drum_rig(&mut w, &Kit::tone());
     r.note_on_vel(0, key(pad(5)), 127);
     r.render(2);
     let rest = booked(&r, key(pad(5)));
-    let mut kit = Kit::DEFAULT;
+    let mut kit = Kit::tone();
     let f = kit.pad_mut(pad(5)).sound_mut().filter_mut();
     f.set_cutoff(Hz::new(f.cutoff().get() / 4.0));
     w.publish(PartId::ALL[0], &kit);
@@ -91,11 +91,11 @@ fn gliding(kind: FilterKind) -> Cost {
 fn a_landed_glide_books_nothing() {
     use chimera_core::dsp::Hz;
     let mut w = common::drum::locked(&WRITER);
-    let mut r = drum_rig(&mut w, &Kit::DEFAULT);
+    let mut r = drum_rig(&mut w, &Kit::tone());
     r.note_on_vel(0, key(pad(10)), 127);
     r.render(2);
     let rest = booked(&r, key(pad(10)));
-    let mut kit = Kit::DEFAULT;
+    let mut kit = Kit::tone();
     let f = kit.pad_mut(pad(10)).sound_mut().filter_mut();
     f.set_cutoff(Hz::new(f.cutoff().get() / 2.0));
     w.publish(PartId::ALL[0], &kit);

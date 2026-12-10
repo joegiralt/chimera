@@ -155,9 +155,10 @@ pub struct Source {
     pub mods: Vec<(ModSource, Vec<Route>)>,
     /// A tap's routes, each into a fixed column.
     pub taps: Vec<(TapOp, Vec<(Route, FixedCol)>)>,
-    /// A DRUM Sound's kit: `Kit::DEFAULT` with its `KIT.` and `PAD<n>`
-    /// lines in file order (the editor's addresses, ADR 0285); DEFAULT on
-    /// every other engine, which never reads it.
+    /// A DRUM Sound's kit: `Kit::tone()` (INIT's before ADR 0387,
+    /// so the sources keep their bytes) with its `KIT.` and `PAD<n>` lines
+    /// in file order (the editor's addresses, ADR 0285); the same on every
+    /// other engine, which never reads it.
     pub kit: Kit,
     /// A DRUM Sound's one-bar groove (`groove`), what its QA plays.
     pub groove: Option<Groove>,

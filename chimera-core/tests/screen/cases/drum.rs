@@ -3,6 +3,17 @@
 
 use super::*;
 
+use chimera_core::dsp::drum::types::{Machine, PadMachine};
+
+/// Turns MACHINE (encoder B on KIT) from Part 1's selected pad's machine
+/// to `to`, whatever INIT's pad plays.
+fn turn_machine(ui: &mut UiState, to: PadMachine) {
+    let part = chimera_core::project::PartId::ALL[0];
+    let at = ui.project().kit(part).pad(ui.selected_pad(part)).machine();
+    let turn = i8::try_from(to.index()).unwrap() - i8::try_from(at.index()).unwrap();
+    feed(ui, Input::turn(EncoderId::B, turn));
+}
+
 pub const CASES: &[ScreenCase] = &[
     // DRUM's pages (ADR 0265): KIT on pad 2, LEVEL touched: the twelve
     // pads, pad 2 framed, the header naming it.
@@ -16,21 +27,20 @@ pub const CASES: &[ScreenCase] = &[
         load_init(ui, EngineType::Drum);
         feed(ui, Input::turn(EncoderId::A, 1));
     }),
-    // MACHINE touched on pad 11: TONE COWBELL beside its icon, large; the
-    // cell BELL, its short name, as COWBELL runs into LEVEL.
+    // MACHINE turned to TONE COWBELL on pad 11, touched: TONE COWBELL
+    // beside its icon, large; the cell BELL, its short name, as COWBELL
+    // runs into LEVEL.
     ("drum_kit_machine", |ui| {
         load_init(ui, EngineType::Drum);
         feed(ui, Input::turn(EncoderId::A, 10));
-        feed(ui, Input::turn(EncoderId::B, 1));
-        feed(ui, Input::turn(EncoderId::B, -1));
+        turn_machine(ui, Machine::ToneCowbell.into());
     }),
     // MACHINE turned to NONE on pad 1, touched (ADR 0318): the cell
     // NONE, the focus band its shaded box, LEVEL and PAN dimmed, pad 1's
     // icon in the band the box.
     ("drum_kit_none", |ui| {
         load_init(ui, EngineType::Drum);
-        let to = chimera_core::dsp::drum::types::PadMachine::None.index();
-        feed(ui, Input::turn(EncoderId::B, to as i8));
+        turn_machine(ui, PadMachine::None);
     }),
     // TONAL on pad 3, touched (ADR 0270): C1 up plays it, tuned at C4.
     ("drum_kit_tonal", |ui| {
@@ -71,7 +81,7 @@ pub const CASES: &[ScreenCase] = &[
         tap(ui, ButtonId::Edit);
         feed(ui, Input::turn(EncoderId::B, -1));
     }),
-    // MCH on pad 1, TONE KICK: its six knobs in its own words.
+    // MCH on pad 1, NIMBLE BD (ADR 0387): its six knobs in its own words.
     ("drum_mch_kick", |ui| {
         load_init(ui, EngineType::Drum);
         plus(ui, 1);
@@ -79,11 +89,10 @@ pub const CASES: &[ScreenCase] = &[
     // MCH on PLAIN NOISE: DECAY and TONE, the rest empty.
     ("drum_mch_noise", |ui| {
         load_init(ui, EngineType::Drum);
-        let to = chimera_core::dsp::drum::types::Machine::PlainNoise.index();
-        feed(ui, Input::turn(EncoderId::B, to as i8));
+        turn_machine(ui, Machine::PlainNoise.into());
         plus(ui, 1);
     }),
-    // MORE on TONE KICK: MACHINE, START, HARMONICS.
+    // MORE on NIMBLE BD: MACHINE, CLICK TONE, CLICK DECAY.
     ("drum_more", |ui| {
         load_init(ui, EngineType::Drum);
         plus(ui, 1);
