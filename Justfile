@@ -351,10 +351,13 @@ bank2-split elf out:
 # path remapped (private #413), so no home directory, user name or registry path
 # survives in the .bin. `--config` arrays append to .cargo/config.toml's
 # target rustflags (RUSTFLAGS would replace them).
-# Panics carry no locations (.cargo/config.toml). Output: target/release-bin/chimera{,-orbit}.{bin,bk2}
+# Panics carry no locations (.cargo/config.toml), and tools/rustc-one-metadata
+# keeps the host out of symbol names (ADR 0388): one commit, one image, any host.
+# Output: target/release-bin/chimera{,-orbit}.{bin,bk2}
 release-bin:
     #!/usr/bin/env bash
     set -euo pipefail
+    export RUSTC_WRAPPER="$PWD/tools/rustc-one-metadata"
     T=thumbv7em-none-eabihf
     cargo_home="${CARGO_HOME:-$HOME/.cargo}"
     flags="['--remap-path-prefix=$HOME=/build/hm','--remap-path-prefix=$cargo_home=/build/cargo','--remap-path-prefix=$PWD=/build/chimera']"

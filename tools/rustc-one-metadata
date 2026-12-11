@@ -1,0 +1,31 @@
+#!/bin/sh
+# Copyright (C) 2026 Joe Giralt
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# RUSTC_WRAPPER for `just release-bin` (ADR 0388): cargo mixes the build
+# machine's triple into each crate's `-C metadata` (rust-lang/cargo#8140),
+# and symbol names, so layout, follow it. For target crates the value is
+# remade from the package, crate and features alone, so one commit builds
+# one image on any host. Host crates (build scripts, proc macros) pass.
+rustc=$1
+shift
+target=no
+ident=
+want=no
+for arg do
+    if [ $want = yes ]; then ident="$ident-$arg"; want=no; fi
+    case $arg in
+        --target) target=yes ;;
+        --crate-name | --crate-type) want=yes ;;
+        feature=*) ident="$ident-$arg" ;;
+    esac
+done
+[ $target = yes ] || exec "$rustc" "$@"
+for arg do
+    shift
+    case $arg in
+        metadata=*) arg="metadata=$CARGO_PKG_NAME-$CARGO_PKG_VERSION$ident" ;;
+    esac
+    set -- "$@" "$arg"
+done
+exec "$rustc" "$@"
