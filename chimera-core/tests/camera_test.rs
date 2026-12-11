@@ -42,19 +42,15 @@ fn each_choice_s_frmctr1_bytes() {
     assert_eq!(frame_rate(Camera::Off), FrameRate::STOCK);
 }
 
-/// fosc 615 kHz / (RTNA × 324 lines): the datasheet's table, 79 / 119 /
-/// 100 Hz. A camera choice puts two whole frames in its 1/60 or 1/50 s
-/// exposure; OFF puts 1.32 in 1/60 s.
+/// The formula, fosc 615 kHz / (RTNA × 324 lines), gives the datasheet's
+/// own B1h table (V1.11 § 8.3.2, p. 155) to the hertz: RTNA 18h 79 Hz,
+/// 10h 119 Hz, 13h 100 Hz.
 #[test]
-fn the_rates_fill_the_exposure_whole() {
-    let mhz = |camera| frame_rate(camera).nominal_mhz();
-    assert_eq!(mhz(Camera::Off) / 1000, 79);
-    assert_eq!(mhz(Camera::Hz60) / 1000, 118);
-    assert_eq!(mhz(Camera::Hz50) / 1000, 99);
-    // Frames per exposure, in thousandths, within 1.5 % of two.
-    let per = |camera, shutter_hz: u32| mhz(camera) / shutter_hz;
-    assert!((1970..=2000).contains(&per(Camera::Hz60, 60)));
-    assert!((1990..=2000).contains(&per(Camera::Hz50, 50)));
+fn the_rates_are_the_datasheet_table_s() {
+    let hertz = |camera| (frame_rate(camera).nominal_millihertz() + 500) / 1000;
+    assert_eq!(hertz(Camera::Off), 79);
+    assert_eq!(hertz(Camera::Hz60), 119);
+    assert_eq!(hertz(Camera::Hz50), 100);
 }
 
 /// OFF's init is the one the panel has always had, byte for byte; each

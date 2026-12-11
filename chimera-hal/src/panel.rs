@@ -86,15 +86,14 @@ impl FrameRate {
     /// What PreenFM3's init (and so Chimera's) has always sent: 24 clocks,
     /// 79 Hz. Not the chip's reset 27 (70 Hz).
     pub const STOCK: FrameRate = FrameRate::clocks(24);
+    /// 16 clocks, the table's 119 Hz: two frames in a 1/60 s exposure.
+    pub const HZ119: FrameRate = FrameRate::clocks(16);
+    /// 19 clocks, the table's 100 Hz: two frames in a 1/50 s exposure.
+    pub const HZ100: FrameRate = FrameRate::clocks(19);
 
-    /// `n` clocks a line; under 16 is "setting prohibited" and fails the
-    /// build in a const:
-    ///
-    /// ```compile_fail,E0080
-    /// use chimera_hal::panel::FrameRate;
-    /// static R: FrameRate = FrameRate::clocks(15);
-    /// ```
-    pub const fn clocks(count: u8) -> FrameRate {
+    /// `count` clocks a line. Private, so every rate is one of the consts
+    /// above, checked when they are built: under 16 is "setting prohibited".
+    const fn clocks(count: u8) -> FrameRate {
         assert!(count >= 16 && count <= 31, "RTNA is 16..=31 clocks");
         FrameRate { clocks: count }
     }
@@ -104,8 +103,8 @@ impl FrameRate {
         [0x00, self.clocks]
     }
 
-    /// The datasheet's nominal rate, in mHz.
-    pub fn nominal_mhz(self) -> u32 {
+    /// The datasheet's nominal rate, in millihertz.
+    pub fn nominal_millihertz(self) -> u32 {
         615_000_000 / (u32::from(self.clocks) * 324)
     }
 }

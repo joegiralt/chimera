@@ -696,7 +696,7 @@ impl Block for ThemeSettings {
                 self.algo_first = AlgoFirst::ALL[(i as usize).min(AlgoFirst::ALL.len() - 1)]
             }
             Self::CAMERA => {
-                if let Some(camera) = Camera::from_disk_code(i) {
+                if let Some(&camera) = Camera::ALL.get(usize::from(i)) {
                     self.camera = camera;
                 }
             }

@@ -343,6 +343,37 @@ fn since_answers_settings_whole_then_its_diff() {
     assert_eq!(d.lines().count(), 2, "{d}");
 }
 
+/// SETTINGS' 33 values take two mask words (ADR 0398): the last,
+/// RANDOM.TARGET at slot 32, is listed whole and said again when it changes,
+/// as THEME.CAMERA in the first word is.
+#[test]
+fn since_says_a_settings_value_past_the_first_word() {
+    assert!(ED_SETTINGS_SLOTS > 32, "{ED_SETTINGS_SLOTS}");
+    let mut fake = Fake::new();
+    let whole = since(&mut fake, 0);
+    let listed = section(&whole, "settings");
+    assert!(listed.contains("\nval RANDOM.TARGET "), "{listed}");
+    assert!(listed.contains("\nval THEME.CAMERA "), "{listed}");
+    let generation: u32 = whole
+        .trim_end()
+        .rsplit(' ')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    set(&mut fake, "RANDOM.TARGET", "#1");
+    apply(&mut fake);
+    let diff = since(&mut fake, generation);
+    assert!(diff.starts_with("val RANDOM.TARGET "), "{diff}");
+    assert_eq!(diff.lines().count(), 2, "{diff}");
+    let next: u32 = diff.trim_end().rsplit(' ').next().unwrap().parse().unwrap();
+    set(&mut fake, "THEME.CAMERA", "#1");
+    apply(&mut fake);
+    let diff = since(&mut fake, next);
+    assert!(diff.starts_with("val THEME.CAMERA "), "{diff}");
+    assert_eq!(diff.lines().count(), 2, "{diff}");
+}
+
 /// Every Part's engine, not the followed Part's alone: `engine <n>
 /// <ENGINE>` in SETTINGS whole, then said again only when it changes, as
 /// an unfollowed Part's load to another engine does.

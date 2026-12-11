@@ -95,8 +95,8 @@ pub const fn tables(g: Gamma) -> &'static GammaTables {
 pub const fn frame_rate(camera: Camera) -> FrameRate {
     match camera {
         Camera::Off => FrameRate::STOCK,
-        Camera::Hz60 => FrameRate::clocks(16),
-        Camera::Hz50 => FrameRate::clocks(19),
+        Camera::Hz60 => FrameRate::HZ119,
+        Camera::Hz50 => FrameRate::HZ100,
     }
 }
 

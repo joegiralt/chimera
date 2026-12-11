@@ -18,7 +18,7 @@ A camera exposure of T seconds collects f × T frames of ripple. When that count
 1. SETTINGS › PERSONALIZE gains CAMERA, a one-cell leaf (the THEME page's six cells are taken), the cell CAMERA with OFF, 60 HZ and 50 HZ, named for the mains standard a camera's anti-flicker setting uses. Disk codes 0, 1, 2 are frozen; it is held in the THEME block and stored in SYSTEM with it. A SYSTEM without it, or with an unknown code, loads OFF.
 2. OFF MUST keep `B1h 00 18` (79 Hz): today's init, byte for byte.
 3. 60 HZ MUST send RTNA 16 (`B1h 00 10`), 118.6 Hz: 1.98 frames in 1/60 s, 0.99 in 1/120 s. 50 HZ MUST send RTNA 19 (`B1h 00 13`), 99.9 Hz: 2.00 frames in 1/50 s, 1.00 in 1/100 s. DIVA stays 00 throughout.
-4. The rate is a type, `chimera_hal::panel::FrameRate`; its constructor takes RTNA's clocks and refuses the datasheet's prohibited 0–15 at compile time. `panel::init` and `panel::tend` take it, so the health check's re-init (ADR 0326) MUST send the chosen rate, not the table's.
+4. The rate is a type, `chimera_hal::panel::FrameRate`; its constructor is private, so the only rates are its consts `STOCK`, `HZ119` and `HZ100`, each checked against the datasheet's prohibited RTNA 0–15 when the const is built. `panel::init` and `panel::tend` take it, so the health check's re-init (ADR 0326) MUST send the chosen rate, not the table's.
 5. A change applies live, one FRMCTR1 write from `apply_theme`; no restart.
 
 ## Check
@@ -34,6 +34,7 @@ A camera exposure of T seconds collects f × T frames of ripple. When that count
 ## Consequences
 - The datasheet gives fosc only as 615 kHz with a ±10 % allowance (§ 7.3's example); this unit's oscillator is unmeasured. At −10 % 60 HZ would be 107 Hz, 1.78 frames in 1/60 s: better than OFF's 1.32 but not clean. The owner's filming is the measurement this rests on; if a unit's band persists, a finer RTNA step is the next lever.
 - A faster scan may draw slightly more panel current; unmeasured. No CPU or SPI cost: the framebuffer's flushes are ours and do not follow the scan.
+- The health check reads RDDPM, MADCTL and COLMOD back (ADR 0332), not FRMCTR1: a byte the link garbles there goes unseen until the next re-init, the same blind spot as the rest of init's registers. Its only effect is a frame rate off the chosen one.
 - Flash: bank 1 grows 532 B in the default build, 460 B with ORBIT, 460–676 B across the 13 budgeted sets (measured against 30061a9a; `tools/bank1-budget.txt` names this ADR). About two thirds is closed-door data (the spec, codes and names, the page, leaf and row); the rest is the FRMCTR1 write in `apply_theme`, the substitution in `panel::init` and the block's match arms. Bank 2: +128 B default, +32 B ORBIT. The owner allowed the growth. RAM: one byte for the setting, one focus slot (page id 122).
 - SETTINGS now has 33 values, past one word: `ed since`'s SETTINGS mask (`console/ed/since.rs`, `SETTINGS_WORDS`) takes two.
 - The editor's settings schema gains the CAMERA page; its fixture in chimera-releases must be regenerated.
