@@ -57,6 +57,7 @@ types, and reverb) and a master compressor.
 | `chimera-screen` | The editor's glyph renderer (headless UI, WASM) |
 | `chimera-desktop` | The desktop simulator and importers |
 | `chimera-utils` | Host tools: A/B renders, budget measures, image seals |
+| `chimera-tools` | The check tools: file size, lint ratchets, headers |
 | `chimera-bootloader` | A jump stub, never shipped |
 
 `tools/` holds the Python checks and the USB tool (`chimera-usb.py`).
