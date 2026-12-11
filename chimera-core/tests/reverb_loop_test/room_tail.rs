@@ -288,6 +288,29 @@ fn room_rt60_tracks_decay_to_2_s() {
     }
 }
 
+/// LOOPS and DIFFUSE up don't shorten DECAY 1's 1 kHz octave: it read 10-18 %
+/// short at θ 90° and DIFFUSE 1 (private #373), now within 10 % of 2.0 s.
+#[test]
+fn room_rt60_holds_at_high_loops_and_diffuse() {
+    let mut room = params(1.0);
+    (room.damping, room.smear, room.time) = (0.0, 0.0, 1.0);
+    for (loops, diffuse, size) in [
+        (1.0, 1.0, 0.0),
+        (1.0, 1.0, 0.5),
+        (1.0, 1.0, 1.0),
+        (0.5, 1.0, 0.5),
+        (1.0, 0.5, 0.0),
+    ] {
+        (room.shape, room.diffuse, room.size) = (loops, diffuse, size);
+        let rt = band_rt60(&room, 1_000.0);
+        println!("LOOPS {loops} DIFFUSE {diffuse} SIZE {size}: 1 kHz RT60 {rt:.3} s");
+        assert!(
+            (rt / 2.0 - 1.0).abs() <= 0.1,
+            "LOOPS {loops} DIFFUSE {diffuse} SIZE {size}: {rt} s against 2.0"
+        );
+    }
+}
+
 /// DAMP is in the loop: 1.5 kHz against 10 kHz shortens the 4 kHz octave
 /// by 30 % or more and leaves 500 Hz within 5 %. TONE is at the input: 10
 /// → 2.5 kHz pulls the tail's centroid down, its 1 kHz RT60 within 5 %.

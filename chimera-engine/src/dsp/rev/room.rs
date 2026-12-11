@@ -272,6 +272,21 @@ fn slow(g4: f32, k: f32) -> f32 {
     (1.0 + 4.8 * g4) * (1.37 - 0.37 * k)
 }
 
+/// How much sooner the loops' reflection (LOOPS, sin θ) lets the tail go,
+/// as a share of the trip: `COUPLED.0` flat, plus g⁴ of the stage allpass
+/// times `COUPLED.1` at SIZE 1 and `COUPLED.2` more at k 0.4. Fitted to the
+/// 1 kHz RT60 at DECAY 1 over θ 0–90°, DIFFUSE 0–1 and SIZE 0–1, DAMP open:
+/// without it the tail read 6–26 % short at high LOOPS and DIFFUSE.
+const COUPLED: (f32, f32, f32) = (0.015, 0.525, 0.15);
+
+/// The trip's scale at reflection `sin_theta`, stage allpass `g4` and
+/// delay scale `scale` (0.4 → 1).
+#[inline(always)]
+fn coupled(sin_theta: f32, g4: f32, scale: f32) -> f32 {
+    let small = (1.0 - scale) * (1.0 / (1.0 - K_MIN));
+    1.0 - sin_theta * (COUPLED.0 + g4 * (COUPLED.1 + COUPLED.2 * small))
+}
+
 /// Line `w`'s write slot at head `h` (mod `m`), at offset `off`, and
 /// its `reads`' (index, depth behind the write) slots, into `base`; `len`
 /// shortened to the samples that run before any of them wraps. A read
@@ -361,7 +376,7 @@ impl Room {
                 for s in 0..2 {
                     let d = self.to[l][s] as f32;
                     let kk = d * (1.0 / (DELAY_MS[l][s] * PER_MS));
-                    let len = d + AP[l][s] as f32 * slow(g4, kk);
+                    let len = (d + AP[l][s] as f32 * slow(g4, kk)) * coupled(self.t_cs.1, g4, kk);
                     self.t_g[l][s] = pow2(per * len).min(MAX_GAIN);
                 }
             }
