@@ -426,6 +426,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "chimera-tools"
+version = "0.4.0"
+dependencies = [
+ "regex",
+ "serde_json",
+]
+
+[[package]]
 name = "chimera-utils"
 version = "0.4.0"
 dependencies = [
