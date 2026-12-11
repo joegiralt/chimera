@@ -1,0 +1,16 @@
+[package]
+name = "chimera-tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# The repo's checks, budgets and release tools, host only: light enough to
+# build in CI's tools job before anything else (chimera#81). chimera-utils
+# keeps the DSP A/B work, which links the engine.
+[dependencies]
+regex = "1.12"
+serde_json = "1.0"
+
+[lints]
+workspace = true
