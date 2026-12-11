@@ -136,9 +136,10 @@ impl ToneTom {
                 seed,
                 0.05,
                 FilterMode::Lp12,
-                (4.0 * f0).min(12_000.0),
+                // Never under 3 kHz, NOISE to 1.2 (chimera-releases#25).
+                (4.0 * f0).clamp(3_000.0, 12_000.0),
                 0.0,
-                0.6 * k[4],
+                1.2 * k[4],
             ),
             drive: k[6],
             hard: k[7],

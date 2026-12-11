@@ -197,7 +197,7 @@ static SPECS: [MachineSpec; Machine::SLICE_1] = [
             k("DECAY", "DEC", expo_(0.08, 2.0), 70, Time),
             k("SWEEP", "SWP", lin_(0.0, 24.0), 30, FSemis),
             k("SWEEP TIME", "SWPT", expo_(0.004, 0.3), 40, Time),
-            k("NOISE", "NOIS", lin_(0.0, 0.6), 20, Amount),
+            k("NOISE", "NOIS", lin_(0.0, 1.2), 10, Amount),
             k("DAMP", "DAMP", AMOUNT, 20, Amount),
             k("DRIVE", "DRIV", AMOUNT, 0, Amount),
             k("DRIVE TYPE", "DTYP", AMOUNT, 0, Amount),
@@ -828,9 +828,9 @@ fn tom(r: &Read) -> TomParams {
     }
 }
 
-/// TOM's noise low-pass: four times the pitch, at most 12 kHz.
+/// TOM's noise low-pass: four times the pitch, 3 to 12 kHz (chimera-releases#25).
 fn tom_noise(pitch: Hz) -> Hz {
-    Hz::new((4.0 * pitch.get()).min(12_000.0))
+    Hz::new(crate::dsp::clampf(4.0 * pitch.get(), 3_000.0, 12_000.0))
 }
 
 /// `Burst::clap`, machines.rs:1236.
