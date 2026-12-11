@@ -3,10 +3,10 @@
 
 # 0391. A DRUM slot holds its kit
 
-- **Status:** Accepted (2026-12-11)
+- **Status:** Proposed (2026-12-11)
 - **Deciders:** owner (bank 1 growth, below), firmware
 - **Applies to:** `chimera-engine/src/project/pool.rs`, `pool/index.rs`, `mod.rs` (`save_part_to`, `load_part`, `program_load`, `program_load_clean`), `marks.rs`, `guard.rs`, `codec/check.rs` (a `Slot`'s records), `kit_library.rs` and `kit_library/kern.rs` (`KitDoor`); `chimera-core/src/ui/midi/program.rs`
-- **Supersedes in part:** [0305](0305-a-drum-parts-kit-travels-with-its-library-sound.md) decisions 11 and 17 (a slot load and the Part's mark weigh the Sound alone) and its rejected alternative "the kit inside the pool's slots".
+- **Would supersede in part:** [0305](0305-a-drum-parts-kit-travels-with-its-library-sound.md) decisions 11 and 17 (a slot load and the Part's mark weigh the Sound alone) and its rejected alternative "the kit inside the pool's slots".
 
 ## Context
 A pool slot holds a Sound's records and, while the Sound has no map, the Part's kept map record (private #815, #862). It holds no kit, so on a DRUM Part (private #1050):
@@ -40,7 +40,7 @@ ADR 0305 put the kit in the library file (905 B: a `Kit` of 157 B and 12 `KitSou
 
 ## Consequences
 - A DRUM slot costs 905 B more of the 160 KiB arena; the meter shows it. A 0.4 build reading a project saved by this one finds kit records in a `Slot` and refuses it as `Corrupt`; no user has one yet.
-- **Bank 1 grows by 1,328 B on `orbit`, an ADR 0198 exception the owner approved on 2026-12-11** (909,872 B against its line of 908,544 B, on main 4a276691 merged in, stamped clean). The other sets grow by 1,112 B (`bench-tape`) to 1,344 B (`default`, `bank2-gate`); every line in `tools/bank1-budget.txt` is raised by its own measure. A compile-only spike of decisions 1–7 measured 1,320 B on `orbit`; the closed-door lossy flag and the program change's clean load added the rest.
+- **Bank 1 grows by 1,328 B on `orbit`, an ADR 0198 exception; the owner approved the growth on 2026-12-11 (1,320 B measured on the spike)** (909,872 B against its line of 908,544 B, on main 4a276691 merged in, stamped clean). The other sets grow by 1,112 B (`bench-tape`) to 1,344 B (`default`, `bank2-gate`); every line in `tools/bank1-budget.txt` is raised by its own measure. A compile-only spike of decisions 1–7 measured 1,320 B on `orbit`; the closed-door lossy flag and the program change's clean load added the rest.
 - **Bank 2 grows by 704 B on `orbit`** (744,992 → 745,696 B), 800 B on `default` and 768 B on `bank2-gate`; `tools/bank2-budget.txt`'s lines are raised by each. The kit's next code goes to another region's groups.
 - **RAM:** `ProjectCheck` +8 B (a 6-B `KitScan` and a `u16`, measured on the host). `Kits` and the recall copies are unchanged. Each DRUM slot takes about 905 B more of the 160 KiB arena (ADR 0305's file figure, not measured in the pool).
 - No cycles a voice: everything here runs on the UI thread.
