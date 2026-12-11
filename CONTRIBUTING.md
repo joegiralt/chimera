@@ -75,7 +75,7 @@ These hold for every change, and the checks enforce most of them.
   0348). An exception is `#[expect(lint, reason = "why")]`, never a bare
   `#[allow]`. The lints too big to clean at once (unwraps, casts, `let
   _`, wildcard arms and more) are per-file ratchets like the names':
-  `tools/lint_ratchet.py`, its baselines in `tools/*-baseline.txt`, never
+  `chimera-tools lint-ratchet`, its baselines in `tools/*-baseline.txt`, never
   silenced (`LINTS_LOWER=1 just clippy-main` lowers them; chimera#30
   burns them down).
 - No heap allocation in the audio callback. The audio thread never
