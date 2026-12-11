@@ -4,7 +4,8 @@
 //! SYSTEM's PUSH ENCODERS through the UI (ADR 0140): a push let go with no
 //! turn sets the cell to its default, a turn while pushed steps a tenth,
 //! MIX wins over the push, cells with no value take nothing, OFF changes
-//! nothing, and a value cell's band hints the pushes.
+//! nothing, and a value cell's band hints the pushes. The editor's
+//! double-click, `ed set <addr> default`, lands where a push does.
 
 #![cfg(feature = "push-encoders")]
 
@@ -13,6 +14,7 @@ mod screen;
 
 use chimera_core::addr::ParamAddr;
 use chimera_core::block::ParamKind;
+use chimera_core::console::{EdAddr, Round};
 use chimera_core::params::EngineType;
 use chimera_core::project::PartId;
 use chimera_core::ui::block_def::PageAt;
@@ -22,6 +24,7 @@ use chimera_core::ui::push::{self, Push, PushStep};
 use chimera_core::ui::view;
 use chimera_core::ui::{UiState, hint, theme};
 use chimera_hal::{ALL_ENCODERS, ButtonId, ButtonState, Controls, Edges, EncoderId, Ms};
+use common::console_fake::{Fake, ask};
 use screen::render_ui;
 
 /// One frame: turns, pushes, MIX.
@@ -324,6 +327,25 @@ fn takes_push(ui: &UiState, slot: usize) -> bool {
         && !view::is_dimmed(&cell, sound, &ctx)
 }
 
+/// The editor's double-click on `cell`: `ed set <addr> default`, applied
+/// as the UI pass applies it; the cell's stored value after.
+fn double_click(ui: Box<UiState>, cell: ParamAddr, slot: usize) -> f32 {
+    let mut fake = Fake::new();
+    fake.ui = ui;
+    let part = PartId::ALL[0];
+    let addr = if cell.block.is_pad() {
+        EdAddr::on_pad(fake.ui.project().selected_pad(part), cell)
+    } else {
+        EdAddr::shown(cell, Round::Shared)
+    }
+    .unwrap();
+    let said = ask(&mut fake, &format!("ed set {addr} default\n"));
+    assert_eq!(said, "OK queued\n", "{addr}");
+    chimera_core::bank2::DOOR_CELL.open_host_if_linked();
+    chimera_core::bank2::ed_apply(fake.ed.as_mut().unwrap(), &mut fake.ui);
+    fake.ui.stored_values_for_test()[slot]
+}
+
 /// A push lands where a fresh Sound is (ADR 0389, chimera#62): on every
 /// page of each engine, on INIT and with each choice made, a cell that
 /// takes a push, turned off its value and pushed, reads what the fresh
@@ -356,18 +378,37 @@ fn every_push_lands_where_a_fresh_sound_is() {
                     let moved = |ui: &UiState| {
                         (ui.stored_values_for_test()[slot] - held[slot]).abs() > 1e-6
                     };
+                    let mut turned = Vec::new();
                     for detents in [5, -5] {
                         let turn = Frame {
                             enc: vec![(enc, detents)],
                             ..Frame::default()
                         };
                         feed(&mut ui, turn);
+                        turned.push(detents);
                         if moved(&ui) {
                             break;
                         }
                     }
                     if !moved(&ui) {
                         continue;
+                    }
+                    // The editor turns the same cell the same way, then
+                    // double-clicks it.
+                    let mut editor = fresh(engine, choice, Some(at));
+                    for detents in turned {
+                        let turn = Frame {
+                            enc: vec![(enc, detents)],
+                            ..Frame::default()
+                        };
+                        feed(&mut editor, turn);
+                    }
+                    let clicked = double_click(editor, cell.unwrap(), slot);
+                    if (clicked - want).abs() > 1e-5 {
+                        bad.push(format!(
+                            "{engine:?} {choice:?} {} {cell:?}: double-clicked {clicked}, fresh {want}",
+                            ui.page_def().name,
+                        ));
                     }
                     tap(&mut ui, enc);
                     let got = ui.stored_values_for_test()[slot];

@@ -16,6 +16,7 @@ use crate::dsp::drum::types::{Kit, Pad, PadId};
 use crate::dsp::modulator::EnvSlot;
 use crate::params::{EngineType, ParamSnapshot};
 use crate::preset::Sound;
+use crate::project::PartId;
 
 /// The Part a push reads its choices from.
 #[derive(Clone, Copy)]
@@ -134,7 +135,12 @@ fn blocks() -> impl Iterator<Item = BlockRef> {
 
 /// `at` on a fresh Sound under the choices of `ui`'s active Part.
 pub(super) fn default_on(ui: &crate::ui::UiState, at: ParamAddr) -> Option<f32> {
-    let part = ui.active_part;
+    default_in(ui, ui.active_part, at)
+}
+
+/// `at` on a fresh Sound under Part `part`'s choices, a pad cell's its
+/// selected pad's: a push's default, and `ed set <addr> default`'s.
+pub fn default_in(ui: &crate::ui::UiState, part: PartId, at: ParamAddr) -> Option<f32> {
     let now = Now {
         blocks: &ui.read(part),
         engine: ui.project.part(part).sound.engine(),

@@ -1,7 +1,8 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `ed set <addr> <value>`: the value resolved here, bank 2's, queued for
+//! `ed set <addr> <value|default>`: the value resolved here (`default`
+//! at the pass: a push's, ADR 0389), bank 2's, queued for
 //! the shell's UI pass, which applies it as a knob turn (`UiState::edit_to`,
 //! ADR 0112's glide): never a snap, never a zipper. A pad's lands on that
 //! pad, whichever the box has selected (ADR 0285); a Part's on that Part,
@@ -16,7 +17,7 @@ use super::project::ProjectCmd;
 use super::route::{RouteCell, RouteDest, RouteTo};
 use super::schema::Hashes;
 use super::value::{engine_of, find};
-use super::{EdAddr, EdValue, OptIndex};
+use super::{EdAddr, EdTo, EdValue, OptIndex};
 use crate::project::Line;
 use crate::project::PartId;
 use crate::ui::UiState;
@@ -84,6 +85,46 @@ impl Taken {
     }
 }
 
+/// A set as queued: its value, or the default it lands on.
+#[derive(Clone, Copy)]
+struct Queued {
+    taken: Taken,
+    addr: EdAddr,
+    want: Want,
+}
+
+impl Queued {
+    /// A slot nothing is queued in (`len` says so).
+    const SPARE: Queued = Queued {
+        taken: Taken::Bus,
+        addr: EdAddr::SPARE,
+        want: Want::To(To::Num(0.0)),
+    };
+
+    /// As it lands on Part `at`: a default read at the pass, under the
+    /// choices the Part has then (a TYPE queued before it counts).
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.land"))]
+    fn land(self, ui: &mut UiState, at: PartId) -> Pending {
+        let to = match self.want {
+            Want::To(to) => to,
+            Want::Fresh => fresh_to(ui, at, self.addr),
+        };
+        Pending {
+            taken: self.taken,
+            addr: self.addr,
+            to,
+        }
+    }
+}
+
+/// What a set asks for: a value, or `default`: what a push gives.
+#[derive(Clone, Copy)]
+enum Want {
+    To(To),
+    Fresh,
+}
+
+/// A set as it lands: its value resolved.
 #[derive(Clone, Copy)]
 struct Pending {
     taken: Taken,
@@ -91,13 +132,33 @@ struct Pending {
     to: To,
 }
 
-impl Pending {
-    /// A slot nothing is queued in (`len` says so).
-    const SPARE: Pending = Pending {
-        taken: Taken::Bus,
-        addr: EdAddr::SPARE,
-        to: To::Num(0.0),
-    };
+/// `a`'s default on Part `at`, a push's (ADR 0389): a fresh Sound's value
+/// under the Part's choices, a pad cell's under its own pad's; else its
+/// spec's. Read with the pad selected, as its turn lands.
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.fresh_to"))]
+fn fresh_to(ui: &mut UiState, at: PartId, a: EdAddr) -> To {
+    let cell = a.param();
+    let was = ui.project().selected_pad(at);
+    if let Some(pad) = a.pad() {
+        ui.project_mut().select_pad(at, pad);
+    }
+    // Without push encoders there is no push: the spec's default.
+    #[cfg(feature = "push-encoders")]
+    let fresh = crate::ui::feel::fresh::default_in(ui, at, cell);
+    #[cfg(not(feature = "push-encoders"))]
+    let fresh = None;
+    let value = fresh
+        .or_else(|| cell.spec().map(|spec| spec.default))
+        .unwrap_or_default();
+    ui.project_mut().select_pad(at, was);
+    // A choice stores its option's index.
+    let names = fmt_of(ui, a)
+        .and_then(super::describe::names)
+        .unwrap_or(&[]);
+    (0..=u8::MAX)
+        .take(names.len())
+        .find(|&option| f32::from(option).to_bits() == value.to_bits())
+        .map_or(To::Num(value), |option| To::Opt(OptIndex::new(option)))
 }
 
 /// A set's value: a choice's option, or a continuous param's number.
@@ -228,7 +289,7 @@ impl Refusals {
 /// array), the turns refused since `ed since` last said so, and its copy of
 /// what it last reported.
 pub struct EdState {
-    items: [Pending; CAP],
+    items: [Queued; CAP],
     len: u8,
     /// `ed part`'s Part, for the same pass: the last asked wins.
     part: Option<PartId>,
@@ -251,7 +312,7 @@ impl EdState {
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.new"))]
     pub const fn new() -> Self {
         EdState {
-            items: [Pending::SPARE; CAP],
+            items: [Queued::SPARE; CAP],
             len: 0,
             part: None,
             refused: [Refusals::new(), Refusals::new()],
@@ -269,11 +330,11 @@ impl EdState {
     }
 
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.push"))]
-    fn push(&mut self, taken: Taken, addr: EdAddr, to: To) -> Pushed {
+    fn push(&mut self, taken: Taken, addr: EdAddr, want: Want) -> Pushed {
         match self.items.get_mut(usize::from(self.len)) {
             None => Pushed::Full,
             Some(slot) => {
-                *slot = Pending { taken, addr, to };
+                *slot = Queued { taken, addr, want };
                 self.len += 1;
                 Pushed::Queued
             }
@@ -456,11 +517,13 @@ impl EdState {
     pub fn apply(&mut self, ui: &mut UiState) {
         let mut i = 0;
         while i < usize::from(self.len) {
-            if let Some(&p) = self.items.get(i)
-                && let Some(at) = p.taken.lands(ui)
-                && let Some(why) = turn(ui, at, p)
+            if let Some(&queued) = self.items.get(i)
+                && let Some(at) = queued.taken.lands(ui)
             {
-                self.refuse(at, p.addr, why, false);
+                let landing = queued.land(ui, at);
+                if let Some(why) = turn(ui, at, landing) {
+                    self.refuse(at, queued.addr, why, false);
+                }
             }
             i += 1;
         }
@@ -753,7 +816,7 @@ fn queued(p: Pushed, w: &mut dyn Write) -> fmt::Result {
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.set"))]
 pub(super) fn set(
     addr: EdAddr,
-    val: EdValue,
+    val: EdTo,
     ui: &UiState,
     q: Option<&mut EdState>,
     w: &mut dyn Write,
@@ -776,8 +839,12 @@ pub(super) fn set(
         addr.write(w)?;
         return w.write_str(DIMMED.get());
     }
-    let to = match resolve(ui, addr, val) {
-        Ok(to) => to,
+    let resolved = match val {
+        EdTo::Default => Ok(Want::Fresh),
+        EdTo::Value(val) => resolve(ui, addr, val).map(Want::To),
+    };
+    let want = match resolved {
+        Ok(want) => want,
         Err(why) => {
             w.write_str(SET.get())?;
             addr.write(w)?;
@@ -786,7 +853,7 @@ pub(super) fn set(
             return w.write_char('\n');
         }
     };
-    match q.push(taken, addr, to) {
+    match q.push(taken, addr, want) {
         Pushed::Full => w.write_str(BUSY.get()),
         Pushed::Queued => w.write_str(QUEUED.get()),
     }
