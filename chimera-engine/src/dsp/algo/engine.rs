@@ -44,8 +44,39 @@ pub use cost::SpanReach;
 pub struct FormantView {
     pub fc: [f32; OPS],
     pub bw_eff: [f32; OPS],
+    /// Each operator's SKIRT as the voice latched it at its note-on: the
+    /// grain it plays, whatever the stored SKIRT is now.
+    pub skirt: Skirts,
     /// A voice of the Part sounds; else the view is the stored params'.
     pub sounding: bool,
+}
+
+// The audio publishes a view a Part and the UI copies one a frame: the
+// SKIRTs ride in the padding after `sounding` (private #493).
+const _: () = assert!(core::mem::size_of::<FormantView>() == 52);
+
+/// Six operators' SKIRTs, two bits each, operator `i` at bit `2i`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Skirts(u16);
+
+impl Skirts {
+    /// Every operator at S0.
+    pub const S0: Skirts = Skirts(0);
+
+    pub const fn of(s: [Skirt; OPS]) -> Skirts {
+        let mut bits = 0;
+        let mut i = 0;
+        while i < OPS {
+            bits |= (s[i] as u16) << (2 * i);
+            i += 1;
+        }
+        Skirts(bits)
+    }
+
+    /// Operator `i`'s, `i` below `OPS`.
+    pub fn get(self, i: usize) -> Skirt {
+        Skirt::ALL[usize::from(self.0 >> (2 * i) & 3)]
+    }
 }
 
 /// Each Part's view: the audio publishes them all, the UI reads the
@@ -422,9 +453,10 @@ impl AlgoEngine {
         self.kernel.seed(voice.index() as u8);
     }
 
-    /// The formant and noise operators' last `(fc, bw_eff)`, Hz.
-    pub fn formant_view(&self) -> [(f32, f32); OPS] {
-        self.view
+    /// The formant and noise operators' last `(fc, bw_eff)`, Hz, and
+    /// their latched SKIRTs.
+    pub fn formant_view(&self) -> FormantView {
+        FormantView::live(self.view, self.latch.map(|l| l.skirt))
     }
 
     /// Ruling 7: a sounding FRMT operator latched at SKIRT ≥ 1 runs two

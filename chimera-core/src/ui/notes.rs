@@ -11,10 +11,11 @@
 //! come to, the chart's feedback loops; ALGO PAGES' operator-first
 //! chains (ADR 0300). The compressor's KEY (ADR 0303): what each choice
 //! listens to, on MST's status line. The chorus's FLANGER and PHASER
-//! glyphs (ADR 0324, `chorus`).
+//! glyphs (ADR 0324, `chorus`). An OP page's band (`op_inset`).
 //! Why a Part is silent or quiet (`silent`).
 
 pub mod chorus;
+pub mod op_inset;
 pub mod silent;
 
 use crate::addr::{BlockRef, Op, ParamAddr};
@@ -141,6 +142,17 @@ pub enum Ask<'a> {
         braid: &'a crate::ui::glyph::Braid,
         drew: &'a mut bool,
     },
+    /// `op_inset::band`: operator `op`'s envelope, inset and band key.
+    OpBand {
+        algo: &'a AlgoParams,
+        live: &'a crate::dsp::algo::engine::FormantView,
+        op: Op,
+        out: &'a mut Option<(
+            crate::dsp::algo::env::EnvRates,
+            crate::ui::op_page::Inset,
+            u32,
+        )>,
+    },
 }
 
 /// The page an operator's cell is on: one parameter across OP1-OP6, the
@@ -208,6 +220,12 @@ pub(crate) fn ask_in(a: Ask<'_>) {
             soft,
         } => blank(on, (x, y, px), ink, soft),
         Ask::Chorus { on, braid, drew } => *drew = chorus::draw(on, braid),
+        Ask::OpBand {
+            algo,
+            live,
+            op,
+            out,
+        } => *out = Some(op_inset::band(algo, live, op)),
     }
 }
 
