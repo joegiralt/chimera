@@ -1,7 +1,7 @@
 <!-- Copyright (C) 2026 Joe Giralt -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# 0390. ROOM's decay law carries LOOPS and DIFFUSE
+# 0397. ROOM's decay law carries LOOPS and DIFFUSE
 
 - **Status:** Proposed (2026-12-11)
 - **Deciders:** owner

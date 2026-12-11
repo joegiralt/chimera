@@ -231,7 +231,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // then the free ring on release (ADR 0062).
     ("two_parts_two_pairs", 0x7e10d802c9627660),
     ("reverb_send_off", 0x94afe72821ee8659), // ADR 0049 INIT, then the ADR 0050 output trim
-    ("reverb_send_on", 0x5866b59e47ace407), // ADR 0049 INIT, the ADR 0050 output trim, then ADR 0278 send taper, ADR 0389 allpass deadband and ADR 0390 ROOM law
+    ("reverb_send_on", 0x5866b59e47ace407), // ADR 0049 INIT, the ADR 0050 output trim, then ADR 0278 send taper, ADR 0396 allpass deadband and ADR 0397 ROOM law
     ("six_voice_chord", 0x38adad839982e05d), // ADR 0049 INIT, then the ADR 0050 output trim
                                             // Every row re-recorded for ADR 0109's master gain and soft knee.
 ];

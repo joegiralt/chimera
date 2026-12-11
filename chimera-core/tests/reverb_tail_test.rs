@@ -126,7 +126,7 @@ fn excess_db(l: &[f32]) -> f64 {
 /// The tail's high band never more than 10 dB brighter than its own body:
 /// the dark late tail carries no hiss. 02d039e5 (the gate alone) reached
 /// +20.9 to +30.4 dB. QUAD read +5.8 dB with every allpass write truncating
-/// and +9.4 once they round from 6 LSB up (ADR 0389): the tail now runs to
+/// and +9.4 once they round from 6 LSB up (ADR 0396): the tail now runs to
 /// the grid's floor, under -100 dBFS, where the rounding is the hiss.
 #[test]
 fn a_dark_tail_stays_dark() {

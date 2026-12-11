@@ -1,7 +1,7 @@
 <!-- Copyright (C) 2026 Joe Giralt -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# 0389. QUAD's allpass writes round above a 6 LSB deadband
+# 0396. QUAD's allpass writes round above a 6 LSB deadband
 
 - **Status:** Proposed (2026-12-11)
 - **Deciders:** owner

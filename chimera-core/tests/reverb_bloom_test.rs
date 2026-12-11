@@ -739,7 +739,7 @@ fn bloom_noise_and_loudness() {
     let (rv, pc) = (fresh(&p), RefCell::new(p));
     let (qv, qc) = (fresh(&q), RefCell::new(q));
     check_sustained_loudness(&mut bus(&rv, &pc), &mut bus(&qv, &qc));
-    // QUAD's floor fell 1 dB with ADR 0389: 7.5 and 9.5 become 9.0 and 11.0.
+    // QUAD's floor fell 1 dB with ADR 0396: 7.5 and 9.5 become 9.0 and 11.0.
     for (diffuse, extra) in [(p.diffuse, 9.0), (1.0, 11.0)] {
         let p = ReverbParams {
             diffuse,
