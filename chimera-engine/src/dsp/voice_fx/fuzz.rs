@@ -254,8 +254,36 @@ impl Fuzz {
         }
     }
 
+    /// `block`, then a NaN or inf in the memory forgotten (private #694):
+    /// once a block, so a bad sample costs its own block, never the note.
     #[inline(always)]
     fn run_aa<const AA: bool>(&mut self, buf: &mut [f32; BLOCK_SIZE], e: &Ends, glide: bool) {
+        self.block::<AA>(buf, e, glide);
+        if !self.is_finite() {
+            *self = Self::new();
+        }
+    }
+
+    /// Every stage's memory finite.
+    #[inline(always)]
+    fn is_finite(&self) -> bool {
+        [
+            self.q1,
+            self.s2,
+            self.c2.x,
+            self.c2.big,
+            self.s3,
+            self.c3.x,
+            self.c3.big,
+            self.lp,
+            self.hp,
+        ]
+        .iter()
+        .all(|v| v.is_finite())
+    }
+
+    #[inline(always)]
+    fn block<const AA: bool>(&mut self, buf: &mut [f32; BLOCK_SIZE], e: &Ends, glide: bool) {
         let ([s, t, v], m, g) = (e.pots, e.mix, e.gate);
         if g == (0.0, 0.0) {
             // Shut: the next open starts from silence, not stale memory.
@@ -537,6 +565,23 @@ mod tests {
             core::array::from_fn(|i| if i % 7 < 3 { 1e30 } else { -1e30 });
         fz.run(&mut x, &e, false);
         assert!(x.iter().all(|v| v.is_finite() && v.abs() < 4.0), "{x:?}");
+    }
+
+    /// A NaN or inf poisons only its own block: the next plays from rest,
+    /// the gate still open (private #694).
+    #[test]
+    fn a_nan_or_inf_does_not_latch() {
+        let e = steady([1.0, 0.5, 0.5], 1.0);
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let (mut fz, mut rest) = (Fuzz::new(), Fuzz::new());
+            let mut x = sine(0, 0.9, 220.0);
+            x[17] = bad;
+            fz.run(&mut x, &e, false);
+            let (mut y, mut z) = (sine(1, 0.9, 220.0), sine(1, 0.9, 220.0));
+            fz.run(&mut y, &e, false);
+            rest.run(&mut z, &e, false);
+            assert_eq!(y.map(f32::to_bits), z.map(f32::to_bits), "{bad}");
+        }
     }
 
     #[test]
