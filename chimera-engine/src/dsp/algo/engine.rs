@@ -53,7 +53,10 @@ pub struct FormantView {
 
 // The audio publishes a view a Part and the UI copies one a frame: the
 // SKIRTs ride in the padding after `sounding` (private #493).
-const _: () = assert!(core::mem::size_of::<FormantView>() == 52);
+const _: () = assert!(
+    core::mem::size_of::<FormantView>() == 52,
+    "the SKIRTs fit the view's padding"
+);
 
 /// Six operators' SKIRTs, two bits each, operator `i` at bit `2i`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,11 +66,11 @@ impl Skirts {
     /// Every operator at S0.
     pub const S0: Skirts = Skirts(0);
 
-    pub const fn of(s: [Skirt; OPS]) -> Skirts {
-        let mut bits = 0;
+    pub fn of(s: [Skirt; OPS]) -> Skirts {
+        let mut bits = 0_u16;
         let mut i = 0;
-        while i < OPS {
-            bits |= (s[i] as u16) << (2 * i);
+        while let Some(skirt) = s.get(i) {
+            bits |= u16::from(skirt.code()) << (2 * i);
             i += 1;
         }
         Skirts(bits)
@@ -75,7 +78,7 @@ impl Skirts {
 
     /// Operator `i`'s, `i` below `OPS`.
     pub fn get(self, i: usize) -> Skirt {
-        Skirt::ALL[usize::from(self.0 >> (2 * i) & 3)]
+        Skirt::from_code(u8::try_from(self.0 >> (2 * i) & 3).unwrap_or(u8::MAX))
     }
 }
 

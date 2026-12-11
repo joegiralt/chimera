@@ -166,15 +166,16 @@ fn control(i: Input, out: &mut FmtBuf) {
 /// `·` and `x`'s key's low four hex digits. Chars, not a literal: no
 /// anonymous rodata left in bank 1.
 fn sysex_tag(x: SxKey, out: &mut FmtBuf) {
-    let _ = out.write_char('\u{b7}');
-    for shift in [12, 8, 4, 0] {
-        let nibble = (x.key() >> shift & 0xF) as u8;
-        let digit = if nibble < 10 {
-            b'0' + nibble
-        } else {
-            b'A' + nibble - 10
-        };
-        let _ = out.write_char(char::from(digit));
+    // A full buffer stops the tag where it is.
+    if out.write_char('\u{b7}').is_err() {
+        return;
+    }
+    for shift in [12_u32, 8_u32, 4_u32, 0_u32] {
+        if let Some(digit) = char::from_digit(x.key() >> shift & 0xF_u32, 16)
+            && out.write_char(digit.to_ascii_uppercase()).is_err()
+        {
+            return;
+        }
     }
 }
 
@@ -218,7 +219,7 @@ pub fn text(e: &Binding, fx: FxType, live: bool, out: &mut MapText) {
     // #890): `·3F2A`, no wider than PICKUP, so the label keeps its room.
     match e.input {
         Input::SysEx(x) => sysex_tag(x, &mut out.word),
-        _ => {
+        Input::Cc(..) | Input::Cc14(..) | Input::Nrpn(..) | Input::Pressure(_) => {
             let _ = out.word.write_str(word(k));
         }
     }

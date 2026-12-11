@@ -225,7 +225,7 @@ pub(crate) fn ask_in(a: Ask<'_>) {
             live,
             op,
             out,
-        } => *out = Some(op_inset::band(algo, live, op)),
+        } => *out = op_inset::band(algo, live, op),
     }
 }
 

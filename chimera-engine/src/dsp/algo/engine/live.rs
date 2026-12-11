@@ -33,7 +33,7 @@ impl FormantView {
     /// Operator `i`'s band is the live voice's: one sounds and has taken
     /// the operator's law.
     pub fn takes(&self, i: usize) -> bool {
-        self.sounding && self.fc[i] > 0.0
+        self.sounding && self.fc.get(i).is_some_and(|&fc| fc > 0.0)
     }
 
     /// `p` with no voice (spec § 6): each operator's FC and BW_eff at C4,

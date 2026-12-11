@@ -52,12 +52,18 @@ struct Walk {
     engine: EngineType,
 }
 
-/// The dumps asked for, one under way a `Port` and the Parts asked for
-/// on it meanwhile, each to follow once (private #1042).
+/// The dumps asked for, a `Port`'s each.
 #[derive(Clone, Copy)]
 pub struct ParamDump {
-    walks: [Option<Walk>; Port::COUNT],
-    queued: [PartSet; Port::COUNT],
+    ports: [PortDump; Port::COUNT],
+}
+
+/// A port's dump under way and the Parts asked for on it meanwhile, each
+/// to follow once (private #1042).
+#[derive(Clone, Copy)]
+struct PortDump {
+    walk: Option<Walk>,
+    queued: PartSet,
 }
 
 /// What a pass of a walk came to.
@@ -70,8 +76,10 @@ enum Pass {
 
 impl ParamDump {
     pub const REST: Self = Self {
-        walks: [None; Port::COUNT],
-        queued: [PartSet::EMPTY; Port::COUNT],
+        ports: [PortDump {
+            walk: None,
+            queued: PartSet::EMPTY,
+        }; Port::COUNT],
     };
 
     /// A request heard on `port`: the Part it names starts its dump
@@ -84,11 +92,13 @@ impl ParamDump {
         let Some(part) = named(who, project, editing) else {
             return;
         };
-        let i = port as usize;
-        match &self.walks[i] {
-            None => self.walks[i] = Some(Walk::of(part, project)),
+        let Some(d) = self.ports.get_mut(port as usize) else {
+            return;
+        };
+        match &d.walk {
+            None => d.walk = Some(Walk::of(part, project)),
             Some(w) if w.part == part => {}
-            Some(_) => self.queued[i] = self.queued[i].with(part),
+            Some(_) => d.queued = d.queued.with(part),
         }
     }
 
@@ -103,14 +113,15 @@ impl ParamDump {
     pub fn pump(&mut self, project: &Project, out: &OutPorts) {
         let rings = [Some(out.din), out.usb];
         let mut i = 0;
-        while i < Port::COUNT {
-            if let (Some(w), Some(ring)) = (self.walks[i].as_mut(), rings[i])
+        while let Some(d) = self.ports.get_mut(i) {
+            if let (Some(w), Some(Some(ring))) = (d.walk.as_mut(), rings.get(i))
                 && matches!(w.pass(project, ring), Pass::Done)
             {
-                self.walks[i] = match next(&mut self.queued[i]) {
-                    Some(p) => Some(Walk::of(p, project)),
-                    None => None,
-                };
+                // Not `Option::map`: its instance would be bank 1's.
+                d.walk = None;
+                if let Some(p) = next(&mut d.queued) {
+                    d.walk = Some(Walk::of(p, project));
+                }
             }
             i += 1;
         }
@@ -120,8 +131,7 @@ impl ParamDump {
 /// The lowest Part `q` holds, taken out of it.
 fn next(q: &mut PartSet) -> Option<PartId> {
     let mut i = 0;
-    while i < PartId::ALL.len() {
-        let p = PartId::ALL[i];
+    while let Some(&p) = PartId::ALL.get(i) {
         if q.contains(p) {
             *q = PartSet::from_bits(q.bits() & !PartSet::EMPTY.with(p).bits());
             return Some(p);

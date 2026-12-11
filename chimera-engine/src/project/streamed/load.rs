@@ -49,7 +49,15 @@ fn runs_absence(e: StoreError) -> Absence {
     match e {
         StoreError::NotFound => Absence::NotOnCard,
         StoreError::Corrupt => Absence::Missing,
-        _ => Absence::ReadFailed,
+        StoreError::NoCard
+        | StoreError::Unsupported(_)
+        | StoreError::Full
+        | StoreError::Timeout
+        | StoreError::VolumeChanged(_)
+        | StoreError::ReadOnly
+        | StoreError::Io
+        | StoreError::Busy
+        | StoreError::Streaming => Absence::ReadFailed,
     }
 }
 
