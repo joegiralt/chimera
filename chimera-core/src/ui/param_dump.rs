@@ -7,7 +7,8 @@
 //! on the Part's channel, out of the port that asked, then the end
 //! message. A walk of the chart kept between passes: each pass sends
 //! what fits half the port's ring, so DIN is paced by its own UART and
-//! the echo and PARAM OUT, which go first, always find room.
+//! the echo and PARAM OUT, which go first, always find room. Parts asked
+//! for on a port while its walk runs follow it, in Part order, each once.
 //!
 //! Bank 2's, an S4 group; called only from bank 2's `ui::midi`. Plain
 //! loops, no iterator chains: an adaptor's own symbol would be bank 1's.
@@ -21,7 +22,7 @@ use crate::midi_map::Mappable;
 use crate::nrpn::NrpnAddr;
 use crate::out_ring::{OUT_RING_LEN, OutPorts, OutRing};
 use crate::params::EngineType;
-use crate::project::{Loads, PartId, Project};
+use crate::project::{Loads, PartId, PartSet, Project};
 
 /// The dump leaves this much of a port's ring to the echo and PARAM OUT.
 const KEPT_FREE: usize = OUT_RING_LEN / 2;
@@ -51,11 +52,12 @@ struct Walk {
     engine: EngineType,
 }
 
-/// The dumps asked for, one a `Port`: a new ask on a port replaces its
-/// last.
+/// The dumps asked for, one under way a `Port` and the Parts asked for
+/// on it meanwhile, each to follow once (private #1042).
 #[derive(Clone, Copy)]
 pub struct ParamDump {
     walks: [Option<Walk>; Port::COUNT],
+    queued: [PartSet; Port::COUNT],
 }
 
 /// What a pass of a walk came to.
@@ -69,22 +71,31 @@ enum Pass {
 impl ParamDump {
     pub const REST: Self = Self {
         walks: [None; Port::COUNT],
+        queued: [PartSet::EMPTY; Port::COUNT],
     };
 
     /// A request heard on `port`: the Part it names starts its dump
-    /// there. A number or a channel with no Part asks nothing.
+    /// there, or follows the one under way. The Part under way asked
+    /// again goes on to its end: started over, a controller that keeps
+    /// asking would never hear it. A number or a channel with no Part
+    /// asks nothing.
     #[inline(never)]
     pub fn ask(&mut self, port: Port, who: DumpWho, project: &Project, editing: PartId) {
         let Some(part) = named(who, project, editing) else {
             return;
         };
-        self.walks[port as usize] = Some(Walk::of(part, project));
+        let i = port as usize;
+        match &self.walks[i] {
+            None => self.walks[i] = Some(Walk::of(part, project)),
+            Some(w) if w.part == part => {}
+            Some(_) => self.queued[i] = self.queued[i].with(part),
+        }
     }
 
     /// MIDI CONFIG › ECHO is off: nothing goes out, and a request heard
     /// meanwhile is never answered.
     pub fn silence(&mut self) {
-        self.walks = [None; Port::COUNT];
+        *self = Self::REST;
     }
 
     /// One pass: each port's dump goes on while its ring has room.
@@ -96,11 +107,28 @@ impl ParamDump {
             if let (Some(w), Some(ring)) = (self.walks[i].as_mut(), rings[i])
                 && matches!(w.pass(project, ring), Pass::Done)
             {
-                self.walks[i] = None;
+                self.walks[i] = match next(&mut self.queued[i]) {
+                    Some(p) => Some(Walk::of(p, project)),
+                    None => None,
+                };
             }
             i += 1;
         }
     }
+}
+
+/// The lowest Part `q` holds, taken out of it.
+fn next(q: &mut PartSet) -> Option<PartId> {
+    let mut i = 0;
+    while i < PartId::ALL.len() {
+        let p = PartId::ALL[i];
+        if q.contains(p) {
+            *q = PartSet::from_bits(q.bits() & !PartSet::EMPTY.with(p).bits());
+            return Some(p);
+        }
+        i += 1;
+    }
+    None
 }
 
 /// The Part `who` names: by number, the lowest on a channel (the one
