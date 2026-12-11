@@ -504,6 +504,27 @@ check-bank1 set:
 check-bank2 set:
     {{tools}} bank2-budget "{{set}}" {{elf}}
 
+# Every budgeted set built as `check` builds it, one row each: bank 1's
+# size, line and delta, and bank 2's where it has a line. A failed build
+# is a row, not a stop. To move the lines, `BANK1_LOWER=1` or
+# `BANK1_RAISE="ADR NNNN why"` (BANK2_* likewise) on `just check-firmware
+# check-bench`; a raise appends `; ADR NNNN +delta why (from old)`.
+bank-measure $CHIMERA_STAMP_CLEAN="1":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    mkdir -p target/bank1
+    row() {
+        local name=$1; shift
+        {{fw_build}} -q "$@" >/dev/null 2>&1 || { echo "$name BUILD FAILED"; return; }
+        rust-objcopy -R .bank2 -O binary {{elf}} "target/bank1/$name.bin"
+        {{tools}} bank-row "$name" "target/bank1/$name.bin" {{elf}}
+    }
+    row default
+    row orbit --features orbit
+    row bank2-gate --features bank2-gate
+    row orbit,usb-config-writer --features orbit,usb-config-writer
+    for f in {{bench_sets}}; do row "$f" --no-default-features --features "$f"; done
+
 # The .bk2's slot stubs and end markers (ADR 0272): chimera-utils checks
 # their bytes, the size and the 0xFF reserves; here, every gap from a
 # region's end symbol to its fixed point is 0xFF (lld's fill), each stub

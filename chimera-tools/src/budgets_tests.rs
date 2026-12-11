@@ -103,9 +103,17 @@ fn main_reads_the_bin() {
     let budget = folder.write("b.txt", "default 100  # ADR 0198\n");
     let bin = folder.write_bytes("a.bin", &[0; 100]);
     let args = ["default".to_owned(), bin, budget];
-    assert_eq!(bank1(&args, false), Ok(ExitCode::SUCCESS), "at its line");
+    assert_eq!(
+        bank1(&args, &Mending::default()),
+        Ok(ExitCode::SUCCESS),
+        "at its line"
+    );
     folder.write_bytes("a.bin", &[0; 200]);
-    assert_eq!(bank1(&args, false), Ok(ExitCode::FAILURE), "over it");
+    assert_eq!(
+        bank1(&args, &Mending::default()),
+        Ok(ExitCode::FAILURE),
+        "over it"
+    );
 }
 
 #[test]
@@ -117,13 +125,17 @@ fn bank1_lower_only_ever_lowers() {
     let bin = folder.write_bytes("a.bin", &[0; 6000]);
     let args = ["bench-algo,bank2".to_owned(), bin, budget];
     assert_eq!(
-        bank1(&args, true),
+        bank1(&args, &lowering_on()),
         Ok(ExitCode::FAILURE),
         "growth is never lowered away"
     );
     assert_eq!(folder.read("b.txt"), text, "the file untouched");
     folder.write_bytes("a.bin", &[0; 3000]);
-    assert_eq!(bank1(&args, true), Ok(ExitCode::SUCCESS), "lowered");
+    assert_eq!(
+        bank1(&args, &lowering_on()),
+        Ok(ExitCode::SUCCESS),
+        "lowered"
+    );
     let after = folder.read("b.txt");
     assert_eq!(
         load(&after),
@@ -334,7 +346,7 @@ fn over_the_line_by_65_fails() {
         "64 over"
     );
     let (verdict, out) = run("orbit", NM, &format!("orbit {}  # ADR 0272\n", USED - 65));
-    assert_eq!(verdict, Bank2::Fails, "{out}");
+    assert_eq!(verdict, Bank2::Over { used: USED }, "{out}");
     assert!(out.contains("65 B over"), "{out}");
 }
 
@@ -363,4 +375,194 @@ fn check_measures_each_bank2_set_in_the_file() {
     let sets: Vec<String> = load(&text).expect("loads").into_keys().collect();
     assert_eq!(sets, ["bank2-gate", "default", "orbit"], "the three sets");
     assert!(text.contains("ADR 0272"), "names its ADR");
+}
+
+fn lowering_on() -> Mending {
+    Mending {
+        lower: true,
+        raise: None,
+    }
+}
+
+fn raising_under(note: &str) -> Mending {
+    Mending {
+        lower: false,
+        raise: Some(RaiseNote::parse(note).expect("a raise note")),
+    }
+}
+
+#[test]
+fn a_raise_names_its_adr_first() {
+    assert_eq!(
+        RaiseNote::parse(" ADR 0402 GRAIN's data "),
+        Ok(RaiseNote {
+            adr: "ADR 0402".to_owned(),
+            why: "GRAIN's data".to_owned()
+        }),
+        "trimmed, split"
+    );
+    for bad in ["", "GRAIN's data", "for ADR 0402", "ADR 42 x"] {
+        assert!(RaiseNote::parse(bad).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn raise_sets_the_line_and_appends_its_adr() {
+    let text =
+        "# head\norbit,usb 7  # ADR 0260: u\norbit    900000  # ADR 0198: a; ADR 0202 +1 b\n";
+    let note = RaiseNote::parse("ADR 0402 GRAIN's data").expect("a note");
+    assert_eq!(
+        raise(text, "orbit", 900_000, 900_100, &note),
+        "# head\norbit,usb 7  # ADR 0260: u\norbit    900100  # ADR 0198: a; ADR 0202 +1 b; ADR 0402 +100 GRAIN's data (from 900000)\n",
+        "only orbit's line"
+    );
+    let bare = RaiseNote::parse("ADR 0402").expect("a note");
+    assert!(
+        raise(text, "orbit", 900_000, 900_100, &bare).contains("; ADR 0402 +100 (from 900000)\n"),
+        "no why"
+    );
+}
+
+#[test]
+fn bank1_raise_only_ever_raises() {
+    let folder = TestDir::new("bank1-raise");
+    let text = "default 5000  # ADR 0198: a\norbit 5000  # ADR 0198: b\n";
+    let budget = folder.write("b.txt", text);
+    let bin = folder.write_bytes("a.bin", &[0; 3000]);
+    let args = ["default".to_owned(), bin, budget];
+    let raising = raising_under("ADR 0402 why");
+    assert_eq!(
+        bank1(&args, &raising),
+        Ok(ExitCode::FAILURE),
+        "freed room is never raised"
+    );
+    assert_eq!(folder.read("b.txt"), text, "the file untouched");
+    folder.write_bytes("a.bin", &[0; 5064]);
+    assert_eq!(
+        bank1(&args, &raising),
+        Ok(ExitCode::SUCCESS),
+        "within slack"
+    );
+    assert_eq!(folder.read("b.txt"), text, "slack is no raise");
+    folder.write_bytes("a.bin", &[0; 6000]);
+    assert_eq!(
+        bank1(&args, &lowering_on()),
+        Ok(ExitCode::FAILURE),
+        "LOWER never raises"
+    );
+    assert_eq!(bank1(&args, &raising), Ok(ExitCode::SUCCESS), "raised");
+    let after = folder.read("b.txt");
+    assert_eq!(
+        load(&after),
+        Ok(budgets(&[("default", 6000), ("orbit", 5000)])),
+        "one line raised"
+    );
+    assert!(
+        after.contains("# ADR 0198: a; ADR 0402 +1000 why (from 5000)\n"),
+        "{after}"
+    );
+}
+
+#[test]
+fn bank2_raise_and_lower() {
+    let folder = TestDir::new("bank2-raise");
+    let over = format!("orbit {}  # ADR 0272: a\n", USED - 100);
+    let budget = folder.write("b.txt", &over);
+    let path = PathBuf::from(&budget);
+    assert_eq!(
+        bank2("orbit", NM, &path, &Mending::default()),
+        Ok(ExitCode::FAILURE),
+        "over fails"
+    );
+    assert_eq!(
+        bank2("orbit", NM, &path, &lowering_on()),
+        Ok(ExitCode::FAILURE),
+        "LOWER never raises"
+    );
+    assert_eq!(
+        bank2("orbit", NM, &path, &raising_under("ADR 0402 x")),
+        Ok(ExitCode::SUCCESS),
+        "raised"
+    );
+    assert_eq!(
+        folder.read("b.txt"),
+        format!(
+            "orbit {USED}  # ADR 0272: a; ADR 0402 +100 x (from {})\n",
+            USED - 100
+        ),
+        "the line and its note"
+    );
+    folder.write("b.txt", &format!("orbit {}  # ADR 0272: a\n", USED + 2000));
+    assert_eq!(
+        bank2("orbit", NM, &path, &raising_under("ADR 0402 x")),
+        Ok(ExitCode::FAILURE),
+        "RAISE never lowers"
+    );
+    assert_eq!(
+        bank2("orbit", NM, &path, &lowering_on()),
+        Ok(ExitCode::SUCCESS),
+        "lowered"
+    );
+    assert_eq!(
+        folder.read("b.txt"),
+        format!("orbit {USED}  # ADR 0272: a\n"),
+        "lowered, comment kept"
+    );
+}
+
+#[test]
+fn bank2_used_needs_every_end() {
+    assert_eq!(bank2_used(NM), Ok(USED), "the three regions");
+    assert!(
+        bank2_used(&NM.replace("__bank2_s4_end", "x"))
+            .is_err_and(|error| error.contains("__bank2_s4_end")),
+        "missing"
+    );
+}
+
+#[test]
+fn a_row_shows_size_line_and_delta() {
+    let bank1_lines = budgets(&[("default", 900_000), ("bench-algo", 800_000)]);
+    let bank2_lines = budgets(&[("default", 700_000)]);
+    let lines = [&bank1_lines, &bank2_lines];
+    assert_eq!(
+        bank_row("default", 900_100, Some(699_000), lines),
+        "default                  bank 1  900100 line  900000   +100   bank 2  699000 line  700000  -1000",
+        "both banks"
+    );
+    assert_eq!(
+        bank_row("bench-algo", 800_000, None, lines),
+        "bench-algo               bank 1  800000 line  800000     +0",
+        "bank 1 only"
+    );
+    assert_eq!(
+        bank_row("new-set", 1, None, lines),
+        "new-set                  bank 1       1 line       -      -",
+        "no line"
+    );
+}
+
+#[test]
+fn bank_measure_builds_every_budgeted_set() {
+    let just = std::fs::read_to_string(repo::root().join("Justfile")).expect("the Justfile reads");
+    let body = recipe(&just, "bank-measure");
+    let text = std::fs::read_to_string(repo::root().join("tools/bank1-budget.txt")).expect("reads");
+    let bench_sets = just
+        .lines()
+        .find_map(|line| line.strip_prefix("bench_sets := "))
+        .expect("bench_sets");
+    for set in load(&text).expect("loads").into_keys() {
+        assert!(
+            body.contains(&format!("row {set} "))
+                || body.contains(&format!("row {set}\n"))
+                || bench_sets
+                    .trim_matches('"')
+                    .split_whitespace()
+                    .any(|bench| bench == set),
+            "{set} unmeasured:\n{body}"
+        );
+    }
+    for part in ["-R .bank2 -O binary", "bank-row", "{{bench_sets}}"] {
+        assert!(body.contains(part), "{part}: {body}");
+    }
 }
