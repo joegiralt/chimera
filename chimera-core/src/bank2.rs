@@ -688,13 +688,13 @@ pub(crate) mod feel {
         out.unwrap_or(Nudged::Spec)
     }
 
-    /// A push's default at `a` on `ui`'s active Part (chimera#62): a fresh
+    /// A push's default at `cell` on `ui`'s active Part (chimera#62): a fresh
     /// Sound's under the Part's choices; `None` where it holds no such
     /// cell, or closed.
     #[cfg(feature = "push-encoders")]
-    pub(crate) fn fresh(ui: &crate::ui::UiState, a: ParamAddr) -> Option<f32> {
+    pub(crate) fn fresh(ui: &crate::ui::UiState, cell: ParamAddr) -> Option<f32> {
         let mut out = None;
-        ask(Ask::Fresh(ui, a, &mut out));
+        ask(Ask::Fresh(ui, cell, &mut out));
         out
     }
 }

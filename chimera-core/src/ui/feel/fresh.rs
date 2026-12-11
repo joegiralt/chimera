@@ -34,31 +34,79 @@ struct Fresh {
 }
 
 impl BlockRead for Fresh {
-    fn block(&self, b: BlockRef) -> Option<BlockView<'_>> {
-        let s = self.pad.sound();
-        Some(BlockView::Plain(match b {
+    fn block(&self, which: BlockRef) -> Option<BlockView<'_>> {
+        let pad = self.pad.sound();
+        Some(BlockView::Plain(match which {
             BlockRef::Pad => &self.pad,
-            BlockRef::PadFilter => s.filter(),
-            BlockRef::PadAmp => s.amp(),
-            BlockRef::PadEnv => s.env(),
-            BlockRef::PadLfo => s.lfo(),
-            BlockRef::PadRoute(r) => s.routes().route(r),
-            _ => return self.sound.block(b),
+            BlockRef::PadFilter => pad.filter(),
+            BlockRef::PadAmp => pad.amp(),
+            BlockRef::PadEnv => pad.env(),
+            BlockRef::PadLfo => pad.lfo(),
+            BlockRef::PadRoute(route) => pad.routes().route(route),
+            BlockRef::Modal
+            | BlockRef::TapeEngine
+            | BlockRef::Va
+            | BlockRef::Algo
+            | BlockRef::AlgoOp(_)
+            | BlockRef::Filter
+            | BlockRef::VoiceFx
+            | BlockRef::Env(_)
+            | BlockRef::Lfo(_)
+            | BlockRef::Out
+            | BlockRef::Pitch
+            | BlockRef::Chorus
+            | BlockRef::Delay
+            | BlockRef::Reverb
+            | BlockRef::Tape
+            | BlockRef::Comp
+            | BlockRef::Part
+            | BlockRef::Theme
+            | BlockRef::Midi
+            | BlockRef::PartMix(_)
+            | BlockRef::OrbitChords
+            | BlockRef::OrbitRing(_)
+            | BlockRef::Tempo
+            | BlockRef::Random
+            | BlockRef::Kit => return self.sound.block(which),
         }))
     }
 }
 
 impl Blocks for Fresh {
-    fn block_mut(&mut self, b: BlockRef) -> Option<BlockViewMut<'_>> {
+    fn block_mut(&mut self, which: BlockRef) -> Option<BlockViewMut<'_>> {
         let pad = &mut self.pad;
-        Some(BlockViewMut::Plain(match b {
+        Some(BlockViewMut::Plain(match which {
             BlockRef::Pad => pad,
             BlockRef::PadFilter => pad.sound_mut().filter_mut(),
             BlockRef::PadAmp => pad.sound_mut().amp_mut(),
             BlockRef::PadEnv => pad.sound_mut().env_mut(),
             BlockRef::PadLfo => pad.sound_mut().lfo_mut(),
-            BlockRef::PadRoute(r) => pad.sound_mut().routes_mut().route_mut(r),
-            _ => return self.sound.block_mut(b),
+            BlockRef::PadRoute(route) => pad.sound_mut().routes_mut().route_mut(route),
+            BlockRef::Modal
+            | BlockRef::TapeEngine
+            | BlockRef::Va
+            | BlockRef::Algo
+            | BlockRef::AlgoOp(_)
+            | BlockRef::Filter
+            | BlockRef::VoiceFx
+            | BlockRef::Env(_)
+            | BlockRef::Lfo(_)
+            | BlockRef::Out
+            | BlockRef::Pitch
+            | BlockRef::Chorus
+            | BlockRef::Delay
+            | BlockRef::Reverb
+            | BlockRef::Tape
+            | BlockRef::Comp
+            | BlockRef::Part
+            | BlockRef::Theme
+            | BlockRef::Midi
+            | BlockRef::PartMix(_)
+            | BlockRef::OrbitChords
+            | BlockRef::OrbitRing(_)
+            | BlockRef::Tempo
+            | BlockRef::Random
+            | BlockRef::Kit => return self.sound.block_mut(which),
         }))
     }
 }
@@ -78,7 +126,7 @@ fn blocks() -> impl Iterator<Item = BlockRef> {
         .chain(
             BlockRef::ALL
                 .into_iter()
-                .filter(|&b| b != BlockRef::TapeEngine),
+                .filter(|&block| block != BlockRef::TapeEngine),
         )
         .chain(pad)
         .chain(RouteId::ALL.map(BlockRef::PadRoute))
@@ -106,42 +154,42 @@ pub fn default_at(now: Now<'_>, at: ParamAddr) -> Option<f32> {
         pad: Kit::default_pad(now.pad),
     };
     let live = !fresh.block(at.block)?.spec(at.param)?.stored;
-    for b in blocks() {
-        let (Some(from), Some(mut to)) = (now.blocks.block(b), fresh.block_mut(b)) else {
+    for block in blocks() {
+        let (Some(from), Some(mut to)) = (now.blocks.block(block), fresh.block_mut(block)) else {
             continue;
         };
-        let env1 = replay(&*from, &mut *to, b, at, live);
+        let env1 = replay(&*from, &mut *to, block, at, live);
         if let Some(mut env) = fresh.block_mut(BlockRef::Env(EnvSlot::Env1)) {
-            for &(id, v) in env1 {
-                env.set(id, v);
+            for &(id, value) in env1 {
+                env.set(id, value);
             }
         }
     }
-    fresh.block(at.block).map(|b| b.get(at.param))
+    fresh.block(at.block).map(|held| held.get(at.param))
 }
 
-/// `from`'s stored choices on block `b` written into `to` as a turn
+/// `from`'s stored choices on `block` written into `to` as a turn
 /// writes them, but the pushed cell `at` and, where `at` is a `live`
 /// view, the slots it writes; the ENV 1 writes a TAPE MODEL makes.
 fn replay(
     from: &dyn Block,
     to: &mut dyn Block,
-    b: BlockRef,
+    block: BlockRef,
     at: ParamAddr,
     live: bool,
 ) -> &'static [(ParamId, f32)] {
     let mut env1: &'static [(ParamId, f32)] = &[];
-    for s in to.specs() {
-        let a = ParamAddr::new(b, s.id);
-        if s.kind != ParamKind::Enum || !s.stored || a == at {
+    for spec in to.specs() {
+        let cell = ParamAddr::new(block, spec.id);
+        if spec.kind != ParamKind::Enum || !spec.stored || cell == at {
             continue;
         }
-        if live && b == at.block && moves(to, at.param, s.id) {
+        if live && block == at.block && moves(to, at.param, spec.id) {
             continue;
         }
-        let before = to.get(s.id);
-        to.set(s.id, from.get(s.id));
-        let writes = crate::ui::walk::machine_edit_in(a, before, to);
+        let before = to.get(spec.id);
+        to.set(spec.id, from.get(spec.id));
+        let writes = crate::ui::walk::machine_edit_in(cell, before, to);
         if !writes.is_empty() {
             env1 = writes;
         }
@@ -149,15 +197,21 @@ fn replay(
     env1
 }
 
-/// Whether writing the live view `view` moves `id` on `b`: written to
+/// Whether writing the live view `view` moves `id` on `block`: written to
 /// another value and back, which a view's write leaves as it was.
-fn moves(b: &mut dyn Block, view: ParamId, id: ParamId) -> bool {
-    let Some(spec) = b.spec(view) else {
+fn moves(block: &mut dyn Block, view: ParamId, id: ParamId) -> bool {
+    let Some(spec) = block.spec(view) else {
         return false;
     };
-    let (was, at) = (b.get(view), b.get(id));
-    b.set(view, if was == spec.min { spec.max } else { spec.min });
-    let moved = b.get(id) != at;
-    b.set(view, was);
+    // Exact: a stored value either moved or it didn't.
+    let (was, at) = (block.get(view), block.get(id).to_bits());
+    let other = if was.to_bits() == spec.min.to_bits() {
+        spec.max
+    } else {
+        spec.min
+    };
+    block.set(view, other);
+    let moved = block.get(id).to_bits() != at;
+    block.set(view, was);
     moved
 }

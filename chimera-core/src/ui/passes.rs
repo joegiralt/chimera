@@ -226,13 +226,13 @@ impl UiState {
         )
     }
 
-    /// `a` on the active Part as stored.
+    /// `cell` on the active Part as stored.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
-    pub fn stored_value_for_test(&self, a: crate::addr::ParamAddr) -> Option<f32> {
+    pub fn stored_value_for_test(&self, cell: crate::addr::ParamAddr) -> Option<f32> {
         use crate::addr::BlockRead;
         let read = self.read(self.active_part);
-        read.block(a.block).map(|b| b.get(a.param))
+        read.block(cell.block).map(|block| block.get(cell.param))
     }
 
     /// The focused cell's band label, as `render` draws it.

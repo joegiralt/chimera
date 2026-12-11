@@ -27,7 +27,7 @@ ADR 0140 says a push alone sets a cell to "its default" without saying which. `p
 - **The SlotCtx's choices written back onto INIT.** A second mapping from each panel to its writes, kept in step by hand.
 
 ## Consequences
-- Bank 1: −88 B on the default set (893,296 → 893,208), −64 B on bank2-gate, orbit's and usb-config-writer's unchanged; measured against main 30061a9a. Bank 2: +1,536 B on default and orbit, +1,568 on bank2-gate (`feel::ask_in` takes the replay inlined), the lines in `tools/bank2-budget.txt` raised under this ADR. Voices: none; the push runs in the UI pass, not measured on the unit.
+- Bank 1: −80 B on the default set (893,296 → 893,216), −8 on orbit and on orbit,usb-config-writer, −72 on bank2-gate, the bench sets unchanged (built without `push-encoders`); against main 30061a9a. Bank 2: +1,536 B on default and orbit, +1,568 on bank2-gate (`feel::ask_in` takes the replay inlined), the lines in `tools/bank2-budget.txt` raised under this ADR. Voices: none; the push runs in the UI pass, not measured on the unit.
 - A push builds an INIT Sound and replays the Part's stored choices, once a push, in the UI pass; never in audio. Its time on the unit was not measured.
 - A new choice that moves other cells is honoured with no change here, so long as a turn's own write moves them.
 - `ed describe` still writes INIT's stored value under every panel, so its MODE default is CLEAN's index under each TYPE's panel; the editor's double-click and a push differ there until describe reads `default_at` too.

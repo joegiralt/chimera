@@ -50,7 +50,7 @@ pub(crate) fn ask_in(a: Ask<'_>) {
         Ask::Nudge(b, a, d, out) => *out = Some(nudge(b, a, d)),
         Ask::Snap(b, a, d, out) => *out = Some(crate::ui::delay_sync::snap(b, a, d)),
         #[cfg(feature = "push-encoders")]
-        Ask::Fresh(ui, a, out) => *out = fresh::default_on(ui, a),
+        Ask::Fresh(ui, cell, out) => *out = fresh::default_on(ui, cell),
     }
 }
 
