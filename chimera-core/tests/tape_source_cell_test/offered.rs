@@ -524,9 +524,9 @@ fn an_unreadable_file_is_no_row_to_come_back_to() {
 #[test]
 fn picky_is_what_plays_refuses() {
     for way in Way::ALL {
-        let (m, d, _) = way.parts();
+        let (machine, direction, _) = way.parts();
         for tron in [Tron::Off, Tron::On] {
-            let takes = Takes::of(m, d, tron);
+            let takes = Takes::of(machine, direction, tron);
             let refuses = (0..=u8::MAX)
                 .filter_map(Shape::from_code)
                 .any(|shape| !takes.plays(shape));

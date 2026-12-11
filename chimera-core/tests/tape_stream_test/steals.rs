@@ -493,25 +493,27 @@ fn tron_short() -> TapeEngineParams {
 #[test]
 fn a_tron_note_that_waited_runs_out_on_time() {
     let whole = held_plain(&sine(RATE, 300.0, FRAMES), RATE);
-    let p = tron_short();
+    let params = tron_short();
     let run = |wait: usize| {
         let (rings, third) = rings();
         let st = Stream::new(&rings, &third, &whole, 0);
         let src = OneSource::new(&st.card.held(&[0], HF));
-        let mut pl = Played::new(st, src, &[(0, p)]);
+        let mut pl = Played::new(st, src, &[(0, params)]);
         if wait > 0 {
             pl.src.close();
         }
         pl.on(0, 60);
         let mut bus = Vec::new();
-        for k in 0..400 {
-            if k == wait && wait > 0 {
+        for block in 0..400 {
+            if block == wait && wait > 0 {
                 pl.src.open();
             }
             pl.block();
             bus.extend_from_slice(pl.rig.inst.part_bus(0));
         }
-        bus.iter().rposition(|y| y.abs() > 1e-3).unwrap_or(0)
+        bus.iter()
+            .rposition(|sample| sample.abs() > 1e-3)
+            .unwrap_or(0)
     };
     let (on_time, late) = (run(0), run(40));
     assert!(on_time > 0, "the note plays");
@@ -529,27 +531,32 @@ fn a_tron_note_that_waited_past_its_tape_starts_no_stream() {
     let (rings, third) = rings();
     let mut st = Stream::new(&rings, &third, &whole, 0);
     let mut src = OneSource::new(&st.card.held(&[0], HF));
-    let p = tron_short();
+    let params = tron_short();
     let mut slot = MaybeUninit::uninit();
-    let e = deck(&mut slot);
-    let mut b = [0.0; BLOCK_SIZE];
+    let engine = deck(&mut slot);
+    let mut buf = [0.0; BLOCK_SIZE];
     src.close();
     // 0.25 s of tape, and a few blocks more.
     let wait = SR as usize / 4 / BLOCK_SIZE + 4;
-    for k in 0..wait {
+    for block in 0..wait {
         st.with(V, |port| {
-            if k == 0 {
-                e.start(60, &p, &src.view(), SR, Some(port));
+            if block == 0 {
+                engine.start(60, &params, &src.view(), SR, Some(port));
             }
-            e.play(&mut b, &p, &src.view(), SR, Some(port));
+            engine.play(&mut buf, &params, &src.view(), SR, Some(port));
         });
         st.now += 1;
     }
-    assert!(e.is_active() && !e.streams(), "gated");
+    assert!(engine.is_active() && !engine.streams(), "gated");
     src.open();
-    st.with(V, |port| e.play(&mut b, &p, &src.view(), SR, Some(port)));
-    assert!(!e.is_active() && !e.streams(), "over on its first block");
-    assert!(b.iter().all(|&y| y == 0.0));
+    st.with(V, |port| {
+        engine.play(&mut buf, &params, &src.view(), SR, Some(port))
+    });
+    assert!(
+        !engine.is_active() && !engine.streams(),
+        "over on its first block"
+    );
+    assert!(buf.iter().all(|&sample| sample == 0.0));
     assert_eq!(rings.source(V), None, "no stream named on the ring");
 }
 
