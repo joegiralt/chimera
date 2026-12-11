@@ -184,8 +184,10 @@ const _: () = assert!(MIXER_SLOTS <= SLOTS);
 /// The values SETTINGS keeps: THEME's, MIDI CONFIG's and RANDOMIZE's. A
 /// Part's (CHANNELS, OUTPUTS, TUNING, LIVE SNAP) are the mixer's slots.
 pub const SETTINGS_SLOTS: usize = settings_slots();
+/// SETTINGS' described mask's words: two since CAMERA made 33 (ADR 0398).
+const SETTINGS_WORDS: usize = SETTINGS_SLOTS.div_ceil(32);
 
-const _: () = assert!(SETTINGS_SLOTS <= u32::BITS as usize);
+const _: () = assert!(SETTINGS_SLOTS <= SLOTS);
 
 /// The values ORBIT keeps: the chords', each ring's, the tempo's.
 pub const ORBIT_SLOTS: usize = orbit_slots();
@@ -532,8 +534,8 @@ impl Marks {
 /// SETTINGS' copy: its values, and its lines as last reported.
 struct SettingsCopy {
     seen: Option<SetSeen>,
-    /// What `describe` lists of its slots, one word.
-    listed: Option<[u32; 1]>,
+    /// What `describe` lists of its slots, its words.
+    listed: Option<[u32; SETTINGS_WORDS]>,
     marks: Option<Marks>,
     last: [Bits; SETTINGS_SLOTS],
     project: LineSeen,
