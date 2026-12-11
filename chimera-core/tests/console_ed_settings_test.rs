@@ -348,7 +348,7 @@ fn since_answers_settings_whole_then_its_diff() {
 /// as THEME.CAMERA in the first word is.
 #[test]
 fn since_says_a_settings_value_past_the_first_word() {
-    assert!(ED_SETTINGS_SLOTS > 32, "{ED_SETTINGS_SLOTS}");
+    const { assert!(ED_SETTINGS_SLOTS > 32) };
     let mut fake = Fake::new();
     let whole = since(&mut fake, 0);
     let listed = section(&whole, "settings");
