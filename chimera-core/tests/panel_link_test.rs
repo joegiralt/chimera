@@ -605,7 +605,7 @@ fn the_check_is_due_every_half_second() {
     assert!(h.due(Ms(400)));
 }
 
-/// A re-init sends CAMERA's rate, not the table's (ADR 0391): with 60 HZ
+/// A re-init sends CAMERA's rate, not the table's (ADR 0398): with 60 HZ
 /// chosen, a panel brought back by the health check scans at 119 Hz again.
 #[test]
 fn a_re_init_keeps_camera_s_rate() {

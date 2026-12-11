@@ -184,7 +184,7 @@ const _: () = assert!(MIXER_SLOTS <= SLOTS);
 /// The values SETTINGS keeps: THEME's, MIDI CONFIG's and RANDOMIZE's. A
 /// Part's (CHANNELS, OUTPUTS, TUNING, LIVE SNAP) are the mixer's slots.
 pub const SETTINGS_SLOTS: usize = settings_slots();
-/// SETTINGS' described mask's words: two since CAMERA made 33 (ADR 0391).
+/// SETTINGS' described mask's words: two since CAMERA made 33 (ADR 0398).
 const SETTINGS_WORDS: usize = SETTINGS_SLOTS.div_ceil(32);
 
 const _: () = assert!(SETTINGS_SLOTS <= SLOTS);

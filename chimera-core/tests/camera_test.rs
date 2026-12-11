@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! SETTINGS › PERSONALIZE › CAMERA (ADR 0391): each choice's FRMCTR1
+//! SETTINGS › PERSONALIZE › CAMERA (ADR 0398): each choice's FRMCTR1
 //! bytes, the rates they make by the datasheet's formula, and `init`
 //! sending the chosen rate in the table's place.
 

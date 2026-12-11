@@ -1,7 +1,7 @@
 <!-- Copyright (C) 2026 Joe Giralt -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# 0391. CAMERA sets the panel's refresh for filming
+# 0398. CAMERA sets the panel's refresh for filming
 
 - **Status:** Proposed (2026-12-11)
 - **Deciders:** owner (2026-12-11: camera mode in 0.4.1, a small bank 1 growth allowed), firmware (the rates, the cell's place and values)

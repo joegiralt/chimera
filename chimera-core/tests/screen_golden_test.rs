@@ -123,7 +123,7 @@ use screen::*;
 // fractional FDBK, 0.1K more); large_settings_personal (ALGO PAGES' row,
 // private #985). New: algo_alg_loops (the chart's loops, private #989), algo_fine_ratio (private #986),
 // row_osc_ops, settings_personal_algo.
-// ADR 0391: large_settings_personal (CAMERA's row). New: settings_personal_camera.
+// ADR 0398: large_settings_personal (CAMERA's row). New: settings_personal_camera.
 // env_a, row_mod: HOLD's bottom reads 0.001 ms (private #159). Every browser and
 // library list: a row's cost stops clear of MODAL (private #640). mixer_master,
 // mixer_master_key: OUT clear of KEY's hint (private #1066).

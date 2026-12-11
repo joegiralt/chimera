@@ -120,7 +120,7 @@ pub static SYS_ALGO_PAGES: BlockDef = BlockDef {
 };
 
 /// SETTINGS › PERSONALIZE › CAMERA: the panel's refresh for filming it
-/// (ADR 0391). Held in the THEME block, stored in SYSTEM with it.
+/// (ADR 0398). Held in the THEME block, stored in SYSTEM with it.
 pub static SYS_CAMERA: BlockDef = BlockDef {
     // Never used before: the new top, one more focus slot (`MAX_PAGES`).
     id: 122,

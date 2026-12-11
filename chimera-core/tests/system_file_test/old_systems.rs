@@ -297,7 +297,7 @@ fn usb_in_round_trips_and_an_old_system_is_unity() {
     }
 }
 
-/// A SYSTEM from before CAMERA, either v1 fixture, loads OFF (ADR 0391),
+/// A SYSTEM from before CAMERA, either v1 fixture, loads OFF (ADR 0398),
 /// and each choice round-trips.
 #[test]
 fn a_system_from_before_camera_is_off() {

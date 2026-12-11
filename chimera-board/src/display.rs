@@ -196,7 +196,7 @@ where
         self.cmd_data(panel::cmd::NGAMCTRL, &t.negative);
     }
 
-    /// FRMCTR1, live (CAMERA, ADR 0391).
+    /// FRMCTR1, live (CAMERA, ADR 0398).
     pub fn set_frame_rate(&mut self, rate: FrameRate) {
         self.rate = rate;
         panel::set_frame_rate(self, rate);

@@ -5,7 +5,7 @@
 //! ground (ADR 0033), light mode (ADR 0126), whether focus bands show gesture hints (ADR
 //! 0086), how the chain map draws sub-pages (ADR 0145), and the text size
 //! (ADR 0154), whether a live hit moves KIT's pad (ADR 0268), and the
-//! panel's refresh for filming (CAMERA, ADR 0391).
+//! panel's refresh for filming (CAMERA, ADR 0398).
 //!
 //! The values, their disk codes and the THEME block; what they look like
 //! (colours, PWM duty, the panel's gamma tables) is the UI's
@@ -308,7 +308,7 @@ impl AlgoFirst {
     pub const ALL: [AlgoFirst; 2] = [AlgoFirst::Parameter, AlgoFirst::Operator];
 }
 
-/// CAMERA (ADR 0391): the panel's refresh for filming it. A rate whose
+/// CAMERA (ADR 0398): the panel's refresh for filming it. A rate whose
 /// frames fill the camera's exposure whole leaves no frame-to-frame ripple.
 /// The values are the mains standard the camera's anti-flicker setting
 /// names. Disk codes are frozen.

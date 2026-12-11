@@ -28,7 +28,7 @@ pub const CASES: &[ScreenCase] = &[
         to_leaf(ui, &["PERSONALIZE", "ALGO PAGES"]);
         feed(ui, Input::turn(EncoderId::A, 1));
     }),
-    // PERSONALIZE › CAMERA (ADR 0391): turned to 60 HZ.
+    // PERSONALIZE › CAMERA (ADR 0398): turned to 60 HZ.
     ("settings_personal_camera", |ui| {
         to_leaf(ui, &["PERSONALIZE", "CAMERA"]);
         feed(ui, Input::turn(EncoderId::A, 1));
