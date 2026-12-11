@@ -516,8 +516,9 @@ bank-measure $CHIMERA_STAMP_CLEAN="1":
     row() {
         local name=$1; shift
         {{fw_build}} -q "$@" >/dev/null 2>&1 || { echo "$name BUILD FAILED"; return; }
-        rust-objcopy -R .bank2 -O binary {{elf}} "target/bank1/$name.bin"
-        {{tools}} bank-row "$name" "target/bank1/$name.bin" {{elf}}
+        rust-objcopy -R .bank2 -O binary {{elf}} "target/bank1/$name.bin" \
+            && {{tools}} bank-row "$name" "target/bank1/$name.bin" {{elf}} \
+            || echo "$name FAILED"
     }
     row default
     row orbit --features orbit

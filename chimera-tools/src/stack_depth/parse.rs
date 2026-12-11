@@ -42,7 +42,6 @@ pub struct Func {
 
 impl Func {
     #[cfg(test)]
-    #[cfg(test)]
     /// A function with only a frame and its calls (a test's).
     pub fn leaf(frame: u64, calls: &[&str], pointer_calls: u64) -> Self {
         Self {

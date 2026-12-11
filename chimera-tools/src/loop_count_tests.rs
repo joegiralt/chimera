@@ -4,6 +4,7 @@
 //! loop-count (tools/test_loop_count.py's cases).
 
 use super::*;
+use std::num::NonZeroI64;
 
 /// Nine lines: the header, 2 before the loop, 6 in it (one `vdiv`), 1 after.
 const DIS: &str = "08000100 <chimera::probe_fn>:
@@ -192,10 +193,15 @@ fn an_unrolled_loop_has_its_stride() {
  8000114:      \tbne\t0x8000100 <unrolled>
  8000116:      \tbx\tlr
 ";
-    let stride = |text: &str| counted(text, "unrolled").first().stride;
+    let stride = |text: &str| {
+        counted(text, "unrolled")
+            .first()
+            .stride
+            .map(NonZeroU64::get)
+    };
     let first = counted(disasm, "unrolled").first();
     assert_eq!(
-        (first.loop_instr, first.stride),
+        (first.loop_instr, first.stride.map(NonZeroU64::get)),
         (7, Some(4)),
         "bytes by 16"
     );
@@ -232,12 +238,23 @@ fn an_unrolled_loop_has_its_stride() {
 #[test]
 fn a_count_down_loop_has_its_stride() {
     // DIS counts samples down from 0x40 by 1: one a time round.
-    assert_eq!(counted(DIS, "probe_fn").first().stride, Some(1), "samples");
+    assert_eq!(
+        counted(DIS, "probe_fn").first().stride.map(NonZeroU64::get),
+        Some(1),
+        "samples"
+    );
     // Bytes down from 0x100 by 0x10: four a time round.
     let bytes = DIS
         .replace("movs\tr2, #0x40", "mov.w\tr2, #0x100")
         .replace("subs\tr2, #0x1", "subs\tr2, #0x10");
-    assert_eq!(counted(&bytes, "probe_fn").first().stride, Some(4), "bytes");
+    assert_eq!(
+        counted(&bytes, "probe_fn")
+            .first()
+            .stride
+            .map(NonZeroU64::get),
+        Some(4),
+        "bytes"
+    );
 }
 
 #[test]
@@ -249,7 +266,10 @@ fn the_counter_is_the_last_subs() {
         "subs\tr0, #0x40\n 8000115:      \tsubs.w\tr12, r12, #0x2",
     );
     assert_eq!(
-        counted(&disasm, "probe_fn").first().stride,
+        counted(&disasm, "probe_fn")
+            .first()
+            .stride
+            .map(NonZeroU64::get),
         Some(2),
         "r12 by 2"
     );
@@ -261,7 +281,8 @@ fn an_unknown_stride_says_so() {
     assert_eq!(
         counted(&DIS.replace("subs\tr2, #0x1", "cmp\tr2, r3"), "probe_fn")
             .first()
-            .stride,
+            .stride
+            .map(NonZeroU64::get),
         None,
         "a register"
     );
@@ -269,7 +290,8 @@ fn an_unknown_stride_says_so() {
     assert_eq!(
         counted(&DIS.replace("movs\tr2, #0x40", "ldr\tr2, [r0]"), "probe_fn")
             .first()
-            .stride,
+            .stride
+            .map(NonZeroU64::get),
         None,
         "a load"
     );
@@ -280,7 +302,10 @@ fn cycles_land_on_fives() {
     assert_eq!(cycles(Ratio::whole(0), Ratio::whole(0)), 0, "none");
     // Per-block work over 64: 41 + 96/64 = 42.5 → 68.3 + 24 = 92.3.
     assert_eq!(
-        cycles(Ratio::whole(41) + Ratio::new(96, 64), Ratio::whole(2)),
+        cycles(
+            Ratio::whole(41) + Ratio::new(96, NonZeroI64::new(64).expect("nonzero")),
+            Ratio::whole(2)
+        ),
         95,
         "a block's share"
     );
@@ -288,5 +313,16 @@ fn cycles_land_on_fives() {
         cycles(Ratio::whole(50), Ratio::whole(2)),
         105,
         "80.3 + 24 = 104.3"
+    );
+}
+
+#[test]
+fn a_zero_step_is_no_stride() {
+    assert_eq!(
+        counted(&DIS.replace("subs\tr2, #0x1", "subs\tr2, #0x0"), "probe_fn")
+            .first()
+            .stride,
+        None,
+        "zero"
     );
 }

@@ -70,19 +70,18 @@ pub const MARGIN: u64 = 2048;
 /// it is inlined.
 const FAST_ROOTS: [&str; 2] = ["DMA1_STR0", "USART1"];
 const SMALL: [&str; 2] = ["chimera_board", "chimera_core"];
-const ROOTS: [&str; 11] = [
+/// The vector table's entries besides the interrupts: with `ISRS`, the roots.
+const ENTRIES: [&str; 5] = [
     "Reset",
     "__stext",
     "main",
     "DefaultHandler",
     "DefaultHandler_",
-    "DMA1_STR0",
-    "USART1",
-    "OTG_FS",
-    "DMA2_STR0",
-    "SysTick",
-    "HardFault",
 ];
+
+fn is_root(name: &str) -> bool {
+    ENTRIES.contains(&name) || ISRS.contains(&name)
+}
 /// Pointer calls nest at most this deep: a dyn body (a `Store` write's)
 /// calling a dyn sink calling `core::fmt`'s writer. An assumption, not a
 /// proof: the firmware formats only flat values, and no dyn call recurses.
@@ -198,7 +197,7 @@ pub fn pointer_charge(
         .iter()
         .filter(|(name, start)| {
             img.words.contains(&(**start | 1))
-                && !ROOTS.contains(&name.as_str())
+                && !is_root(name)
                 && !DOOR_ONLY.iter().any(|(entry, _)| entry == name)
                 && !direct_only.iter().any(|prefix| name.starts_with(prefix))
         })
@@ -402,18 +401,6 @@ pub fn check_with(
     Ok(ok)
 }
 
-/// A count as Python's `int(text, 0)` reads it: decimal, `0x`, `0o` or `0b`.
-fn integer(text: &str) -> Option<u64> {
-    let text = text.trim().replace('_', "");
-    let lower = text.to_lowercase();
-    match lower.get(..2) {
-        Some("0x") => u64::from_str_radix(&lower[2..], 16).ok(),
-        Some("0o") => u64::from_str_radix(&lower[2..], 8).ok(),
-        Some("0b") => u64::from_str_radix(&lower[2..], 2).ok(),
-        _ => lower.parse().ok(),
-    }
-}
-
 /// `stack-depth STACK_BYTES`, the disassembly on stdin.
 pub fn main(args: &[String]) -> Result<ExitCode, String> {
     let [bytes] = args else {
@@ -422,8 +409,9 @@ pub fn main(args: &[String]) -> Result<ExitCode, String> {
         );
         return Ok(ExitCode::from(2));
     };
-    let stack_bytes =
-        integer(bytes).ok_or_else(|| format!("stack bytes: not a number: {bytes}"))?;
+    let stack_bytes: u64 = bytes
+        .parse()
+        .map_err(|_| format!("stack bytes: not a number: {bytes}"))?;
     let mut text = String::new();
     std::io::stdin()
         .read_to_string(&mut text)

@@ -14,6 +14,7 @@ mod itcm;
 mod justfile_tests;
 mod lint_ratchet;
 mod loop_count;
+mod nm;
 mod private;
 mod ratchet;
 mod ratio;
