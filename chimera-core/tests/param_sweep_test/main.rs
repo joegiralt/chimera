@@ -359,8 +359,8 @@ fn zombie_ok(c: &Case) -> Option<&'static str> {
 }
 
 /// Why a block may be billed over the budget, unshed.
-fn over_ok(c: &Case) -> Option<&'static str> {
-    if c.modal(ModalParams::MODE) {
+fn over_ok(case: &Case) -> Option<&'static str> {
+    if case.modal(ModalParams::MODE) {
         return Some(
             "a held MODAL note's MODE change bills its restart as a glide, admission's: it \
              never sheds the notes it restarts (ADR 0400)",

@@ -234,12 +234,12 @@ impl Voice {
         })
     }
 
-    /// What a held MODAL note restarting on `p`'s MODE adds (ADR 0400,
+    /// What a held MODAL note restarting on `params`' MODE adds (ADR 0400,
     /// private #835): `ModalEngine::RESTART` while its slot plays another
     /// model, nothing else. Inlined into its one caller, bank 2's.
     #[inline(always)]
-    pub fn modal_restart_extra(&self, p: &ParamSnapshot) -> Cost {
-        match (self.slot.kind(), SlotKind::of(p)) {
+    pub fn modal_restart_extra(&self, params: &ParamSnapshot) -> Cost {
+        match (self.slot.kind(), SlotKind::of(params)) {
             (SlotKind::Modal(held), SlotKind::Modal(set))
                 if held != set && self.active && self.held =>
             {

@@ -9,27 +9,27 @@ use chimera_core::hw::{CPU_HZ_REV_V, SampleBudget};
 use chimera_core::instrument::AudioShared;
 
 /// Each sounding voice's glide after a block of `shared`.
-fn glides(r: &mut common::InstRig, shared: &AudioShared) -> Vec<Cost> {
-    r.block(shared);
-    let slots = r.inst.allocator().slots();
+fn glides(rig: &mut common::InstRig, shared: &AudioShared) -> Vec<Cost> {
+    rig.block(shared);
+    let slots = rig.inst.allocator().slots();
     slots
         .iter()
-        .filter(|s| !s.is_free())
-        .map(|s| s.glide())
+        .filter(|slot| !slot.is_free())
+        .map(|slot| slot.glide())
         .collect()
 }
 
-fn rig(held: bool) -> common::InstRig {
-    let mut r = common::InstRig::with_budget(SampleBudget::for_cpu(CPU_HZ_REV_V));
-    *r.shared.parts[0].params = common::init_params(EngineType::Modal);
-    r.shared.parts[0].params.modal.mode = ResonatorMode::String;
-    r.note_on(0, 60);
-    r.render(2);
+fn modal_rig(held: bool) -> common::InstRig {
+    let mut rig = common::InstRig::with_budget(SampleBudget::for_cpu(CPU_HZ_REV_V));
+    *rig.shared.parts[0].params = common::init_params(EngineType::Modal);
+    rig.shared.parts[0].params.modal.mode = ResonatorMode::String;
+    rig.note_on(0, 60);
+    rig.render(2);
     if !held {
-        r.note_off(0, 60);
-        r.render(1);
+        rig.note_off(0, 60);
+        rig.render(1);
     }
-    r
+    rig
 }
 
 #[test]
@@ -39,23 +39,31 @@ fn a_held_mode_change_bills_the_restart() {
         ResonatorMode::Bowed,
         ResonatorMode::Sympathetic,
     ] {
-        let mut r = rig(true);
-        let shared = r.shared.clone();
-        assert_eq!(glides(&mut r, &shared), [Cost::ZERO], "before");
-        let mut switched = r.shared.clone();
+        let mut rig = modal_rig(true);
+        let shared = rig.shared.clone();
+        assert_eq!(glides(&mut rig, &shared), [Cost::ZERO], "before");
+        let mut switched = rig.shared.clone();
         switched.parts[0].params.modal.mode = to;
-        assert_eq!(glides(&mut r, &switched), [ModalEngine::RESTART], "{to:?}");
+        assert_eq!(
+            glides(&mut rig, &switched),
+            [ModalEngine::RESTART],
+            "{to:?}"
+        );
     }
 }
 
 #[test]
 fn a_released_or_unchanged_note_bills_none() {
-    let mut r = rig(false);
-    let mut switched = r.shared.clone();
+    let mut rig = modal_rig(false);
+    let mut switched = rig.shared.clone();
     switched.parts[0].params.modal.mode = ResonatorMode::Modal;
-    assert!(glides(&mut r, &switched).iter().all(|&g| g == Cost::ZERO));
-    let mut r = rig(true);
-    let mut moved = r.shared.clone();
+    assert!(
+        glides(&mut rig, &switched)
+            .iter()
+            .all(|&glide| glide == Cost::ZERO)
+    );
+    let mut rig = modal_rig(true);
+    let mut moved = rig.shared.clone();
     moved.parts[0].params.modal.damp = 0.9;
-    assert_eq!(glides(&mut r, &moved), [Cost::ZERO]);
+    assert_eq!(glides(&mut rig, &moved), [Cost::ZERO]);
 }

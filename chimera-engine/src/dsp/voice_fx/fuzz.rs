@@ -279,18 +279,18 @@ impl Fuzz {
             self.hp,
         ]
         .iter()
-        .all(|v| v.is_finite())
+        .all(|state| state.is_finite())
     }
 
     #[inline(always)]
-    fn block<const AA: bool>(&mut self, buf: &mut [f32; BLOCK_SIZE], e: &Ends, glide: bool) {
-        let ([s, t, v], m, g) = (e.pots, e.mix, e.gate);
+    fn block<const AA: bool>(&mut self, buf: &mut [f32; BLOCK_SIZE], ends: &Ends, glide: bool) {
+        let ([s, t, v], m, g) = (ends.pots, ends.mix, ends.gate);
         if g == (0.0, 0.0) {
             // Shut: the next open starts from silence, not stale memory.
             *self = Self::new();
             return;
         }
-        if e.steady() {
+        if ends.steady() {
             self.steady::<AA>(buf, Coef::of(s.1, t.1, v.1, m.1));
             return;
         }
@@ -571,16 +571,16 @@ mod tests {
     /// the gate still open (private #694).
     #[test]
     fn a_nan_or_inf_does_not_latch() {
-        let e = steady([1.0, 0.5, 0.5], 1.0);
+        let ends = steady([1.0, 0.5, 0.5], 1.0);
         for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
             let (mut fz, mut rest) = (Fuzz::new(), Fuzz::new());
-            let mut x = sine(0, 0.9, 220.0);
-            x[17] = bad;
-            fz.run(&mut x, &e, false);
-            let (mut y, mut z) = (sine(1, 0.9, 220.0), sine(1, 0.9, 220.0));
-            fz.run(&mut y, &e, false);
-            rest.run(&mut z, &e, false);
-            assert_eq!(y.map(f32::to_bits), z.map(f32::to_bits), "{bad}");
+            let mut poisoned = sine(0, 0.9, 220.0);
+            poisoned[17] = bad;
+            fz.run(&mut poisoned, &ends, false);
+            let (mut after, mut fresh) = (sine(1, 0.9, 220.0), sine(1, 0.9, 220.0));
+            fz.run(&mut after, &ends, false);
+            rest.run(&mut fresh, &ends, false);
+            assert_eq!(after.map(f32::to_bits), fresh.map(f32::to_bits), "{bad}");
         }
     }
 

@@ -123,8 +123,11 @@ impl Instrument {
         core::array::from_fn(|v| {
             self.sounding[v].map_or(Cost::ZERO, |s| {
                 let voice = &self.voices[v];
-                voice.drum_follow_extra(crate::dsp::drum::view::KIT_VIEW.seq(s))
-                    + voice.modal_restart_extra(&shared.parts[s.index()].params)
+                let restart = shared
+                    .parts
+                    .get(s.index())
+                    .map_or(Cost::ZERO, |part| voice.modal_restart_extra(&part.params));
+                voice.drum_follow_extra(crate::dsp::drum::view::KIT_VIEW.seq(s)) + restart
             })
         })
     }

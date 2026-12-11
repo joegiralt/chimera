@@ -191,14 +191,14 @@ fn lfo_offset_shifts_the_output() {
             b.process(&q, SAMPLE_RATE) + 0.25
         );
     }
-    let mut c = Lfo::new();
+    let mut pinned = Lfo::new();
     let top = LfoParams {
         offset: 1.0,
         depth: 1.0,
         ..p
     };
     for _ in 0..500 {
-        assert!(c.process(&top, SAMPLE_RATE) <= 1.0);
+        assert!(pinned.process(&top, SAMPLE_RATE) <= 1.0);
     }
 }
 

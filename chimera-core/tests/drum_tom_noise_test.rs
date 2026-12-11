@@ -17,30 +17,36 @@ fn hit(pitch: u8, noise: u8) -> Vec<f32> {
     let mut ks = KnobSet::defaults(Machine::ToneTom);
     ks.set(Knob::A, KnobValue::new(U7::new(pitch).unwrap()));
     ks.set(Knob::E, KnobValue::new(U7::new(noise).unwrap()));
-    let p = resolve(Machine::ToneTom, &ks);
-    let mut k = KernelState::strike(
-        p,
+    let params = resolve(Machine::ToneTom, &ks);
+    let mut kernel = KernelState::strike(
+        params,
         Velocity::new(110).unwrap(),
         HitSeed::new(7),
         SampleRate::HW,
     );
     let mut out = Vec::new();
     for _ in 0..75 {
-        let mut b = [0.0; BLOCK_SIZE];
-        k.render(&mut b);
-        out.extend_from_slice(&b);
+        let mut block = [0.0; BLOCK_SIZE];
+        kernel.render(&mut block);
+        out.extend_from_slice(&block);
     }
     out
 }
 
-fn peak(x: &[f32]) -> f32 {
-    x.iter().fold(0.0, |m, v| m.max(v.abs()))
+fn peak(samples: &[f32]) -> f32 {
+    samples
+        .iter()
+        .fold(0.0, |most, sample| most.max(sample.abs()))
 }
 
 /// The burst at NOISE `noise` against the hit at 0, dB.
 fn burst_db(pitch: u8, noise: u8) -> f32 {
     let (body, with) = (hit(pitch, 0), hit(pitch, noise));
-    let burst: Vec<f32> = with.iter().zip(&body).map(|(a, b)| a - b).collect();
+    let burst: Vec<f32> = with
+        .iter()
+        .zip(&body)
+        .map(|(hit, body)| hit - body)
+        .collect();
     20.0 * (peak(&burst) / peak(&body)).log10()
 }
 
