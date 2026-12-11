@@ -10,7 +10,7 @@
 //! reserve and 32 B end marker.
 
 use crate::repo;
-use regex::Regex;
+use regex::{Captures, Regex};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -69,16 +69,72 @@ pub fn lower(text: &str, name: &str, size: u64) -> String {
     line.replacen(text, 1, format!("${{1}}{size}")).into_owned()
 }
 
+/// A raise's note, from `BANK1_RAISE` or `BANK2_RAISE`: `ADR NNNN why`.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RaiseNote {
+    adr: String,
+    why: String,
+}
+
+impl RaiseNote {
+    /// The note in `value`, which must start with the ADR it raises under.
+    pub fn parse(value: &str) -> Result<Self, String> {
+        let value = value.trim();
+        match ADR.find(value) {
+            Some(found) if found.start() == 0 => Ok(Self {
+                adr: found.as_str().to_owned(),
+                why: value[found.end()..].trim().to_owned(),
+            }),
+            _ => Err(format!(
+                "a raise names its ADR first (`ADR NNNN why`), not {value:?}: a raise is an ADR exception (ADR 0198)"
+            )),
+        }
+    }
+}
+
+/// `text` with `name`'s line raised from `old` to `size`, the raise
+/// appended to its comment as `; ADR NNNN +delta why (from old)`.
+pub fn raise(text: &str, name: &str, old: u64, size: u64, note: &RaiseNote) -> String {
+    let line = Regex::new(&format!(r"(?m)^({}\s+)\d+([^\n]*)$", regex::escape(name)))
+        .expect("an escaped name");
+    let why = if note.why.is_empty() {
+        String::new()
+    } else {
+        format!(" {}", note.why)
+    };
+    line.replacen(text, 1, |caps: &Captures| {
+        format!(
+            "{}{size}{}; {} +{}{why} (from {old})",
+            &caps[1],
+            caps[2].trim_end(),
+            note.adr,
+            size.saturating_sub(old)
+        )
+    })
+    .into_owned()
+}
+
+/// How a broken line may be mended.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Mend {
+    /// Freed room: the line may come down (`*_LOWER`).
+    Lower,
+    /// Growth: only an ADR raises the line (`*_RAISE`).
+    Raise,
+    /// No line for the set: add one by hand.
+    AddLine,
+}
+
 /// What a bank 1 size means for its set's line.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Bank1 {
     Fits {
         budget: u64,
     },
-    /// Why not, and whether the line may come down to the size.
+    /// Why not, and how the line may be mended.
     Breaks {
         why: String,
-        lowerable: bool,
+        mend: Mend,
     },
 }
 
@@ -89,7 +145,7 @@ pub fn judge_bank1(name: &str, size: u64, budgets: &Budgets) -> Bank1 {
             why: format!(
                 "bank 1: no budget for {name}: add its line to tools/bank1-budget.txt (ADR 0198)"
             ),
-            lowerable: false,
+            mend: Mend::AddLine,
         };
     };
     if size > budget + SLACK {
@@ -104,7 +160,7 @@ pub fn judge_bank1(name: &str, size: u64, budgets: &Budgets) -> Bank1 {
         );
         return Bank1::Breaks {
             why,
-            lowerable: false,
+            mend: Mend::Raise,
         };
     }
     if size + GIVE_BACK < budget {
@@ -116,7 +172,7 @@ pub fn judge_bank1(name: &str, size: u64, budgets: &Budgets) -> Bank1 {
         );
         return Bank1::Breaks {
             why,
-            lowerable: true,
+            mend: Mend::Lower,
         };
     }
     Bank1::Fits { budget }
@@ -125,6 +181,32 @@ pub fn judge_bank1(name: &str, size: u64, budgets: &Budgets) -> Bank1 {
 /// Whether a `*_LOWER` variable is set to anything at all.
 fn lowering(name: &str) -> bool {
     std::env::var_os(name).is_some_and(|value| !value.is_empty())
+}
+
+/// A `*_RAISE` variable's note, if it is set.
+fn raising(name: &str) -> Result<Option<RaiseNote>, String> {
+    match std::env::var(name) {
+        Ok(value) if !value.is_empty() => RaiseNote::parse(&value)
+            .map(Some)
+            .map_err(|error| format!("{name}: {error}")),
+        _ => Ok(None),
+    }
+}
+
+/// What a check may do to a broken line: `*_LOWER` and `*_RAISE`.
+#[derive(Default)]
+pub struct Mending {
+    pub lower: bool,
+    pub raise: Option<RaiseNote>,
+}
+
+impl Mending {
+    fn from_env(bank: &str) -> Result<Self, String> {
+        Ok(Self {
+            lower: lowering(&format!("{bank}_LOWER")),
+            raise: raising(&format!("{bank}_RAISE"))?,
+        })
+    }
 }
 
 fn read(path: &Path) -> Result<String, String> {
@@ -148,10 +230,10 @@ fn arguments<'arg>(args: &'arg [String], shipped: &str) -> Option<(&'arg str, &'
 /// check` builds it (`default` for none), BIN its bank-1 image
 /// (`rust-objcopy -R .bank2`).
 pub fn bank1_main(args: &[String]) -> Result<ExitCode, String> {
-    bank1(args, lowering("BANK1_LOWER"))
+    bank1(args, &Mending::from_env("BANK1")?)
 }
 
-fn bank1(args: &[String], lower_allowed: bool) -> Result<ExitCode, String> {
+fn bank1(args: &[String], mending: &Mending) -> Result<ExitCode, String> {
     let Some((name, bin, path)) = arguments(args, "bank1-budget.txt") else {
         eprintln!("usage: chimera-tools bank1-budget SET BIN [BUDGET]");
         return Ok(ExitCode::from(2));
@@ -161,22 +243,36 @@ fn bank1(args: &[String], lower_allowed: bool) -> Result<ExitCode, String> {
     let size = std::fs::metadata(bin)
         .map_err(|error| format!("{bin}: {error}"))?
         .len();
-    match judge_bank1(name, size, &budgets) {
-        Bank1::Fits { budget } => {
+    let old = budgets.get(name).copied().unwrap_or_default();
+    match (judge_bank1(name, size, &budgets), &mending.raise) {
+        (Bank1::Fits { budget }, _) => {
             println!("bank 1 of {name}: {size} B, budget {budget} B");
             Ok(ExitCode::SUCCESS)
         }
-        Bank1::Breaks {
-            lowerable: true, ..
-        } if lower_allowed => {
+        (
+            Bank1::Breaks {
+                mend: Mend::Lower, ..
+            },
+            _,
+        ) if mending.lower => {
             write(&path, &lower(&text, name, size))?;
+            println!("bank 1 of {name}: {size} B, its line lowered from {old} B");
+            Ok(ExitCode::SUCCESS)
+        }
+        (
+            Bank1::Breaks {
+                mend: Mend::Raise, ..
+            },
+            Some(note),
+        ) => {
+            write(&path, &raise(&text, name, old, size, note))?;
             println!(
-                "bank 1 of {name}: {size} B, its line lowered from {} B",
-                budgets.get(name).copied().unwrap_or_default()
+                "bank 1 of {name}: {size} B, its line raised from {old} B under {}",
+                note.adr
             );
             Ok(ExitCode::SUCCESS)
         }
-        Bank1::Breaks { why, .. } => {
+        (Bank1::Breaks { why, .. }, _) => {
             eprintln!("{why}");
             Ok(ExitCode::FAILURE)
         }
@@ -229,14 +325,18 @@ pub fn room() -> u64 {
 pub enum Bank2 {
     Fits,
     Fails,
+    /// Over its line, room still above the floor: only an ADR raises it to `used`.
+    Over {
+        used: u64,
+    },
     /// Fails, but freed room only: the line may come down to `used`.
     Lower {
         used: u64,
     },
 }
 
-/// The verdict and report for set `name` from `rust-nm`'s output.
-pub fn bank2_run(name: &str, nm: &str, budget_text: &str) -> Result<(Bank2, String), String> {
+/// `rust-nm`'s symbols and their addresses.
+fn symbols(nm: &str) -> Result<BTreeMap<&str, u64>, String> {
     let mut symbols = BTreeMap::new();
     for line in nm.lines() {
         if let [address, _, symbol] = line.split_whitespace().collect::<Vec<_>>().as_slice() {
@@ -245,6 +345,25 @@ pub fn bank2_run(name: &str, nm: &str, budget_text: &str) -> Result<(Bank2, Stri
             symbols.insert(*symbol, address);
         }
     }
+    Ok(symbols)
+}
+
+/// Bank 2's bytes in use, from `rust-nm`'s output.
+pub fn bank2_used(nm: &str) -> Result<u64, String> {
+    let symbols = symbols(nm)?;
+    let mut free = 0;
+    for region in &REGIONS {
+        let end = symbols
+            .get(region.end_symbol)
+            .ok_or_else(|| format!("{} missing from the ELF", region.end_symbol))?;
+        free += region.limit.saturating_sub(*end);
+    }
+    Ok(room() - free)
+}
+
+/// The verdict and report for set `name` from `rust-nm`'s output.
+pub fn bank2_run(name: &str, nm: &str, budget_text: &str) -> Result<(Bank2, String), String> {
+    let symbols = symbols(nm)?;
     let (mut out, mut warn, mut free) = (Vec::new(), Vec::new(), 0);
     for region in &REGIONS {
         let Some(end) = symbols.get(region.end_symbol) else {
@@ -288,7 +407,7 @@ pub fn bank2_run(name: &str, nm: &str, budget_text: &str) -> Result<(Bank2, Stri
         Bank2::Fails
     } else if used > budget + SLACK {
         out.push(format!("bank 2 of {name} uses {used} B, {} B over its budget of {budget} B: raise the line under an ADR", used - budget));
-        Bank2::Fails
+        Bank2::Over { used }
     } else if used + GIVE_BACK < budget {
         out.push(format!(
             "bank 2 of {name} uses {used} B, {} B under its budget: lower its line in tools/bank2-budget.txt to {used}",
@@ -326,24 +445,85 @@ pub fn bank2_main(args: &[String]) -> Result<ExitCode, String> {
         eprintln!("usage: chimera-tools bank2-budget SET ELF [BUDGET]");
         return Ok(ExitCode::from(2));
     };
-    let text = read(&path)?;
-    let (verdict, out) = bank2_run(name, &rust_nm(elf, false)?, &text)?;
-    match verdict {
-        Bank2::Fits => {
+    bank2(
+        name,
+        &rust_nm(elf, false)?,
+        &path,
+        &Mending::from_env("BANK2")?,
+    )
+}
+
+fn bank2(name: &str, nm: &str, path: &Path, mending: &Mending) -> Result<ExitCode, String> {
+    let text = read(path)?;
+    let (verdict, out) = bank2_run(name, nm, &text)?;
+    match (verdict, &mending.raise) {
+        (Bank2::Fits, _) => {
             println!("{out}");
             Ok(ExitCode::SUCCESS)
         }
-        Bank2::Lower { used } if lowering("BANK2_LOWER") => {
+        (Bank2::Lower { used }, _) if mending.lower => {
             eprintln!("{out}");
-            write(&path, &lower(&text, name, used))?;
+            write(path, &lower(&text, name, used))?;
             println!("bank 2 of {name}: its line lowered to {used} B");
             Ok(ExitCode::SUCCESS)
         }
-        Bank2::Lower { .. } | Bank2::Fails => {
+        (Bank2::Over { used }, Some(note)) => {
+            eprintln!("{out}");
+            let old = load(&text)?.get(name).copied().unwrap_or_default();
+            write(path, &raise(&text, name, old, used, note))?;
+            println!(
+                "bank 2 of {name}: its line raised to {used} B under {}",
+                note.adr
+            );
+            Ok(ExitCode::SUCCESS)
+        }
+        (Bank2::Lower { .. } | Bank2::Over { .. } | Bank2::Fails, _) => {
             eprintln!("{out}");
             Ok(ExitCode::FAILURE)
         }
     }
+}
+
+/// One set's row of `just bank-measure`: bank 1's size, line and delta,
+/// and bank 2's where the set has a bank-2 line. `-` for a missing line.
+pub fn bank_row(name: &str, bank1: u64, bank2: Option<u64>, lines: [&Budgets; 2]) -> String {
+    let cell = |size: u64, line: Option<&u64>| match line {
+        Some(&line) => format!(
+            "{size:>7} line {line:>7} {:>+6}",
+            i128::from(size) - i128::from(line)
+        ),
+        None => format!("{size:>7} line       -      -"),
+    };
+    let mut row = format!("{name:<24} bank 1 {}", cell(bank1, lines[0].get(name)));
+    if let (Some(used), Some(line)) = (bank2, lines[1].get(name)) {
+        row.push_str(&format!("   bank 2 {}", cell(used, Some(line))));
+    }
+    row
+}
+
+/// `bank-row SET BIN ELF`: the set's row against both budget files, never
+/// failing on a line (the table is for raising or lowering them).
+pub fn bank_row_main(args: &[String]) -> Result<ExitCode, String> {
+    let [name, bin, elf] = args else {
+        eprintln!("usage: chimera-tools bank-row SET BIN ELF");
+        return Ok(ExitCode::from(2));
+    };
+    let tools = repo::root().join("tools");
+    let bank1_lines = load(&read(&tools.join("bank1-budget.txt"))?)?;
+    let bank2_lines = load(&read(&tools.join("bank2-budget.txt"))?)?;
+    let size = std::fs::metadata(bin)
+        .map_err(|error| format!("{bin}: {error}"))?
+        .len();
+    let used = if bank2_lines.contains_key(name.as_str()) {
+        Some(bank2_used(&rust_nm(elf, false)?)?)
+    } else {
+        None
+    };
+    println!(
+        "{}",
+        bank_row(name, size, used, [&bank1_lines, &bank2_lines])
+    );
+    Ok(ExitCode::SUCCESS)
 }
 
 #[cfg(test)]

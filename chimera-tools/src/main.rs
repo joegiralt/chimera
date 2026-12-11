@@ -25,8 +25,10 @@ use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage: chimera-tools COMMAND …
-  bank1-budget SET BIN      bank 1 under its set's budget (ADR 0251); BANK1_LOWER=1 lowers it
-  bank2-budget SET ELF      bank 2 under its set's budget and its room; BANK2_LOWER=1 lowers it
+  bank1-budget SET BIN      bank 1 under its set's budget (ADR 0198); BANK1_LOWER=1 lowers it,
+                            BANK1_RAISE='ADR NNNN why' raises it
+  bank2-budget SET ELF      bank 2 under its set's budget and its room; BANK2_LOWER, BANK2_RAISE likewise
+  bank-row SET BIN ELF      one set's sizes, lines and deltas (`just bank-measure` builds every set)
   check-itcm ELF            ITCM holds only the residents tools/itcm-residents.txt lists
   file-size                 .rs files over 1,000 lines warned, over 2,000 failed (ADR 0342)
   headers [--check]         write (or check) every published source's licence header (ADR 0330)
@@ -53,6 +55,7 @@ fn main() -> ExitCode {
     let ran = match command.as_str() {
         "bank1-budget" => budgets::bank1_main(rest),
         "bank2-budget" => budgets::bank2_main(rest),
+        "bank-row" => budgets::bank_row_main(rest),
         "check-itcm" => itcm::main(rest),
         "loop-count" => loop_count::main(rest),
         "stack-depth" => stack_depth::main(rest),
