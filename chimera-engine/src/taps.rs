@@ -313,7 +313,7 @@ impl core::fmt::Debug for TapRoutes {
 }
 
 /// What the taps add to a voice on ALGO, cycles a sample, each counted on
-/// the bench ELF at 1879169d (2026-10-07, `tools/loop_count.py`, cycles =
+/// the bench ELF at 1879169d (2026-10-07, `chimera-tools loop-count`, cycles =
 /// ceil5(instructions × 1.606 + 12 × `vdiv`)). A FREQ or a Q tap also makes
 /// the block a moving one (`FilterKind::move_cost`, billed once).
 ///

@@ -1,5 +1,5 @@
 # ITCM's residents (ADR 0266, 0286): CPU-only state, never a DMA's, built in
-# place at boot after `shared::zero_itcm`. `just check-itcm` (check_itcm.py)
+# place at boot after `shared::zero_itcm`. `just check-itcm`
 # fails a build with anything else in `[__sitcm, __eitcm)`, or with one of
 # these linked outside it; memory_budget_test's `itcm_residents_are_the_files`
 # sizes these types. Adding a line takes an ADR.
