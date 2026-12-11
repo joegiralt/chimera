@@ -55,6 +55,9 @@ pub const FRAGMENTED: &str = "FRAGMENTED · SILENT";
 /// (`DAMAGED` is a pixel past the column). The band promises no fix: `put`
 /// won't replace a sealed damaged file (ADR 0106, private #267).
 pub const FILE_DAMAGED: &str = "BAD FILE · DROPS OUT";
+/// A hand-copied source too big for RAM whose samples don't match its
+/// name (ADR 0210): `put` over USB copies it again, checked and sealed.
+pub const UNSEALED: &str = "UNSEALED: RE-COPY";
 /// A ninth streamed source: the registry's eight rows taken.
 pub const STREAMS_FULL: &str = "STREAMS FULL";
 /// A streamed source reads forward only until slice 5 (slice 1 § 2.3).
@@ -111,6 +114,7 @@ pub enum SourceNote {
     StreamsFull,
     PoolFull,
     Refused(Refusal),
+    Unsealed,
 }
 
 impl SourceNote {
@@ -122,6 +126,7 @@ impl SourceNote {
             SourceNote::StreamsFull => STREAMS_FULL,
             SourceNote::PoolFull => crate::ui::settings::prompt::POOL_FULL,
             SourceNote::Refused(r) => refusal_words(r),
+            SourceNote::Unsealed => UNSEALED,
         }
     }
 }
@@ -132,6 +137,7 @@ pub fn stream_note(f: StreamFail) -> SourceNote {
         StreamFail::Fragmented => SourceNote::Fragmented,
         StreamFail::Full => SourceNote::StreamsFull,
         StreamFail::Pool(_) => SourceNote::PoolFull,
+        StreamFail::Unsealed => SourceNote::Unsealed,
         StreamFail::Read(crate::storage::SourceReadError::Load(
             crate::storage::LoadError::Missing,
         )) => SourceNote::NotOnCard,
