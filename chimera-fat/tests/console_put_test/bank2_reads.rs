@@ -12,17 +12,19 @@ use image::fat16_clusters_of;
 /// `per`-block clusters.
 fn judge_reads(per: u8) -> u32 {
     let disk = Rc::new(fat16_clusters_of(4_200, per, 1));
-    let mut s = probed(&disk);
-    let vol = s.mount().unwrap();
-    s.make_dir(vol, Dir::Chimera).unwrap();
-    s.make_dir(vol, Dir::System).unwrap();
+    let mut store = probed(&disk);
+    let vol = store.mount().unwrap();
+    store.make_dir(vol, Dir::Chimera).unwrap();
+    store.make_dir(vol, Dir::System).unwrap();
     let img = bank2_image(&body(745_000), console::SEAL);
-    s.write(vol, STAGED, &mut |sink| sink.put(&img)).unwrap();
+    store
+        .write(vol, STAGED, &mut |sink| sink.put(&img))
+        .unwrap();
     let seal = Seal::new(console::SEAL).unwrap();
-    let before = log(&s).reads.get();
-    let v = judge(&mut CardImage::new(&mut s, vol), &seal);
-    assert!(matches!(v, Verdict::Good(_)), "{v:?}");
-    log(&s).reads.get() - before
+    let before = log(&store).reads.get();
+    let verdict = judge(&mut CardImage::new(&mut store, vol), &seal);
+    assert!(matches!(verdict, Verdict::Good(_)), "{verdict:?}");
+    log(&store).reads.get() - before
 }
 
 /// Each card block once, and per `READ_LEN` read only the volume's two
@@ -35,9 +37,9 @@ fn a_judge_reads_each_block_once_and_walks_no_chain() {
     // The header, then the body up to the next block, then `READ_LEN`s.
     let reads = 2 + (1 << 20) / READ_LEN as u32 - 1;
     for per in [1, 8, 64] {
-        let n = judge_reads(per);
-        eprintln!("{per}-block clusters: {n} reads a judge");
-        assert!(n <= blocks + 1 + 3 * reads + 24, "{per}: {n}");
+        let taken = judge_reads(per);
+        eprintln!("{per}-block clusters: {taken} reads a judge");
+        assert!(taken <= blocks + 1 + 3 * reads + 24, "{per}: {taken}");
     }
 }
 
@@ -50,22 +52,23 @@ fn a_bank1_check_reads_each_block_once() {
     const CHUNK: usize = 2048;
     for per in [1u8, 8, 64] {
         let disk = Rc::new(fat16_clusters_of(4_200, per, 1));
-        let mut s = probed(&disk);
-        let vol = s.mount().unwrap();
+        let mut store = probed(&disk);
+        let vol = store.mount().unwrap();
         let bin = body(LEN);
-        s.write(vol, BANK1_IMAGE, &mut |sink| sink.put(&bin))
+        store
+            .write(vol, BANK1_IMAGE, &mut |sink| sink.put(&bin))
             .unwrap();
-        let before = log(&s).reads.get();
-        let mut img = CardImage::at(&mut s, vol, BANK1_IMAGE);
+        let before = log(&store).reads.get();
+        let mut img = CardImage::at(&mut store, vol, BANK1_IMAGE);
         let mut buf = [0u8; CHUNK];
         for off in (0..LEN).step_by(CHUNK) {
-            let n = CHUNK.min(LEN - off);
-            chimera_image::ImageRead::read(&mut img, off as u32, &mut buf[..n]).unwrap();
-            assert_eq!(buf[..n], bin[off..off + n]);
+            let len = CHUNK.min(LEN - off);
+            chimera_image::ImageRead::read(&mut img, off as u32, &mut buf[..len]).unwrap();
+            assert_eq!(buf[..len], bin[off..off + len]);
         }
-        let n = log(&s).reads.get() - before;
-        eprintln!("{per}-block clusters: {n} reads a bank-1 check");
+        let taken = log(&store).reads.get() - before;
+        eprintln!("{per}-block clusters: {taken} reads a bank-1 check");
         let (blocks, reads) = (LEN.div_ceil(512) as u32, LEN.div_ceil(CHUNK) as u32);
-        assert!(n <= blocks + 3 * reads + 24, "{per}: {n}");
+        assert!(taken <= blocks + 3 * reads + 24, "{per}: {taken}");
     }
 }

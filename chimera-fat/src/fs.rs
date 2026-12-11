@@ -218,8 +218,8 @@ impl<'a, B: Blocks> Fs<'a, B> {
         let cluster_bytes = self.table.layout().cluster_bytes();
         let want = ClusterCount(offset / cluster_bytes);
         let mut at = match from {
-            Some(p) if p.file == file && p.nth <= want => p,
-            Some(p) if p.file == file => Place::first(file, p.start, p.len),
+            Some(place) if place.file == file && place.nth <= want => place,
+            Some(place) if place.file == file => Place::first(file, place.start, place.len),
             _ => {
                 let e = self.find(file)?;
                 Place::first(file, e.start, e.len)

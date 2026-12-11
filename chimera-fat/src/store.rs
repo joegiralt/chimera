@@ -753,8 +753,8 @@ impl<D: Medium> Store for FatStore<D> {
     ) -> Result<(), StoreError> {
         let from = self.place.for_volume(vol);
         let at = self.run(vol, |fs, _| fs.read_at(file, offset, from, sink))?;
-        if let Some(p) = at {
-            self.place.set(vol, p);
+        if let Some(place) = at {
+            self.place.set(vol, place);
         }
         Ok(())
     }

@@ -358,14 +358,14 @@ pub fn with_clusters(clusters: u32, serial: u32) -> RamDisk {
 pub fn fat16_clusters_of(clusters: u32, per: u8, serial: u32) -> RamDisk {
     let fat_sz = fat16_size(clusters);
     let data = clusters * u32::from(per);
-    let d = RamDisk::zeroed(PART_LBA + RESERVED16 + 2 * fat_sz + ROOT_SECTORS + data);
+    let ram = RamDisk::zeroed(PART_LBA + RESERVED16 + 2 * fat_sz + ROOT_SECTORS + data);
     {
-        let mut disk = d.0.borrow_mut();
+        let mut disk = ram.0.borrow_mut();
         mbr(&mut disk, 0x0E);
         fat16_volume(&mut disk[PART_LBA as usize..], PART_LBA, serial, fat_sz);
         disk[PART_LBA as usize][13] = per;
     }
-    d
+    ram
 }
 
 /// A FAT32-layout card (type 0x0C) of exactly `clusters` clusters, whatever
