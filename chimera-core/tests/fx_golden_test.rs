@@ -439,8 +439,16 @@ const GOLDENS: &[(&str, u64)] = &[
     // GATE and REVERSE on the BURST engine (reverb TYPEs T8).
     ("rev_gate", 0xae13e5dde4003b5d),
     ("rev_gate_flat_tail0", 0xabd350c08bf07adc),
-    // LENGTH synced (reverb TYPEs T12).
-    ("rev_gate_sync_8th_120", 0x06d7e091fa143978),
+    // LENGTH synced (reverb TYPEs T12); without ORBIT SYNC plays OFF
+    // (private #367).
+    (
+        "rev_gate_sync_8th_120",
+        if cfg!(feature = "orbit") {
+            0x06d7e091fa143978
+        } else {
+            0x14016e444006b40d
+        },
+    ),
     ("rev_reverse", 0xba42a8be357440a8),
     ("rev_reverse_regen", 0x6f74acbee1a3065c),
     // BLOOM (ADR 0095, reverb TYPEs T11) on program 45's knobs, and at

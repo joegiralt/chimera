@@ -465,8 +465,8 @@ fn the_schema_hash_is_describes_bytes_and_the_same_every_boot() {
 }
 
 /// The editor's fixture of the mixer's schema, as the default build
-/// describes it (`master-tape` adds REEL).
-#[cfg(not(feature = "master-tape"))]
+/// describes it (`master-tape` adds REEL; without ORBIT REV has no SYNC).
+#[cfg(all(feature = "orbit", not(feature = "master-tape")))]
 #[test]
 fn mixer_fixture() {
     let mut f = Fake::new();
