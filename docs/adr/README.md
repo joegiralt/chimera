@@ -43,7 +43,7 @@ New ADRs use [`0000-template.md`](0000-template.md) and take the next number.
 | [0033](0033-theme-applied-in-the-display-shell.md) | The theme is applied in the display shell, not the renderer | Proposed |
 | [0034](0034-watchdog-kicked-by-audio-heartbeat.md) | The IWDG resets on a stalled audio interrupt, kicked from the controls tick | Proposed; superseded in part by [0353](0353-a-ui-loop-that-stops-resets-the-unit.md) |
 | [0035](0035-every-connection-is-a-matrix-route.md) | Every connection from a modulator to the sound is a matrix route | Accepted |
-| [0036](0036-cascadia-style-modulators.md) | ENV slots follow the Cascadia's Envelopes A and B; LFO slots are CLASSIC or FUNC | Accepted |
+| [0036](0036-cascadia-style-modulators.md) | ENV slots follow the Cascadia's Envelopes A and B; LFO slots are CLASSIC or FUNC | Accepted; superseded in part by [0399](0399-classic-lfos-apply-ofst-again.md) (Proposed) |
 | [0037](0037-kind-lays-out-the-filter-panel.md) | KIND lays out the filter panel; MODE follows KIND | Accepted; superseded by [0096](0096-filter-types-clean-2040-dirty-and-algo-taps.md) (Proposed) |
 | [0038](0038-delay-sat-zero-still-saturates.md) | The delay's feedback loop saturates at every SAT, SAT 0 included | Proposed |
 | [0039](0039-six-encoders-no-main-encoder.md) | Six encoders; no main encoder | Proposed |
@@ -360,3 +360,4 @@ New ADRs use [`0000-template.md`](0000-template.md) and take the next number.
 | [0386](0386-add-nimble-cowbell-on-a-two-square-kernel.md) | NIMBLE BELL: two squares at 540:800 into HAT's band-pass, two-stage envelope, MACHINE 19, code 20; bills 225 UNIT-FIT from the host estimate | Proposed (2026-12-09) |
 | [0387](0387-drum-init-s-kit-plays-the-nimble-line.md) | DRUM INIT's kit plays the NIMBLE line (cowbell a low RIM, shaker a short HAT), 8 groups; the old kit stays as `Kit::tone`, the factory sources' base | Proposed (2026-12-09) |
 | [0388](0388-build-release-images-host-independent.md) | `release-bin` builds through `tools/rustc-one-metadata`, which keeps the host triple out of `-C metadata`; CI fails unless Linux, Linux ARM and macOS images match | Proposed (2026-12-11) |
+| [0399](0399-classic-lfos-apply-ofst-again.md) | A CLASSIC LFO adds OFST after DEPTH, clamped to ±1; OFST stays off the page, reached by CC, NRPN and MIDI MAP | Proposed (2026-12-11) |

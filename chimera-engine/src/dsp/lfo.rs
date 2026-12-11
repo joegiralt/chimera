@@ -88,7 +88,7 @@ pub struct LfoParams {
     pub phase_offset: f32,
     /// Output depth multiplier (0.0 to 1.0)
     pub depth: f32,
-    /// Stored, no longer applied (spec § LFO slots).
+    /// Added to CLASSIC's output after DEPTH, clamped to ±1 (-1.0 to 1.0).
     pub offset: f32,
     pub lfo_type: LfoType,
     /// FUNC's FORM and sliders; its MODE is always LFO.
@@ -198,7 +198,7 @@ pub static LFO_SPECS: [ParamSpec; 11] = [
         0.0,
         2.0 / 128.0,
         false,
-        Smoothing::Unheard,
+        Smoothing::KNOB,
     )
     .ident("OFST"),
     ParamSpec::choice(
@@ -547,8 +547,8 @@ impl Lfo {
             }
         };
 
-        // Depth; OFFSET is no longer applied (spec § LFO slots).
-        self.output = clampf(raw * params.depth, -1.0, 1.0);
+        // Depth, then OFFSET (private #917).
+        self.output = clampf(raw * params.depth + params.offset, -1.0, 1.0);
 
         // Advance phase
         let phase_inc = params.rate / sample_rate as f32;
