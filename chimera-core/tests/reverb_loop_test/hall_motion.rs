@@ -118,8 +118,9 @@ fn hall_noise_and_loudness() {
     // Each floor from a fresh engine: HALL's 2.5 s would still ring with
     // the pad. With the four shortest diffuser allpasses on f32 states it
     // sits 3.9 and 5.5 dB over QUAD's at START and DIFFUSE 1 (WET_HALL
-    // 14.0): within ADR 0085's 4 and 6 dB again.
-    for (diffuse, extra) in [(p.diffuse, 4.0), (1.0, 6.0)] {
+    // 14.0): within ADR 0085's 4 and 6 dB again. QUAD's own floor fell 1 dB
+    // when its allpass writes began to round (ADR 0389): 5.5 and 7.5.
+    for (diffuse, extra) in [(p.diffuse, 5.5), (1.0, 7.5)] {
         let h = ReverbParams { diffuse, ..p };
         let (rv, pc) = (fresh(&h), RefCell::new(h));
         let (qv, qc) = (fresh(&q), RefCell::new(q));

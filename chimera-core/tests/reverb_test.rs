@@ -173,6 +173,20 @@ fn storage_rounds_truncates_and_saturates_on_the_lsb() {
     }
 }
 
+/// An allpass write rounds from the deadband up and truncates under it.
+#[test]
+fn allpass_writes_round_above_the_deadband_and_truncate_under_it() {
+    let edge = ALLPASS_DEADBAND_LSB as f32;
+    assert_eq!(q_allpass_fixed(edge - 0.01), edge as i16 - 1);
+    assert_eq!(q_allpass_fixed(-(edge - 0.01)), -((edge - 1.0) as i16));
+    assert_eq!(q_allpass_fixed(edge + 0.7), edge as i16 + 1);
+    assert_eq!(q_allpass_fixed(-(edge + 0.7)), -(edge as i16 + 1));
+    assert_eq!((q_allpass_fixed(0.99), q_allpass_fixed(-0.99)), (0, 0));
+    assert_eq!(q_allpass_fixed(33_000.0), i16::MAX);
+    assert_eq!(q_allpass_fixed(-40_000.0), i16::MIN);
+    assert_eq!(q_allpass_fixed(f32::NAN), 0);
+}
+
 // ── behaviour ──
 
 struct Noise(u32);
@@ -382,6 +396,21 @@ fn rt60_of(l: &[f32], r: &[f32], start: usize) -> f32 {
         }
     }
     (-60.0 * (n * sxx - sx * sx) / (n * sxy - sx * sy)) as f32
+}
+
+/// A quiet send keeps its decay: 0.5 s of noise at −42 dBFS RMS leaves a
+/// tail at TIME 1 of at least 0.6 of the target by this EDC fit, which runs
+/// into the floor (8.7 of 12 s); truncating every allpass write read 5.4 s
+/// (private #142: ~6–7 s for ~12 s).
+#[test]
+fn a_quiet_send_keeps_its_rt60() {
+    let c = at(1.0, 0.0, 0.5);
+    let target = rt60(1.0, size_step(c.size), FS_RING);
+    let mut burst = noise_burst(0x5eed, 0.5);
+    let (l, r) = render(blocks(0.5 + 1.5 * target), |i| 0.0158 * burst(i), |_| c);
+    let t = rt60_of(&l, &r, SR as usize / 2);
+    println!("quiet send: RT60 {t:.2} s, target {target:.2} s");
+    assert!(t >= 0.6 * target, "{t} s against {target} s");
 }
 
 /// 0.5 s of −6 dBFS noise; an impulse leaves the tail at the grid's floor.
