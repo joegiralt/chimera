@@ -11,11 +11,17 @@
 mod common;
 mod screen;
 
+use chimera_core::addr::ParamAddr;
+use chimera_core::block::ParamKind;
+use chimera_core::params::EngineType;
 use chimera_core::project::PartId;
+use chimera_core::ui::block_def::PageAt;
 use chimera_core::ui::midi_settings::MidiSettings;
+use chimera_core::ui::nav::{Location, PartChain};
 use chimera_core::ui::push::{self, Push, PushStep};
+use chimera_core::ui::view;
 use chimera_core::ui::{UiState, hint, theme};
-use chimera_hal::{ButtonId, ButtonState, Controls, Edges, EncoderId, Ms};
+use chimera_hal::{ALL_ENCODERS, ButtonId, ButtonState, Controls, Edges, EncoderId, Ms};
 use screen::render_ui;
 
 /// One frame: turns, pushes, MIX.
@@ -241,4 +247,135 @@ fn push_steps() {
     };
     assert_eq!(step(&mut p, again, false), tap);
     assert_eq!(step(&mut p, HELD, true), fine, "the new push is held");
+}
+
+/// A fresh Part 1 on INIT `e` with `ctx` chosen, on page `at` of its chain.
+fn fresh(e: EngineType, ctx: Option<(ParamAddr, f32)>, at: Option<PageAt>) -> Box<UiState> {
+    let mut ui = Box::new(UiState::new());
+    ui.set_midi(MidiSettings::DEFAULT.with_push(true));
+    screen::init_part_engine(&mut ui, PartId::ALL[0], e);
+    if let Some((a, v)) = ctx {
+        ui.edit_to(PartId::ALL[0], a, v);
+    }
+    if let Some(at) = at {
+        ui.go_for_test(Location::pages(PartId::ALL[0], at));
+    }
+    ui
+}
+
+/// Each page of Part 1's chain.
+fn pages(ui: &UiState) -> Vec<PageAt> {
+    let c = PartChain::of(&ui.project().part(PartId::ALL[0]).sound).def();
+    (0..c.blocks.len())
+        .flat_map(|n| (0..c.blocks[n].sub_pages.len().max(1)).filter_map(move |s| c.page(n, s)))
+        .collect()
+}
+
+/// Slot `i`'s param on the page shown.
+fn addr(ui: &UiState, i: usize) -> Option<ParamAddr> {
+    view::view(ui.page_def(), i, &ui.slot_ctx_for_test()).addr()
+}
+
+/// INIT `e`, and INIT with each choice its pages show made, each of its
+/// other values (TYPE, FX, MODEL, an ENV's MODE, a pad's MACHINE, …).
+fn contexts(e: EngineType) -> Vec<Option<(ParamAddr, f32)>> {
+    let mut out = vec![None];
+    let init = fresh(e, None, None);
+    for at in pages(&init) {
+        let ui = fresh(e, None, Some(at));
+        for i in 0..ALL_ENCODERS.len() {
+            let Some(a) = addr(&ui, i) else { continue };
+            let Some(spec) = a
+                .spec()
+                .filter(|s| s.kind == ParamKind::Enum && !s.patching)
+            else {
+                continue;
+            };
+            let now = ui.stored_value_for_test(a);
+            for v in (spec.min as i32..=spec.max as i32).map(|v| v as f32) {
+                let c = Some((a, v));
+                if Some(v) != now && !out.contains(&c) {
+                    out.push(c);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Whether slot `i` takes a push (ADR 0140): a param that is no jack and
+/// not dimmed. A route cell's push is 0, which every fresh Sound's
+/// matrix cell on these pages is.
+fn takes_push(ui: &UiState, i: usize) -> bool {
+    let ctx = ui.slot_ctx_for_test();
+    let v = view::view(ui.page_def(), i, &ctx);
+    let sound = &ui.project().part(PartId::ALL[0]).sound;
+    v.addr().and_then(|a| a.spec()).is_some_and(|s| !s.patching)
+        && !view::is_dimmed(&v, sound, &ctx)
+}
+
+/// A push lands where a fresh Sound is (ADR 0389, chimera#62): on every page of each
+/// engine, on INIT and with each choice made, a cell that takes a push,
+/// turned off its value and pushed, reads what the fresh Sound held there
+/// (the choice's own cell, INIT's).
+#[test]
+fn every_push_lands_where_a_fresh_sound_is() {
+    let mut bad = Vec::new();
+    for e in [
+        EngineType::Algo,
+        EngineType::Modal,
+        EngineType::Va,
+        EngineType::Tape,
+        EngineType::Drum,
+    ] {
+        for ctx in contexts(e) {
+            for at in pages(&fresh(e, ctx, None)) {
+                let ui = fresh(e, ctx, Some(at));
+                let held = ui.stored_values_for_test();
+                for (i, &enc) in ALL_ENCODERS.iter().enumerate() {
+                    let mut ui = fresh(e, ctx, Some(at));
+                    if !takes_push(&ui, i) {
+                        continue;
+                    }
+                    let a = addr(&ui, i);
+                    let want = match ctx {
+                        Some((c, _)) if Some(c) == a => {
+                            fresh(e, None, Some(at)).stored_values_for_test()[i]
+                        }
+                        _ => held[i],
+                    };
+                    for d in [5, -5] {
+                        feed(
+                            &mut ui,
+                            Frame {
+                                enc: vec![(enc, d)],
+                                ..Frame::default()
+                            },
+                        );
+                        if ui.stored_values_for_test()[i] != held[i] {
+                            break;
+                        }
+                    }
+                    let turned = ui.stored_values_for_test()[i];
+                    if turned == held[i] {
+                        continue;
+                    }
+                    tap(&mut ui, enc);
+                    let got = ui.stored_values_for_test()[i];
+                    if (got - want).abs() > 1e-5 {
+                        bad.push(format!(
+                            "{e:?} {ctx:?} {} {a:?}: pushed {got}, fresh {want}",
+                            ui.page_def().name,
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} pushes off a fresh Sound:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }

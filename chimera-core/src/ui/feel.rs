@@ -20,6 +20,9 @@ use crate::ui::page::PageLayout;
 use crate::ui::turns::{EncTurn, FrameTurns};
 use crate::ui::view::{self, View, Words};
 
+#[cfg(feature = "push-encoders")]
+pub mod fresh;
+
 /// What bank 1 asks of the feel through `UiDoor`'s one entry, each with
 /// its own answer's slot.
 pub enum Ask<'a> {
@@ -33,6 +36,9 @@ pub enum Ask<'a> {
     Nudge(&'a mut dyn Block, ParamAddr, Ticks, &'a mut Option<Nudged>),
     /// `delay_sync::snap`.
     Snap(&'a mut dyn Block, ParamAddr, Ticks, &'a mut Option<Nudged>),
+    /// `fresh::default_at` on the active Part: a push's default.
+    #[cfg(feature = "push-encoders")]
+    Fresh(&'a UiState, ParamAddr, &'a mut Option<f32>),
 }
 
 /// `UiDoor`'s entry.
@@ -43,6 +49,8 @@ pub(crate) fn ask_in(a: Ask<'_>) {
         Ask::Hint(v, w, band, push, out) => *out = Some(hint(v, w, band, push)),
         Ask::Nudge(b, a, d, out) => *out = Some(nudge(b, a, d)),
         Ask::Snap(b, a, d, out) => *out = Some(crate::ui::delay_sync::snap(b, a, d)),
+        #[cfg(feature = "push-encoders")]
+        Ask::Fresh(ui, a, out) => *out = fresh::default_on(ui, a),
     }
 }
 
