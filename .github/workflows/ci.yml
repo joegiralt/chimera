@@ -158,7 +158,8 @@ jobs:
   # macOS (chimera#4): the host crates and check-host's bank-2 tests built
   # (Mach-O refuses an ELF section name), and the release binaries, default
   # and ORBIT, split, sealed and placement-checked under macOS's awk, wc, dd,
-  # tr and its stock bash 3.2.
+  # tr and its stock bash 3.2. One bit-exact test runs there too: its
+  # stimulus must not depend on the host's maths library (chimera#64).
   macos:
     name: macOS host build and firmware split
     runs-on: macos-15
@@ -175,6 +176,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: bash --version | head -1 && command -v bash
       - run: cargo build -p chimera-core -p chimera-engine --features bank2
+      - run: cargo test -p chimera-core --features chimera-hal/testkit --test delay_tape_hash_test
       - run: just test-bank2 --no-run
       - run: just release-bin && shasum -a 256 target/release-bin/*
 
