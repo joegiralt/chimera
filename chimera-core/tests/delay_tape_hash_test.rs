@@ -3,7 +3,9 @@
 
 //! TAPE, bit for bit (ADR 0202): a saved project loads with TYPE TAPE and
 //! its delay plays exactly what it played before TYPE existed. The hashes
-//! were taken on origin/main f745c0a1, before GRAIN.
+//! were taken on origin/main f745c0a1, before GRAIN. The stimulus uses
+//! libm, not std's sin and exp: those come from the host's maths library,
+//! so the insert hash (it carries the dry input) differed on macOS (#64).
 
 use chimera_core::dsp::delay::{DelayParams, TapeDelay};
 use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
@@ -13,7 +15,7 @@ fn stimulus(b: usize, rng: &mut u32) -> [f32; BLOCK_SIZE] {
     core::array::from_fn(|i| {
         let n = b * BLOCK_SIZE + i;
         let t = (n % 14_400) as f32;
-        let pluck = 0.8 * (t * 0.031).sin() * (-t / 2400.0).exp();
+        let pluck = 0.8 * libm::sinf(t * 0.031) * libm::expf(-t / 2400.0);
         *rng ^= *rng << 13;
         *rng ^= *rng >> 17;
         *rng ^= *rng << 5;
@@ -77,5 +79,5 @@ fn take(wet: bool) -> u64 {
 #[test]
 fn tape_plays_bit_for_bit_as_before_type() {
     assert_eq!(take(true), 0x9af3_b7ef_7be8_fcc5, "send");
-    assert_eq!(take(false), 0x832e_040d_2a77_8985, "insert");
+    assert_eq!(take(false), 0x104c_2b29_54f3_27dc, "insert");
 }
