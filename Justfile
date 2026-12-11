@@ -360,7 +360,9 @@ release-bin:
     export RUSTC_WRAPPER="$PWD/tools/rustc-one-metadata"
     T=thumbv7em-none-eabihf
     cargo_home="${CARGO_HOME:-$HOME/.cargo}"
-    flags="['--remap-path-prefix=$HOME=/build/hm','--remap-path-prefix=$cargo_home=/build/cargo','--remap-path-prefix=$PWD=/build/chimera']"
+    # Cargo can't see the wrapper; the cfg it can, so crates built without
+    # the wrapper (an old target dir, a CI cache) are never reused.
+    flags="['--cfg=one_metadata','--remap-path-prefix=$HOME=/build/hm','--remap-path-prefix=$cargo_home=/build/cargo','--remap-path-prefix=$PWD=/build/chimera']"
     mkdir -p target/release-bin
     for v in "" orbit; do
         if [ -n "$v" ]; then f="--features $v"; out=chimera-orbit; else f=""; out=chimera; fi
