@@ -56,6 +56,7 @@ fn settings() -> SystemSettings {
             text: TextSize::Large,
             pad_follow: PadFollow::Always,
             algo_first: chimera_core::ui::theme_settings::AlgoFirst::Operator,
+            camera: chimera_core::ui::theme_settings::Camera::Hz60,
         },
         last_project: ProjectId::new(7),
     }
