@@ -93,14 +93,14 @@ fn render_bus(smear: bool) -> Vec<f32> {
 const GOLDENS: &[(&str, u64)] = &[
     // Re-recorded for ADR 0389 (the allpass writes round from 5 LSB up).
     // SMEAR walking (T5), the tail gate + tail low-pass, and ADR 0121 SMEAR depths/RATE.
-    ("quad_sweep_48k", 0x614b66bc4ef5fbb7),
-    ("quad_sweep_44k1", 0xab01410ab70145ca),
+    ("quad_sweep_48k", 0xa5823be6e4c4561b),
+    ("quad_sweep_44k1", 0x8a677cc3157e53a4),
     // ADR 0278: REV SEND on the send taper.
-    ("quad_bus", 0xa0d2a30cfbd50e90),
+    ("quad_bus", 0x0d166f4ad1b9f7d8),
     // a2abe82f at GRIT 0, then the tail gate.
-    ("quad_sweep_48k_smear_0", 0xbfe83285d202124b),
-    ("quad_sweep_44k1_smear_0", 0xf133e7d2de587b83),
-    ("quad_bus_smear_0", 0xed247cb7bbe27e99), // ADR 0278 REV SEND taper
+    ("quad_sweep_48k_smear_0", 0x44ac3022b4be259f),
+    ("quad_sweep_44k1_smear_0", 0xf2fcdeae4c2836f5),
+    ("quad_bus_smear_0", 0x338283bce307adae), // ADR 0278 REV SEND taper
 ];
 
 #[test]

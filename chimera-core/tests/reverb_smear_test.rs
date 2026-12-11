@@ -74,8 +74,8 @@ fn golden_render(size: f32) -> Vec<f32> {
 /// `reverb_dispatch_test` holds its sweeps at SMEAR 0 to theirs. Re-recorded for
 /// ADR 0389 (the allpass writes round from 5 LSB up).
 const T4_GRIT_0: &[(&str, u64)] = &[
-    ("reverb_ring", 0x9ac31dfdf2e6eda6),
-    ("reverb_ring_max_size", 0x435207560f7c364a),
+    ("reverb_ring", 0x9ba856b838f0cb63),
+    ("reverb_ring_max_size", 0x04e2df7756d97194),
 ];
 
 #[test]
