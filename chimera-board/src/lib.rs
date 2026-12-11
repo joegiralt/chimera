@@ -73,7 +73,7 @@ use chimera_core::board::BoardId;
 use chimera_core::board::{HC165_PA, HC165_PF};
 use chimera_core::project::{LOAD_ACK_TIMEOUT_MS, LOAD_LINK};
 use chimera_core::reset::ResetCause;
-use chimera_core::ui::theme_settings::{ThemeSettings, duty, palette};
+use chimera_core::ui::theme_settings::{ThemeSettings, duty, frame_rate, palette};
 use display::Stm32Display;
 use stm32h7xx_hal::gpio::{Output, PD8, PD9, PD10, PushPull};
 use stm32h7xx_hal::prelude::*;
@@ -882,6 +882,9 @@ fn apply_theme(
     backlight.set_duty(duty(new.bright, backlight.get_max_duty()));
     if new.gamma != theme.gamma {
         display.set_gamma(new.gamma);
+    }
+    if new.camera != theme.camera {
+        display.set_frame_rate(frame_rate(new.camera));
     }
     display.set_palette(palette(&new));
     *theme = new;

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! THEME as the panel shows it: the accent's and ground's colours, the
-//! backlight's PWM duty and the ILI9341's gamma tables. The values and
+//! backlight's PWM duty, the ILI9341's gamma tables and CAMERA's frame rate. The values and
 //! their disk codes are the engine's (`chimera_engine::theme_settings`).
 //!
 //! The renderer keeps drawing the canonical palette (`theme::ACCENT`,
@@ -19,6 +19,7 @@ use embedded_graphics::prelude::RgbColor;
 pub use chimera_engine::theme_settings::*;
 
 use crate::ui::theme;
+use chimera_hal::panel::FrameRate;
 
 /// PWM compare value for BRIGHT on a timer whose full scale is `max_duty`.
 /// In u32: `max_duty * pct` overflows u16 (TIM1 at 20 kHz counts to 12000).
@@ -85,6 +86,17 @@ pub const fn tables(g: Gamma) -> &'static GammaTables {
         Gamma::Panel => &PANEL_TABLES,
         Gamma::Soft => &SOFT_TABLES,
         Gamma::Punch => &PUNCH_TABLES,
+    }
+}
+
+/// CAMERA's FRMCTR1 (ADR 0391): 16 clocks a line is 119 Hz nominal, two
+/// frames in a 1/60 s exposure; 19 is 100 Hz, two in 1/50 s. OFF keeps
+/// the 79 Hz the panel has always run at.
+pub const fn frame_rate(c: Camera) -> FrameRate {
+    match c {
+        Camera::Off => FrameRate::STOCK,
+        Camera::Hz60 => FrameRate::clocks(16),
+        Camera::Hz50 => FrameRate::clocks(19),
     }
 }
 

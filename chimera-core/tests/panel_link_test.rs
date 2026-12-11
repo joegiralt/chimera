@@ -27,7 +27,7 @@ use chimera_core::scope::SCOPE_LEN;
 use chimera_core::ui::UiState;
 use chimera_core::ui::animation::UiTick;
 use chimera_core::ui::perf::PerfStats;
-use chimera_hal::panel::{self, Health, Link, Mode};
+use chimera_hal::panel::{self, FrameRate, Health, Link, Mode};
 use chimera_hal::{ButtonId, ChimeraDisplay, Ms};
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
@@ -49,6 +49,8 @@ struct Panel {
     y: u16,
     hi: Option<u8>,
     ram: Vec<u16>,
+    /// FRMCTR1's DIVA and RTNA.
+    frmctr1: [u8; 2],
     /// A fault init can't clear: DISPON is ignored.
     stuck_off: bool,
     /// What the glass shows: RAM while the panel scans, else the last
@@ -72,6 +74,7 @@ impl Panel {
             y: 0,
             hi: None,
             ram: vec![0; W * H],
+            frmctr1: FrameRate::STOCK.params(),
             stuck_off: false,
             glass: vec![0; W * H],
         }
@@ -100,6 +103,8 @@ impl Panel {
                 self.on = false;
                 self.colmod = 0x66;
                 self.madctl = 0;
+                // DIVA 00, RTNA 1Bh (§ 8.3.2): 70 Hz.
+                self.frmctr1 = [0x00, 0x1B];
             }
             0x10 => self.awake = false,
             0x11 => self.awake = true,
@@ -133,6 +138,10 @@ impl Panel {
             0x3A if self.args.is_empty() => {
                 self.args.push(b);
                 self.colmod = b;
+            }
+            0xB1 if self.args.len() < 2 => {
+                self.frmctr1[self.args.len()] = b;
+                self.args.push(b);
             }
             0x2C => self.pixel_byte(b),
             _ => {}
@@ -214,6 +223,8 @@ struct Unit {
     now: Ms,
     /// MISO dead: every read fails.
     dead_reads: bool,
+    /// CAMERA's rate, as the shell keeps it for a re-init.
+    rate: FrameRate,
 }
 
 impl Unit {
@@ -227,6 +238,7 @@ impl Unit {
             reinits: 0,
             now: Ms(0),
             dead_reads: false,
+            rate: FrameRate::STOCK,
         }
     }
 }
@@ -325,7 +337,8 @@ fn frame(f: &mut Fake, d: &mut Unit) {
     // modelled) and a full flush.
     d.now = Ms(d.now.0 + 33);
     let (mut h, now) = (d.health, d.now);
-    if panel::tend(&mut h, now, d) {
+    let rate = d.rate;
+    if panel::tend(&mut h, now, d, rate) {
         d.reinits += 1;
         d.flush();
     }
@@ -590,4 +603,20 @@ fn the_check_is_due_every_half_second() {
     h.judge(Ms(u32::MAX - 100), Some(UP));
     assert!(!h.due(Ms(u32::MAX)));
     assert!(h.due(Ms(400)));
+}
+
+/// A re-init sends CAMERA's rate, not the table's (ADR 0391): with 60 HZ
+/// chosen, a panel brought back by the health check scans at 119 Hz again.
+#[test]
+fn a_re_init_keeps_camera_s_rate() {
+    use chimera_core::ui::theme_settings::{Camera, frame_rate};
+    for c in Camera::ALL {
+        let (mut f, mut d) = rig();
+        d.rate = frame_rate(c);
+        panel::set_frame_rate(&mut d, frame_rate(c));
+        d.fault = Some((d.cmds + 3 * 40, 0x02));
+        session(&mut f, &mut d, |_, _, _| {});
+        assert!(d.reinits >= 1, "{c:?}: the check re-inited");
+        assert_eq!(d.panel.frmctr1, frame_rate(c).params(), "{c:?}");
+    }
 }

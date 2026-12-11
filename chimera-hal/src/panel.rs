@@ -63,6 +63,7 @@ pub mod cmd {
     pub const RAMWR: u8 = 0x2C;
     pub const MADCTL: u8 = 0x36;
     pub const COLMOD: u8 = 0x3A;
+    pub const FRMCTR1: u8 = 0xB1;
     pub const PGAMCTRL: u8 = 0xE0;
     pub const NGAMCTRL: u8 = 0xE1;
 }
@@ -72,10 +73,54 @@ pub const MADCTL: u8 = 0x48;
 /// COLMOD: 16 bits a pixel.
 pub const COLMOD: u8 = 0x55;
 
+/// FRMCTR1 (B1h, datasheet V1.11 § 8.3.2): how fast the panel scans its
+/// 320 lines in normal mode. DIVA stays 00 (fosc undivided); RTNA is the
+/// clocks a line, 16..=31, and its code is that count. Frame rate = fosc /
+/// (clocks × (320 + VFP 2 + VBP 2)), fosc 615 kHz (§ 7.2.1), ±10 % (§ 7.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameRate {
+    clocks: u8,
+}
+
+impl FrameRate {
+    /// What PreenFM3's init (and so Chimera's) has always sent: 24 clocks,
+    /// 79 Hz. Not the chip's reset 27 (70 Hz).
+    pub const STOCK: FrameRate = FrameRate::clocks(24);
+
+    /// `n` clocks a line; under 16 is "setting prohibited" and fails the
+    /// build in a const:
+    ///
+    /// ```compile_fail,E0080
+    /// use chimera_hal::panel::FrameRate;
+    /// static R: FrameRate = FrameRate::clocks(15);
+    /// ```
+    pub const fn clocks(n: u8) -> FrameRate {
+        assert!(n >= 16 && n <= 31, "RTNA is 16..=31 clocks");
+        FrameRate { clocks: n }
+    }
+
+    /// B1h's two parameters: DIVA, RTNA.
+    pub const fn params(self) -> [u8; 2] {
+        [0x00, self.clocks]
+    }
+
+    /// The datasheet's nominal rate, in mHz.
+    pub const fn nominal_mhz(self) -> u32 {
+        (615_000_000u64 / (self.clocks as u64 * 324)) as u32
+    }
+}
+
+/// Send FRMCTR1: the panel scans at `rate` from its next frame.
+pub fn set_frame_rate(l: &mut impl Link, rate: FrameRate) {
+    l.cmd(cmd::FRMCTR1);
+    l.data(&rate.params());
+}
+
 /// Datasheet V1.11 § 8.2, in the order PreenFM3's `ili9341.c` (after
 /// martnak/STM32-ILI9341) sends them:
 /// each command, its parameter count, its parameters. Gamma stays at the
-/// reset tables; the shell pushes THEME's after.
+/// reset tables; the shell pushes THEME's after. FRMCTR1's bytes are
+/// `FrameRate::STOCK`'s; `init` sends the chosen rate in their place.
 #[rustfmt::skip]
 const INIT: [u8; 64] = [
     0xCB, 5, 0x39, 0x2C, 0x00, 0x34, 0x02,
@@ -90,14 +135,15 @@ const INIT: [u8; 64] = [
     0xC7, 1, 0x86,
     cmd::MADCTL, 1, MADCTL,
     cmd::COLMOD, 1, COLMOD,
-    0xB1, 2, 0x00, 0x18,
+    cmd::FRMCTR1, 2, FrameRate::STOCK.params()[0], FrameRate::STOCK.params()[1],
     0xB6, 3, 0x08, 0x82, 0x27,
     0xF2, 1, 0x00,
     0x26, 1, 0x01,
 ];
 
-/// Hardware reset, SWRESET, the init table, sleep out, display on.
-pub fn init(l: &mut impl Link) {
+/// Hardware reset, SWRESET, the init table at `rate`, sleep out, display on.
+pub fn init(l: &mut impl Link, rate: FrameRate) {
+    let rate = rate.params();
     l.reset(true);
     l.delay_us(12_500);
     l.reset(false);
@@ -111,7 +157,7 @@ pub fn init(l: &mut impl Link) {
             break;
         };
         l.cmd(*c);
-        l.data(d);
+        l.data(if *c == cmd::FRMCTR1 { &rate } else { d });
         rest = next;
     }
     l.cmd(cmd::SLPOUT);
@@ -227,9 +273,9 @@ impl Default for Health {
     }
 }
 
-/// The check, when due: true if it re-inited the panel, which then needs
-/// THEME's gamma and a full flush from the shell.
-pub fn tend(h: &mut Health, now: Ms, l: &mut impl Link) -> bool {
+/// The check, when due: true if it re-inited the panel (at `rate`, CAMERA's
+/// choice), which then needs THEME's gamma and a full flush from the shell.
+pub fn tend(h: &mut Health, now: Ms, l: &mut impl Link, rate: FrameRate) -> bool {
     if !h.due(now) {
         return false;
     }
@@ -242,7 +288,7 @@ pub fn tend(h: &mut Health, now: Ms, l: &mut impl Link) -> bool {
     })();
     let reinit = h.judge(now, read);
     if reinit {
-        init(l);
+        init(l, rate);
     }
     reinit
 }

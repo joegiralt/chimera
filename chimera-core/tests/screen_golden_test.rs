@@ -123,6 +123,7 @@ use screen::*;
 // fractional FDBK, 0.1K more); large_settings_personal (ALGO PAGES' row,
 // private #985). New: algo_alg_loops (the chart's loops, private #989), algo_fine_ratio (private #986),
 // row_osc_ops, settings_personal_algo.
+// ADR 0391: large_settings_personal (CAMERA's row). New: settings_personal_camera.
 // env_a, row_mod: HOLD's bottom reads 0.001 ms (private #159). Every browser and
 // library list: a row's cost stops clear of MODAL (private #640). mixer_master,
 // mixer_master_key: OUT clear of KEY's hint (private #1066).
@@ -500,6 +501,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // PERSONALIZE › PAD FOLLOW at IDLE (ADR 0268).
     ("settings_personal_pad_follow", 0x497d7bd253807ed7),
     ("settings_personal_algo", 0x58a2db7b44f67ab4),
+    ("settings_personal_camera", 0x4da1c8220774daef),
     // Re-recorded for ADR 0224: SYNC's B cell is PROGRAM IN, OFF.
     ("settings_midi_sync", 0x46dea79f34ea9084),
     ("settings_midi_mpe", 0x99c383fb27b32791),
@@ -572,7 +574,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("large_mixer_sends", 0x2db88c25aaaa4ce0),
     ("large_settings_top", 0x9d2976351278b0df),
     // Re-recorded: PAD FOLLOW, a fifth row (ADR 0268).
-    ("large_settings_personal", 0xd6fddecc666bdc5f),
+    ("large_settings_personal", 0x7fb08f6d79eec40f),
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
     ("large_sound_browser", 0xde16e904ab9edf11),
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
