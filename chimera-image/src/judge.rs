@@ -64,19 +64,35 @@ pub fn judge_uncommitted(img: &mut impl ImageRead, want: &Seal) -> Verdict {
     }
 }
 
+/// A card's block: a staged image is read in pieces that end on one.
+const CARD_BLOCK: u32 = 512;
+
+/// The most a judge or an install reads at once: four card blocks, so a
+/// card read's own cost (the volume's two blocks) is paid once for four
+/// (private #533). As much stack as the self-update's `CHUNK`.
+pub const READ_LEN: usize = 2048;
+
+/// The next read's length at `off` with `left` bytes to go, at most
+/// `READ_LEN`: the body starts `HEADER_LEN` into
+/// the file, so a read of `max` from there would take every card block
+/// twice (private #533). A multiple of `FLASH_WORD`, as `off` is.
+pub(crate) fn block_read(off: u32, left: u32) -> u32 {
+    left.min(READ_LEN as u32 - off % CARD_BLOCK)
+}
+
 /// The seal, then the body CRC.
 fn judge_body(img: &mut impl ImageRead, want: &Seal, h: Header) -> Verdict {
     if h.seal != want.bytes() {
         return Verdict::Stale { have: h.version };
     }
     let mut crc = Crc32::new();
-    let mut buf = [0u8; 512];
+    let mut buf = [0u8; READ_LEN];
     let mut done = 0u32;
     while done < h.body_len {
-        let n = (h.body_len - done).min(512) as usize;
         let Some(off) = HEADER_LEN.checked_add(done) else {
             return Verdict::Corrupt;
         };
+        let n = block_read(off, h.body_len - done) as usize;
         if img.read(off, &mut buf[..n]).is_err() {
             return Verdict::Unreadable;
         }

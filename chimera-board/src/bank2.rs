@@ -543,7 +543,7 @@ fn write_staged(
     Bank2Status,
 ) {
     chimera_core::ui::installing::draw(display, h.version.as_str());
-    let mut buf = [0u8; 512];
+    let mut buf = [0u8; chimera_image::READ_LEN];
     #[cfg(not(feature = "bank2-gate"))]
     let r = {
         let mut shown = Shown {

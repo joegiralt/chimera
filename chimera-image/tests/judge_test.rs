@@ -318,5 +318,5 @@ fn the_judge_reads_only_the_header_until_committed() {
     // A committed header reads on, past the header: the body's CRC.
     let mut m = HeaderOnly(img, Vec::new());
     assert_eq!(judge(&mut m, &s), Verdict::Unreadable);
-    assert_eq!(m.1, [(0, 256), (HEADER_LEN, 512)]);
+    assert_eq!(m.1, [(0, 256), (HEADER_LEN, READ_LEN - 256)]);
 }

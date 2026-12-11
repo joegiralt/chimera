@@ -79,7 +79,7 @@ pub fn install<D: ChimeraDisplay>(
     staged: &mut impl ImageRead,
     display: &mut D,
     seal: &Seal,
-    buf: &mut [u8; 512],
+    buf: &mut [u8; chimera_image::READ_LEN],
     plan: SlotPlan,
 ) -> Result<Header, InstallFail> {
     let cpu_hz = flash.cpu_hz;
