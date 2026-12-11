@@ -735,9 +735,9 @@ fn plain_source_is_not_playable() {
     assert!(!playable(Takes::WAVE, &cv), "frames short of its count");
     for m in Way::ALL {
         if m != Way::Wave {
-            let (machine, d, tron) = m.parts();
+            let (machine, direction, tron) = m.parts();
             for v in [&pv, &tv, &cv] {
-                assert!(playable(Takes::of(machine, d, tron), v), "{m:?}");
+                assert!(playable(Takes::of(machine, direction, tron), v), "{m:?}");
             }
         }
     }
