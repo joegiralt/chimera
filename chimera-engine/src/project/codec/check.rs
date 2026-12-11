@@ -126,7 +126,9 @@ impl ProjectCheck {
             (ReadTag::Known(_), Context::Fx) => Err(FileError::Corrupt),
             (_, Context::Slot(_)) => {
                 let mut target = target;
-                let kit = target.as_deref_mut().map(|t| t.kits.scratch_mut());
+                let kit = target
+                    .as_deref_mut()
+                    .map(|project| project.kits.scratch_mut());
                 if super::super::KitDoor::scan(&mut self.slot_kit, &e, kit)? {
                     // Closed, the slot's kit is passed over: lossy (ADR 0391).
                     self.lossy |= !super::super::KitDoor::open();
@@ -134,7 +136,7 @@ impl ProjectCheck {
                         // A record's head and body; past a u16, no kit.
                         self.slot_kit_bytes = u16::try_from(4 + body.len())
                             .ok()
-                            .and_then(|n| self.slot_kit_bytes.checked_add(n))
+                            .and_then(|len| self.slot_kit_bytes.checked_add(len))
                             .ok_or(FileError::Bounds)?;
                     }
                     return Ok(());
@@ -469,7 +471,7 @@ impl ProjectCheck {
                         self.plan.left -= record;
                     }
                     let kit = match super::super::KitDoor::found(&self.slot_kit)? {
-                        super::super::ReadKit::Found(f) => match f.kit() {
+                        super::super::ReadKit::Found(found) => match found.kit() {
                             super::super::FileKit::Whole(own) => {
                                 let params = &t.pool.scratch_ref().params;
                                 fill_pad_sounds(t.kits.scratch_mut(), own, params);

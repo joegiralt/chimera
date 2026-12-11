@@ -435,25 +435,25 @@ fn a_drum_slots_kit_lands_only_over_a_kit_with_nothing_to_lose() {
     #[cfg(feature = "bank2")]
     chimera_core::bank2::DOOR_CELL.open_host();
     let mut ui = rig();
-    let t = ui.template();
-    for p in [P[0], P[1], P[2]] {
+    let template = ui.template();
+    for part in [P[0], P[1], P[2]] {
         let src = PartSource {
-            part: p,
+            part,
             from: PartFrom::Init(EngineType::Drum),
         };
-        let q = ui.project_mut();
-        let c = match ReplaceGuard::check(q, t, src) {
-            Ok(c) => c,
-            Err(n) => n.into_pending().anyway(q),
+        let project = ui.project_mut();
+        let confirmed = match ReplaceGuard::check(project, template, src) {
+            Ok(confirmed) => confirmed,
+            Err(notice) => notice.into_pending().anyway(project),
         };
-        q.replace_part(c).unwrap();
+        project.replace_part(confirmed).unwrap();
     }
-    let machine = |ui: &mut UiState, p: PartId, m: Machine| {
+    let machine = |ui: &mut UiState, part: PartId, which: Machine| {
         ui.project_mut()
-            .kit_mut(p)
+            .kit_mut(part)
             .pad_mut(PadId::ALL[0])
-            .set_machine(m.into());
-        *ui.project().kit(p)
+            .set_machine(which.into());
+        *ui.project().kit(part)
     };
     let (four, five) = (SlotId::ALL[4], SlotId::ALL[5]);
     let saved_four = machine(&mut ui, P[0], Machine::PlainSine);

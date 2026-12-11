@@ -635,15 +635,15 @@ impl EncodedSound<'_> {
     #[inline(never)]
     #[optimize(size)]
     pub(in crate::project) fn kit_at(&self) -> usize {
-        let r = self.records();
+        let records = self.records();
         let mut at = 0;
-        while let Some(&[t0, t1, l0, l1]) = r.get(at..at + 4) {
+        while let Some(&[t0, t1, l0, l1]) = records.get(at..at + 4) {
             if matches!(u16::from_le_bytes([t0, t1]), 0x0024..=0x0026) {
                 return at;
             }
             at += 4 + usize::from(u16::from_le_bytes([l0, l1]));
         }
-        r.len()
+        records.len()
     }
 
     /// Its map record onto `k`, if bank 2's closed door leaves it unread

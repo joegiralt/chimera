@@ -148,37 +148,38 @@ fn closed_is_handled_not_silent() {
     // A project whose DRUM slot holds a kit (ADR 0391), loaded closed:
     // the kit is passed over, so the load is lossy, never Saved. Open,
     // the same file loads Saved.
-    let (mut q, tq) = Project::boxed();
-    let c = ReplaceGuard::check(&q, tq, PartSource { part: P1, from }).unwrap();
-    q.replace_part(c).unwrap();
-    q.kit_mut(P1)
+    let (mut project, tq) = Project::boxed();
+    let confirmed = ReplaceGuard::check(&project, tq, PartSource { part: P1, from }).unwrap();
+    project.replace_part(confirmed).unwrap();
+    project
+        .kit_mut(P1)
         .pad_mut(PadId::ALL[0])
         .set_machine(Machine::PlainSine.into());
-    save_part_to(&mut q, P1, SlotId::ALL[0]);
+    save_part_to(&mut project, P1, SlotId::ALL[0]);
     let mut st = MemStore::new(1);
-    let v = st.mount().unwrap();
-    st.make_dir(v, Dir::Chimera).unwrap();
+    let vol = st.mount().unwrap();
+    st.make_dir(vol, Dir::Chimera).unwrap();
     let mut card = Card::new();
-    let note = save_at(&mut card, &mut st, &mut q, 1);
+    let note = save_at(&mut card, &mut st, &mut project, 1);
     assert!(matches!(note, ProjectNote::Saved(_)), "{note:?}");
     for close in [true, false] {
         if close {
             DOOR_CELL.close();
         }
         let mut found = None;
-        let listed = list_projects(&mut card, &mut st, &mut |e| found = Some(e));
+        let listed = list_projects(&mut card, &mut st, &mut |entry| found = Some(entry));
         assert!(listed.note.is_none(), "listed: {:?}", listed.note);
-        let e = found.unwrap();
-        let (mut r, tr) = Project::boxed();
+        let entry = found.unwrap();
+        let (mut loaded, tr) = Project::boxed();
         let src = ProjectSource::File {
-            id: e.id,
-            vol: e.vol,
+            id: entry.id,
+            vol: entry.vol,
         };
-        let c = ReplaceGuard::check(&r, tr, src).unwrap();
-        let out = load_project(&mut card, &mut st, &mut r, c, &LoadLink::new());
+        let confirmed = ReplaceGuard::check(&loaded, tr, src).unwrap();
+        let out = load_project(&mut card, &mut st, &mut loaded, confirmed, &LoadLink::new());
         DOOR_CELL.open_host();
         assert!(out.note.is_none(), "closed: {close}: {:?}", out.note);
-        let saved = project_status(&r, tr) == ProjectStatus::Saved;
+        let saved = project_status(&loaded, tr) == ProjectStatus::Saved;
         assert_eq!(saved, !close, "closed: {close}");
     }
 }

@@ -70,7 +70,7 @@ impl KitSeen {
             KitSeen::Default(c) => (2, c.0),
             KitSeen::InLibrary(c) => (3, c.0),
             KitSeen::Unsaved(c) => (4, c.0),
-            KitSeen::InSlot(c) => (5, c.0),
+            KitSeen::InSlot(slot_crc) => (5, slot_crc.0),
         };
         let [a, b, c, d] = crc.to_le_bytes();
         [tag, a, b, c, d]
@@ -340,25 +340,25 @@ impl KitDoor {
         Self::with(|d| (d.land)(p, id, found));
     }
 
-    /// Slot `s`'s kit onto Part `id` after its Sound's load (ADR 0391).
+    /// Slot `slot`'s kit onto Part `id` after its Sound's load (ADR 0391).
     #[inline(never)]
     #[optimize(size)]
-    pub(super) fn land_slot(p: &mut Project, id: PartId, s: SlotId, how: KitLanding) {
-        Self::with(|d| (d.land_slot)(p, id, s, how));
+    pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: KitLanding) {
+        Self::with(|door| (door.land_slot)(project, id, slot, how));
     }
 
     /// A project `Slot`'s kit begins: `scan` anew, `kit` the default.
     #[inline(never)]
     #[optimize(size)]
     pub(super) fn restart(scan: &mut KitScan, kit: Option<&mut Kit>) {
-        Self::with(|d| (d.restart)(scan, kit));
+        Self::with(|door| (door.restart)(scan, kit));
     }
 
     /// `src`'s load would land a kit over its Part's unsaved one.
     #[inline(never)]
     #[optimize(size)]
-    pub(super) fn lands_unsaved(p: &Project, src: super::PartSource) -> bool {
-        Self::with(|d| (d.lands_unsaved)(p, src)).unwrap_or(false)
+    pub(super) fn lands_unsaved(project: &Project, src: super::PartSource) -> bool {
+        Self::with(|door| (door.lands_unsaved)(project, src)).unwrap_or(false)
     }
 
     /// Bank 2's door is open: a kit's records can be read.

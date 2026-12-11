@@ -583,8 +583,8 @@ impl Project {
         // refused load moves neither.
         part.loads.bump();
         part.env = [0; 2];
-        if let PartFrom::Slot(s) = src.from {
-            KitDoor::land_slot(self, src.part, s, landing);
+        if let PartFrom::Slot(slot) = src.from {
+            KitDoor::land_slot(self, src.part, slot, landing);
         }
         Ok(())
     }

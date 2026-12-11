@@ -849,19 +849,19 @@ fn a_deduped_drum_load_still_lands_the_files_kit() {
 #[test]
 fn a_drum_slot_holds_its_kit() {
     use chimera_core::project::Origin;
-    let (mut p, t) = drum_project();
-    edit_kit(&mut p, P1);
-    let kit = *p.kit(P1);
-    let new_slot = part_actions(&p, P1)
+    let (mut proj, template) = drum_project();
+    edit_kit(&mut proj, P1);
+    let kit = *proj.kit(P1);
+    let new_slot = part_actions(&proj, P1)
         .iter()
-        .find(|a| matches!(a.kind(), PartActionKind::NewSlot(_)))
+        .find(|action| matches!(action.kind(), PartActionKind::NewSlot(_)))
         .unwrap();
-    p.apply_part_action(new_slot).unwrap();
-    let Origin::Slot { slot, .. } = p.part(P1).origin() else {
+    proj.apply_part_action(new_slot).unwrap();
+    let Origin::Slot { slot, .. } = proj.part(P1).origin() else {
         panic!("saved to a slot");
     };
     assert_eq!(
-        part_status(&p, P1),
+        part_status(&proj, P1),
         PartStatus::Clean,
         "SAVE TO PROJ holds the kit"
     );
@@ -871,19 +871,19 @@ fn a_drum_slot_holds_its_kit() {
         part: P2,
         from: PartFrom::Slot(slot),
     };
-    let c = ReplaceGuard::check(&p, t, into_p2).expect("P2 has nothing to lose");
-    p.replace_part(c).unwrap();
-    assert_eq!(*p.kit(P2), kit, "the slot's kit lands on another Part");
+    let confirmed = ReplaceGuard::check(&proj, template, into_p2).expect("P2 has nothing to lose");
+    proj.replace_part(confirmed).unwrap();
+    assert_eq!(*proj.kit(P2), kit, "the slot's kit lands on another Part");
     assert_eq!(
-        part_status(&p, P2),
+        part_status(&proj, P2),
         PartStatus::Clean,
         "that Part reads Clean"
     );
 
     // RELOAD over a kit edit asks first, then brings the slot's kit back.
-    p.kit_mut(P1).set_tonal(Tonal::Off);
+    proj.kit_mut(P1).set_tonal(Tonal::Off);
     assert_eq!(
-        part_status(&p, P1),
+        part_status(&proj, P1),
         PartStatus::Edited(Edits::Kit),
         "a kit edit reads Edited"
     );
@@ -891,17 +891,17 @@ fn a_drum_slot_holds_its_kit() {
         part: P1,
         from: PartFrom::Slot(slot),
     };
-    let n = ReplaceGuard::check(&p, t, reload).unwrap_err();
+    let notice = ReplaceGuard::check(&proj, template, reload).unwrap_err();
     assert_eq!(
-        n.prompt(),
+        notice.prompt(),
         Prompt::SavePartFirst,
         "RELOAD over an unsaved kit asks first"
     );
-    let c = n.into_pending().anyway(&p);
-    p.replace_part(c).unwrap();
-    assert_eq!(*p.kit(P1), kit, "RELOAD brings the slot's kit back");
+    let confirmed = notice.into_pending().anyway(&proj);
+    proj.replace_part(confirmed).unwrap();
+    assert_eq!(*proj.kit(P1), kit, "RELOAD brings the slot's kit back");
     assert_eq!(
-        part_status(&p, P1),
+        part_status(&proj, P1),
         PartStatus::Clean,
         "and the Part reads Clean"
     );
@@ -909,37 +909,37 @@ fn a_drum_slot_holds_its_kit() {
     // A project's save and load: the slot keeps its kit, its Parts Clean.
     let mut st = card();
     let mut card = Card::new();
-    let note = save_at(&mut card, &mut st, &mut p, 1);
+    let note = save_at(&mut card, &mut st, &mut proj, 1);
     assert!(matches!(note, ProjectNote::Saved(_)), "{note:?}");
-    let (mut q, tq) = Project::boxed();
+    let (mut loaded, tq) = Project::boxed();
     let mut found = None;
-    let listed = list_projects(&mut card, &mut st, &mut |e| found = Some(e));
+    let listed = list_projects(&mut card, &mut st, &mut |entry| found = Some(entry));
     assert!(listed.note.is_none(), "{:?}", listed.note);
-    let e = found.unwrap();
+    let entry = found.unwrap();
     let from = ProjectSource::File {
-        id: e.id,
-        vol: e.vol,
+        id: entry.id,
+        vol: entry.vol,
     };
-    let c = ReplaceGuard::check(&q, tq, from).unwrap();
-    let out = load_project(&mut card, &mut st, &mut q, c, &LoadLink::new());
+    let confirmed = ReplaceGuard::check(&loaded, tq, from).unwrap();
+    let out = load_project(&mut card, &mut st, &mut loaded, confirmed, &LoadLink::new());
     assert!(out.note.is_none(), "{:?}", out.note);
     for part in [P1, P2] {
-        assert_eq!(*q.kit(part), kit, "{part:?}");
-        assert_eq!(part_status(&q, part), PartStatus::Clean, "{part:?}");
+        assert_eq!(*loaded.kit(part), kit, "{part:?}");
+        assert_eq!(part_status(&loaded, part), PartStatus::Clean, "{part:?}");
     }
     // And the loaded slot's RELOAD lands it.
-    q.kit_mut(P2).set_tonal(Tonal::Off);
+    loaded.kit_mut(P2).set_tonal(Tonal::Off);
     let reload = PartSource {
         part: P2,
         from: PartFrom::Slot(slot),
     };
-    let c = ReplaceGuard::check(&q, tq, reload)
+    let confirmed = ReplaceGuard::check(&loaded, tq, reload)
         .unwrap_err()
         .into_pending()
-        .anyway(&q);
-    q.replace_part(c).unwrap();
+        .anyway(&loaded);
+    loaded.replace_part(confirmed).unwrap();
     assert_eq!(
-        *q.kit(P2),
+        *loaded.kit(P2),
         kit,
         "a loaded project's slot still lands its kit"
     );
@@ -950,48 +950,49 @@ fn a_drum_slot_holds_its_kit() {
 #[test]
 fn a_slot_with_no_kit_leaves_the_parts() {
     use chimera_core::project::{Origin, SlotId};
-    let (mut p, t) = drum_project();
+    let (mut proj, template) = drum_project();
     let bare = SlotId::ALL[20];
-    p.pool_store(bare, &Sound::init(EngineType::Drum)).unwrap();
-    edit_kit(&mut p, P1);
-    let kit = *p.kit(P1);
+    proj.pool_store(bare, &Sound::init(EngineType::Drum))
+        .unwrap();
+    edit_kit(&mut proj, P1);
+    let kit = *proj.kit(P1);
     let src = PartSource {
         part: P1,
         from: PartFrom::Slot(bare),
     };
-    let c = match ReplaceGuard::check(&p, t, src) {
-        Ok(c) => c,
-        Err(n) => n.into_pending().anyway(&p),
+    let confirmed = match ReplaceGuard::check(&proj, template, src) {
+        Ok(confirmed) => confirmed,
+        Err(notice) => notice.into_pending().anyway(&proj),
     };
-    p.replace_part(c).unwrap();
-    assert_eq!(*p.kit(P1), kit, "a slot with no kit leaves the Part's");
+    proj.replace_part(confirmed).unwrap();
+    assert_eq!(*proj.kit(P1), kit, "a slot with no kit leaves the Part's");
     // Read as kit-edited until saved: the slot holds no kit.
     assert_eq!(
-        part_status(&p, P1),
+        part_status(&proj, P1),
         PartStatus::Edited(Edits::Kit),
         "a 0.4 slot's Part reads kit-edited"
     );
 
-    for e in OTHERS {
-        init(&mut p, t, P2, e);
-        edit_kit(&mut p, P2);
-        let new_slot = part_actions(&p, P2)
+    for engine in OTHERS {
+        init(&mut proj, template, P2, engine);
+        edit_kit(&mut proj, P2);
+        let new_slot = part_actions(&proj, P2)
             .iter()
-            .find(|a| matches!(a.kind(), PartActionKind::NewSlot(_)))
+            .find(|action| matches!(action.kind(), PartActionKind::NewSlot(_)))
             .unwrap();
-        p.apply_part_action(new_slot).unwrap();
-        let Origin::Slot { slot, .. } = p.part(P2).origin() else {
+        proj.apply_part_action(new_slot).unwrap();
+        let Origin::Slot { slot, .. } = proj.part(P2).origin() else {
             panic!("saved to a slot");
         };
         // As a Sound stored with no Part (no kit) is written.
         let alone = SlotId::ALL[21];
-        let sound = p.part(P2).sound.clone();
-        p.pool_store(alone, &sound).unwrap();
-        let pool = p.pool();
+        let sound = proj.part(P2).sound.clone();
+        proj.pool_store(alone, &sound).unwrap();
+        let pool = proj.pool();
         assert_eq!(
             pool.get(slot).unwrap().bytes(),
             pool.get(alone).unwrap().bytes(),
-            "{e:?}: the Sound's alone"
+            "{engine:?}: the Sound's alone"
         );
     }
 }

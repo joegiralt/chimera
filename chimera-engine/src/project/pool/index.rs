@@ -140,8 +140,8 @@ fn encode_entry(
         crate::midi_in::put_kept(kept, w)?;
     }
     // A DRUM Sound's kit last (ADR 0391); closed, none.
-    if let Some(k) = kit.filter(|_| sound.engine() == crate::params::EngineType::Drum) {
-        super::super::KitDoor::put(k, w)?;
+    if let Some(drum_kit) = kit.filter(|_| sound.engine() == crate::params::EngineType::Drum) {
+        super::super::KitDoor::put(drum_kit, w)?;
     }
     Ok(())
 }

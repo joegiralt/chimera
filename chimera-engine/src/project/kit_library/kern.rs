@@ -72,14 +72,15 @@ fn reset(kit: &mut Kit) {
 /// `KitDoor::lands_unsaved`.
 #[inline(never)]
 #[optimize(size)]
-pub(super) fn lands_unsaved(p: &Project, src: super::super::PartSource) -> bool {
+pub(super) fn lands_unsaved(project: &Project, src: super::super::PartSource) -> bool {
     match src.from {
-        super::super::PartFrom::Slot(s) => {
-            p.pool
-                .get(s)
-                .is_some_and(|e| e.engine() == EngineType::Drum)
-                && slot_kit(p, s).is_some()
-                && seen(p, src.part).unsaved()
+        super::super::PartFrom::Slot(slot) => {
+            project
+                .pool
+                .get(slot)
+                .is_some_and(|entry| entry.engine() == EngineType::Drum)
+                && slot_kit(project, slot).is_some()
+                && seen(project, src.part).unsaved()
         }
         super::super::PartFrom::Init(_) => false,
     }
@@ -90,8 +91,8 @@ pub(super) fn lands_unsaved(p: &Project, src: super::super::PartSource) -> bool 
 #[optimize(size)]
 pub(super) fn restart(sc: &mut KitScan, kit: Option<&mut Kit>) {
     *sc = KitScan::NEW;
-    if let Some(k) = kit {
-        reset(k);
+    if let Some(held) = kit {
+        reset(held);
     }
 }
 
@@ -220,12 +221,12 @@ pub(super) fn land(p: &mut Project, id: PartId, found: KitFound) {
     }
 }
 
-/// Slot `s`'s kit records: the entry's last.
+/// Slot `slot`'s kit records: the entry's last.
 #[optimize(size)]
-fn slot_kit(p: &Project, s: SlotId) -> Option<&[u8]> {
-    let e = p.pool.get(s)?;
-    let r = e.records();
-    let tail = &r[e.kit_at()..];
+fn slot_kit(project: &Project, slot: SlotId) -> Option<&[u8]> {
+    let entry = project.pool.get(slot)?;
+    let records = entry.records();
+    let tail = &records[entry.kit_at()..];
     (!tail.is_empty()).then_some(tail)
 }
 
@@ -235,8 +236,8 @@ fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> 
     let mut sc = KitScan::NEW;
     sc.drum = true;
     let mut kit = kit;
-    let mut r = tail;
-    while let [t0, t1, l0, l1, rest @ ..] = r {
+    let mut left = tail;
+    while let [t0, t1, l0, l1, rest @ ..] = left {
         let len = usize::from(u16::from_le_bytes([*l0, *l1]));
         let (Some(tag), Some(body)) = (
             RecordTag::from_code(u16::from_le_bytes([*t0, *t1])),
@@ -249,20 +250,20 @@ fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> 
             &Event::Record(ReadTag::Known(tag), body),
             kit.as_deref_mut(),
         )?;
-        r = &rest[len..];
+        left = &rest[len..];
     }
     found(&sc)
 }
 
-/// After Part `id`'s Sound loaded from slot `s` (ADR 0391): a DRUM
+/// After Part `id`'s Sound loaded from `slot` (ADR 0391): a DRUM
 /// entry's kit, checked whole, then landed; none leaves the Part's.
 #[inline(never)]
 #[optimize(size)]
-pub(super) fn land_slot(p: &mut Project, id: PartId, s: SlotId, how: KitLanding) {
-    if how == KitLanding::Never || p.part(id).sound.engine() != EngineType::Drum {
+pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: KitLanding) {
+    if how == KitLanding::Never || project.part(id).sound.engine() != EngineType::Drum {
         return;
     }
-    let Some(tail) = slot_kit(p, s) else {
+    let Some(tail) = slot_kit(project, slot) else {
         return;
     };
     let Ok(KitFound {
@@ -274,11 +275,11 @@ pub(super) fn land_slot(p: &mut Project, id: PartId, s: SlotId, how: KitLanding)
     };
     let Project {
         pool, kits, perf, ..
-    } = p;
-    let Some(e) = pool.get(s) else {
+    } = project;
+    let Some(entry) = pool.get(slot) else {
         return;
     };
-    let tail = &e.records()[e.kit_at()..];
+    let tail = &entry.records()[entry.kit_at()..];
     let scratch = kits.scratch_mut();
     reset(scratch);
     if scan_tail(tail, Some(scratch)).is_err() {
@@ -294,7 +295,7 @@ pub(super) fn seen(p: &Project, id: PartId) -> KitSeen {
     let crc = kit_crc(Some(p.kits.kit(id)));
     let in_slot = match p.part(id).origin {
         Origin::Slot { slot, .. } => {
-            slot_kit(p, slot).is_some_and(|t| KitCrc(records_crc(t, |_| Ok(()))) == crc)
+            slot_kit(p, slot).is_some_and(|tail| KitCrc(records_crc(tail, |_| Ok(()))) == crc)
         }
         Origin::Init(_) => false,
     };

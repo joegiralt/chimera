@@ -32,7 +32,7 @@ impl PartMark {
         let x = p.part(part);
         match crate::project::part_status(p, part) {
             PartStatus::Clean => PartMark::Clean,
-            PartStatus::Stale(s) => PartMark::SlotMoved(s),
+            PartStatus::Stale(slot) => PartMark::SlotMoved(slot),
             PartStatus::Edited(_) => PartMark::Edited(match x.origin() {
                 Origin::Slot { slot, .. } => Some(slot),
                 Origin::Init(_) => None,

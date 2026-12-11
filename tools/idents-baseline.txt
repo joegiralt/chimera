@@ -180,7 +180,7 @@ chimera-core/src/ui/midi/out.rs 8
 chimera-core/src/ui/midi/page.rs 92
 chimera-core/src/ui/midi/part_midi.rs 18
 chimera-core/src/ui/midi/place.rs 37
-chimera-core/src/ui/midi/program.rs 18
+chimera-core/src/ui/midi/program.rs 17
 chimera-core/src/ui/midi/ramp.rs 13
 chimera-core/src/ui/midi/resolve.rs 27
 chimera-core/src/ui/mod.rs 2
@@ -255,7 +255,7 @@ chimera-core/src/ui/settings/view.rs 67
 chimera-core/src/ui/settings/view/bands.rs 21
 chimera-core/src/ui/settings/view/legends.rs 1
 chimera-core/src/ui/settings/view/list.rs 30
-chimera-core/src/ui/settings/view/strip.rs 23
+chimera-core/src/ui/settings/view/strip.rs 22
 chimera-core/src/ui/smart_eq.rs 32
 chimera-core/src/ui/smart_view.rs 13
 chimera-core/src/ui/source_cell.rs 60
