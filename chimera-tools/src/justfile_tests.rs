@@ -408,3 +408,18 @@ fn check_compiles_every_fuzz_crate() {
     let body = check_body().join("\n");
     assert!(body.contains(r#"for dir in */fuzz/; do cargo check --manifest-path "$dir/Cargo.toml" --bins || exit 1; done"#), "the fuzz loop");
 }
+
+/// Cargo's own output is read through `target_dir`, which honours
+/// CARGO_TARGET_DIR; a bare `target/` there misses a moved target dir.
+#[test]
+fn cargo_output_is_read_through_target_dir() {
+    let just = std::fs::read_to_string(repo::root().join("Justfile")).expect("the Justfile reads");
+    let bare = Regex::new(r"(^|[\s'=])target/(debug|release|\$T|thumbv7em-none-eabihf)/")
+        .expect("a pattern");
+    let found: Vec<&str> = just.lines().filter(|line| bare.is_match(line)).collect();
+    assert!(found.is_empty(), "{found:#?}");
+    assert!(
+        body("release-bin").contains(r#""{{target_dir}}/$T/release/chimera-stm32""#),
+        "release-bin's ELF"
+    );
+}

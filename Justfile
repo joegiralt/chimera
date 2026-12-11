@@ -92,7 +92,7 @@ editor-tape-refs out="target/editor-kit/tape":
     while read -r case from to flags; do
         mkdir -p "$cards/$case"
         IFS="|" read -ra argv <<< "$flags"
-        file=$(CHIMERA_CARD="$cards/$case" target/debug/chimera-import tape "$out/cli/$case.wav" "${argv[@]}" | sed -n 's/^FILE *//p')
+        file=$(CHIMERA_CARD="$cards/$case" "{{target_dir}}/debug/chimera-import" tape "$out/cli/$case.wav" "${argv[@]}" | sed -n 's/^FILE *//p')
         cp "$cards/$case$file" "$out/$case.SRC"
         chmod u+w "$out/$case.SRC"
     done < "$out/cases.txt"
@@ -370,7 +370,7 @@ release-bin:
     for v in "" orbit; do
         if [ -n "$v" ]; then f="--features $v"; out=chimera-orbit; else f=""; out=chimera; fi
         cargo build --release -p chimera-stm32 --target $T $f --config "target.$T.rustflags=$flags"
-        just bank2-split target/$T/release/chimera-stm32 target/release-bin/$out
+        just bank2-split "{{target_dir}}/$T/release/chimera-stm32" target/release-bin/$out
         just check-bin-paths target/release-bin/$out.bin
         just check-no-gate target/release-bin/$out.bin
     done
