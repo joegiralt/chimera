@@ -1,0 +1,232 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The glyph region: the focused gauge alone, in the box the firmware lays
+//! it out in. Every page's every cell, each of its page's values swept end
+//! to end (every option of a choice), and the mixer's moving pictures over
+//! their frames: the gauge's every pixel inside its box, nothing else
+//! drawn, the box the same whatever the values, and the level bar's handle
+//! above the focus hint's row.
+
+use chimera_core::block::DiskCode;
+use chimera_core::console::{Schema, ed_schema_pages};
+use chimera_core::dsp::drum::types::PadId;
+use chimera_core::params::EngineType;
+use chimera_core::ui::glyph::Gauge;
+use chimera_core::ui::hint;
+use chimera_screen::abi::{self, Status};
+use chimera_screen::glyph::glyph_box;
+use chimera_screen::{Addr, Board, Fb, Mirror, PageNo, Rect, Region, Shown, Slot};
+use core::mem::discriminant;
+
+/// One of a page's params as `ed describe` gives it: its address and the
+/// stored values its sweep takes.
+struct Swept {
+    addr: Addr,
+    values: Vec<f32>,
+}
+
+/// `page`'s params on `board`, each with its sweep: a choice's every
+/// option, a number's ends, middle and quarters.
+fn params(mirror: &mut Mirror, schema: &str, page: u16) -> Vec<Swept> {
+    let text = mirror.ed_line(&format!("ed describe {schema} {page}"));
+    text.lines()
+        .filter(|line| line.starts_with("param "))
+        .filter_map(|line| {
+            let addr = Addr::parse(line.split(' ').nth(1)?)?;
+            let tail: Vec<&str> = line.rsplit_once("\" ")?.1.split(' ').collect();
+            let (min, max): (f32, f32) = (tail[2].parse().ok()?, tail[3].parse().ok()?);
+            let values = if tail[0] == "choice" {
+                (0..=max as u32).map(|option| option as f32).collect()
+            } else {
+                [0.0, 0.25, 0.5, 0.75, 1.0]
+                    .iter()
+                    .map(|share| min + share * (max - min))
+                    .collect()
+            };
+            Some(Swept { addr, values })
+        })
+        .collect()
+}
+
+/// The focus hint's first row: no gauge draws from here down.
+const HINT_TOP: usize = hint::FOCUS_CAP_TOP as usize;
+
+/// The lowest row of `fb` unlike its corner (the page's ground).
+fn lowest_ink(fb: &Fb) -> Option<usize> {
+    let ground = fb.0[0];
+    let width = usize::from(chimera_hal::SCREEN_WIDTH);
+    fb.0.iter()
+        .rposition(|&px| px != ground)
+        .map(|idx| idx / width)
+}
+
+/// The pixels of `fb` unlike its corner (the page's ground) outside `at`.
+fn outside(fb: &Fb, at: Rect) -> usize {
+    let ground = fb.0[0];
+    let width = usize::from(chimera_hal::SCREEN_WIDTH);
+    let inside = |idx: usize| {
+        let (x, y) = (idx % width, idx / width);
+        (usize::from(at.x)..usize::from(at.x + at.w)).contains(&x)
+            && (usize::from(at.y)..usize::from(at.y + at.h)).contains(&y)
+    };
+    fb.0.iter()
+        .enumerate()
+        .filter(|&(idx, &px)| px != ground && !inside(idx))
+        .count()
+}
+
+/// `page`'s every cell at the Sound's values now, at `frames`: each
+/// gauge's ink inside its box, and the box kept per cell and kind of
+/// gauge in `boxes`, where it must be the same every time.
+fn check_page(
+    mirror: &mut Mirror,
+    page: PageNo,
+    frames: &[u32],
+    what: &str,
+    boxes: &mut Vec<(u8, core::mem::Discriminant<Gauge>, Rect)>,
+) -> usize {
+    let mut fb = Fb::new();
+    let mut seen = 0;
+    for cell in 0..6 {
+        for &frame in frames {
+            let how = Shown {
+                focus: Slot::new(cell),
+                pad: None,
+                frame,
+            };
+            let Some(gauge) = mirror.gauge(page, how) else {
+                continue;
+            };
+            let Some(Some(at)) = mirror.glyph(page, how, &mut fb) else {
+                continue;
+            };
+            assert_eq!(glyph_box(&gauge), Some(at));
+            // The level bar's handle once sat in the hint's row (a STAFF's
+            // low ledger lines and a deep braid reach it still).
+            let low = lowest_ink(&fb).unwrap_or(0);
+            let clear = !matches!(gauge, Gauge::LevelBar { .. }) || low < HINT_TOP;
+            assert!(
+                clear,
+                "{what} page {} cell {cell} frame {frame}: ink down to row {low}, in the hint's from {HINT_TOP} ({gauge:?})",
+                page.0
+            );
+            let lost = outside(&fb, at);
+            assert_eq!(
+                lost, 0,
+                "{what} page {} cell {cell} frame {frame}: {lost} px outside {at:?} ({gauge:?})",
+                page.0
+            );
+            let kind = discriminant(&gauge);
+            match boxes.iter().find(|(c, k, _)| *c == cell && *k == kind) {
+                Some(&(_, _, was)) => assert_eq!(
+                    at, was,
+                    "{what} page {} cell {cell}: the box moved ({gauge:?})",
+                    page.0
+                ),
+                None => boxes.push((cell, kind, at)),
+            }
+            seen += 1;
+        }
+    }
+    seen
+}
+
+/// Every page of `board`'s mirror, its params swept one at a time from
+/// INIT, each cell checked at `frames`.
+fn sweep(mut mirror: Mirror, schema: &str, pages: u16, frames: &[u32]) -> usize {
+    let mut seen = 0;
+    for page in 0..pages {
+        let swept = params(&mut mirror, schema, page);
+        let mut boxes = Vec::new();
+        seen += check_page(&mut mirror, PageNo(page), frames, schema, &mut boxes);
+        for param in &swept {
+            let was = mirror.stored(param.addr);
+            for &value in &param.values {
+                if mirror.set(param.addr, value).is_err() {
+                    continue;
+                }
+                let what = format!("{schema} {}={value}", param.addr);
+                seen += check_page(&mut mirror, PageNo(page), frames, &what, &mut boxes);
+            }
+            if let Some(held) = was {
+                let _ = mirror.set(param.addr, held);
+            }
+        }
+    }
+    seen
+}
+
+#[test]
+fn every_engines_glyphs_sit_inside_their_boxes_whatever_the_values() {
+    for engine in EngineType::PLAYABLE {
+        let mut mirror = Mirror::new();
+        mirror.init(engine);
+        // DRUM: the Sound's pages and pad 1's, the other pads alike.
+        let pages = match engine {
+            EngineType::Drum => 22,
+            _ => u16::from(ed_schema_pages(Schema::Engine(engine))),
+        };
+        let seen = sweep(mirror, engine.disk_ident(), pages, &[0]);
+        assert!(seen > 50, "{engine:?}: {seen} glyphs");
+    }
+}
+
+#[test]
+fn the_mixers_moving_glyphs_sit_inside_their_boxes_every_frame() {
+    let frames: Vec<u32> = (0..240).step_by(7).collect();
+    let mirror = Mirror::mixer();
+    assert_eq!(mirror.board(), Board::Mixer);
+    // CHR, DLY, CHAR, GRAIN, REV, MORE: the pages with moving pictures.
+    let seen = sweep(mirror, "MIXER", 6, &frames);
+    assert!(seen > 100, "{seen} glyphs");
+}
+
+#[test]
+fn a_drum_machines_glyph_keeps_its_box_whatever_its_knob_says() {
+    let mut mirror = Mirror::new();
+    mirror.init(EngineType::Drum);
+    let machine = Addr::parse("PAD1.MACHINE").unwrap();
+    let knob = Addr::parse("PAD1.KNOB_A").unwrap();
+    let page = PageNo(11);
+    let how = Shown {
+        focus: Slot::new(0),
+        pad: PadId::new(0),
+        frame: 0,
+    };
+    let mut fb = Fb::new();
+    let mut boxes = Vec::new();
+    for option in 0..20 {
+        if mirror.set(machine, option as f32).is_err() {
+            continue;
+        }
+        for share in [0.0, 0.43, 1.0] {
+            let _ = mirror.set(knob, share);
+            // A machine with no knob A has no gauge there.
+            let Some(Some(at)) = mirror.glyph(page, how, &mut fb) else {
+                continue;
+            };
+            assert_eq!(outside(&fb, at), 0, "machine {option} knob {share}");
+            boxes.push(at);
+        }
+    }
+    assert!(boxes.len() > 30, "{} machines' glyphs", boxes.len());
+    assert!(boxes.windows(2).all(|pair| pair[0] == pair[1]), "{boxes:?}");
+}
+
+#[test]
+fn the_abi_draws_a_glyph_and_names_its_box() {
+    let tape = EngineType::PLAYABLE
+        .iter()
+        .position(|&e| e == EngineType::Tape)
+        .unwrap() as u8;
+    let glyph = Region::Glyph as u8;
+    // TAPE's SRC page, END's arc: the arc's ring box.
+    assert_eq!(abi::show(tape, 0, glyph, 1, 0, 0), Status::Ok as i32);
+    // SAFETY: rect_ptr is the shell's four u16s, valid while it lives.
+    let rect = unsafe { core::slice::from_raw_parts(abi::rect_ptr(), 4) }.to_vec();
+    assert_eq!(rect, [155, 47, 66, 66]);
+    // A page with no focus band has no glyph.
+    let algo = 0;
+    assert_eq!(abi::show(algo, 0, glyph, -1, 0, 0), Status::NoRegion as i32);
+}

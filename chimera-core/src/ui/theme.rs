@@ -171,12 +171,14 @@ pub const ARC_WIDTH: u32 = 5;
 pub const SWITCH_W: i32 = 56;
 pub const SWITCH_H: i32 = 28;
 pub const SWITCH_CX: i32 = SCREEN_W - MARGIN_X - SWITCH_W / 2;
-/// The LEVEL BAR glyph: a slim vertical track as tall as the arc, near
-/// the right margin, its tick dots to the left.
+/// The LEVEL BAR glyph: a slim vertical track on the arc's centre line,
+/// near the right margin, its tick dots to the left. Its handle (a dot
+/// `LEVEL_W` round, half again past the track's end) stays clear of the
+/// focus hint's row under it.
 pub const LEVEL_X: i32 = SCREEN_W - MARGIN_X - 8;
 pub const LEVEL_W: i32 = 6;
-pub const LEVEL_TOP: i32 = ARC_CY - ARC_R;
-pub const LEVEL_BOTTOM: i32 = ARC_CY + ARC_R;
+pub const LEVEL_BOTTOM: i32 = crate::ui::hint::FOCUS_CAP_TOP - 1 - LEVEL_W / 2;
+pub const LEVEL_TOP: i32 = 2 * ARC_CY - LEVEL_BOTTOM;
 pub const LEVEL_TICK_X: i32 = LEVEL_X - 14;
 /// The CROSSFADER glyph: a horizontal track flush with the right margin,
 /// a centre detent, and a cap taller than the track.

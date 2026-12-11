@@ -14,7 +14,7 @@
 //! | `apply(engine: u8, n: u32, len: u32) -> i32` | the engine's mirror takes the batch's `n` values (`len` bytes of text): `Ok`, `Refused` (`refused()` says how many), or an error |
 //! | `refused() -> u32`, `writes() -> u32` | the last `apply`'s refusals, and the values it wrote |
 //! | `reset(engine: u8) -> i32` | the engine's mirror back to its INIT Sound; MIXER's to the project's default FX |
-//! | `show(engine: u8, page: u16, region: u8, focus: i32, pad: u8, frame: u32) -> i32` | page `page` drawn (`focus` -1 none, else knob a-f as 0-5; `pad` 0 none, else 1-12) at UI frame `frame` (an animated glyph's phase; 0 when left out), or, for `Region::PadIcon`, pad `pad`'s icon alone; `NotShown` where the Sound doesn't show the page, and on MIXER past its shared FX pages |
+//! | `show(engine: u8, page: u16, region: u8, focus: i32, pad: u8, frame: u32) -> i32` | page `page` drawn (`focus` -1 none, else knob a-f as 0-5; `pad` 0 none, else 1-12) at UI frame `frame` (an animated glyph's phase; 0 when left out), or, for `Region::PadIcon`, pad `pad`'s icon alone, or, for `Region::Glyph`, the focused gauge alone, its rectangle the gauge's box (`NoRegion` for a cell with none); `NotShown` where the Sound doesn't show the page, and on MIXER past its shared FX pages |
 //! | `buf_ptr() -> *const u16` | the 240x320 RGB565 pixels, row by row |
 //! | `rect_ptr() -> *const u16` | `[x, y, w, h]` of the last `show`'s region |
 //!
@@ -281,13 +281,22 @@ pub extern "C" fn show(engine: u8, page: u16, region: u8, focus: i32, pad: u8, f
             n => Some(PadId::new(n - 1).ok_or(Status::NoSuchPad)?),
         };
         let (m, fb) = (mirror(&mut s.mirrors, engine)?, &mut s.fb);
-        let rect = if r == Region::PadIcon {
-            m.pad_icon(pad.ok_or(Status::NoSuchPad)?, fb);
-            crate::Rect::PAD_ICON
-        } else {
-            m.render(PageNo(page), Shown { focus, pad, frame }, fb)
-                .ok_or(Status::NotShown)?;
-            m.region(r).ok_or(Status::NoRegion)?
+        let how = Shown { focus, pad, frame };
+        let rect = match r {
+            Region::PadIcon => {
+                m.pad_icon(pad.ok_or(Status::NoSuchPad)?, fb);
+                crate::Rect::PAD_ICON
+            }
+            // On a page with a focus band, a cell with a gauge.
+            Region::Glyph => {
+                let at = m.glyph(PageNo(page), how, fb).ok_or(Status::NotShown)?;
+                m.region(Region::Gauge).ok_or(Status::NoRegion)?;
+                at.ok_or(Status::NoRegion)?
+            }
+            Region::Full | Region::Screen | Region::Gauge => {
+                m.render(PageNo(page), how, fb).ok_or(Status::NotShown)?;
+                m.region(r).ok_or(Status::NoRegion)?
+            }
         };
         s.rect = [rect.x, rect.y, rect.w, rect.h];
         Ok(Status::Ok)

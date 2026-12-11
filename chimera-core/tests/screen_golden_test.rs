@@ -141,9 +141,9 @@ const GOLDENS: &[(&str, u64)] = &[
     // Re-recorded: WAVE shows its scope (private #310).
     ("algo_wave", 0x7e339372006543ce),
     // Re-recorded: a knob that glides shows a bar (ADR 0112).
-    ("algo_level", 0x4a980303b60457a9),
+    ("algo_level", 0x499056f26b52f997),
     // Re-recorded: a knob that glides shows a bar (ADR 0112).
-    ("algo_osc_last", 0x483e563823f34a54),
+    ("algo_osc_last", 0x774d7b970253e0ca),
     ("algo_fine_ratio", 0x1fdba8c160443fdf),
     ("algo_alg_loops", 0x1fe9de510e3b77d0),
     // New: OP3's page (ADR 0130), the band's envelope and wave, and with
@@ -151,7 +151,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("algo_op_page_3", 0xdace174b396f04cc),
     ("algo_op_page_frmt", 0x5da1e716152e57f2),
     ("algo_op_page_nois", 0x2f69260b2cd74c4f),
-    ("algo_op_page_3_turned", 0xd28c1606c14dda3a),
+    ("algo_op_page_3_turned", 0x41760867c376b26c),
     // The ENV stages' band draws the focused operator's envelope (private #311).
     // Re-recorded: a knob that glides shows a bar (ADR 0112).
     ("algo_ar", 0x43fea77e6f5fcc91),
@@ -229,7 +229,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("row_mod", 0x7c2b4f04fda6fd7a),
     ("row_osc_mid", 0xcb54bff6693a9f55),
     ("row_osc_last", 0xbb77ca69f09ff1f4),
-    ("row_osc_ops", 0x5e809ed9b565cb8d),
+    ("row_osc_ops", 0xc1e38af115bc0f25),
     ("row_amp", 0xd04051edfa5af421),
     // New: VA OSC1 and OSC2 under STACK and ROW; the ROW bar says OSC1 / OSC2, not OSCILLATOR n.
     ("va_osc1", 0x04f0a670e078dcdc),
@@ -260,7 +260,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("amp_gate", 0x6ae868aee0dac711),
     // AMP › STEREO (ADR 0294).
     ("amp_stereo", 0x36c6666eafed4366),
-    ("amp_sends", 0x278e67fcc8b4bc13),
+    ("amp_sends", 0xec1cbb1eea22aa2f),
     ("amp_vel_live", 0xde881b03c2abdd57),
     // Re-recorded: PIT shows SNAP on E (TAPE Task 12b).
     // Re-recorded: a knob that glides shows a bar (ADR 0112).
@@ -300,12 +300,12 @@ const GOLDENS: &[(&str, u64)] = &[
     // (ADR 0055); with it they have their own rows, run by `just test`.
     // Re-recorded: PRT's map node has VOICES under it (ADR 0281).
     #[cfg(not(feature = "master-tape"))]
-    ("mixer_part", 0xf3f3d1a43b585b81),
+    ("mixer_part", 0x9a39a0f2a0286417),
     #[cfg(not(feature = "master-tape"))]
     ("mixer_part_voices", 0x53ebc8ea314713c2),
     // mixer_sends, mixer_out_p2 re-recorded: the sends are the Sound's OUT block (ADR 0123).
     #[cfg(not(feature = "master-tape"))]
-    ("mixer_sends", 0x35e09ae3385236bb),
+    ("mixer_sends", 0xd578b9a674b7fb77),
     // New for ADR 0324: the chorus's FLANGER moiré and PHASER ray gun.
     #[cfg(not(feature = "master-tape"))]
     ("mixer_fx_chorus_flanger", 0x429c4b0b20c6cbb7),
@@ -360,7 +360,7 @@ const GOLDENS: &[(&str, u64)] = &[
     #[cfg(not(feature = "master-tape"))]
     ("mixer_master", 0x8fdc1da08a61e440),
     #[cfg(not(feature = "master-tape"))]
-    ("mixer_master_level", 0x5c5b82ab2dbb8965),
+    ("mixer_master_level", 0xdb7d4a06628a9c1b),
     // KEY in MST's cell E, MAKEUP on LVL's C, the key under the curve
     // (ADR 0303).
     #[cfg(not(feature = "master-tape"))]
@@ -368,11 +368,11 @@ const GOLDENS: &[(&str, u64)] = &[
     // Re-recorded: the map names the master tape MTP, not REEL (private #646).
     // Re-recorded: PRT's map node has VOICES under it (ADR 0281).
     #[cfg(feature = "master-tape")]
-    ("mixer_part", 0x0b8145c7369cec63),
+    ("mixer_part", 0x7b06e645aff446d1),
     #[cfg(feature = "master-tape")]
     ("mixer_part_voices", 0xff983f205e596134),
     #[cfg(feature = "master-tape")]
-    ("mixer_sends", 0x4f5f9daa56c5aea5),
+    ("mixer_sends", 0xda65a8a7d63fcc81),
     // DLY's branch hides REV's label it ran into (TAPE Task 15). With master-tape
     // the delay pages, GRAIN's among them (private #749), map seven nodes with MTP (private #756).
     // ADR 0324's chorus pages, with MTP on the map.
@@ -419,13 +419,13 @@ const GOLDENS: &[(&str, u64)] = &[
     #[cfg(feature = "master-tape")]
     ("mixer_master", 0xd0efbdb60b78b26e),
     #[cfg(feature = "master-tape")]
-    ("mixer_master_level", 0xa5a46e80ff7ebc77),
+    ("mixer_master_level", 0x515e030fe1adb435),
     #[cfg(feature = "master-tape")]
     ("mixer_master_key", 0x80217e6639d75847),
     #[cfg(not(feature = "master-tape"))]
-    ("mixer_out_p2", 0xbbf4869671d1e56d),
+    ("mixer_out_p2", 0xebc3814764c9a5cd),
     #[cfg(feature = "master-tape")]
-    ("mixer_out_p2", 0xec847a587865a15f),
+    ("mixer_out_p2", 0x9803b402170f8c7f),
     ("algo_out_p3", 0x543753bd58a29fa6),
     // Re-recorded: four fixed columns, FREQ Q VCA FOLD (filter-types § 7);
     // then ALGO's ten rows of 14, OP5 and OP6 with X cells (Task 17);
@@ -556,20 +556,20 @@ const GOLDENS: &[(&str, u64)] = &[
     // chain map without DRV, and FLT layout A: large_engine_algo,
     // large_algo_level, large_bigviz_filter, large_modal_amp, large_va_drive.
     ("large_engine_algo", 0x05c1170e863ceb31),
-    ("large_algo_level", 0x14ef35031a573874),
+    ("large_algo_level", 0x3a9b8006035f8872),
     ("large_bigviz_filter", 0x817adbe81693e363),
     ("large_modal_amp", 0xb336bffa813829b0),
     // VA's NOISE page (ADR 0197): KIND · LEVEL; LEVEL at 60 with its bar;
     // KIND on DIGITAL.
     ("va_noise", 0xa02dcec5295dacbb),
-    ("va_noise_level", 0xdaa24ec575be850d),
+    ("va_noise_level", 0x8994f6df7fba8367),
     ("va_noise_digital", 0x1eaa6a804b49021f),
     ("large_va_drive", 0x2257cff3560615e2),
     // The Mix chain's map has a TAPE node with `master-tape` (ADR 0055).
     #[cfg(not(feature = "master-tape"))]
-    ("large_mixer_sends", 0x3ea6919e3a4e3772),
+    ("large_mixer_sends", 0xbd69b25545525df6),
     #[cfg(feature = "master-tape")]
-    ("large_mixer_sends", 0x2db88c25aaaa4ce0),
+    ("large_mixer_sends", 0xf0f05fa8eecf8844),
     ("large_settings_top", 0x9d2976351278b0df),
     // Re-recorded: PAD FOLLOW, a fifth row (ADR 0268).
     ("large_settings_personal", 0xd6fddecc666bdc5f),
