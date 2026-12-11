@@ -770,24 +770,26 @@ fn a_cc_jump_crosses_a_wide_stepped_target() {
     use chimera_core::block::Motion;
     let mut wide = 0;
     for engine in EngineType::ALL {
-        for b in BlockRef::ALL {
-            for s in b.specs() {
-                let a = ParamAddr::new(b, s.id);
-                let steps = s.max - s.min + 1.0;
-                let Some(m) = Mappable::new(a) else { continue };
-                let binned = matches!(s.motion(), Motion::Stepped(_));
-                assert!(!binned || steps <= 128.0, "{a:?}: {steps} bins");
-                if s.kind != ParamKind::Stepped || steps <= 128.0 || !m.live(engine) {
+        for block in BlockRef::ALL {
+            for spec in block.specs() {
+                let addr = ParamAddr::new(block, spec.id);
+                let steps = spec.max - spec.min + 1.0;
+                let Some(mappable) = Mappable::new(addr) else {
+                    continue;
+                };
+                let binned = matches!(spec.motion(), Motion::Stepped(_));
+                assert!(!binned || steps <= 128.0, "{addr:?}: {steps} bins");
+                if spec.kind != ParamKind::Stepped || steps <= 128.0 || !mappable.live(engine) {
                     continue;
                 }
                 wide += 1;
-                let mut r = Rig::new(Sound::plain_init(engine));
-                r.bind(P1, cc_input(20, CcKind::Absolute(Takeover::Jump)), a);
-                for (v, end) in [(0, s.min), (127, s.max), (0, s.min)] {
-                    let e = r.cc(P1, 20, v);
-                    r.pass(&[e]);
-                    r.passes(250);
-                    assert_eq!(r.stored(P1, a), end, "{engine:?} {a:?} at {v}");
+                let mut rig = Rig::new(Sound::plain_init(engine));
+                rig.bind(P1, cc_input(20, CcKind::Absolute(Takeover::Jump)), addr);
+                for (value, end) in [(0, spec.min), (127, spec.max), (0, spec.min)] {
+                    let event = rig.cc(P1, 20, value);
+                    rig.pass(&[event]);
+                    rig.passes(250);
+                    assert_eq!(rig.stored(P1, addr), end, "{engine:?} {addr:?} at {value}");
                 }
             }
         }

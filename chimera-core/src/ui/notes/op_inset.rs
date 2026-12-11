@@ -28,18 +28,18 @@ pub(super) fn band(
 /// voice: a formant's grain at the SKIRT the voice latched at its note-on
 /// while it sounds, else the stored one (private #493).
 pub fn inset(algo: &AlgoParams, live: &FormantView, op: Op) -> Inset {
-    let i = op.index();
-    let at = |v: &FormantView| {
-        let hz = |a: &[f32; OPS]| a.get(i).copied().unwrap_or(0.0);
-        (hz(&v.fc), hz(&v.bw_eff), v.skirt.get(i))
+    let index = op.index();
+    let at = |view: &FormantView| {
+        let hz = |a: &[f32; OPS]| a.get(index).copied().unwrap_or(0.0);
+        (hz(&view.fc), hz(&view.bw_eff), view.skirt.get(index))
     };
-    let (fc, bw, skirt) = if live.takes(i) {
+    let (fc, bw, skirt) = if live.takes(index) {
         at(live)
     } else {
         at(&FormantView::resting(algo))
     };
-    match algo.kinds().get(i) {
-        OpKind::Table(w) => Inset::Wave(w),
+    match algo.kinds().get(index) {
+        OpKind::Table(wave) => Inset::Wave(wave),
         OpKind::Formant => Inset::Grain { skirt, fc, bw },
         OpKind::Noise => Inset::Band { fc, bw },
     }
@@ -59,16 +59,16 @@ pub fn shown(algo: &AlgoParams, live: &FormantView, op: Op) -> (f32, f32) {
 /// 4 and the kind's code 5, exact, then a formant's or a band's drawn Hz
 /// and SKIRT, each its own word: hashed whole (`fold_keys`), never XORed
 /// over each other, so no change of one cancels a change of another.
-pub fn key(r: EnvRates, inset: Inset) -> u32 {
-    let rates = u32::from(r.ar) << 18_u32
-        | u32::from(r.d1r) << 13_u32
-        | u32::from(r.d2r) << 8_u32
-        | u32::from(r.d1l) << 4_u32
-        | u32::from(r.rr);
+pub fn key(env: EnvRates, inset: Inset) -> u32 {
+    let rates = u32::from(env.ar) << 18_u32
+        | u32::from(env.d1r) << 13_u32
+        | u32::from(env.d2r) << 8_u32
+        | u32::from(env.d1l) << 4_u32
+        | u32::from(env.rr);
     // The Hz as drawn, rounded, by its bits.
     let hz = |x: f32| libm::roundf(x).to_bits();
     let (code, drawn) = match inset {
-        Inset::Wave(w) => (w.get(), [0_u32; 3]),
+        Inset::Wave(wave) => (wave.get(), [0_u32; 3]),
         Inset::Grain { skirt, fc, bw } => (
             OpKind::Formant.code(),
             [hz(fc), hz(bw), u32::from(skirt.code())],

@@ -58,7 +58,7 @@ const _: () = assert!(
     "the SKIRTs fit the view's padding"
 );
 
-/// Six operators' SKIRTs, two bits each, operator `i` at bit `2i`.
+/// Six operators' SKIRTs, two bits each, operator `n` at bit `2n`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Skirts(u16);
 
@@ -66,19 +66,19 @@ impl Skirts {
     /// Every operator at S0.
     pub const S0: Skirts = Skirts(0);
 
-    pub fn of(s: [Skirt; OPS]) -> Skirts {
+    pub fn of(skirts: [Skirt; OPS]) -> Skirts {
         let mut bits = 0_u16;
-        let mut i = 0;
-        while let Some(skirt) = s.get(i) {
-            bits |= u16::from(skirt.code()) << (2 * i);
-            i += 1;
+        let mut index = 0;
+        while let Some(skirt) = skirts.get(index) {
+            bits |= u16::from(skirt.code()) << (2 * index);
+            index += 1;
         }
         Skirts(bits)
     }
 
-    /// Operator `i`'s, `i` below `OPS`.
-    pub fn get(self, i: usize) -> Skirt {
-        Skirt::from_code(u8::try_from(self.0 >> (2 * i) & 3).unwrap_or(u8::MAX))
+    /// Operator `index`'s, `index` below `OPS`.
+    pub fn get(self, index: usize) -> Skirt {
+        Skirt::from_code(u8::try_from(self.0 >> (2 * index) & 3).unwrap_or(u8::MAX))
     }
 }
 
@@ -459,7 +459,7 @@ impl AlgoEngine {
     /// The formant and noise operators' last `(fc, bw_eff)`, Hz, and
     /// their latched SKIRTs.
     pub fn formant_view(&self) -> FormantView {
-        FormantView::live(self.view, self.latch.map(|l| l.skirt))
+        FormantView::live(self.view, self.latch.map(|latch| latch.skirt))
     }
 
     /// Ruling 7: a sounding FRMT operator latched at SKIRT ≥ 1 runs two

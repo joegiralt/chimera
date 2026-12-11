@@ -265,25 +265,28 @@ impl Live {
 #[test]
 fn the_grain_inset_draws_the_latched_skirt() {
     use chimera_core::ui::op_page::Inset;
-    let mut s = demo_sound(Demo::TalkBass);
-    s.params.algo.ops[1].skirt = 0;
-    let mut w = Live::new(s);
-    let skirt =
-        |w: &Live| match Inset::look(&w.bench.sound().params.algo, w.ui.formant_view(), Op::B)
-            .map(|b| b.1)
-        {
-            Some(Inset::Grain { skirt, .. }) => skirt,
-            i => panic!("{i:?}"),
-        };
-    w.hold_note(48);
-    w.set_param(Op::B, AlgoOpParams::SKIRT, 3.0);
-    w.run(SETTLE);
-    assert!(w.ui.formant_view().sounding);
-    assert_eq!(skirt(&w), Skirt::S0, "the held note's grain");
-    w.release();
-    w.run(SAMPLE_RATE as usize / 64 * 4);
-    assert!(!w.ui.formant_view().sounding);
-    assert_eq!(skirt(&w), Skirt::S3, "the stored one, rung out");
+    let mut sound = demo_sound(Demo::TalkBass);
+    sound.params.algo.ops[1].skirt = 0;
+    let mut live = Live::new(sound);
+    let skirt = |live: &Live| match Inset::look(
+        &live.bench.sound().params.algo,
+        live.ui.formant_view(),
+        Op::B,
+    )
+    .map(|band| band.1)
+    {
+        Some(Inset::Grain { skirt, .. }) => skirt,
+        other => panic!("{other:?}"),
+    };
+    live.hold_note(48);
+    live.set_param(Op::B, AlgoOpParams::SKIRT, 3.0);
+    live.run(SETTLE);
+    assert!(live.ui.formant_view().sounding);
+    assert_eq!(skirt(&live), Skirt::S0, "the held note's grain");
+    live.release();
+    live.run(SAMPLE_RATE as usize / 64 * 4);
+    assert!(!live.ui.formant_view().sounding);
+    assert_eq!(skirt(&live), Skirt::S3, "the stored one, rung out");
 }
 
 /// The OP page's key changes with each of its inputs on its own: a SKIRT
@@ -293,7 +296,7 @@ fn op_page_key_moves_with_each_change() {
     use chimera_core::dsp::algo::env::EnvRates;
     use chimera_core::ui::notes::op_inset::key;
     use chimera_core::ui::op_page::Inset;
-    let r = |rr| EnvRates {
+    let rates = |rr| EnvRates {
         ar: 31,
         d1r: 0,
         d1l: 15,
@@ -306,8 +309,14 @@ fn op_page_key_moves_with_each_change() {
         fc: 700.0,
         bw: 90.0,
     };
-    assert_ne!(key(r(4), grain(Skirt::S0)), key(r(5), grain(Skirt::S1)));
-    assert_ne!(key(r(4), grain(Skirt::S2)), key(r(6), grain(Skirt::S0)));
+    assert_ne!(
+        key(rates(4), grain(Skirt::S0)),
+        key(rates(5), grain(Skirt::S1))
+    );
+    assert_ne!(
+        key(rates(4), grain(Skirt::S2)),
+        key(rates(6), grain(Skirt::S0))
+    );
 }
 
 #[test]

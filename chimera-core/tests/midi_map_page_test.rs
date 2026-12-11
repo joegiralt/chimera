@@ -506,17 +506,17 @@ fn sysex_rows_tell_apart() {
     let ui = page(&[bind(sx(0x1234_3F2A), CUTOFF), bind(sx(0x1234_0B07), reso)]);
     let rows = [row(&ui, 0), row(&ui, 1)];
     assert_eq!(
-        rows.map(|r| (r.0, r.1)),
+        rows.map(|row| (row.0, row.1)),
         [
             ("SYSEX 9  CUTOFF".into(), "\u{b7}3F2A".into()),
             ("SYSEX 9  RESO".into(), "\u{b7}0B07".into()),
         ]
     );
     assert_eq!(focus(&ui, 0).0, "ABSOLUTE \u{b7} JUMPS TO THE KNOB");
-    let w = |s: &str| text_width(&FONT_LABEL, s, LABEL_TRACKING);
+    let width = |text: &str| text_width(&FONT_LABEL, text, LABEL_TRACKING);
     for digit in "0123456789ABCDEF".chars() {
         let widest: String = core::iter::once('\u{b7}').chain([digit; 4]).collect();
-        assert!(w(&widest) <= w("PICKUP"), "{widest}");
+        assert!(width(&widest) <= width("PICKUP"), "{widest}");
     }
 }
 

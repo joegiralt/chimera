@@ -430,17 +430,20 @@ fn a_load_starts_it_again() {
     );
 }
 
-/// Passes till DIN's wire holds `n` end messages, or `ms` pass.
-fn until_ends(r: &mut Rig, n: usize, ms: u32) {
-    let from = r.now;
-    while r.now - from < ms && r.wire.iter().filter(|&&b| b == 0xF7).count() < n {
-        r.pass(&[]);
+/// Passes till DIN's wire holds `count` end messages, or `ms` pass.
+fn until_ends(rig: &mut Rig, count: usize, ms: u32) {
+    let from = rig.now;
+    while rig.now - from < ms && rig.wire.iter().filter(|&&byte| byte == 0xF7).count() < count {
+        rig.pass(&[]);
     }
 }
 
 /// DIN's wire cut after each end message, each piece read as `dump`.
 fn dumps(bytes: &[u8]) -> Vec<(Vec<Heard>, Option<u8>)> {
-    bytes.split_inclusive(|&b| b == 0xF7).map(dump).collect()
+    bytes
+        .split_inclusive(|&byte| byte == 0xF7)
+        .map(dump)
+        .collect()
 }
 
 /// A burst of asks on one port, as a controller asks after a project
@@ -449,27 +452,29 @@ fn dumps(bytes: &[u8]) -> Vec<(Vec<Heard>, Option<u8>)> {
 #[test]
 fn a_burst_of_asks_answers_each_part() {
     let _g = lock();
-    let mut r = Rig::new(EngineType::Algo);
-    screen::init_part_engine(&mut r.ui, P[1], EngineType::Modal);
-    screen::init_part_engine(&mut r.ui, P[2], EngineType::Va);
+    let mut rig = Rig::new(EngineType::Algo);
+    screen::init_part_engine(&mut rig.ui, P[1], EngineType::Modal);
+    screen::init_part_engine(&mut rig.ui, P[2], EngineType::Va);
     for _ in 0..50 {
-        r.pass(&[]);
+        rig.pass(&[]);
     }
-    r.wire.clear();
-    r.pass(&[(Port::Din, ask(part(2)))]);
+    rig.wire.clear();
+    rig.pass(&[(Port::Din, ask(part(2)))]);
     for _ in 0..10 {
-        r.pass(&[]);
+        rig.pass(&[]);
     }
-    r.pass(&[(Port::Din, ask(part(1))), (Port::Din, ask(part(0)))]);
-    r.pass(&[(Port::Din, ask(part(1)))]);
-    until_ends(&mut r, 3, 6_000);
-    let got = dumps(&r.wire);
-    let want: Vec<_> = [2, 0, 1].map(|n| (want(&r.ui, P[n]), Some(n as u8))).into();
+    rig.pass(&[(Port::Din, ask(part(1))), (Port::Din, ask(part(0)))]);
+    rig.pass(&[(Port::Din, ask(part(1)))]);
+    until_ends(&mut rig, 3, 6_000);
+    let got = dumps(&rig.wire);
+    let want: Vec<_> = [2, 0, 1]
+        .map(|at| (want(&rig.ui, P[at]), Some(at as u8)))
+        .into();
     assert_eq!(got, want);
     for _ in 0..200 {
-        r.pass(&[]);
+        rig.pass(&[]);
     }
-    assert_eq!(dumps(&r.wire).len(), 3, "nothing more");
+    assert_eq!(dumps(&rig.wire).len(), 3, "nothing more");
 }
 
 /// A controller that asks again before the end hears the dump under way
@@ -477,17 +482,17 @@ fn a_burst_of_asks_answers_each_part() {
 #[test]
 fn asking_again_still_gets_the_end() {
     let _g = lock();
-    let mut r = Rig::new(EngineType::Algo);
-    r.pass(&[(Port::Din, ask(part(0)))]);
+    let mut rig = Rig::new(EngineType::Algo);
+    rig.pass(&[(Port::Din, ask(part(0)))]);
     for _ in 0..1_000 {
-        r.pass(&[(Port::Din, ask(part(0)))]);
+        rig.pass(&[(Port::Din, ask(part(0)))]);
         for _ in 0..4 {
-            r.pass(&[]);
+            rig.pass(&[]);
         }
-        if r.wire.contains(&0xF7) {
+        if rig.wire.contains(&0xF7) {
             break;
         }
     }
-    let got = dumps(&r.wire);
-    assert_eq!(got.first(), Some(&(want(&r.ui, P[0]), Some(0))));
+    let got = dumps(&rig.wire);
+    assert_eq!(got.first(), Some(&(want(&rig.ui, P[0]), Some(0))));
 }

@@ -228,16 +228,16 @@ pub(super) struct Reading {
 /// cell's) if it is `a`'s cell: on the followed Part and, a pad's CHOKE,
 /// on its pad.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.value.dimmed"))]
-pub(super) fn dimmed(shown: Option<Shown>, ui: &UiState, a: EdAddr) -> Option<Shown> {
-    let s = shown?;
-    let on = match (a.at(), s.held) {
-        (EdBlock::Pad(p, _), Held::Choke(c)) => p == c.pad,
+pub(super) fn dimmed(shown: Option<Shown>, ui: &UiState, addr: EdAddr) -> Option<Shown> {
+    let dim = shown?;
+    let on = match (addr.at(), dim.held) {
+        (EdBlock::Pad(pad, _), Held::Choke(choke)) => pad == choke.pad,
         (EdBlock::Pad(..), _) | (_, Held::Choke(_)) => false,
-        (EdBlock::Part(n, _), _) => n == ui.active_part,
+        (EdBlock::Part(part, _), _) => part == ui.active_part,
         _ => true,
     };
-    if on && a.param() == s.held.addr() {
-        Some(s)
+    if on && addr.param() == dim.held.addr() {
+        Some(dim)
     } else {
         None
     }
@@ -284,10 +284,10 @@ pub(super) fn reading(
                 ..ui.cell_cx(def, own)
             };
             let text = cell_text::value_text(&cx, i, norm);
-            let held = dimmed(shown, ui, addr).map(|s| {
-                let place = f32::from(s.held.code()) / f32::from(spec.fmt.max_int().max(1));
+            let held = dimmed(shown, ui, addr).map(|dim| {
+                let place = f32::from(dim.held.code()) / f32::from(spec.fmt.max_int().max(1));
                 let cx = CellCx {
-                    held: &Some(s),
+                    held: &Some(dim),
                     ..cx
                 };
                 (place, cell_text::value_text(&cx, i, place))
@@ -334,8 +334,8 @@ pub(super) fn source_text(ui: &UiState, own: &CellOwn) -> Option<FmtBuf> {
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.value.get"))]
 pub(super) fn get(addr: EdAddr, ui: &UiState, w: &mut dyn Write) -> Option<fmt::Result> {
     let fold = crate::meter::delay_fold();
-    let r = reading(addr, ui, &ui.cell_own(), fold, ui.held_choice())?;
-    Some(line(addr, &r, w))
+    let read = reading(addr, ui, &ui.cell_own(), fold, ui.held_choice())?;
+    Some(line(addr, &read, w))
 }
 
 /// `val <addr> <normalized> <stored> "<text>"`, newline-ended, then `held
@@ -343,20 +343,20 @@ pub(super) fn get(addr: EdAddr, ui: &UiState, w: &mut dyn Write) -> Option<fmt::
 /// The stored value reads back as itself (`exact::stored`, private #1035);
 /// the normalized one, a display's place, keeps `num`'s seven decimals.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.value.line"))]
-pub(super) fn line(a: EdAddr, r: &Reading, w: &mut dyn Write) -> fmt::Result {
-    w.write_str(VAL.get())?;
-    a.write(w)?;
-    w.write_char(' ')?;
-    num(w, r.norm)?;
-    w.write_char(' ')?;
-    super::exact::stored(w, r.stored)?;
-    super::lit::quoted(w, r.text.as_str())?;
-    if let Some((place, text)) = &r.held {
-        w.write_str(HELD.get())?;
-        a.write(w)?;
-        w.write_char(' ')?;
-        num(w, *place)?;
-        super::lit::quoted(w, text.as_str())?;
+pub(super) fn line(addr: EdAddr, read: &Reading, out: &mut dyn Write) -> fmt::Result {
+    out.write_str(VAL.get())?;
+    addr.write(out)?;
+    out.write_char(' ')?;
+    num(out, read.norm)?;
+    out.write_char(' ')?;
+    super::exact::stored(out, read.stored)?;
+    super::lit::quoted(out, read.text.as_str())?;
+    if let Some((place, text)) = &read.held {
+        out.write_str(HELD.get())?;
+        addr.write(out)?;
+        out.write_char(' ')?;
+        num(out, *place)?;
+        super::lit::quoted(out, text.as_str())?;
     }
     Ok(())
 }

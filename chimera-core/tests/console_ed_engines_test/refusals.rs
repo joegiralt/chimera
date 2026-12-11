@@ -158,31 +158,38 @@ fn a_refused_ed_set_says_why_as_a_cc_does() {
 #[test]
 fn a_dimmed_choice_is_said_as_held() {
     use chimera_hal::EncoderId;
-    let mut f = streamed_at_deck();
+    let mut fix = streamed_at_deck();
     let dir = ed(held::DIRECTION);
-    let (_, n, _) = since(&mut f, 0);
-    let (_, stored_text) = get(&mut f, &dir);
+    let (_, cursor, _) = since(&mut fix, 0);
+    let (_, stored_text) = get(&mut fix, &dir);
     // The box holds PING, refused, dimmed; LOOP stays stored.
-    screen::feed(&mut f.ui, screen::Input::turn(EncoderId::D, 3));
-    assert!(f.ui.held_choice().is_some(), "PING held");
-    let got = ask(&mut f, &format!("ed get {dir}\n"));
+    screen::feed(&mut fix.ui, screen::Input::turn(EncoderId::D, 3));
+    assert!(fix.ui.held_choice().is_some(), "PING held");
+    let got = ask(&mut fix, &format!("ed get {dir}\n"));
     let lines: Vec<&str> = got.lines().collect();
-    assert_eq!(get(&mut f, &dir).1, stored_text, "the stored choice");
+    assert_eq!(get(&mut fix, &dir).1, stored_text, "the stored choice");
     assert!(lines[0].starts_with(&format!("val {dir} ")), "{got}");
     assert_eq!(lines[1], format!("held {dir} 1 \"PING\""), "{got}");
     assert_eq!(lines[2], "OK");
     // Since: the hold is told, then its end.
-    let (lines, n, _) = since(&mut f, n);
+    let (lines, cursor, _) = since(&mut fix, cursor);
     assert!(
-        lines.iter().any(|l| l.starts_with(&format!("held {dir} "))),
+        lines
+            .iter()
+            .any(|line| line.starts_with(&format!("held {dir} "))),
         "{lines:?}"
     );
-    set(&mut f, &dir, "#0");
-    assert!(f.ui.held_choice().is_none());
-    let (lines, _, _) = since(&mut f, n);
+    set(&mut fix, &dir, "#0");
+    assert!(fix.ui.held_choice().is_none());
+    let (lines, _, _) = since(&mut fix, cursor);
     assert!(
-        lines.iter().any(|l| l.starts_with(&format!("val {dir} "))),
+        lines
+            .iter()
+            .any(|line| line.starts_with(&format!("val {dir} "))),
         "{lines:?}"
     );
-    assert!(!lines.iter().any(|l| l.starts_with("held ")), "{lines:?}");
+    assert!(
+        !lines.iter().any(|line| line.starts_with("held ")),
+        "{lines:?}"
+    );
 }

@@ -385,9 +385,9 @@ impl Renderer {
 
     /// An OP page's operator: its stored envelope, its kind's inset and
     /// their key.
-    fn op_band(f: &Frame, op: Op) -> Option<(EnvRates, crate::ui::op_page::Inset, u32)> {
-        let algo = &f.parts[f.active_part.index()].sound.params.algo;
-        crate::ui::op_page::Inset::look(algo, f.formant, op)
+    fn op_band(frame: &Frame, op: Op) -> Option<(EnvRates, crate::ui::op_page::Inset, u32)> {
+        let algo = &frame.parts[frame.active_part.index()].sound.params.algo;
+        crate::ui::op_page::Inset::look(algo, frame.formant, op)
     }
 
     /// The active Part's machine and its TAPE params, this page's as its
@@ -568,7 +568,7 @@ impl Renderer {
                     });
                     ([0; 6], key)
                 }
-                VizType::OpPage(op) => ([0; 6], Self::op_band(f, op).map_or(0, |b| b.2)),
+                VizType::OpPage(op) => ([0; 6], Self::op_band(f, op).map_or(0, |band| band.2)),
                 // The curve's own steps; the playhead is `lfo_dot`'s.
                 VizType::Lfo(s) => ([0; 6], self.lfo_wave(f, s).curve_key()),
                 VizType::FxCurve => {

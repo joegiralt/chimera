@@ -92,13 +92,13 @@ impl ParamDump {
         let Some(part) = named(who, project, editing) else {
             return;
         };
-        let Some(d) = self.ports.get_mut(port as usize) else {
+        let Some(dump) = self.ports.get_mut(port as usize) else {
             return;
         };
-        match &d.walk {
-            None => d.walk = Some(Walk::of(part, project)),
-            Some(w) if w.part == part => {}
-            Some(_) => d.queued = d.queued.with(part),
+        match &dump.walk {
+            None => dump.walk = Some(Walk::of(part, project)),
+            Some(walk) if walk.part == part => {}
+            Some(_) => dump.queued = dump.queued.with(part),
         }
     }
 
@@ -112,31 +112,31 @@ impl ParamDump {
     #[inline(never)]
     pub fn pump(&mut self, project: &Project, out: &OutPorts) {
         let rings = [Some(out.din), out.usb];
-        let mut i = 0;
-        while let Some(d) = self.ports.get_mut(i) {
-            if let (Some(w), Some(Some(ring))) = (d.walk.as_mut(), rings.get(i))
-                && matches!(w.pass(project, ring), Pass::Done)
+        let mut port = 0;
+        while let Some(dump) = self.ports.get_mut(port) {
+            if let (Some(walk), Some(Some(ring))) = (dump.walk.as_mut(), rings.get(port))
+                && matches!(walk.pass(project, ring), Pass::Done)
             {
                 // Not `Option::map`: its instance would be bank 1's.
-                d.walk = None;
-                if let Some(p) = next(&mut d.queued) {
-                    d.walk = Some(Walk::of(p, project));
+                dump.walk = None;
+                if let Some(part) = next(&mut dump.queued) {
+                    dump.walk = Some(Walk::of(part, project));
                 }
             }
-            i += 1;
+            port += 1;
         }
     }
 }
 
-/// The lowest Part `q` holds, taken out of it.
-fn next(q: &mut PartSet) -> Option<PartId> {
-    let mut i = 0;
-    while let Some(&p) = PartId::ALL.get(i) {
-        if q.contains(p) {
-            *q = PartSet::from_bits(q.bits() & !PartSet::EMPTY.with(p).bits());
-            return Some(p);
+/// The lowest Part `queue` holds, taken out of it.
+fn next(queue: &mut PartSet) -> Option<PartId> {
+    let mut index = 0;
+    while let Some(&part) = PartId::ALL.get(index) {
+        if queue.contains(part) {
+            *queue = PartSet::from_bits(queue.bits() & !PartSet::EMPTY.with(part).bits());
+            return Some(part);
         }
-        i += 1;
+        index += 1;
     }
     None
 }

@@ -117,8 +117,8 @@ impl Inset {
     #[inline(never)]
     pub fn look(algo: &AlgoParams, live: &FormantView, op: Op) -> Option<(EnvRates, Inset, u32)> {
         let mut out = None;
-        crate::bank2::ui_door(|u| {
-            u.notes(crate::ui::notes::Ask::OpBand {
+        crate::bank2::ui_door(|door| {
+            door.notes(crate::ui::notes::Ask::OpBand {
                 algo,
                 live,
                 op,

@@ -45,8 +45,8 @@ fn card_faulted(e: &impl CardFault) -> bool {
 
 /// Why a source whose runs the card wouldn't give is absent.
 #[optimize(size)]
-fn runs_absence(e: StoreError) -> Absence {
-    match e {
+fn runs_absence(err: StoreError) -> Absence {
+    match err {
         StoreError::NotFound => Absence::NotOnCard,
         StoreError::Corrupt => Absence::Missing,
         StoreError::NoCard

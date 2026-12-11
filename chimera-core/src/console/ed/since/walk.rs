@@ -70,9 +70,9 @@ pub(super) fn values(
         };
         let mut i = 0;
         while let Some(id) = at.id_at(i) {
-            let a = EdAddr::new(at, id);
-            let now = match a.and_then(|a| dimmed(shown, ui, a)) {
-                Some(s) => Bits::held(s.held.code()),
+            let addr = EdAddr::new(at, id);
+            let now = match addr.and_then(|cell| dimmed(shown, ui, cell)) {
+                Some(dim) => Bits::held(dim.held.code()),
                 None => Bits(blk.get(id).to_bits()),
             };
             if c.described.has_slot(slot + i)
@@ -91,10 +91,10 @@ pub(super) fn values(
                     *last = now;
                     c.unsaid.said(Slot(slot + i), moved);
                 }
-                if let Some(a) = a
-                    && let Some(r) = reading(a, ui, own, delay, shown)
+                if let Some(addr) = addr
+                    && let Some(read) = reading(addr, ui, own, delay, shown)
                 {
-                    line(a, &r, w)?;
+                    line(addr, &read, w)?;
                 }
             }
             i += 1;
