@@ -166,7 +166,8 @@ fn closed_is_handled_not_silent() {
             DOOR_CELL.close();
         }
         let mut found = None;
-        let _ = list_projects(&mut card, &mut st, &mut |e| found = Some(e));
+        let listed = list_projects(&mut card, &mut st, &mut |e| found = Some(e));
+        assert!(listed.note.is_none(), "listed: {:?}", listed.note);
         let e = found.unwrap();
         let (mut r, tr) = Project::boxed();
         let src = ProjectSource::File {

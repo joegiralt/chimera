@@ -131,7 +131,11 @@ impl ProjectCheck {
                     // Closed, the slot's kit is passed over: lossy (ADR 0391).
                     self.lossy |= !super::super::KitDoor::open();
                     if let Event::Record(_, body) = e {
-                        self.slot_kit_bytes += 4 + body.len() as u16;
+                        // A record's head and body; past a u16, no kit.
+                        self.slot_kit_bytes = u16::try_from(4 + body.len())
+                            .ok()
+                            .and_then(|n| self.slot_kit_bytes.checked_add(n))
+                            .ok_or(FileError::Bounds)?;
                     }
                     return Ok(());
                 }

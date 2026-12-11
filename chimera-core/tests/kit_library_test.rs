@@ -461,13 +461,24 @@ fn a_library_or_slot_save_holds_the_kit() {
         .find(|a| matches!(a.kind(), PartActionKind::NewSlot(_)))
         .unwrap();
     p.apply_part_action(new_slot).unwrap();
-    assert_eq!(part_status(&p, P1), PartStatus::Clean);
-    assert!(ask(&p, t, P1, file).is_ok());
+    assert_eq!(
+        part_status(&p, P1),
+        PartStatus::Clean,
+        "a slot save holds the kit"
+    );
+    assert!(
+        ask(&p, t, P1, file).is_ok(),
+        "a kit in the Part's slot needs no question"
+    );
     // Edited again, it is in no slot again.
     p.kit_mut(P1)
         .pad_mut(PadId::ALL[0])
         .set_choke(ChokeGroup::A);
-    assert_eq!(part_status(&p, P1), PartStatus::Edited(Edits::Kit));
+    assert_eq!(
+        part_status(&p, P1),
+        PartStatus::Edited(Edits::Kit),
+        "a kit edit after the slot save is unsaved again"
+    );
     assert_eq!(ask(&p, t, P1, file).unwrap_err(), Prompt::KitUnsaved);
 
     // To the library: saved, and still asking until the Part is told.
@@ -849,7 +860,11 @@ fn a_drum_slot_holds_its_kit() {
     let Origin::Slot { slot, .. } = p.part(P1).origin() else {
         panic!("saved to a slot");
     };
-    assert_eq!(part_status(&p, P1), PartStatus::Clean);
+    assert_eq!(
+        part_status(&p, P1),
+        PartStatus::Clean,
+        "SAVE TO PROJ holds the kit"
+    );
 
     // Into another Part: the slot's kit, Clean.
     let into_p2 = PartSource {
@@ -858,22 +873,38 @@ fn a_drum_slot_holds_its_kit() {
     };
     let c = ReplaceGuard::check(&p, t, into_p2).expect("P2 has nothing to lose");
     p.replace_part(c).unwrap();
-    assert_eq!(*p.kit(P2), kit);
-    assert_eq!(part_status(&p, P2), PartStatus::Clean);
+    assert_eq!(*p.kit(P2), kit, "the slot's kit lands on another Part");
+    assert_eq!(
+        part_status(&p, P2),
+        PartStatus::Clean,
+        "that Part reads Clean"
+    );
 
     // RELOAD over a kit edit asks first, then brings the slot's kit back.
     p.kit_mut(P1).set_tonal(Tonal::Off);
-    assert_eq!(part_status(&p, P1), PartStatus::Edited(Edits::Kit));
+    assert_eq!(
+        part_status(&p, P1),
+        PartStatus::Edited(Edits::Kit),
+        "a kit edit reads Edited"
+    );
     let reload = PartSource {
         part: P1,
         from: PartFrom::Slot(slot),
     };
     let n = ReplaceGuard::check(&p, t, reload).unwrap_err();
-    assert_eq!(n.prompt(), Prompt::SavePartFirst);
+    assert_eq!(
+        n.prompt(),
+        Prompt::SavePartFirst,
+        "RELOAD over an unsaved kit asks first"
+    );
     let c = n.into_pending().anyway(&p);
     p.replace_part(c).unwrap();
-    assert_eq!(*p.kit(P1), kit);
-    assert_eq!(part_status(&p, P1), PartStatus::Clean);
+    assert_eq!(*p.kit(P1), kit, "RELOAD brings the slot's kit back");
+    assert_eq!(
+        part_status(&p, P1),
+        PartStatus::Clean,
+        "and the Part reads Clean"
+    );
 
     // A project's save and load: the slot keeps its kit, its Parts Clean.
     let mut st = card();
@@ -907,7 +938,11 @@ fn a_drum_slot_holds_its_kit() {
         .into_pending()
         .anyway(&q);
     q.replace_part(c).unwrap();
-    assert_eq!(*q.kit(P2), kit);
+    assert_eq!(
+        *q.kit(P2),
+        kit,
+        "a loaded project's slot still lands its kit"
+    );
 }
 
 /// ADR 0391: an entry with no kit (a 0.4 project's) leaves the Part's,
@@ -929,9 +964,13 @@ fn a_slot_with_no_kit_leaves_the_parts() {
         Err(n) => n.into_pending().anyway(&p),
     };
     p.replace_part(c).unwrap();
-    assert_eq!(*p.kit(P1), kit);
+    assert_eq!(*p.kit(P1), kit, "a slot with no kit leaves the Part's");
     // Read as kit-edited until saved: the slot holds no kit.
-    assert_eq!(part_status(&p, P1), PartStatus::Edited(Edits::Kit));
+    assert_eq!(
+        part_status(&p, P1),
+        PartStatus::Edited(Edits::Kit),
+        "a 0.4 slot's Part reads kit-edited"
+    );
 
     for e in OTHERS {
         init(&mut p, t, P2, e);

@@ -460,27 +460,47 @@ fn a_drum_slots_kit_lands_only_over_a_kit_with_nothing_to_lose() {
     save_part_to(ui.project_mut(), P[0], four);
     let unsaved = machine(&mut ui, P[2], Machine::MetalJingle);
     let default = chimera_core::dsp::drum::types::Kit::DEFAULT;
-    assert!(saved_four != default && unsaved != default && unsaved != saved_four);
+    assert!(
+        saved_four != default && unsaved != default && unsaved != saved_four,
+        "the test's kits differ"
+    );
 
     // Part 3's kit is in no file: the Sound moves, the kit stays.
     pass(&mut ui, &[prog(3, None, 4)]);
-    assert_eq!(from(&ui, P[2]), PartFrom::Slot(four));
-    assert_eq!(*ui.project().kit(P[2]), unsaved);
+    assert_eq!(from(&ui, P[2]), PartFrom::Slot(four), "the Sound moves");
+    assert_eq!(*ui.project().kit(P[2]), unsaved, "an unsaved kit stays");
     assert_eq!(
         part_status(ui.project(), P[2]),
-        PartStatus::Edited(chimera_core::project::Edits::Kit)
+        PartStatus::Edited(chimera_core::project::Edits::Kit),
+        "the unsaved kit reads Edited"
     );
 
     // Part 2's is the default: the slot's lands.
     pass(&mut ui, &[prog(2, None, 4)]);
-    assert_eq!(*ui.project().kit(P[1]), saved_four);
-    assert_eq!(part_status(ui.project(), P[1]), PartStatus::Clean);
+    assert_eq!(
+        *ui.project().kit(P[1]),
+        saved_four,
+        "the slot's kit lands over the default"
+    );
+    assert_eq!(
+        part_status(ui.project(), P[1]),
+        PartStatus::Clean,
+        "and the Part reads Clean"
+    );
 
     // Now its slot's own: the next slot's lands over it.
     let saved_five = machine(&mut ui, P[0], Machine::BodyShaker);
     save_part_to(ui.project_mut(), P[0], five);
     pass(&mut ui, &[prog(2, None, 5)]);
-    assert_eq!(from(&ui, P[1]), PartFrom::Slot(five));
-    assert_eq!(*ui.project().kit(P[1]), saved_five);
-    assert_eq!(part_status(ui.project(), P[1]), PartStatus::Clean);
+    assert_eq!(from(&ui, P[1]), PartFrom::Slot(five), "the Sound moves");
+    assert_eq!(
+        *ui.project().kit(P[1]),
+        saved_five,
+        "the next slot's kit lands over its own slot's"
+    );
+    assert_eq!(
+        part_status(ui.project(), P[1]),
+        PartStatus::Clean,
+        "and the Part reads Clean"
+    );
 }
