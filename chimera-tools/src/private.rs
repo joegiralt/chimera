@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What is never published (ADR 0349): ledgers, reports, research notes,
-//! agent memory, build output, private factory data.
+//! agent memory, build output, private factory data. The scan and the
+//! headers check share this one list.
 
 const EXCLUDE_PREFIXES: [&str; 4] = [
     "reports/",

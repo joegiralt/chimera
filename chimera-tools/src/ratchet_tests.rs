@@ -135,9 +135,12 @@ fn only_one_or_true_is_on() {
 #[test]
 fn no_base_skips_with_a_note() {
     let found = against(
-        None,
-        "refs/heads/no-such-ref-here",
-        false,
+        &Base {
+            commit: None,
+            sought: "refs/heads/no-such-ref-here",
+            runner: Runner::Local,
+            root: &repo::root(),
+        },
         "tools/idents-baseline.txt",
         &Baseline::new(),
         NewPaths::WithMatchingDrop,
@@ -154,9 +157,12 @@ fn no_base_skips_with_a_note() {
 #[test]
 fn no_base_fails_under_ci() {
     let found = against(
-        None,
-        "refs/heads/no-such-ref-here",
-        true,
+        &Base {
+            commit: None,
+            sought: "refs/heads/no-such-ref-here",
+            runner: Runner::Ci,
+            root: &repo::root(),
+        },
         "tools/idents-baseline.txt",
         &Baseline::new(),
         NewPaths::WithMatchingDrop,
@@ -197,4 +203,121 @@ fn normpath_folds_like_python() {
     assert_eq!(normpath("a/./b//c"), "a/b/c", "dots and doubles");
     assert_eq!(normpath("a/b/../c"), "a/c", "a parent");
     assert_eq!(normpath("../a"), "../a", "a leading parent stays");
+}
+
+#[test]
+fn renames_read_git_z_output() {
+    let listing = "M\0a.rs\0R087\0old/b.rs\0new/b.rs\0C100\0c.rs\0d.rs\0A\0e.rs\0";
+    assert_eq!(
+        parse_renames(listing),
+        moves(&[("new/b.rs", "old/b.rs")]),
+        "the rename only"
+    );
+}
+
+#[test]
+fn a_bad_line_names_its_file() {
+    let error = load("a.rs 1\na.rs x\n", "tools/x-baseline.txt").expect_err("bad");
+    assert!(error.starts_with("tools/x-baseline.txt:2: "), "{error}");
+}
+
+/// A list committed in a real repo: `against` reads it at that commit.
+#[test]
+fn against_a_real_base() {
+    use std::process::Command;
+    let dir = crate::testdir::TestDir::new("ratchet-base");
+    let root = dir.path();
+    let git = |args: &[&str]| {
+        let done = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args([
+                "-c",
+                "user.name=x",
+                "-c",
+                &format!("user.email=x{}example.org", "@"),
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_INDEX_FILE")
+            .env_remove("GIT_WORK_TREE")
+            .output()
+            .expect("git runs");
+        assert!(
+            done.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&done.stderr)
+        );
+        String::from_utf8_lossy(&done.stdout).trim().to_owned()
+    };
+    git(&["init", "-q"]);
+    dir.write("x-baseline.txt", "a.rs 2\nb.rs 1\n");
+    git(&["add", "-A"]);
+    git(&["commit", "-qm", "base"]);
+    let base = git(&["rev-parse", "HEAD"]);
+    let check = |head: &[(&str, u64)]| {
+        against(
+            &Base {
+                commit: Some(&base),
+                sought: "base",
+                runner: Runner::Local,
+                root,
+            },
+            "x-baseline.txt",
+            &list(head),
+            NewPaths::WithMatchingDrop,
+            "list",
+        )
+        .expect("compared")
+    };
+    assert_eq!(
+        check(&[("a.rs", 2), ("b.rs", 1)]).errors,
+        Vec::<String>::new(),
+        "as at the base"
+    );
+    let rose = check(&[("a.rs", 3), ("b.rs", 1)]).errors;
+    assert!(
+        rose.iter()
+            .any(|error| error.contains("a.rs rose from 2 to 3")),
+        "{rose:?}"
+    );
+    let absent = against(
+        &Base {
+            commit: Some(&base),
+            sought: "base",
+            runner: Runner::Local,
+            root,
+        },
+        "y-baseline.txt",
+        &list(&[]),
+        NewPaths::WithMatchingDrop,
+        "list",
+    )
+    .expect("compared");
+    assert!(
+        absent.note.is_some_and(|note| note.contains("a new list")),
+        "a new list"
+    );
+    dir.write("x-baseline.txt", "a.rs two\n");
+    git(&["commit", "-qam", "broken"]);
+    let broken = git(&["rev-parse", "HEAD"]);
+    let error = against(
+        &Base {
+            commit: Some(&broken),
+            sought: "base",
+            runner: Runner::Local,
+            root,
+        },
+        "x-baseline.txt",
+        &list(&[]),
+        NewPaths::WithMatchingDrop,
+        "list",
+    )
+    .expect_err("bad at the base");
+    assert!(
+        error.starts_with(&format!("x-baseline.txt at merge base {broken}:1: ")),
+        "{error}"
+    );
 }

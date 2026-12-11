@@ -305,15 +305,15 @@ pub fn scan(root: &Path, words: &Words, git: &Git) -> Result<Vec<Hit>, String> {
 
 /// `scan DIR [--no-deny]`.
 pub fn main(args: &[String]) -> Result<ExitCode, String> {
-    let Some(dir) = args.first() else {
-        return Err(USAGE.to_owned());
+    let Some((dir, rest)) = args
+        .split_first()
+        .filter(|(dir, rest)| !dir.starts_with("--") && rest.iter().all(|arg| arg == "--no-deny"))
+    else {
+        eprintln!("{USAGE}");
+        return Ok(ExitCode::from(2));
     };
     let env = std::env::var("OSS_DENY_FILE").ok();
-    let words = require_deny_words(
-        env.as_deref(),
-        &deny_file(),
-        args.iter().any(|arg| arg == "--no-deny"),
-    )?;
+    let words = require_deny_words(env.as_deref(), &deny_file(), !rest.is_empty())?;
     if !words.is_empty() {
         eprintln!("scan: deny list {} words", words.len());
     }

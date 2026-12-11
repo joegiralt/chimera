@@ -32,7 +32,7 @@
 //! with `CHIMERA_RATCHET_BASE` set to the recount commit.
 
 use crate::idents::{self, scan};
-use crate::ratchet::{self, Baseline, NewPaths};
+use crate::ratchet::{self, BaseComparison, Baseline, NewPaths};
 use crate::repo::{self, switch};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Write};
@@ -173,7 +173,7 @@ pub fn every() -> BTreeSet<&'static str> {
 const USAGE: &str = "\
 usage: chimera-tools lint-ratchet FIRMWARE_JSON... [--host HOST_JSON...]
        chimera-tools lint-ratchet --static   # no clippy: bypasses, base check
-       chimera-tools lint-ratchet --flags firmware|host   # the lints, as --force-warn
+       chimera-tools lint-ratchet --flags firmware|host|both   # the lints, as --force-warn
        cargo clippy --message-format=json-diagnostic-rendered-ansi … | chimera-tools lint-ratchet --tee FILE";
 
 fn list_path(folder: &Path, name: &str) -> PathBuf {
@@ -213,17 +213,21 @@ pub fn flags(side: Side) -> String {
         .join(" ")
 }
 
-/// Each compiler message among `lines`: a ratchet's to `kept` (a JSON
-/// line), any other to `shown` as clippy rendered it.
-pub fn tee<'line>(
-    lines: impl IntoIterator<Item = &'line str>,
+/// Each compiler message among `lines` (read as they come, so clippy's
+/// other diagnostics show at once): a ratchet's to `kept` (a JSON line),
+/// any other to `shown` as clippy rendered it.
+pub fn tee(
+    lines: impl IntoIterator<Item = Result<String, String>>,
     kept: &mut impl Write,
     shown: &mut impl Write,
 ) -> Result<(), String> {
     let every = every();
-    for raw in lines {
+    for (number, raw) in lines.into_iter().enumerate() {
+        let raw = raw?;
+        let raw = raw.as_str();
         let record: serde_json::Value = if raw.starts_with('{') {
-            serde_json::from_str(raw).map_err(|error| format!("clippy JSON: {error}"))?
+            serde_json::from_str(raw)
+                .map_err(|error| format!("stdin:{}: clippy JSON: {error}", number + 1))?
         } else {
             serde_json::Value::Null
         };
@@ -252,10 +256,10 @@ pub fn tee<'line>(
 }
 
 /// What needs no clippy: the bypasses, and each list in `allowed` against
-/// its merge-base copy when `check_base`.
+/// its merge-base copy when `base` holds them there.
 fn static_errors(
     allowed: &BTreeMap<&str, Baseline>,
-    check_base: bool,
+    base: BaseComparison,
 ) -> Result<Vec<String>, String> {
     let silences: BTreeSet<&str> = every().into_iter().chain(GROUPS).collect();
     let mut errors: Vec<String> = scan::bypasses(&repo::tracked_sources()?, &silences)
@@ -264,7 +268,7 @@ fn static_errors(
             format!("{place}: silences a ratchet's lint: fix the code instead (chimera#3)")
         })
         .collect();
-    if check_base {
+    if base == BaseComparison::Held {
         for spec in &RATCHETS {
             let head = allowed.get(spec.name).cloned().unwrap_or_default();
             let relative = format!("tools/{}-baseline.txt", spec.name);
@@ -302,11 +306,11 @@ pub fn main(args: &[String]) -> Result<ExitCode, String> {
         [flag, file] if flag == "--tee" => {
             let mut kept =
                 std::fs::File::create(file).map_err(|error| format!("{file}: {error}"))?;
-            // Line by line, so clippy's other diagnostics show as they come.
-            for line in std::io::stdin().lock().lines() {
-                let line = line.map_err(|error| format!("stdin: {error}"))?;
-                tee([line.as_str()], &mut kept, &mut std::io::stderr().lock())?;
-            }
+            let lines = std::io::stdin()
+                .lock()
+                .lines()
+                .map(|line| line.map_err(|error| format!("stdin: {error}")));
+            tee(lines, &mut kept, &mut std::io::stderr().lock())?;
             return Ok(ExitCode::SUCCESS);
         }
         _ => {}
@@ -316,7 +320,11 @@ pub fn main(args: &[String]) -> Result<ExitCode, String> {
         [flag, folder, rest @ ..] if flag == "--baselines" => (PathBuf::from(folder), rest),
         _ => (shipped.clone(), args),
     };
-    let check_base = folder == shipped;
+    let base = if folder == shipped {
+        BaseComparison::Held
+    } else {
+        BaseComparison::Skipped
+    };
     let mode = if switch("LINTS_RECOUNT") {
         Rewrite::Recount
     } else if switch("LINTS_LOWER") {
@@ -324,7 +332,7 @@ pub fn main(args: &[String]) -> Result<ExitCode, String> {
     } else {
         Rewrite::Keep
     };
-    lists(&folder, check_base, args, mode)
+    lists(&folder, base, args, mode)
 }
 
 /// What a counting run does to the lists before it judges them.
@@ -339,10 +347,11 @@ pub enum Rewrite {
 }
 
 /// The ratchets of the lists in `folder` against the clippy records
-/// `args` name; `check_base` holds the lists to their merge-base copies.
+/// `args` name; `base` says whether they are held to their merge-base
+/// copies.
 fn lists(
     folder: &Path,
-    check_base: bool,
+    base: BaseComparison,
     args: &[String],
     mode: Rewrite,
 ) -> Result<ExitCode, String> {
@@ -350,21 +359,25 @@ fn lists(
     for spec in &RATCHETS {
         let path = list_path(folder, spec.name);
         let list = if path.exists() {
-            ratchet::load(&read(&path)?)?
+            ratchet::load(&read(&path)?, &path.display().to_string())?
         } else {
             Baseline::new()
         };
         allowed.insert(spec.name, list);
     }
     if args == ["--static"] {
-        let errors = static_errors(&allowed, check_base)?;
+        let errors = static_errors(&allowed, base)?;
         let verdict = if errors.is_empty() { "ok" } else { "failed" };
         println!(
             "lint ratchets: {verdict} without clippy (bypasses, baselines against their base)"
         );
         return Ok(report(&errors));
     }
-    if args.is_empty() {
+    if args.is_empty()
+        || args
+            .iter()
+            .any(|arg| arg.starts_with("--") && arg != "--host")
+    {
         eprintln!("{USAGE}");
         return Ok(ExitCode::from(2));
     }
@@ -372,31 +385,25 @@ fn lists(
         .iter()
         .position(|arg| arg == "--host")
         .unwrap_or(args.len());
-    let (mut firmware, mut host) = (Vec::new(), Vec::new());
+    // Each records file and its text, by side.
+    let mut files: Vec<(Side, &String, String)> = Vec::new();
     for (idx, path) in args.iter().enumerate() {
         if idx != split {
-            let text = read(Path::new(path))?;
-            if idx > split {
-                &mut host
+            let side = if idx > split {
+                Side::Host
             } else {
-                &mut firmware
-            }
-            .extend(text.lines().map(str::to_owned));
+                Side::Firmware
+            };
+            files.push((side, path, read(Path::new(path))?));
         }
     }
-    let both: Vec<String> = firmware.iter().chain(&host).cloned().collect();
     let (mut errors, mut totals) = (Vec::new(), Vec::new());
     for spec in &RATCHETS {
-        let messages = match spec.side {
-            Side::Firmware => &firmware,
-            Side::Host => &host,
-            Side::Both => &both,
-        };
-        let counts = ratchet::per_file(&ratchet::findings(
-            messages.iter().map(String::as_str),
-            &spec.codes(),
-            None,
-        )?);
+        let mut places = BTreeSet::new();
+        for (_, path, text) in files.iter().filter(|(side, ..)| spec.side.fed_by(*side)) {
+            places.extend(ratchet::findings(text.lines(), path, &spec.codes(), None)?);
+        }
+        let counts = ratchet::per_file(&places);
         let list = allowed.entry(spec.name).or_default();
         match mode {
             Rewrite::Keep => {}
@@ -432,7 +439,7 @@ fn lists(
             counts.len()
         ));
     }
-    errors.extend(static_errors(&allowed, check_base)?);
+    errors.extend(static_errors(&allowed, base)?);
     println!("lint ratchets: {}", totals.join(", "));
     Ok(report(&errors))
 }

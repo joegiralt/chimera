@@ -33,7 +33,7 @@
 
 pub mod scan;
 
-use crate::ratchet::{self, Baseline, Counts, NewPaths, Place};
+use crate::ratchet::{self, BaseComparison, Baseline, Counts, NewPaths, Place};
 use crate::repo::{self, switch};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
@@ -60,11 +60,12 @@ usage: chimera-tools idents [--baseline FILE] CLIPPY_JSON... (`-` for stdin)
 /// parameters left out, each place once.
 pub fn findings<'line>(
     messages: impl IntoIterator<Item = &'line str>,
+    source: &str,
 ) -> Result<BTreeSet<Place>, String> {
     let skip = |span: &ratchet::SpanText<'_>| {
         scan::one_line_closure_param(span.text, span.highlight_start)
     };
-    ratchet::findings(messages, &BTreeSet::from([LINT]), Some(&skip))
+    ratchet::findings(messages, source, &BTreeSet::from([LINT]), Some(&skip))
 }
 
 /// Why `counts` breaks the ratchet `allowed`, a line a file.
@@ -97,8 +98,8 @@ pub fn by_crate(counts: &Counts) -> BTreeMap<String, u64> {
 }
 
 /// What needs no clippy: the bypasses, and `allowed` against the merge
-/// base's baseline when `check_base`.
-fn static_errors(allowed: &Baseline, check_base: bool) -> Result<Vec<String>, String> {
+/// base's baseline when `base` holds it there.
+fn static_errors(allowed: &Baseline, base: BaseComparison) -> Result<Vec<String>, String> {
     let silences = BTreeSet::from(SILENCES);
     let mut errors: Vec<String> = scan::bypasses(&repo::tracked_sources()?, &silences)
         .into_iter()
@@ -106,7 +107,7 @@ fn static_errors(allowed: &Baseline, check_base: bool) -> Result<Vec<String>, St
             format!("{place}: silences clippy::min_ident_chars: name the thing instead (ADR 0342)")
         })
         .collect();
-    if check_base {
+    if base == BaseComparison::Held {
         let found = ratchet::against_base(
             BASELINE,
             allowed,
@@ -128,13 +129,24 @@ fn read(path: &std::path::Path) -> Result<String, String> {
 pub fn main(args: &[String]) -> Result<ExitCode, String> {
     let default = repo::root().join(BASELINE);
     let (baseline, args): (PathBuf, &[String]) = match args {
-        [flag, path, rest @ ..] if flag == "--baseline" => (PathBuf::from(path), rest),
+        [flag, path, rest @ ..] if flag == "--baseline" && !path.starts_with('-') => {
+            (PathBuf::from(path), rest)
+        }
+        [flag, ..] if flag == "--baseline" => {
+            eprintln!("--baseline takes a file\n{USAGE}");
+            return Ok(ExitCode::from(2));
+        }
         _ => (default.clone(), args),
     };
-    let check_base = baseline == default;
+    let base = if baseline == default {
+        BaseComparison::Held
+    } else {
+        BaseComparison::Skipped
+    };
+    let shown = baseline.display().to_string();
     if args == ["--static"] {
         // CI's cargo-free job: the bypasses and the baseline against its base.
-        let errors = static_errors(&ratchet::load(&read(&baseline)?)?, check_base)?;
+        let errors = static_errors(&ratchet::load(&read(&baseline)?, &shown)?, base)?;
         for error in &errors {
             eprintln!("error: {error}");
         }
@@ -142,7 +154,7 @@ pub fn main(args: &[String]) -> Result<ExitCode, String> {
         println!("idents: {verdict} without clippy (bypasses, baseline against its base)");
         return Ok(crate::verdict(&errors));
     }
-    if args.is_empty() {
+    if args.is_empty() || args.iter().any(|arg| arg.starts_with("--")) {
         eprintln!("{USAGE}");
         return Ok(ExitCode::from(2));
     }
@@ -157,10 +169,11 @@ pub fn main(args: &[String]) -> Result<ExitCode, String> {
         } else {
             read(std::path::Path::new(path))?
         };
-        places.extend(findings(text.lines())?);
+        let source = if path == "-" { "stdin" } else { path.as_str() };
+        places.extend(findings(text.lines(), source)?);
     }
     let counts = ratchet::per_file(&places);
-    let mut allowed = ratchet::load(&read(&baseline)?)?;
+    let mut allowed = ratchet::load(&read(&baseline)?, &shown)?;
     if switch("IDENTS_RECOUNT") {
         allowed = counts.clone();
         write(&baseline, &dump(&allowed))?;
@@ -176,7 +189,7 @@ pub fn main(args: &[String]) -> Result<ExitCode, String> {
         write(&baseline, &dump(&allowed))?;
     }
     let mut errors = judge(&counts, &allowed);
-    errors.extend(static_errors(&allowed, check_base)?);
+    errors.extend(static_errors(&allowed, base)?);
     for error in &errors {
         eprintln!("error: {error}");
     }

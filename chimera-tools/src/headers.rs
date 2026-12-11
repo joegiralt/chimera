@@ -265,16 +265,21 @@ pub fn published(root: &Path) -> Result<Vec<RepoPath>, String> {
     Ok(out)
 }
 
-/// Every file under `dir`, relative to `root`.
+/// Every file under `dir`, relative to `root`; a symlink, to a folder or
+/// a file, is never followed.
 fn walk(root: &Path, dir: &Path) -> Result<Vec<RepoPath>, String> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(dir).map_err(|error| format!("{}: {error}", dir.display()))? {
-        let path = entry
-            .map_err(|error| format!("{}: {error}", dir.display()))?
-            .path();
-        if path.is_dir() {
+        let entry = entry.map_err(|error| format!("{}: {error}", dir.display()))?;
+        let (path, kind) = (
+            entry.path(),
+            entry
+                .file_type()
+                .map_err(|error| format!("{}: {error}", entry.path().display()))?,
+        );
+        if kind.is_dir() {
             found.extend(walk(root, &path)?);
-        } else if path.is_file() {
+        } else if kind.is_file() {
             let relative = path.strip_prefix(root).map_err(|error| error.to_string())?;
             found.push(RepoPath::new(relative.to_string_lossy().replace('\\', "/")));
         }
@@ -296,6 +301,10 @@ pub fn missing(root: &Path) -> Result<Vec<RepoPath>, String> {
 
 pub fn main(args: &[String]) -> Result<ExitCode, String> {
     let root = repo::root();
+    if !args.is_empty() && args != ["--check"] {
+        eprintln!("usage: chimera-tools headers [--check]");
+        return Ok(ExitCode::from(2));
+    }
     if args == ["--check"] {
         let bad = missing(&root)?;
         for path in &bad {

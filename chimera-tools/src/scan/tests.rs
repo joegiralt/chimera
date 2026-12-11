@@ -620,3 +620,11 @@ fn this_repo_scans_clean() {
         "clean"
     );
 }
+
+#[test]
+fn unknown_args_are_refused() {
+    for args in [&[][..], &["--no-deny"], &[".", "--deny"], &[".", "extra"]] {
+        let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+        assert_eq!(main(&args), Ok(ExitCode::from(2)), "{args:?}");
+    }
+}

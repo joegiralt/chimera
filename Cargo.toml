@@ -128,6 +128,8 @@ opt-level = 1
 
 # The check gates run chimera-tools on every `just check` (chimera#81):
 # optimised, with the regex crates, they beat the Python tools they replace.
+# These lines are workspace-wide: every host crate that links regex gets
+# them optimised in dev builds too (no firmware crate does).
 [profile.dev.package.chimera-tools]
 opt-level = 2
 [profile.dev.package.regex]

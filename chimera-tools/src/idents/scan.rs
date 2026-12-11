@@ -5,6 +5,7 @@
 //! `allow`/`expect` lists that would silence a lint. Indices are byte
 //! offsets on char boundaries; clippy's columns are characters.
 
+use crate::ratchet::CharColumn;
 use crate::repo::RepoPath;
 use regex::Regex;
 use std::collections::{BTreeMap, BTreeSet};
@@ -115,13 +116,14 @@ pub fn one_line_body(body: &str) -> bool {
 
 /// Whether the 1-based character `column` of `line` falls in the
 /// parameters of a closure whose body ends on that line.
-pub fn one_line_closure_param(line: &str, column: u64) -> bool {
-    let chars_to = |byte: usize| line[..byte].chars().count() as u64;
+pub fn one_line_closure_param(line: &str, column: CharColumn) -> bool {
     for head in CLOSURE.captures_iter(line) {
         let (Some(whole), Some(params)) = (head.get(0), head.get(1)) else {
             continue;
         };
-        if chars_to(params.start()) < column && column <= chars_to(params.end()) {
+        if CharColumn::before(line, params.start()) < column
+            && column <= CharColumn::before(line, params.end())
+        {
             return one_line_body(&line[whole.end()..]);
         }
     }

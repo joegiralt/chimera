@@ -5,7 +5,9 @@
 
 use super::scan::{bypasses, one_line_closure_param};
 use super::*;
+use crate::ratchet::CharColumn;
 use crate::repo::RepoPath;
+use crate::testdir::TestDir;
 
 /// One `--message-format=json` record flagging `text`'s name at `column`.
 fn clippy_line(path: &str, line_number: u64, column: u64, text: &str, code: &str) -> String {
@@ -24,7 +26,7 @@ fn param(line: &str, name: &str) -> bool {
     let at = line
         .find(&format!("|{name}"))
         .expect("the head is in the line");
-    one_line_closure_param(line, at as u64 + 2)
+    one_line_closure_param(line, CharColumn::new(at as u64 + 2))
 }
 
 /// The 1-based column of `needle`'s first char in `line`, plus `offset`.
@@ -56,7 +58,7 @@ fn a_one_line_closure_param_is_allowed() {
 fn patterns_and_move_are_heads_too() {
     let line = "    .filter(move |&(k, _)| k > 0)";
     assert!(
-        one_line_closure_param(line, column(line, "k,", 1)),
+        one_line_closure_param(line, CharColumn::new(column(line, "k,", 1))),
         "a pattern after move"
     );
 }
@@ -70,12 +72,12 @@ fn a_block_body_is_not() {
 fn a_let_or_an_or_pattern_is_not() {
     let binding = "    let x = 3;";
     assert!(
-        !one_line_closure_param(binding, column(binding, "x", 1)),
+        !one_line_closure_param(binding, CharColumn::new(column(binding, "x", 1))),
         "a let"
     );
     let arm = "        Some(a) | None => 0,";
     assert!(
-        !one_line_closure_param(arm, column(arm, "a", 1)),
+        !one_line_closure_param(arm, CharColumn::new(column(arm, "a", 1))),
         "an or-pattern"
     );
 }
@@ -100,7 +102,7 @@ fn a_body_on_the_next_line_is_flagged() {
     assert!(!param("    let total = xs.iter().map(|v|", "v"), "map");
     let line = "        .fold(0, |acc, s|";
     assert!(
-        !one_line_closure_param(line, column(line, " s|", 2)),
+        !one_line_closure_param(line, CharColumn::new(column(line, " s|", 2))),
         "fold"
     );
 }
@@ -302,7 +304,7 @@ fn counts_each_place_once_and_skips_the_rest() {
         "{\"reason\":\"build-finished\",\"success\":true}".to_owned(),
         "not json".to_owned(),
     ];
-    let places = findings(lines.iter().map(String::as_str)).expect("the records parse");
+    let places = findings(lines.iter().map(String::as_str), "test").expect("the records parse");
     assert_eq!(
         ratchet::per_file(&places),
         list(&[("chimera-core/src/a.rs", 2)]),
@@ -369,7 +371,7 @@ fn lowered_never_raises_or_adds() {
 fn baseline_round_trips_and_loads() {
     let allowed = list(&[("chimera-core/src/a.rs", 3), ("chimera-hal/src/b.rs", 1)]);
     assert_eq!(
-        ratchet::load(&dump(&allowed)),
+        ratchet::load(&dump(&allowed), "test"),
         Ok(allowed.clone()),
         "round trip"
     );
@@ -380,7 +382,54 @@ fn baseline_round_trips_and_loads() {
     assert_eq!(by_crate(&allowed), crates, "by crate");
     let shipped = std::fs::read_to_string(repo::root().join(BASELINE)).expect("the baseline reads");
     assert!(
-        ratchet::load(&shipped).is_ok(),
+        ratchet::load(&shipped, BASELINE).is_ok(),
         "the shipped baseline loads"
+    );
+}
+
+#[test]
+fn main_dispatches_and_refuses_unknown_args() {
+    let args = |list: &[&str]| list.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+    assert_eq!(main(&args(&[])), Ok(ExitCode::from(2)), "nothing");
+    assert_eq!(
+        main(&args(&["--baseline"])),
+        Ok(ExitCode::from(2)),
+        "--baseline without a file"
+    );
+    assert_eq!(
+        main(&args(&["--baseline", "--static"])),
+        Ok(ExitCode::from(2)),
+        "--baseline before a flag"
+    );
+    assert_eq!(
+        main(&args(&["--bogus"])),
+        Ok(ExitCode::from(2)),
+        "an unknown flag"
+    );
+    let dir = TestDir::new("idents-main");
+    let baseline = dir.write("baseline.txt", "chimera-core/src/a.rs 1\n");
+    let line = "    let k = 1;";
+    let records = dir.write(
+        "clippy.json",
+        &format!(
+            "{}\n",
+            clippy_line("chimera-core/src/a.rs", 3, 9, line, LINT)
+        ),
+    );
+    assert_eq!(
+        main(&args(&["--baseline", &baseline, &records])),
+        Ok(ExitCode::SUCCESS),
+        "at its line"
+    );
+    let none = dir.write("none.json", "");
+    assert_eq!(
+        main(&args(&["--baseline", &baseline, &none])),
+        Ok(ExitCode::FAILURE),
+        "under its line"
+    );
+    assert_eq!(
+        main(&args(&["--baseline", &baseline, "--static"])),
+        Ok(ExitCode::SUCCESS),
+        "--static"
     );
 }
