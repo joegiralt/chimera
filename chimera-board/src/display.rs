@@ -8,7 +8,7 @@ use core::ptr::addr_of_mut;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use chimera_core::ui::theme_settings::{Gamma, Palette, tables};
-use chimera_hal::panel::{self, Health, Link};
+use chimera_hal::panel::{self, FrameRate, Health, Link};
 use chimera_hal::{ChimeraDisplay, FB_SIZE, SCREEN_HEIGHT, SCREEN_WIDTH};
 use embedded_graphics_core::Pixel;
 use embedded_graphics_core::draw_target::DrawTarget;
@@ -147,6 +147,8 @@ pub struct Stm32Display<SPI, DC, RST, CS> {
     cpu_hz: u32,
     /// THEME's GAMMA as last pushed, for a re-init to push again.
     gamma: Gamma,
+    /// CAMERA's frame rate as last sent, for a re-init to send again.
+    rate: FrameRate,
 }
 
 impl<SPI, DC, RST, CS> Stm32Display<SPI, DC, RST, CS>
@@ -168,6 +170,7 @@ where
             health: Health::new(),
             cpu_hz: 0,
             gamma: Gamma::Panel,
+            rate: FrameRate::STOCK,
         }
     }
 
@@ -191,6 +194,12 @@ where
         let t = tables(g);
         self.cmd_data(panel::cmd::PGAMCTRL, &t.positive);
         self.cmd_data(panel::cmd::NGAMCTRL, &t.negative);
+    }
+
+    /// FRMCTR1, live (CAMERA, ADR 0398).
+    pub fn set_frame_rate(&mut self, rate: FrameRate) {
+        self.rate = rate;
+        panel::set_frame_rate(self, rate);
     }
 
     /// Push framebuffer pixels `start..end` (already windowed) through the palette.
@@ -237,19 +246,21 @@ where
     /// theme's actual gamma right after.
     pub fn init(&mut self, cpu_hz: u32) {
         self.cpu_hz = cpu_hz;
-        panel::init(self);
+        let rate = self.rate;
+        panel::init(self, rate);
     }
 
     /// The health check, when due (ADR 0326): a panel re-inited takes
-    /// THEME's gamma and the whole framebuffer again. Bank 2's, through
-    /// the board's door.
+    /// CAMERA's frame rate (in `init`), THEME's gamma and the whole
+    /// framebuffer again. Bank 2's, through the board's door.
     #[cfg_attr(
         all(target_os = "none", feature = "bank2"),
         unsafe(link_section = ".bank2_panel.tend")
     )]
     pub fn tend(&mut self) {
         let mut h = self.health;
-        let reinit = panel::tend(&mut h, crate::controls::now_ms(), self);
+        let rate = self.rate;
+        let reinit = panel::tend(&mut h, crate::controls::now_ms(), self, rate);
         self.health = h;
         PANEL_ARMED.store(h.armed(), Ordering::Relaxed);
         if reinit {

@@ -28,6 +28,11 @@ pub const CASES: &[ScreenCase] = &[
         to_leaf(ui, &["PERSONALIZE", "ALGO PAGES"]);
         feed(ui, Input::turn(EncoderId::A, 1));
     }),
+    // PERSONALIZE › CAMERA (ADR 0398): turned to 60 HZ.
+    ("settings_personal_camera", |ui| {
+        to_leaf(ui, &["PERSONALIZE", "CAMERA"]);
+        feed(ui, Input::turn(EncoderId::A, 1));
+    }),
     // MIDI CONFIG › SYNC (ADR 0080): EXT, the default, focused.
     ("settings_midi_sync", |ui| {
         to_leaf(ui, &["MIDI CONFIG", "SYNC"]);

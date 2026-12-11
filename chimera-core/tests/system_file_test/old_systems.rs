@@ -296,3 +296,29 @@ fn usb_in_round_trips_and_an_old_system_is_unity() {
         assert_eq!(boot_bytes(f).0.midi.usb_in(), 7);
     }
 }
+
+/// A SYSTEM from before CAMERA, either v1 fixture, loads OFF (ADR 0398),
+/// and each choice round-trips.
+#[test]
+fn a_system_from_before_camera_is_off() {
+    use chimera_core::ui::theme_settings::Camera;
+    for name in [SYSTEM_FIXTURE, SYSTEM_MIDI_FIXTURE] {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/v1")
+            .join(name);
+        let bytes = std::fs::read(path).unwrap();
+        assert_eq!(boot_bytes(&bytes).0.theme.camera, Camera::Off, "{name}");
+    }
+    for camera in Camera::ALL {
+        let mut store = MemStore::new(1);
+        let want = SystemSettings {
+            theme: ThemeSettings {
+                camera,
+                ..ThemeSettings::DEFAULT
+            },
+            ..SystemSettings::DEFAULT
+        };
+        save(&mut store, &want);
+        assert_eq!(boot(&mut store).0.theme.camera, camera);
+    }
+}
