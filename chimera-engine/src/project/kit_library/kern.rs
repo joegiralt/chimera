@@ -12,8 +12,8 @@ use crate::params::EngineType;
 use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter, records_crc};
 
 use super::super::codec::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety};
-use super::super::{PartId, Project};
-use super::{FileKit, KitCrc, KitFound, KitMark, KitScan, KitSeen};
+use super::super::{Origin, PartId, Project, SlotId};
+use super::{FileKit, KitCrc, KitFound, KitLanding, KitMark, KitScan, KitSeen};
 
 /// `kit`'s records, and their CRC: the mark of what was written.
 #[inline(never)]
@@ -67,6 +67,32 @@ fn reset(kit: &mut Kit) {
     kit.set_tonal(Tonal::Off);
     kit.set_variety(KitVariety::DEFAULT);
     kit.keep_variety(None);
+}
+
+/// `KitDoor::lands_unsaved`.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn lands_unsaved(p: &Project, src: super::super::PartSource) -> bool {
+    match src.from {
+        super::super::PartFrom::Slot(s) => {
+            p.pool
+                .get(s)
+                .is_some_and(|e| e.engine() == EngineType::Drum)
+                && slot_kit(p, s).is_some()
+                && seen(p, src.part).unsaved()
+        }
+        super::super::PartFrom::Init(_) => false,
+    }
+}
+
+/// `KitDoor::restart`.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn restart(sc: &mut KitScan, kit: Option<&mut Kit>) {
+    *sc = KitScan::NEW;
+    if let Some(k) = kit {
+        reset(k);
+    }
 }
 
 /// A kit record belongs to a DRUM Sound's file only, after its `Engine`.
@@ -194,12 +220,88 @@ pub(super) fn land(p: &mut Project, id: PartId, found: KitFound) {
     }
 }
 
+/// Slot `s`'s kit records: the entry's last.
+#[optimize(size)]
+fn slot_kit(p: &Project, s: SlotId) -> Option<&[u8]> {
+    let e = p.pool.get(s)?;
+    let r = e.records();
+    let tail = &r[e.kit_at()..];
+    (!tail.is_empty()).then_some(tail)
+}
+
+/// Each record of `tail` through `scan`, onto `kit` if given.
+#[optimize(size)]
+fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> {
+    let mut sc = KitScan::NEW;
+    sc.drum = true;
+    let mut kit = kit;
+    let mut r = tail;
+    while let [t0, t1, l0, l1, rest @ ..] = r {
+        let len = usize::from(u16::from_le_bytes([*l0, *l1]));
+        let (Some(tag), Some(body)) = (
+            RecordTag::from_code(u16::from_le_bytes([*t0, *t1])),
+            rest.get(..len),
+        ) else {
+            return Err(FileError::Corrupt);
+        };
+        scan(
+            &mut sc,
+            &Event::Record(ReadTag::Known(tag), body),
+            kit.as_deref_mut(),
+        )?;
+        r = &rest[len..];
+    }
+    found(&sc)
+}
+
+/// After Part `id`'s Sound loaded from slot `s` (ADR 0391): a DRUM
+/// entry's kit, checked whole, then landed; none leaves the Part's.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn land_slot(p: &mut Project, id: PartId, s: SlotId, how: KitLanding) {
+    if how == KitLanding::Never || p.part(id).sound.engine() != EngineType::Drum {
+        return;
+    }
+    let Some(tail) = slot_kit(p, s) else {
+        return;
+    };
+    let Ok(KitFound {
+        kit: FileKit::Whole(own),
+        ..
+    }) = scan_tail(tail, None)
+    else {
+        return;
+    };
+    let Project {
+        pool, kits, perf, ..
+    } = p;
+    let Some(e) = pool.get(s) else {
+        return;
+    };
+    let tail = &e.records()[e.kit_at()..];
+    let scratch = kits.scratch_mut();
+    reset(scratch);
+    if scan_tail(tail, Some(scratch)).is_err() {
+        return;
+    }
+    kits.land(id);
+    fill_pad_sounds(kits.kit_mut(id), own, &perf.parts[id.index()].sound.params);
+}
+
 #[inline(never)]
 #[optimize(size)]
 pub(super) fn seen(p: &Project, id: PartId) -> KitSeen {
     let crc = kit_crc(Some(p.kits.kit(id)));
+    let in_slot = match p.part(id).origin {
+        Origin::Slot { slot, .. } => {
+            slot_kit(p, slot).is_some_and(|t| KitCrc(records_crc(t, |_| Ok(()))) == crc)
+        }
+        Origin::Init(_) => false,
+    };
     if crc == kit_crc(None) {
         KitSeen::Default(crc)
+    } else if in_slot {
+        KitSeen::InSlot(crc)
     } else if p.kits.mark(id) == KitMark::held(crc) {
         KitSeen::InLibrary(crc)
     } else {

@@ -306,7 +306,7 @@ pub fn part_actions(p: &Project, part: PartId) -> PartActions {
     let status = sound_status(x, &p.pool);
     let crc = sound_crc(&x.sound);
     // Counted once: every save below weighs the same bytes.
-    let len = entry_len(&x.sound, &p.kept[part.index()]);
+    let len = entry_len(&x.sound, &p.kept[part.index()], Some(p.kits.kit(part)));
     let new_needs = Cost::of(len);
     let free = p
         .pool
@@ -376,7 +376,8 @@ impl Project {
                     part: a.part,
                     from: PartFrom::Slot(s),
                 };
-                self.load_part(src).map_err(|_| ActionRefused::Gone)?;
+                self.load_part(src, crate::project::KitLanding::Always)
+                    .map_err(|_| ActionRefused::Gone)?;
                 Ok(PartSet::EMPTY)
             }
             PartActionKind::NewSlot(_) => Err(ActionRefused::Gone),

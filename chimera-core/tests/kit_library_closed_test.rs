@@ -14,10 +14,15 @@ use chimera_core::dsp::drum::types::{Kit, Machine, PadId};
 use chimera_core::name::SoundName;
 use chimera_core::params::EngineType;
 use chimera_core::preset::Sound;
+use chimera_core::project::test_support::{save_at, save_part_to};
 use chimera_core::project::{
     LibFile, LibNote, LibPage, LibraryPart, PageAt, PartFrom, PartId, PartSource, Project, ReadKit,
     ReplaceGuard, Shelf, TemplateCrc, list_library, read_library_sound, save_library_part,
     save_library_sound,
+};
+use chimera_core::project::{
+    LoadLink, ProjectNote, ProjectSource, ProjectStatus, SlotId, list_projects, load_project,
+    project_status,
 };
 use chimera_core::storage::{BuildStamp, Card};
 use chimera_hal::store::{Dir, Store};
@@ -139,4 +144,40 @@ fn closed_is_handled_not_silent() {
         assert!(out.is_ok(), "closed: {close}");
     }
     DOOR_CELL.open_host();
+
+    // A project whose DRUM slot holds a kit (ADR 0391), loaded closed:
+    // the kit is passed over, so the load is lossy, never Saved. Open,
+    // the same file loads Saved.
+    let (mut q, tq) = Project::boxed();
+    let c = ReplaceGuard::check(&q, tq, PartSource { part: P1, from }).unwrap();
+    q.replace_part(c).unwrap();
+    q.kit_mut(P1)
+        .pad_mut(PadId::ALL[0])
+        .set_machine(Machine::PlainSine.into());
+    save_part_to(&mut q, P1, SlotId::ALL[0]);
+    let mut st = MemStore::new(1);
+    let v = st.mount().unwrap();
+    st.make_dir(v, Dir::Chimera).unwrap();
+    let mut card = Card::new();
+    let note = save_at(&mut card, &mut st, &mut q, 1);
+    assert!(matches!(note, ProjectNote::Saved(_)), "{note:?}");
+    for close in [true, false] {
+        if close {
+            DOOR_CELL.close();
+        }
+        let mut found = None;
+        let _ = list_projects(&mut card, &mut st, &mut |e| found = Some(e));
+        let e = found.unwrap();
+        let (mut r, tr) = Project::boxed();
+        let src = ProjectSource::File {
+            id: e.id,
+            vol: e.vol,
+        };
+        let c = ReplaceGuard::check(&r, tr, src).unwrap();
+        let out = load_project(&mut card, &mut st, &mut r, c, &LoadLink::new());
+        DOOR_CELL.open_host();
+        assert!(out.note.is_none(), "closed: {close}: {:?}", out.note);
+        let saved = project_status(&r, tr) == ProjectStatus::Saved;
+        assert_eq!(saved, !close, "closed: {close}");
+    }
 }

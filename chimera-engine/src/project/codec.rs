@@ -268,6 +268,9 @@ pub struct ProjectCheck {
     mix: bool,
     origin: bool,
     kit: KitRead,
+    /// The open `Slot`'s kit (ADR 0391), and its records' bytes.
+    slot_kit: super::KitScan,
+    slot_kit_bytes: u16,
     origins: [ReadOrigin; MAX_PARTS],
     /// The open Part's pre-ADR-0123 sends (PART ids 5-7), for its Sound.
     old_sends: Option<[SendLevel; FX_SENDS]>,

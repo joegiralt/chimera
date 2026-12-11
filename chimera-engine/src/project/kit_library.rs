@@ -15,7 +15,7 @@ use crate::dsp::drum::types::{Kit, KitVarietyBytes, PadSet};
 use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter};
 
 use super::codec::KitRead;
-use super::{PartId, Project};
+use super::{PartId, Project, SlotId};
 
 /// A kit's CRC: its records', so two kits a card round trip can't tell
 /// apart are one. Its own type: never a Sound's CRC. Only `kern` makes
@@ -50,6 +50,8 @@ pub enum KitSeen {
     Default(KitCrc),
     /// The kit its mark says the library holds.
     InLibrary(KitCrc),
+    /// The kit its Part's slot holds (ADR 0391).
+    InSlot(KitCrc),
     /// Neither: a library load of a DRUM Sound would lose it.
     Unsaved(KitCrc),
 }
@@ -68,6 +70,7 @@ impl KitSeen {
             KitSeen::Default(c) => (2, c.0),
             KitSeen::InLibrary(c) => (3, c.0),
             KitSeen::Unsaved(c) => (4, c.0),
+            KitSeen::InSlot(c) => (5, c.0),
         };
         let [a, b, c, d] = crc.to_le_bytes();
         [tag, a, b, c, d]
@@ -142,6 +145,17 @@ pub enum ReadKit {
     Found(KitFound),
 }
 
+/// What a slot load does with a DRUM entry's kit (ADR 0391).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KitLanding {
+    /// A slot load, RELOAD, NEW, or a program change over a kit with
+    /// nothing to lose: the slot's kit lands.
+    Always,
+    /// A library load (its file's kit lands after, `land`), or a program
+    /// change over an unsaved kit: the Part's stays.
+    Never,
+}
+
 /// What a library save did with the Part's kit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KitPut {
@@ -174,6 +188,9 @@ pub struct KitDoor {
     seen: fn(&Project, PartId) -> KitSeen,
     put_variety: fn(&mut RecordWriter<'_>, Option<&Kit>) -> Result<(), StoreError>,
     read_variety: ReadVariety,
+    land_slot: fn(&mut Project, PartId, SlotId, KitLanding),
+    restart: fn(&mut KitScan, Option<&mut Kit>),
+    lands_unsaved: fn(&Project, super::PartSource) -> bool,
 }
 
 /// `KitDoor::read_variety`'s entry.
@@ -208,6 +225,9 @@ impl KitDoor {
         seen: kern::seen,
         put_variety: kern::put_variety,
         read_variety: kern::read_variety,
+        land_slot: kern::land_slot,
+        restart: kern::restart,
+        lands_unsaved: kern::lands_unsaved,
     };
 
     /// `f` on the kit's table: bank 2's through the door on the unit,
@@ -318,6 +338,34 @@ impl KitDoor {
     #[optimize(size)]
     pub(super) fn land(p: &mut Project, id: PartId, found: KitFound) {
         Self::with(|d| (d.land)(p, id, found));
+    }
+
+    /// Slot `s`'s kit onto Part `id` after its Sound's load (ADR 0391).
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn land_slot(p: &mut Project, id: PartId, s: SlotId, how: KitLanding) {
+        Self::with(|d| (d.land_slot)(p, id, s, how));
+    }
+
+    /// A project `Slot`'s kit begins: `scan` anew, `kit` the default.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn restart(scan: &mut KitScan, kit: Option<&mut Kit>) {
+        Self::with(|d| (d.restart)(scan, kit));
+    }
+
+    /// `src`'s load would land a kit over its Part's unsaved one.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn lands_unsaved(p: &Project, src: super::PartSource) -> bool {
+        Self::with(|d| (d.lands_unsaved)(p, src)).unwrap_or(false)
+    }
+
+    /// Bank 2's door is open: a kit's records can be read.
+    #[inline(always)]
+    #[optimize(size)]
+    pub(super) fn open() -> bool {
+        Self::with(|_| ()).is_some()
     }
 
     /// Part `id`'s kit against the library.

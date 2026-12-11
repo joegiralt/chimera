@@ -47,6 +47,8 @@ impl ProjectCheck {
             mix: false,
             origin: false,
             kit: KitRead::NONE,
+            slot_kit: super::super::KitScan::NEW,
+            slot_kit_bytes: 0,
             origins: [ReadOrigin::Missing; MAX_PARTS],
             lossy: false,
             over: false,
@@ -123,6 +125,16 @@ impl ProjectCheck {
             (ReadTag::Known(RecordTag::Block), Context::Fx) => self.fx_block(p, target),
             (ReadTag::Known(_), Context::Fx) => Err(FileError::Corrupt),
             (_, Context::Slot(_)) => {
+                let mut target = target;
+                let kit = target.as_deref_mut().map(|t| t.kits.scratch_mut());
+                if super::super::KitDoor::scan(&mut self.slot_kit, &e, kit)? {
+                    // Closed, the slot's kit is passed over: lossy (ADR 0391).
+                    self.lossy |= !super::super::KitDoor::open();
+                    if let Event::Record(_, body) = e {
+                        self.slot_kit_bytes += 4 + body.len() as u16;
+                    }
+                    return Ok(());
+                }
                 let staged = stage.or(target.map(|t| {
                     let (scratch, kept) = t.pool.scratch_kept();
                     if let ReadTag::Known(k) = tag {
@@ -347,9 +359,15 @@ impl ProjectCheck {
                 return Err(FileError::Corrupt);
             }
             c.slots |= bit;
-            if let Some(t) = target {
-                t.pool.scratch_kept().1.clear();
-            }
+            self.slot_kit_bytes = 0;
+            let kit = match target {
+                Some(t) => {
+                    t.pool.scratch_kept().1.clear();
+                    Some(t.kits.scratch_mut())
+                }
+                None => None,
+            };
+            super::super::KitDoor::restart(&mut self.slot_kit, kit);
             self.context = Context::Slot(s);
         } else {
             let n = PartId::new(index).ok_or(FileError::Bounds)?;
@@ -446,16 +464,29 @@ impl ProjectCheck {
                     if keep {
                         self.plan.left -= record;
                     }
+                    let kit = match super::super::KitDoor::found(&self.slot_kit)? {
+                        super::super::ReadKit::Found(f) => match f.kit() {
+                            super::super::FileKit::Whole(own) => {
+                                let params = &t.pool.scratch_ref().params;
+                                fill_pad_sounds(t.kits.scratch_mut(), own, params);
+                                Some(&*t.kits.scratch_mut())
+                            }
+                            super::super::FileKit::Absent => None,
+                        },
+                        super::super::ReadKit::Closed => None,
+                    };
                     // A source still sounding from the last project can
                     // hold what the plan counted on: that slot didn't fit.
-                    if t.pool.store_scratch(s, keep).is_err() {
+                    if t.pool.store_scratch(s, keep, kit).is_err() {
                         self.dropped_slots += 1;
                     }
                     Ok(())
                 }
                 (None, Some(stage)) => {
                     self.sound.finish(Some(&mut *stage))?;
-                    let c = Cost::of(entry_len(stage, &KeptMap::EMPTY)).bytes();
+                    let len =
+                        entry_len(stage, &KeptMap::EMPTY, None) + usize::from(self.slot_kit_bytes);
+                    let c = Cost::of(len).bytes();
                     self.costs_mut().slot_costs[s.index()] = c as u16;
                     Ok(())
                 }

@@ -35,7 +35,8 @@ pub(crate) use kit_library::kit_crc;
 #[cfg(feature = "bank2")]
 pub use kit_library::kit_door_ok;
 pub use kit_library::{
-    FileKit, KitCrc, KitDoor, KitFound, KitMark, KitPut, KitScan, KitSeen, KitState, ReadKit,
+    FileKit, KitCrc, KitDoor, KitFound, KitLanding, KitMark, KitPut, KitScan, KitSeen, KitState,
+    ReadKit,
 };
 pub use kits::{FollowHold, Kits, PadLights};
 #[cfg(not(target_os = "none"))]
@@ -420,7 +421,7 @@ impl Project {
     #[optimize(size)]
     pub fn pool_store(&mut self, s: SlotId, sound: &Sound) -> Result<(), PoolFull> {
         self.bump();
-        self.pool.store(s, sound, &KeptMap::EMPTY)
+        self.pool.store(s, sound, &KeptMap::EMPTY, None)
     }
 
     #[optimize(size)]
@@ -448,8 +449,12 @@ impl Project {
     pub(crate) fn save_part_to(&mut self, p: PartId, s: SlotId) -> Result<PartSet, PoolFull> {
         self.bump();
         let others = self.users(s);
-        self.pool
-            .store(s, &self.perf.parts[p.index()].sound, &self.kept[p.index()])?;
+        self.pool.store(
+            s,
+            &self.perf.parts[p.index()].sound,
+            &self.kept[p.index()],
+            Some(self.kits.kit(p)),
+        )?;
         let stored = self.pool.get(s).expect("just stored");
         // Saved as it sounds: CC 64 is this Sound now (ADR 0263).
         self.perf.parts[p.index()].env = [0; 2];
@@ -471,7 +476,7 @@ impl Project {
         if !c.holds(self) {
             return Err(ReplaceError::Changed);
         }
-        self.load_part(c.target())
+        self.load_part(c.target(), KitLanding::Always)
     }
 
     /// A program change's load (ADR 0224), the one that needs no guard: it
@@ -499,6 +504,7 @@ impl Project {
             }
             PartFrom::Init(e) => Origin::Init(e),
         };
+        let landing = self.program_landing(src.part);
         self.bump();
         let i = src.part.index();
         core::mem::swap(&mut *self.perf.parts[i].sound, keep);
@@ -506,7 +512,7 @@ impl Project {
             // Refused, the Part is as it was: its Sound back from `keep`,
             // its loads unmoved.
             let (loads, env) = (self.perf.parts[i].loads, self.perf.parts[i].env);
-            let r = self.load_part(src);
+            let r = self.load_part(src, landing);
             if r.is_err() {
                 let part = &mut self.perf.parts[i];
                 core::mem::swap(&mut *part.sound, keep);
@@ -521,9 +527,34 @@ impl Project {
         Ok(())
     }
 
-    /// Only through `replace_part`, `program_load` or a Part action.
+    /// A program change's load over a Sound with nothing to lose (Clean or
+    /// Stale), the recall copy left as it is: refused if it is Edited
+    /// (`program_load` is that one's). Bank 2's, as `program_load`.
+    #[inline(never)]
     #[optimize(size)]
-    fn load_part(&mut self, src: PartSource) -> Result<(), ReplaceError> {
+    pub fn program_load_clean(&mut self, src: PartSource) -> Result<(), ReplaceError> {
+        if sound_status(self.part(src.part), &self.pool) == SoundStatus::Edited {
+            return Err(ReplaceError::Changed);
+        }
+        let landing = self.program_landing(src.part);
+        self.load_part(src, landing)
+    }
+
+    /// A program change's kit (ADR 0391 point 7), weighed before the load
+    /// moves the Origin: one with nothing to lose (its own slot's, the
+    /// default, the library's) takes a DRUM slot's; an unsaved one stays.
+    #[inline(always)]
+    fn program_landing(&self, part: PartId) -> KitLanding {
+        if KitDoor::seen(self, part).unsaved() {
+            KitLanding::Never
+        } else {
+            KitLanding::Always
+        }
+    }
+
+    /// Only through `replace_part`, the program loads or a Part action.
+    #[optimize(size)]
+    fn load_part(&mut self, src: PartSource, landing: KitLanding) -> Result<(), ReplaceError> {
         self.bump();
         let part = &mut self.perf.parts[src.part.index()];
         // Cleared only once the load can't fail: a refused one keeps it.
@@ -552,6 +583,9 @@ impl Project {
         // refused load moves neither.
         part.loads.bump();
         part.env = [0; 2];
+        if let PartFrom::Slot(s) = src.from {
+            KitDoor::land_slot(self, src.part, s, landing);
+        }
         Ok(())
     }
 }

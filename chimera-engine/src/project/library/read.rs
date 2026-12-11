@@ -547,15 +547,18 @@ impl Project {
             None => {
                 let s = self.pool.first_free().expect("library_needs found one");
                 self.pool
-                    .store_scratch(s, true)
+                    .store_scratch(s, true, None)
                     .expect("library_needs: it fits");
                 s
             }
         };
-        self.load_part(PartSource {
-            part,
-            from: PartFrom::Slot(slot),
-        })
+        self.load_part(
+            PartSource {
+                part,
+                from: PartFrom::Slot(slot),
+            },
+            crate::project::KitLanding::Never,
+        )
         .expect("a slot just checked or stored decodes");
         match r.kit {
             ReadKit::Found(found) => KitDoor::land(self, part, found),

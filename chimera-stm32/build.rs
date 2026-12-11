@@ -300,7 +300,7 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // and rel), learn's classifier (`chimera_midi::learn`) and the 14-bit
     // MSB check it shares with the codec (`chimera_midi::out`). And KEEP
     // MAP's mark (`Project::set_map_kept`, ADR 0253), only the MIDI UI's.
-    // And a program change's load (`Project::program_load`), only the MIDI UI's.
+    // And a program change's loads (`Project::program_load*`), only the MIDI UI's.
     let nrpn = "    *(.text.*14chimera_engine4nrpn* .rodata.*14chimera_engine4nrpn*);
     *(.text.*8midi_map5codec* .rodata.*8midi_map5codec*);
     *(.text.*14chimera_engine7midi_in*7DinPipe* .rodata.*14chimera_engine7midi_in*7DinPipe*);
@@ -313,6 +313,7 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     *(.text.*14chimera_engine7midi_in*8NoteHold* .rodata.*14chimera_engine7midi_in*8NoteHold*);
     *(.text.*10note_queue*5Ready* .rodata.*10note_queue*5Ready*);
     *(.text.*7project*7Project12program_load* .rodata.*7project*7Project12program_load*);
+    *(.text.*7project*7Project18program_load_clean* .rodata.*7project*7Project18program_load_clean*);
     *(.text.*12chimera_midi6stream* .rodata.*12chimera_midi6stream*);
     *(.text.*12chimera_midi3ctl* .rodata.*12chimera_midi3ctl*);
     *(.text.*12chimera_midi5sense* .rodata.*12chimera_midi5sense*);

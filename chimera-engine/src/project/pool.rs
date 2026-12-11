@@ -12,6 +12,7 @@ use core::ptr::addr_of_mut;
 use chimera_hal::store::{ByteSink, StoreError, VolumeId};
 
 use crate::block::DiskCode;
+use crate::dsp::drum::types::Kit;
 use crate::midi_map::KeptMap;
 use crate::name::SoundName;
 use crate::params::EngineType;
@@ -368,7 +369,8 @@ impl Pool {
     /// slot's old Sound's.
     #[optimize(size)]
     pub fn needs(&self, s: SlotId, sound: &Sound) -> Cost {
-        self.index.needs_len(s, entry_len(sound, &KeptMap::EMPTY))
+        self.index
+            .needs_len(s, entry_len(sound, &KeptMap::EMPTY, None))
     }
 
     /// `needs` for a Sound already counted at `len` bytes.
@@ -386,8 +388,9 @@ impl Pool {
         s: SlotId,
         sound: &Sound,
         kept: &KeptMap,
+        kit: Option<&Kit>,
     ) -> Result<(), PoolFull> {
-        self.index.store(&mut self.arena, s, sound, kept)
+        self.index.store(&mut self.arena, s, sound, kept, kit)
     }
 
     /// Slot `s` takes an entry's bytes as they are: no encode. The bytes must
@@ -441,7 +444,7 @@ impl Pool {
     #[inline(never)]
     #[optimize(size)]
     pub(in crate::project) fn scratch_record_cost(&self) -> u32 {
-        let len = |k| Cost::of(entry_len(&self.scratch, k)).bytes();
+        let len = |k| Cost::of(entry_len(&self.scratch, k, None)).bytes();
         len(&self.scratch_kept) - len(&KeptMap::EMPTY)
     }
 
@@ -453,6 +456,7 @@ impl Pool {
         &mut self,
         s: SlotId,
         keep: bool,
+        kit: Option<&Kit>,
     ) -> Result<(), PoolFull> {
         let mut r = Ok(());
         let first = if keep {
@@ -461,7 +465,9 @@ impl Pool {
             &KeptMap::EMPTY
         };
         for kept in [first, &KeptMap::EMPTY] {
-            r = self.index.store(&mut self.arena, s, &self.scratch, kept);
+            r = self
+                .index
+                .store(&mut self.arena, s, &self.scratch, kept, kit);
             if r.is_ok() {
                 break;
             }
@@ -519,6 +525,12 @@ impl<'a> EncodedSound<'a> {
     pub fn new(bytes: &'a [u8]) -> Self {
         Self { bytes }
     }
+
+    /// The records alone, as `encode_sound` wrote them.
+    #[optimize(size)]
+    pub(crate) fn records(&self) -> &'a [u8] {
+        &self.bytes[NAME_LEN..]
+    }
 }
 
 impl EncodedSound<'_> {
@@ -561,7 +573,12 @@ impl EncodedSound<'_> {
         let (mut at, mut from) = (NAME_LEN, 0);
         while let Some(&[t0, t1, l0, l1]) = b.get(at..at + 4) {
             let end = (at + 4 + usize::from(u16::from_le_bytes([l0, l1]))).min(b.len());
-            if closed && matches!(u16::from_le_bytes([t0, t1]), 0x001E | 0x001F) {
+            if closed
+                && matches!(
+                    u16::from_le_bytes([t0, t1]),
+                    0x001E | 0x001F | 0x0024..=0x0026
+                )
+            {
                 hash(&mut c, &b[from..at]);
                 from = end;
             }
@@ -590,18 +607,14 @@ impl EncodedSound<'_> {
         self.bytes
     }
 
-    /// The records alone, as `encode_sound` wrote them.
-    #[optimize(size)]
-    pub(crate) fn records(&self) -> &[u8] {
-        &self.bytes[NAME_LEN..]
-    }
-
     /// `s` encodes to these bytes: a Part on this Sound is Clean. With
     /// bank 2 closed no map is written (spec § 6.4), so a last map record
     /// left over matches: closed, nothing edits a map.
     #[optimize(size)]
     pub fn matches(&self, s: &Sound) -> bool {
         let (name, records) = self.bytes.split_at(NAME_LEN);
+        // The kit's records, last, are weighed by `KitDoor::seen` (ADR 0391).
+        let records = &records[..self.kit_at()];
         if name != s.name.padded() {
             return false;
         }
@@ -616,6 +629,21 @@ impl EncodedSound<'_> {
                 }
                 _ => false,
             }
+    }
+
+    /// Where its kit's records start in `records()`: its end if none.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(in crate::project) fn kit_at(&self) -> usize {
+        let r = self.records();
+        let mut at = 0;
+        while let Some(&[t0, t1, l0, l1]) = r.get(at..at + 4) {
+            if matches!(u16::from_le_bytes([t0, t1]), 0x0024..=0x0026) {
+                return at;
+            }
+            at += 4 + usize::from(u16::from_le_bytes([l0, l1]));
+        }
+        r.len()
     }
 
     /// Its map record onto `k`, if bank 2's closed door leaves it unread
@@ -658,7 +686,7 @@ impl EncodedSound<'_> {
     /// Each record, in order.
     #[optimize(size)]
     fn each(&self, mut f: impl FnMut(Event<'_>) -> Result<(), FileError>) -> Result<(), FileError> {
-        let mut r = &self.bytes[NAME_LEN..];
+        let mut r = &self.records()[..self.kit_at()];
         while let [t0, t1, l0, l1, rest @ ..] = r {
             let len = usize::from(u16::from_le_bytes([*l0, *l1]));
             let tag = RecordTag::from_code(u16::from_le_bytes([*t0, *t1]));

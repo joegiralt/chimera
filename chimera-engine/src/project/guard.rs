@@ -118,8 +118,9 @@ impl Witnessed for PartSource {
 impl Target for PartSource {
     #[optimize(size)]
     fn at_risk(&self, p: &Project, _: TemplateCrc) -> Option<Prompt> {
-        (sound_status(p.part(self.part), p.pool()) == SoundStatus::Edited)
-            .then_some(Prompt::SavePartFirst)
+        (sound_status(p.part(self.part), p.pool()) == SoundStatus::Edited
+            || super::KitDoor::lands_unsaved(p, *self))
+        .then_some(Prompt::SavePartFirst)
     }
 
     /// The Part's `sound_crc`, its Origin and, for a slot, the slot's
@@ -143,6 +144,7 @@ impl Target for PartSource {
             }
             Origin::Init(e) => c.update(&[1, e.disk_code()]),
         }
+        c.update(&super::KitDoor::seen(p, self.part).bytes());
         c.finish()
     }
 }
