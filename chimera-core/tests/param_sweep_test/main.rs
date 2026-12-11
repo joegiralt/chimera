@@ -358,6 +358,17 @@ fn zombie_ok(c: &Case) -> Option<&'static str> {
     None
 }
 
+/// Why a block may be billed over the budget, unshed.
+fn over_ok(c: &Case) -> Option<&'static str> {
+    if c.modal(ModalParams::MODE) {
+        return Some(
+            "a held MODAL note's MODE change bills its restart as a glide, admission's: it \
+             never sheds the notes it restarts (ADR 0400)",
+        );
+    }
+    None
+}
+
 /// A retuned SYMP tail may swell this much over the bound, as a level: 1 dB.
 const SWELL: f32 = 1.122;
 
@@ -604,11 +615,16 @@ fn judge(cases: &[Case], runs: &[Run], t: Timing) -> Verdict {
             }
         }
         if r.over_blocks > 0 {
-            let what = format!(
-                "billed {} over the budget {} for {} blocks, unshed",
-                r.bill_max, r.budget, r.over_blocks
-            );
-            out.push((Kind::OverBudget, what, ""));
+            match over_ok(c) {
+                Some(why) => allowed.push((Kind::OverBudget, why)),
+                None => {
+                    let what = format!(
+                        "billed {} over the budget {} for {} blocks, unshed",
+                        r.bill_max, r.budget, r.over_blocks
+                    );
+                    out.push((Kind::OverBudget, what, ""));
+                }
+            }
         }
         for a in allowed {
             *v.allowed.entry(a).or_default() += 1;
