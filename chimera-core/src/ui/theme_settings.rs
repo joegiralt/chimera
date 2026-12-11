@@ -92,8 +92,8 @@ pub const fn tables(g: Gamma) -> &'static GammaTables {
 /// CAMERA's FRMCTR1 (ADR 0398): 16 clocks a line is 119 Hz nominal, two
 /// frames in a 1/60 s exposure; 19 is 100 Hz, two in 1/50 s. OFF keeps
 /// the 79 Hz the panel has always run at.
-pub const fn frame_rate(c: Camera) -> FrameRate {
-    match c {
+pub const fn frame_rate(camera: Camera) -> FrameRate {
+    match camera {
         Camera::Off => FrameRate::STOCK,
         Camera::Hz60 => FrameRate::clocks(16),
         Camera::Hz50 => FrameRate::clocks(19),

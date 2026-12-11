@@ -339,8 +339,8 @@ impl DiskCode for Camera {
         }
     }
 
-    fn from_disk_code(c: u8) -> Option<Self> {
-        match c {
+    fn from_disk_code(code: u8) -> Option<Self> {
+        match code {
             0 => Some(Camera::Off),
             1 => Some(Camera::Hz60),
             2 => Some(Camera::Hz50),
@@ -696,8 +696,8 @@ impl Block for ThemeSettings {
                 self.algo_first = AlgoFirst::ALL[(i as usize).min(AlgoFirst::ALL.len() - 1)]
             }
             Self::CAMERA => {
-                if let Some(c) = Camera::from_disk_code(i) {
-                    self.camera = c;
+                if let Some(camera) = Camera::from_disk_code(i) {
+                    self.camera = camera;
                 }
             }
             _ => {}
@@ -746,7 +746,7 @@ impl Block for ThemeSettings {
             Self::ALGO_FIRST => {
                 apply_code(AlgoFirst::from_disk_code(code), |a| self.algo_first = a)
             }
-            Self::CAMERA => apply_code(Camera::from_disk_code(code), |c| self.camera = c),
+            Self::CAMERA => apply_code(Camera::from_disk_code(code), |camera| self.camera = camera),
             _ => false,
         }
     }

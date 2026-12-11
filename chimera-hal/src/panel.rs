@@ -94,9 +94,9 @@ impl FrameRate {
     /// use chimera_hal::panel::FrameRate;
     /// static R: FrameRate = FrameRate::clocks(15);
     /// ```
-    pub const fn clocks(n: u8) -> FrameRate {
-        assert!(n >= 16 && n <= 31, "RTNA is 16..=31 clocks");
-        FrameRate { clocks: n }
+    pub const fn clocks(count: u8) -> FrameRate {
+        assert!(count >= 16 && count <= 31, "RTNA is 16..=31 clocks");
+        FrameRate { clocks: count }
     }
 
     /// B1h's two parameters: DIVA, RTNA.
@@ -111,9 +111,9 @@ impl FrameRate {
 }
 
 /// Send FRMCTR1: the panel scans at `rate` from its next frame.
-pub fn set_frame_rate(l: &mut impl Link, rate: FrameRate) {
-    l.cmd(cmd::FRMCTR1);
-    l.data(&rate.params());
+pub fn set_frame_rate(link: &mut impl Link, rate: FrameRate) {
+    link.cmd(cmd::FRMCTR1);
+    link.data(&rate.params());
 }
 
 /// Datasheet V1.11 § 8.2, in the order PreenFM3's `ili9341.c` (after

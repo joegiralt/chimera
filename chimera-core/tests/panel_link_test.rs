@@ -610,13 +610,17 @@ fn the_check_is_due_every_half_second() {
 #[test]
 fn a_re_init_keeps_camera_s_rate() {
     use chimera_core::ui::theme_settings::{Camera, frame_rate};
-    for c in Camera::ALL {
-        let (mut f, mut d) = rig();
-        d.rate = frame_rate(c);
-        panel::set_frame_rate(&mut d, frame_rate(c));
-        d.fault = Some((d.cmds + 3 * 40, 0x02));
-        session(&mut f, &mut d, |_, _, _| {});
-        assert!(d.reinits >= 1, "{c:?}: the check re-inited");
-        assert_eq!(d.panel.frmctr1, frame_rate(c).params(), "{c:?}");
+    for camera in Camera::ALL {
+        let (mut fake, mut unit) = rig();
+        unit.rate = frame_rate(camera);
+        panel::set_frame_rate(&mut unit, frame_rate(camera));
+        unit.fault = Some((unit.cmds + 3 * 40, 0x02));
+        session(&mut fake, &mut unit, |_, _, _| {});
+        assert!(unit.reinits >= 1, "{camera:?}: the check re-inited");
+        assert_eq!(
+            unit.panel.frmctr1,
+            frame_rate(camera).params(),
+            "{camera:?}"
+        );
     }
 }
