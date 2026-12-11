@@ -139,6 +139,7 @@ fn the_theme_is_saved_before_the_restart() {
         text: chimera_core::ui::theme::TextSize::Normal,
         pad_follow: chimera_core::ui::theme_settings::PadFollow::Idle,
         algo_first: chimera_core::ui::theme_settings::AlgoFirst::Parameter,
+        camera: chimera_core::ui::theme_settings::Camera::Off,
     };
     let mut ui = Box::new(UiState::new());
     let mut sys = Sys::new();
