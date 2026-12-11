@@ -280,10 +280,10 @@ fn slow(g4: f32, k: f32) -> f32 {
 const COUPLED: (f32, f32, f32) = (0.015, 0.525, 0.15);
 
 /// The trip's scale at reflection `sin_theta`, stage allpass `g4` and
-/// delay scale `k` (0.4 → 1).
+/// delay scale `scale` (0.4 → 1).
 #[inline(always)]
-fn coupled(sin_theta: f32, g4: f32, k: f32) -> f32 {
-    let small = (1.0 - k) * (1.0 / (1.0 - K_MIN));
+fn coupled(sin_theta: f32, g4: f32, scale: f32) -> f32 {
+    let small = (1.0 - scale) * (1.0 / (1.0 - K_MIN));
     1.0 - sin_theta * (COUPLED.0 + g4 * (COUPLED.1 + COUPLED.2 * small))
 }
 

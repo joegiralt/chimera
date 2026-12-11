@@ -404,13 +404,17 @@ fn rt60_of(l: &[f32], r: &[f32], start: usize) -> f32 {
 /// (private #142: ~6–7 s for ~12 s).
 #[test]
 fn a_quiet_send_keeps_its_rt60() {
-    let c = at(1.0, 0.0, 0.5);
-    let target = rt60(1.0, size_step(c.size), FS_RING);
+    let controls = at(1.0, 0.0, 0.5);
+    let target = rt60(1.0, size_step(controls.size), FS_RING);
     let mut burst = noise_burst(0x5eed, 0.5);
-    let (l, r) = render(blocks(0.5 + 1.5 * target), |i| 0.0158 * burst(i), |_| c);
-    let t = rt60_of(&l, &r, SR as usize / 2);
-    println!("quiet send: RT60 {t:.2} s, target {target:.2} s");
-    assert!(t >= 0.6 * target, "{t} s against {target} s");
+    let (left, right) = render(
+        blocks(0.5 + 1.5 * target),
+        |idx| 0.0158 * burst(idx),
+        |_| controls,
+    );
+    let measured = rt60_of(&left, &right, SR as usize / 2);
+    println!("quiet send: RT60 {measured:.2} s, target {target:.2} s");
+    assert!(measured >= 0.6 * target, "{measured} s against {target} s");
 }
 
 /// 0.5 s of −6 dBFS noise; an impulse leaves the tail at the grid's floor.

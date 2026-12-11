@@ -292,8 +292,8 @@ fn room_rt60_tracks_decay_to_2_s() {
 /// short at θ 90° and DIFFUSE 1 (private #373), now within 10 % of 2.0 s.
 #[test]
 fn room_rt60_holds_at_high_loops_and_diffuse() {
-    let mut p = params(1.0);
-    (p.damping, p.smear, p.time) = (0.0, 0.0, 1.0);
+    let mut room = params(1.0);
+    (room.damping, room.smear, room.time) = (0.0, 0.0, 1.0);
     for (loops, diffuse, size) in [
         (1.0, 1.0, 0.0),
         (1.0, 1.0, 0.5),
@@ -301,8 +301,8 @@ fn room_rt60_holds_at_high_loops_and_diffuse() {
         (0.5, 1.0, 0.5),
         (1.0, 0.5, 0.0),
     ] {
-        (p.shape, p.diffuse, p.size) = (loops, diffuse, size);
-        let rt = band_rt60(&p, 1_000.0);
+        (room.shape, room.diffuse, room.size) = (loops, diffuse, size);
+        let rt = band_rt60(&room, 1_000.0);
         println!("LOOPS {loops} DIFFUSE {diffuse} SIZE {size}: 1 kHz RT60 {rt:.3} s");
         assert!(
             (rt / 2.0 - 1.0).abs() <= 0.1,

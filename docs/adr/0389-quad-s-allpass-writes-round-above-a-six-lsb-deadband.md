@@ -31,7 +31,7 @@ On the unit (a365e68, loopback, SEND and MIX at maximum, TIME at maximum) stacca
 - The tail now runs to the grid's floor, so its last stretch is quantisation hiss: +5.8 dB to +9.4 dB over the body in `a_dark_tail_stays_dark`, at levels under -100 dBFS. The owner listens to this before it merges.
 - QUAD's storage noise floor falls about 1 dB; the HALL and BLOOM tests that bound theirs against it (`hall_noise_and_loudness`, `bloom_noise_and_loudness`) move their allowances by 1.5 dB. The QUAD goldens in `reverb_dispatch_test` and `reverb_smear_test` are re-recorded.
 - Cost: one compare and select a write, 8 a ring sample (24 kHz), in QUAD's allpass chain only. Host-estimated at 12 to 24 cycles an output sample; NOT read on the unit. `FxBus::COST` and the awake bills (ADR 0367) need a bench-stress read before release.
-- Flash: bank 1 of the default set reads 893,296 B, at its budget (no growth). Bank 2 grows 704 B for both fixes (default 712,320 B against 711,616; 334,144 B free); `tools/bank2-budget.txt`'s three lines rise by 704, the default measured and `orbit` and `bank2-gate` by the same ring, to be confirmed by `just check`.
+- Flash: bank 1 of the default set reads 893,296 B, at its budget (no growth). Bank 2 grows 704 B for both fixes (default 712,320 B against 711,616; 334,144 B free); `tools/bank2-budget.txt`'s three lines rise by 704, the default measured and `orbit` (745,696 B) and `bank2-gate` (712,928 B) read the same +704 in `just check-firmware`.
 - Hot noise (-6 dBFS RMS) is unchanged: return peak 8.727 to 8.732 dBFS.
 
 ## Sources

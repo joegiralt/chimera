@@ -32,18 +32,18 @@ fn knobs(ty: ReverbType, set: &[(&str, f32)]) -> Vec<f32> {
     let mut values: Vec<f32> = Device::Reverb(ty)
         .knobs()
         .iter()
-        .map(|k| k.default)
+        .map(|knob| knob.default)
         .collect();
     for (name, value) in set {
-        if let Some(i) = REVERB_KNOBS.iter().position(|n| n == name) {
-            values[i] = *value;
+        if let Some(slot) = REVERB_KNOBS.iter().position(|knob| knob == name) {
+            values[slot] = *value;
         }
     }
     values
 }
 
 fn to_f32(x: &[f64]) -> Vec<f32> {
-    x.iter().map(|&v| v as f32).collect()
+    x.iter().map(|&sample| sample as f32).collect()
 }
 
 fn to_f64(x: Vec<f32>) -> Vec<f64> {
@@ -55,13 +55,13 @@ fn db(power: f64) -> f64 {
 }
 
 fn peak_of(x: &[f64]) -> f64 {
-    x.iter().fold(0.0, |m, v| m.max(v.abs()))
+    x.iter().fold(0.0, |top, sample| top.max(sample.abs()))
 }
 
 /// `x` peaking at `peak_db` dBFS, then `tail_s` of silence.
 fn at_peak(x: &[f64], peak_db: f64, tail_s: f64) -> Vec<f64> {
     let gain = 10f64.powf(peak_db / 20.0) / peak_of(x);
-    let mut y: Vec<f64> = x.iter().map(|v| v * gain).collect();
+    let mut y: Vec<f64> = x.iter().map(|sample| sample * gain).collect();
     y.resize(y.len() + (tail_s * SR) as usize, 0.0);
     y
 }
@@ -82,13 +82,16 @@ fn ring_line(tail: &[f64]) -> (f64, f64, f64) {
     let lo = (1_500.0 / step) as usize;
     let hi = (12_000.0 / step) as usize;
     let mut best = (0.0, f64::MIN, 0.0);
-    for i in lo..hi {
-        let mut near: Vec<f64> = psd[i - SPAN..=i + SPAN].iter().map(|&p| db(p)).collect();
+    for bin in lo..hi {
+        let mut near: Vec<f64> = psd[bin - SPAN..=bin + SPAN]
+            .iter()
+            .map(|&line| db(line))
+            .collect();
         near.sort_by(f64::total_cmp);
-        let over = db(psd[i]) - near[near.len() / 2];
+        let over = db(psd[bin]) - near[near.len() / 2];
         if over > best.1 {
-            let power: f64 = psd[i - 3..=i + 3].iter().sum::<f64>() * step;
-            best = (freq[i], over, db(power));
+            let power: f64 = psd[bin - 3..=bin + 3].iter().sum::<f64>() * step;
+            best = (freq[bin], over, db(power));
         }
     }
     best
@@ -119,7 +122,8 @@ fn snare(dir: &Path, label: &str, decay: f32) -> Result<Value, String> {
         .map(|&(from_s, to_s)| {
             let part = &out[(from_s * SR) as usize..(to_s * SR) as usize];
             let (hz, over_db, line_db) = ring_line(part);
-            let rms = db(part.iter().map(|v| v * v).sum::<f64>() / part.len() as f64);
+            let rms =
+                db(part.iter().map(|sample| sample * sample).sum::<f64>() / part.len() as f64);
             json!({"from_s": from_s, "to_s": to_s, "window_rms_dbfs": rms,
                 "ring_hz": hz.round(), "ring_over_neighbours_db": over_db,
                 "ring_line_dbfs": line_db})
@@ -131,31 +135,44 @@ fn snare(dir: &Path, label: &str, decay: f32) -> Result<Value, String> {
 /// Seconds from the stab's end to the last sample above `FLOOR_DB`.
 fn tail_to_floor(out: &[f64], from: usize) -> f64 {
     let floor = 10f64.powf(FLOOR_DB / 20.0);
-    let last = out.iter().rposition(|v| v.abs() > floor).unwrap_or(from);
+    let last = out
+        .iter()
+        .rposition(|sample| sample.abs() > floor)
+        .unwrap_or(from);
     last.saturating_sub(from) as f64 / SR
+}
+
+/// The 50 ms frames' RMS level in dBFS.
+const FRAME: usize = 2_400;
+
+fn envelope(out: &[f64]) -> Vec<f64> {
+    out.as_chunks::<FRAME>()
+        .0
+        .iter()
+        .map(|frame| db(frame.iter().map(|sample| sample * sample).sum::<f64>() / FRAME as f64))
+        .collect()
 }
 
 /// RT60 from the 50 ms RMS envelope's slope between `hi_db` and `lo_db`
 /// dBFS, before it first falls under `lo_db`.
 fn env_rt60(out: &[f64], hi_db: f64, lo_db: f64) -> Option<f64> {
-    const FRAME: usize = 2_400;
-    let env: Vec<f64> = out
-        .chunks_exact(FRAME)
-        .map(|c| db(c.iter().map(|v| v * v).sum::<f64>() / FRAME as f64))
-        .collect();
-    let end = env.iter().position(|&e| e < lo_db).unwrap_or(env.len());
+    let env = envelope(out);
+    let end = env
+        .iter()
+        .position(|&level| level < lo_db)
+        .unwrap_or(env.len());
     let (times, levels): (Vec<f64>, Vec<f64>) = env[..end]
         .iter()
         .enumerate()
-        .filter(|&(_, &e)| e <= hi_db)
-        .map(|(i, &e)| ((i * FRAME) as f64 / SR, e))
+        .filter(|&(_, &level)| level <= hi_db)
+        .map(|(frame_idx, &level)| ((frame_idx * FRAME) as f64 / SR, level))
         .unzip();
     (times.len() > 4).then(|| -60.0 / slope(&times, &levels))
 }
 
 fn silent_after(out: &[f64], from: usize) -> f64 {
     out.iter()
-        .rposition(|v| *v != 0.0)
+        .rposition(|sample| *sample != 0.0)
         .unwrap_or(from)
         .saturating_sub(from) as f64
         / SR
@@ -164,25 +181,24 @@ fn silent_after(out: &[f64], from: usize) -> f64 {
 /// Where the -25..-45 dBFS window's line crosses `FLOOR_DB`, s from `from`:
 /// the tail a ring with no floor of its own would keep.
 fn ideal_tail(out: &[f64], from: usize) -> Option<f64> {
-    const FRAME: usize = 2_400;
-    let env: Vec<f64> = out
-        .chunks_exact(FRAME)
-        .map(|c| db(c.iter().map(|v| v * v).sum::<f64>() / FRAME as f64))
-        .collect();
-    let end = env.iter().position(|&e| e < -45.0).unwrap_or(env.len());
+    let env = envelope(out);
+    let end = env
+        .iter()
+        .position(|&level| level < -45.0)
+        .unwrap_or(env.len());
     let (times, levels): (Vec<f64>, Vec<f64>) = env[..end]
         .iter()
         .enumerate()
-        .filter(|&(_, &e)| e <= -25.0)
-        .map(|(i, &e)| ((i * FRAME) as f64 / SR, e))
+        .filter(|&(_, &level)| level <= -25.0)
+        .map(|(frame_idx, &level)| ((frame_idx * FRAME) as f64 / SR, level))
         .unzip();
-    let n = times.len() as f64;
+    let count = times.len() as f64;
     let (mean_t, mean_l) = (
-        times.iter().sum::<f64>() / n,
-        levels.iter().sum::<f64>() / n,
+        times.iter().sum::<f64>() / count,
+        levels.iter().sum::<f64>() / count,
     );
-    let m = slope(&times, &levels);
-    (times.len() > 4).then(|| (FLOOR_DB - mean_l) / m + mean_t - from as f64 / SR)
+    let fall = slope(&times, &levels);
+    (times.len() > 4).then(|| (FLOOR_DB - mean_l) / fall + mean_t - from as f64 / SR)
 }
 
 /// #142: QUAD at TIME 1 (GRIT is retired) on a stab at three send peaks.
@@ -210,10 +226,13 @@ fn stab(dir: &Path, label: &str) -> Result<Vec<Value>, String> {
 /// return's RMS and peak, which a clipped ring would change.
 fn hot_noise() -> Value {
     let (burst, _) = noise_stim(7, 2.0, 3.0);
-    let x: Vec<f64> = burst.iter().map(|v| (v * 2.0).clamp(-0.95, 0.95)).collect();
+    let x: Vec<f64> = burst
+        .iter()
+        .map(|sample| (sample * 2.0).clamp(-0.95, 0.95))
+        .collect();
     let ty = ReverbType::Quad;
     let out = to_f64(render_reverb(ty, &knobs(ty, &[("time", 1.0)]), &to_f32(&x)));
-    let rms = db(out.iter().map(|v| v * v).sum::<f64>() / out.len() as f64);
+    let rms = db(out.iter().map(|sample| sample * sample).sum::<f64>() / out.len() as f64);
     json!({"return_rms_dbfs": rms, "return_peak_dbfs": db(peak_of(&out).powi(2))})
 }
 
@@ -234,7 +253,7 @@ fn room_rt60(set: &[(&str, f32)]) -> Option<f64> {
 /// #373: DECAY at 1 (a 2 s RT60) over SIZE and LOOPS at DIFFUSE 1 and ½,
 /// as the 1 kHz RT60 against the target; and a stab at four DECAYs.
 fn decay(dir: &Path, label: &str) -> Result<Value, String> {
-    debug_assert_eq!(BANDS[KHZ], 1000);
+    debug_assert_eq!(BANDS[KHZ], 1000, "KHZ is the 1 kHz band's place in BANDS");
     let target = 2.0;
     let grid: Vec<(f32, f32, f32)> = [1.0f32, 0.5, 0.0]
         .iter()
@@ -259,7 +278,7 @@ fn decay(dir: &Path, label: &str) -> Result<Value, String> {
             ];
             let rt60 = room_rt60(&set);
             json!({"diffuse": diffuse, "loops": loops, "size": size,
-                "rt60_1k_s": rt60, "vs_target": rt60.map(|r| r / target - 1.0)})
+                "rt60_1k_s": rt60, "vs_target": rt60.map(|measured| measured / target - 1.0)})
         })
         .collect();
     let hit = listen("stab").ok_or("stab")?;
@@ -288,14 +307,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Err("usage: reverb-clips DIR LABEL".into());
     };
     let dir = Path::new(dir);
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    std::fs::create_dir_all(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
     let numbers = json!({
         "room_snare": [snare(dir, label, 0.718)?, snare(dir, label, 1.0)?],
         "quad_stab": stab(dir, label)?,
         "quad_hot_noise": hot_noise(),
         "room_decay": decay(dir, label)?,
     });
-    let text = serde_json::to_string_pretty(&numbers).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&numbers).map_err(|err| err.to_string())?;
     println!("{text}");
-    std::fs::write(dir.join(format!("numbers_{label}.json")), text).map_err(|e| e.to_string())
+    std::fs::write(dir.join(format!("numbers_{label}.json")), text).map_err(|err| err.to_string())
 }
