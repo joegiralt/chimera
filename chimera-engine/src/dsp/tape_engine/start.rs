@@ -9,7 +9,7 @@ use super::span::StreamRow;
 use crate::project::SourceId;
 use crate::source_table::GateView;
 use crate::stream::admit::ReadRatio;
-use crate::stream::cursor::{HeadIdx, Streamed};
+use crate::stream::cursor::{BLOCK, HeadIdx, Streamed};
 use crate::stream::port::StreamPort;
 use crate::stream::units::Frames;
 use crate::stream::units::{Cents, Inc, SourceFrame, SourceRate};
@@ -150,7 +150,7 @@ impl TapeDeck {
         let Some(&Stream { rate, .. }) = self.stream() else {
             return;
         };
-        match self.tape.after(blocks.saturating_mul(BLOCK_SIZE as u32)) {
+        match self.tape.after(blocks.saturating_mul(BLOCK)) {
             Some(tape) => self.tape = tape,
             None => {
                 self.end();
