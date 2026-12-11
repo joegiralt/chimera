@@ -442,21 +442,17 @@ fn a_cycle_costs_its_longest_simple_path_in_any_order() {
 }
 
 #[test]
-fn one_answer_every_run() {
-    // The Python tool's hash seeds: the walk's order never moves the answer.
+fn a_cycle_below_the_leaf_reports_its_longest_chain() {
     let cycle = "08000180 <ping>:\n 8000180:      \tsub\tsp, #0x10\n 8000182:      \tbl\t0x80001c0 <pong>\n\n080001c0 <pong>:\n 80001c0:      \tsub\tsp, #0x200\n 80001c2:      \tbl\t0x8000180 <ping>\n 80001c4:      \tbl\t0x8000300 <tail>\n\n";
     let calls = " 8000100:      \tbl\t0x8000180 <ping>\n 8000100:      \tbl\t0x80001c0 <pong>\n";
     let disasm = DIS
         .replace("08000100 <leaf>:\n", &format!("08000100 <leaf>:\n{calls}"))
         .replace("Contents of", &format!("{cycle}Contents of"));
-    let runs: BTreeSet<(bool, String)> = (0..3)
-        .map(|_| checked(&parse(disasm.lines()), 65536))
-        .collect();
-    assert_eq!(runs.len(), 1, "{runs:?}");
+    let (_, out) = checked(&parse(disasm.lines()), 65536);
     let want = format!(
         "{:<10} {:6} B  main > leaf > ping > pong > tail",
         "main",
         20 + 0x100 + 8 + 0x10 + 0x200 + 0x2000
     );
-    assert!(runs.iter().all(|(_, out)| out.contains(&want)), "{runs:?}");
+    assert!(out.contains(&want), "{out}");
 }

@@ -23,6 +23,7 @@
 use crate::ratio::Ratio;
 use regex::Regex;
 use std::collections::BTreeMap;
+use std::num::NonZeroU64;
 use std::process::{Command, ExitCode};
 use std::sync::LazyLock;
 
@@ -284,7 +285,12 @@ impl<Value> Seen<Value> {
 /// counts down with the last flag-setting `subs` round by `K` and nothing
 /// compares, from the last `mov` of an immediate `I` before the loop
 /// (`before`), runs `I/K` times round a block: `64·K/I`.
-fn stride(ins: &[Insn], before: &[Insn]) -> Option<i64> {
+fn stride(ins: &[Insn], before: &[Insn]) -> Option<NonZeroU64> {
+    raw_stride(ins, before).and_then(|step| u64::try_from(step).ok().and_then(NonZeroU64::new))
+}
+
+/// The stride as the code reads it: zero or negative is no stride.
+fn raw_stride(ins: &[Insn], before: &[Insn]) -> Option<i64> {
     let (mut adds, mut subs, mut cmps) = (
         Seen::default(),
         Seen::default(),
@@ -347,6 +353,9 @@ fn stride(ins: &[Insn], before: &[Insn]) -> Option<i64> {
     None
 }
 
+/// Samples a block.
+const BLOCK: NonZeroU64 = NonZeroU64::new(64).expect("64 is nonzero");
+
 /// One innermost loop's counts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Loop {
@@ -357,7 +366,7 @@ pub struct Loop {
     pub vdiv: u64,
     pub vsqrt: u64,
     /// Samples a time round; None if unknown.
-    pub stride: Option<i64>,
+    pub stride: Option<NonZeroU64>,
 }
 
 /// A function's counts: each innermost loop in address order, and the
@@ -381,7 +390,7 @@ impl Counts {
             slow: 0,
             vdiv: 0,
             vsqrt: 0,
-            stride: Some(1),
+            stride: Some(NonZeroU64::MIN),
         })
     }
 }
@@ -446,10 +455,12 @@ pub fn count(disasm: &str, symbol: &str) -> Result<Counts, String> {
     })
 }
 
+const FIVE_THOUSAND: NonZeroU64 = NonZeroU64::new(5000).expect("5000 is nonzero");
+
 /// `instr × 1.46 × 1.1 + 12 × divs`, rounded up to 5, exact.
 pub fn cycles(instr: Ratio, divs: Ratio) -> i64 {
     let milli = instr.scaled(1606) + divs.scaled(12000);
-    (milli / 5000).ceil() * 5
+    (milli / FIVE_THOUSAND).ceil() * 5
 }
 
 /// llvm-objdump: on the path (as itself or rust-objdump), else the
@@ -510,7 +521,7 @@ pub fn report(counts: &Counts) -> Vec<String> {
             None => {
                 out.push("    stride unknown: counts are a time round, not a sample".to_owned())
             }
-            Some(stride) if stride > 1 => {
+            Some(stride) if stride.get() > 1 => {
                 let (fast, slow) = (
                     Ratio::from(each.fast) / stride,
                     Ratio::from(each.slow) / stride,
@@ -529,8 +540,8 @@ pub fn report(counts: &Counts) -> Vec<String> {
         }
     }
     let (block, block_div) = (
-        Ratio::from(counts.block_instr) / 64,
-        Ratio::from(counts.block_div) / 64,
+        Ratio::from(counts.block_instr) / BLOCK,
+        Ratio::from(counts.block_div) / BLOCK,
     );
     out.push(format!(
         "  block: {} instr, {} vdiv/vsqrt (over 64: {} instr, {} div a sample)",
@@ -540,7 +551,7 @@ pub fn report(counts: &Counts) -> Vec<String> {
         block_div.decimal(3)
     ));
     for each in &counts.loops {
-        let stride = each.stride.unwrap_or(1);
+        let stride = each.stride.unwrap_or(NonZeroU64::MIN);
         let divs = Ratio::from(each.vdiv + each.vsqrt) / stride + block_div;
         let paths = if each.fast == each.slow {
             vec![each.loop_instr]

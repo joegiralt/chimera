@@ -9,11 +9,12 @@
 //! in use; the room is S0-S3 plus S4-S5 and S6-S7 less each slot's 1 KB
 //! reserve and 32 B end marker.
 
+use crate::nm::rust_nm;
 use crate::repo;
 use regex::{Captures, Regex};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 use std::sync::LazyLock;
 
 /// Alignment and inlining noise: a build may sit this far over its line.
@@ -348,31 +349,38 @@ fn symbols(nm: &str) -> Result<BTreeMap<&str, u64>, String> {
     Ok(symbols)
 }
 
-/// Bank 2's bytes in use, from `rust-nm`'s output.
-pub fn bank2_used(nm: &str) -> Result<u64, String> {
+/// Each region's free bytes, from `rust-nm`'s output: a missing end
+/// symbol, or an end past its region's limit, is an error.
+fn regions_free(nm: &str) -> Result<[u64; 3], String> {
     let symbols = symbols(nm)?;
-    let mut free = 0;
-    for region in &REGIONS {
-        let end = symbols
+    let mut free = [0; 3];
+    for (left, region) in free.iter_mut().zip(&REGIONS) {
+        let end = *symbols
             .get(region.end_symbol)
             .ok_or_else(|| format!("{} missing from the ELF", region.end_symbol))?;
-        free += region.limit.saturating_sub(*end);
+        *left = region.limit.checked_sub(end).ok_or_else(|| {
+            format!(
+                "bank 2 {}: {} at {end:#010x} runs past its limit {:#010x}",
+                region.name, region.end_symbol, region.limit
+            )
+        })?;
     }
-    Ok(room() - free)
+    Ok(free)
+}
+
+/// Bank 2's bytes in use, from `rust-nm`'s output.
+pub fn bank2_used(nm: &str) -> Result<u64, String> {
+    Ok(room() - regions_free(nm)?.iter().sum::<u64>())
 }
 
 /// The verdict and report for set `name` from `rust-nm`'s output.
 pub fn bank2_run(name: &str, nm: &str, budget_text: &str) -> Result<(Bank2, String), String> {
-    let symbols = symbols(nm)?;
+    let lefts = match regions_free(nm) {
+        Ok(lefts) => lefts,
+        Err(why) => return Ok((Bank2::Fails, why)),
+    };
     let (mut out, mut warn, mut free) = (Vec::new(), Vec::new(), 0);
-    for region in &REGIONS {
-        let Some(end) = symbols.get(region.end_symbol) else {
-            return Ok((
-                Bank2::Fails,
-                format!("{} missing from the ELF", region.end_symbol),
-            ));
-        };
-        let left = region.limit.saturating_sub(*end);
+    for (region, left) in REGIONS.iter().zip(lefts) {
         free += left;
         out.push(
             format!("bank 2 {}   free = {left} B   {}", region.name, region.note)
@@ -418,25 +426,6 @@ pub fn bank2_run(name: &str, nm: &str, budget_text: &str) -> Result<(Bank2, Stri
         Bank2::Fits
     };
     Ok((verdict, out.join("\n")))
-}
-
-/// `rust-nm`'s output for `elf`, demangled if `demangle`.
-pub fn rust_nm(elf: &str, demangle: bool) -> Result<String, String> {
-    let mut command = Command::new("rust-nm");
-    if demangle {
-        command.arg("-C");
-    }
-    let done = command
-        .arg(elf)
-        .output()
-        .map_err(|error| format!("rust-nm: {error}"))?;
-    if !done.status.success() {
-        return Err(format!(
-            "rust-nm {elf} failed: {}",
-            String::from_utf8_lossy(&done.stderr).trim()
-        ));
-    }
-    String::from_utf8(done.stdout).map_err(|error| format!("rust-nm {elf}: {error}"))
 }
 
 /// `bank2-budget SET ELF [BUDGET]`.

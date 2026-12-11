@@ -11,7 +11,7 @@
 //! must be there: `AUDIO` wherever `take_audio` is. A line of `rust-nm`
 //! output this can't read fails too.
 
-use crate::budgets::rust_nm;
+use crate::nm::rust_nm;
 use crate::repo;
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;

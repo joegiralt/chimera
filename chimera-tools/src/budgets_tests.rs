@@ -562,7 +562,55 @@ fn bank_measure_builds_every_budgeted_set() {
             "{set} unmeasured:\n{body}"
         );
     }
-    for part in ["-R .bank2 -O binary", "bank-row", "{{bench_sets}}"] {
+    for part in [
+        "-R .bank2 -O binary",
+        "bank-row",
+        "{{bench_sets}}",
+        r#"|| echo "$name FAILED""#,
+    ] {
         assert!(body.contains(part), "{part}: {body}");
     }
+    // Each row builds its set as check does: check-firmware's build line
+    // with the same flags, then that set's check-bank1.
+    let firmware_body = recipe(&just, "check-firmware");
+    let firmware: Vec<&str> = firmware_body.lines().map(str::trim).collect();
+    let rows: Vec<(&str, &str)> = body
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("row "))
+        .filter(|row| !row.starts_with('"'))
+        .map(|row| row.split_once(' ').unwrap_or((row, "")))
+        .collect();
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    for (set, flags) in rows {
+        let build = format!("{{{{fw_build}}}} {flags}").trim_end().to_owned();
+        let check = format!("just check-bank1 {set}");
+        assert!(
+            firmware
+                .windows(2)
+                .any(|pair| pair[0] == build && pair[1] == check),
+            "{set}: want `{build}` then `{check}` in check-firmware"
+        );
+    }
+    assert!(
+        body.contains(r#"row "$f" --no-default-features --features "$f""#)
+            && recipe(&just, "check-bench")
+                .contains(r#"{{fw_build}} --no-default-features --features "$f""#),
+        "the bench sets' flags"
+    );
+}
+
+#[test]
+fn an_end_past_its_limit_fails() {
+    let overrun = NM.replace(
+        "081c0400 T __bank2_s6_end",
+        &format!("{:08x} T __bank2_s6_end", 0x081F_FFE0 + 4),
+    );
+    assert!(
+        bank2_used(&overrun)
+            .is_err_and(|error| error.contains("S6-S7") && error.contains("past its limit")),
+        "used"
+    );
+    let (verdict, out) = run("orbit", &overrun, &format!("orbit {USED}  # ADR 0272\n"));
+    assert_eq!(verdict, Bank2::Fails, "{out}");
+    assert!(out.contains("past its limit"), "{out}");
 }
