@@ -6,13 +6,25 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
-/// The repo's root: this crate's parent, so a tool reads the worktree it
-/// was built from, wherever it is run.
+/// The repo's root, found at run time: the checkout the tool is run in
+/// (`git rev-parse --show-toplevel`), else the current folder (a tree
+/// without git, such as an unpacked tarball).
 pub fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+    static ROOT: OnceLock<PathBuf> = OnceLock::new();
+    ROOT.get_or_init(|| {
+        Command::new("git")
+            .args(["rev-parse", "--show-toplevel"])
+            .output()
+            .ok()
+            .filter(|done| done.status.success())
+            .and_then(|done| String::from_utf8(done.stdout).ok())
+            .map(|top| PathBuf::from(top.trim_end_matches('\n')))
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_else(|| PathBuf::from("."))
+    })
+    .clone()
 }
 
 /// A repo-relative, `/`-separated path, as git lists it.
@@ -42,9 +54,14 @@ impl std::fmt::Display for RepoPath {
 
 /// git's stdout in the repo, or None if it failed or is not installed.
 pub fn git(args: &[&str]) -> Option<String> {
+    git_in(&root(), args)
+}
+
+/// git's stdout in the checkout at `root`, or None.
+pub fn git_in(root: &Path, args: &[&str]) -> Option<String> {
     let done = Command::new("git")
         .arg("-C")
-        .arg(root())
+        .arg(root)
         .args(args)
         .output()
         .ok()?;
@@ -53,7 +70,8 @@ pub fn git(args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&done.stdout).into_owned())
 }
 
-/// `git ls-files -z` of the given pathspecs, in git's order.
+/// `git ls-files -z` of the given pathspecs, in git's order; a name that
+/// is not UTF-8 fails, never skipped or mangled.
 pub fn ls_files(root: &Path, pathspecs: &[&str]) -> Result<Vec<RepoPath>, String> {
     let done = Command::new("git")
         .arg("-C")
@@ -68,11 +86,18 @@ pub fn ls_files(root: &Path, pathspecs: &[&str]) -> Result<Vec<RepoPath>, String
             String::from_utf8_lossy(&done.stderr).trim()
         ));
     }
-    Ok(String::from_utf8_lossy(&done.stdout)
-        .split('\0')
+    done.stdout
+        .split(|byte| *byte == 0)
         .filter(|path| !path.is_empty())
-        .map(RepoPath::new)
-        .collect())
+        .map(|path| {
+            std::str::from_utf8(path).map(RepoPath::new).map_err(|_| {
+                format!(
+                    "git ls-files: {} is not UTF-8: rename it",
+                    String::from_utf8_lossy(path)
+                )
+            })
+        })
+        .collect()
 }
 
 /// Every tracked `.rs` file's text, invalid UTF-8 replaced.

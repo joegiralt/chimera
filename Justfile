@@ -20,10 +20,9 @@ target_dir := env_var_or_default("CARGO_TARGET_DIR", "target")
 # The firmware's release build (add features) and the ELF it links.
 fw_build := "cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf"
 elf := target_dir + "/thumbv7em-none-eabihf/release/chimera-stm32"
-# The host crates `test`, `check-host` and clippy cover.
 # The repo's check tools (chimera-tools/src/main.rs has the list).
 tools := "cargo run -q -p chimera-tools --"
-
+# The host crates `test`, `check-host` and clippy cover.
 host_crates := "-p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits"
 # nm's hex addresses as numbers in any awk (macOS's and mawk have neither
 # gawk's hex reader nor hex constants): `hex($1)`, `hex("08100000")`.
