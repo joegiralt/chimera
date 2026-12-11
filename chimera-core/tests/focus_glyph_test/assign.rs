@@ -170,6 +170,7 @@ const ASSIGNED: &[(&str, &str, FocusGlyph)] = &[
     ("Theme", "TEXT", NONE),
     ("Theme", "FOLLOW", NONE),
     ("Theme", "ALGO_FIRST", NONE),
+    ("Theme", "CAMERA", NONE),
     ("Midi", "SYNC", NONE),
     ("Midi", "PUSH", SWITCH),
     ("Midi", "ECHO", SWITCH),
