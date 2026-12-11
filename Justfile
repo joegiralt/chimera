@@ -361,8 +361,9 @@ release-bin:
     T=thumbv7em-none-eabihf
     cargo_home="${CARGO_HOME:-$HOME/.cargo}"
     # Cargo can't see the wrapper; the cfg it can, so crates built without
-    # the wrapper (an old target dir, a CI cache) are never reused.
-    flags="['--cfg=one_metadata','--remap-path-prefix=$HOME=/build/hm','--remap-path-prefix=$cargo_home=/build/cargo','--remap-path-prefix=$PWD=/build/chimera']"
+    # it, or by an older one (an old target dir, a CI cache), are never
+    # reused. Bump the cfg's version whenever the wrapper changes.
+    flags="['--cfg=one_metadata_v1','--remap-path-prefix=$HOME=/build/hm','--remap-path-prefix=$cargo_home=/build/cargo','--remap-path-prefix=$PWD=/build/chimera']"
     mkdir -p target/release-bin
     for v in "" orbit; do
         if [ -n "$v" ]; then f="--features $v"; out=chimera-orbit; else f=""; out=chimera; fi

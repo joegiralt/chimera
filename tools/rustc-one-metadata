@@ -7,6 +7,10 @@
 # and symbol names, so layout, follow it. For target crates the value is
 # remade from the package, crate and features alone, so one commit builds
 # one image on any host. Host crates (build scripts, proc macros) pass.
+# It reads cargo's own argument forms only (`-C` `metadata=…`, `--target`
+# `x`); a miss shows as a failed same-image check in CI. Changing this file?
+# Bump `one_metadata_v1` in release-bin so cargo rebuilds with it.
+set -eu
 rustc=$1
 shift
 target=no
