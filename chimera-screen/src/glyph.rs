@@ -14,15 +14,15 @@ use chimera_core::ui::glyph::Gauge;
 use chimera_core::ui::theme;
 use embedded_graphics_core::pixelcolor::raw::{RawData, RawU16};
 
-/// Every glyph sits on the arc's centre line; the tallest still one is the
-/// arc's ring, this far above and below it.
+/// Every still glyph sits on the arc's centre line (STAFF on its own, a
+/// little higher); the tallest is the arc's ring, this far above and below.
 const HALF_H: i32 = theme::ARC_R + theme::ARC_WIDTH as i32;
 
 /// The box `gauge` takes on the unit's screen, by the firmware's layout:
 /// an animated one's own redraw box (`gauge_rect`); a still one from its
 /// leftmost column (`gauge_left`) to the right margin it sits flush with
 /// (the arc's ring, round its centre, to its own right), the arc's height
-/// about the centre line. `None`: no gauge.
+/// about its centre line. `None`: no gauge.
 pub fn glyph_box(gauge: &Gauge) -> Option<Rect> {
     if let Some((x, y, w, h)) = gauge_rect(gauge) {
         return Some(Rect::span(x, y, x + w, y + h));
@@ -32,12 +32,11 @@ pub fn glyph_box(gauge: &Gauge) -> Option<Rect> {
         Gauge::Arc { .. } => 2 * theme::ARC_CX - left,
         _ => theme::SCREEN_W - theme::MARGIN_X,
     };
-    Some(Rect::span(
-        left,
-        theme::ARC_CY - HALF_H,
-        right,
-        theme::ARC_CY + HALF_H,
-    ))
+    let centre = match gauge {
+        Gauge::Staff { .. } => theme::STAFF_CY,
+        _ => theme::ARC_CY,
+    };
+    Some(Rect::span(left, centre - HALF_H, right, centre + HALF_H))
 }
 
 impl Mirror {

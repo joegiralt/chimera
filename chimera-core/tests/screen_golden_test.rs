@@ -232,11 +232,11 @@ const GOLDENS: &[(&str, u64)] = &[
     ("row_osc_ops", 0xc1e38af115bc0f25),
     ("row_amp", 0xd04051edfa5af421),
     // New: VA OSC1 and OSC2 under STACK and ROW; the ROW bar says OSC1 / OSC2, not OSCILLATOR n.
-    ("va_osc1", 0x04f0a670e078dcdc),
-    ("va_osc2", 0xf1a7c80888806eed),
+    ("va_osc1", 0xd1e3b5b0c3a7a4fa),
+    ("va_osc2", 0x8a5151f88fc586c3),
     // Then the row gains NOISE (ADR 0197): OSC1 · OSC2 · NOISE · PITCH.
-    ("row_va_osc1", 0x53cc71e7fbea6ed1),
-    ("row_va_osc2", 0xe5d5be5a79612575),
+    ("row_va_osc1", 0x01e9fb37113f3233),
+    ("row_va_osc2", 0x27885c19410d9a3f),
     ("env_a", 0x4e9f3138703615bb),
     ("env_b_env_ad", 0xcfb572705ac049f9),
     ("env_b_env_ahr", 0x8027de37baeab87c),
@@ -308,9 +308,9 @@ const GOLDENS: &[(&str, u64)] = &[
     ("mixer_sends", 0xd578b9a674b7fb77),
     // New for ADR 0324: the chorus's FLANGER moiré and PHASER ray gun.
     #[cfg(not(feature = "master-tape"))]
-    ("mixer_fx_chorus_flanger", 0x429c4b0b20c6cbb7),
+    ("mixer_fx_chorus_flanger", 0x004f6de6ed511017),
     #[cfg(not(feature = "master-tape"))]
-    ("mixer_fx_chorus_phaser", 0x5dea656b9028f294),
+    ("mixer_fx_chorus_phaser", 0x71ac935de9246064),
     // Re-recorded: TYPE in front (ADR 0202).
     #[cfg(not(feature = "master-tape"))]
     ("mixer_fx_delay", 0x0858ddab18f1090a),
@@ -377,9 +377,9 @@ const GOLDENS: &[(&str, u64)] = &[
     // the delay pages, GRAIN's among them (private #749), map seven nodes with MTP (private #756).
     // ADR 0324's chorus pages, with MTP on the map.
     #[cfg(feature = "master-tape")]
-    ("mixer_fx_chorus_flanger", 0xccdb9806b6c65165),
+    ("mixer_fx_chorus_flanger", 0xc3a1cd6a5b92ba85),
     #[cfg(feature = "master-tape")]
-    ("mixer_fx_chorus_phaser", 0x033b565c849410ce),
+    ("mixer_fx_chorus_phaser", 0x8cd33e76020e7a3e),
     #[cfg(feature = "master-tape")]
     ("mixer_fx_delay", 0x5b21af63949b68dc),
     #[cfg(feature = "master-tape")]

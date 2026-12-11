@@ -210,7 +210,7 @@ fn glyph_staff_page_moves_the_note() {
     let trnsp = ParamAddr::new(BlockRef::Algo, AlgoParams::TRANSPOSE);
     let ctx = SlotCtx::read(ui.params(), ui.selected_op());
     assert_eq!(view(ui.page_def(), 0, &ctx).addr(), Some(trnsp));
-    let note_y = |step: i32| theme::ARC_CY - step * theme::STAFF_GAP / 2;
+    let note_y = |step: i32| theme::STAFF_CY - step * theme::STAFF_GAP / 2;
     for (semis, step) in [
         (0i8, 0),
         (1, 0),

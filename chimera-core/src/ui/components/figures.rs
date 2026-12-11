@@ -27,7 +27,7 @@ pub(super) fn staff<D>(d: &mut D, step: f32, accidental: Accidental)
 where
     D: DrawTarget<Color = Rgb565>,
 {
-    let (cy, gap, nx) = (theme::ARC_CY, theme::STAFF_GAP, theme::STAFF_NOTE_X);
+    let (cy, gap, nx) = (theme::STAFF_CY, theme::STAFF_GAP, theme::STAFF_NOTE_X);
     for k in -1..=1 {
         draw::fill_rect(
             d,

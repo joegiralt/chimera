@@ -102,12 +102,11 @@ fn check_page(
                 continue;
             };
             assert_eq!(glyph_box(&gauge), Some(at));
-            // The level bar's handle once sat in the hint's row (a STAFF's
-            // low ledger lines and a deep braid reach it still).
+            // The level bar's handle, a low STAFF note and a deep braid once
+            // sat in the hint's row.
             let low = lowest_ink(&fb).unwrap_or(0);
-            let clear = !matches!(gauge, Gauge::LevelBar { .. }) || low < HINT_TOP;
             assert!(
-                clear,
+                low < HINT_TOP,
                 "{what} page {} cell {cell} frame {frame}: ink down to row {low}, in the hint's from {HINT_TOP} ({gauge:?})",
                 page.0
             );

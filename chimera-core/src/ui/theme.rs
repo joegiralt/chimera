@@ -200,12 +200,15 @@ pub const BUBBLE_H: i32 = 12;
 pub const BLEND_W: i32 = 96;
 pub const XF_ENDS_Y: i32 = ARC_CY + XF_CAP_H / 2 + 12;
 pub const XF_ENDS_GAP: i32 = 6;
-/// The STAFF glyph: three lines on the arc's centre line, flush with the
-/// right margin, `STAFF_GAP` apart (a notehead's height); the note sits
-/// at `STAFF_NOTE_X`, half a gap a step, its accidental to the left.
+/// The STAFF glyph: three lines on `STAFF_CY`, flush with the right
+/// margin, `STAFF_GAP` apart (a notehead's height); the note sits at
+/// `STAFF_NOTE_X`, half a gap a step, its accidental to the left. An
+/// octave down (7 steps) the notehead's foot is 4 gaps below the centre
+/// line, clear of the focus hint's row.
 pub const STAFF_W: i32 = 60;
 pub const STAFF_X: i32 = SCREEN_W - MARGIN_X - STAFF_W;
 pub const STAFF_GAP: i32 = 8;
+pub const STAFF_CY: i32 = crate::ui::hint::FOCUS_CAP_TOP - 1 - 4 * STAFF_GAP;
 pub const STAFF_NOTE_X: i32 = STAFF_X + STAFF_W / 2 + 8;
 /// The WAVE glyph's scope: a frame flush with the right margin on the
 /// arc's centre line; the trace keeps `WAVE_PAD` px inside it.
@@ -216,10 +219,11 @@ pub const WAVE_Y: i32 = ARC_CY - WAVE_H / 2;
 pub const WAVE_PAD: i32 = 5;
 /// VA's MODE scope: the WAVE scope's frame, wider, for two periods.
 pub const VA_MIX_W: i32 = 96;
-/// The chorus braid's box, flush with the right margin, as tall as the
-/// arc: the only pixels it redraws each frame.
+/// The chorus braid's box, flush with the right margin, round the arc's
+/// centre line down to the focus hint's row: the only pixels it redraws
+/// each frame.
 pub const BRAID_W: i32 = 80;
-pub const BRAID_H: i32 = 56;
+pub const BRAID_H: i32 = 2 * (crate::ui::hint::FOCUS_CAP_TOP - ARC_CY);
 pub const BRAID_X: i32 = SCREEN_W - MARGIN_X - BRAID_W;
 pub const BRAID_Y: i32 = ARC_CY - BRAID_H / 2;
 /// The delay rings' box, flush with the right margin, round about its

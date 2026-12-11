@@ -548,7 +548,11 @@ pub fn arc_gauge<D>(
     } else {
         (START, end.max(START + 1.0))
     };
-    arc(d, cx, cy, r, width, from, to - from, fill);
+    // A bipolar zero sweeps nothing: an empty arc would draw a stray tick
+    // at 6:00, in the focus hint's row. The caps mark it.
+    if to > from {
+        arc(d, cx, cy, r, width, from, to - from, fill);
+    }
     let cap = (width as i32) / 2;
     for a in [from, to] {
         let (px, py) = polar(cx, cy, r as f32, (a + 90.0) / 360.0);
