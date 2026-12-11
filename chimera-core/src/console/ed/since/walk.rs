@@ -4,7 +4,7 @@
 use core::fmt::{self, Write};
 
 use super::super::EdAddr;
-use super::super::value::{block, line, reading};
+use super::super::value::{block, dimmed, line, reading};
 use super::clients::Slot;
 use super::clock::Again;
 use super::slots::block_at;
@@ -50,6 +50,9 @@ pub(super) fn values(
     if let Pass::Beside = pass {
         return Ok(());
     }
+    // The refused choice the box dims, once: a slot's bits are its code
+    // while it shows there, so a hold that comes or goes is told.
+    let shown = ui.held_choice();
     let (mut slot, mut b) = (0usize, 0);
     while let Some(at) = block_at(c.schema, b) {
         b += 1;
@@ -67,7 +70,11 @@ pub(super) fn values(
         };
         let mut i = 0;
         while let Some(id) = at.id_at(i) {
-            let now = Bits(blk.get(id).to_bits());
+            let a = EdAddr::new(at, id);
+            let now = match a.and_then(|a| dimmed(shown, ui, a)) {
+                Some(s) => Bits::held(s.held.code()),
+                None => Bits(blk.get(id).to_bits()),
+            };
             if c.described.has_slot(slot + i)
                 && let Some(last) = c.last.get_mut(slot + i)
             {
@@ -84,10 +91,10 @@ pub(super) fn values(
                     *last = now;
                     c.unsaid.said(Slot(slot + i), moved);
                 }
-                if let Some(a) = EdAddr::new(at, id)
-                    && let Some((norm, stored, text)) = reading(a, ui, own, delay)
+                if let Some(a) = a
+                    && let Some(r) = reading(a, ui, own, delay, shown)
                 {
-                    line(a, norm, stored, text.as_str(), w)?;
+                    line(a, &r, w)?;
                 }
             }
             i += 1;

@@ -14,6 +14,7 @@
 //! part <n> <ENGINE>                       PART, whole
 //! panel <name> <variant>
 //! val <addr> <normalized> <stored> "<text>"
+//! held <addr> <normalized> "<text>"       (a refused choice the box dims)
 //! source "<text>"
 //! routes <n>                              ROUTES, whole
 //! route <SRC>:<DEST> <amount> "<text>"
@@ -153,6 +154,13 @@ impl Bits {
     /// Never a stored value (an f32 NaN): a block the Sound lacks, so a
     /// block that appears is reported whatever it holds.
     const ABSENT: Bits = Bits(u32::MAX);
+
+    /// A refused choice the box dims in the slot's cell, by its code: a
+    /// quiet NaN no stored value is, nor `ABSENT`.
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.held"))]
+    const fn held(code: u8) -> Bits {
+        Bits(0x7FC0_0100 | code as u32)
+    }
 }
 
 /// The values PART keeps: one for each param of every block the followed
