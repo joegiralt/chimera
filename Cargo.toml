@@ -127,10 +127,16 @@ opt-level = 1
 opt-level = 1
 
 # The check gates run chimera-tools on every `just check` (chimera#81):
-# optimised, with the regex engine, they beat the Python tools they replace.
+# optimised, with the regex crates, they beat the Python tools they replace.
 [profile.dev.package.chimera-tools]
 opt-level = 2
+[profile.dev.package.regex]
+opt-level = 2
 [profile.dev.package.regex-automata]
+opt-level = 2
+[profile.dev.package.aho-corasick]
+opt-level = 2
+[profile.dev.package.memchr]
 opt-level = 2
 
 # Release profile for firmware: fat LTO in one codegen unit (ADR 0089).

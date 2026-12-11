@@ -25,8 +25,8 @@ chimera-desktop/     — simulator (minifb window, cpal audio) and importers
 chimera-utils/       — host tools: A/B renders, clips, budget measures
 chimera-bootloader/  — Chimera's own jump stub (bootloader.bin), never shipped
 (editor)             — the Elm browser editor and site live in joegiralt/chimera-releases (`editor/`)
-chimera-tools/       — the check tools (file size, ratchets, headers)
-tools/               — Python checks and the USB tool (chimera-usb.py)
+chimera-tools/       — the checks, budgets and release tools
+tools/               — the USB tool (chimera-usb.py) and the checks' data
 ```
 
 ## Task runner

@@ -303,9 +303,7 @@ fn release_ships_nrpn_json_fresh_and_current() {
         r#"cmp -s "$out/NRPN.json" docs/guide/NRPN.json"#,
         "sha256sum CHIMERA.BIN CHIMERA.BK2 NRPN.json factory-v1.zip",
         // The version it names is the release's, and so is the workspace's.
-        r#""$V" "$out/NRPN.json""#,
-        r#"["workspace"]["package"]["version"]"#,
-        r#"json.load(open(path))["firmware"]"#,
+        r#"{{tools}} release-version "$V" "$out/NRPN.json""#,
     ] {
         assert!(body.contains(want), "{want}");
     }
