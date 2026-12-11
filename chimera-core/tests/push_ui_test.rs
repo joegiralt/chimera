@@ -328,9 +328,10 @@ fn takes_push(ui: &UiState, slot: usize) -> bool {
 }
 
 /// The editor's double-click on `cell`: `ed set <addr> default`, applied
-/// as the UI pass applies it; the cell's stored value after.
-fn double_click(ui: Box<UiState>, cell: ParamAddr, slot: usize) -> f32 {
-    let mut fake = Fake::new();
+/// as the UI pass applies it; the cell's stored value after. `fake` is
+/// one console kept across cells: its `ed` state lists each engine's
+/// addresses once.
+fn double_click(fake: &mut Fake, ui: Box<UiState>, cell: ParamAddr, slot: usize) -> f32 {
     fake.ui = ui;
     let part = PartId::ALL[0];
     let addr = if cell.block.is_pad() {
@@ -339,7 +340,7 @@ fn double_click(ui: Box<UiState>, cell: ParamAddr, slot: usize) -> f32 {
         EdAddr::shown(cell, Round::Shared)
     }
     .unwrap();
-    let said = ask(&mut fake, &format!("ed set {addr} default\n"));
+    let said = ask(fake, &format!("ed set {addr} default\n"));
     assert_eq!(said, "OK queued\n", "{addr}");
     chimera_core::bank2::DOOR_CELL.open_host_if_linked();
     chimera_core::bank2::ed_apply(fake.ed.as_mut().unwrap(), &mut fake.ui);
@@ -360,6 +361,7 @@ fn every_push_lands_where_a_fresh_sound_is() {
         EngineType::Tape,
         EngineType::Drum,
     ] {
+        let mut console = Fake::new();
         for choice in choices(engine) {
             for at in pages(&fresh(engine, choice, None)) {
                 let held = fresh(engine, choice, Some(at)).stored_values_for_test();
@@ -403,7 +405,7 @@ fn every_push_lands_where_a_fresh_sound_is() {
                         };
                         feed(&mut editor, turn);
                     }
-                    let clicked = double_click(editor, cell.unwrap(), slot);
+                    let clicked = double_click(&mut console, editor, cell.unwrap(), slot);
                     if (clicked - want).abs() > 1e-5 {
                         bad.push(format!(
                             "{engine:?} {choice:?} {} {cell:?}: double-clicked {clicked}, fresh {want}",
