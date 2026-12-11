@@ -105,8 +105,8 @@ impl FrameRate {
     }
 
     /// The datasheet's nominal rate, in mHz.
-    pub const fn nominal_mhz(self) -> u32 {
-        (615_000_000u64 / (self.clocks as u64 * 324)) as u32
+    pub fn nominal_mhz(self) -> u32 {
+        615_000_000 / (u32::from(self.clocks) * 324)
     }
 }
 

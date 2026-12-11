@@ -315,16 +315,20 @@ impl AlgoFirst {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Camera {
     /// The refresh the panel has always had.
-    Off = 0,
+    Off,
     /// 30 or 60 fps, a 1/60 or 1/120 s shutter.
-    Hz60 = 1,
+    Hz60,
     /// 25 or 50 fps, a 1/50 or 1/100 s shutter.
-    Hz50 = 2,
+    Hz50,
 }
 
 impl DiskCode for Camera {
     fn disk_code(self) -> u8 {
-        self as u8
+        match self {
+            Camera::Off => 0,
+            Camera::Hz60 => 1,
+            Camera::Hz50 => 2,
+        }
     }
 
     fn disk_ident(self) -> &'static str {
@@ -336,7 +340,12 @@ impl DiskCode for Camera {
     }
 
     fn from_disk_code(c: u8) -> Option<Self> {
-        Camera::ALL.get(c as usize).copied()
+        match c {
+            0 => Some(Camera::Off),
+            1 => Some(Camera::Hz60),
+            2 => Some(Camera::Hz50),
+            _ => None,
+        }
     }
 }
 
@@ -686,7 +695,11 @@ impl Block for ThemeSettings {
             Self::ALGO_FIRST => {
                 self.algo_first = AlgoFirst::ALL[(i as usize).min(AlgoFirst::ALL.len() - 1)]
             }
-            Self::CAMERA => self.camera = Camera::ALL[(i as usize).min(Camera::ALL.len() - 1)],
+            Self::CAMERA => {
+                if let Some(c) = Camera::from_disk_code(i) {
+                    self.camera = c;
+                }
+            }
             _ => {}
         }
     }
