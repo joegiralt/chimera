@@ -14,8 +14,9 @@
 //! note, and fails it under CI (`CI` 1 or true), where a skip would pass
 //! every list unchecked.
 
-use crate::repo::{RepoPath, git, switch};
+use crate::repo::{self, RepoPath, git, git_in, switch};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 /// A ratchet list: each file's allowed count.
 pub type Baseline = BTreeMap<RepoPath, u64>;
@@ -24,12 +25,57 @@ pub type Counts = BTreeMap<RepoPath, u64>;
 /// Renames since the base: new path to old.
 pub type Moves = BTreeMap<RepoPath, RepoPath>;
 
+/// A 1-based column counted in characters, as clippy gives them; byte
+/// offsets into a line become one only through `CharColumn::before`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CharColumn(u64);
+
+impl CharColumn {
+    /// A column clippy's JSON gives.
+    pub const fn new(column: u64) -> Self {
+        Self(column)
+    }
+
+    /// The column of the last character of `line` before byte `byte`
+    /// (0 at the start): a span `[start, end)` of bytes holds the columns
+    /// `before(start) < column <= before(end)`.
+    pub fn before(line: &str, byte: usize) -> Self {
+        Self(
+            line.get(..byte)
+                .map_or(0, |head| head.chars().count() as u64),
+        )
+    }
+}
+
 /// One place a lint flags: file, line and column (1-based).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place {
     pub path: RepoPath,
     pub line: u64,
-    pub column: u64,
+    pub column: CharColumn,
+}
+
+/// Whether a list is held to its copy at the merge base: the shipped
+/// lists are; a list given on the command line (a test's) is not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BaseComparison {
+    Held,
+    Skipped,
+}
+
+/// Where the tool runs: under CI a missing merge base fails, since a skip
+/// would pass every list unchecked; elsewhere it is a note.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Runner {
+    Ci,
+    Local,
+}
+
+impl Runner {
+    /// `CI` set to 1 or true.
+    pub fn detect() -> Self {
+        if switch("CI") { Self::Ci } else { Self::Local }
+    }
 }
 
 /// The ref the merge base is taken with.
@@ -54,24 +100,44 @@ pub fn merge_base() -> Option<String> {
     git(&["merge-base", "HEAD", &base_ref()]).map(|found| found.trim().to_owned())
 }
 
-/// `path`'s text at commit `base`, or None.
-fn text_at(base: &str, path: &str) -> Option<String> {
-    git(&["show", &format!("{base}:{path}")])
+/// `path`'s text at commit `base` in the checkout at `root`, or None.
+fn text_at(root: &Path, base: &str, path: &str) -> Option<String> {
+    git_in(root, &["show", &format!("{base}:{path}")])
 }
 
-/// Renames from `git diff -M` between `base` (HEAD if None) and the
-/// working tree.
+/// Renames from `git diff -M -z` between `base` (HEAD if None) and the
+/// working tree (NUL-separated, so no name is quoted).
 pub fn renames(base: Option<&str>) -> Moves {
-    let listing = git(&["diff", "-M", "--name-status", base.unwrap_or("HEAD")]).unwrap_or_default();
-    listing
-        .lines()
-        .filter_map(|row| match row.split('\t').collect::<Vec<_>>().as_slice() {
-            [status, old, new] if status.starts_with('R') => {
-                Some((RepoPath::new(*new), RepoPath::new(*old)))
+    renames_in(&repo::root(), base)
+}
+
+fn renames_in(root: &Path, base: Option<&str>) -> Moves {
+    let listing = git_in(
+        root,
+        &["diff", "-M", "-z", "--name-status", base.unwrap_or("HEAD")],
+    )
+    .unwrap_or_default();
+    parse_renames(&listing)
+}
+
+/// `git diff -M -z --name-status`'s renames: `R<score>`, old and new path,
+/// each NUL-ended; the other statuses one path each.
+fn parse_renames(listing: &str) -> Moves {
+    let mut moved = Moves::new();
+    let mut fields = listing.split('\0').filter(|field| !field.is_empty());
+    while let Some(status) = fields.next() {
+        if status.starts_with('R') || status.starts_with('C') {
+            let (Some(old), Some(new)) = (fields.next(), fields.next()) else {
+                break;
+            };
+            if status.starts_with('R') {
+                moved.insert(RepoPath::new(new), RepoPath::new(old));
             }
-            _ => None,
-        })
-        .collect()
+        } else {
+            fields.next();
+        }
+    }
+    moved
 }
 
 fn old_to_new(moved: &Moves) -> BTreeMap<&RepoPath, &RepoPath> {
@@ -170,31 +236,37 @@ pub fn against_base(
     new_paths: NewPaths,
     what: &str,
 ) -> Result<BaseCheck, String> {
-    against(
-        merge_base().as_deref(),
-        &base_ref(),
-        switch("CI"),
-        relative,
-        head,
-        new_paths,
-        what,
-    )
+    let (commit, sought, root) = (merge_base(), base_ref(), repo::root());
+    let base = Base {
+        commit: commit.as_deref(),
+        sought: &sought,
+        runner: Runner::detect(),
+        root: &root,
+    };
+    against(&base, relative, head, new_paths, what)
 }
 
-/// `against_base` with the merge base (None: none found), the ref it was
-/// sought with and whether this is CI given.
+/// Where a list is compared: the merge base (None: none found) in the
+/// checkout at `root`, the ref it was sought with, and where this runs.
+struct Base<'base> {
+    commit: Option<&'base str>,
+    sought: &'base str,
+    runner: Runner,
+    root: &'base Path,
+}
+
+/// `against_base` at `base`.
 fn against(
-    base: Option<&str>,
-    base_name: &str,
-    under_ci: bool,
+    base: &Base<'_>,
     relative: &str,
     head: &Baseline,
     new_paths: NewPaths,
     what: &str,
 ) -> Result<BaseCheck, String> {
-    let Some(base) = base else {
-        let why = format!("{what}: no merge base with {base_name}");
-        if under_ci {
+    let root = base.root;
+    let Some(commit) = base.commit else {
+        let why = format!("{what}: no merge base with {}", base.sought);
+        if base.runner == Runner::Ci {
             return Ok(BaseCheck {
                 errors: vec![format!(
                     "{why}: CI must compare (fetch-depth 0, CHIMERA_RATCHET_BASE)"
@@ -207,7 +279,7 @@ fn against(
             note: Some(format!("{why}, base comparison skipped")),
         });
     };
-    let Some(text) = text_at(base, relative) else {
+    let Some(text) = text_at(root, commit, relative) else {
         return Ok(BaseCheck {
             errors: Vec::new(),
             note: Some(format!(
@@ -215,7 +287,14 @@ fn against(
             )),
         });
     };
-    let errors = compare(&load(&text)?, head, &renames(Some(base)), new_paths, what);
+    let at_base = load(&text, &format!("{relative} at merge base {commit}"))?;
+    let errors = compare(
+        &at_base,
+        head,
+        &renames_in(root, Some(commit)),
+        new_paths,
+        what,
+    );
     Ok(BaseCheck { errors, note: None })
 }
 
@@ -223,25 +302,27 @@ fn against(
 /// flagged name starts in it (1-based, in characters).
 pub struct SpanText<'text> {
     pub text: &'text str,
-    pub highlight_start: u64,
+    pub highlight_start: CharColumn,
 }
 
 /// Each place one of `codes` flags in clippy's JSON lines
 /// (`--message-format=json`), workspace files only, each place once;
-/// `skip` leaves a place out by its span's first text line.
+/// `skip` leaves a place out by its span's first text line. `source`
+/// names the records (a file) in an error.
 pub fn findings<'line>(
     messages: impl IntoIterator<Item = &'line str>,
+    source: &str,
     codes: &BTreeSet<&str>,
     skip: Option<&dyn Fn(&SpanText<'_>) -> bool>,
 ) -> Result<BTreeSet<Place>, String> {
     let mut places = BTreeSet::new();
-    for raw in messages {
+    for (number, raw) in messages.into_iter().enumerate() {
         let raw = raw.trim();
         if !raw.starts_with('{') {
             continue;
         }
-        let record: serde_json::Value =
-            serde_json::from_str(raw).map_err(|error| format!("clippy JSON: {error}"))?;
+        let record: serde_json::Value = serde_json::from_str(raw)
+            .map_err(|error| format!("{source}:{}: clippy JSON: {error}", number + 1))?;
         if record.get("reason").and_then(serde_json::Value::as_str) != Some("compiler-message") {
             continue;
         }
@@ -277,10 +358,12 @@ pub fn findings<'line>(
                         .and_then(|text| text.get("text"))
                         .and_then(serde_json::Value::as_str)
                         .unwrap_or_default(),
-                    highlight_start: first
-                        .and_then(|text| text.get("highlight_start"))
-                        .and_then(serde_json::Value::as_u64)
-                        .unwrap_or(0),
+                    highlight_start: CharColumn::new(
+                        first
+                            .and_then(|text| text.get("highlight_start"))
+                            .and_then(serde_json::Value::as_u64)
+                            .unwrap_or(0),
+                    ),
                 };
                 if skip(&text) {
                     continue;
@@ -294,7 +377,7 @@ pub fn findings<'line>(
             places.insert(Place {
                 path: RepoPath::new(normpath(file)),
                 line: number("line_start"),
-                column: number("column_start"),
+                column: CharColumn::new(number("column_start")),
             });
         }
     }
@@ -330,8 +413,9 @@ pub fn per_file(places: &BTreeSet<Place>) -> Counts {
     counts
 }
 
-/// A baseline: `<path> <count>` a line, `#` comments.
-pub fn load(text: &str) -> Result<Baseline, String> {
+/// A baseline: `<path> <count>` a line, `#` comments. `source` names it
+/// (a file, or a file at a commit) in an error.
+pub fn load(text: &str, source: &str) -> Result<Baseline, String> {
     let mut allowed = Baseline::new();
     for (number, raw) in text.lines().enumerate().map(|(idx, raw)| (idx + 1, raw)) {
         let line = raw.split('#').next().unwrap_or_default().trim();
@@ -340,7 +424,7 @@ pub fn load(text: &str) -> Result<Baseline, String> {
         }
         let fields: Vec<&str> = line.split_whitespace().collect();
         let [path, count] = fields.as_slice() else {
-            return Err(format!("line {number}: want `<path> <count>`: {raw:?}"));
+            return Err(format!("{source}:{number}: want `<path> <count>`: {raw:?}"));
         };
         let Some(count) = count
             .bytes()
@@ -348,10 +432,10 @@ pub fn load(text: &str) -> Result<Baseline, String> {
             .then(|| count.parse::<u64>().ok())
             .flatten()
         else {
-            return Err(format!("line {number}: want `<path> <count>`: {raw:?}"));
+            return Err(format!("{source}:{number}: want `<path> <count>`: {raw:?}"));
         };
         if allowed.insert(RepoPath::new(*path), count).is_some() {
-            return Err(format!("line {number}: {path} twice"));
+            return Err(format!("{source}:{number}: {path} twice"));
         }
     }
     Ok(allowed)

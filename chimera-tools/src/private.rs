@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What is never published (ADR 0349): ledgers, reports, research notes,
-//! agent memory, build output, private factory data.
+//! agent memory, build output, private factory data. Keep in step with
+//! tools/oss_export.py's `private` until the scan moves here too
+//! (chimera#81): then it is one list.
 
 const EXCLUDE_PREFIXES: [&str; 4] = [
     "reports/",
