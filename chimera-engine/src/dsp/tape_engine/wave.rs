@@ -33,7 +33,7 @@
 
 use chimera_hal::BLOCK_SIZE;
 
-use super::params::Way;
+use super::params::{Takes, Way};
 use super::read::{Pos, SourceView};
 use crate::dsp::algo::math::{clampf, exp2};
 
@@ -135,11 +135,11 @@ pub fn next_level(log2_n: u32, step: f32, top: u32) -> u32 {
     l
 }
 
-/// `m` plays `v`: its shape (`Way::plays`), and on WAVE a table whose
+/// `takes` plays `v`: its shape (`Takes::plays`), and on WAVE a table whose
 /// frames fit its count.
-pub fn playable(m: Way, v: &SourceView<'_>) -> bool {
+pub fn playable(takes: Takes, v: &SourceView<'_>) -> bool {
     let d = v.desc();
-    m.plays(d.shape()) && (m != Way::Wave || top_of(v.frames(), d.count()).is_some())
+    takes.plays(d.shape()) && (takes.way() != Way::Wave || top_of(v.frames(), d.count()).is_some())
 }
 
 /// The output's share at `cycles` a sample: 1 to `FADE_CYCLES`, 0 from
@@ -211,7 +211,7 @@ impl Wave {
     pub fn on(v: &SourceView<'_>, cycles: f32) -> Wave {
         let count = v.desc().count();
         let top = match top_of(v.frames(), count) {
-            Some(top) if playable(Way::Wave, v) => top,
+            Some(top) if playable(Takes::WAVE, v) => top,
             _ => return Wave::IDLE,
         };
         Wave {

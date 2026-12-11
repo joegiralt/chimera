@@ -21,7 +21,7 @@ use chimera_core::dsp::tape_engine::wave::{
     note_on_level, nyquist_gain, playable, stored_log2, top_of,
 };
 use chimera_core::dsp::tape_engine::{Probe, TapeEngine, TapeEngineParams};
-use chimera_core::dsp::tape_engine::{TapeMachine, Way};
+use chimera_core::dsp::tape_engine::{Takes, TapeMachine, Way};
 use chimera_hal::BLOCK_SIZE;
 use common::tape::{held_plain, held_transwave, power_bh, sine};
 
@@ -730,13 +730,14 @@ fn plain_source_is_not_playable() {
     let tv = SourceView::strict(&tw).unwrap();
     let cut = &tw[..tw.len() - 3];
     let cv = SourceView::strict(cut).unwrap();
-    assert!(!playable(Way::Wave, &pv));
-    assert!(playable(Way::Wave, &tv));
-    assert!(!playable(Way::Wave, &cv), "frames short of its count");
+    assert!(!playable(Takes::WAVE, &pv));
+    assert!(playable(Takes::WAVE, &tv));
+    assert!(!playable(Takes::WAVE, &cv), "frames short of its count");
     for m in Way::ALL {
         if m != Way::Wave {
+            let (machine, d, tron) = m.parts();
             for v in [&pv, &tv, &cv] {
-                assert!(playable(m, v), "{m:?}");
+                assert!(playable(Takes::of(machine, d, tron), v), "{m:?}");
             }
         }
     }

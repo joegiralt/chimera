@@ -478,6 +478,81 @@ fn a_note_that_waited_past_its_end_starts_no_stream() {
     assert_eq!(rings.wants().count(), 0, "no slot asked");
 }
 
+/// WALK FORWARD with TRON on at LENGTH 0: 0.25 s of tape.
+fn tron_short() -> TapeEngineParams {
+    TapeEngineParams {
+        tron: chimera_core::dsp::tape_engine::Tron::On,
+        size: 0.0,
+        ..one_hold()
+    }
+}
+
+/// private #760: a streamed TRON note that waited on its moving source plays
+/// only what is left of its tape: it runs out when the same note started on
+/// time does.
+#[test]
+fn a_tron_note_that_waited_runs_out_on_time() {
+    let whole = held_plain(&sine(RATE, 300.0, FRAMES), RATE);
+    let p = tron_short();
+    let run = |wait: usize| {
+        let (rings, third) = rings();
+        let st = Stream::new(&rings, &third, &whole, 0);
+        let src = OneSource::new(&st.card.held(&[0], HF));
+        let mut pl = Played::new(st, src, &[(0, p)]);
+        if wait > 0 {
+            pl.src.close();
+        }
+        pl.on(0, 60);
+        let mut bus = Vec::new();
+        for k in 0..400 {
+            if k == wait && wait > 0 {
+                pl.src.open();
+            }
+            pl.block();
+            bus.extend_from_slice(pl.rig.inst.part_bus(0));
+        }
+        bus.iter().rposition(|y| y.abs() > 1e-3).unwrap_or(0)
+    };
+    let (on_time, late) = (run(0), run(40));
+    assert!(on_time > 0, "the note plays");
+    assert!(
+        late.abs_diff(on_time) <= BLOCK_SIZE,
+        "late note ends at {late}, on time at {on_time}"
+    );
+}
+
+/// private #760: one that waited past its whole tape is over when the gate
+/// opens: no cursor starts on it.
+#[test]
+fn a_tron_note_that_waited_past_its_tape_starts_no_stream() {
+    let whole = held_plain(&sine(RATE, 300.0, FRAMES), RATE);
+    let (rings, third) = rings();
+    let mut st = Stream::new(&rings, &third, &whole, 0);
+    let mut src = OneSource::new(&st.card.held(&[0], HF));
+    let p = tron_short();
+    let mut slot = MaybeUninit::uninit();
+    let e = deck(&mut slot);
+    let mut b = [0.0; BLOCK_SIZE];
+    src.close();
+    // 0.25 s of tape, and a few blocks more.
+    let wait = SR as usize / 4 / BLOCK_SIZE + 4;
+    for k in 0..wait {
+        st.with(V, |port| {
+            if k == 0 {
+                e.start(60, &p, &src.view(), SR, Some(port));
+            }
+            e.play(&mut b, &p, &src.view(), SR, Some(port));
+        });
+        st.now += 1;
+    }
+    assert!(e.is_active() && !e.streams(), "gated");
+    src.open();
+    st.with(V, |port| e.play(&mut b, &p, &src.view(), SR, Some(port)));
+    assert!(!e.is_active() && !e.streams(), "over on its first block");
+    assert!(b.iter().all(|&y| y == 0.0));
+    assert_eq!(rings.source(V), None, "no stream named on the ring");
+}
+
 /// private #595 (b): one that doesn't fit when its source reads is refused, the
 /// voice freed, counted; the held notes play on.
 #[test]

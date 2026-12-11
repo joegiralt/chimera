@@ -71,7 +71,7 @@ impl SourceState {
             notes: None,
         };
         match pool.source_view(r) {
-            Some(v) if wave::playable(p.way(), &v) => held,
+            Some(v) if wave::playable(p.takes(), &v) => held,
             Some(_) if p.machine == TapeMachine::Wave => SourceState::NotWaveTable,
             None if pool.streamed(r) => match tape_engine::needs_ram(p) {
                 Some(n) => SourceState::NeedsRam(n),
