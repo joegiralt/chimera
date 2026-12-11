@@ -28,7 +28,8 @@ import subprocess
 import sys
 
 # Never published: ledgers, reports, research notes, agent memory, build
-# output, private factory data.
+# output, private factory data. Keep in step with chimera-tools/src/private.rs
+# (the headers check's copy) until the scan is ported too (chimera#81).
 EXCLUDE_PREFIXES = (
     "reports/",
     "research_notes/",
