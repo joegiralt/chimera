@@ -80,9 +80,15 @@ impl Aim {
         note: DelayNote::new(0),
     };
 
+    /// Without ORBIT there is no clock to follow (private #367): SYNC
+    /// plays FREE, whatever is stored.
     pub fn of(p: &DelayParams) -> Self {
         Self {
-            sync: p.sync(),
+            sync: if cfg!(feature = "orbit") {
+                p.sync()
+            } else {
+                DelaySync::Free
+            },
             note: p.note(),
         }
     }
@@ -345,6 +351,8 @@ mod tests {
 
     /// A head on its time with a glide's speed left over doesn't rest
     /// there: it takes one block to stop, back on its time, and then rests.
+    /// SYNC's: it plays FREE without ORBIT (private #367).
+    #[cfg(feature = "orbit")]
     #[test]
     fn a_stale_speed_is_stopped() {
         let (mut d, p) = warm();

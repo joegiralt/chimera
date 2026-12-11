@@ -259,7 +259,12 @@ impl SlotCtx {
     pub fn on_delay(self, fx: &DelayParams) -> Self {
         Self {
             delay: fx.kind(),
-            delay_sync: fx.sync(),
+            // No clock without ORBIT: TIME turns ms (private #367).
+            delay_sync: if cfg!(feature = "orbit") {
+                fx.sync()
+            } else {
+                DelaySync::Free
+            },
             ..self
         }
     }
