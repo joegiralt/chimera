@@ -119,6 +119,25 @@ pub static SYS_ALGO_PAGES: BlockDef = BlockDef {
     ],
 };
 
+/// SETTINGS › PERSONALIZE › CAMERA: the panel's refresh for filming it
+/// (ADR 0398). Held in the THEME block, stored in SYSTEM with it.
+pub static SYS_CAMERA: BlockDef = BlockDef {
+    // Never used before: the new top, one more focus slot (`MAX_PAGES`).
+    id: 122,
+    name: "Camera",
+    short: "CAM",
+    layout: PageLayout::CellGrid,
+    viz: VizType::None,
+    params: [
+        ParamSlot::param(BlockRef::Theme, ThemeSettings::CAMERA),
+        EMPTY,
+        EMPTY,
+        EMPTY,
+        EMPTY,
+        EMPTY,
+    ],
+};
+
 /// SETTINGS › PERSONALIZE › PAD FOLLOW: whether a live hit moves KIT's pad
 /// (ADR 0268). Held in the THEME block, stored in SYSTEM with it.
 pub static SYS_FOLLOW: BlockDef = BlockDef {
