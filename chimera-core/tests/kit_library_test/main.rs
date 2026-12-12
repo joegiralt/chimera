@@ -11,6 +11,7 @@
 mod common;
 mod shipped;
 mod slot;
+mod update;
 
 use std::ops::ControlFlow;
 

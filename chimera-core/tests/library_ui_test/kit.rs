@@ -277,3 +277,60 @@ fn a_slot_load_asks_about_the_sound_then_the_kit() {
     tap(&mut rig.ui, ButtonId::Edit);
     assert_eq!(kit_asked(&rig), Some(true), "REPLACE, then the kit's");
 }
+
+/// P1, P2 and P3 on one DRUM slot, its kit theirs, P1's Sound edited and
+/// `own` with a kit edit of its own; P1 saves over the slot by
+/// SAVE PART FIRST, under a load of INIT ALGO.
+fn saved_over_shared(own: &[PartId]) -> Rig {
+    use chimera_core::dsp::drum::types::{Machine, PadId};
+    use chimera_core::project::test_support::save_part_to;
+    use chimera_core::project::{PartFrom, PartSource, ReplaceGuard};
+    let mut rig = kit_rig();
+    let template = rig.ui.template();
+    let project = rig.ui.project_mut();
+    let slot = project.pool().first_free().unwrap();
+    save_part_to(project, P1, slot);
+    for part in [PartId::ALL[1], PartId::ALL[2]] {
+        let from = PartFrom::Slot(slot);
+        let checked = ReplaceGuard::check(project, template, PartSource { part, from });
+        project.replace_part(checked.unwrap()).unwrap();
+    }
+    for &part in own {
+        project
+            .kit_mut(part)
+            .pad_mut(PadId::ALL[1])
+            .set_machine(Machine::PlainNoise.into());
+    }
+    rig.edit_part();
+    rig.ui.load_for_test(PartSource {
+        part: P1,
+        from: PartFrom::Init(EngineType::Algo),
+    });
+    assert_eq!(rig.ui.prompt_kind_for_test(), Some(AskKind::ReplacePart));
+    tap(&mut rig.ui, ButtonId::Edit);
+    assert_eq!(
+        rig.ui.project().part(P1).sound.engine(),
+        EngineType::Algo,
+        "saved, then loaded"
+    );
+    rig
+}
+
+/// UPDATE is offered to P3 alone: P2's own kit edit would go (ADR 0402).
+#[test]
+fn update_leaves_out_a_part_with_its_own_kit_edit() {
+    let mut rig = saved_over_shared(&[PartId::ALL[1]]);
+    let kept = *rig.ui.project().kit(PartId::ALL[1]);
+    assert_eq!(rig.ui.prompt_kind_for_test(), Some(AskKind::UpdateStale));
+    let (question, why) = rig.ui.prompt_words_for_test().unwrap();
+    let words = format!("{} {}", question.as_str(), why.as_str());
+    assert!(words.contains("P3") && !words.contains("P2"), "{words}");
+    tap(&mut rig.ui, ButtonId::Edit);
+    assert_eq!(*rig.ui.project().kit(PartId::ALL[1]), kept);
+}
+
+#[test]
+fn update_does_not_open_with_no_part_to_update() {
+    let rig = saved_over_shared(&[PartId::ALL[1], PartId::ALL[2]]);
+    assert!(!rig.ui.prompt_open(), "nothing it may update");
+}

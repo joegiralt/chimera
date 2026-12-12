@@ -160,7 +160,7 @@ fn a_slot_with_no_kit_leaves_the_parts() {
 }
 
 /// A DRUM Part's edited kit saved into a new slot: the slot.
-fn saved_to_a_slot(proj: &mut Project, part: PartId) -> chimera_core::project::SlotId {
+pub(super) fn saved_to_a_slot(proj: &mut Project, part: PartId) -> chimera_core::project::SlotId {
     use chimera_core::project::Origin;
     let new_slot = part_actions(proj, part)
         .iter()
@@ -174,7 +174,7 @@ fn saved_to_a_slot(proj: &mut Project, part: PartId) -> chimera_core::project::S
 }
 
 /// Part `part` loads `slot`, whatever the guard asks.
-fn load_slot(
+pub(super) fn load_slot(
     proj: &mut Project,
     template: TemplateCrc,
     part: PartId,

@@ -15,7 +15,7 @@ use super::super::codec::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put
 use super::super::{Origin, PartFrom, PartId, PartSet, PartSource, Project, SlotId};
 use super::{
     FileKit, KitBytes, KitCrc, KitEnd, KitFound, KitLanding, KitMark, KitRisk, KitScan, KitSeen,
-    Ready,
+    Ready, SavedOver,
 };
 
 /// `kit`'s records, and their CRC: the mark of what was written.
@@ -105,17 +105,23 @@ fn tail_crc(records: &[u8]) -> KitCrc {
     KitCrc(records_crc(records, |_| Ok(())))
 }
 
-/// `KitDoor::kit_moved`.
+/// `KitDoor::weigh_save`. A Part with Part `saving`'s kit has nothing to
+/// lose or land.
 #[inline(never)]
 #[optimize(size)]
-pub(super) fn kit_moved(project: &Project, parts: PartSet, saving: PartId) -> PartSet {
+pub(super) fn weigh_save(project: &Project, parts: PartSet, saving: PartId) -> SavedOver {
     let kit = project.kits.kit(saving);
-    parts
-        .iter()
-        .filter(|&part| {
-            matches!(seen(project, part), KitSeen::InSlot(_)) && project.kits.kit(part) != kit
-        })
-        .fold(PartSet::EMPTY, PartSet::with)
+    let holds_kit = project.part(saving).sound.engine() == EngineType::Drum;
+    let mut over = SavedOver::NONE;
+    for part in parts.iter().filter(|&part| project.kits.kit(part) != kit) {
+        match seen(project, part) {
+            KitSeen::InSlot(_) => over.moved = over.moved.with(part),
+            KitSeen::Unsaved(_) if holds_kit => over.own = over.own.with(part),
+            KitSeen::Unsaved(_) | KitSeen::Closed | KitSeen::Default(_) | KitSeen::InLibrary(_) => {
+            }
+        }
+    }
+    over
 }
 
 /// `KitDoor::kit_risk`.

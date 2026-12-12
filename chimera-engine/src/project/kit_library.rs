@@ -186,6 +186,23 @@ pub enum KitLanding {
     Keep,
 }
 
+/// The other Parts on a slot a Part saves over, by their kits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct SavedOver {
+    /// Their kit was the slot's and is no longer: UPDATE lands the new one.
+    pub moved: PartSet,
+    /// Their kit is their own edit, which the slot's new one would replace:
+    /// no UPDATE is offered (ADR 0402).
+    pub own: PartSet,
+}
+
+impl SavedOver {
+    const NONE: SavedOver = SavedOver {
+        moved: PartSet::EMPTY,
+        own: PartSet::EMPTY,
+    };
+}
+
 /// A Part's unsaved kit a slot's load would lose, by the question that
 /// asks about it (ADR 0402).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -233,7 +250,7 @@ pub struct KitDoor {
     restart: fn(&mut KitScan, Option<&mut Kit>),
     kit_risk: fn(&Project, super::PartSource) -> Option<KitRisk>,
     kit_end: KitEndFn,
-    kit_moved: fn(&Project, PartSet, PartId) -> PartSet,
+    weigh_save: fn(&Project, PartSet, PartId) -> SavedOver,
     same_kit: fn(Option<&[u8]>, &crate::preset::Sound, Option<&Kit>) -> bool,
 }
 
@@ -274,7 +291,7 @@ impl KitDoor {
         kit_risk: kern::kit_risk,
         kit_end: kern::kit_end,
         same_kit: kern::same_kit,
-        kit_moved: kern::kit_moved,
+        weigh_save: kern::weigh_save,
     };
 
     /// `f` on the kit's table: bank 2's through the door on the unit,
@@ -426,12 +443,13 @@ impl KitDoor {
         Self::with(|door| (door.same_kit)(tail, sound, kit)).unwrap_or(tail.is_none())
     }
 
-    /// Of `parts`, those whose kit is their slot's (`KitSeen::InSlot`) and
-    /// not Part `saving`'s: its save to that slot moves them.
+    /// Part `saving` is to save over the slot `parts` play: whose kit that
+    /// moves, and whose it must not. Before the store: after it, a kit the
+    /// save moved reads `Unsaved` too.
     #[inline(never)]
     #[optimize(size)]
-    pub(super) fn kit_moved(project: &Project, parts: PartSet, saving: PartId) -> PartSet {
-        Self::with(|door| (door.kit_moved)(project, parts, saving)).unwrap_or(PartSet::EMPTY)
+    pub(super) fn weigh_save(project: &Project, parts: PartSet, saving: PartId) -> SavedOver {
+        Self::with(|door| (door.weigh_save)(project, parts, saving)).unwrap_or(SavedOver::NONE)
     }
 
     /// The unsaved kit `src`'s load would land a kit over, if any.

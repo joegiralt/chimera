@@ -457,7 +457,9 @@ impl Project {
     }
 
     /// Stores a copy of p's sound in s and sets p's Origin fresh. Returns the
-    /// other users of s that now derive Stale(s). Only a Part action
+    /// other users of s to offer UPDATE: Stale(s), or their kit the slot's
+    /// before, less those whose own unsaved kit it would replace (ADR 0402).
+    /// Only a Part action
     /// (`apply_part_action`) saves a Part (private #257):
     ///
     /// ```compile_fail,E0624
@@ -470,9 +472,7 @@ impl Project {
     pub(crate) fn save_part_to(&mut self, p: PartId, s: SlotId) -> Result<PartSet, PoolFull> {
         self.bump();
         let others = self.users(s);
-        // Those whose kit is the slot's and not this one's: the save moves
-        // it (ADR 0391).
-        let kit_moved = KitDoor::kit_moved(self, others, p);
+        let over = KitDoor::weigh_save(self, others, p);
         self.pool.store(
             s,
             &self.perf.parts[p.index()].sound,
@@ -489,8 +489,9 @@ impl Project {
         };
         let stale = others
             .iter()
+            .filter(|&o| !over.own.contains(o))
             .filter(|&o| sound_status(self.part(o), &self.pool) == SoundStatus::Stale(s))
-            .fold(kit_moved, PartSet::with);
+            .fold(over.moved, PartSet::with);
         Ok(stale.without(p))
     }
 
