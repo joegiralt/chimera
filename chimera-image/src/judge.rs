@@ -77,7 +77,8 @@ pub const READ_LEN: usize = 2048;
 /// the file, so a read of `max` from there would take every card block
 /// twice (private #533). A multiple of `FLASH_WORD`, as `off` is.
 pub(crate) fn block_read(off: u32, left: u32) -> u32 {
-    left.min(READ_LEN as u32 - off % CARD_BLOCK)
+    let read = u32::try_from(READ_LEN).unwrap_or(CARD_BLOCK);
+    left.min(read - off % CARD_BLOCK)
 }
 
 /// The seal, then the body CRC.
