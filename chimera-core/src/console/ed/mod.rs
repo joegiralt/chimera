@@ -87,6 +87,14 @@ pub enum EdValue {
 // `parse` only builds `Num` from a finite number, so `==` is total.
 impl Eq for EdValue {}
 
+/// What `ed set <addr>` sets: a value, or `default`: what a push gives
+/// there now (ADR 0389), so the editor's double-click is the box's push.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EdTo {
+    Value(EdValue),
+    Default,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EdArg {
     Hello,
@@ -97,7 +105,7 @@ pub enum EdArg {
     /// `ed schema <SCHEMA>`: its page count and hash.
     Schema(Schema),
     Get(EdAddr),
-    Set(EdAddr, EdValue),
+    Set(EdAddr, EdTo),
     /// The editor's last answer's number; `None`: it holds nothing.
     Since(Option<Gen>),
     /// The Part to follow.
@@ -246,7 +254,13 @@ impl EdArg {
             EdArg::Get(EdAddr::parse(words.next()?)?)
         } else if is(SET.bytes()) {
             let a = EdAddr::parse(words.next()?)?;
-            EdArg::Set(a, value(words.next()?)?)
+            let word = words.next()?;
+            let to = if word.eq_ignore_ascii_case(DEFAULT.bytes()) {
+                EdTo::Default
+            } else {
+                EdTo::Value(value(word)?)
+            };
+            EdArg::Set(a, to)
         } else {
             return None;
         };
@@ -421,6 +435,10 @@ lit!(SINCE = "since");
 lit!(DESCRIBE = "describe");
 lit!(GET = "get");
 lit!(SET = "set");
+lit!(
+    /// `ed set`'s word for a push's default.
+    DEFAULT = "default"
+);
 lit!(
     /// The usage refusal's head.
     TAKES = "ERR ed takes "
