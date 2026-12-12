@@ -31,9 +31,9 @@ pub fn inset(algo: &AlgoParams, live: &FormantView, op: Op) -> Inset {
     let index = op.index();
     let at = |view: &FormantView| {
         let hz = |a: &[f32; OPS]| a.get(index).copied().unwrap_or(0.0);
-        (hz(&view.fc), hz(&view.bw_eff), view.skirt.get(index))
+        (hz(&view.fc), hz(&view.bw_eff), view.skirt.get(op))
     };
-    let (fc, bw, skirt) = if live.takes(index) {
+    let (fc, bw, skirt) = if live.takes(op) {
         at(live)
     } else {
         at(&FormantView::resting(algo))

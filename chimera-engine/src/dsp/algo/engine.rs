@@ -9,6 +9,7 @@ use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
 use crate::MidiNote;
+use crate::addr::Op;
 use crate::dsp::algo::algorithms::{AlgoId, plan};
 use crate::dsp::algo::env::{EnvCoefs, EnvRates, OpEnv};
 use crate::dsp::algo::formant::{Drive, FormantLaw, GrainPm, NYQUIST_HZ, Skirt, cycles_to_phase};
@@ -76,9 +77,10 @@ impl Skirts {
         Skirts(bits)
     }
 
-    /// Operator `index`'s, `index` below `OPS`.
-    pub fn get(self, index: usize) -> Skirt {
-        Skirt::from_code(u8::try_from(self.0 >> (2 * index) & 3).unwrap_or(u8::MAX))
+    /// Operator `op`'s.
+    pub fn get(self, op: Op) -> Skirt {
+        let [low, _] = (self.0 >> (2 * op.index())).to_le_bytes();
+        Skirt::from_code(low & 3)
     }
 }
 

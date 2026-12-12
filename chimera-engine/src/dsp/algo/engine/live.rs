@@ -4,7 +4,7 @@
 use super::super::math::clampf;
 
 use super::{AlgoLive, FormantView, OpLatch, Skirts};
-use crate::addr::{BlockRef, ParamAddr};
+use crate::addr::{BlockRef, Op, ParamAddr};
 use crate::dsp::algo::formant::{Skirt, formant_law};
 use crate::dsp::algo::kinds::OpKind;
 use crate::dsp::algo::params::{AlgoOpParams, AlgoParams, bw_hz};
@@ -30,10 +30,10 @@ impl FormantView {
         }
     }
 
-    /// Operator `index`'s band is the live voice's: one sounds and has
+    /// Operator `op`'s band is the live voice's: one sounds and has
     /// taken the operator's law.
-    pub fn takes(&self, index: usize) -> bool {
-        self.sounding && self.fc.get(index).is_some_and(|&fc| fc > 0.0)
+    pub fn takes(&self, op: Op) -> bool {
+        self.sounding && self.fc.get(op.index()).is_some_and(|&fc| fc > 0.0)
     }
 
     /// `p` with no voice (spec § 6): each operator's FC and BW_eff at C4,
