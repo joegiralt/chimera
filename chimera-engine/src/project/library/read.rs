@@ -566,7 +566,7 @@ impl Project {
                 part,
                 from: PartFrom::Slot(slot),
             },
-            crate::project::KitLanding::Never,
+            crate::project::KitLanding::Keep,
         )
         .expect("a slot just checked or stored decodes");
         match r.kit {

@@ -476,7 +476,7 @@ impl Project {
         if !c.holds(self) {
             return Err(ReplaceError::Changed);
         }
-        self.load_part(c.target(), KitLanding::Always)
+        self.load_part(c.target(), KitLanding::Land)
     }
 
     /// A program change's load (ADR 0224), the one that needs no guard: it
@@ -542,13 +542,14 @@ impl Project {
 
     /// A program change's kit (ADR 0391 point 7), weighed before the load
     /// moves the Origin: one with nothing to lose (its own slot's, the
-    /// default, the library's) takes a DRUM slot's; an unsaved one stays.
+    /// default, the library's, one out of play) takes a DRUM slot's; an
+    /// edited one stays.
     #[inline(always)]
     fn program_landing(&self, part: PartId) -> KitLanding {
-        if KitDoor::seen(self, part).unsaved() {
-            KitLanding::Never
+        if marks::kit_state(self, part) == KitState::Edited {
+            KitLanding::Keep
         } else {
-            KitLanding::Always
+            KitLanding::Land
         }
     }
 

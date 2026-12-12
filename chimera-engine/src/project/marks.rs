@@ -376,7 +376,7 @@ impl Project {
                     part: a.part,
                     from: PartFrom::Slot(s),
                 };
-                self.load_part(src, crate::project::KitLanding::Always)
+                self.load_part(src, crate::project::KitLanding::Land)
                     .map_err(|_| ActionRefused::Gone)?;
                 Ok(PartSet::EMPTY)
             }

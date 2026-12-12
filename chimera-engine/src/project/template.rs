@@ -131,16 +131,13 @@ impl Project {
                 None => init,
             };
             if self
-                .load_part(
-                    PartSource { part, from },
-                    crate::project::KitLanding::Always,
-                )
+                .load_part(PartSource { part, from }, crate::project::KitLanding::Land)
                 .is_err()
             {
                 // INIT never fails.
                 let _ = self.load_part(
                     PartSource { part, from: init },
-                    crate::project::KitLanding::Always,
+                    crate::project::KitLanding::Land,
                 );
             }
         }
@@ -228,7 +225,7 @@ mod tests {
                 part: PartId::ALL[2],
                 from: PartFrom::Slot(s),
             },
-            crate::project::KitLanding::Always,
+            crate::project::KitLanding::Land,
         )
         .unwrap();
         p.edit_fx().delay.mix = 0.5;

@@ -69,7 +69,8 @@ fn reset(kit: &mut Kit) {
     kit.keep_variety(None);
 }
 
-/// `KitDoor::lands_unsaved`.
+/// `KitDoor::lands_unsaved`: a kit out of play (its Part plays another
+/// engine) is `KitState::Kept`, nothing to save first.
 #[inline(never)]
 #[optimize(size)]
 pub(super) fn lands_unsaved(project: &Project, src: super::super::PartSource) -> bool {
@@ -79,6 +80,7 @@ pub(super) fn lands_unsaved(project: &Project, src: super::super::PartSource) ->
                 .pool
                 .get(slot)
                 .is_some_and(|entry| entry.engine() == EngineType::Drum)
+                && project.part(src.part).sound.engine() == EngineType::Drum
                 && slot_kit(project, slot).is_some()
                 && seen(project, src.part).unsaved()
         }
@@ -268,7 +270,7 @@ fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> 
 #[inline(never)]
 #[optimize(size)]
 pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: KitLanding) {
-    if how == KitLanding::Never || project.part(id).sound.engine() != EngineType::Drum {
+    if how == KitLanding::Keep || project.part(id).sound.engine() != EngineType::Drum {
         return;
     }
     let Some(tail) = slot_kit(project, slot) else {

@@ -150,10 +150,10 @@ pub enum ReadKit {
 pub enum KitLanding {
     /// A slot load, RELOAD, NEW, or a program change over a kit with
     /// nothing to lose: the slot's kit lands.
-    Always,
+    Land,
     /// A library load (its file's kit lands after, `land`), or a program
-    /// change over an unsaved kit: the Part's stays.
-    Never,
+    /// change over an edited kit: the Part's stays.
+    Keep,
 }
 
 /// What a library save did with the Part's kit.
