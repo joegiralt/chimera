@@ -187,6 +187,37 @@ fn allpass_writes_round_above_the_deadband_and_truncate_under_it() {
     assert_eq!(q_allpass_fixed(f32::NAN), 0);
 }
 
+/// The half-LSB form is the float one, bit for bit: every eighth of an LSB
+/// past the i16 range, its neighbouring floats, and the odd ones.
+#[test]
+fn allpass_writes_are_the_float_forms() {
+    let spec = |x: f32| {
+        if x.abs() >= f32::from(ALLPASS_DEADBAND_LSB) {
+            q_round_fixed(x)
+        } else {
+            q_trunc_fixed(x)
+        }
+    };
+    for eighths in -8 * 33_000..=8 * 33_000_i32 {
+        let x = eighths as f32 / 8.0;
+        for near in [x.next_down(), x, x.next_up()] {
+            assert_eq!(q_allpass_fixed(near), spec(near), "{near}");
+        }
+    }
+    for odd in [
+        f32::NAN,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        f32::MAX,
+        f32::MIN,
+        2.0e9,
+        -2.0e9,
+        -0.0,
+    ] {
+        assert_eq!(q_allpass_fixed(odd), spec(odd), "{odd}");
+    }
+}
+
 // ── behaviour ──
 
 struct Noise(u32);

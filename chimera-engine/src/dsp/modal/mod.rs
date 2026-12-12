@@ -547,8 +547,11 @@ impl ModalEngine {
     /// neither model's steady bill holds. The 0.3 bench's MDL SWITCH row
     /// (STRING and SYMP, flipped every 4 blocks, 4 voices) read 880 against
     /// 637 billed, 811 against 503 with the Part's routes off: 308 over,
-    /// rounded up. Billed as a glide (admission's) from the publish that
-    /// switches until the next.
+    /// rounded up. The 0.4.1 unit (d0a53cdc) reads 1001 against SYMP's 891,
+    /// 110 over: kept at 310 for the pairs no row reads. The restart is 435
+    /// over SYMP's own reading (566), and STRING's and BOWED's bills hold
+    /// only 210 and 219 over theirs, so one could need 225. Billed as a glide
+    /// (admission's) from the publish that switches until the next.
     pub const RESTART: Cost = Cost(310);
 
     /// More with a route into PITCH or FINE, or at STEAL GLIDE (private #254):
