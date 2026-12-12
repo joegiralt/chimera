@@ -280,7 +280,7 @@ chimera-engine/src/dsp/rev/room/tables.rs 5
 chimera-engine/src/dsp/rev/sync.rs 12
 chimera-engine/src/dsp/reverb.rs 8
 chimera-engine/src/dsp/reverb/specs.rs 3
-chimera-engine/src/dsp/ring.rs 52
+chimera-engine/src/dsp/ring.rs 49
 chimera-engine/src/dsp/tape_engine/age.rs 8
 chimera-engine/src/dsp/tape_engine/desc.rs 5
 chimera-engine/src/dsp/tape_engine/drift.rs 3
