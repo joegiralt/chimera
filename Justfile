@@ -1212,3 +1212,7 @@ voice-stats +wavs:
 # Waveforms, spectra and envelope-peak tracks of WAVs side by side, as an SVG
 voice-plot out +wavs:
     {{utils}} voice-plot {{out}} {{wavs}}
+
+# The reverb fixes' clips and numbers: ROOM snare, QUAD stab at three sends, ROOM DECAY sweep
+reverb-clips dir label:
+    {{utils}} reverb-clips {{dir}} {{label}}

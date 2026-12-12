@@ -523,6 +523,48 @@ fn a_tron_note_that_waited_runs_out_on_time() {
     );
 }
 
+/// Where a TRON note on a source whole in RAM last sounds, the source
+/// moving for its first `wait` blocks.
+fn tron_ram_end(wait: usize) -> usize {
+    // 2 s held whole; FRAMES (30 s) gives no row here.
+    let whole = held_plain(&sine(RATE, 300.0, 48_000), RATE);
+    let mut src = OneSource::new(&whole);
+    let params = tron_short();
+    let mut slot = MaybeUninit::uninit();
+    let engine = deck(&mut slot);
+    let mut buf = [0.0; BLOCK_SIZE];
+    if wait > 0 {
+        src.close();
+    }
+    engine.start(60, &params, &src.view(), SR, None);
+    let mut out = Vec::new();
+    for block in 0..400 {
+        if block == wait && wait > 0 {
+            src.open();
+        }
+        engine.play(&mut buf, &params, &src.view(), SR, None);
+        out.extend_from_slice(&buf);
+    }
+    out.iter()
+        .rposition(|sample| sample.abs() > 1e-3)
+        .unwrap_or(0)
+}
+
+/// A TRON note that waited on a moving source whole in RAM runs out on
+/// time too, as a streamed one does (private #760). It starts from the
+/// strip's start, not where tape time reached, so its fade crosses the
+/// floor at another phase of the sine: two blocks' grace, against the 40
+/// it would run over.
+#[test]
+fn a_tron_note_on_a_ram_source_that_waited_runs_out_on_time() {
+    let (on_time, late) = (tron_ram_end(0), tron_ram_end(40));
+    assert!(on_time > 0, "the note plays");
+    assert!(
+        late.abs_diff(on_time) <= 2 * BLOCK_SIZE,
+        "late note ends at {late}, on time at {on_time}"
+    );
+}
+
 /// private #760: one that waited past its whole tape is over when the gate
 /// opens: no cursor starts on it.
 #[test]
