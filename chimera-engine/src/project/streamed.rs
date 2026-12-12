@@ -253,6 +253,9 @@ pub enum StreamFail {
     Pool(PoolFull),
     /// Missing, damaged framing, or a card fault.
     Read(SourceReadError),
+    /// Unsealed, and its samples don't hash to its name: not sealed, not
+    /// streamed (ADR 0210).
+    Unsealed,
     /// A re-head's source sounds and its heads couldn't go in beside it
     /// (nothing free, or the pool refused): it waits (private #588, private #598).
     Sounding,
