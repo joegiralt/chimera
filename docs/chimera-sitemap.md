@@ -10,7 +10,7 @@ Short names are the chain map's node labels; the sub-page row spells pages in fu
 
 | Key | Does |
 |---|---|
-| B1-B6 | Part *n*'s pages. The same key again: its mixer; from that Part's mixer it returns to your page. From anywhere else it lands on the engine's home page |
+| B1-B6 | Part *n*'s pages. From another Part's page: the same page on Part *n*, or its engine's home page if that engine has no such page. From the mixer, the Sound rung or SETTINGS: the home page. The same key again: its mixer; from that Part's mixer it returns to your page |
 | MIX + B*n* | Part *n*'s mixer (inside the mixer: keeps the page) |
 | EDIT + B*n* | The Sound browser for Part *n* |
 | MINUS / PLUS | Previous / next node along the chain |

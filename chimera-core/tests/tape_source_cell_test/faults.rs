@@ -608,6 +608,7 @@ fn an_unsealed_damaged_file_doesnt_stream_from_the_cell() {
         rig.s.inner.runs(vol, f).unwrap().seal,
         chimera_hal::store::Seal::Open
     );
+    assert_eq!(rig.band(), chimera_core::ui::source_cell::UNSEALED);
 }
 
 /// A Part change, by key or `ed part`, retires Part 1's READ FAILED: it is

@@ -33,6 +33,7 @@ use crate::dsp::voice_fx::params::FxType;
 use crate::midi_map::ctl::{ControllerMap, MAP_ROWS};
 use crate::midi_map::{
     Binding, ButtonMode, Cc14Msb, CcKind, Feedback, Input, LearnCc, MAP_LEN, MidiMap, NrpnKind,
+    SxKey,
 };
 use crate::project::PartId;
 
@@ -162,6 +163,22 @@ fn control(i: Input, out: &mut FmtBuf) {
     }
 }
 
+/// `·` and `x`'s key's low four hex digits. Chars, not a literal: no
+/// anonymous rodata left in bank 1.
+fn sysex_tag(x: SxKey, out: &mut FmtBuf) {
+    // A full buffer stops the tag where it is.
+    if out.write_char('\u{b7}').is_err() {
+        return;
+    }
+    for shift in [12_u32, 8_u32, 4_u32, 0_u32] {
+        if let Some(digit) = char::from_digit(x.key() >> shift & 0xF_u32, 16)
+            && out.write_char(digit.to_ascii_uppercase()).is_err()
+        {
+            return;
+        }
+    }
+}
+
 /// `e`'s words into `out` (spec § 8.2's tables), its target `live` on the
 /// Part's engine, FX type `fx` naming an FX pot. The door's `map_text`.
 pub fn text(e: &Binding, fx: FxType, live: bool, out: &mut MapText) {
@@ -197,7 +214,15 @@ pub fn text(e: &Binding, fx: FxType, live: bool, out: &mut MapText) {
     }
     let _ = out.label.write_str(name(e, fx));
     let k = kind(e.input) as u8;
-    let _ = out.word.write_str(word(k));
+    // A SysEx control is always JUMP: its row's word tells two of one
+    // box's controls apart instead, as its key's low hex digits (private
+    // #890): `·3F2A`, no wider than PICKUP, so the label keeps its room.
+    match e.input {
+        Input::SysEx(x) => sysex_tag(x, &mut out.word),
+        Input::Cc(..) | Input::Cc14(..) | Input::Nrpn(..) | Input::Pressure(_) => {
+            let _ = out.word.write_str(word(k));
+        }
+    }
     let _ = out.head.write_str(word(k + W::JumpsHead as u8));
     if (W::Twos as u8..=W::IncDec as u8).contains(&k) {
         let _ = out
