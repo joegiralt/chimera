@@ -82,7 +82,7 @@ const KEY_FALL: f32 = STEP as f32 / 128.0;
 const FULL: Unit = Unit::new(1.0);
 const NONE: Unit = Unit::new(0.0);
 
-/// The gate's bill while it runs (`tools/loop_count.py` on the
+/// The gate's bill while it runs (`chimera-tools loop-count` on the
 /// `filter-probes` ELF, `lpg_probe`; ADR 0195). The routed loop, unrolled
 /// 4×, is 127 instructions a time round (31.75 a sample), the unrouted 68
 /// (17); the block's 654 (10.2 a sample) with its step, ~122 instructions
@@ -555,7 +555,7 @@ impl Default for Lpg {
     }
 }
 
-/// The gate's block alone, for `tools/loop_count.py`'s count: bank 1 in
+/// The gate's block alone, for `chimera-tools loop-count`'s count: bank 1 in
 /// the `filter-probes` ELF, never called.
 #[cfg(any(test, feature = "probe", feature = "filter-probe"))]
 #[inline(never)]

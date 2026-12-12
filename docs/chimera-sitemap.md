@@ -19,7 +19,7 @@ Short names are the chain map's node labels; the sub-page row spells pages in fu
 | MENU | SETTINGS; inside, back a level (SEQ goes back a level too). Hold: quick-save |
 | Dialogs | EDIT confirms; MENU or SEQ cancels; any encoder moves the highlight |
 
-SETTINGS › PERSONALIZE › CHAIN MAP › PAGES picks ROW or STACK; TEXT SIZE › SIZE picks NORMAL or LARGE. ALGO PAGES › FIRST picks which of ALGO's views OSC opens on: PARAMS (one parameter across the six operators, then each operator's page) or OPS (OP1 to OP6, then the parameter pages); every page is there either way.
+SETTINGS › PERSONALIZE › CHAIN MAP › PAGES picks ROW or STACK; TEXT SIZE › SIZE picks NORMAL or LARGE. ALGO PAGES › FIRST picks which of ALGO's views OSC opens on: PARAMS (one parameter across the six operators, then each operator's page) or OPS (OP1 to OP6, then the parameter pages); every page is there either way. CAMERA › CAMERA sets the panel's refresh for filming it: OFF (79 Hz, as always), 60 HZ (119 Hz, for 30 or 60 fps at a 1/60 s shutter) or 50 HZ (100 Hz, for 25 or 50 fps at 1/50 s).
 
 ---
 
@@ -170,7 +170,7 @@ ORBIT         RENAME (later), CLEAR, SAVE TO PROJ, RELOAD FROM PROJ
 MIDI CONFIG   SYNC, PORT CONFIG (later), CHANNELS, CONTROL CHANNELS, ECHO
 SYSEX DUMP    later
 AUDIO ROUTING OUTPUTS, SENDS (later), TUNING
-PERSONALIZE   THEME, SCREENSAVER, CHAIN MAP, TEXT SIZE, PAD FOLLOW, ALGO PAGES
+PERSONALIZE   THEME, SCREENSAVER, CHAIN MAP, TEXT SIZE, PAD FOLLOW, ALGO PAGES, CAMERA
 SYSTEM        OS UPGRADE, STORAGE (later), FORMAT CARD (later), USB CONFIG (later),
               DIAGNOSTICS, PUSH ENCODERS, ABOUT
 ```

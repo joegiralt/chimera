@@ -149,7 +149,7 @@ pub const COST_WAVE_LEVEL: Cost = Cost(370);
 /// splice, private #771) 612 (2026-10-22, TAPE COLD bench, rev V at 480 MHz, less the chain's 36, TAPE's 10 and AGE's 30): 540.
 pub const COST_STRETCH: Cost = Cost(540);
 /// STRETCH GRAIN (ADR 0204): four grains of the core's run loop, 84
-/// instructions a sample each (`tools/loop_count.py`, 135 cycles), and the
+/// instructions a sample each (`chimera-tools loop-count`, 135 cycles), and the
 /// block's windows, level and power reads, 25: 565. The unit reads 1,020
 /// with the source's PERIOD and 1,019 with its own (2026-10-22, TAPE COLD bench, rev V at 480 MHz, less the chain's 36, TAPE's 10 and AGE's 30): 945.
 pub const COST_STRETCH_GRAIN: Cost = Cost(945);

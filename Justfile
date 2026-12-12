@@ -4,7 +4,7 @@
 # Justfile for Chimera
 
 # The bench's builds, an area each (all of it no longer fits FLASH), and
-# the filter probes `tools/loop_count.py` counts. Each is built with
+# the filter probes `chimera-tools loop-count` counts. Each is built with
 # `--no-default-features` (the `bench` feature brings back all of the
 # shipping set but the console's `put`; so does `filter-probes`). Every
 # firmware build has bank 2 (ADR 0194): TAPE, the reverb, VA's MOD path
@@ -20,6 +20,8 @@ target_dir := env_var_or_default("CARGO_TARGET_DIR", "target")
 # The firmware's release build (add features) and the ELF it links.
 fw_build := "cargo build --release -p chimera-stm32 --target thumbv7em-none-eabihf"
 elf := target_dir + "/thumbv7em-none-eabihf/release/chimera-stm32"
+# The repo's check tools (chimera-tools/src/main.rs has the list).
+tools := "cargo run -q -p chimera-tools --"
 # The host crates `test`, `check-host` and clippy cover.
 host_crates := "-p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits"
 # nm's hex addresses as numbers in any awk (macOS's and mawk have neither
@@ -465,7 +467,7 @@ check-door-placed elf:
 # residents tools/itcm-residents.txt lists lie in `[__sitcm, __eitcm)`, and
 # `AUDIO` is there wherever the synth is linked.
 check-itcm elf:
-    python3 tools/check_itcm.py {{elf}}
+    {{tools}} check-itcm {{elf}}
 
 check-no-gate bin:
     #!/usr/bin/env bash
@@ -493,14 +495,36 @@ check-bank1 set:
     set -euo pipefail
     mkdir -p target/bank1
     rust-objcopy -R .bank2 -O binary {{elf}} "target/bank1/{{set}}.bin"
-    python3 tools/bank1_budget.py "{{set}}" "target/bank1/{{set}}.bin"
+    {{tools}} bank1-budget "{{set}}" "target/bank1/{{set}}.bin"
 
 # Bank 2's room (ADR 0272): the last-built firmware's free space in S0-S3,
 # S4-S5 and S6-S7, from its end symbols. Under 8 KB free in all fails (ADR
 # 0251), and the bytes in use are held to the set's line in
 # tools/bank2-budget.txt under bank 1's rules.
 check-bank2 set:
-    python3 tools/bank2_budget.py "{{set}}" {{elf}}
+    {{tools}} bank2-budget "{{set}}" {{elf}}
+
+# Every budgeted set built as `check` builds it, one row each: bank 1's
+# size, line and delta, and bank 2's where it has a line. A failed build
+# is a row, not a stop. To move the lines, `BANK1_LOWER=1` or
+# `BANK1_RAISE="ADR NNNN why"` (BANK2_* likewise) on `just check-firmware
+# check-bench`; a raise appends `; ADR NNNN +delta why (from old)`.
+bank-measure $CHIMERA_STAMP_CLEAN="1":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    mkdir -p target/bank1
+    row() {
+        local name=$1; shift
+        {{fw_build}} -q "$@" >/dev/null 2>&1 || { echo "$name BUILD FAILED"; return; }
+        rust-objcopy -R .bank2 -O binary {{elf}} "target/bank1/$name.bin" \
+            && {{tools}} bank-row "$name" "target/bank1/$name.bin" {{elf}} \
+            || echo "$name FAILED"
+    }
+    row default
+    row orbit --features orbit
+    row bank2-gate --features bank2-gate
+    row orbit,usb-config-writer --features orbit,usb-config-writer
+    for f in {{bench_sets}}; do row "$f" --no-default-features --features "$f"; done
 
 # The .bk2's slot stubs and end markers (ADR 0272): chimera-utils checks
 # their bytes, the size and the 0xFF reserves; here, every gap from a
@@ -669,11 +693,13 @@ check $CHIMERA_STAMP_CLEAN="1":
     just check-release
 
 # `check`, a part at a time, as CI runs it in jobs of its own; each sets
-# CHIMERA_STAMP_CLEAN itself. The Python tools' tests (headers and the
-# secrets scan among them), against a fake unit. Each imports its tool by
-# name, so they run through `discover`, which puts tools/ on the path (one:
-# `python3 -m unittest discover -s tools -p test_headers.py`).
+# CHIMERA_STAMP_CLEAN itself. The tools' tests: chimera-tools', then the
+# Python tools' (the secrets scan among them), against a fake unit. Each
+# imports its tool by name, so they run through `discover`, which puts
+# tools/ on the path (one: `python3 -m unittest discover -s tools -p
+# test_oss_export.py`).
 check-tools $CHIMERA_STAMP_CLEAN="1":
+    cargo test -q -p chimera-tools
     python3 -m unittest discover -s tools -p 'test_*.py'
     just file-size
 
@@ -777,7 +803,7 @@ tear-matrix:
 
 # The stack is the 63.75 KB of DTCM below the wave tables (ADR 0025): fail if any release function moves
 # SP by 8 KB or more in one step, or by a register (a large value built on
-# the stack instead of in a static); then `tools/stack_depth.py` sums nested
+# the stack instead of in a static); then `chimera-tools stack-depth` sums nested
 # frames from `main` and from each interrupt entry (the audio's DMA1_STR0,
 # render_half and the FX bus under it, MIDI's USART1 and USB's OTG_FS, one
 # level charged its deeper, SysTick, HardFault), all nested at once, against
@@ -785,8 +811,7 @@ tear-matrix:
 # function (bank 2's door table among the data dumped, so a door entry is
 # one; the USB poll's class calls the deepest class method), three deep;
 # and that the audio
-# interrupt reaches no small-profile code (ADR 0108); each run three times
-# under different hash seeds, all alike. Checked for the default,
+# interrupt reaches no small-profile code (ADR 0108). Checked for the default,
 # no-default, orbit, bank2-gate and every bench set (`bench_sets`) feature
 # sets; `just stack-check orbit`
 # checks only `--features orbit` (CI's every push).
@@ -816,18 +841,8 @@ stack-check *features:
         fi
         addr() { "$nm" "$elf" | awk -v s="$1" '{{awk_hex}} $3 == s { print hex($1) }'; }
         echo "stack-depth (features: ${features:-default})"
-        # Three hash seeds, one answer (private #582): the walk's order never moves it.
         stack=$(( $(addr _stack_start) - $(addr _stack_end) ))
-        runs=()
-        for seed in 0 1 2; do
-            runs+=("$(PYTHONHASHSEED=$seed python3 tools/stack_depth.py "$stack" <<<"$dis"$'\n'"$data"; echo "exit $?")")
-        done
-        echo "${runs[0]%exit *}"
-        if [[ "${runs[0]}" != "${runs[1]}" || "${runs[0]}" != "${runs[2]}" ]]; then
-            echo "stack-depth: the answer changes with PYTHONHASHSEED" >&2
-            exit 1
-        fi
-        [[ "${runs[0]}" == *"exit 0" ]]
+        {{tools}} stack-depth "$stack" <<<"$dis"$'\n'"$data"
     done
 
 # The source table's gate under loom (ADR 0087): every interleaving of
@@ -918,16 +933,19 @@ clippy: clippy-main clippy-bench idents
 
 # Clippy on the host crates and the shipping firmware sets (CI runs it on
 # every pull request), the jump stub among them. Each run also force-warns
-# the lint ratchets' lints; tools/lint_ratchet.py keeps their records and
+# the lint ratchets' lints; `chimera-tools lint-ratchet` keeps their records and
 # holds each file to its baseline (ADR 0348; `LINTS_LOWER=1` lowers them).
 clippy-main:
     #!/usr/bin/env bash
     set -euo pipefail
     out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
     run=0
+    # Built first: `cargo run` in the pipe would wait on clippy's build lock.
+    cargo build -q -p chimera-tools
+    tool={{target_dir}}/debug/chimera-tools
     # host|firmware, then cargo clippy's arguments.
-    lint() { side=$1; shift; run=$((run + 1)); cargo clippy --message-format=json-diagnostic-rendered-ansi "$@" -- -D warnings $(python3 -I tools/lint_ratchet.py --flags "$side") | python3 -I tools/lint_ratchet.py --tee "$out/$side-$run.json"; }
-    lint host {{host_crates}} -p chimera-desktop --features chimera-hal/testkit --all-targets
+    lint() { side=$1; shift; run=$((run + 1)); cargo clippy --message-format=json-diagnostic-rendered-ansi "$@" -- -D warnings $("$tool" lint-ratchet --flags "$side") | "$tool" lint-ratchet --tee "$out/$side-$run.json"; }
+    lint host {{host_crates}} -p chimera-desktop -p chimera-tools --features chimera-hal/testkit --all-targets
     lint host -p chimera-core -p chimera-engine --features master-tape --all-targets
     lint host -p chimera-screen --all-targets
     lint host -p chimera-tape-wasm --all-targets
@@ -946,7 +964,7 @@ clippy-main:
     # The self-update flasher's ITCM image (ADR 0344), and a gate build's.
     lint firmware -p chimera-flasher --features image --target thumbv7em-none-eabihf
     lint firmware -p chimera-flasher --features image,gate --target thumbv7em-none-eabihf
-    python3 -I tools/lint_ratchet.py "$out"/firmware-*.json --host "$out"/host-*.json
+    "$tool" lint-ratchet "$out"/firmware-*.json --host "$out"/host-*.json
 
 # Clippy on every bench area and usb-console alone
 clippy-bench:
@@ -960,7 +978,7 @@ clippy-bench:
 # No single-letter names (ADR 0342): clippy's `min_ident_chars` (`i` and `j`
 # allowed in clippy.toml) over the host crates, bank 2's proxies, the ORBIT
 # firmware, every bench area and the jump stub, in a target dir of its own so
-# the lint's flag never re-checks `clippy`'s; tools/idents.py drops one-line
+# the lint's flag never re-checks `clippy`'s; `chimera-tools idents` drops one-line
 # closures' parameters and holds each file to tools/idents-baseline.txt, a
 # ratchet that only goes down (`IDENTS_LOWER=1 just idents` lowers it).
 idents:
@@ -975,19 +993,19 @@ idents:
     # The lint's records only (the host crates' whole JSON is ~800 MB); a
     # failed cargo still fails the pipe.
     keep() { grep -F '"clippy::min_ident_chars"' || [ $? -eq 1 ]; }
-    cargo clippy "${lint[@]}" -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits -p chimera-screen --features chimera-hal/testkit --all-targets "${flag[@]}" | keep > "$out/host.json"
+    cargo clippy "${lint[@]}" -p chimera-core -p chimera-engine -p chimera-image -p chimera-midi -p chimera-hal -p chimera-desktop -p chimera-waves -p chimera-fat -p chimera-theory -p chimera-flasher -p chimera-utils -p chimera-circuits -p chimera-screen -p chimera-tools --features chimera-hal/testkit --all-targets "${flag[@]}" | keep > "$out/host.json"
     cargo clippy "${lint[@]}" -p chimera-core --features bank2,test-support --all-targets "${flag[@]}" | keep > "$out/core-bank2.json"
     cargo clippy "${lint[@]}" -p chimera-engine --features bank2,test-support --all-targets "${flag[@]}" | keep > "$out/engine-bank2.json"
     cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --features orbit "${flag[@]}" | keep > "$out/orbit.json"
     cargo clippy "${lint[@]}" -p chimera-stm32 -p chimera-board --target thumbv7em-none-eabihf --no-default-features --features {{bench_all}},master-tape "${flag[@]}" | keep > "$out/bench.json"
     cargo clippy "${lint[@]}" -p chimera-bootloader --target thumbv7em-none-eabihf "${flag[@]}" | keep > "$out/bootloader.json"
     cargo clippy "${lint[@]}" -p chimera-flasher --features image,gate --target thumbv7em-none-eabihf "${flag[@]}" | keep > "$out/flasher.json"
-    python3 -I tools/idents.py "$out"/*.json
+    CARGO_TARGET_DIR={{target_dir}} {{tools}} idents "$out"/*.json
 
 # File size limits (ADR 0342): .rs files over 1,000 lines warned, over 2,000
 # failed.
 file-size:
-    python3 -I tools/file_size.py
+    {{tools}} file-size
 
 # Render every screen (the golden cases and the atlas) with the real renderer
 # and write docs/screens/<case>.png at 2x (nearest neighbour), replacing the
@@ -1098,10 +1116,10 @@ flash-fault:
 # Copyright and licence headers (ADR 0330) on every published .rs, .py,
 # .sh, linker script and this Justfile, upstream authors' lines above ours:
 # inserts missing ones, rewrites stale ones; the name line and the licence
-# ID are constants in tools/headers.py. tools/test_headers.py fails `check`
+# ID are constants in chimera-tools/src/headers.rs, whose tests fail `check`
 # on a file without one.
 headers:
-    python3 -I tools/headers.py
+    {{tools}} headers
 
 # Copy the stock bootloader (0x08000000, 128 KB) to ~/chimera-backups with a
 # .sha256, never over an existing file. Upload only: it never writes the
