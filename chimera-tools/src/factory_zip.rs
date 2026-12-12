@@ -39,21 +39,75 @@ const SUGGEST: &str = "SUGG05F6";
 /// Every entry's time: 2026-01-01 00:00, DOS-packed.
 const DOS_DATE: u16 = ((2026 - 1980) << 9) | (1 << 5) | 1;
 
-/// The two builds' manifests: the public set's and TAPE's.
-pub struct Manifests {
-    pub public: Value,
-    pub tapes: Value,
+/// The public build's manifest: how many Sounds and demo projects it made.
+pub struct PublicManifest {
+    pub sounds: usize,
+    pub projects: usize,
 }
 
-fn list<'value>(value: &'value Value, key: &str) -> &'value [Value] {
+/// A TAPE Sound: its file and the source (CRC) it plays.
+pub struct TapeSound {
+    pub file: String,
+    pub source: String,
+}
+
+/// The TAPE build's manifest: its Sounds and its sources' CRCs.
+pub struct TapeManifest {
+    pub sounds: Vec<TapeSound>,
+    pub sources: Vec<String>,
+}
+
+/// The two builds' manifests: the public set's and TAPE's.
+pub struct Manifests {
+    pub public: PublicManifest,
+    pub tapes: TapeManifest,
+}
+
+/// `value`'s list `key`, or an error naming `place` and the key.
+fn list<'value>(value: &'value Value, key: &str, place: &str) -> Result<&'value [Value], String> {
     value
         .get(key)
         .and_then(Value::as_array)
-        .map_or(&[], Vec::as_slice)
+        .map(Vec::as_slice)
+        .ok_or_else(|| format!("{place}: no `{key}` list"))
 }
 
-fn text<'value>(value: &'value Value, key: &str) -> &'value str {
-    value.get(key).and_then(Value::as_str).unwrap_or_default()
+/// `value`'s text `key`, or an error naming `place` and the key.
+fn text(value: &Value, key: &str, place: &str) -> Result<String, String> {
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| format!("{place}: an entry with no `{key}` text"))
+}
+
+impl PublicManifest {
+    pub fn parse(value: &Value, place: &str) -> Result<Self, String> {
+        Ok(Self {
+            sounds: list(value, "sounds", place)?.len(),
+            projects: list(value, "projects", place)?.len(),
+        })
+    }
+}
+
+impl TapeManifest {
+    pub fn parse(value: &Value, place: &str) -> Result<Self, String> {
+        Ok(Self {
+            sounds: list(value, "sounds", place)?
+                .iter()
+                .map(|sound| {
+                    Ok(TapeSound {
+                        file: text(sound, "file", place)?,
+                        source: text(sound, "source", place)?,
+                    })
+                })
+                .collect::<Result<_, String>>()?,
+            sources: list(value, "sources", place)?
+                .iter()
+                .map(|source| text(source, "crc", place))
+                .collect::<Result<_, String>>()?,
+        })
+    }
 }
 
 /// The `*.A` files in `folder`, by name.
@@ -86,9 +140,13 @@ pub fn entries(
     tapes: &Path,
     maps: &Path,
 ) -> Result<(BTreeMap<String, PathBuf>, Manifests), String> {
+    let (public_path, tapes_path) = (public.join("manifest.json"), tapes.join("manifest.json"));
     let found = Manifests {
-        public: manifest(&public.join("manifest.json"))?,
-        tapes: manifest(&tapes.join("manifest.json"))?,
+        public: PublicManifest::parse(
+            &manifest(&public_path)?,
+            &public_path.display().to_string(),
+        )?,
+        tapes: TapeManifest::parse(&manifest(&tapes_path)?, &tapes_path.display().to_string())?,
     };
     let mut out = BTreeMap::new();
     for sub in ["SOUNDS", "PROJECTS"] {
@@ -99,16 +157,16 @@ pub fn entries(
     for (name, path) in a_files(&maps.join("CHIMERA/MAPS")) {
         out.insert(format!("CHIMERA/MAPS/{name}"), path);
     }
-    for sound in list(&found.tapes, "sounds") {
+    for sound in &found.tapes.sounds {
         out.insert(
-            format!("CHIMERA/SOUNDS/{}", text(sound, "file")),
-            tapes.join(text(sound, "file")),
+            format!("CHIMERA/SOUNDS/{}", sound.file),
+            tapes.join(&sound.file),
         );
     }
-    for source in list(&found.tapes, "sources") {
+    for crc in &found.tapes.sources {
         out.insert(
-            format!("CHIMERA/TAPES/{}.SRC", text(source, "crc")),
-            tapes.join(format!("{}.SRC", text(source, "crc"))),
+            format!("CHIMERA/TAPES/{crc}.SRC"),
+            tapes.join(format!("{crc}.SRC")),
         );
     }
     Ok((out, found))
@@ -141,12 +199,12 @@ pub fn problems(names: &[String], found: &Manifests) -> Vec<String> {
     if has_map(SUGGEST) {
         bad.push("SUGGEST is no longer shipped".to_owned());
     }
-    let (tape_sounds, tape_sources) = (list(&found.tapes, "sounds"), list(&found.tapes, "sources"));
-    let want = list(&found.public, "sounds").len() + tape_sounds.len();
+    let (tape_sounds, tape_sources) = (&found.tapes.sounds, &found.tapes.sources);
+    let want = found.public.sounds + tape_sounds.len();
     if sounds != want {
         bad.push(format!("{sounds} Sounds, not {want}"));
     }
-    let demos = list(&found.public, "projects").len();
+    let demos = found.public.projects;
     if projects != demos {
         bad.push(format!("{projects} projects, not {demos}"));
     }
@@ -160,11 +218,10 @@ pub fn problems(names: &[String], found: &Manifests) -> Vec<String> {
         ));
     }
     for sound in tape_sounds {
-        if !sources.contains(&format!("CHIMERA/TAPES/{}.SRC", text(sound, "source"))) {
+        if !sources.contains(&format!("CHIMERA/TAPES/{}.SRC", sound.source)) {
             bad.push(format!(
                 "{} plays {}.SRC, not in the zip",
-                text(sound, "file"),
-                text(sound, "source")
+                sound.file, sound.source
             ));
         }
     }
@@ -303,7 +360,11 @@ pub fn pack(public: &Path, tapes: &Path, maps: &Path, dst: &Path) -> Result<Vec<
         ));
     }
     std::fs::write(dst, zip(&held)?).map_err(|error| format!("{}: {error}", dst.display()))?;
-    // What was written, checked again.
+    // What was written, checked again: the central directory read back
+    // from disk, so a short or failed write is caught. It is this writer's
+    // own format read by this reader, so a format bug both share would pass
+    // here; the test `unzip_reads_it` (`unzip -t` and `-p` of this writer)
+    // holds it to the zip format.
     let written = std::fs::read(dst)
         .ok()
         .and_then(|data| names(&data))

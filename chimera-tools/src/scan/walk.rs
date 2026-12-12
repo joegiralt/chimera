@@ -3,14 +3,23 @@
 
 //! What the scan reads: a checkout's blobs and worktree, or a plain tree.
 
-use std::collections::BTreeSet;
-use std::ffi::OsString;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::{OsStr, OsString};
 use std::io::Write;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// A file's path (repo-relative, `/`-separated) and bytes.
+/// A file's path (repo-relative, `/`-separated, as shown) and bytes.
 pub type File = (String, Vec<u8>);
+
+/// A path as git lists it and the file system names it: bytes, UTF-8 or not.
+type RawPath = Vec<u8>;
+
+/// A raw path as a hit shows it.
+fn display(path: &[u8]) -> String {
+    String::from_utf8_lossy(path).into_owned()
+}
 
 const SUBMODULE: &str = "160000";
 
@@ -84,10 +93,10 @@ impl Git {
     }
 }
 
-fn records(out: &[u8]) -> Vec<String> {
+fn records(out: &[u8]) -> Vec<RawPath> {
     out.split(|byte| *byte == 0)
         .filter(|record| !record.is_empty())
-        .map(|record| String::from_utf8_lossy(record).into_owned())
+        .map(<[u8]>::to_vec)
         .collect()
 }
 
@@ -110,16 +119,17 @@ fn unborn(root: &Path, git: &Git) -> Result<bool, String> {
 
 /// (path, object) of every blob in the index, and in HEAD if there is a
 /// commit; submodules' commits are not blobs.
-fn listed_blobs(root: &Path, git: &Git) -> Result<BTreeSet<(String, String)>, String> {
+fn listed_blobs(root: &Path, git: &Git) -> Result<BTreeSet<(RawPath, String)>, String> {
     let mut listings = vec![git.run(root, &["ls-files", "-s", "-z"], None)?];
     if !unborn(root, git)? {
         listings.push(git.run(root, &["ls-tree", "-r", "-z", "HEAD"], None)?);
     }
     let mut found = BTreeSet::new();
     for record in listings.iter().flat_map(|listing| records(listing)) {
-        let Some((fields, path)) = record.split_once('\t') else {
+        let Some(tab) = record.iter().position(|byte| *byte == b'\t') else {
             continue;
         };
+        let (fields, path) = (String::from_utf8_lossy(&record[..tab]), &record[tab + 1..]);
         let fields: Vec<&str> = fields.split(' ').collect();
         if fields[0] != SUBMODULE {
             // The index's `mode object stage`, the tree's `mode type object`.
@@ -129,7 +139,7 @@ fn listed_blobs(root: &Path, git: &Git) -> Result<BTreeSet<(String, String)>, St
                 fields.get(1)
             };
             found.insert((
-                path.to_owned(),
+                path.to_vec(),
                 object.copied().unwrap_or_default().to_owned(),
             ));
         }
@@ -210,7 +220,6 @@ fn read_file(file: &Path) -> Result<Option<Vec<u8>>, String> {
         Err(error) => return Err(refuse(error)),
     };
     if kind.is_symlink() {
-        use std::os::unix::ffi::OsStrExt;
         return std::fs::read_link(file)
             .map(|target| Some(target.as_os_str().as_bytes().to_vec()))
             .map_err(refuse);
@@ -232,33 +241,54 @@ fn walk_checkout(root: &Path, git: &Git) -> Result<Vec<File>, String> {
         &git.run(root, &["cat-file", "--batch"], Some(stdin.as_bytes()))?,
         &objects,
     )?;
-    let seen: BTreeSet<File> = blobs
+    // HEAD's and the index's, in (path, bytes) order, each pair once.
+    let mut listed: Vec<(RawPath, Vec<u8>)> = blobs
         .iter()
         .map(|(path, _)| path.clone())
         .zip(contents)
         .collect();
-    let mut read: Vec<File> = seen.iter().cloned().collect();
-    let tracked: BTreeSet<String> = blobs.into_iter().map(|(path, _)| path).collect();
+    listed.sort();
+    listed.dedup();
+    let tracked: BTreeSet<RawPath> = blobs.into_iter().map(|(path, _)| path).collect();
     // A nested repo is listed as `dir/`: git publishes none of it.
     let others = records(&git.run(
         root,
         &["ls-files", "-z", "--others", "--exclude-standard"],
         None,
     )?);
-    let every: BTreeSet<String> = tracked
+    let every: BTreeSet<RawPath> = tracked
         .iter()
         .cloned()
-        .chain(others.into_iter().filter(|path| !path.ends_with('/')))
+        .chain(others.into_iter().filter(|path| !path.ends_with(b"/")))
         .collect();
+    // Each tracked path's blob contents, borrowed: a worktree copy equal to
+    // one of them is already read.
+    let mut known: BTreeMap<&[u8], Vec<&[u8]>> = BTreeMap::new();
+    for (path, data) in &listed {
+        known.entry(path).or_default().push(data);
+    }
+    let mut changed = Vec::new();
     for path in every {
-        let data = read_file(&root.join(&path))?;
+        let data = read_file(&root.join(OsStr::from_bytes(&path)))?;
         match data {
-            None if !tracked.contains(&path) => return Err(format!("scan: {path} cannot be read")),
-            Some(data) if !seen.contains(&(path.clone(), data.clone())) => read.push((path, data)),
+            None if !tracked.contains(&path) => {
+                return Err(format!("scan: {} cannot be read", display(&path)));
+            }
+            Some(data)
+                if !known
+                    .get(path.as_slice())
+                    .is_some_and(|blobs| blobs.contains(&data.as_slice())) =>
+            {
+                changed.push((path, data));
+            }
             _ => {}
         }
     }
-    Ok(read)
+    Ok(listed
+        .into_iter()
+        .chain(changed)
+        .map(|(path, data)| (display(&path), data))
+        .collect())
 }
 
 /// Every file under `folder`, `os.walk`'s order: a folder's entries by
@@ -271,15 +301,12 @@ fn walk_plain(root: &Path, folder: &Path, read: &mut Vec<File>) -> Result<(), St
             strerror(&error)
         )
     };
-    let mut entries: Vec<(String, std::fs::FileType)> = Vec::new();
+    let mut entries: Vec<(OsString, std::fs::FileType)> = Vec::new();
     for entry in std::fs::read_dir(folder).map_err(refuse)? {
         let entry = entry.map_err(refuse)?;
-        entries.push((
-            entry.file_name().to_string_lossy().into_owned(),
-            entry.file_type().map_err(refuse)?,
-        ));
+        entries.push((entry.file_name(), entry.file_type().map_err(refuse)?));
     }
-    entries.sort_by(|(left, _), (right, _)| left.cmp(right));
+    entries.sort_by(|(left, _), (right, _)| left.as_bytes().cmp(right.as_bytes()));
     for (name, kind) in &entries {
         let file = folder.join(name);
         match read_file(&file)? {

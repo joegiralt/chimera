@@ -14,7 +14,7 @@ const AT: &str = "@";
 fn rules_with(path: &str, data: &[u8], words: &Words) -> BTreeSet<&'static str> {
     scan_file(path, data, words)
         .into_iter()
-        .map(|hit| hit.rule)
+        .map(|hit| hit.rule.name())
         .collect()
 }
 
@@ -131,7 +131,7 @@ fn file_names_are_scanned() {
 fn denied_words_from_the_deny_file() {
     let dir = TestDir::new("scan-deny");
     let file = dir.write("deny.txt", "# a comment\nZorblax\nsome-host\n");
-    let found = deny_words(Path::new(&file));
+    let found = deny_words(Path::new(&file)).expect("the list reads");
     assert_eq!(found, words(&["zorblax", "some-host"]), "read");
     assert!(denied("met at some-host today", &found), "a token");
     assert!(denied("x.zorblax.com", &found), "a piece");
@@ -142,7 +142,7 @@ fn denied_words_from_the_deny_file() {
     );
     assert_eq!(
         deny_words(&dir.path().join("absent.txt")),
-        Words::new(),
+        Ok(Words::new()),
         "absent"
     );
 }
@@ -181,7 +181,7 @@ fn a_missing_deny_list_fails_loudly() {
 
 #[test]
 fn the_real_deny_list_when_present() {
-    let found = deny_words(&deny_file());
+    let found = deny_words(&deny_file()).expect("the real list reads");
     // No deny file: the rule is skipped.
     if let Some(word) = found.iter().next() {
         assert!(
@@ -300,7 +300,7 @@ impl Checkout {
     fn found_in(root: &Path, git: &Git) -> Result<BTreeSet<&'static str>, String> {
         Ok(scan(root, &Words::new(), git)?
             .into_iter()
-            .map(|hit| hit.rule)
+            .map(|hit| hit.rule.name())
             .collect())
     }
 
@@ -627,4 +627,46 @@ fn unknown_args_are_refused() {
         let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
         assert_eq!(main(&args), Ok(ExitCode::from(2)), "{args:?}");
     }
+}
+
+/// A list that is there but unreadable fails closed, naming the file: a
+/// Latin-1 list or one without read permission never scans clean.
+#[test]
+fn an_unreadable_deny_list_fails_closed() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TestDir::new("scan-deny-unreadable");
+    let latin = dir.write_bytes("latin.txt", b"caf\xe9\n");
+    let error = deny_words(Path::new(&latin)).expect_err("not UTF-8");
+    assert!(error.contains(&latin), "{error}");
+    let absent = dir.path().join("absent.txt");
+    assert!(
+        require_deny_words(Some(&latin), &absent, true).is_err(),
+        "through OSS_DENY_FILE too"
+    );
+    let locked = dir.write("locked.txt", "zorblax\n");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).expect("chmod");
+    // Root reads through 000: only a user that is refused can check it.
+    if std::fs::read(&locked).is_err() {
+        let error = deny_words(Path::new(&locked)).expect_err("no permission");
+        assert!(error.contains(&locked), "{error}");
+    }
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o600)).expect("chmod back");
+}
+
+/// A tracked name that is not UTF-8 is read under its own bytes: its
+/// worktree copy is scanned, not skipped as missing.
+#[test]
+fn a_tracked_name_that_is_not_utf8() {
+    use std::os::unix::ffi::OsStrExt;
+    let repo = Checkout::new("scan-latin-name");
+    let name = repo.root.join(std::ffi::OsStr::from_bytes(b"caf\xe9.txt"));
+    std::fs::write(&name, "clean\n").expect("the file");
+    run_git(&repo.root, &["add", "-A"]);
+    run_git(&repo.root, &["commit", "-qm", "x"]);
+    assert_eq!(repo.found(), BTreeSet::new(), "committed clean");
+    std::fs::write(&name, key()).expect("a leak in the worktree");
+    assert_eq!(repo.found(), set(&["AWS key"]), "the worktree copy");
+    // A plain tree reads it too.
+    std::fs::remove_dir_all(repo.root.join(".git")).expect("no repo");
+    assert_eq!(repo.found(), set(&["AWS key"]), "a plain tree");
 }

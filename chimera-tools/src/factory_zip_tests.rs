@@ -47,7 +47,7 @@ fn builds(dir: &TestDir, sources: &[&str]) -> (PathBuf, PathBuf, PathBuf) {
         .map(|(idx, crc)| json!({"file": format!("S900000{}.A", idx + 1), "source": crc}))
         .collect();
     for sound in &sounds {
-        made(tapes.join(text(sound, "file")), b"t");
+        made(tapes.join(sound["file"].as_str().expect("a file")), b"t");
     }
     let tape_manifest = json!({"sources": sources.iter().map(|crc| json!({"crc": crc})).collect::<Vec<_>>(), "sounds": sounds});
     made(
@@ -190,8 +190,14 @@ fn a_wrong_sound_count_refuses() {
         .map(|number| format!("CHIMERA/SOUNDS/S91000{number:02}.A"))
         .collect();
     let found = Manifests {
-        public: json!({"sounds": vec![json!({}); 17], "projects": []}),
-        tapes: json!({"sources": [], "sounds": []}),
+        public: PublicManifest {
+            sounds: 17,
+            projects: 0,
+        },
+        tapes: TapeManifest {
+            sounds: Vec::new(),
+            sources: Vec::new(),
+        },
     };
     let bad = problems(&listed, &found);
     assert!(
@@ -201,8 +207,116 @@ fn a_wrong_sound_count_refuses() {
     assert!(bad.iter().any(|line| line == "no TAPE sources"), "{bad:?}");
 }
 
+/// The release packs through factory-zip and reads the notes' counts off
+/// its output: the recipe's own lines, run on good and bad output.
 #[test]
-fn the_release_packs_through_it() {
+fn the_release_reads_its_counts() {
     let just = std::fs::read_to_string(crate::repo::root().join("Justfile")).expect("the Justfile");
-    assert!(just.contains("{{tools}} factory-zip"), "the release's call");
+    assert!(
+        just.contains("counts=$({{tools}} factory-zip "),
+        "the release's call"
+    );
+    let lines: Vec<&str> = just
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            line.starts_with("sounds=$(sed")
+                || line.starts_with("demos=$(sed")
+                || line.contains("counts did not parse")
+        })
+        .collect();
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    let run = |counts: &str| {
+        std::process::Command::new("bash")
+            .arg("-c")
+            .arg(format!("{}\necho \"$sounds $demos\"", lines.join("\n")))
+            .env("counts", counts)
+            .output()
+            .expect("bash runs")
+    };
+    let good = run("CHIMERA/SOUNDS: 512\nCHIMERA/TAPES: 9\nCHIMERA/PROJECTS: 4\nCHIMERA/MAPS: 5");
+    assert!(good.status.success(), "{good:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&good.stdout),
+        "512 4\n",
+        "the counts"
+    );
+    for bad in [
+        "",
+        "CHIMERA/SOUNDS: 512",
+        "CHIMERA/SOUNDS: many\nCHIMERA/PROJECTS: 4",
+    ] {
+        let out = run(bad);
+        assert!(!out.status.success(), "{bad:?} passed");
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("did not parse"),
+            "{bad:?}"
+        );
+    }
+}
+
+/// Another reader takes the writer's zip: `unzip -t` tests every entry's
+/// CRC and `unzip -p` gives the bytes back (skipped where unzip isn't
+/// installed). `names()` reads only this writer's own directory back.
+#[test]
+fn unzip_reads_it() {
+    if std::process::Command::new("unzip")
+        .arg("-v")
+        .output()
+        .is_err()
+    {
+        return;
+    }
+    let dir = TestDir::new("zip-unzip");
+    let files = vec![
+        (
+            "CHIMERA/SOUNDS/S9100010.A".to_owned(),
+            b"hello hello hello".repeat(40),
+        ),
+        ("CHIMERA/MAPS/EMPTY.A".to_owned(), Vec::new()),
+    ];
+    let path = dir.path().join("f.zip");
+    std::fs::write(&path, zip(&files).expect("zipped")).expect("written");
+    let tested = std::process::Command::new("unzip")
+        .arg("-tq")
+        .arg(&path)
+        .output()
+        .expect("unzip runs");
+    assert!(
+        tested.status.success(),
+        "{}",
+        String::from_utf8_lossy(&tested.stdout)
+    );
+    for (name, want) in &files {
+        let out = std::process::Command::new("unzip")
+            .arg("-p")
+            .arg(&path)
+            .arg(name)
+            .output()
+            .expect("unzip -p runs");
+        assert_eq!(&out.stdout, want, "{name}");
+    }
+}
+
+#[test]
+fn a_manifest_missing_a_field_is_refused() {
+    let place = "tapes/manifest.json";
+    for (value, key) in [
+        (json!({"sounds": []}), "sources"),
+        (
+            json!({"sources": [{"crc": "0BADF00D"}], "sounds": [{"file": "S9000001.A"}]}),
+            "source",
+        ),
+        (json!({"sources": [{}], "sounds": []}), "crc"),
+    ] {
+        let Err(error) = TapeManifest::parse(&value, place) else {
+            panic!("{value} parsed");
+        };
+        assert!(error.contains(place) && error.contains(key), "{error}");
+    }
+    assert!(
+        PublicManifest::parse(&json!({"sounds": []}), place)
+            .is_err_and(|error| error.contains("projects")),
+        "public"
+    );
 }

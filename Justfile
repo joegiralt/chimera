@@ -609,6 +609,10 @@ release version *flags:
     rm -rf target/factory-maps; just engine-maps target/factory-maps
     counts=$({{tools}} factory-zip "$pub" "$tapes" target/factory-maps "$out/factory-v1.zip")
     echo "$counts"
+    # The notes' counts: a number each, or the release stops.
+    sounds=$(sed -n 's|^CHIMERA/SOUNDS: ||p' <<<"$counts")
+    demos=$(sed -n 's|^CHIMERA/PROJECTS: ||p' <<<"$counts")
+    [[ $sounds =~ ^[0-9]+$ && $demos =~ ^[0-9]+$ ]] || { echo "factory-zip's counts did not parse: $counts" >&2; exit 1; }
     # The NRPN chart for scripts (private #983), fresh from the chart the firmware
     # answers with; the guide's copy must be this one.
     {{utils}} nrpn-json > "$out/NRPN.json"
@@ -632,8 +636,6 @@ release version *flags:
         | sed 's|^\(- `u8g2-fonts` [^:]*\): *$|\1: MIT OR Apache-2.0; its fonts are U8g2'"'"'s, each under its own licence (https://github.com/olikraus/u8g2/blob/master/LICENSE)|' > "$out/crates.md"
     ! grep -q ': *$' "$out/crates.md" || { echo "a linked crate has no licence: add it to the notes" >&2; exit 1; }
     [ -s "$out/crates.md" ] || { echo "no crate list" >&2; exit 1; }
-    sounds=$(sed -n 's|^CHIMERA/SOUNDS: ||p' <<<"$counts")
-    demos=$(sed -n 's|^CHIMERA/PROJECTS: ||p' <<<"$counts")
     sed -e "s/@VERSION@/$V/g" -e "s/@SOUNDS@/$sounds/g" -e "s/@PROJECTS@/$demos/g" -e "s/@COMMIT@/$(git rev-parse --short HEAD)/g" -e "s/@DATE@/$(date -u +%F)/g" \
         -e "/@DEMOS@/{r $out/demos.md" -e "d}" -e "/@CRATES@/{r $out/crates.md" -e "d}" docs/alpha/RELEASE-NOTES.md.tmpl > "$out/RELEASE-NOTES.md"
     rm "$out/demos.md" "$out/crates.md"
