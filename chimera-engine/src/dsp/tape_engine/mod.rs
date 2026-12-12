@@ -109,8 +109,8 @@ pub use oneshot::SliceCode;
 pub use params::{
     Choice, DIRECTION_NAMES, Direction, Drift, FADE_HOLD, KeyMode, MACHINE_NAMES, MODEL_NAMES,
     MachineIndex, NeedsRam, RetiredModel, Retrig, STRETCH_DEFAULTS, Seeks, StretchKnobs,
-    StretchType, TAPE_ENGINE_SPECS, TapeEngineParams, TapeMachine, TapeModel, Tron, Way, Wow,
-    at_root, backward, cuts, drag_s, fade_default, jogs, needs_ram, reads,
+    StretchType, TAPE_ENGINE_SPECS, Takes, TapeEngineParams, TapeMachine, TapeModel, Tron, Way,
+    Wow, at_root, backward, cuts, drag_s, fade_default, jogs, needs_ram, reads,
 };
 
 // Each model's bill: its measured worst a sample, the M7's static count
@@ -149,7 +149,7 @@ pub const COST_WAVE_LEVEL: Cost = Cost(370);
 /// splice, private #771) 612 (2026-10-22, TAPE COLD bench, rev V at 480 MHz, less the chain's 36, TAPE's 10 and AGE's 30): 540.
 pub const COST_STRETCH: Cost = Cost(540);
 /// STRETCH GRAIN (ADR 0204): four grains of the core's run loop, 84
-/// instructions a sample each (`tools/loop_count.py`, 135 cycles), and the
+/// instructions a sample each (`chimera-tools loop-count`, 135 cycles), and the
 /// block's windows, level and power reads, 25: 565. The unit reads 1,020
 /// with the source's PERIOD and 1,019 with its own (2026-10-22, TAPE COLD bench, rev V at 480 MHz, less the chain's 36, TAPE's 10 and AGE's 30): 945.
 pub const COST_STRETCH_GRAIN: Cost = Cost(945);
@@ -529,6 +529,15 @@ impl Tape {
     /// `left` output samples, at least one and short of `OFF`'s word.
     fn rolling(left: u32) -> Tape {
         Tape(left.clamp(1, u32::MAX - 1))
+    }
+
+    /// `samples` output samples on: `None` if it ran out by then.
+    fn after(self, samples: u32) -> Option<Tape> {
+        match self.state() {
+            TapeState::Rolling(left) if left <= samples => None,
+            TapeState::Rolling(left) => Some(Tape::rolling(left - samples)),
+            TapeState::Off | TapeState::Out => Some(self),
+        }
     }
 
     fn state(self) -> TapeState {

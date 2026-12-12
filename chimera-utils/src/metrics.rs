@@ -714,7 +714,7 @@ mod tests {
             let read = noise_band_rt60(&runs, charge).bands[3].expect("an RT60");
             println!("known {rt60} s: read {read:.3} s");
             assert!(
-                (read / rt60 - 1.0).abs() <= 0.03,
+                (read / rt60 - 1.0).abs() <= 0.015,
                 "{read} s against a known {rt60} s"
             );
         }

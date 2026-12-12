@@ -151,3 +151,92 @@ fn a_refused_ed_set_says_why_as_a_cc_does() {
     set(&mut f, "PAD5.LEVEL", "40");
     assert_eq!(toast(&mut f), None);
 }
+
+/// A refused choice the box dims in its cell: `ed get` says it in a
+/// `held` line after the stored value's, and `ed since` tells it as it
+/// comes and goes, so the editor dims what the box dims (private #1002).
+#[test]
+fn a_dimmed_choice_is_said_as_held() {
+    use chimera_hal::EncoderId;
+    let mut fix = streamed_at_deck();
+    let dir = ed(held::DIRECTION);
+    let (_, cursor, _) = since(&mut fix, 0);
+    let (_, stored_text) = get(&mut fix, &dir);
+    // The box holds PING, refused, dimmed; LOOP stays stored.
+    screen::feed(&mut fix.ui, screen::Input::turn(EncoderId::D, 3));
+    assert!(fix.ui.held_choice().is_some(), "PING held");
+    let got = ask(&mut fix, &format!("ed get {dir}\n"));
+    let lines: Vec<&str> = got.lines().collect();
+    assert_eq!(get(&mut fix, &dir).1, stored_text, "the stored choice");
+    assert!(lines[0].starts_with(&format!("val {dir} ")), "{got}");
+    assert_eq!(lines[1], format!("held {dir} 1 \"PING\""), "{got}");
+    assert_eq!(lines[2], "OK");
+    // Since: the hold is told, then its end.
+    let (lines, cursor, _) = since(&mut fix, cursor);
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with(&format!("held {dir} "))),
+        "{lines:?}"
+    );
+    set(&mut fix, &dir, "#0");
+    assert!(fix.ui.held_choice().is_none());
+    let (lines, _, _) = since(&mut fix, cursor);
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with(&format!("val {dir} "))),
+        "{lines:?}"
+    );
+    assert!(
+        !lines.iter().any(|line| line.starts_with("held ")),
+        "{lines:?}"
+    );
+}
+
+/// A stored value moved under a hold (a CC, the other client's set) is
+/// told while the hold still shows: its `val`, then the `held` again.
+/// ALG B's A3 held past the formant budget; the stored ALG B moves.
+#[test]
+fn a_stored_change_under_a_hold_is_told() {
+    use chimera_core::dsp::algo::algorithms::AlgoId;
+    use chimera_core::dsp::algo::kinds::OpKind;
+    use chimera_core::ui::nav::PartChain;
+    use chimera_hal::EncoderId;
+    use screen::{Input, feed};
+    let mut fix = Fake::new();
+    screen::load_init(&mut fix.ui, EngineType::Algo);
+    let was = PartChain::of(&fix.ui.project().part(P1).sound);
+    {
+        let algo = &mut fix.ui.project_mut().edit_part(P1).sound.params.algo;
+        algo.try_set_algs(AlgoId::A1, AlgoId::A1).unwrap();
+        for op in 0..3 {
+            algo.try_set_kind(op, OpKind::Formant).unwrap();
+        }
+    }
+    fix.ui.replaced_for_test(was);
+    for by in [-1, 1, 1] {
+        feed(&mut fix.ui, Input::turn(EncoderId::B, by));
+    }
+    assert!(fix.ui.held_choice().is_some(), "A3 held");
+    let (_, cursor, _) = since(&mut fix, 0);
+    let (_, cursor, _) = since(&mut fix, cursor);
+    // As a CC writes it: the hold stays.
+    let algo = &mut fix.ui.project_mut().edit_part(P1).sound.params.algo;
+    let other = (0..32)
+        .filter_map(AlgoId::from_index)
+        .filter(|&alg| alg != AlgoId::A1 && alg != AlgoId::A3)
+        .find(|&alg| algo.try_set_algs(AlgoId::A1, alg).is_ok());
+    assert!(other.is_some(), "another ALG B the budget takes");
+    assert!(fix.ui.held_choice().is_some(), "still held");
+    let (lines, _, _) = since(&mut fix, cursor);
+    let at = lines
+        .iter()
+        .position(|line| line.starts_with("val ALGO.ALG_B "));
+    assert!(at.is_some(), "{lines:?}");
+    assert!(
+        at.and_then(|line| lines.get(line + 1))
+            .is_some_and(|next| next.starts_with("held ALGO.ALG_B ")),
+        "{lines:?}"
+    );
+}

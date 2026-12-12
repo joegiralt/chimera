@@ -5,7 +5,7 @@
 //! ring in its tail), a chord stab into QUAD at three send levels (the tail
 //! to -76 dB), and ROOM's DECAY sweep at high DIFFUSE and LOOPS (noise-burst
 //! RT60s). Raw 24-bit mono WAVs, the reverb's return alone (MIX 1) through
-//! the real `FxBus`, nothing normalised; the numbers go to `numbers.json`.
+//! the real `FxBus`, nothing normalised; the numbers go to `numbers_<LABEL>.json`.
 
 use crate::devices::{Device, REVERB_KNOBS, render_reverb};
 use crate::metrics::{BANDS, noise_band_rt60};
@@ -153,20 +153,26 @@ fn envelope(out: &[f64]) -> Vec<f64> {
         .collect()
 }
 
-/// RT60 from the 50 ms RMS envelope's slope between `hi_db` and `lo_db`
-/// dBFS, before it first falls under `lo_db`.
-fn env_rt60(out: &[f64], hi_db: f64, lo_db: f64) -> Option<f64> {
+/// The 50 ms envelope's (time s, level dBFS) points at or under `hi_db`,
+/// up to the first frame under `lo_db`.
+fn window(out: &[f64], hi_db: f64, lo_db: f64) -> (Vec<f64>, Vec<f64>) {
     let env = envelope(out);
     let end = env
         .iter()
         .position(|&level| level < lo_db)
         .unwrap_or(env.len());
-    let (times, levels): (Vec<f64>, Vec<f64>) = env[..end]
+    env[..end]
         .iter()
         .enumerate()
         .filter(|&(_, &level)| level <= hi_db)
         .map(|(frame_idx, &level)| ((frame_idx * FRAME) as f64 / SR, level))
-        .unzip();
+        .unzip()
+}
+
+/// RT60 from the envelope's slope between `hi_db` and `lo_db` dBFS, before
+/// it first falls under `lo_db`.
+fn env_rt60(out: &[f64], hi_db: f64, lo_db: f64) -> Option<f64> {
+    let (times, levels) = window(out, hi_db, lo_db);
     (times.len() > 4).then(|| -60.0 / slope(&times, &levels))
 }
 
@@ -181,17 +187,7 @@ fn silent_after(out: &[f64], from: usize) -> f64 {
 /// Where the -25..-45 dBFS window's line crosses `FLOOR_DB`, s from `from`:
 /// the tail a ring with no floor of its own would keep.
 fn ideal_tail(out: &[f64], from: usize) -> Option<f64> {
-    let env = envelope(out);
-    let end = env
-        .iter()
-        .position(|&level| level < -45.0)
-        .unwrap_or(env.len());
-    let (times, levels): (Vec<f64>, Vec<f64>) = env[..end]
-        .iter()
-        .enumerate()
-        .filter(|&(_, &level)| level <= -25.0)
-        .map(|(frame_idx, &level)| ((frame_idx * FRAME) as f64 / SR, level))
-        .unzip();
+    let (times, levels) = window(out, -25.0, -45.0);
     let count = times.len() as f64;
     let (mean_t, mean_l) = (
         times.iter().sum::<f64>() / count,

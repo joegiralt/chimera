@@ -5,7 +5,7 @@
 //! the Part's first voice, as its knobs are (ADR 0112), so admission and
 //! `recost` account for the EQ and SMART EQ and a full pool can't overrun
 //! them. Cycles a sample, each the ORBIT build's instruction count of its
-//! loop at 1.606 cycles an instruction (`tools/loop_count.py`'s factor),
+//! loop at 1.606 cycles an instruction (`chimera-tools loop-count`'s factor),
 //! rounded up; ADR 0296 has the counts. Bank 1's: admission runs with the
 //! door open or closed (closed, the EQ plays flat and these over-bill).
 

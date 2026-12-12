@@ -472,7 +472,7 @@ fn the_rt60_meter_reads_a_known_decay() {
         let read = known_decay_rt60(rt60);
         println!("known {rt60} s: read {read:.3} s");
         assert!(
-            (read / rt60 - 1.0).abs() <= 0.03,
+            (read / rt60 - 1.0).abs() <= 0.015,
             "{read} s against a known {rt60} s"
         );
     }

@@ -198,14 +198,14 @@ const _: () = assert!(
 );
 
 /// The flasher's stack room, from ITCM's end down to its plan: the worst
-/// depth measured 3,516 B (`tools/stack_depth.py` over the flasher's ELF,
+/// depth measured 3,516 B (`chimera-tools stack-depth` over the flasher's ELF,
 /// its thread with a fault's handler on top, 2026-12-02) and stack-check's
 /// 2 KB margin, rounded up. The flasher's image asserts only that the room
 /// fits (`main.rs`); no build checks the depth. Re-measured by hand when
 /// the flasher changes: link it without `--oformat=binary`
 /// (`chimera-flasher/build.rs`), disassemble it with `flasher_reset`
 /// named `main` and `fault` named `HardFault`, and pipe that to
-/// `stack_depth.py`.
+/// `chimera-tools stack-depth`.
 pub const FLASHER_STACK: u32 = 6 * 1024;
 
 impl Plan {

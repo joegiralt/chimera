@@ -9,6 +9,7 @@ use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
 use crate::MidiNote;
+use crate::addr::Op;
 use crate::dsp::algo::algorithms::{AlgoId, plan};
 use crate::dsp::algo::env::{EnvCoefs, EnvRates, OpEnv};
 use crate::dsp::algo::formant::{Drive, FormantLaw, GrainPm, NYQUIST_HZ, Skirt, cycles_to_phase};
@@ -44,8 +45,43 @@ pub use cost::SpanReach;
 pub struct FormantView {
     pub fc: [f32; OPS],
     pub bw_eff: [f32; OPS],
+    /// Each operator's SKIRT as the voice latched it at its note-on: the
+    /// grain it plays, whatever the stored SKIRT is now.
+    pub skirt: Skirts,
     /// A voice of the Part sounds; else the view is the stored params'.
     pub sounding: bool,
+}
+
+// The audio publishes a view a Part and the UI copies one a frame: the
+// SKIRTs ride in the padding after `sounding` (private #493).
+const _: () = assert!(
+    core::mem::size_of::<FormantView>() == 52,
+    "the SKIRTs fit the view's padding"
+);
+
+/// Six operators' SKIRTs, two bits each, operator `n` at bit `2n`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Skirts(u16);
+
+impl Skirts {
+    /// Every operator at S0.
+    pub const S0: Skirts = Skirts(0);
+
+    pub fn of(skirts: [Skirt; OPS]) -> Skirts {
+        let mut bits = 0_u16;
+        let mut index = 0;
+        while let Some(skirt) = skirts.get(index) {
+            bits |= u16::from(skirt.code()) << (2 * index);
+            index += 1;
+        }
+        Skirts(bits)
+    }
+
+    /// Operator `op`'s.
+    pub fn get(self, op: Op) -> Skirt {
+        let [low, _] = (self.0 >> (2 * op.index())).to_le_bytes();
+        Skirt::from_code(low & 3)
+    }
 }
 
 /// Each Part's view: the audio publishes them all, the UI reads the
@@ -259,7 +295,7 @@ impl AlgoEngine {
     /// A priced table operator under a fast pitch route (private #164): its
     /// block's start increment (`render_ramped`).
     pub const COST_RAMP: Cost = Cost(RAMP_CYCLES);
-    // Counted on the bench-algo ELF with tools/loop_count.py (ADR 0131): a
+    // Counted on the bench-algo ELF with chimera-tools loop-count (ADR 0131): a
     // SKIRT 1–3 FRMT's two lanes in spans (`run_formant::<3>`), SKIRT 0's
     // (`::<0>`), and with links the moving loop (`run_moving` and
     // `tick_at`'s longest path), each at its worst block for a grain clock
@@ -422,9 +458,10 @@ impl AlgoEngine {
         self.kernel.seed(voice.index() as u8);
     }
 
-    /// The formant and noise operators' last `(fc, bw_eff)`, Hz.
-    pub fn formant_view(&self) -> [(f32, f32); OPS] {
-        self.view
+    /// The formant and noise operators' last `(fc, bw_eff)`, Hz, and
+    /// their latched SKIRTs.
+    pub fn formant_view(&self) -> FormantView {
+        FormantView::live(self.view, self.latch.map(|latch| latch.skirt))
     }
 
     /// Ruling 7: a sounding FRMT operator latched at SKIRT ≥ 1 runs two

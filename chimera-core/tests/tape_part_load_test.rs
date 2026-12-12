@@ -535,9 +535,76 @@ mod streamed {
         let r = bed.0.sref;
         assert_eq!(q.pool().held(r), None, "nothing published");
         let id = q.pool().find_source(r).expect("the ref kept");
-        assert_eq!(q.pool().absence(id), Some(Absence::ReadFailed));
+        assert_eq!(q.pool().absence(id), Some(Absence::Unsealed));
         assert!(q.pool().streams().unwrap().get(id).is_none());
         assert_eq!(seal_of(&mut s, f), Seal::Open);
+        assert_eq!(why(&q, r), chimera_core::ui::source_cell::UNSEALED);
+    }
+
+    /// Part 1's source's SOURCE band words.
+    fn why(project: &Project, sref: SourceRef) -> String {
+        use chimera_core::ui::view::SourceState;
+        let st = SourceState::of(
+            &project.part(PartId::ALL[0]).sound.params.tape,
+            Some(sref),
+            project.pool(),
+        );
+        let mut buf = chimera_core::ui::fmt::FmtBuf::new();
+        st.text(&mut buf);
+        buf.as_str().into()
+    }
+
+    /// The card won't give a source's runs at pass 2 without faulting:
+    /// it reads why, never the reason an earlier pass left (private #617).
+    #[test]
+    fn runs_refused_at_pass_two_say_why() {
+        use chimera_core::ui::source_cell::{READ_FAILED, SOURCE_MISSING};
+        use chimera_hal::store::{FileName, FileRuns, RunsError, StoreError, VolumeId};
+        use chimera_hal::testkit::{Hooked, StoreHook};
+        struct NoRuns(FileName, StoreError);
+        impl StoreHook for NoRuns {
+            fn runs(
+                &mut self,
+                store: &mut MemStore,
+                vol: VolumeId,
+                file: FileName,
+            ) -> Result<FileRuns, RunsError> {
+                if file == self.0 {
+                    return Err(RunsError::Store(self.1));
+                }
+                store.runs(vol, file)
+            }
+        }
+        for (err, absence, words) in [
+            (StoreError::Busy, Absence::ReadFailed, READ_FAILED),
+            (StoreError::Corrupt, Absence::Missing, SOURCE_MISSING),
+        ] {
+            let mut mem = MemStore::new(1);
+            let bed = source(5, 150_000);
+            put(&mut mem, &bed);
+            let sref = bed.0.sref;
+            let (mut saved, tok) = Project::boxed();
+            tape_part(&mut saved, tok, 0, sref);
+            saved.source_absent(sref).unwrap();
+            let mut card = Card::new();
+            assert!(matches!(
+                save_at(&mut card, &mut mem, &mut saved, 1),
+                ProjectNote::Saved(_)
+            ));
+            let mut hooked = Hooked {
+                store: mem,
+                hook: NoRuns(source_file(sref), err),
+            };
+            let (mut loaded, tok) = Project::boxed();
+            let vol = hooked.mount().unwrap();
+            let id = ProjectId::new(1).unwrap();
+            let go = ReplaceGuard::check(&loaded, tok, ProjectSource::File { id, vol }).unwrap();
+            let out = load_project(&mut card, &mut hooked, &mut loaded, go, &LoadLink::new());
+            assert!(out.swap.is_some(), "{:?}", out.note);
+            let id = loaded.pool().find_source(sref).expect("the ref kept");
+            assert_eq!(loaded.pool().absence(id), Some(absence), "{err:?}");
+            assert_eq!(why(&loaded, sref), words, "{err:?}");
+        }
     }
 
     /// The file `write_source` made for `src` on `s`, byte for byte.

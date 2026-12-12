@@ -17,7 +17,7 @@ use core::num::NonZeroU32;
 use chimera_hal::card_bus::CardFault;
 use chimera_hal::store::{ReadSink, Store, StoreError};
 
-use crate::dsp::tape_engine::params::{TapeEngineParams, Way};
+use crate::dsp::tape_engine::params::{Direction, Takes, TapeEngineParams, TapeMachine, Tron};
 #[cfg(feature = "tape")]
 use crate::dsp::tape_engine::read::head_table;
 use crate::dsp::tape_engine::{NeedsRam, Seeks};
@@ -55,6 +55,9 @@ pub const FRAGMENTED: &str = "FRAGMENTED · SILENT";
 /// (`DAMAGED` is a pixel past the column). The band promises no fix: `put`
 /// won't replace a sealed damaged file (ADR 0106, private #267).
 pub const FILE_DAMAGED: &str = "BAD FILE · DROPS OUT";
+/// A hand-copied source too big for RAM whose samples don't match its
+/// name (ADR 0210): `put` over USB copies it again, checked and sealed.
+pub const UNSEALED: &str = "UNSEALED: RE-COPY";
 /// A ninth streamed source: the registry's eight rows taken.
 pub const STREAMS_FULL: &str = "STREAMS FULL";
 /// A streamed source reads forward only until slice 5 (slice 1 § 2.3).
@@ -111,6 +114,7 @@ pub enum SourceNote {
     StreamsFull,
     PoolFull,
     Refused(Refusal),
+    Unsealed,
 }
 
 impl SourceNote {
@@ -122,6 +126,7 @@ impl SourceNote {
             SourceNote::StreamsFull => STREAMS_FULL,
             SourceNote::PoolFull => crate::ui::settings::prompt::POOL_FULL,
             SourceNote::Refused(r) => refusal_words(r),
+            SourceNote::Unsealed => UNSEALED,
         }
     }
 }
@@ -132,6 +137,7 @@ pub fn stream_note(f: StreamFail) -> SourceNote {
         StreamFail::Fragmented => SourceNote::Fragmented,
         StreamFail::Full => SourceNote::StreamsFull,
         StreamFail::Pool(_) => SourceNote::PoolFull,
+        StreamFail::Unsealed => SourceNote::Unsealed,
         StreamFail::Read(crate::storage::SourceReadError::Load(
             crate::storage::LoadError::Missing,
         )) => SourceNote::NotOnCard,
@@ -476,8 +482,8 @@ pub(crate) struct Chase {
 #[derive(Clone, Copy)]
 pub(crate) struct Listed {
     tapes: TapeList,
-    way: Way,
-    /// A bit a file of `tapes`: its shape doesn't play on `way`.
+    takes: Takes,
+    /// A bit a file of `tapes`: its shape doesn't play on `takes`.
     refused: [u32; MAX_TAPES / 32],
     chase: Option<Chase>,
 }
@@ -489,7 +495,7 @@ impl Listed {
     fn new(tapes: &TapeList) -> Listed {
         Listed {
             tapes: *tapes,
-            way: Way::One,
+            takes: Takes::of(TapeMachine::Walk, Direction::Forward, Tron::Off),
             refused: [0; MAX_TAPES / 32],
             chase: None,
         }
@@ -506,10 +512,10 @@ impl Listed {
         None
     }
 
-    /// File `stem` was read, and its shape doesn't play on `way`.
+    /// File `stem` was read, and its shape doesn't play on `takes`.
     #[inline(always)]
-    pub(crate) fn refuses(&self, stem: Stem, way: Way) -> bool {
-        match (self.way == way, self.bit(stem)) {
+    pub(crate) fn refuses(&self, stem: Stem, takes: Takes) -> bool {
+        match (self.takes == takes, self.bit(stem)) {
             (true, Some((word, bit))) => match self.refused.get(word) {
                 Some(word) => word & bit != 0,
                 None => false,
@@ -520,9 +526,9 @@ impl Listed {
 
     /// `refuses` from now on.
     #[inline(always)]
-    fn refuse(&mut self, stem: Stem, way: Way) {
-        if self.way != way {
-            (self.way, self.refused) = (way, [0; MAX_TAPES / 32]);
+    fn refuse(&mut self, stem: Stem, takes: Takes) {
+        if self.takes != takes {
+            (self.takes, self.refused) = (takes, [0; MAX_TAPES / 32]);
         }
         if let Some((word, bit)) = self.bit(stem)
             && let Some(word) = self.refused.get_mut(word)

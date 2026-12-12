@@ -304,12 +304,12 @@ fn coupled_share(rt60_s: f32) -> f32 {
     (rt60_s * (1.0 / COUPLED_RT60_S)).min(1.0)
 }
 
-/// The trip's scale at reflection `sin_theta`, stage allpass `g4` and
+/// The trip's scale at reflection `reflect`, stage allpass `g4` and
 /// delay scale `size_k` (0.4 → 1).
 #[inline(always)]
-fn coupled(sin_theta: f32, g4: f32, size_k: f32) -> f32 {
+fn coupled(reflect: f32, g4: f32, size_k: f32) -> f32 {
     let small = (1.0 - size_k) * (1.0 / (1.0 - K_MIN));
-    1.0 - sin_theta * (COUPLED.flat + g4 * (COUPLED.per_g4 + COUPLED.per_g4_small * small))
+    1.0 - reflect * (COUPLED.flat + g4 * (COUPLED.per_g4 + COUPLED.per_g4_small * small))
 }
 
 /// Line `w`'s write slot at head `h` (mod `m`), at offset `off`, and
@@ -397,12 +397,12 @@ impl Room {
             self.t_cap = pow2(per * AP_MAX);
             let g = k.diffuse_g.min(self.t_cap);
             let g4 = g * g * g * g;
-            let sin_theta = self.t_cs.1 * coupled_share(k.rt60_s);
+            let reflect = self.t_cs.1 * coupled_share(k.rt60_s);
             for l in 0..4 {
                 for s in 0..2 {
                     let d = self.to[l][s] as f32;
                     let kk = d * (1.0 / (DELAY_MS[l][s] * PER_MS));
-                    let len = (d + AP[l][s] as f32 * slow(g4, kk)) * coupled(sin_theta, g4, kk);
+                    let len = (d + AP[l][s] as f32 * slow(g4, kk)) * coupled(reflect, g4, kk);
                     self.t_g[l][s] = pow2(per * len).min(MAX_GAIN);
                 }
             }
