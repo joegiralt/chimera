@@ -244,7 +244,7 @@ put-factory-tapes dir="target/tapes-v1":
     shopt -s nullglob
     srcs=("{{dir}}"/*.SRC)
     [ ${#srcs[@]} -gt 0 ] || { echo "no .SRC in {{dir}}: just factory-tapes" >&2; exit 1; }
-    for f in "${srcs[@]}"; do python3 tools/chimera-usb.py put "$f" /CHIMERA/TAPES/; done
+    for f in "${srcs[@]}"; do {{tools}} usb put "$f" /CHIMERA/TAPES/; done
 
 # The public factory set onto the unit's card over USB: each Sound with
 # `--over` (a re-run replaces it), each demo project as the unit saves one
@@ -253,13 +253,13 @@ put-factory-tapes dir="target/tapes-v1":
 # P0000001-P0000009, so this refuses, naming them, if any of those is on
 # the card, unless `--replace-demos`. `just factory-sounds` builds `dir`.
 # A card without PROJECTS lists nothing. CHIMERA_USB_CMD overrides the
-# console command (tools/test_put_factory_sounds.py stubs it); CHIMERA_USB
+# console command (chimera-tools/src/recipe_tests.rs stubs it); CHIMERA_USB
 # still picks the port, as everywhere.
 put-factory-sounds dir="target/factory-sounds/public" *flags:
     #!/usr/bin/env bash
     set -euo pipefail
     shopt -s nullglob
-    USB=${CHIMERA_USB_CMD:-"python3 tools/chimera-usb.py"}
+    USB=${CHIMERA_USB_CMD:-"{{tools}} usb"}
     replace=0
     for f in {{flags}}; do
         case $f in --replace-demos) replace=1;; *) echo "unknown flag $f" >&2; exit 1;; esac
@@ -1008,13 +1008,13 @@ screens:
     SCREEN_DUMP="$(pwd)/target/screens" cargo test -p chimera-core --test screen_golden_test --test screen_atlas_test -q
     for f in target/screens/*.ppm; do magick "$f" -filter point -resize 200% "docs/screens/$(basename "$f" .ppm).png"; done
 
-# Read the unit over USB (CHIMERA_USB=sim for the desktop sim)
+# The USB console's developer commands (CHIMERA_USB=sim for the desktop sim)
 usb +cmd:
-    python3 tools/chimera-usb.py {{cmd}}
+    {{tools}} usb {{cmd}}
 shot *args:
     python3 tools/chimera-usb.py shot {{args}}
 stats:
-    python3 tools/chimera-usb.py stats
+    {{tools}} usb stats
 status:
     python3 tools/chimera-usb.py status
 # About 10 s, up to 45 the first time while it writes two 4 MiB files in
@@ -1028,24 +1028,24 @@ dropouts *args:
     {{utils}} dropouts {{args}}
 # The card's read speed beside audio and the streams it holds (a bench build first: `bench-stress` or `bench-tape`)
 card *args:
-    python3 tools/chimera-usb.py card {{args}}
+    {{tools}} usb card {{args}}
 # A project file onto the card over USB (ADR 0092), saved as the unit saves:
 # `just put avril14.prj /CHIMERA/PROJECTS/P0000014.A`. 1 MiB at most; never the open project.
 put local remote:
-    python3 tools/chimera-usb.py put "{{local}}" "{{remote}}"
+    {{tools}} usb put "{{local}}" "{{remote}}"
 # A TAPE source onto the card (ADR 0106), in checked chunks, sealed:
 # `just put-tape chimera-card/CHIMERA/TAPES/0BADF00D.SRC`. A re-run answers OK PRESENT.
 put-tape file:
-    python3 tools/chimera-usb.py put "{{ if file =~ '^/' { file } else { invocation_directory() / file } }}" /CHIMERA/TAPES/
+    {{tools}} usb put "{{ if file =~ '^/' { file } else { invocation_directory() / file } }}" /CHIMERA/TAPES/
 # The bench's check table onto the card (the product build runs; 9 KiB at most): `just put-beds BEDS.CHK`
 put-beds file:
-    python3 tools/chimera-usb.py put "{{ if file =~ '^/' { file } else { invocation_directory() / file } }}" /CHIMERA/BENCH/BEDS.CHK
+    {{tools}} usb put "{{ if file =~ '^/' { file } else { invocation_directory() / file } }}" /CHIMERA/BENCH/BEDS.CHK
 # The project files on the card and their sizes; `just ls tapes`: the sources
 ls *args:
-    python3 tools/chimera-usb.py ls {{args}}
+    {{tools}} usb ls {{args}}
 # The lost-cluster sweep at the next boot (ADR 0094): the unit restarts into it; `just status` reads it
 sweep:
-    python3 tools/chimera-usb.py sweep
+    {{tools}} usb sweep
 
 # Flash firmware to PreenFM3, both halves in one go (`chimera-usb.py update
 # <bin> <bk2>`; a tester copies the .bk2 to the card root instead): the .bk2 staged on the card under the
@@ -1064,8 +1064,8 @@ flash:
 # area one of algo, routing, memory, stress, orbit, tape; extra more
 # features (`just flash-bench stress orbit`: STRESS plays ORBIT;
 # `just flash-bench algo master-tape`: the REEL row). A bench's .bk2 is
-# split, not installed: under a console build first, `python3
-# tools/chimera-usb.py bank2 target/chimera-bench.bk2` stages it (exit 2,
+# split, not installed: under a console build first, `chimera-tools
+# usb bank2 target/chimera-bench.bk2` stages it (exit 2,
 # needs firmware) and the bench's first boot installs it; without that, the
 # bench can't run (it lives in bank 2, ADR 0194). All of the bench no
 # longer fits FLASH at once; a bench build has no console `put` (re-flash
@@ -1078,8 +1078,8 @@ flash-bench area extra="":
     features="bench-{{area}}"
     if [ -n "{{extra}}" ]; then features="$features,{{extra}}"; fi
     just _fw target/chimera-bench --no-default-features --features "$features"
-    echo "bank 2 not installed by this: stage target/chimera-bench.bk2 first (chimera-usb.py bank2, under a console build)"
-    python3 tools/chimera-usb.py to-dfu
+    echo "bank 2 not installed by this: stage target/chimera-bench.bk2 first (chimera-tools usb bank2, under a console build)"
+    {{tools}} usb to-dfu
     log=$(mktemp) && trap 'rm -f "$log"' EXIT
     rc=0 && dfu-util -a0 -d 0x0483:0xdf11 -D target/chimera-bench.bin -s 0x8020000:leave 2>&1 | tee "$log" || rc=$?
     if [ "$rc" -eq 74 ] && grep -q 'File downloaded successfully' "$log"; then
@@ -1092,7 +1092,7 @@ flash-bench area extra="":
 # worst block against the deadline, overruns and sheds. The gate for a bill
 # or share change. `just accept-scene --seconds 90 --wav take.wav`.
 accept-scene *args:
-    python3 tools/accept_scene.py {{args}}
+    {{tools}} accept-scene {{args}}
 
 # Flash the fault-injection build (console `fault dma <1|2>`, for private #25;
 # `fault card`) with its bank 2, both halves as `flash` does: `fault-inject`
@@ -1123,7 +1123,7 @@ backup-bootloader:
     if [ -e "$out" ]; then echo "backup-bootloader: $out exists, not overwriting" >&2; exit 1; fi
     mkdir -p ~/chimera-backups
     trap 'rm -f "$out"; exit 1' ERR INT TERM  # a failed or interrupted read leaves no partial backup
-    python3 tools/chimera-usb.py to-dfu
+    {{tools}} usb to-dfu
     dfu-util -a0 -d 0483:df11 -s 0x08000000:131072 -U "$out"
     test "$(($(wc -c < "$out")))" -eq 131072
     trap - ERR INT TERM
@@ -1210,3 +1210,7 @@ voice-stats +wavs:
 # Waveforms, spectra and envelope-peak tracks of WAVs side by side, as an SVG
 voice-plot out +wavs:
     {{utils}} voice-plot {{out}} {{wavs}}
+
+# The reverb fixes' clips and numbers: ROOM snare, QUAD stab at three sends, ROOM DECAY sweep
+reverb-clips dir label:
+    {{utils}} reverb-clips {{dir}} {{label}}

@@ -4,19 +4,12 @@
 
 """Talk to your Chimera over USB: status for bug reports, screenshots, files onto the card.
 
-    python3 chimera-usb.py <cmd> [<arg>]     help, status, stats, bench, card [clean|seed=N], shot [raw], dfu, sweep, flash,
-                                                   ls [tapes|sounds|maps], rm|get /CHIMERA/SOUNDS/S####### or
-                                                   /CHIMERA/MAPS/<stem>; rm also /CHIMERA/TUNINGS/<NAME>.SCL|KBM
+    python3 chimera-usb.py <cmd> [<arg>]     help, status, shot [raw], ls maps, rm|get /CHIMERA/MAPS/<stem>;
+                                                   rm also /CHIMERA/TUNINGS/<NAME>.SCL|KBM
     python3 chimera-usb.py get <remote> <local>    the file `get` reads, checked and written to <local>
-    python3 chimera-usb.py put <local> <remote> [--over]
-                                                   a project file onto the card as /CHIMERA/PROJECTS/P#######.A,
-                                                   a library Sound as /CHIMERA/SOUNDS/S#######.A (--over replaces one there),
-                                                   or a TAPE source as /CHIMERA/TAPES/<CRC>.SRC, in checked chunks,
-                                                   or the bench's check table as /CHIMERA/BENCH/BEDS.CHK (9 KiB at most),
-                                                   or a controller map as /CHIMERA/MAPS/<stem>.A (4 KiB at most)
-                                                   (<remote> ending in / takes the local name; /CHIMERA/SOUNDS/ takes
-                                                   `ls sounds`' top user id + 1; /CHIMERA/MAPS/ the stem of the
-                                                   map's name)
+    python3 chimera-usb.py put <local> <remote>
+                                                   a controller map onto the card as /CHIMERA/MAPS/<stem>.A
+                                                   (4 KiB at most; /CHIMERA/MAPS/ takes the stem of the map's name)
     python3 chimera-usb.py tuning <file.scl> [<file.kbm>]
                                                    a Scala tuning onto the card under its own name,
                                                    /CHIMERA/TUNINGS/<NAME>.SCL, with its keyboard map as <NAME>.KBM
@@ -27,37 +20,18 @@
                                                    flash a build's pair in one go (developers, `just flash`): the
                                                    .bk2 onto the card, the .bin by DFU, and the first boot
                                                    installs the .bk2
-    python3 chimera-usb.py bank2 <file.bk2>  install a .bk2 under the running firmware (developers)
-    python3 chimera-usb.py bank2 erase       empty bank 2 (a `just firmware-gate` build only)
-    python3 chimera-usb.py flash             the flash controller's registers and bank 2's first bytes, read only
-    python3 chimera-usb.py key <name>[+<name>] [hold_ms]
-                                                   press a button as a hand would (a tap without hold_ms):
-                                                   B1-B6 MENU MINUS PLUS MIX EDIT SEQ PUSH1-6; key MIX+SEQ
-                                                   holds MIX while it taps SEQ. OK once queued (8 at most)
-    python3 chimera-usb.py turn <encoder 1-6> <delta -64..64>
-                                                   detents every 25 ms, so acceleration builds as by hand
-    python3 chimera-usb.py card-wait <bench> [N|kind]
-                                                   a bench build's `card dma <bench>`, then `card dma report`
-                                                   every 10 s until its result, which it prints
-    python3 chimera-usb.py to-dfu            the unit into ROM DFU, to flash it
-    python3 chimera-usb.py wait-console [s]  wait (default 10 s) for the console on the bus
+Developers: the other console commands (stats, card, key, put to the other folders, bank2, to-dfu…) are `chimera-tools usb`'s.
 
-Exit 0 on OK, 1 on ERR (to stderr) or 2 s of silence (60 s before `card`'s
-first line: it measures before it answers; 60 s before `bank2`'s install; 15 s before `ls`'s, `rm`'s,
-`get`'s and `sweep`'s, 35 s before `put`'s). Bodies go to stdout; `shot` writes a PNG and prints its
-path; `put` shows its progress on stderr and never retries a failure (a source
-already on the card answers `OK PRESENT`, so a re-run is the retry). `ERR busy`
+Exit 0 on OK, 1 on ERR (to stderr) or 2 s of silence (15 s before `ls`'s, `rm`'s
+and `get`'s, 35 s before `put`'s). Bodies go to stdout; `shot` writes a PNG and prints its
+path; `put` shows its progress on stderr and never retries a failure. `ERR busy`
 (the unit's card work pending) is retried: 5 tries, 200 ms apart, doubling.
 Python 3 and its standard library only; Linux and macOS (no Windows).
 `update` checks the whole pair before it touches the unit, stops before
 the flash if the project has unsaved changes or the .bk2 can't go onto the card, waits up to 2 minutes
 for the unit to answer after the flash, and exits 0 only once
 `status` shows the pair's seal open (`OK updated <version>`);
-it needs dfu-util. An install that opens bank 2 restarts the unit (its USB
-MIDI and audio come up at boot): `bank2` waits up to a minute for it, then
-exits 0 on OK (or `OK already installed`), 2 if
-the file belongs to another firmware (`staged: needs firmware <version>`: it
-installs at the next boot of that firmware), 1 on any other ERR.
+it needs dfu-util.
 `--version` prints this tool's release.
 
 The port: CHIMERA_USB picks it. Unset, on Linux /dev/chimera (the udev
@@ -68,11 +42,10 @@ else give a device path, or `tcp:HOST:PORT`. On Linux, if it says "no access", e
 add yourself to the dialout group (then log out and in again), or run the
 `sudo tee` line it prints once. Shots are saved in the current directory;
 CHIMERA_SHOTS picks another. Where there is no /sys (macOS, Windows),
-to-dfu, wait-console and update find the unit with pyserial (pip install
+update finds the unit with pyserial (pip install
 pyserial) and dfu-util -l. CHIMERA_SYSFS and CHIMERA_DFU_WAIT (s,
-default 10) are for to-dfu, wait-console and update's wait for the
-DFU device to be free to claim; CHIMERA_POLL_S (s, default
-10) is card-wait's.
+default 10) are for update's wait for the
+DFU device to be free to claim.
 """
 
 VERSION = "dev"  # `just release` stamps the release version here
@@ -107,11 +80,8 @@ TermiosError = termios.error if termios else OSError
 
 SIM = ("127.0.0.1", 7341)  # the desktop simulator (developers)
 SILENCE_S = 2.0
-CARD_POLL_S = 10.0  # card-wait's `card dma report`, a bench's minutes apart enough
-CARD_WAIT_S = 60.0  # `card` measures before it answers: ~5 s, ~15 s writing its test file
 LS_WAIT_S = 15.0  # a cold card acquire, then one listing under the card's 10 s cap
 BANK1_WAIT_S = 60.0  # `bank1` reads the whole .bin through FAT before it answers
-SWEEP_WAIT_S = 15.0  # a cold acquire, then the mark's one write; the unit restarts after OK
 PUT_WAIT_S = 125.0  # the unit's put deadline (120 s for a 1 MB .bk2) plus 5 s
 BANK2_WAIT_S = 120.0  # the unit holds its UI loop for the whole write
 LATER = " (it installs at that firmware's next boot)"
@@ -152,16 +122,10 @@ FW_MAX = 917_504  # the stock bootloader erases itself at this size
 FLASH_AT = "0x8020000:leave"  # the firmware area, never the bootloader
 PUT_MAX = 1 << 20  # the unit's limit
 PUT_LINE = 48  # bytes a data line carries: 64 base64 characters
-PUT_CHUNK = 256 * 1024  # a TAPE source goes in chunks this big
-PUT_BEDS_MAX = 9 * 1024  # the bench's check table
-TAPES = "/CHIMERA/TAPES/"
-BEDS = "/CHIMERA/BENCH/BEDS.CHK"
 TUNINGS = "/CHIMERA/TUNINGS/"
 PUT_TUNING_MAX = 4 * 1024  # what the unit reads of a tuning file
-SOUNDS = "/CHIMERA/SOUNDS/"
 MAPS = "/CHIMERA/MAPS/"
 MAP_KIND = 7  # a Chimera file's header byte 6: a controller map
-USER_MAX = 8_999_999  # highest user Sound id
 BUSY_TRIES = 5
 BUSY_WAIT_S = 0.2  # doubling after each `ERR busy`
 DRAIN_S = 0.05
@@ -434,11 +398,9 @@ def retry_busy(ask, sleep=time.sleep) -> tuple:
 def first_wait(line: str) -> float:
     """How long a request's first byte may take."""
     waits = {
-        "card": CARD_WAIT_S,
         "ls": LS_WAIT_S,
         "rm": LS_WAIT_S,
         "get": LS_WAIT_S,
-        "sweep": SWEEP_WAIT_S,
         "bank1": BANK1_WAIT_S,
     }
     return waits.get((line.split() or [""])[0], SILENCE_S)
@@ -485,25 +447,6 @@ def send_lines(conn: Conn, data: bytes, base: int, total: int, progress):
         progress(base + min(len(data), (i + batch) * PUT_LINE), total)
     if not lines:
         progress(base, total)
-
-
-def next_sound(conn: Conn) -> str:
-    """`ls sounds`' top user id + 1, as `/CHIMERA/SOUNDS/S#######.A`; the
-    first id on a card with no SOUNDS. Raises PutRefused."""
-    status, body = request(conn, "ls sounds")
-    if status is Status.ERR and body != b"ERR ls: FILE NOT FOUND":
-        raise PutRefused(body.decode(errors="replace"))
-    top = 0
-    for ln in body.decode(errors="replace").splitlines() if status is Status.OK else []:
-        name = ln.split(" ", 1)[0].upper()
-        stem, _, ext = name.partition(".")
-        if len(stem) == 8 and stem[0] == "S" and stem[1:].isdigit() and ext in ("A", "B"):
-            n = int(stem[1:])
-            if n <= USER_MAX:
-                top = max(top, n)
-    if top >= USER_MAX:
-        raise PutRefused("put: no Sound ids left above S%07d" % top)
-    return "%sS%07d.A" % (SOUNDS, top + 1)
 
 
 def map_stem(data: bytes) -> str:
@@ -557,13 +500,11 @@ def get_file(t: Target, remote: str, local: str) -> int:
 
 def put(conn: Conn, data: bytes, remote: str, progress=lambda sent, total: None, over=False) -> tuple:
     """`put <remote> <size> <crc32>`, the data once the unit says READY,
-    then its OK or ERR as `answer` gives it; (OK, b"PRESENT") for a source
-    already on the card. A source goes in `PUT_CHUNK` chunks, each ended by
-    `end <crc32>` and waited on for its `ACK <bytes so far>`.
+    then its OK or ERR as `answer` gives it.
     `progress(sent, total)` after each batch of lines. Raises NoAnswer,
     Vanished or PutRefused."""
     up = remote.upper()
-    cap = PUT_BEDS_MAX if up == BEDS else PUT_TUNING_MAX if up.startswith((TUNINGS, MAPS)) else PUT_MAX
+    cap = PUT_TUNING_MAX if up.startswith((TUNINGS, MAPS)) else PUT_MAX
     if len(data) > cap:
         raise PutRefused("%d bytes: put takes at most %d" % (len(data), cap))
     send(conn, "put %s %d %08x%s" % (remote, len(data), zlib.crc32(data), " --over" if over else ""))
@@ -571,21 +512,9 @@ def put(conn: Conn, data: bytes, remote: str, progress=lambda sent, total: None,
     first = rd.line()
     if first == b"ERR" or first.startswith(b"ERR "):
         return Status.ERR, ErrLine(first)
-    if first == b"OK PRESENT":
-        return Status.OK, b"PRESENT"
     if first != b"READY":
         raise PutRefused("put: expected READY, got %r" % first)
-    if remote.upper().startswith(TAPES):
-        for at in range(0, len(data), PUT_CHUNK):
-            chunk = data[at : at + PUT_CHUNK]
-            send_lines(conn, chunk, at, len(data), progress)
-            conn.write(b"end %08x\n" % zlib.crc32(chunk))
-            rd.wait = PUT_WAIT_S
-            ln = rd.line()
-            if ln != b"ACK %d" % (at + len(chunk)):
-                return Status.ERR, ErrLine(ln)
-    else:
-        send_lines(conn, data, 0, len(data), progress)
+    send_lines(conn, data, 0, len(data), progress)
     rd.wait = PUT_WAIT_S
     ln = rd.line()
     if ln == b"OK":
@@ -602,16 +531,17 @@ def show_progress(sent, total):
 
 def put_file(t: Target, local: str, remote: str, over=False) -> int:
     """`put` with progress on stderr, again while the unit is busy: 0 on
-    OK, 1 with the reason."""
+    OK, 1 with the reason. Maps and tunings only: the other folders take
+    `chimera-tools usb put`."""
+    if not on_players_card(remote):
+        return fail("put: %s: this tool puts maps and tunings; the rest: chimera-tools usb put" % remote)
     try:
         data = pathlib.Path(local).read_bytes()
     except OSError as e:
         return fail("put: %s: %s" % (local, e.strerror or e))
     conn = open_conn(t)
     try:
-        if remote.upper() == SOUNDS:
-            remote = next_sound(conn)
-        elif remote.upper() == MAPS:
+        if remote.upper() == MAPS:
             remote = MAPS + map_stem(data) + ".A"
         else:
             remote = remote_path(local, remote)
@@ -627,9 +557,7 @@ def put_file(t: Target, local: str, remote: str, over=False) -> int:
     print(file=sys.stderr)
     if status is Status.ERR:
         return fail(body.decode(errors="replace"))
-    print("%s %d%s" % (remote, len(data), " PRESENT" if body == b"PRESENT" else ""))
-    if body.startswith(b"staged:"):
-        print(body.decode(errors="replace"))
+    print("%s %d" % (remote, len(data)))
     return 0
 
 
@@ -851,15 +779,8 @@ def bank2_answer(conn: Conn) -> tuple:
         body += ln + b"\n"
 
 
-def bank2_install(t: Target, env, local: str, note: str = "") -> int:
-    """Put `local` where the unit stages it and have the unit write it:
-    0 on OK, 2 if it is for another firmware or the unit's slot holds other
-    code, else 1. `note` leads every failure message (update: \"flashed, but \")."""
-    return install_bk2(t, env, local, note)[0]
-
-
 def install_bk2(t: Target, env, local: str, note: str = "") -> tuple:
-    """`bank2_install`'s exit code, and the unit once back from the restart
+    """exit code, and the unit once back from the restart
     an install that opens the door ends in (#1064: USB's MIDI and audio
     are a boot's layout), else None."""
     fail = lambda m: (_fail(note + m), None)
@@ -925,27 +846,6 @@ def install_bk2(t: Target, env, local: str, note: str = "") -> tuple:
     if "staged: needs firmware" in text:
         _fail(note + text + LATER)
         return 2, None
-    return fail(text)
-
-
-def bank2_erase(t: Target) -> int:
-    """`bank2 erase`, a bank2-gate build's: S0 erased for the next power
-    pull. 0 on OK, else 1."""
-    conn = open_conn(t)
-    try:
-        send(conn, "bank2 erase")
-        ln, before = bank2_answer(conn)
-    except NoAnswer:
-        return fail("bank2 erase: no answer from %s" % describe(t))
-    except Vanished:
-        return fail("bank2 erase: %s went away" % describe(t))
-    finally:
-        conn.close()
-    sys.stdout.buffer.write(before)
-    text = ln.decode(errors="replace")
-    if text.startswith("OK"):
-        print(text)
-        return 0
     return fail(text)
 
 
@@ -1449,34 +1349,19 @@ def update(t: Target, env, pkg: Package, shown: str = "<file.bin>") -> int:
     return updated(again.target, pkg, again) if again else updated(back.target, pkg)
 
 
-def card_wait(t: Target, env, verbs) -> int:
-    """`card dma <verbs>`, then its report every `CARD_POLL_S` until the
-    result: printed, exit 0. Progress goes to stderr; any ERR exits 1."""
-    poll = float(env.get("CHIMERA_POLL_S", CARD_POLL_S))
-    conn = open_conn(t)
-    try:
-        send(conn, "card dma " + " ".join(verbs))
-        first = Reader(conn, CARD_WAIT_S).line()
-        if not first.startswith(b"OK started"):
-            return fail(first.decode(errors="replace"))
-        print(first.decode(errors="replace"), file=sys.stderr)
-        while True:
-            time.sleep(poll)
-            send(conn, "card dma report")
-            # A pass may hold the console a while (a B6 save, a B5 write).
-            status, body = answer(conn, CARD_WAIT_S)
-            if status is Status.ERR:
-                return fail(body.decode(errors="replace"))
-            if not body.startswith(b"running "):
-                sys.stdout.buffer.write(body)
-                return 0
-            print(body.decode(errors="replace").strip(), file=sys.stderr)
-    except NoAnswer:
-        return fail("no answer from %s" % describe(t))
-    except Vanished:
-        return fail("%s went away" % describe(t))
-    finally:
-        conn.close()
+def on_players_card(remote: str) -> bool:
+    """A path under the maps or tunings, the card folders this tool writes."""
+    return remote.upper().startswith((MAPS, TUNINGS))
+
+
+def players(argv) -> bool:
+    """A command this tool takes; the rest are `chimera-tools usb`'s."""
+    word = argv[0].lower()
+    if word in ("help", "status", "shot", "update", "tuning", "put"):
+        return True
+    if word == "ls":
+        return [arg.lower() for arg in argv[1:]] == ["maps"]
+    return word in ("get", "rm") and len(argv) > 1 and on_players_card(argv[1])
 
 
 def main(argv, env) -> int:
@@ -1486,15 +1371,9 @@ def main(argv, env) -> int:
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip(), file=sys.stderr)
         return 2
+    if not players(argv):
+        return fail("%s: a developer's command: chimera-tools usb %s" % (argv[0], " ".join(argv)))
     t = target(env)
-    if argv[0] == "to-dfu":
-        return to_dfu(t, env)
-    if argv[0] == "wait-console":
-        return wait_console(env, float(argv[1]) if len(argv) > 1 else 10.0)
-    if argv[0] == "bank2" and argv[1:] == ["erase"]:
-        return bank2_erase(t)
-    if argv[0] == "bank2":
-        return bank2_install(t, env, argv[1]) if len(argv) == 2 else fail("bank2 takes <file.bk2>")
     if argv[0] == "update":
         try:
             if len(argv) != 3:
@@ -1503,8 +1382,6 @@ def main(argv, env) -> int:
         except BadPackage as e:
             return fail("update: %s" % e)
         return update(t, env, pkg, argv[1])
-    if argv[0] == "card-wait":
-        return card_wait(t, env, argv[1:]) if len(argv) > 1 else fail("card-wait takes <bench> [N|kind]")
     if argv[0] == "tuning":
         if len(argv) not in (2, 3) or not argv[1].lower().endswith(".scl"):
             return fail("tuning takes <file.scl> [<file.kbm>]")

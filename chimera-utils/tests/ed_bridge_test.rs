@@ -141,10 +141,9 @@ fn no_console_closes_the_browser_promptly() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("ws://{}", listener.local_addr().unwrap());
     std::thread::spawn(move || ed_bridge::serve(listener, &caddr));
-    let t = std::time::Instant::now();
-    // The upgrade is never answered: the connection closes under it.
-    assert!(tungstenite::connect(&url).is_err());
-    assert!(t.elapsed() < Duration::from_secs(2));
+    // Refused by the failed dial, not left to the handshake's timeout: no
+    // wall clock, which a loaded machine stretches.
+    assert_eq!(upgrade_from(&url, "http://127.0.0.1:8000"), 503);
 }
 
 #[test]
