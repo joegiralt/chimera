@@ -305,8 +305,9 @@ pub(super) fn stream_sources(
                 p.pool.mark_absent(id, Absence::Fragmented);
                 continue;
             }
-            // Not a fault: the file gone or damaged since, or the card
-            // busy. Its own reason, never the one an earlier load left.
+            // A card fault ends the reads after this one; the file gone or
+            // damaged since, or the card busy, is none. Either way its own
+            // reason, never the one an earlier load left.
             Err(RunsError::Store(err)) => {
                 fault = card_faulted(&SourceReadError::from(err));
                 p.pool.mark_absent(id, runs_absence(err));
