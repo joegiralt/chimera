@@ -95,6 +95,7 @@ fn carry_restores_the_state() {
 /// below STAB 1 the next note runs on from it.
 #[test]
 fn loopfm_carry_restores() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let p = VaParams {
         mode: VaMode::LoopFm,
         amount: 0.8,
@@ -197,6 +198,7 @@ fn stab_one_resets_a_restored_engine() {
 /// swap (private #670), and for AM's corrected product (private #660, ADR 0321).
 #[test]
 fn noise_off_is_bit_identical() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     for (i, &m) in VaMode::ALL.iter().enumerate() {
         let p = VaParams {

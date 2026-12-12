@@ -148,6 +148,32 @@ pub fn sin_turns(phase: f32) -> f32 {
 #[cfg(any(test, feature = "test-support"))]
 pub static NEVER_SKIP: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
+/// Held by a lib test while it flips `NEVER_SKIP`: the flag is one global
+/// and the harness runs tests in parallel, so two flippers would see each
+/// other's. Released on drop, a panic's unwind too.
+#[cfg(test)]
+pub(crate) struct SkipLock;
+
+#[cfg(test)]
+static SKIP_HELD: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+#[cfg(test)]
+impl SkipLock {
+    pub(crate) fn take() -> Self {
+        while SKIP_HELD.swap(true, core::sync::atomic::Ordering::Acquire) {
+            core::hint::spin_loop();
+        }
+        Self
+    }
+}
+
+#[cfg(test)]
+impl Drop for SkipLock {
+    fn drop(&mut self) {
+        SKIP_HELD.store(false, core::sync::atomic::Ordering::Release);
+    }
+}
+
 /// Whether an idle skip may run (always, outside the tests).
 #[inline(always)]
 pub fn may_skip() -> bool {
