@@ -30,6 +30,14 @@ const BLOCK: u16 = 0x0001;
 const ENGINE: u16 = 0x8002;
 const PART_BLOCK: u8 = 25;
 
+/// Under `bank2` the host's door opens as the unit's does on a good
+/// bank 2: closed, a project reads lossy (no Part's map), which `same`
+/// would see as another Sound.
+fn open() {
+    #[cfg(feature = "bank2")]
+    chimera_core::bank2::DOOR_CELL.open_host();
+}
+
 /// A file's header and its records, `(tag, payload)`.
 fn records(f: &[u8]) -> (Vec<u8>, Vec<(u16, Vec<u8>)>) {
     let end = f.len() - 4;
@@ -196,6 +204,7 @@ fn sound_file_decode_err(recs: &[(RecordTag, Vec<u8>)]) -> FileError {
 
 #[test]
 fn new_round_trip() {
+    open();
     let (p, _) = Project::boxed();
     let (mut q, _) = Project::boxed();
     decode(&encode(&p), &mut q).unwrap();
@@ -204,6 +213,7 @@ fn new_round_trip() {
 
 #[test]
 fn full_pool_round_trip() {
+    open();
     let (p, _) = full();
     let (mut q, _) = Project::boxed();
     decode(&encode(&p), &mut q).unwrap();
@@ -478,6 +488,7 @@ fn more_structure_errors() {
 
 #[test]
 fn compatibility() {
+    open();
     let (p, _) = full();
     let (mut q, _) = Project::boxed();
     decode(
@@ -505,6 +516,7 @@ fn compatibility() {
 
 #[test]
 fn a_load_replaces_everything_it_holds() {
+    open();
     let (mut q, _) = full();
     let (p, _) = Project::boxed();
     decode(&encode(&p), &mut q).unwrap();
@@ -537,6 +549,7 @@ fn crc_sees_name_pool_fx_and_mix() {
 
 #[test]
 fn new_loaded_over_anything_is_the_template() {
+    open();
     let (new, t) = Project::boxed();
     let (mut p, _) = full();
     assert_ne!(project_crc(&p), t.get());
@@ -601,6 +614,7 @@ fn v1_project_fixture_loads_same() {
 /// The last slot round-trips; past it is out of bounds.
 #[test]
 fn slot_index_127_round_trips() {
+    open();
     let (mut p, _) = Project::boxed();
     let last = SlotId::ALL[127];
     let mut s = factory_sound(3).unwrap();
@@ -685,6 +699,7 @@ fn slots_past_the_arena_load_in_order() {
 /// A Part's MIDI map rides its Sound record in a project.
 #[test]
 fn a_part_map_round_trips() {
+    open();
     let (mut p, _) = full();
     let m = {
         let mut m = chimera_core::midi_map::MidiMap::EMPTY;
