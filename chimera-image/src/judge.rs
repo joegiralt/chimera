@@ -67,10 +67,10 @@ pub fn judge_uncommitted(img: &mut impl ImageRead, want: &Seal) -> Verdict {
 /// A card's block: a staged image is read in pieces that end on one.
 const CARD_BLOCK: u32 = 512;
 
-/// The most a judge or an install reads at once: four card blocks, so a
-/// card read's own cost (the volume's two blocks) is paid once for four
-/// (private #533). As much stack as the self-update's `CHUNK`.
-pub const READ_LEN: usize = 2048;
+/// The most a judge or an install reads at once: two card blocks, so a
+/// card read's own cost (the volume's two blocks) is paid once for two
+/// (private #533). Not four: the console's judge sits on the deepest stack.
+pub const READ_LEN: usize = 1024;
 
 /// The next read's length at `off` with `left` bytes to go, at most
 /// `READ_LEN`: the body starts `HEADER_LEN` into
