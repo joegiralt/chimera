@@ -145,7 +145,7 @@ Everything in this repository that is not listed above was written for Chimera b
 
 - `tools/chimera-usb.py`: the players' USB console client (status, shot, maps and tunings, update); `chimera-tools usb` holds the developer commands.
 - chimera-utils (`chimera-utils/`, host only; ADR 0098, 0100): the A/B and reference tool, its stimuli and metrics. The parts adapted from NumPy and SciPy are listed above.
-- The checks (`chimera-tools/`, `tools/oss_export.py`, `factory_zip.py`, the `Justfile`): the secrets and personal-data scan, the licence headers and the budget guards.
+- The checks (`chimera-tools/`, the `Justfile`): the secrets and personal-data scan, the licence headers and the budget guards.
 - The importer (`chimera-engine/src/import/`, `chimera-desktop/src/bin/chimera-import.rs`): the host-side TX81Z patch importer (ADR 0088); a reader of a public file format, no bank bytes shipped.
 
 ### The browser editor's screen kit

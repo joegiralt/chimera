@@ -92,7 +92,7 @@ editor-tape-refs out="target/editor-kit/tape":
     while read -r case from to flags; do
         mkdir -p "$cards/$case"
         IFS="|" read -ra argv <<< "$flags"
-        file=$(CHIMERA_CARD="$cards/$case" target/debug/chimera-import tape "$out/cli/$case.wav" "${argv[@]}" | sed -n 's/^FILE *//p')
+        file=$(CHIMERA_CARD="$cards/$case" "{{target_dir}}/debug/chimera-import" tape "$out/cli/$case.wav" "${argv[@]}" | sed -n 's/^FILE *//p')
         cp "$cards/$case$file" "$out/$case.SRC"
         chmod u+w "$out/$case.SRC"
     done < "$out/cases.txt"
@@ -370,7 +370,7 @@ release-bin:
     for v in "" orbit; do
         if [ -n "$v" ]; then f="--features $v"; out=chimera-orbit; else f=""; out=chimera; fi
         cargo build --release -p chimera-stm32 --target $T $f --config "target.$T.rustflags=$flags"
-        just bank2-split target/$T/release/chimera-stm32 target/release-bin/$out
+        just bank2-split "{{target_dir}}/$T/release/chimera-stm32" target/release-bin/$out
         just check-bin-paths target/release-bin/$out.bin
         just check-no-gate target/release-bin/$out.bin
     done
@@ -600,27 +600,25 @@ release version *flags:
     # root: the public build's Sounds and demo projects, TAPE's Sounds and
     # the sources they play in TAPES, the engine maps in MAPS (fresh from the param
     # tables), nothing private, refused unless every
-    # count is the builds' (tools/factory_zip.py). FACTORY_PUBLIC and
+    # count is the builds' (`chimera-tools factory-zip`). FACTORY_PUBLIC and
     # FACTORY_TAPES override the dirs and skip the fresh builds, --dry-run only.
     [ -z "${FACTORY_PUBLIC:-}${FACTORY_TAPES:-}" ] || [ $dry = 1 ] || { echo "FACTORY_PUBLIC and FACTORY_TAPES are for --dry-run only: a release packs fresh builds" >&2; exit 1; }
     if [ -z "${FACTORY_PUBLIC:-}" ]; then just factory-sounds; fi
     if [ -z "${FACTORY_TAPES:-}" ]; then just factory-tapes; fi
     pub=${FACTORY_PUBLIC:-target/factory-sounds/public}; tapes=${FACTORY_TAPES:-target/tapes-v1}
     rm -rf target/factory-maps; just engine-maps target/factory-maps
-    python3 -I tools/factory_zip.py "$pub" "$tapes" target/factory-maps "$out/factory-v1.zip"
+    counts=$({{tools}} factory-zip "$pub" "$tapes" target/factory-maps "$out/factory-v1.zip")
+    echo "$counts"
+    # The notes' counts: a number each, or the release stops.
+    sounds=$(sed -n 's|^CHIMERA/SOUNDS: ||p' <<<"$counts")
+    demos=$(sed -n 's|^CHIMERA/PROJECTS: ||p' <<<"$counts")
+    [[ $sounds =~ ^[0-9]+$ && $demos =~ ^[0-9]+$ ]] || { echo "factory-zip's counts did not parse: $counts" >&2; exit 1; }
     # The NRPN chart for scripts (private #983), fresh from the chart the firmware
     # answers with; the guide's copy must be this one.
     {{utils}} nrpn-json > "$out/NRPN.json"
     cmp -s "$out/NRPN.json" docs/guide/NRPN.json || { echo "docs/guide/NRPN.json is stale: run just nrpn-guide" >&2; exit 1; }
     # It names the firmware it lists: this release, which is the workspace's version too.
-    python3 -I - "$V" "$out/NRPN.json" <<'PY'
-    import json, sys, tomllib
-    v, path = sys.argv[1:]
-    ws = tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"]
-    fw = json.load(open(path))["firmware"]
-    if (ws, fw) != (v, v):
-        sys.exit("releasing %s, but Cargo.toml's version is %s and NRPN.json's firmware %s: bump the workspace version, then just nrpn-guide" % (v, ws, fw))
-    PY
+    {{tools}} release-version "$V" "$out/NRPN.json"
     (cd "$out" && sha256sum CHIMERA.BIN CHIMERA.BK2 NRPN.json factory-v1.zip > SHA256SUMS)
     # Nothing private ships: exactly these assets, and none is a private
     # file (the bootloader, a dev chimera.bin or .bk2).
@@ -631,20 +629,13 @@ release version *flags:
         if grep -q "$h" "$out/SHA256SUMS"; then echo "asset is $p: refusing" >&2; exit 1; fi
     done
     # The demo list comes from projects.toml, so the notes never drift from the build.
-    python3 -I - > "$out/demos.md" <<'PY'
-    import tomllib
-    for p in tomllib.load(open("tools/factory-sounds/projects.toml", "rb"))["project"]:
-        if "held" not in p:
-            print("- **%s**: %s." % (p["name"], p["try"].rstrip(".")))
-    PY
+    {{tools}} demos > "$out/demos.md"
     # The crates the firmware links (both variants), from Cargo, so the notices never drift either.
     for f in "" orbit; do cargo tree -q -p chimera-stm32 --target thumbv7em-none-eabihf -e normal --prefix none --format '{p} {l}' ${f:+--features=$f}; done \
         | grep -v -e '^chimera' -e 'proc-macro' | sed 's/ (\*)$//' | sort -u | sed 's/^\([^ ]*\) \(v[^ ]*\) \(.*\)$/- `\1` \2: \3/' \
         | sed 's|^\(- `u8g2-fonts` [^:]*\): *$|\1: MIT OR Apache-2.0; its fonts are U8g2'"'"'s, each under its own licence (https://github.com/olikraus/u8g2/blob/master/LICENSE)|' > "$out/crates.md"
     ! grep -q ': *$' "$out/crates.md" || { echo "a linked crate has no licence: add it to the notes" >&2; exit 1; }
     [ -s "$out/crates.md" ] || { echo "no crate list" >&2; exit 1; }
-    sounds=$(python3 -I -m zipfile -l "$out/factory-v1.zip" | grep -c 'CHIMERA/SOUNDS/.*\.A ' || true)
-    demos=$(python3 -I -m zipfile -l "$out/factory-v1.zip" | grep -c 'CHIMERA/PROJECTS/.*\.A ' || true)
     sed -e "s/@VERSION@/$V/g" -e "s/@SOUNDS@/$sounds/g" -e "s/@PROJECTS@/$demos/g" -e "s/@COMMIT@/$(git rev-parse --short HEAD)/g" -e "s/@DATE@/$(date -u +%F)/g" \
         -e "/@DEMOS@/{r $out/demos.md" -e "d}" -e "/@CRATES@/{r $out/crates.md" -e "d}" docs/alpha/RELEASE-NOTES.md.tmpl > "$out/RELEASE-NOTES.md"
     rm "$out/demos.md" "$out/crates.md"
@@ -697,7 +688,7 @@ check $CHIMERA_STAMP_CLEAN="1":
 # Python tools' (the secrets scan among them), against a fake unit. Each
 # imports its tool by name, so they run through `discover`, which puts
 # tools/ on the path (one: `python3 -m unittest discover -s tools -p
-# test_oss_export.py`).
+# test_chimera_usb.py`).
 check-tools $CHIMERA_STAMP_CLEAN="1":
     cargo test -q -p chimera-tools
     python3 -m unittest discover -s tools -p 'test_*.py'

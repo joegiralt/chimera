@@ -111,34 +111,22 @@ pub enum Inset {
 }
 
 impl Inset {
-    /// Operator `op` of `algo`, `live` the edited Part's newest voice.
-    pub fn of(algo: &AlgoParams, live: &FormantView, op: Op) -> Inset {
-        let band = || shown(algo, live, op);
-        match algo.kinds().get(op.index()) {
-            OpKind::Table(w) => Inset::Wave(w),
-            OpKind::Formant => {
-                let (fc, bw) = band();
-                let skirt = Skirt::from_code(algo.ops[op.index()].skirt);
-                Inset::Grain { skirt, fc, bw }
-            }
-            OpKind::Noise => {
-                let (fc, bw) = band();
-                Inset::Band { fc, bw }
-            }
-        }
+    /// Operator `op` of `algo`'s envelope, its inset and the band's key
+    /// (`notes::op_inset`), `live` the edited Part's newest voice: bank
+    /// 2's, through the UI door's `notes`. Closed, none: no band.
+    #[inline(never)]
+    pub fn look(algo: &AlgoParams, live: &FormantView, op: Op) -> Option<(EnvRates, Inset, u32)> {
+        let mut out = None;
+        crate::bank2::ui_door(|door| {
+            door.notes(crate::ui::notes::Ask::OpBand {
+                algo,
+                live,
+                op,
+                out: &mut out,
+            })
+        });
+        out
     }
-}
-
-/// What operator `op`'s band shows, `(fc, bw_eff)` Hz: the live voice's
-/// while one sounds and has taken the operator's law, else the stored
-/// params' at C4 (plan Ruling 8).
-pub fn shown(algo: &AlgoParams, live: &FormantView, op: Op) -> (f32, f32) {
-    let i = op.index();
-    if live.sounding && live.fc[i] > 0.0 {
-        return (live.fc[i], live.bw_eff[i]);
-    }
-    let r = FormantView::resting(algo);
-    (r.fc[i], r.bw_eff[i])
 }
 
 /// The operator's envelope across the band, `inset` framed over its top
@@ -229,27 +217,6 @@ fn hz_short(buf: &mut FmtBuf, hz: f32) -> core::fmt::Result {
 /// `K/BW_eff`, held to what the inset can draw.
 fn grain_cycles(s: Skirt, fc: f32, bw: f32) -> f32 {
     crate::dsp::clampf(fc * s.k() / bw.max(1.0), 1.0, 8.0)
-}
-
-/// What `draw_band` reads, for dirty tracking: AR D1R D2R 5 bits, D1L RR
-/// 4, the kind's code 5; a formant's or a band's drawn Hz and SKIRT mixed
-/// in.
-pub fn key(r: EnvRates, inset: Inset) -> u32 {
-    let rates = u32::from(r.ar) << 18
-        | u32::from(r.d1r) << 13
-        | u32::from(r.d2r) << 8
-        | u32::from(r.d1l) << 4
-        | u32::from(r.rr);
-    let hz = |fc: f32, bw: f32| {
-        (libm::roundf(fc) as u32).wrapping_mul(0x9e37_79b1)
-            ^ (libm::roundf(bw) as u32).wrapping_mul(0x85eb_ca77)
-    };
-    let (code, drawn) = match inset {
-        Inset::Wave(w) => (w.get(), 0),
-        Inset::Grain { skirt, fc, bw } => (OpKind::Formant.code(), hz(fc, bw) ^ skirt as u32),
-        Inset::Band { fc, bw } => (OpKind::Noise.code(), hz(fc, bw)),
-    };
-    (u32::from(code) << 23 | rates) ^ drawn
 }
 
 /// One grain at `s`: its window times a sine of `fc_l` cycles across it
