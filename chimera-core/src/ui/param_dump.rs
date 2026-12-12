@@ -133,7 +133,7 @@ fn next(queue: &mut PartSet) -> Option<PartId> {
     let mut index = 0;
     while let Some(&part) = PartId::ALL.get(index) {
         if queue.contains(part) {
-            *queue = PartSet::from_bits(queue.bits() & !PartSet::EMPTY.with(part).bits());
+            *queue = queue.without(part);
             return Some(part);
         }
         index += 1;
