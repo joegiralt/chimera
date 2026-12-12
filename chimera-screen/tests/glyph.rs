@@ -101,7 +101,11 @@ fn check_page(
             let Some(Some(at)) = mirror.glyph(page, how, &mut fb) else {
                 continue;
             };
-            assert_eq!(glyph_box(&gauge), Some(at));
+            assert_eq!(
+                glyph_box(&gauge),
+                Some(at),
+                "{what}: drawn box vs the layout's"
+            );
             // The level bar's handle, a low STAFF note and a deep braid once
             // sat in the hint's row.
             let low = lowest_ink(&fb).unwrap_or(0);
@@ -149,7 +153,9 @@ fn sweep(mut mirror: Mirror, schema: &str, pages: u16, frames: &[u32]) -> usize 
                 seen += check_page(&mut mirror, PageNo(page), frames, &what, &mut boxes);
             }
             if let Some(held) = was {
-                let _ = mirror.set(param.addr, held);
+                mirror
+                    .set(param.addr, held)
+                    .expect("the stored value goes back");
             }
         }
     }
@@ -162,9 +168,10 @@ fn every_engines_glyphs_sit_inside_their_boxes_whatever_the_values() {
         let mut mirror = Mirror::new();
         mirror.init(engine);
         // DRUM: the Sound's pages and pad 1's, the other pads alike.
-        let pages = match engine {
-            EngineType::Drum => 22,
-            _ => u16::from(ed_schema_pages(Schema::Engine(engine))),
+        let pages = if engine == EngineType::Drum {
+            22
+        } else {
+            u16::from(ed_schema_pages(Schema::Engine(engine)))
         };
         let seen = sweep(mirror, engine.disk_ident(), pages, &[0]);
         assert!(seen > 50, "{engine:?}: {seen} glyphs");
@@ -175,7 +182,7 @@ fn every_engines_glyphs_sit_inside_their_boxes_whatever_the_values() {
 fn the_mixers_moving_glyphs_sit_inside_their_boxes_every_frame() {
     let frames: Vec<u32> = (0..240).step_by(7).collect();
     let mirror = Mirror::mixer();
-    assert_eq!(mirror.board(), Board::Mixer);
+    assert_eq!(mirror.board(), Board::Mixer, "MIXER board");
     // CHR, DLY, CHAR, GRAIN, REV, MORE: the pages with moving pictures.
     let seen = sweep(mirror, "MIXER", 6, &frames);
     assert!(seen > 100, "{seen} glyphs");
@@ -200,7 +207,9 @@ fn a_drum_machines_glyph_keeps_its_box_whatever_its_knob_says() {
             continue;
         }
         for share in [0.0, 0.43, 1.0] {
-            let _ = mirror.set(knob, share);
+            if mirror.set(knob, share).is_err() {
+                continue;
+            }
             // A machine with no knob A has no gauge there.
             let Some(Some(at)) = mirror.glyph(page, how, &mut fb) else {
                 continue;
@@ -221,11 +230,19 @@ fn the_abi_draws_a_glyph_and_names_its_box() {
         .unwrap() as u8;
     let glyph = Region::Glyph as u8;
     // TAPE's SRC page, END's arc: the arc's ring box.
-    assert_eq!(abi::show(tape, 0, glyph, 1, 0, 0), Status::Ok as i32);
+    assert_eq!(
+        abi::show(tape, 0, glyph, 1, 0, 0),
+        Status::Ok as i32,
+        "TAPE SRC glyph shown"
+    );
     // SAFETY: rect_ptr is the shell's four u16s, valid while it lives.
     let rect = unsafe { core::slice::from_raw_parts(abi::rect_ptr(), 4) }.to_vec();
-    assert_eq!(rect, [155, 47, 66, 66]);
+    assert_eq!(rect, [155, 47, 66, 66], "TAPE SRC arc box");
     // A page with no focus band has no glyph.
     let algo = 0;
-    assert_eq!(abi::show(algo, 0, glyph, -1, 0, 0), Status::NoRegion as i32);
+    assert_eq!(
+        abi::show(algo, 0, glyph, -1, 0, 0),
+        Status::NoRegion as i32,
+        "no glyph on an empty cell"
+    );
 }

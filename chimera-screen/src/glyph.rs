@@ -24,17 +24,19 @@ const HALF_H: i32 = theme::ARC_R + theme::ARC_WIDTH as i32;
 /// (the arc's ring, round its centre, to its own right), the arc's height
 /// about its centre line. `None`: no gauge.
 pub fn glyph_box(gauge: &Gauge) -> Option<Rect> {
-    if let Some((x, y, w, h)) = gauge_rect(gauge) {
-        return Some(Rect::span(x, y, x + w, y + h));
+    if let Some((box_x, box_y, width, height)) = gauge_rect(gauge) {
+        return Some(Rect::span(box_x, box_y, box_x + width, box_y + height));
     }
     let left = gauge_left(gauge)?;
-    let right = match gauge {
-        Gauge::Arc { .. } => 2 * theme::ARC_CX - left,
-        _ => theme::SCREEN_W - theme::MARGIN_X,
+    let right = if let Gauge::Arc { .. } = gauge {
+        2 * theme::ARC_CX - left
+    } else {
+        theme::SCREEN_W - theme::MARGIN_X
     };
-    let centre = match gauge {
-        Gauge::Staff { .. } => theme::STAFF_CY,
-        _ => theme::ARC_CY,
+    let centre = if let Gauge::Staff { .. } = gauge {
+        theme::STAFF_CY
+    } else {
+        theme::ARC_CY
     };
     Some(Rect::span(left, centre - HALF_H, right, centre + HALF_H))
 }

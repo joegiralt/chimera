@@ -180,9 +180,8 @@ impl Rect {
                 SCREEN_W,
                 FOCUS_BOTTOM,
             )),
-            (Region::Gauge, PageLayout::BigViz | PageLayout::Matrix) => None,
-            // The gauge's own box, which only its drawing knows.
-            (Region::Glyph, _) => None,
+            // A glyph: the gauge's own box, which only its drawing knows.
+            (Region::Gauge, PageLayout::BigViz | PageLayout::Matrix) | (Region::Glyph, _) => None,
             (Region::PadIcon, _) => Some(Rect::PAD_ICON),
         }
     }
