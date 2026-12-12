@@ -72,7 +72,7 @@ jobs:
       - name: Headers
         run: cargo run -q -p chimera-tools -- headers --check
       - name: Secrets and personal-data scan
-        run: python3 -I tools/oss_export.py scan . --no-deny
+        run: cargo run -q -p chimera-tools -- scan . --no-deny
       - name: rustfmt
         run: cargo fmt --all -- --check
 
