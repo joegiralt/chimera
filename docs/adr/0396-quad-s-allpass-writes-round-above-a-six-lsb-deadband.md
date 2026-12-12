@@ -32,7 +32,7 @@ On the unit (a365e68, loopback, SEND and MIX at maximum, TIME at maximum) stacca
 - QUAD's storage noise floor falls about 1 dB, and three tests that compare against it widen their allowances, all QUAD output and within the owner's acceptance: `a_dark_tail_stays_dark` 9 to 10 dB for QUAD only; `hall_noise_and_loudness` (`hall_motion.rs`) floor allowances 4.0 and 6.0 to 5.5 and 7.5 dB; `bloom_noise_and_loudness` (`reverb_bloom_test.rs`) 7.5 and 9.5 to 9.0 and 11.0 dB. HALL's and BLOOM's own sound does not change.
 - Re-recorded goldens, every row: `reverb_dispatch_test` 6 (`quad_sweep_48k`, `quad_sweep_44k1`, `quad_bus`, and the three `_smear_0`); `reverb_smear_test` 2 (`reverb_ring`, `reverb_ring_max_size`); `fx_golden_test` 3 (`reverb_ring`, `reverb_ring_max_size`, `reverb_ring_smear`); `instrument_test` `reverb_send_on` 2 (both tables); `factory_tapes_test` 2 (`tinz_plays_as_on_0_4`, `tinz_with_the_wheel_up_plays_the_folded_sine`). TINZ sends to QUAD: its P1 moves about 47 dB under the signal (-64 dBFS RMS against -17), the owner accepting it on 2026-12-12.
 - Cost: one compare and select a write, 8 a ring sample (24 kHz), in QUAD's allpass chain only (a single convert per write). Host-estimated at 12 to 24 cycles an output sample; NOT read on the unit. `FxBus::COST` and the awake bills (ADR 0367) need a bench-stress read before release.
-- Flash: FLASH_TBD
+- Flash: bank 1 of the default set reads 892,764 B, at its budget (no growth). Bank 2 grows by this PR alone: default +576 B (714,432 B; 332,032 B free), `orbit` +608 B (747,744 B), `bank2-gate` +480 B (714,976 B), each line raised by `BANK2_RAISE` in `just check-firmware`.
 - Hot noise (-6 dBFS RMS) is unchanged: return peak 8.727 to 8.732 dBFS.
 
 ## Sources
