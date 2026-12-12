@@ -147,10 +147,10 @@ fn encode_entry(
 fn put_entry_kit(
     sound: &Sound,
     kit: Option<&Kit>,
-    w: &mut RecordWriter<'_>,
+    writer: &mut RecordWriter<'_>,
 ) -> Result<(), StoreError> {
     if let Some(drum_kit) = kit.filter(|_| sound.engine() == crate::params::EngineType::Drum) {
-        super::super::KitDoor::put(drum_kit, w)?;
+        super::super::KitDoor::put(drum_kit, writer)?;
     }
     Ok(())
 }

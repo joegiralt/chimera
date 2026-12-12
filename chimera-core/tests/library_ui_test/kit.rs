@@ -130,12 +130,12 @@ fn save_part_first_asks_about_stale_parts_after_its_load() {
 #[test]
 fn a_dropped_kit_question_drops_the_stale_parts_question() {
     use chimera_core::project::{PartFrom, PartSource, ReplaceGuard};
-    let mut r = kit_rig();
+    let mut rig = kit_rig();
     let mut sound = Sound::init(EngineType::Algo);
     sound.name = SoundName::new("SHARED").unwrap();
-    let slot = r.ui.project().pool().first_free().unwrap();
-    let template = r.ui.template();
-    let project = r.ui.project_mut();
+    let slot = rig.ui.project().pool().first_free().unwrap();
+    let template = rig.ui.template();
+    let project = rig.ui.project_mut();
     project.pool_store(slot, &sound).unwrap();
     for part in [P1, PartId::ALL[1]] {
         let src = PartSource {
@@ -148,28 +148,28 @@ fn a_dropped_kit_question_drops_the_stale_parts_question() {
         };
         project.replace_part(checked).unwrap();
     }
-    r.edit_part();
-    r.start_load();
+    rig.edit_part();
+    rig.start_load();
     // SAVE PART FIRST is the pill it opens on.
-    tap(&mut r.ui, ButtonId::Edit);
-    assert_eq!(kit_asked(&r), Some(true), "the kit asks after the save");
-    r.press(ButtonId::B2);
-    assert!(!r.ui.prompt_open(), "dropped");
-    r.work();
+    tap(&mut rig.ui, ButtonId::Edit);
+    assert_eq!(kit_asked(&rig), Some(true), "the kit asks after the save");
+    rig.press(ButtonId::B2);
+    assert!(!rig.ui.prompt_open(), "dropped");
+    rig.work();
     // A later load, its questions answered REPLACE.
-    r.start_load();
+    rig.start_load();
     for _ in 0..2 {
-        match kit_asked(&r) {
+        match kit_asked(&rig) {
             None => break,
-            Some(true) => r.turn(EncoderId::A, -1),
-            Some(false) => r.turn(EncoderId::A, 1),
+            Some(true) => rig.turn(EncoderId::A, -1),
+            Some(false) => rig.turn(EncoderId::A, 1),
         }
-        tap(&mut r.ui, ButtonId::Edit);
+        tap(&mut rig.ui, ButtonId::Edit);
     }
-    r.work();
-    assert!(r.toast().starts_with("LOADED TO SLOT "));
+    rig.work();
+    assert!(rig.toast().starts_with("LOADED TO SLOT "));
     assert_ne!(
-        r.ui.prompt_kind_for_test(),
+        rig.ui.prompt_kind_for_test(),
         Some(AskKind::UpdateStale),
         "the dropped Stale Parts' question never pops"
     );

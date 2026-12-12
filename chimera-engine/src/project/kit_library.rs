@@ -337,8 +337,8 @@ impl KitDoor {
         kit: Option<&mut Kit>,
     ) -> Result<bool, FileError> {
         let mine = matches!(e, Event::Record(ReadTag::Known(tag), _) if tag.is_kit());
-        match Self::with(|d| (d.scan)(scan, e, kit)) {
-            Some(r) => r?,
+        match Self::with(|door| (door.scan)(scan, e, kit)) {
+            Some(read) => read?,
             // Closed, a kit record is passed over: lossy (ADR 0391).
             None => scan.lossy |= mine,
         }
@@ -350,7 +350,7 @@ impl KitDoor {
     #[inline(never)]
     #[optimize(size)]
     pub(super) fn found(scan: &KitScan, ready: Ready<'_>) -> Result<ReadKit, FileError> {
-        match Self::with(|d| (d.found)(scan, ready)) {
+        match Self::with(|door| (door.found)(scan, ready)) {
             Some(r) => r.map(ReadKit::Found),
             None => Ok(ReadKit::Closed),
         }

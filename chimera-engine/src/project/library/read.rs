@@ -470,9 +470,10 @@ impl Project {
         // The Sound and its kit both (ADR 0391): a slot with another
         // kit would land that one.
         let crc = sound_crc(snd);
-        let dedupe = SlotId::ALL.into_iter().filter(|_| dedupe).find(|&s| {
-            pool.get(s)
-                .is_some_and(|e| e.crc() == crc && KitDoor::same_kit(e.split_kit().1, snd, kit))
+        let dedupe = SlotId::ALL.into_iter().filter(|_| dedupe).find(|&slot| {
+            pool.get(slot).is_some_and(|entry| {
+                entry.crc() == crc && KitDoor::same_kit(entry.split_kit().1, snd, kit)
+            })
         });
         let mut needs = Cost::default();
         if dedupe.is_none() {

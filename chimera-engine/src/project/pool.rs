@@ -459,23 +459,23 @@ impl Pool {
         keep: bool,
         kit: Option<&Kit>,
     ) -> Result<bool, PoolFull> {
-        let mut r = Ok(false);
-        for n in 0..3 {
-            let kept = if keep && n == 0 {
+        let mut stored = Ok(false);
+        for attempt in 0_u8..3_u8 {
+            let kept = if keep && attempt == 0_u8 {
                 &self.scratch_kept
             } else {
                 &KeptMap::EMPTY
             };
-            let with = kit.filter(|_| n < 2);
-            r = self
+            let with = kit.filter(|_| attempt < 2_u8);
+            stored = self
                 .index
                 .store(&mut self.arena, s, &self.scratch, kept, with)
-                .map(|()| n == 2);
-            if r.is_ok() {
+                .map(|()| attempt == 2_u8);
+            if stored.is_ok() {
                 break;
             }
         }
-        r
+        stored
     }
 
     /// Moves the generation even when the slot is already empty.
@@ -720,15 +720,15 @@ mod tests {
     /// says the kit was dropped: the load's lossy (ADR 0312, 0391).
     #[test]
     fn a_scratch_that_fits_only_without_its_kit_drops_the_kit() {
-        let (mut p, _) = Project::boxed();
-        *p.pool.scratch() = Sound::init(EngineType::Drum);
-        let slot = p.pool.first_free().expect("a free slot");
-        let alone = p.pool.needs(slot, p.pool.scratch_ref(), None);
-        set_free_to(&mut p, alone);
-        let slot = p.pool.first_free().expect("still a free slot");
-        let stored = p.pool.store_scratch(slot, false, Some(&Kit::DEFAULT));
+        let (mut proj, _) = Project::boxed();
+        *proj.pool.scratch() = Sound::init(EngineType::Drum);
+        let slot = proj.pool.first_free().expect("a free slot");
+        let alone = proj.pool.needs(slot, proj.pool.scratch_ref(), None);
+        set_free_to(&mut proj, alone);
+        let slot = proj.pool.first_free().expect("still a free slot");
+        let stored = proj.pool.store_scratch(slot, false, Some(&Kit::DEFAULT));
         assert!(matches!(stored, Ok(true)), "{stored:?}");
-        let entry = p.pool.get(slot).expect("the Sound is stored");
+        let entry = proj.pool.get(slot).expect("the Sound is stored");
         assert_eq!(entry.split_kit().1, None, "without its kit");
     }
 }

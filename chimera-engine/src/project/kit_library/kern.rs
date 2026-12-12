@@ -307,7 +307,7 @@ pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: Ki
         pool, kits, perf, ..
     } = project;
     // The scratch kit is a library read's too: its adopt now refuses.
-    let _ = pool.scratch();
+    let _: &mut crate::preset::Sound = pool.scratch();
     let Some(tail) = pool.get(slot).and_then(|entry| entry.split_kit().1) else {
         return;
     };

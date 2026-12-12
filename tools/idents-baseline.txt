@@ -545,7 +545,7 @@ chimera-core/tests/instrument_test/steals.rs 37
 chimera-core/tests/keep_map_test.rs 14
 chimera-core/tests/kinds_test.rs 113
 chimera-core/tests/kit_library_closed_test.rs 17
-chimera-core/tests/kit_library_test.rs 117
+chimera-core/tests/kit_library_test/main.rs 117
 chimera-core/tests/knob_reads_test.rs 42
 chimera-core/tests/led_test.rs 7
 chimera-core/tests/lfo_clock_test.rs 15
@@ -1291,7 +1291,7 @@ chimera-engine/src/project/marks.rs 24
 chimera-engine/src/project/mod.rs 39
 chimera-engine/src/project/note.rs 17
 chimera-engine/src/project/parts.rs 10
-chimera-engine/src/project/pool.rs 48
+chimera-engine/src/project/pool.rs 47
 chimera-engine/src/project/pool/index.rs 12
 chimera-engine/src/project/pool/rehead.rs 10
 chimera-engine/src/project/pool/source_ops.rs 34
