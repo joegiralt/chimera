@@ -5,7 +5,6 @@ use chimera_hal::store::{Dir, Store, StoreError, VolumeId};
 
 use super::super::arena::Cost;
 use super::super::guard::Confirmed;
-use super::super::pool::entry_kit_crc;
 use super::super::sources::source_cost;
 use super::super::store::{CardOut, split};
 use super::super::{
@@ -233,7 +232,7 @@ impl Check for PartCheck {
 
     #[optimize(size)]
     fn end(&mut self) -> Result<(), FileError> {
-        KitDoor::found(&self.scan)?;
+        KitDoor::found(&self.scan, None)?;
         self.sound.end()
     }
 
@@ -268,7 +267,7 @@ impl Check for PartDecoder<'_> {
 
     #[optimize(size)]
     fn end(&mut self) -> Result<(), FileError> {
-        KitDoor::found(&self.scan)?;
+        KitDoor::found(&self.scan, None)?;
         self.sound.end()
     }
 }
@@ -284,8 +283,12 @@ impl DecodeInPlace for PartDecoder<'_> {
 
     #[optimize(size)]
     fn finish(&mut self) -> Result<(), FileError> {
-        self.found = KitDoor::found(&self.scan)?;
-        self.sound.finish()
+        self.sound.finish()?;
+        // The scratch kit as it would land (ADR 0269): what `adopt` weighs
+        // and stores.
+        let ready = Some((&mut *self.kit, &self.sound.target().params));
+        self.found = KitDoor::found(&self.scan, ready)?;
+        Ok(())
     }
 }
 
@@ -379,10 +382,6 @@ pub fn read_library_sound<S: Store>(
             }
         }
         let (mut skips, over, kit) = (d.sound.skips(), d.sound.over_budget(), d.found);
-        // The scratch kit as it would land: what `adopt` stores and weighs.
-        if let ReadKit::Found(found) = kit {
-            KitDoor::ready(p, found);
-        }
         // A kit value read as another is a skip, as a Sound's is.
         if matches!(kit, ReadKit::Found(f) if f.lossy()) {
             skips = skips.saturating_add(1);
@@ -470,10 +469,10 @@ impl Project {
         let pool = &self.pool;
         // The Sound and its kit both (ADR 0391): a slot with another
         // kit would land that one.
-        let (crc, kit_crc) = (sound_crc(snd), entry_kit_crc(snd, kit));
+        let crc = sound_crc(snd);
         let dedupe = SlotId::ALL.into_iter().filter(|_| dedupe).find(|&s| {
             pool.get(s)
-                .is_some_and(|e| e.crc() == crc && e.kit_crc() == kit_crc)
+                .is_some_and(|e| e.crc() == crc && KitDoor::same_kit(e.split_kit().1, snd, kit))
         });
         let mut needs = Cost::default();
         if dedupe.is_none() {

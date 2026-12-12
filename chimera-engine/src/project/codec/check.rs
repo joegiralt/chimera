@@ -129,8 +129,6 @@ impl ProjectCheck {
                     .as_deref_mut()
                     .map(|project| project.kits.scratch_mut());
                 if super::super::KitDoor::scan(&mut self.slot_kit, &e, kit)? {
-                    // Closed, the slot's kit is passed over: lossy (ADR 0391).
-                    self.lossy |= !super::super::KitDoor::open();
                     return Ok(());
                 }
                 let staged = stage.or(target.map(|t| {
@@ -463,7 +461,7 @@ impl ProjectCheck {
                     }
                     let ready = Some((t.kits.scratch_mut(), &t.pool.scratch_ref().params));
                     let whole =
-                        super::super::KitDoor::slot_end(&self.slot_kit, ready, &mut self.lossy)?;
+                        super::super::KitDoor::kit_end(&self.slot_kit, ready, &mut self.lossy)?;
                     // A source still sounding from the last project can
                     // hold what the plan counted on: that slot didn't fit,
                     // or fit without its kit (lossy).
@@ -476,19 +474,18 @@ impl ProjectCheck {
                     }
                     Ok(())
                 }
-                (None, Some(stage)) => {
-                    self.sound.finish(Some(&mut *stage))?;
+                (None, stage) => {
+                    let mut stage = stage;
+                    self.sound.finish(stage.as_deref_mut())?;
                     let kit =
-                        super::super::KitDoor::slot_end(&self.slot_kit, None, &mut self.lossy)?;
-                    let len = entry_len(stage, &KeptMap::EMPTY, None)
-                        + kit.map_or(0, super::super::KitBytes::get);
-                    let c = Cost::of(len).bytes();
-                    self.costs_mut().slot_costs[s.index()] = c as u16;
+                        super::super::KitDoor::kit_end(&self.slot_kit, None, &mut self.lossy)?;
+                    if let Some(stage) = stage {
+                        let len = entry_len(stage, &KeptMap::EMPTY, None)
+                            + kit.map_or(0, super::super::KitBytes::get);
+                        let c = Cost::of(len).bytes();
+                        self.costs_mut().slot_costs[s.index()] = c as u16;
+                    }
                     Ok(())
-                }
-                (None, None) => {
-                    self.sound.finish(None)?;
-                    super::super::KitDoor::slot_end(&self.slot_kit, None, &mut self.lossy).map(drop)
                 }
             },
             Context::Part(n) => {

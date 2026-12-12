@@ -13,7 +13,7 @@ use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter, records
 
 use super::super::codec::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety};
 use super::super::{Origin, PartId, Project, SlotId};
-use super::{FileKit, KitBytes, KitCrc, KitFound, KitLanding, KitMark, KitScan, KitSeen};
+use super::{FileKit, KitBytes, KitCrc, KitFound, KitLanding, KitMark, KitScan, KitSeen, Ready};
 
 /// `kit`'s records, and their CRC: the mark of what was written.
 #[inline(never)]
@@ -67,6 +67,27 @@ fn reset(kit: &mut Kit) {
     kit.set_tonal(Tonal::Off);
     kit.set_variety(KitVariety::DEFAULT);
     kit.keep_variety(None);
+}
+
+/// `KitDoor::same_kit`: a DRUM Sound's entry holds its kit, any other
+/// none (`put_entry_kit`).
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn same_kit(
+    tail: Option<&[u8]>,
+    sound: &crate::preset::Sound,
+    kit: Option<&Kit>,
+) -> bool {
+    match (tail, kit.filter(|_| sound.engine() == EngineType::Drum)) {
+        (Some(records), Some(drum_kit)) => tail_crc(records) == kit_crc(Some(drum_kit)),
+        (tail, drum_kit) => tail.is_none() && drum_kit.is_none(),
+    }
+}
+
+/// A slot's kit records' CRC, as `kit_crc` hashes a kit's.
+#[optimize(size)]
+fn tail_crc(records: &[u8]) -> KitCrc {
+    KitCrc(records_crc(records, |_| Ok(())))
 }
 
 /// `KitDoor::lands_unsaved`: a kit out of play (its Part plays another
@@ -183,13 +204,19 @@ pub(super) fn scan(
     }
 }
 
-/// `KitSound`s with no `Kit` are a kit in part: `Corrupt`.
+/// `KitSound`s with no `Kit` are a kit in part: `Corrupt`. A whole kit's
+/// pads with none take `ready`'s Sound's.
 #[inline(never)]
 #[optimize(size)]
-pub(super) fn found(scan: &KitScan) -> Result<KitFound, FileError> {
+pub(super) fn found(scan: &KitScan, ready: Ready<'_>) -> Result<KitFound, FileError> {
     let r: &KitRead = &scan.read;
     let kit = match (r.has_kit(), r.pads() == PadSet::EMPTY) {
-        (true, _) => FileKit::Whole(r.pads()),
+        (true, _) => {
+            if let Some((kit, sound)) = ready {
+                fill_pad_sounds(kit, r.pads(), sound);
+            }
+            FileKit::Whole(r.pads())
+        }
         (false, true) => FileKit::Absent,
         (false, false) => return Err(FileError::Corrupt),
     };
@@ -199,23 +226,17 @@ pub(super) fn found(scan: &KitScan) -> Result<KitFound, FileError> {
     })
 }
 
-/// `KitDoor::slot_end`.
+/// `KitDoor::kit_end`.
 #[inline(never)]
 #[optimize(size)]
-pub(super) fn slot_end(
+pub(super) fn kit_end(
     scan: &KitScan,
-    ready: Option<(&mut Kit, &crate::params::ParamSnapshot)>,
+    ready: Ready<'_>,
     lossy: &mut bool,
 ) -> Result<Option<KitBytes>, FileError> {
-    let read = found(scan)?;
+    let read = found(scan, ready)?;
     *lossy |= read.lossy;
-    let FileKit::Whole(own) = read.kit else {
-        return Ok(None);
-    };
-    if let Some((kit, sound)) = ready {
-        fill_pad_sounds(kit, own, sound);
-    }
-    Ok(Some(KitBytes::WHOLE))
+    Ok(matches!(read.kit, FileKit::Whole(_)).then_some(KitBytes::WHOLE))
 }
 
 /// After Part `id`'s Sound loaded from the library: a DRUM Sound brings
@@ -239,17 +260,6 @@ pub(super) fn land(p: &mut Project, id: PartId, found: KitFound) {
             EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va,
             FileKit::Absent | FileKit::Whole(_),
         ) => {}
-    }
-}
-
-/// `KitDoor::ready`: a DRUM scratch Sound's whole kit takes its missing
-/// pad sounds from it; an absent kit is the default `scan` reset to.
-#[inline(never)]
-#[optimize(size)]
-pub(super) fn ready(p: &mut Project, found: KitFound) {
-    let sound = p.pool.scratch_ref();
-    if let (EngineType::Drum, FileKit::Whole(own)) = (sound.engine(), found.kit) {
-        fill_pad_sounds(p.kits.scratch_mut(), own, &sound.params);
     }
 }
 
@@ -281,7 +291,7 @@ fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> 
         )?;
         left = next;
     }
-    found(&sc)
+    found(&sc, None)
 }
 
 /// After Part `id`'s Sound loaded from `slot` (ADR 0391): a DRUM
@@ -319,9 +329,7 @@ pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: Ki
 pub(super) fn seen(p: &Project, id: PartId) -> KitSeen {
     let crc = kit_crc(Some(p.kits.kit(id)));
     let in_slot = match p.part(id).origin {
-        Origin::Slot { slot, .. } => {
-            slot_kit(p, slot).is_some_and(|tail| KitCrc(records_crc(tail, |_| Ok(()))) == crc)
-        }
+        Origin::Slot { slot, .. } => slot_kit(p, slot).is_some_and(|tail| tail_crc(tail) == crc),
         Origin::Init(_) => false,
     };
     if crc == kit_crc(None) {

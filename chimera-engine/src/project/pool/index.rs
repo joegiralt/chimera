@@ -6,7 +6,7 @@ use chimera_hal::store::{ByteSink, StoreError};
 use crate::dsp::drum::types::Kit;
 use crate::midi_map::KeptMap;
 use crate::preset::Sound;
-use crate::storage::{RecordWriter, encode_sound, records_crc};
+use crate::storage::{RecordWriter, encode_sound};
 
 use super::super::arena::{ArenaWriter, Cost, Shift};
 use super::super::ids::SlotId;
@@ -153,13 +153,6 @@ fn put_entry_kit(
         super::super::KitDoor::put(drum_kit, w)?;
     }
     Ok(())
-}
-
-/// The CRC of the kit records `sound` and `kit` would store: an entry
-/// holding them has this `EncodedSound::kit_crc`.
-#[optimize(size)]
-pub(crate) fn entry_kit_crc(sound: &Sound, kit: Option<&Kit>) -> u32 {
-    records_crc(&[], |w| put_entry_kit(sound, kit, w))
 }
 
 /// Counts bytes, keeping none.

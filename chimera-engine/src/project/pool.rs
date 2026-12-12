@@ -19,7 +19,6 @@ use crate::params::EngineType;
 use crate::preset::{MAX_SOUNDS, Sound};
 use crate::storage::{
     Crc32, Event, FileError, ReadTag, RecordTag, RecordWriter, SoundCheck, encode_sound,
-    records_crc,
 };
 
 use super::arena::{ArenaWriter, Cost, MAX_SOURCES};
@@ -32,7 +31,7 @@ mod index;
 mod rehead;
 mod source_ops;
 
-pub(super) use index::{entry_kit_crc, entry_len};
+pub(super) use index::entry_len;
 
 /// How long a load waits, at least, for the voices its kill fades to let
 /// go of the old sources, then for their holes to close and their slots to
@@ -461,17 +460,13 @@ impl Pool {
         kit: Option<&Kit>,
     ) -> Result<bool, PoolFull> {
         let mut r = Ok(false);
-        let first = if keep {
-            &self.scratch_kept
-        } else {
-            &KeptMap::EMPTY
-        };
-        let tries = [
-            (first, kit),
-            (&KeptMap::EMPTY, kit),
-            (&KeptMap::EMPTY, None),
-        ];
-        for (n, (kept, with)) in tries.into_iter().enumerate() {
+        for n in 0..3 {
+            let kept = if keep && n == 0 {
+                &self.scratch_kept
+            } else {
+                &KeptMap::EMPTY
+            };
+            let with = kit.filter(|_| n < 2);
             r = self
                 .index
                 .store(&mut self.arena, s, &self.scratch, kept, with)
@@ -547,7 +542,7 @@ impl<'a> EncodedSound<'a> {
         let records = self.records();
         let mut at = 0;
         while let Some(&[t0, t1, l0, l1]) = records.get(at..at + 4) {
-            if RecordTag::from_code(u16::from_le_bytes([t0, t1])).is_some_and(RecordTag::is_kit) {
+            if RecordTag::is_kit_code(u16::from_le_bytes([t0, t1])) {
                 let (sound, kit) = records.split_at(at);
                 return (sound, Some(kit));
             }
@@ -652,12 +647,6 @@ impl EncodedSound<'_> {
                 }
                 _ => false,
             }
-    }
-
-    /// Its kit's records' CRC: `entry_kit_crc`'s for the kit it holds.
-    #[optimize(size)]
-    pub(in crate::project) fn kit_crc(&self) -> u32 {
-        records_crc(self.split_kit().1.unwrap_or(&[]), |_| Ok(()))
     }
 
     /// Its map record onto `k`, if bank 2's closed door leaves it unread

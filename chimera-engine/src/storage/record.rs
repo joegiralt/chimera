@@ -132,6 +132,13 @@ impl RecordTag {
         )
     }
 
+    /// `is_kit` of the tag `code` names, unknown or not: the kit's codes
+    /// run `Kit` to `KitVariety`.
+    #[inline(always)]
+    pub const fn is_kit_code(code: u16) -> bool {
+        code >= RecordTag::Kit.code() && code <= RecordTag::KitVariety.code()
+    }
+
     #[optimize(size)]
     pub const fn code(self) -> u16 {
         match self {
