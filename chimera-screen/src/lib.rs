@@ -113,7 +113,7 @@ pub enum Region {
     /// (`kit_band::big_icon`'s scale and inks), alone.
     PadIcon = 3,
     /// The focused cell's gauge alone (no value, label or hint), where the
-    /// unit draws it; its rectangle is the gauge's box (`glyph::glyph_box`),
+    /// unit draws it; its rectangle is the gauge's box (`components::glyph_box`),
     /// the firmware's layout of it.
     Glyph = 4,
 }
@@ -142,7 +142,18 @@ pub struct Rect {
 }
 
 impl Rect {
+    /// From its left/top to its right/bottom edges, on the screen: each
+    /// edge then fits a `u16` (refused at compile time for the consts).
     pub(crate) const fn span(x0: i32, y0: i32, x1: i32, y1: i32) -> Rect {
+        assert!(
+            0 <= x0
+                && x0 <= x1
+                && x1 <= theme::SCREEN_W
+                && 0 <= y0
+                && y0 <= y1
+                && y1 <= theme::SCREEN_H,
+            "a rect on the screen"
+        );
         Rect {
             x: x0 as u16,
             y: y0 as u16,

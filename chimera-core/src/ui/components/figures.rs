@@ -27,7 +27,7 @@ pub(super) fn staff<D>(d: &mut D, step: f32, accidental: Accidental)
 where
     D: DrawTarget<Color = Rgb565>,
 {
-    let (cy, gap, nx) = (theme::STAFF_CY, theme::STAFF_GAP, theme::STAFF_NOTE_X);
+    let (cy, gap, nx) = (theme::ARC_CY, theme::STAFF_GAP, theme::STAFF_NOTE_X);
     for k in -1..=1 {
         draw::fill_rect(
             d,
@@ -38,11 +38,11 @@ where
             theme::MID,
         );
     }
-    let y = cy - libm::roundf(step * (gap / 2) as f32) as i32;
+    let y = note_y(step);
     let reach = libm::roundf(libm::fabsf(step)) as i32;
     let side = if step < 0.0 { -1 } else { 1 };
     for s in (4..=reach).step_by(2) {
-        draw::fill_rect(d, nx - 10, cy - side * s * gap / 2, 21, 1, theme::MID);
+        draw::fill_rect(d, nx - 10, note_y((side * s) as f32), 21, 1, theme::MID);
     }
     draw::round_rect(d, nx - 6, y - gap / 2, 13, gap + 1, 4, theme::ACCENT);
     let (ax, c) = (nx - 16, theme::ACCENT);
@@ -60,6 +60,19 @@ where
                 draw::fill_rect(d, ax - 1 + dx, y + dy, w, 1, c);
             }
         }
+    }
+}
+
+/// The row of a STAFF notehead `step` diatonic steps above the middle
+/// line: half a gap a step, but a pixel a step past `STAFF_KNEE` below it.
+pub fn note_y(step: f32) -> i32 {
+    let half = theme::STAFF_GAP / 2;
+    let y = theme::ARC_CY - libm::roundf(step * half as f32) as i32;
+    let knee = theme::ARC_CY + theme::STAFF_KNEE;
+    if y > knee {
+        knee + (y - knee) / half
+    } else {
+        y
     }
 }
 
@@ -85,7 +98,7 @@ where
     // Strands kept 2 px inside the box, so their thickness never leaves it.
     let (x0, w, h) = (theme::BRAID_X + 2, theme::BRAID_W - 4, theme::BRAID_H);
     let cy = theme::BRAID_Y + h / 2;
-    let amp = 3.0 + b.depth * (h / 2 - 6) as f32;
+    let amp = 3.0 + b.depth * (h / 2 - 7) as f32;
     let k = TAU * b.turns() / w as f32;
     let twist = b.twist();
     let level = ((b.mix * 3.0) as usize).min(2);

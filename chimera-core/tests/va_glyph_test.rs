@@ -341,7 +341,7 @@ fn a_long_mode_name_reads_small_beside_the_scope() {
         theme::TextSize::Normal,
     );
     let mut scope = Fb::new();
-    components::draw_gauge(&mut scope, gauge);
+    components::draw_gauge(&mut scope, gauge, chimera_core::ui::theme::TextSize::Normal);
     let left = (theme::SCREEN_W - theme::MARGIN_X - theme::VA_MIX_W) as usize;
     let rows = theme::WAVE_Y as usize..theme::FOCUS_BOTTOM as usize;
     for invert in [false, true] {

@@ -134,7 +134,11 @@ fn closed_tape_ui_says_so_and_does_nothing() {
             ..Braid::from_set([0.0, 0.5, 0.8, 1.0], None, 9)
         };
         let mut fb = screen::Fb::new();
-        chimera_core::ui::components::draw_gauge(&mut fb, Gauge::Braid(b));
+        chimera_core::ui::components::draw_gauge(
+            &mut fb,
+            Gauge::Braid(b),
+            chimera_core::ui::theme::TextSize::Normal,
+        );
         let t = chimera_core::ui::theme::FAINT;
         (0..320)
             .flat_map(|y| (0..240).map(move |x| (x, y)))

@@ -22,11 +22,7 @@ pub type Hint = &'static [Gesture<'static>];
 pub const NONE: Hint = &[];
 
 /// The focus band's hint: under the value, over the viz band.
-pub const FOCUS_Y: i32 = theme::FOCUS_BOTTOM - 3;
-/// NORMAL's hint cap, 8 px above its baseline, from this row: at NORMAL
-/// the hint runs the band's width, under the gauges' columns too, so no
-/// gauge draws here.
-pub const FOCUS_CAP_TOP: i32 = FOCUS_Y - 8;
+pub const FOCUS_Y: i32 = theme::FOCUS_HINT_Y;
 /// LARGE's hint baseline: its 11 px cap starts a row under the focus
 /// value's baseline (ADR 0154).
 pub const FOCUS_Y_LARGE: i32 = FOCUS_Y + 1;

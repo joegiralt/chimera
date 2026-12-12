@@ -124,6 +124,37 @@ pub fn gauge_left(gauge: &Gauge) -> Option<i32> {
     }
 }
 
+/// A still glyph's reach above and below the arc's centre line, where
+/// every one sits: the arc's ring, the tallest.
+#[cfg(any(test, feature = "test-support"))]
+const GLYPH_HALF_H: i32 = theme::ARC_R + theme::ARC_WIDTH as i32;
+
+/// The box `gauge` takes on the screen, `(x, y, w, h)` by the layout and
+/// never the ink, so the editor can centre it and the glyph holds still
+/// whatever its value or frame: an animated one's redraw box
+/// (`gauge_rect`); a still one from its leftmost column (`gauge_left`) to
+/// the right margin it sits flush with (the arc's ring, round its
+/// centre, to its own right), `GLYPH_HALF_H` round the centre line.
+/// `None`: no gauge. Host only: the editor's module glyphs.
+#[cfg(any(test, feature = "test-support"))]
+pub fn glyph_box(gauge: &Gauge) -> Option<(i32, i32, i32, i32)> {
+    if let Some(rect) = gauge_rect(gauge) {
+        return Some(rect);
+    }
+    let left = gauge_left(gauge)?;
+    let right = if let Gauge::Arc { .. } = gauge {
+        2 * theme::ARC_CX - left
+    } else {
+        theme::SCREEN_W - theme::MARGIN_X
+    };
+    Some((
+        left,
+        theme::ARC_CY - GLYPH_HALF_H,
+        right - left,
+        2 * GLYPH_HALF_H,
+    ))
+}
+
 /// `gauge`, or none where `layout` leaves it out.
 pub fn fit_gauge(value_text: &str, gauge: Gauge) -> Gauge {
     match layout(value_text, &gauge) {
@@ -175,8 +206,8 @@ pub fn gauge_rect(gauge: &Gauge) -> Option<(i32, i32, i32, i32)> {
     }
 }
 
-/// `gauge` alone, at the focus band's right.
-pub fn draw_gauge<D>(d: &mut D, gauge: Gauge)
+/// `gauge` alone, at the focus band's right, beside a hint at `size`.
+pub fn draw_gauge<D>(d: &mut D, gauge: Gauge, size: theme::TextSize)
 where
     D: DrawTarget<Color = Rgb565>,
 {
@@ -187,7 +218,7 @@ where
         Gauge::Cube(c) => cube(d, &c),
         Gauge::Tail(t) => tail(d, &t),
         Gauge::Switch { on } => switch(d, on),
-        Gauge::LevelBar { value, ticks } => level_bar(d, value, ticks),
+        Gauge::LevelBar { value, ticks } => level_bar(d, value, ticks, size),
         Gauge::Crossfader { value } => crossfader(d, value, theme::XF_W),
         Gauge::Staff { step, accidental } => staff(d, step, accidental),
         Gauge::Wave(k) => scope(d, &glyph::kind_trace::<SCOPE_N>(k, SCOPE_HALF)),

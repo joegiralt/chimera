@@ -150,7 +150,7 @@ fn overlap(label: &str, text: &str, g: Gauge) -> (bool, Vec<(usize, usize)>) {
         )
     });
     let shown = value.px != both.px;
-    let alone = render(|d| components::draw_gauge(d, g));
+    let alone = render(|d| components::draw_gauge(d, g, chimera_core::ui::theme::TextSize::Normal));
     // Beside an LFO glyph a long value drops to the readout size (ADR
     // 0177): what it must keep clear of is the glyph's box and its gap.
     if let Gauge::Lfo(_) = g {
@@ -318,14 +318,19 @@ fn no_gauge_touches_the_widest_value() {
     );
 }
 
-/// `gauge_left` is true: no gauge draws a pixel to its left.
+/// `gauge_left` is true: no gauge draws a pixel to its left. And none
+/// draws in the NORMAL focus hint's cap, which runs under the gauges.
 #[test]
-fn gauges_stay_right_of_gauge_left() {
+fn gauges_stay_right_of_gauge_left_and_above_the_hint() {
     let gauges = |v: f32| {
         let mut all = vec![Gauge::Arc {
             value: v,
             bipolar: v > 0.5,
         }];
+        all.push(Gauge::Arc {
+            value: v,
+            bipolar: true,
+        });
         all.push(Gauge::Switch { on: v });
         all.push(Gauge::LevelBar { value: v, ticks: 8 });
         all.push(Gauge::Crossfader { value: v });
@@ -351,7 +356,8 @@ fn gauges_stay_right_of_gauge_left() {
     for k in 0..=20 {
         for g in gauges(k as f32 / 20.0) {
             let left = components::gauge_left(&g).unwrap();
-            let fb = render(|d| components::draw_gauge(d, g));
+            let fb =
+                render(|d| components::draw_gauge(d, g, chimera_core::ui::theme::TextSize::Normal));
             let min = (0..W * H)
                 .filter(|&i| ink(&fb, i))
                 .map(|i| (i % W) as i32)
@@ -359,6 +365,15 @@ fn gauges_stay_right_of_gauge_left() {
             assert!(
                 min.is_none_or(|m| m >= left),
                 "{g:?}: draws at {min:?}, left {left}"
+            );
+            let low = (0..W * H)
+                .filter(|&i| ink(&fb, i))
+                .map(|i| (i / W) as i32)
+                .max();
+            assert!(
+                low.is_none_or(|row| row < theme::FOCUS_CAP_TOP),
+                "{g:?}: draws down to row {low:?}, the hint's from {}",
+                theme::FOCUS_CAP_TOP
             );
         }
     }

@@ -131,6 +131,8 @@ use screen::*;
 const GOLDENS: &[(&str, u64)] = &[
     ("engine_algo", 0xf68690304bba80fb),
     ("algo_alg", 0x6a6639f41cb3937f),
+    ("algo_staff_0", 0xc5b14c7ee356e464),
+    ("algo_staff_down_24", 0x90b697e0141fd3d8),
     ("algo_alg_morph_dimmed", 0x9454dfe70adee4e5),
     // VOWEL takes ALGO's sixth cell, dimmed with no formant; FRM page.
     // Re-recorded: a value's unit sits small beside its number (ADR 0146).
@@ -309,9 +311,9 @@ const GOLDENS: &[(&str, u64)] = &[
     ("mixer_sends", 0xd578b9a674b7fb77),
     // New for ADR 0324: the chorus's FLANGER moiré and PHASER ray gun.
     #[cfg(not(feature = "master-tape"))]
-    ("mixer_fx_chorus_flanger", 0x004f6de6ed511017),
+    ("mixer_fx_chorus_flanger", 0x429c4b0b20c6cbb7),
     #[cfg(not(feature = "master-tape"))]
-    ("mixer_fx_chorus_phaser", 0x71ac935de9246064),
+    ("mixer_fx_chorus_phaser", 0x5dea656b9028f294),
     // Re-recorded: TYPE in front (ADR 0202).
     #[cfg(not(feature = "master-tape"))]
     ("mixer_fx_delay", 0x0858ddab18f1090a),
@@ -378,9 +380,9 @@ const GOLDENS: &[(&str, u64)] = &[
     // the delay pages, GRAIN's among them (private #749), map seven nodes with MTP (private #756).
     // ADR 0324's chorus pages, with MTP on the map.
     #[cfg(feature = "master-tape")]
-    ("mixer_fx_chorus_flanger", 0xc3a1cd6a5b92ba85),
+    ("mixer_fx_chorus_flanger", 0xccdb9806b6c65165),
     #[cfg(feature = "master-tape")]
-    ("mixer_fx_chorus_phaser", 0x8cd33e76020e7a3e),
+    ("mixer_fx_chorus_phaser", 0x033b565c849410ce),
     #[cfg(feature = "master-tape")]
     ("mixer_fx_delay", 0x5b21af63949b68dc),
     #[cfg(feature = "master-tape")]
@@ -558,7 +560,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // chain map without DRV, and FLT layout A: large_engine_algo,
     // large_algo_level, large_bigviz_filter, large_modal_amp, large_va_drive.
     ("large_engine_algo", 0x05c1170e863ceb31),
-    ("large_algo_level", 0x3a9b8006035f8872),
+    ("large_algo_level", 0x14ef35031a573874),
     ("large_bigviz_filter", 0x817adbe81693e363),
     ("large_modal_amp", 0xb336bffa813829b0),
     // VA's NOISE page (ADR 0197): KIND · LEVEL; LEVEL at 60 with its bar;
@@ -569,9 +571,9 @@ const GOLDENS: &[(&str, u64)] = &[
     ("large_va_drive", 0x2257cff3560615e2),
     // The Mix chain's map has a TAPE node with `master-tape` (ADR 0055).
     #[cfg(not(feature = "master-tape"))]
-    ("large_mixer_sends", 0xbd69b25545525df6),
+    ("large_mixer_sends", 0x3ea6919e3a4e3772),
     #[cfg(feature = "master-tape")]
-    ("large_mixer_sends", 0xf0f05fa8eecf8844),
+    ("large_mixer_sends", 0x2db88c25aaaa4ce0),
     ("large_settings_top", 0x9d2976351278b0df),
     // Re-recorded: PAD FOLLOW, a fifth row (ADR 0268).
     ("large_settings_personal", 0x7fb08f6d79eec40f),

@@ -56,13 +56,18 @@ where
 /// The LEVEL BAR glyph near the band's right: a faint track filled in the
 /// accent from the bottom to an accent handle at `value` (0..1), and
 /// `ticks` dots beside it, MID up to the level, FAINT above, each where
-/// the handle's centre sits at that step.
-pub(super) fn level_bar<D>(d: &mut D, value: f32, ticks: u8)
+/// the handle's centre sits at that step. Shorter at NORMAL, where the
+/// focus hint runs under it.
+pub(super) fn level_bar<D>(d: &mut D, value: f32, ticks: u8, size: theme::TextSize)
 where
     D: DrawTarget<Color = Rgb565>,
 {
     let (x, w) = (theme::LEVEL_X, theme::LEVEL_W);
-    let (top, bottom) = (theme::LEVEL_TOP, theme::LEVEL_BOTTOM);
+    let bottom = match size {
+        theme::TextSize::Normal => theme::LEVEL_BOTTOM_NORMAL,
+        theme::TextSize::Large => theme::LEVEL_BOTTOM,
+    };
+    let top = 2 * theme::ARC_CY - bottom;
     let travel = bottom - top - w;
     let v = clampf(value, 0.0, 1.0);
     let rise = libm::roundf(v * travel as f32) as i32;

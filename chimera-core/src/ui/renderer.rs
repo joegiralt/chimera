@@ -600,7 +600,7 @@ impl Renderer {
     {
         let (x, y, w, h) = components::gauge_rect(&gauge)?;
         Self::clear_rect_fb(fb(display), x, y, w, h);
-        components::draw_gauge(display, gauge);
+        components::draw_gauge(display, gauge, text);
         // The box clears the hint's top row where the two meet.
         hint::focus(display, hint, text, hint_right(&gauge));
         Some((y as u16, (y + h) as u16))

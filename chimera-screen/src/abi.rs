@@ -27,6 +27,7 @@
     reason = "each export's SAFETY text is its unsafe no_mangle's"
 )]
 
+use crate::glyph::Glyph;
 use crate::{Addr, Board, Fb, Mirror, PageNo, Region, Shown, Slot};
 use chimera_core::console::Schema;
 use chimera_core::dsp::drum::types::PadId;
@@ -288,11 +289,14 @@ pub extern "C" fn show(engine: u8, page: u16, region: u8, focus: i32, pad: u8, f
                 crate::Rect::PAD_ICON
             }
             // On a page with a focus band, a cell with a gauge.
-            Region::Glyph => {
-                let at = m.glyph(PageNo(page), how, fb).ok_or(Status::NotShown)?;
-                m.region(Region::Gauge).ok_or(Status::NoRegion)?;
-                at.ok_or(Status::NoRegion)?
-            }
+            Region::Glyph => match m.glyph(PageNo(page), how, fb) {
+                Glyph::NotShown => return Err(Status::NotShown),
+                Glyph::NoGauge => return Err(Status::NoRegion),
+                Glyph::Drawn(at) => {
+                    m.region(Region::Gauge).ok_or(Status::NoRegion)?;
+                    at
+                }
+            },
             Region::Full | Region::Screen | Region::Gauge => {
                 m.render(PageNo(page), how, fb).ok_or(Status::NotShown)?;
                 m.region(r).ok_or(Status::NoRegion)?
