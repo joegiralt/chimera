@@ -18,17 +18,22 @@ mod nm;
 mod private;
 mod ratchet;
 mod ratio;
+#[cfg(test)]
+mod recipe_tests;
 mod release;
 mod repo;
 mod scan;
+mod scene;
 mod stack_depth;
 #[cfg(test)]
 mod testdir;
+mod usb;
 
 use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage: chimera-tools COMMAND …
+  accept-scene …            the performance acceptance scene on the unit; --help for its options
   bank1-budget SET BIN      bank 1 under its set's budget (ADR 0198); BANK1_LOWER=1 lowers it,
                             BANK1_RAISE='ADR NNNN why' raises it
   bank2-budget SET ELF      bank 2 under its set's budget and its room; BANK2_LOWER, BANK2_RAISE likewise
@@ -43,7 +48,8 @@ usage: chimera-tools COMMAND …
   loop-count ELF SYMBOL     a render loop's cycles per sample
   release-version V NRPN.json  the release, the workspace and the NRPN chart name one version
   scan DIR [--no-deny]      the secrets and personal-data scan (ADR 0349)
-  stack-depth STACK_BYTES   worst-case stack from a disassembly on stdin (ADR 0025)";
+  stack-depth STACK_BYTES   worst-case stack from a disassembly on stdin (ADR 0025)
+  usb CMD …                 the USB console's developer commands; `usb` alone for its usage";
 
 /// Exit 1 if there is any error, else 0.
 pub fn verdict(errors: &[String]) -> ExitCode {
@@ -75,6 +81,8 @@ fn main() -> ExitCode {
         "headers" => headers::main(rest),
         "idents" => idents::main(rest),
         "lint-ratchet" => lint_ratchet::main(rest),
+        "usb" => usb::main(rest),
+        "accept-scene" => scene::main(rest),
         other => {
             eprintln!("chimera-tools: no command {other}\n{USAGE}");
             return ExitCode::from(2);
