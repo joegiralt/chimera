@@ -57,10 +57,11 @@ types, and reverb) and a master compressor.
 | `chimera-screen` | The editor's glyph renderer (headless UI, WASM) |
 | `chimera-desktop` | The desktop simulator and importers |
 | `chimera-utils` | Host tools: A/B renders, budget measures, image seals |
-| `chimera-tools` | The checks, budgets and release tools |
+| `chimera-tools` | The checks, budgets and release tools, and the USB console's developer commands |
 | `chimera-bootloader` | A jump stub, never shipped |
 
-`tools/` holds the USB tool (`chimera-usb.py`) and the checks' data.
+`tools/` holds the players' USB tool (`chimera-usb.py`) and the checks' data;
+the developer console commands are `chimera-tools usb` and `chimera-tools accept-scene`.
 Design decisions are in `docs/adr/` (`docs/adr/README.md` is the index).
 The specs and implementation plans behind them are in `docs/superpowers/`.
 
