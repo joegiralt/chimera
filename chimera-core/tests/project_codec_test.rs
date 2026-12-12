@@ -32,7 +32,9 @@ const PART_BLOCK: u8 = 25;
 
 /// Under `bank2` the host's door opens as the unit's does on a good
 /// bank 2: closed, a project reads lossy (no Part's map), which `same`
-/// would see as another Sound.
+/// would see as another Sound. The door is one global the tests share,
+/// so every test opens it first: one that ran closed would see it open
+/// mid-test when another test starts.
 fn open() {
     #[cfg(feature = "bank2")]
     chimera_core::bank2::DOOR_CELL.open_host();
@@ -223,6 +225,7 @@ fn full_pool_round_trip() {
 
 #[test]
 fn record_order_is_fx_then_slots_then_parts() {
+    open();
     let (p, _) = full();
     let (_, recs) = records(&encode(&p));
     let contexts: Vec<(u16, u8)> = recs
@@ -253,6 +256,7 @@ fn record_order_is_fx_then_slots_then_parts() {
 
 #[test]
 fn slot_and_part_names_round_trip() {
+    open();
     let (mut p, t) = Project::boxed();
     let mut s = factory_sound(0).unwrap();
     s.name = SoundName::new("DUB-042").unwrap();
@@ -284,6 +288,7 @@ fn slot_and_part_names_round_trip() {
 /// stored, so each moves (a wrapping `u16`, never lowered by a load).
 #[test]
 fn a_load_moves_every_generation() {
+    open();
     let (p, _) = full();
     let (mut q, _) = Project::boxed();
     let before: Vec<u16> = SlotId::ALL
@@ -300,6 +305,7 @@ fn a_load_moves_every_generation() {
 
 #[test]
 fn origins_resolve_against_the_loaded_pool() {
+    open();
     let (p, _) = full();
     let (mut q, _) = Project::boxed();
     decode(&encode(&p), &mut q).unwrap();
@@ -321,6 +327,7 @@ fn origins_resolve_against_the_loaded_pool() {
 
 #[test]
 fn origin_to_empty_slot_reads_as_init() {
+    open();
     // Part 0's Origin [0, 31], and no Slot(31) record.
     let (mut q, _) = Project::boxed();
     decode(&with_origin(PartId::ALL[0], &[0, 31]), &mut q).unwrap();
@@ -330,6 +337,7 @@ fn origin_to_empty_slot_reads_as_init() {
 
 #[test]
 fn unknown_or_missing_origins_read_as_init() {
+    open();
     let (mut p, t) = Project::boxed();
     load(
         &mut p,
@@ -371,6 +379,7 @@ fn unknown_or_missing_origins_read_as_init() {
 
 #[test]
 fn structure_errors() {
+    open();
     assert_eq!(
         decode_err(&missing_part(PartId::ALL[5])),
         FileError::Corrupt
@@ -414,6 +423,7 @@ fn structure_errors() {
 
 #[test]
 fn more_structure_errors() {
+    open();
     let p = new_project();
     // A second Fx.
     let twice = edited(&p, |recs| {
@@ -525,6 +535,7 @@ fn a_load_replaces_everything_it_holds() {
 
 #[test]
 fn crc_sees_name_pool_fx_and_mix() {
+    open();
     let (mut p, t) = Project::boxed();
     let base = project_crc(&p);
     assert_eq!(t.get(), base);
@@ -586,6 +597,7 @@ fn sparse(s: &Sound) -> Vec<u8> {
 /// records alone do, and every slot holds its Sound re-encoded sparse.
 #[test]
 fn v1_project_fixture_loads_same() {
+    open();
     let f = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/v1/project.prj"
@@ -638,6 +650,7 @@ fn slot_index_127_round_trips() {
 /// write fewer.
 #[test]
 fn slots_past_the_arena_load_in_order() {
+    open();
     use chimera_core::project::arena::ARENA_BYTES;
     use chimera_core::project::test_support::dense;
     use chimera_core::project::{ProjectDecoder, project_file};
@@ -741,6 +754,7 @@ fn mix_without(p: &Project, part: PartId, ids: &[u8]) -> Vec<u8> {
 
 #[test]
 fn the_eq_round_trips_and_an_old_file_loads_flat() {
+    open();
     use chimera_core::part_eq::{LoCut, PartEq, Tilt};
     let (p, _) = full();
     let eq = p.part(PartId::ALL[2]).mix.eq;
@@ -764,6 +778,7 @@ fn the_eq_round_trips_and_an_old_file_loads_flat() {
 /// its ratio means what it did.
 #[test]
 fn key_round_trips_and_an_old_file_loads_full() {
+    open();
     use chimera_core::comp_key::CompKey;
     use chimera_core::dsp::comp::{CompParams, Ratio};
     let (mut p, _) = full();
@@ -806,6 +821,7 @@ fn fx_without(p: &Project, block: u8, ids: &[u8]) -> Vec<u8> {
 
 #[test]
 fn smart_eq_and_roles_round_trip_and_an_old_file_loads_mid_and_off() {
+    open();
     use chimera_core::dsp::comp::CompParams;
     use chimera_core::part_eq::smart::{Amount, Role, SmartEq, Switch};
     let (p, _) = full();
@@ -842,6 +858,7 @@ fn smart_eq_and_roles_round_trip_and_an_old_file_loads_mid_and_off() {
 
 #[test]
 fn a_sound_load_leaves_the_part_s_eq() {
+    open();
     use chimera_core::part_eq::{LoCut, PartEq, Tilt};
     let (mut p, t) = Project::boxed();
     let eq = PartEq::new(Tilt::at(40), LoCut::On);
