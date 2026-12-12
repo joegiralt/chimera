@@ -14,6 +14,17 @@ pub const CASES: &[ScreenCase] = &[
         feed(ui, Input::turn(EncoderId::B, 16)); // ALG B = A17, from INIT's A1
         feed(ui, Input::turn(EncoderId::C, 50)); // MORPH 50: the diagrams blend
     }),
+    // TRNSP's STAFF, focused: the note on the middle line, and an octave
+    // down (-24 wraps to -12), the notehead clear of the hint.
+    ("algo_staff_0", |ui| {
+        init_part(ui, PartId::ALL[0]);
+        feed(ui, Input::turn(EncoderId::D, 1));
+        feed(ui, Input::turn(EncoderId::D, -1));
+    }),
+    ("algo_staff_down_24", |ui| {
+        init_part(ui, PartId::ALL[0]);
+        feed(ui, Input::turn(EncoderId::D, -24));
+    }),
     ("algo_wave", |ui| {
         init_part(ui, PartId::ALL[0]);
         to_osc(ui);

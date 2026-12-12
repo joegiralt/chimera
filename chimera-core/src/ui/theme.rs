@@ -159,6 +159,12 @@ pub const ORBIT_DOT_X: i32 = HEADER_DOT_X - 10;
 
 /// Focus band 28..118: label, big value, arc gauge.
 pub const FOCUS_BOTTOM: i32 = 118;
+/// The focus hint's NORMAL baseline: under the value, over the viz band.
+pub const FOCUS_HINT_Y: i32 = FOCUS_BOTTOM - 3;
+/// NORMAL's hint cap, 8 px above its baseline, from this row. At NORMAL
+/// the hint runs the band's width, under the gauges' columns too, so no
+/// gauge draws here.
+pub const FOCUS_CAP_TOP: i32 = FOCUS_HINT_Y - 8;
 pub const FOCUS_LABEL_Y: i32 = 50;
 pub const FOCUS_VALUE_X: i32 = 10;
 pub const FOCUS_VALUE_Y: i32 = 104;
@@ -171,12 +177,15 @@ pub const ARC_WIDTH: u32 = 5;
 pub const SWITCH_W: i32 = 56;
 pub const SWITCH_H: i32 = 28;
 pub const SWITCH_CX: i32 = SCREEN_W - MARGIN_X - SWITCH_W / 2;
-/// The LEVEL BAR glyph: a slim vertical track as tall as the arc, near
-/// the right margin, its tick dots to the left.
+/// The LEVEL BAR glyph: a slim vertical track on the arc's centre line,
+/// near the right margin, its tick dots to the left, the arc's height. At
+/// NORMAL the focus hint runs under it, so there it ends `LEVEL_BOTTOM_NORMAL`
+/// instead (and starts as far above the centre line): its handle, a dot
+/// `LEVEL_W` round past the track's end, clear of the hint's cap.
 pub const LEVEL_X: i32 = SCREEN_W - MARGIN_X - 8;
 pub const LEVEL_W: i32 = 6;
-pub const LEVEL_TOP: i32 = ARC_CY - ARC_R;
 pub const LEVEL_BOTTOM: i32 = ARC_CY + ARC_R;
+pub const LEVEL_BOTTOM_NORMAL: i32 = FOCUS_CAP_TOP - 1 - LEVEL_W / 2;
 pub const LEVEL_TICK_X: i32 = LEVEL_X - 14;
 /// The CROSSFADER glyph: a horizontal track flush with the right margin,
 /// a centre detent, and a cap taller than the track.
@@ -200,10 +209,14 @@ pub const XF_ENDS_Y: i32 = ARC_CY + XF_CAP_H / 2 + 12;
 pub const XF_ENDS_GAP: i32 = 6;
 /// The STAFF glyph: three lines on the arc's centre line, flush with the
 /// right margin, `STAFF_GAP` apart (a notehead's height); the note sits
-/// at `STAFF_NOTE_X`, half a gap a step, its accidental to the left.
+/// at `STAFF_NOTE_X`, half a gap a step, its accidental to the left. Past
+/// `STAFF_KNEE` below the centre line a step is a pixel, so an octave
+/// down's notehead stays clear of the focus hint's cap.
 pub const STAFF_W: i32 = 60;
 pub const STAFF_X: i32 = SCREEN_W - MARGIN_X - STAFF_W;
 pub const STAFF_GAP: i32 = 8;
+pub const STAFF_STEP: i32 = STAFF_GAP / 2;
+pub const STAFF_KNEE: i32 = 5 * STAFF_STEP;
 pub const STAFF_NOTE_X: i32 = STAFF_X + STAFF_W / 2 + 8;
 /// The WAVE glyph's scope: a frame flush with the right margin on the
 /// arc's centre line; the trace keeps `WAVE_PAD` px inside it.
@@ -215,7 +228,8 @@ pub const WAVE_PAD: i32 = 5;
 /// VA's MODE scope: the WAVE scope's frame, wider, for two periods.
 pub const VA_MIX_W: i32 = 96;
 /// The chorus braid's box, flush with the right margin, as tall as the
-/// arc: the only pixels it redraws each frame.
+/// arc: the only pixels it redraws each frame. The strands swing to
+/// `BRAID_H / 2 - 4` round the centre line, clear of the focus hint's cap.
 pub const BRAID_W: i32 = 80;
 pub const BRAID_H: i32 = 56;
 pub const BRAID_X: i32 = SCREEN_W - MARGIN_X - BRAID_W;

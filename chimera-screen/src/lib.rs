@@ -48,13 +48,15 @@ use embedded_graphics_core::pixelcolor::Rgb565;
 use embedded_graphics_core::pixelcolor::raw::{RawData, RawU16};
 
 pub mod abi;
+pub mod glyph;
 pub mod pages;
 
 pub use pages::PageNo;
 
 /// The live output the pages draw: silence, so a glyph is the Sound's
 /// alone.
-const SCOPE: [f32; chimera_core::scope::SCOPE_LEN] = [0.0; chimera_core::scope::SCOPE_LEN];
+pub(crate) const SCOPE: [f32; chimera_core::scope::SCOPE_LEN] =
+    [0.0; chimera_core::scope::SCOPE_LEN];
 
 /// The screen's pixels, drawn as the desktop's window draws them
 /// (`DesktopDisplay`): a clear is a fill, the rest `draw_into_fb`.
@@ -110,13 +112,23 @@ pub enum Region {
     /// A pad's machine icon, as the focus band draws it large
     /// (`kit_band::big_icon`'s scale and inks), alone.
     PadIcon = 3,
+    /// The focused cell's gauge alone (no value, label or hint), where the
+    /// unit draws it; its rectangle is the gauge's box (`components::glyph_box`),
+    /// the firmware's layout of it.
+    Glyph = 4,
 }
 
 impl Region {
     pub fn from_u8(n: u8) -> Option<Region> {
-        [Region::Full, Region::Screen, Region::Gauge, Region::PadIcon]
-            .into_iter()
-            .find(|r| *r as u8 == n)
+        [
+            Region::Full,
+            Region::Screen,
+            Region::Gauge,
+            Region::PadIcon,
+            Region::Glyph,
+        ]
+        .into_iter()
+        .find(|r| *r as u8 == n)
     }
 }
 
@@ -130,7 +142,18 @@ pub struct Rect {
 }
 
 impl Rect {
-    const fn span(x0: i32, y0: i32, x1: i32, y1: i32) -> Rect {
+    /// From its left/top to its right/bottom edges, on the screen: each
+    /// edge then fits a `u16` (refused at compile time for the consts).
+    pub(crate) const fn span(x0: i32, y0: i32, x1: i32, y1: i32) -> Rect {
+        assert!(
+            0 <= x0
+                && x0 <= x1
+                && x1 <= theme::SCREEN_W
+                && 0 <= y0
+                && y0 <= y1
+                && y1 <= theme::SCREEN_H,
+            "a rect on the screen"
+        );
         Rect {
             x: x0 as u16,
             y: y0 as u16,
@@ -168,7 +191,8 @@ impl Rect {
                 SCREEN_W,
                 FOCUS_BOTTOM,
             )),
-            (Region::Gauge, PageLayout::BigViz | PageLayout::Matrix) => None,
+            // A glyph: the gauge's own box, which only its drawing knows.
+            (Region::Gauge, PageLayout::BigViz | PageLayout::Matrix) | (Region::Glyph, _) => None,
             (Region::PadIcon, _) => Some(Rect::PAD_ICON),
         }
     }

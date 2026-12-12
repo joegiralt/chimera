@@ -36,6 +36,19 @@ impl UiState {
         self.render_with_audio(display, perf, None, scope);
     }
 
+    /// The focused cell's gauge as the next render's focus band draws it,
+    /// before the band fits it to the value (chimera-screen's glyph).
+    #[cfg(any(test, feature = "test-support"))]
+    #[doc(hidden)]
+    pub fn focus_gauge_for_test(&self, scope: &[f32; SCOPE_LEN]) -> glyph::Gauge {
+        let perf = PerfStats::zero();
+        let frame = self.frame(&perf, None, scope);
+        if view::view(frame.def, frame.focus, &frame.ctx) == View::Empty {
+            return glyph::Gauge::None;
+        }
+        self.renderer.gauge(&frame)
+    }
+
     /// The screensaver, if the screen is asleep: drawn and `true`.
     fn draw_saver<D>(&self, display: &mut D, scope: &[f32; SCOPE_LEN]) -> bool
     where

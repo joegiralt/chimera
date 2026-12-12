@@ -131,7 +131,7 @@ fn composites_draw_inside_their_boxes() {
     let check = |g: Gauge| {
         let (x, y, w, h) = gauge_rect(&g).unwrap();
         let mut fb = Fb::new();
-        draw_gauge(&mut fb, g);
+        draw_gauge(&mut fb, g, chimera_core::ui::theme::TextSize::Normal);
         assert_eq!(fb.oob, 0);
         for py in 0..H as i32 {
             for px in 0..W as i32 {

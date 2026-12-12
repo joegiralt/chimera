@@ -127,11 +127,15 @@ fn glyph_switch_page_flips_a_real_two_state_param() {
     assert_eq!(on.at(knob_x(0), theme::ARC_CY), theme::ACCENT, "lit track");
 }
 
+/// The bar at NORMAL, the size these render at.
+const LEVEL_BOTTOM: i32 = theme::LEVEL_BOTTOM_NORMAL;
+const LEVEL_TOP: i32 = 2 * theme::ARC_CY - LEVEL_BOTTOM;
+
 /// Tick `i` of `n` on the level bar, bottom (0) to top: where the
 /// handle's centre sits at that step.
 fn tick_y(i: i32, n: i32) -> i32 {
-    let travel = theme::LEVEL_BOTTOM - theme::LEVEL_TOP - theme::LEVEL_W;
-    theme::LEVEL_BOTTOM - theme::LEVEL_W / 2 - i * travel / (n - 1)
+    let travel = LEVEL_BOTTOM - LEVEL_TOP - theme::LEVEL_W;
+    LEVEL_BOTTOM - theme::LEVEL_W / 2 - i * travel / (n - 1)
 }
 
 #[test]
@@ -154,8 +158,8 @@ fn glyph_level_page_drives_a_level_and_a_stepped_value() {
     let low = render_ui(&ui);
     assert_eq!(low.oob, 0);
     assert_eq!(arc_top(&low), theme::BG, "no arc");
-    assert_eq!(low.at(x, theme::LEVEL_BOTTOM - 2), theme::ACCENT);
-    assert_eq!(low.at(x, theme::LEVEL_TOP + 2), theme::FAINT);
+    assert_eq!(low.at(x, LEVEL_BOTTOM - 2), theme::ACCENT);
+    assert_eq!(low.at(x, LEVEL_TOP + 2), theme::FAINT);
 
     // a, high: lit to the top; eased on the way.
     feed(&mut ui, Input::turn(EncoderId::A, 127));
@@ -164,7 +168,7 @@ fn glyph_level_page_drives_a_level_and_a_stepped_value() {
     assert!(t > 0.0 && t < 1.0, "eased: {t}");
     settle(&mut ui);
     let high = render_ui(&ui);
-    assert_eq!(high.at(x, theme::LEVEL_TOP + 2), theme::ACCENT);
+    assert_eq!(high.at(x, LEVEL_TOP + 2), theme::ACCENT);
     // A continuous level: eight ticks.
     for i in 0..8 {
         assert_ne!(high.at(tick_x, tick_y(i, 8)), theme::BG, "tick {i}");
@@ -200,7 +204,8 @@ fn to_xf(ui: &mut UiState) {
 }
 
 /// GLYPH: STAFF. the notehead sits on the middle line at 0, a step
-/// (half a gap) a whole tone, an octave 7 steps up; the number carries
+/// (half a gap) a whole tone, an octave 7 steps up (and down, a pixel a
+/// step past the knee); the number carries
 /// the value. `SCREEN_DUMP` writes each as `glyph_staff_<semis>`.
 #[test]
 fn glyph_staff_page_moves_the_note() {
@@ -210,7 +215,9 @@ fn glyph_staff_page_moves_the_note() {
     let trnsp = ParamAddr::new(BlockRef::Algo, AlgoParams::TRANSPOSE);
     let ctx = SlotCtx::read(ui.params(), ui.selected_op());
     assert_eq!(view(ui.page_def(), 0, &ctx).addr(), Some(trnsp));
-    let note_y = |step: i32| theme::ARC_CY - step * theme::STAFF_GAP / 2;
+    let note_y = |step: i32| {
+        chimera_core::ui::components::staff_row(theme::ARC_CY - step * theme::STAFF_STEP)
+    };
     for (semis, step) in [
         (0i8, 0),
         (1, 0),
