@@ -101,6 +101,8 @@ fn refuse(status: StatusCode, why: &str) -> ErrorResponse {
 /// page's upgrade would cut the editor off.
 struct Upgrade<'a> {
     console: &'a str,
+    browser: &'a TcpStream,
+    current: &'a Mutex<Option<TcpStream>>,
     dialled: &'a mut Option<TcpStream>,
 }
 
@@ -114,12 +116,24 @@ impl Callback for Upgrade<'_> {
         if !editor_origin(origin) {
             return Err(refuse(StatusCode::FORBIDDEN, "not the editor's origin"));
         }
+        // The new browser replaces the old, here before its 101 is sent: a
+        // browser that finished its upgrade later always replaces one that
+        // finished earlier. Dial and replace under one lock, so the console's
+        // client and the bridge's browser are always the same session.
+        let mut current = self.current.lock().unwrap();
         let to_console = TcpStream::connect(self.console).map_err(|err| {
             refuse(
                 StatusCode::SERVICE_UNAVAILABLE,
                 &format!("{}: {err}", self.console),
             )
         })?;
+        let browser = self
+            .browser
+            .try_clone()
+            .map_err(|err| refuse(StatusCode::INTERNAL_SERVER_ERROR, &err.to_string()))?;
+        if let Some(old) = current.replace(browser) {
+            let _ = old.shutdown(Shutdown::Both);
+        }
         *self.dialled = Some(to_console);
         Ok(response)
     }
@@ -137,18 +151,13 @@ fn session(
     let mut dialled = None;
     let upgrade = Upgrade {
         console,
+        browser: stream,
+        current,
         dialled: &mut dialled,
     };
     let mine = stream.try_clone().map_err(|e| e.to_string())?;
     let ws = tungstenite::accept_hdr(mine, upgrade).map_err(|e| e.to_string())?;
     let to_console = dialled.expect("an accepted upgrade dialled the console");
-    // The new browser replaces the old: close the old one's socket. Two
-    // upgrades overlapping in their handshakes can each cut the other off
-    // (both dial the one-client console): two editors at once, accepted.
-    let mine = stream.try_clone().map_err(|e| e.to_string())?;
-    if let Some(old) = current.lock().unwrap().replace(mine) {
-        let _ = old.shutdown(Shutdown::Both);
-    }
     let from_console = to_console.try_clone().map_err(|e| e.to_string())?;
     let (lines, rx) = mpsc::channel::<String>();
     // The console's lines; the thread ends when the console or the session does.

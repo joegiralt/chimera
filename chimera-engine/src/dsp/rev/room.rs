@@ -272,6 +272,46 @@ fn slow(g4: f32, k: f32) -> f32 {
     (1.0 + 4.8 * g4) * (1.37 - 0.37 * k)
 }
 
+/// How much sooner the loops' reflection (LOOPS, sin θ) lets the tail go,
+/// as a share of the trip. Fitted to the 1 kHz RT60 at DECAY 1 over θ
+/// 0–90°, DIFFUSE 0–1 and SIZE 0–1, DAMP open: without it the tail read
+/// 6–26 % short at high LOOPS and DIFFUSE (ADR 0397).
+struct Coupled {
+    /// Per sin θ, whatever the stage allpass.
+    flat: f32,
+    /// Per sin θ and stage allpass g⁴, at SIZE 1.
+    per_g4: f32,
+    /// More per sin θ and g⁴ at the smallest SIZE (k 0.4), where the
+    /// allpass is more of the trip.
+    per_g4_small: f32,
+}
+
+/// The RT60 `COUPLED` is fitted at (DECAY 1), s.
+const COUPLED_RT60_S: f32 = 2.0;
+
+const COUPLED: Coupled = Coupled {
+    flat: 0.015,
+    per_g4: 0.525,
+    per_g4_small: 0.15,
+};
+
+/// The share of `COUPLED` in force at RT60 `rt60_s`: the coupling takes a
+/// fixed rate of level (dB a second) from the tail, so it is the share of
+/// the trip that `COUPLED` fits at DECAY 1 (2 s) times `rt60_s` / 2 s: a
+/// third of it at DECAY ½, where the law already reads 5–10 % long.
+#[inline(always)]
+fn coupled_share(rt60_s: f32) -> f32 {
+    (rt60_s * (1.0 / COUPLED_RT60_S)).min(1.0)
+}
+
+/// The trip's scale at reflection `reflect`, stage allpass `g4` and
+/// delay scale `size_k` (0.4 → 1).
+#[inline(always)]
+fn coupled(reflect: f32, g4: f32, size_k: f32) -> f32 {
+    let small = (1.0 - size_k) * (1.0 / (1.0 - K_MIN));
+    1.0 - reflect * (COUPLED.flat + g4 * (COUPLED.per_g4 + COUPLED.per_g4_small * small))
+}
+
 /// Line `w`'s write slot at head `h` (mod `m`), at offset `off`, and
 /// its `reads`' (index, depth behind the write) slots, into `base`; `len`
 /// shortened to the samples that run before any of them wraps. A read
@@ -357,11 +397,12 @@ impl Room {
             self.t_cap = pow2(per * AP_MAX);
             let g = k.diffuse_g.min(self.t_cap);
             let g4 = g * g * g * g;
+            let reflect = self.t_cs.1 * coupled_share(k.rt60_s);
             for l in 0..4 {
                 for s in 0..2 {
                     let d = self.to[l][s] as f32;
                     let kk = d * (1.0 / (DELAY_MS[l][s] * PER_MS));
-                    let len = d + AP[l][s] as f32 * slow(g4, kk);
+                    let len = (d + AP[l][s] as f32 * slow(g4, kk)) * coupled(reflect, g4, kk);
                     self.t_g[l][s] = pow2(per * len).min(MAX_GAIN);
                 }
             }
