@@ -74,7 +74,7 @@ impl FxType {
     ///   at 480 MHz), 43, and the offset of silence's fold (ADR 0060), 1
     ///   instruction a sample, 1.6 by ADR 0056's host method. LEVEL's
     ///   multiply adds about 1: re-measured on the unit in Task 13.
-    /// - FUZZ: the host count, `tools/loop_count.py` on the ORBIT ELF's
+    /// - FUZZ: the host count, `chimera-tools loop-count` on the ORBIT ELF's
     ///   `Fuzz::steady` (ADR 0056): 186 instructions and 4 `vdiv` a round of
     ///   two samples, 93 and 2 a sample (ADR 0156), 175. The unit's `FUZZ`
     ///   row (`bench.rs`, less 1 OP) is PENDING (unit); FUZZ plus the bare

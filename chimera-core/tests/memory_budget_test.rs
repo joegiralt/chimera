@@ -496,7 +496,7 @@ fn itcm_parts() -> [(&'static str, usize, usize); 8] {
     ]
 }
 
-/// ADR 0286: one list of ITCM's residents. `check_itcm.py` holds the ELF to
+/// ADR 0286: one list of ITCM's residents. `chimera-tools check-itcm` holds the ELF to
 /// `tools/itcm-residents.txt`; this sizes the same types, as many of each.
 #[test]
 fn itcm_residents_are_the_files() {
