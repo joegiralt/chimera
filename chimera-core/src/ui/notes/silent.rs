@@ -219,7 +219,7 @@ pub(crate) fn offered(
                 let here = matches!(at, Some(at) if at == stem);
                 let head = heads.get(stem);
                 let offered = offers_card(tape, cost, head.as_ref());
-                (here, offered && !card.refuses(stem, tape.way()))
+                (here, offered && !card.refuses(stem, tape.takes()))
             }
             SourceRow::Divider => continue,
         };
@@ -246,12 +246,12 @@ fn offers_held(tape: &TapeEngineParams, source: SourceRef, pool: &Pool) -> bool 
 }
 
 /// SOURCE offers a card file of `cost`, its `head` once read, to a Part on
-/// `tape`: its shape plays there (`Way::plays`), and a machine that needs
+/// `tape`: its shape plays there (`Takes::plays`), and a machine that needs
 /// its source in RAM is offered none the empty arena couldn't hold. Until
 /// its head is read, a file's shape may play.
 pub(crate) fn offers_card(tape: &TapeEngineParams, cost: Cost, head: Option<&SourceHead>) -> bool {
     let shape = match head {
-        Some(head) => tape.way().plays(head.shape),
+        Some(head) => tape.takes().plays(head.shape),
         None => true,
     };
     shape && (cost <= Cost::of(ARENA_BYTES) || needs_ram(tape).is_none())

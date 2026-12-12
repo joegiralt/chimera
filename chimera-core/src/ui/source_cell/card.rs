@@ -139,7 +139,7 @@ impl SourceCell {
             _ => None,
         };
         let Offered { kept, stands } = silent::offered(steps, p, part, at, &self.heads, card);
-        let picky = p.part(part).sound.params.tape.way().picky();
+        let picky = p.part(part).sound.params.tape.takes().picky();
         let on = detents > 0;
         let mut next = match (on, stands) {
             (true, None) => Some(0),
@@ -245,7 +245,7 @@ impl SourceCell {
             return;
         };
         let stem = head.sref.stem();
-        let way = p.part(part).sound.params.tape.way();
+        let takes = p.part(part).sound.params.tape.takes();
         let (detents, last, now) = match plays {
             true => (
                 detents - detents.signum(),
@@ -253,8 +253,8 @@ impl SourceCell {
                 Stands::Here,
             ),
             false => {
-                if !way.plays(head.shape) {
-                    card.refuse(stem, way);
+                if !takes.plays(head.shape) {
+                    card.refuse(stem, takes);
                 }
                 (detents, last, Stands::Passing)
             }
