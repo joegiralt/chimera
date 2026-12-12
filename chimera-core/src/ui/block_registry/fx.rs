@@ -130,6 +130,14 @@ pub static DELAY: BlockDef = BlockDef {
     ],
 };
 
+/// The delay's SYNC cell: empty without ORBIT, whose clock is the only
+/// tempo (private #367).
+const SYNC_CELL: ParamSlot = if cfg!(feature = "orbit") {
+    ParamSlot::param(BlockRef::Delay, DelayParams::SYNC)
+} else {
+    EMPTY
+};
+
 /// DLY › CHAR: TAPE's character, off the delay's main page (FX diet spec
 /// § UI).
 pub static DELAY_CHAR: BlockDef = BlockDef {
@@ -144,7 +152,7 @@ pub static DELAY_CHAR: BlockDef = BlockDef {
         EMPTY,
         EMPTY,
         // SYNC, both TYPEs', in cell E here and on DLY › GRAIN (ADR 0302).
-        ParamSlot::param(BlockRef::Delay, DelayParams::SYNC),
+        SYNC_CELL,
         EMPTY,
     ],
 };
@@ -163,7 +171,7 @@ pub static DELAY_GRAIN: BlockDef = BlockDef {
         ParamSlot::param(BlockRef::Delay, DelayParams::DENSITY),
         ParamSlot::param(BlockRef::Delay, DelayParams::PITCH),
         ParamSlot::param(BlockRef::Delay, DelayParams::TEXTURE),
-        ParamSlot::param(BlockRef::Delay, DelayParams::SYNC),
+        SYNC_CELL,
         EMPTY,
     ],
 };

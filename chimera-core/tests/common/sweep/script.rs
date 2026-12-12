@@ -104,6 +104,10 @@ pub struct Run {
     pub tail: (f32, f32),
     pub bill_max: u32,
     pub over_blocks: usize,
+    /// Each block billed over the budget: `(block, excess, busy voices)`.
+    pub over: Vec<(usize, u32, u8)>,
+    /// The blocks the param jumped on.
+    pub jumps: Vec<usize>,
     pub budget: u32,
     pub refused: u32,
     pub voice_cost: u32,
@@ -233,6 +237,17 @@ pub fn play(bench: &mut Bench, p: Option<&Param>, mv: Move, t: Timing) -> Run {
         ),
         bill_max: tape.bill.iter().copied().max().unwrap_or(0),
         over_blocks: tape.bill.iter().filter(|&&b| b > tape.budget).count(),
+        over: (tape.bill.iter().enumerate())
+            .filter(|&(_, &bill)| bill > tape.budget)
+            .map(|(block, &bill)| {
+                let busy = tape.busy.get(block).copied().unwrap_or(0);
+                (block, bill - tape.budget, busy)
+            })
+            .collect(),
+        jumps: (events.iter())
+            .filter(|(_, label)| label.starts_with("jump"))
+            .map(|&(block, _)| block)
+            .collect(),
         budget: tape.budget,
         refused: tape.refused,
         voice_cost: tape.voice_cost,

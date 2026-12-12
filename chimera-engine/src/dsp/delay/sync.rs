@@ -80,15 +80,9 @@ impl Aim {
         note: DelayNote::new(0),
     };
 
-    /// Without ORBIT there is no clock to follow (private #367): SYNC
-    /// plays FREE, whatever is stored.
     pub fn of(p: &DelayParams) -> Self {
         Self {
-            sync: if cfg!(feature = "orbit") {
-                p.sync()
-            } else {
-                DelaySync::Free
-            },
+            sync: p.played_sync(),
             note: p.note(),
         }
     }

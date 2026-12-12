@@ -255,12 +255,14 @@ impl Fuzz {
     }
 
     /// `block`, then a NaN or inf in the memory forgotten (private #694):
-    /// once a block, so a bad sample costs its own block, never the note.
+    /// once a block, so a bad sample costs its own block, silenced before
+    /// the filter, never the note.
     #[inline(always)]
     fn run_aa<const AA: bool>(&mut self, buf: &mut [f32; BLOCK_SIZE], e: &Ends, glide: bool) {
         self.block::<AA>(buf, e, glide);
         if !self.is_finite() {
             *self = Self::new();
+            buf.fill(0.0);
         }
     }
 
@@ -577,6 +579,10 @@ mod tests {
             let mut poisoned = sine(0, 0.9, 220.0);
             poisoned[17] = bad;
             fz.run(&mut poisoned, &ends, false);
+            assert!(
+                poisoned.iter().all(|&out| out == 0.0),
+                "{bad}: the bad block is silent"
+            );
             let (mut after, mut fresh) = (sine(1, 0.9, 220.0), sine(1, 0.9, 220.0));
             fz.run(&mut after, &ends, false);
             rest.run(&mut fresh, &ends, false);

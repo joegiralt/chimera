@@ -32,7 +32,7 @@ use chimera_core::dsp::chorus::ChorusParams;
 use chimera_core::dsp::comp::CompParams;
 use chimera_core::dsp::delay::DelayParams;
 use chimera_core::dsp::fx_bus::{FxBus, FxParams};
-use chimera_core::dsp::modal::{ModalParams, ResonatorMode};
+use chimera_core::dsp::modal::{ModalEngine, ModalParams, ResonatorMode};
 use chimera_core::dsp::reverb::ReverbParams;
 use chimera_core::dsp::tape_engine::TapeMachine;
 use chimera_core::dsp::voice_fx::params::{FxType, VoiceFxParams};
@@ -358,9 +358,16 @@ fn zombie_ok(c: &Case) -> Option<&'static str> {
     None
 }
 
-/// Why a block may be billed over the budget, unshed.
-fn over_ok(case: &Case) -> Option<&'static str> {
-    if case.modal(ModalParams::MODE) {
+/// Why a block may be billed over the budget, unshed: a MODAL MODE jump's
+/// restart, only after the jump and never more than `RESTART` a busy
+/// voice (ADR 0400).
+fn over_ok(case: &Case, run: &Run) -> Option<&'static str> {
+    let first_jump = run.jumps.iter().copied().min();
+    let restarts = |&(block, excess, busy): &(usize, u32, u8)| {
+        first_jump.is_some_and(|jump| block > jump)
+            && excess <= ModalEngine::RESTART.0 * u32::from(busy)
+    };
+    if case.modal(ModalParams::MODE) && run.over.iter().all(restarts) {
         return Some(
             "a held MODAL note's MODE change bills its restart as a glide, admission's: it \
              never sheds the notes it restarts (ADR 0400)",
@@ -615,7 +622,7 @@ fn judge(cases: &[Case], runs: &[Run], t: Timing) -> Verdict {
             }
         }
         if r.over_blocks > 0 {
-            match over_ok(c) {
+            match over_ok(c, r) {
                 Some(why) => allowed.push((Kind::OverBudget, why)),
                 None => {
                     let what = format!(

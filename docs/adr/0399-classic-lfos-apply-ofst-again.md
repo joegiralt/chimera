@@ -26,7 +26,7 @@ ADR 0036 kept OFFSET stored but stopped applying it: a constant on a source only
 - **Put OFST back on the page:** TYPE took its cell (ADR 0177); a page change is its own decision.
 
 ## Consequences
-- Bank 1: +128 B on `orbit`, +64 B on `default` (`just check-bank1`, 2026-12-11): the add is free, the three OFST knobs' entries in `dsp::knobs::KNOBS` and their reads are not. Bank 1 is frozen (ADR 0198), so this needs the owner's raise of `orbit`'s line.
+- Bank 1, measured with this PR (`just bank-measure`, 2026-12-12): +160 B on `orbit` and `orbit,usb-config-writer`, +216 B on `bench-orbit`. Of the 160, about 128 B is OFST (the add is free; the three OFST knobs' entries in `dsp::knobs::KNOBS` and their reads are not) and about 32 B is TONE TOM's 3 to 12 kHz noise clamp (chimera-releases#25). Bank 1 is frozen (ADR 0198); the owner approved the raise on 2026-12-12.
 - Per Part: three more eased knobs a block (`Knobs`), and one add a block per CLASSIC LFO: no per-voice bill.
 - An old Sound with OFST set (none in the factory library) now shifts its routes.
 - LFO RATE as a matrix destination, the other half of private #917, stays open.

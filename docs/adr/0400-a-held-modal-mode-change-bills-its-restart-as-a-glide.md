@@ -31,7 +31,7 @@ A MODE change under a held MODAL note fades the old model, rebuilds the slot int
 - Bank 1: 0 B on `orbit` and `default` (`just check-bank1`, 2026-12-11; the door call gains `shared`). Bank 2: one compare and an add per sounding voice a publish.
 - Voices: none lost on a steady Sound; during the window after a MODE flip a new note may be refused when the pool is within 310 a held MODAL voice of full.
 - The bill stays until the next publish, even once the restart has landed: conservative, as glides are.
-- Owed: SWITCH re-read on the 0.4 unit, and `RESTART` set from it.
+- Owed: SWITCH re-read on the 0.4 unit, and `RESTART` set from it (https://github.com/joegiralt/chimera/issues/97).
 - Knob-move rows SEM SWEEP and VA WAVE stay under ADR 0262 decision 4.
 
 ## Sources
