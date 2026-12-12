@@ -41,6 +41,7 @@ use probe::{Probed, Sink, log, probed, swept_clean};
 use std::rc::Rc;
 
 mod bank2_puts;
+mod bank2_reads;
 mod faults;
 mod gets;
 mod puts;

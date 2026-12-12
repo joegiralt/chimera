@@ -337,10 +337,10 @@ pub use bank1::*;
 mod selfupdate;
 #[cfg(feature = "card-put")]
 pub use selfupdate::{
-    Bank1Arg, Bank1Refusal, Bank1Unit, Bank1Verb, Checked, NotRun, Pairing, SelfUpdateState,
-    answer as bank1_answer, check as bank1_check, refused as bank1_refused,
-    run_answer as bank1_run, said as bank1_said, write_ready as bank1_ready,
-    write_refusal as bank1_refusal, write_status as self_update_status,
+    Bank1Arg, Bank1Refusal, Bank1Unit, Bank1Verb, CHUNK as BANK1_CHECK_CHUNK, Checked, NotRun,
+    Pairing, SelfUpdateState, answer as bank1_answer, check as bank1_check,
+    refused as bank1_refused, run_answer as bank1_run, said as bank1_said,
+    write_ready as bank1_ready, write_refusal as bank1_refusal, write_status as self_update_status,
 };
 mod bank2;
 pub use bank2::*;

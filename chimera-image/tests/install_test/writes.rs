@@ -55,9 +55,14 @@ fn staged_changed_under_the_writer_never_commits() {
     let img = sealed(&dense(8192, 3), SEAL_A);
     let mut f = SimFlash::new();
     let mut s = Staged::new(img.clone());
-    // The judge reads the header then 16 body blocks; the copy's 3rd read flips.
-    s.flip = Some((1 + 16 + 3, 256 + 1100));
-    let r = install(&mut f, &mut s, &seal(SEAL_A), &mut [0u8; 512]);
+    // The copy's first read flips a byte the judge has passed.
+    s.flip = Some((JUDGE_READS + 1, 256 + 1100));
+    let r = install(
+        &mut f,
+        &mut s,
+        &seal(SEAL_A),
+        &mut [0u8; chimera_image::READ_LEN],
+    );
     assert_eq!(r, Err(InstallFail::Readback(Verdict::Corrupt)));
     assert!(!f.ops.contains(&Op::Program(BANK2_BASE + COMMIT_OFF)));
     assert_eq!(judge(&mut f, &seal(SEAL_A)), Verdict::Empty);
@@ -68,8 +73,13 @@ fn staged_failing_mid_copy_never_commits() {
     let img = sealed(&dense(8192, 3), SEAL_A);
     let mut f = SimFlash::new();
     let mut s = Staged::new(img);
-    s.fail_from = Some(1 + IMAGE_BODY.div_ceil(512) as usize + 5);
-    let r = install(&mut f, &mut s, &seal(SEAL_A), &mut [0u8; 512]);
+    s.fail_from = Some(JUDGE_READS + 5);
+    let r = install(
+        &mut f,
+        &mut s,
+        &seal(SEAL_A),
+        &mut [0u8; chimera_image::READ_LEN],
+    );
     assert_eq!(r, Err(InstallFail::Io));
     assert_eq!(judge(&mut f, &seal(SEAL_A)), Verdict::Empty);
 }

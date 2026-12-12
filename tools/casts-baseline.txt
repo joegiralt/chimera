@@ -456,8 +456,8 @@ chimera-hal/src/lib.rs 11
 chimera-hal/src/store.rs 11
 chimera-image/src/crc.rs 3
 chimera-image/src/header.rs 3
-chimera-image/src/install.rs 9
-chimera-image/src/judge.rs 3
+chimera-image/src/install.rs 8
+chimera-image/src/judge.rs 2
 chimera-image/src/regs.rs 3
 chimera-image/src/slot.rs 5
 chimera-midi/src/law.rs 5

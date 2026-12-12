@@ -5,7 +5,9 @@
 //! it closed: S0 erased first, the commit word programmed last.
 
 use crate::header::{BANK2_BASE, BANK2_LEN, COMMIT_OFF, FLASH_WORD, HEADER_LEN, Header, Seal};
-use crate::judge::{Bank2Memory, Door, ImageRead, Verdict, judge, judge_uncommitted};
+use crate::judge::{
+    Bank2Memory, Door, ImageRead, READ_LEN, Verdict, block_read, judge, judge_uncommitted,
+};
 use crate::slot::{Evidence, Slot, SlotPlan, SlotSet, own_words};
 
 use crate::bank1::SECTOR_LEN;
@@ -228,7 +230,7 @@ pub fn install_with(
     flash: &mut impl Flash,
     staged: &mut impl ImageRead,
     want: &Seal,
-    buf: &mut [u8; 512],
+    buf: &mut [u8; READ_LEN],
     progress: &mut impl Progress,
     slots: &SlotPlan,
 ) -> Result<Header, InstallFail> {
@@ -261,8 +263,8 @@ pub fn install_with(
     let half = h.body_len / 2 / FLASH_WORD * FLASH_WORD;
     let mut done = 0u32;
     while done < h.body_len {
-        let n = (h.body_len - done).min(buf.len() as u32);
         let off = HEADER_LEN + done;
+        let n = block_read(off, h.body_len - done);
         let block = &mut buf[..n as usize];
         staged.read(off, block).map_err(|_| InstallFail::Io)?;
         program_words(flash, off, block)?;

@@ -89,6 +89,37 @@ struct Lookup {
     run: Run,
 }
 
+/// Where a read of `file` stopped: the `nth` cluster of its chain, which
+/// `find` checked holds the entry's length. Only a read makes one; a store
+/// keeps it while nothing else touches the volume.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Place {
+    file: FileName,
+    /// The entry's first cluster and length.
+    start: Cluster,
+    len: u32,
+    nth: ClusterCount,
+    cluster: Cluster,
+}
+
+impl Place {
+    fn first(file: FileName, start: Cluster, len: u32) -> Self {
+        Place {
+            file,
+            start,
+            len,
+            nth: ClusterCount(0),
+            cluster: start,
+        }
+    }
+
+    /// On to the next cluster of the chain.
+    fn step(&mut self, next: u32) {
+        self.nth.0 += 1;
+        self.cluster = Cluster(next);
+    }
+}
+
 /// One volume, for one operation.
 pub struct Fs<'a, B: Blocks> {
     table: Table<'a, B>,
@@ -167,46 +198,59 @@ impl<'a, B: Blocks> Fs<'a, B> {
         file: FileName,
         sink: &mut dyn ReadSink,
     ) -> Result<(), FsError<B::Error>> {
-        self.read_at(file, 0, sink)
+        self.read_at(file, 0, None, sink).map(|_| ())
     }
 
     /// `read` from byte `offset`: the chain is followed to the cluster that
     /// holds it, so only those blocks are read. `begin` gets the bytes from
-    /// `offset` on (0 past the end).
+    /// `offset` on (0 past the end). `from`, where the last read of this
+    /// volume stopped, spares the look-up and the walk when it is `file`'s
+    /// at or before `offset` (private #533); the answer is where this one
+    /// stopped, for the next.
+    #[inline(never)]
     pub fn read_at(
         &mut self,
         file: FileName,
         offset: u32,
+        from: Option<Place>,
         sink: &mut dyn ReadSink,
-    ) -> Result<(), FsError<B::Error>> {
-        let e = self.find(file)?;
-        let layout = *self.table.layout();
-        let mut left = e.len.saturating_sub(offset) as usize;
+    ) -> Result<Option<Place>, FsError<B::Error>> {
+        let cluster_bytes = self.table.layout().cluster_bytes();
+        let want = ClusterCount(offset / cluster_bytes);
+        let mut at = match from {
+            Some(place) if place.file == file && place.nth <= want => place,
+            Some(place) if place.file == file => Place::first(file, place.start, place.len),
+            _ => {
+                let e = self.find(file)?;
+                Place::first(file, Cluster(e.start), e.len)
+            }
+        };
+        let mut left = at.len.saturating_sub(offset) as usize;
         if sink.begin(left as u32).is_break() || left == 0 {
-            return Ok(());
+            return Ok(Some(at));
         }
-        let mut c = e.start;
-        for _ in 0..offset / layout.cluster_bytes() {
-            c = self.next(c)?;
+        while at.nth < want {
+            at.step(self.next(at.cluster.0)?);
         }
-        let mut skip = (offset % layout.cluster_bytes()) as usize;
+        let layout = *self.table.layout();
+        let mut skip = (offset % cluster_bytes) as usize;
         loop {
-            let first = layout.cluster_block(c).ok_or(FsError::Corrupt)?;
+            let first = layout.cluster_block(at.cluster.0).ok_or(FsError::Corrupt)?;
             let from = (skip / BLOCK) as u32;
             for b in first + from..first + layout.blocks_per_cluster() {
                 self.table
                     .blocks()
                     .read(b, self.buf)
                     .map_err(FsError::Dev)?;
-                let at = skip % BLOCK;
+                let skipped = skip % BLOCK;
                 skip = 0;
-                let n = left.min(BLOCK - at);
+                let n = left.min(BLOCK - skipped);
                 left -= n;
-                if sink.chunk(&self.buf[at..at + n]).is_break() || left == 0 {
-                    return Ok(());
+                if sink.chunk(&self.buf[skipped..skipped + n]).is_break() || left == 0 {
+                    return Ok(Some(at));
                 }
             }
-            c = self.next(c)?;
+            at.step(self.next(at.cluster.0)?);
         }
     }
 

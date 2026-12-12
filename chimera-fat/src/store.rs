@@ -7,7 +7,7 @@
 
 use crate::blocks::{BLOCK, Blocks, FsError};
 use crate::fat::{FatCache, Orphan, Stale, Table};
-use crate::fs::Fs;
+use crate::fs::{Fs, Place};
 use crate::mark::{self, CLEAN, DIRTY};
 use crate::sd_addr::AddrMode;
 use crate::sweep::{self, Fail};
@@ -262,6 +262,8 @@ pub struct FatStore<D: Medium> {
     streamed: fn(FileName) -> bool,
     /// The volume the last mount found: another one is `Medium::moved`.
     last: Option<VolumeId>,
+    /// Where the last operation, a read, stopped: every other drops it.
+    place: Keyed<Place>,
 }
 
 type FsResult<T, D> = Result<T, FsError<PartError<<D as BlockDevice>::Error>>>;
@@ -277,6 +279,7 @@ impl<D: Medium> FatStore<D> {
             orphan: Keyed::new(),
             streamed: |_| false,
             last: None,
+            place: Keyed::new(),
         }
     }
 
@@ -403,6 +406,7 @@ impl<D: Medium> FatStore<D> {
     pub fn sweep(&mut self, vol: VolumeId, mode: Sweep, marks: &mut [u8]) -> SweepSeen {
         let mut stats = SweepStats::default();
         self.dev.start_op();
+        self.place = Keyed::new();
         if let Err(e) = self.read(0) {
             return Err((self.read_doubt(&e), stats));
         }
@@ -609,6 +613,7 @@ impl<D: Medium> FatStore<D> {
         vol: VolumeId,
     ) -> Result<(u32, Layout, VolumeId, Option<u32>), StoreError> {
         self.dev.start_op();
+        self.place = Keyed::new();
         self.read(0).map_err(|e| self.fault(&e))?;
         let (lba, layout, now) = self.identify()?;
         if now != vol {
@@ -664,6 +669,7 @@ impl<D: Medium> Store for FatStore<D> {
 
     fn mount(&mut self) -> Result<VolumeId, StoreError> {
         self.dev.start_op();
+        self.place = Keyed::new();
         if let Err(e) = self.read(0) {
             if self.dev.classify(&e) == StoreError::Busy {
                 return Err(StoreError::Busy);
@@ -745,7 +751,12 @@ impl<D: Medium> Store for FatStore<D> {
         offset: u32,
         sink: &mut dyn ReadSink,
     ) -> Result<(), StoreError> {
-        self.run(vol, |fs, _| fs.read_at(file, offset, sink))
+        let from = self.place.for_volume(vol);
+        let at = self.run(vol, |fs, _| fs.read_at(file, offset, from, sink))?;
+        if let Some(place) = at {
+            self.place.set(vol, place);
+        }
+        Ok(())
     }
 
     fn write(

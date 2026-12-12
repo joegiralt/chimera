@@ -1419,7 +1419,7 @@ chimera-engine/tests/voice_tune_test.rs 3
 chimera-fat/src/deadline.rs 3
 chimera-fat/src/dir.rs 13
 chimera-fat/src/fat.rs 33
-chimera-fat/src/fs.rs 66
+chimera-fat/src/fs.rs 65
 chimera-fat/src/fsinfo.rs 6
 chimera-fat/src/h7_spi.rs 7
 chimera-fat/src/mark.rs 25
