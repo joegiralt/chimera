@@ -4,7 +4,7 @@
 # Justfile for Chimera
 
 # The bench's builds, an area each (all of it no longer fits FLASH), and
-# the filter probes `tools/loop_count.py` counts. Each is built with
+# the filter probes `chimera-tools loop-count` counts. Each is built with
 # `--no-default-features` (the `bench` feature brings back all of the
 # shipping set but the console's `put`; so does `filter-probes`). Every
 # firmware build has bank 2 (ADR 0194): TAPE, the reverb, VA's MOD path
@@ -467,7 +467,7 @@ check-door-placed elf:
 # residents tools/itcm-residents.txt lists lie in `[__sitcm, __eitcm)`, and
 # `AUDIO` is there wherever the synth is linked.
 check-itcm elf:
-    python3 tools/check_itcm.py {{elf}}
+    {{tools}} check-itcm {{elf}}
 
 check-no-gate bin:
     #!/usr/bin/env bash
@@ -495,14 +495,36 @@ check-bank1 set:
     set -euo pipefail
     mkdir -p target/bank1
     rust-objcopy -R .bank2 -O binary {{elf}} "target/bank1/{{set}}.bin"
-    python3 tools/bank1_budget.py "{{set}}" "target/bank1/{{set}}.bin"
+    {{tools}} bank1-budget "{{set}}" "target/bank1/{{set}}.bin"
 
 # Bank 2's room (ADR 0272): the last-built firmware's free space in S0-S3,
 # S4-S5 and S6-S7, from its end symbols. Under 8 KB free in all fails (ADR
 # 0251), and the bytes in use are held to the set's line in
 # tools/bank2-budget.txt under bank 1's rules.
 check-bank2 set:
-    python3 tools/bank2_budget.py "{{set}}" {{elf}}
+    {{tools}} bank2-budget "{{set}}" {{elf}}
+
+# Every budgeted set built as `check` builds it, one row each: bank 1's
+# size, line and delta, and bank 2's where it has a line. A failed build
+# is a row, not a stop. To move the lines, `BANK1_LOWER=1` or
+# `BANK1_RAISE="ADR NNNN why"` (BANK2_* likewise) on `just check-firmware
+# check-bench`; a raise appends `; ADR NNNN +delta why (from old)`.
+bank-measure $CHIMERA_STAMP_CLEAN="1":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    mkdir -p target/bank1
+    row() {
+        local name=$1; shift
+        {{fw_build}} -q "$@" >/dev/null 2>&1 || { echo "$name BUILD FAILED"; return; }
+        rust-objcopy -R .bank2 -O binary {{elf}} "target/bank1/$name.bin" \
+            && {{tools}} bank-row "$name" "target/bank1/$name.bin" {{elf}} \
+            || echo "$name FAILED"
+    }
+    row default
+    row orbit --features orbit
+    row bank2-gate --features bank2-gate
+    row orbit,usb-config-writer --features orbit,usb-config-writer
+    for f in {{bench_sets}}; do row "$f" --no-default-features --features "$f"; done
 
 # The .bk2's slot stubs and end markers (ADR 0272): chimera-utils checks
 # their bytes, the size and the 0xFF reserves; here, every gap from a
@@ -781,7 +803,7 @@ tear-matrix:
 
 # The stack is the 63.75 KB of DTCM below the wave tables (ADR 0025): fail if any release function moves
 # SP by 8 KB or more in one step, or by a register (a large value built on
-# the stack instead of in a static); then `tools/stack_depth.py` sums nested
+# the stack instead of in a static); then `chimera-tools stack-depth` sums nested
 # frames from `main` and from each interrupt entry (the audio's DMA1_STR0,
 # render_half and the FX bus under it, MIDI's USART1 and USB's OTG_FS, one
 # level charged its deeper, SysTick, HardFault), all nested at once, against
@@ -789,8 +811,7 @@ tear-matrix:
 # function (bank 2's door table among the data dumped, so a door entry is
 # one; the USB poll's class calls the deepest class method), three deep;
 # and that the audio
-# interrupt reaches no small-profile code (ADR 0108); each run three times
-# under different hash seeds, all alike. Checked for the default,
+# interrupt reaches no small-profile code (ADR 0108). Checked for the default,
 # no-default, orbit, bank2-gate and every bench set (`bench_sets`) feature
 # sets; `just stack-check orbit`
 # checks only `--features orbit` (CI's every push).
@@ -820,18 +841,8 @@ stack-check *features:
         fi
         addr() { "$nm" "$elf" | awk -v s="$1" '{{awk_hex}} $3 == s { print hex($1) }'; }
         echo "stack-depth (features: ${features:-default})"
-        # Three hash seeds, one answer (private #582): the walk's order never moves it.
         stack=$(( $(addr _stack_start) - $(addr _stack_end) ))
-        runs=()
-        for seed in 0 1 2; do
-            runs+=("$(PYTHONHASHSEED=$seed python3 tools/stack_depth.py "$stack" <<<"$dis"$'\n'"$data"; echo "exit $?")")
-        done
-        echo "${runs[0]%exit *}"
-        if [[ "${runs[0]}" != "${runs[1]}" || "${runs[0]}" != "${runs[2]}" ]]; then
-            echo "stack-depth: the answer changes with PYTHONHASHSEED" >&2
-            exit 1
-        fi
-        [[ "${runs[0]}" == *"exit 0" ]]
+        {{tools}} stack-depth "$stack" <<<"$dis"$'\n'"$data"
     done
 
 # The source table's gate under loom (ADR 0087): every interleaving of

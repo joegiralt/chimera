@@ -514,7 +514,7 @@ impl Block for DelayParams {
 }
 
 /// GRAIN's steady block over the bus's bill, which holds TAPE's
-/// (`tools/loop_count.py` on the ORBIT ELF, ADR 0202): its sample loop 61
+/// (`chimera-tools loop-count` on the ORBIT ELF, ADR 0202): its sample loop 61
 /// instructions and a divide, 110 cycles; the block's own 10.1 and 0.23,
 /// 20, and two starts' gains (a `powf` each), 5; six grains at 46
 /// instructions a sample each (the loop runs two samples a round), 74, and

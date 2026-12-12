@@ -72,10 +72,10 @@ bench-warm = ["probe"]
 # bench-algo's CHOIR row.
 demo-sounds = []
 # The ALGO kernel's span and lane loops out of line, each its own symbol,
-# for `tools/loop_count.py`: the bench-algo ELF only (flash).
+# for `chimera-tools loop-count`: the bench-algo ELF only (flash).
 span-count = []
 # The filter's static-cost probes (`dsp::filter::probe`) alone, for
-# `tools/loop_count.py`: none of `probe`'s stamps.
+# `chimera-tools loop-count`: none of `probe`'s stamps.
 filter-probe = []
 # `ring::smear_probe`: SMEAR's reads, recorded per thread. Tests only.
 smear-probe = []
