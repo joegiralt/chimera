@@ -149,6 +149,12 @@ impl Kits {
         self.marks[p.index()] = m;
     }
 
+    /// A library load's scratch kit, as its read left it.
+    #[inline(always)]
+    pub(in crate::project) fn scratch(&self) -> &Kit {
+        &self.kits[SCRATCH]
+    }
+
     /// A library load's scratch kit, for the load to write.
     #[optimize(size)]
     pub(in crate::project) fn scratch_mut(&mut self) -> &mut Kit {

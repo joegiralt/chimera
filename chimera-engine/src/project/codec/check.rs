@@ -18,7 +18,7 @@ use crate::storage::{
 };
 
 use super::super::arena::{ARENA_BYTES, Cost, MAX_SOURCES};
-use super::super::pool::entry_len;
+use super::super::pool::{Stored, entry_len};
 use super::super::sources::{SourceRef, SourceSet, ref_cost};
 use super::super::{Origin, PartId, PartSet, Project, SlotId};
 use super::kit::{KitRead, fill_pad_sounds};
@@ -47,6 +47,7 @@ impl ProjectCheck {
             mix: false,
             origin: false,
             kit: KitRead::NONE,
+            slot_kit: super::super::KitScan::NEW,
             origins: [ReadOrigin::Missing; MAX_PARTS],
             lossy: false,
             over: false,
@@ -123,6 +124,13 @@ impl ProjectCheck {
             (ReadTag::Known(RecordTag::Block), Context::Fx) => self.fx_block(p, target),
             (ReadTag::Known(_), Context::Fx) => Err(FileError::Corrupt),
             (_, Context::Slot(_)) => {
+                let mut target = target;
+                let kit = target
+                    .as_deref_mut()
+                    .map(|project| project.kits.scratch_mut());
+                if super::super::KitDoor::scan(&mut self.slot_kit, &e, kit)? {
+                    return Ok(());
+                }
                 let staged = stage.or(target.map(|t| {
                     let (scratch, kept) = t.pool.scratch_kept();
                     if let ReadTag::Known(k) = tag {
@@ -347,9 +355,14 @@ impl ProjectCheck {
                 return Err(FileError::Corrupt);
             }
             c.slots |= bit;
-            if let Some(t) = target {
-                t.pool.scratch_kept().1.clear();
-            }
+            let kit = match target {
+                Some(t) => {
+                    t.pool.scratch_kept().1.clear();
+                    Some(t.kits.scratch_mut())
+                }
+                None => None,
+            };
+            super::super::KitDoor::restart(&mut self.slot_kit, kit);
             self.context = Context::Slot(s);
         } else {
             let n = PartId::new(index).ok_or(FileError::Bounds)?;
@@ -446,20 +459,34 @@ impl ProjectCheck {
                     if keep {
                         self.plan.left -= record;
                     }
+                    let ready = Some((t.kits.scratch_mut(), &t.pool.scratch_ref().params));
+                    let end = super::super::KitDoor::kit_end(&self.slot_kit, ready)?;
+                    self.lossy |= end.lossy;
                     // A source still sounding from the last project can
-                    // hold what the plan counted on: that slot didn't fit.
-                    if t.pool.store_scratch(s, keep).is_err() {
-                        self.dropped_slots += 1;
+                    // hold what the plan counted on: that slot didn't fit,
+                    // or fit without its kit (lossy).
+                    match t
+                        .pool
+                        .store_scratch(s, keep, end.cost.map(|_| t.kits.scratch()))
+                    {
+                        Ok(stored) => self.lossy |= stored == Stored::KitDropped,
+                        Err(_) => self.dropped_slots += 1,
                     }
                     Ok(())
                 }
-                (None, Some(stage)) => {
-                    self.sound.finish(Some(&mut *stage))?;
-                    let c = Cost::of(entry_len(stage, &KeptMap::EMPTY)).bytes();
-                    self.costs_mut().slot_costs[s.index()] = c as u16;
+                (None, stage) => {
+                    let mut stage = stage;
+                    self.sound.finish(stage.as_deref_mut())?;
+                    let end = super::super::KitDoor::kit_end(&self.slot_kit, None)?;
+                    self.lossy |= end.lossy;
+                    if let Some(stage) = stage {
+                        let len = entry_len(stage, &KeptMap::EMPTY, None)
+                            + end.cost.map_or(0, super::super::KitBytes::get);
+                        let c = Cost::of(len).bytes();
+                        self.costs_mut().slot_costs[s.index()] = c as u16;
+                    }
                     Ok(())
                 }
-                (None, None) => self.sound.finish(None),
             },
             Context::Part(n) => {
                 let Some(t) = target else {
@@ -617,5 +644,113 @@ impl Check for ProjectCheck {
     #[optimize(size)]
     fn side(&mut self, s: Side) {
         self.side = s;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use chimera_hal::store::{ByteSink, StoreError};
+
+    use crate::dsp::drum::types::Kit;
+    use crate::midi_map::KeptMap;
+    use crate::name::ProjectName;
+    use crate::params::EngineType;
+    use crate::preset::Sound;
+    use crate::storage::{
+        Check, DecodeInPlace, Event, FileKind, Framer, Generation, Header, ReadTag, RecordTag,
+        write_file,
+    };
+
+    use super::super::super::arena::Cost;
+    use super::super::super::pool::entry_len;
+    use super::super::super::test_support::set_free_to;
+    use super::super::super::{Project, SlotId};
+    use super::super::kit::WHOLE_KIT_BYTES;
+    use super::super::{ProjectDecoder, encode_project};
+
+    struct Bytes(Vec<u8>);
+
+    impl ByteSink for Bytes {
+        fn put(&mut self, more: &[u8]) -> Result<(), StoreError> {
+            self.0.extend_from_slice(more);
+            Ok(())
+        }
+    }
+
+    /// A project whose slot holds a DRUM Sound and `Kit::DEFAULT`, which
+    /// doesn't vary: its file has no `KitVariety`.
+    fn drum_slot_project(slot: SlotId) -> (Vec<u8>, Sound) {
+        crate::bank2::DOOR_CELL.open_host_if_linked();
+        let (mut proj, _) = Project::boxed();
+        let drum = Sound::init(EngineType::Drum);
+        proj.pool
+            .store(slot, &drum, &KeptMap::EMPTY, Some(&Kit::DEFAULT))
+            .expect("it fits");
+        let header = Header {
+            kind: FileKind::Project,
+            generation: Generation::FIRST,
+            name: Some(ProjectName::new("KITS").expect("a name")),
+        };
+        let mut file = Bytes(Vec::new());
+        write_file(&mut file, &header, &mut |writer| {
+            encode_project(&proj, writer)
+        })
+        .expect("a file");
+        (file.0, drum)
+    }
+
+    /// Pass 1 counts a slot's kit at a whole kit's length, its
+    /// `KitVariety` too, never the file's bytes (ADR 0391 point 5).
+    #[test]
+    fn the_plan_counts_a_slots_kit_whole() {
+        let slot = SlotId::ALL[5];
+        let (file, drum) = drum_slot_project(slot);
+        let (mut into, _) = Project::boxed();
+        let mut decoder = ProjectDecoder::new_for_test(&mut into);
+        let mut framer = Framer::new(u32::try_from(file.len()).expect("small")).expect("a file");
+        framer
+            .push(&file, &mut |event| decoder.event(event))
+            .expect("pass 1");
+        framer.finish().expect("whole");
+        decoder.end().expect("pass 1 ends");
+        let whole = entry_len(&drum, &KeptMap::EMPTY, None) + WHOLE_KIT_BYTES;
+        assert_eq!(
+            usize::from(decoder.check.costs().slot_costs[slot.index()]),
+            Cost::of(whole).bytes() as usize
+        );
+    }
+
+    /// A slot that fits pass 2 only without its kit keeps its Sound, and
+    /// the load is lossy (ADR 0312, 0391).
+    #[test]
+    fn a_slot_stored_without_its_kit_makes_the_load_lossy() {
+        // The last slot: the template's are stored before it.
+        let slot = SlotId::ALL[127];
+        let (file, drum) = drum_slot_project(slot);
+        let (mut into, _) = Project::boxed();
+        let alone = Cost::of(entry_len(&drum, &KeptMap::EMPTY, None));
+        let mut decoder = ProjectDecoder::new_for_test(&mut into);
+        let mut framer = Framer::new(u32::try_from(file.len()).expect("small")).expect("a file");
+        framer
+            .push(&file, &mut |event| {
+                let ours = matches!(
+                    event,
+                    Event::Record(ReadTag::Known(RecordTag::Slot), [127, ..])
+                );
+                decoder.apply(event)?;
+                // The slot opened: room for its Sound alone.
+                if ours {
+                    set_free_to(decoder.target, alone);
+                }
+                Ok(())
+            })
+            .expect("pass 2");
+        framer.finish().expect("whole");
+        DecodeInPlace::finish(&mut decoder).expect("pass 2 ends");
+        assert!(decoder.lossy(), "the kit was dropped");
+        let entry = into.pool.get(slot).expect("the Sound is stored");
+        assert_eq!(entry.split_kit().1, None, "without its kit");
     }
 }

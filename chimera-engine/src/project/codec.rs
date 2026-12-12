@@ -50,7 +50,9 @@ mod encode;
 mod kit;
 
 pub use encode::{encode_new_project, encode_project, project_crc};
-pub(super) use kit::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety};
+pub(super) use kit::{
+    KitRead, WHOLE_KIT_BYTES, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety,
+};
 
 const FX_BLOCKS: [BlockRef; 5] = [
     BlockRef::Chorus,
@@ -268,6 +270,8 @@ pub struct ProjectCheck {
     mix: bool,
     origin: bool,
     kit: KitRead,
+    /// The open `Slot`'s kit (ADR 0391).
+    slot_kit: super::KitScan,
     origins: [ReadOrigin; MAX_PARTS],
     /// The open Part's pre-ADR-0123 sends (PART ids 5-7), for its Sound.
     old_sends: Option<[SendLevel; FX_SENDS]>,

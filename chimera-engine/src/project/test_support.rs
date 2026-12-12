@@ -977,7 +977,7 @@ pub fn set_free_to(p: &mut Project, c: super::arena::Cost) {
         let slot = p.pool().first_free().expect("a free slot");
         let s = (0..64)
             .map(filler)
-            .find(|s| p.pool().needs(slot, s).bytes() as usize == r)
+            .find(|s| p.pool().needs(slot, s, None).bytes() as usize == r)
             .expect("a filler of that cost");
         p.pool_store(slot, &s).expect("it fits");
     }

@@ -232,7 +232,7 @@ impl Check for PartCheck {
 
     #[optimize(size)]
     fn end(&mut self) -> Result<(), FileError> {
-        KitDoor::found(&self.scan)?;
+        KitDoor::found(&self.scan, None)?;
         self.sound.end()
     }
 
@@ -267,7 +267,7 @@ impl Check for PartDecoder<'_> {
 
     #[optimize(size)]
     fn end(&mut self) -> Result<(), FileError> {
-        KitDoor::found(&self.scan)?;
+        KitDoor::found(&self.scan, None)?;
         self.sound.end()
     }
 }
@@ -283,8 +283,12 @@ impl DecodeInPlace for PartDecoder<'_> {
 
     #[optimize(size)]
     fn finish(&mut self) -> Result<(), FileError> {
-        self.found = KitDoor::found(&self.scan)?;
-        self.sound.finish()
+        self.sound.finish()?;
+        // The scratch kit as it would land (ADR 0269): what `adopt` weighs
+        // and stores.
+        let ready = Some((&mut *self.kit, &self.sound.target().params));
+        self.found = KitDoor::found(&self.scan, ready)?;
+        Ok(())
     }
 }
 
@@ -439,7 +443,8 @@ impl Project {
         src: Option<SourceNeed>,
     ) -> Result<Option<SlotId>, Option<PoolFull>> {
         let dedupe = !self.pool.scratch_record();
-        self.needs(self.pool.scratch_ref(), src, dedupe)
+        let kit = Some(self.kits.scratch());
+        self.needs(self.pool.scratch_ref(), kit, src, dedupe)
     }
 
     /// `library_needs` for `snd`: the host's demo build places a Sound as
@@ -450,26 +455,30 @@ impl Project {
         snd: &Sound,
         src: Option<SourceNeed>,
     ) -> Result<Option<SlotId>, Option<PoolFull>> {
-        self.needs(snd, src, true)
+        self.needs(snd, None, src, true)
     }
 
     #[optimize(size)]
     fn needs(
         &self,
         snd: &Sound,
+        kit: Option<&Kit>,
         src: Option<SourceNeed>,
         dedupe: bool,
     ) -> Result<Option<SlotId>, Option<PoolFull>> {
         let pool = &self.pool;
+        // The Sound and its kit both (ADR 0391): a slot with another
+        // kit would land that one.
         let crc = sound_crc(snd);
-        let dedupe = SlotId::ALL
-            .into_iter()
-            .filter(|_| dedupe)
-            .find(|&s| pool.get(s).is_some_and(|e| e.crc() == crc));
+        let dedupe = SlotId::ALL.into_iter().filter(|_| dedupe).find(|&slot| {
+            pool.get(slot).is_some_and(|entry| {
+                entry.crc() == crc && KitDoor::same_kit(entry.split_kit().1, snd, kit)
+            })
+        });
         let mut needs = Cost::default();
         if dedupe.is_none() {
             let slot = pool.first_free().ok_or(None)?;
-            needs = needs + pool.needs(slot, snd);
+            needs = needs + pool.needs(slot, snd, kit);
         }
         if let Some(src) = src.filter(SourceNeed::readable) {
             match pool.find_source(src.r).and_then(|id| pool.source(id)) {
@@ -547,15 +556,18 @@ impl Project {
             None => {
                 let s = self.pool.first_free().expect("library_needs found one");
                 self.pool
-                    .store_scratch(s, true)
+                    .store_scratch(s, true, Some(self.kits.scratch()))
                     .expect("library_needs: it fits");
                 s
             }
         };
-        self.load_part(PartSource {
-            part,
-            from: PartFrom::Slot(slot),
-        })
+        self.load_part(
+            PartSource {
+                part,
+                from: PartFrom::Slot(slot),
+            },
+            crate::project::KitLanding::Keep,
+        )
         .expect("a slot just checked or stored decodes");
         match r.kit {
             ReadKit::Found(found) => KitDoor::land(self, part, found),

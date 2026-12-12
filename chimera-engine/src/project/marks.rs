@@ -306,7 +306,7 @@ pub fn part_actions(p: &Project, part: PartId) -> PartActions {
     let status = sound_status(x, &p.pool);
     let crc = sound_crc(&x.sound);
     // Counted once: every save below weighs the same bytes.
-    let len = entry_len(&x.sound, &p.kept[part.index()]);
+    let len = entry_len(&x.sound, &p.kept[part.index()], Some(p.kits.kit(part)));
     let new_needs = Cost::of(len);
     let free = p
         .pool
@@ -314,7 +314,15 @@ pub fn part_actions(p: &Project, part: PartId) -> PartActions {
         .filter(|_| p.pool.fits(new_needs))
         .map(PartActionKind::NewSlot);
     let filled = |s: SlotId| p.pool.get(s).is_some().then_some(PartActionKind::Revert(s));
-    let (kinds, save_needs) = match (status, x.origin) {
+    // A kit-only edit saves over its slot as a Sound edit does (ADR 0391
+    // point 6); a Stale Sound's never does.
+    let kit_only = status == SoundStatus::Clean && kit_state(p, part) == KitState::Edited;
+    let offer = if kit_only {
+        SoundStatus::Edited
+    } else {
+        status
+    };
+    let (kinds, save_needs) = match (offer, x.origin) {
         (SoundStatus::Edited, Origin::Slot { slot, .. }) => {
             let over = p.pool.needs_len(slot, len);
             let kinds = [
@@ -376,7 +384,8 @@ impl Project {
                     part: a.part,
                     from: PartFrom::Slot(s),
                 };
-                self.load_part(src).map_err(|_| ActionRefused::Gone)?;
+                self.load_part(src, crate::project::KitLanding::Land)
+                    .map_err(|_| ActionRefused::Gone)?;
                 Ok(PartSet::EMPTY)
             }
             PartActionKind::NewSlot(_) => Err(ActionRefused::Gone),

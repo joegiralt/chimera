@@ -169,7 +169,7 @@ fn save_over_growth_refused_keeps_part() {
         growth,
         ui.project()
             .pool()
-            .needs(slot, &ui.project().part(part).sound)
+            .needs(slot, &ui.project().part(part).sound, None)
     );
     fill(&mut ui);
     let free = ui.project().pool().free();
@@ -386,7 +386,7 @@ fn save_hint_names_the_growth() {
     let needs = ui
         .project()
         .pool()
-        .needs(slot, &ui.project().part(part).sound);
+        .needs(slot, &ui.project().part(part).sound, None);
     assert_eq!(Offer::of(ui.project(), part).save_cost(), Some(needs));
     let fb = render_ui(&ui);
     let mut want = Fb::new();

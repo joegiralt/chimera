@@ -28,7 +28,7 @@ use crate::midi_in::{PROGRAM_IN, PROGRAM_PENDING, Port};
 use crate::params::EngineType;
 use crate::preset::Sound;
 use crate::project::{
-    Loads, Origin, PartFrom, PartId, PartSource, ReplaceGuard, SlotId, SoundStatus, sound_status,
+    Loads, Origin, PartFrom, PartId, PartSource, SlotId, SoundStatus, sound_status,
 };
 
 /// A Part's recall copy: the edited Sound it left, and where it left it.
@@ -221,10 +221,9 @@ impl UiState {
             }
             ok
         } else {
-            match ReplaceGuard::check(&self.project, self.template, src) {
-                Ok(c) => self.project.replace_part(c).is_ok(),
-                Err(_) => false,
-            }
+            // Clean: the recall copy stays, and the kit is weighed as
+            // `program_load` weighs it (ADR 0391 point 7), never asked.
+            self.project.program_load_clean(src).is_ok()
         };
         r.loads = self.project.part(p).loads();
         loaded

@@ -12,8 +12,10 @@ use crate::params::EngineType;
 use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter, records_crc};
 
 use super::super::codec::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety};
-use super::super::{PartId, Project};
-use super::{FileKit, KitCrc, KitFound, KitMark, KitScan, KitSeen};
+use super::super::{Origin, PartId, PartSet, Project, SlotId};
+use super::{
+    FileKit, KitBytes, KitCrc, KitEnd, KitFound, KitLanding, KitMark, KitScan, KitSeen, Ready,
+};
 
 /// `kit`'s records, and their CRC: the mark of what was written.
 #[inline(never)]
@@ -67,6 +69,69 @@ fn reset(kit: &mut Kit) {
     kit.set_tonal(Tonal::Off);
     kit.set_variety(KitVariety::DEFAULT);
     kit.keep_variety(None);
+}
+
+/// `KitDoor::same_kit`: a DRUM Sound's entry holds its kit, any other
+/// none (`put_entry_kit`).
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn same_kit(
+    tail: Option<&[u8]>,
+    sound: &crate::preset::Sound,
+    kit: Option<&Kit>,
+) -> bool {
+    match (tail, kit.filter(|_| sound.engine() == EngineType::Drum)) {
+        (Some(records), Some(drum_kit)) => tail_crc(records) == kit_crc(Some(drum_kit)),
+        (tail, drum_kit) => tail.is_none() && drum_kit.is_none(),
+    }
+}
+
+/// A slot's kit records' CRC, as `kit_crc` hashes a kit's.
+#[optimize(size)]
+fn tail_crc(records: &[u8]) -> KitCrc {
+    KitCrc(records_crc(records, |_| Ok(())))
+}
+
+/// `KitDoor::kit_moved`.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn kit_moved(project: &Project, parts: PartSet, saving: PartId) -> PartSet {
+    let kit = project.kits.kit(saving);
+    parts
+        .iter()
+        .filter(|&part| {
+            matches!(seen(project, part), KitSeen::InSlot(_)) && project.kits.kit(part) != kit
+        })
+        .fold(PartSet::EMPTY, PartSet::with)
+}
+
+/// `KitDoor::lands_unsaved`: a kit out of play (its Part plays another
+/// engine) is `KitState::Kept`, nothing to save first.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn lands_unsaved(project: &Project, src: super::super::PartSource) -> bool {
+    match src.from {
+        super::super::PartFrom::Slot(slot) => {
+            project
+                .pool
+                .get(slot)
+                .is_some_and(|entry| entry.engine() == EngineType::Drum)
+                && project.part(src.part).sound.engine() == EngineType::Drum
+                && slot_kit(project, slot).is_some()
+                && seen(project, src.part).unsaved()
+        }
+        super::super::PartFrom::Init(_) => false,
+    }
+}
+
+/// `KitDoor::restart`.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn restart(sc: &mut KitScan, kit: Option<&mut Kit>) {
+    *sc = KitScan::NEW;
+    if let Some(held) = kit {
+        reset(held);
+    }
 }
 
 /// A kit record belongs to a DRUM Sound's file only, after its `Engine`.
@@ -154,19 +219,36 @@ pub(super) fn scan(
     }
 }
 
-/// `KitSound`s with no `Kit` are a kit in part: `Corrupt`.
+/// `KitSound`s with no `Kit` are a kit in part: `Corrupt`. A whole kit's
+/// pads with none take `ready`'s Sound's.
 #[inline(never)]
 #[optimize(size)]
-pub(super) fn found(scan: &KitScan) -> Result<KitFound, FileError> {
+pub(super) fn found(scan: &KitScan, ready: Ready<'_>) -> Result<KitFound, FileError> {
     let r: &KitRead = &scan.read;
     let kit = match (r.has_kit(), r.pads() == PadSet::EMPTY) {
-        (true, _) => FileKit::Whole(r.pads()),
+        (true, _) => {
+            if let Some((kit, sound)) = ready {
+                fill_pad_sounds(kit, r.pads(), sound);
+            }
+            FileKit::Whole(r.pads())
+        }
         (false, true) => FileKit::Absent,
         (false, false) => return Err(FileError::Corrupt),
     };
     Ok(KitFound {
         kit,
         lossy: scan.lossy,
+    })
+}
+
+/// `KitDoor::kit_end`.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn kit_end(scan: &KitScan, ready: Ready<'_>) -> Result<KitEnd, FileError> {
+    let read = found(scan, ready)?;
+    Ok(KitEnd {
+        cost: matches!(read.kit, FileKit::Whole(_)).then_some(KitBytes::WHOLE),
+        lossy: read.lossy,
     })
 }
 
@@ -194,15 +276,109 @@ pub(super) fn land(p: &mut Project, id: PartId, found: KitFound) {
     }
 }
 
+/// Slot `slot`'s kit records: the entry's last.
+#[optimize(size)]
+fn slot_kit(project: &Project, slot: SlotId) -> Option<&[u8]> {
+    project.pool.get(slot)?.split_kit().1
+}
+
+/// Each record of `tail` through `scan`, onto `kit` if given.
+#[optimize(size)]
+fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> {
+    let mut sc = KitScan::NEW;
+    sc.drum = true;
+    let mut kit = kit;
+    let mut left = tail;
+    while let [t0, t1, l0, l1, rest @ ..] = left {
+        let len = usize::from(u16::from_le_bytes([*l0, *l1]));
+        let (Some(tag), Some((body, next))) = (
+            RecordTag::from_code(u16::from_le_bytes([*t0, *t1])),
+            rest.split_at_checked(len),
+        ) else {
+            return Err(FileError::Corrupt);
+        };
+        scan(
+            &mut sc,
+            &Event::Record(ReadTag::Known(tag), body),
+            kit.as_deref_mut(),
+        )?;
+        left = next;
+    }
+    found(&sc, None)
+}
+
+/// After Part `id`'s Sound loaded from `slot` (ADR 0391): a DRUM
+/// entry's kit, read once onto the scratch, lands if whole; none, or
+/// one in part, leaves the Part's.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: KitLanding) {
+    let unsaved = how == KitLanding::Unasked && seen(project, id).unsaved();
+    if how == KitLanding::Keep || unsaved || project.part(id).sound.engine() != EngineType::Drum {
+        return;
+    }
+    let Project {
+        pool, kits, perf, ..
+    } = project;
+    // The scratch kit is a library read's too: its adopt now refuses.
+    pool.touch_scratch();
+    let Some(tail) = pool.get(slot).and_then(|entry| entry.split_kit().1) else {
+        return;
+    };
+    let scratch = kits.scratch_mut();
+    reset(scratch);
+    let Ok(KitFound {
+        kit: FileKit::Whole(own),
+        ..
+    }) = scan_tail(tail, Some(scratch))
+    else {
+        return;
+    };
+    kits.land(id);
+    fill_pad_sounds(kits.kit_mut(id), own, &perf.part(id).sound.params);
+}
+
 #[inline(never)]
 #[optimize(size)]
 pub(super) fn seen(p: &Project, id: PartId) -> KitSeen {
     let crc = kit_crc(Some(p.kits.kit(id)));
+    let in_slot = match p.part(id).origin {
+        Origin::Slot { slot, .. } => slot_kit(p, slot).is_some_and(|tail| tail_crc(tail) == crc),
+        Origin::Init(_) => false,
+    };
     if crc == kit_crc(None) {
         KitSeen::Default(crc)
+    } else if in_slot {
+        KitSeen::InSlot(crc)
     } else if p.kits.mark(id) == KitMark::held(crc) {
         KitSeen::InLibrary(crc)
     } else {
         KitSeen::Unsaved(crc)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::dsp::drum::types::{Kit, KitVariety, PadId, Variety};
+    use crate::midi_map::KeptMap;
+    use crate::params::EngineType;
+    use crate::preset::Sound;
+    use chimera_midi::value::U7;
+
+    use super::super::super::pool::entry_len;
+    use super::KitBytes;
+
+    /// A kit that varies writes every record: `KitBytes::WHOLE` to the byte.
+    #[test]
+    fn a_whole_kit_costs_whole_kit_bytes() {
+        crate::bank2::DOOR_CELL.open_host_if_linked();
+        let mut kit = Kit::DEFAULT;
+        kit.set_variety(KitVariety::clamped(50));
+        kit.pad_mut(PadId::ALL[0])
+            .set_variety(Variety::new(U7::MAX));
+        let drum = Sound::init(EngineType::Drum);
+        let with = entry_len(&drum, &KeptMap::EMPTY, Some(&kit));
+        let without = entry_len(&drum, &KeptMap::EMPTY, None);
+        assert_eq!(with - without, KitBytes::WHOLE.get());
     }
 }

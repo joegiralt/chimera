@@ -121,6 +121,11 @@ pub(crate) fn get_kit_variety(payload: &[u8], kit: Option<&mut Kit>) -> Option<b
 /// A `KitSound` payload: the pad's index, then its sound.
 const KIT_SOUND_BYTES: usize = 1 + PAD_SOUND_BYTES;
 
+/// A whole kit's records, each a 4-byte head and its payload: a `Kit`, a
+/// `KitSound` a pad, and a `KitVariety`, written only when the kit varies.
+pub(crate) const WHOLE_KIT_BYTES: usize =
+    4 + KIT_BYTES + PadId::ALL.len() * (4 + KIT_SOUND_BYTES) + 4 + VARIETY_BYTES;
+
 /// `kit`'s `KitSound` records, a pad each; `None` is `Kit::DEFAULT`'s.
 #[inline(always)]
 pub(crate) fn put_kit_sounds(

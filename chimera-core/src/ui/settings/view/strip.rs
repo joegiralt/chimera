@@ -13,9 +13,7 @@ use super::list::RowLook;
 use super::{DOTS, STRIP_BASELINE, STRIP_H, STRIP_TOP};
 use crate::name::SoundName;
 use crate::orbit::scene::{OrbitSong, SceneIdx, SceneSet};
-use crate::project::{
-    Line, Origin, PartId, Project, ProjectStatus, SlotId, SoundStatus, sound_status,
-};
+use crate::project::{Line, Origin, PartId, PartStatus, Project, ProjectStatus, SlotId};
 use crate::ui::draw;
 use crate::ui::theme;
 
@@ -32,10 +30,10 @@ pub enum PartMark {
 impl PartMark {
     pub fn of(p: &Project, part: PartId) -> Self {
         let x = p.part(part);
-        match sound_status(x, p.pool()) {
-            SoundStatus::Clean => PartMark::Clean,
-            SoundStatus::Stale(s) => PartMark::SlotMoved(s),
-            SoundStatus::Edited => PartMark::Edited(match x.origin() {
+        match crate::project::part_status(p, part) {
+            PartStatus::Clean => PartMark::Clean,
+            PartStatus::Stale(slot) => PartMark::SlotMoved(slot),
+            PartStatus::Edited(_) => PartMark::Edited(match x.origin() {
                 Origin::Slot { slot, .. } => Some(slot),
                 Origin::Init(_) => None,
             }),
