@@ -429,6 +429,7 @@ dependencies = [
 name = "chimera-tools"
 version = "0.4.0"
 dependencies = [
+ "libc",
  "regex",
  "serde_json",
 ]
