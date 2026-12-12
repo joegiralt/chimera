@@ -436,6 +436,7 @@ name = "chimera-tools"
 version = "0.4.0"
 dependencies = [
  "crc32fast",
+ "libc",
  "miniz_oxide",
  "regex",
  "serde_json",

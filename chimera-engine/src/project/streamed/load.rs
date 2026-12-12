@@ -43,6 +43,24 @@ fn card_faulted(e: &impl CardFault) -> bool {
     e.store_error().and_then(CardError::from_store).is_some()
 }
 
+/// Why a source whose runs the card wouldn't give is absent.
+#[optimize(size)]
+fn runs_absence(err: StoreError) -> Absence {
+    match err {
+        StoreError::NotFound => Absence::NotOnCard,
+        StoreError::Corrupt => Absence::Missing,
+        StoreError::NoCard
+        | StoreError::Unsupported(_)
+        | StoreError::Full
+        | StoreError::Timeout
+        | StoreError::VolumeChanged(_)
+        | StoreError::ReadOnly
+        | StoreError::Io
+        | StoreError::Busy
+        | StoreError::Streaming => Absence::ReadFailed,
+    }
+}
+
 /// One pass of `l` (`StreamLoad::step`).
 #[optimize(size)]
 pub(super) fn step(
@@ -213,7 +231,7 @@ impl StreamLoad {
             return Ok(());
         }
         if crc.finish() != self.sref.crc {
-            return Err(corrupted());
+            return Err(StreamFail::Unsealed);
         }
         self.still_found(s, r, p, &file)?;
         let _ = s.seal(r.volume(), source_file(self.sref));
@@ -287,11 +305,12 @@ pub(super) fn stream_sources(
                 p.pool.mark_absent(id, Absence::Fragmented);
                 continue;
             }
+            // A card fault ends the reads after this one; the file gone or
+            // damaged since, or the card busy, is none. Either way its own
+            // reason, never the one an earlier load left.
             Err(RunsError::Store(err)) => {
-                if card_faulted(&SourceReadError::from(err)) {
-                    p.pool.mark_absent(id, Absence::ReadFailed);
-                    fault = true;
-                }
+                fault = card_faulted(&SourceReadError::from(err));
+                p.pool.mark_absent(id, runs_absence(err));
                 continue;
             }
         };
@@ -345,6 +364,7 @@ pub(super) fn stream_sources(
                 }
                 StreamStep::Failed(StreamFail::Full) => break Some(Absence::StreamsFull),
                 StreamStep::Failed(StreamFail::Fragmented) => break Some(Absence::Fragmented),
+                StreamStep::Failed(StreamFail::Unsealed) => break Some(Absence::Unsealed),
                 StreamStep::Failed(StreamFail::Read(err)) => {
                     fault = card_faulted(&err);
                     break Some(Absence::ReadFailed);
