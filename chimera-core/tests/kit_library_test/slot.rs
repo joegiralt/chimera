@@ -309,7 +309,9 @@ fn with_slot_kit(proj: &Project, edit: impl FnOnce(&mut Vec<u8>, usize, usize)) 
     let offsets = record_offsets(&bytes);
     let at = offsets
         .iter()
-        .position(|&offset| u16::from_le_bytes([bytes[offset], bytes[offset + 1]]) == 0x0024)
+        .position(|&offset| {
+            u16::from_le_bytes([bytes[offset], bytes[offset + 1]]) == RecordTag::Kit.code()
+        })
         .unwrap();
     edit(&mut bytes, offsets[at], offsets[at + 1]);
     fix_crc(&mut bytes);
@@ -369,4 +371,23 @@ fn a_save_over_a_drum_slot_stales_its_other_part() {
         SoundStatus::Stale(slot),
         "the other Part on the slot"
     );
+}
+
+/// ADR 0391 point 6: a kit-only edit saves over its slot, as a Sound edit
+/// does, and the other Part whose kit was the slot's is told.
+#[test]
+fn a_kit_only_edit_saves_over_its_slot_and_tells_the_others() {
+    let (mut proj, template) = drum_project();
+    edit_kit(&mut proj, P1);
+    let slot = saved_to_a_slot(&mut proj, P1);
+    load_slot(&mut proj, template, P2, slot);
+    proj.kit_mut(P1).set_tonal(Tonal::Off);
+    assert_eq!(part_status(&proj, P1), PartStatus::Edited(Edits::Kit));
+    let over = part_actions(&proj, P1)
+        .iter()
+        .find(|action| action.kind() == PartActionKind::OverSlot(slot))
+        .expect("SAVE over the slot is offered");
+    let told = proj.apply_part_action(over).unwrap();
+    assert_eq!(part_status(&proj, P1), PartStatus::Clean, "saved");
+    assert!(told.contains(P2), "the other Part on the slot is told");
 }

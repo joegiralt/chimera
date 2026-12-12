@@ -35,8 +35,8 @@ pub(crate) use kit_library::kit_crc;
 #[cfg(feature = "bank2")]
 pub use kit_library::kit_door_ok;
 pub use kit_library::{
-    FileKit, KitBytes, KitCrc, KitDoor, KitFound, KitLanding, KitMark, KitPut, KitScan, KitSeen,
-    KitState, ReadKit,
+    FileKit, KitBytes, KitCrc, KitDoor, KitEnd, KitFound, KitLanding, KitMark, KitPut, KitScan,
+    KitSeen, KitState, ReadKit,
 };
 pub use kits::{FollowHold, Kits, PadLights};
 #[cfg(not(target_os = "none"))]
@@ -52,7 +52,7 @@ pub use marks::{
 };
 pub use note::{Differ, LINE_LEN, Line, ProjectNote, Subject};
 pub use parts::{Loads, Origin, Part, PartEdit, PartRead, Performance, part_block, part_block_mut};
-pub use pool::{EncodedSound, Pool, PoolFull};
+pub use pool::{EncodedSound, Pool, PoolFull, Stored};
 pub use sources::{
     Absence, Purged, SOURCE_HEAD, SourceEntry, SourceId, SourceRef, SourceSet, Unused, Users,
     source_users,
@@ -449,6 +449,11 @@ impl Project {
     pub(crate) fn save_part_to(&mut self, p: PartId, s: SlotId) -> Result<PartSet, PoolFull> {
         self.bump();
         let others = self.users(s);
+        // Those whose kit is the slot's: the save may move it (ADR 0391).
+        let kit_in_slot = others
+            .iter()
+            .filter(|&o| matches!(KitDoor::seen(self, o), KitSeen::InSlot(_)))
+            .fold(PartSet::EMPTY, PartSet::with);
         self.pool.store(
             s,
             &self.perf.parts[p.index()].sound,
@@ -465,7 +470,12 @@ impl Project {
         };
         Ok(others
             .iter()
-            .filter(|&o| o != p && sound_status(self.part(o), &self.pool) == SoundStatus::Stale(s))
+            .filter(|&o| {
+                o != p
+                    && (sound_status(self.part(o), &self.pool) == SoundStatus::Stale(s)
+                        || kit_in_slot.contains(o)
+                            && !matches!(KitDoor::seen(self, o), KitSeen::InSlot(_)))
+            })
             .fold(PartSet::EMPTY, PartSet::with))
     }
 

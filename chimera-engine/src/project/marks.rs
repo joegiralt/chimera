@@ -315,7 +315,15 @@ pub fn part_actions(p: &Project, part: PartId) -> PartActions {
         .filter(|_| p.pool.fits(new_needs))
         .map(PartActionKind::NewSlot);
     let filled = |s: SlotId| p.pool.get(s).is_some().then_some(PartActionKind::Revert(s));
-    let (kinds, save_needs) = match (status, x.origin) {
+    // A kit-only edit saves over its slot as a Sound edit does (ADR 0391
+    // point 6); a Stale Sound's never does.
+    let kit_only = status == SoundStatus::Clean && kit_state(p, part) == KitState::Edited;
+    let offer = if kit_only {
+        SoundStatus::Edited
+    } else {
+        status
+    };
+    let (kinds, save_needs) = match (offer, x.origin) {
         (SoundStatus::Edited, Origin::Slot { slot, .. }) => {
             let over = p.pool.needs_len(slot, len);
             let kinds = [
