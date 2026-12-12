@@ -93,7 +93,7 @@ chimera-core/src/console/ed/map/words.rs 55
 chimera-core/src/console/ed/mod.rs 35
 chimera-core/src/console/ed/orbit.rs 66
 chimera-core/src/console/ed/pages.rs 23
-chimera-core/src/console/ed/project.rs 13
+chimera-core/src/console/ed/project.rs 11
 chimera-core/src/console/ed/route.rs 63
 chimera-core/src/console/ed/schema.rs 28
 chimera-core/src/console/ed/settings.rs 26
