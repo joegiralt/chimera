@@ -36,7 +36,7 @@ pub(crate) use kit_library::kit_crc;
 pub use kit_library::kit_door_ok;
 pub use kit_library::{
     FileKit, KitBytes, KitCrc, KitDoor, KitEnd, KitFound, KitLanding, KitMark, KitPut, KitScan,
-    KitSeen, KitState, ReadKit,
+    KitSeen, KitState, LoadVia, ReadKit,
 };
 pub use kits::{FollowHold, Kits, PadLights};
 #[cfg(not(target_os = "none"))]
@@ -486,7 +486,8 @@ impl Project {
         if !c.holds(self) {
             return Err(ReplaceError::Changed);
         }
-        self.load_part(c.target(), KitLanding::Land)
+        let landing = KitDoor::landing(self, c.target().part, LoadVia::Guard);
+        self.load_part(c.target(), landing)
     }
 
     /// A program change's load (ADR 0224), the one that needs no guard: it
@@ -514,7 +515,7 @@ impl Project {
             }
             PartFrom::Init(e) => Origin::Init(e),
         };
-        let landing = self.program_landing(src.part);
+        let landing = KitDoor::landing(self, src.part, LoadVia::Program);
         self.bump();
         let i = src.part.index();
         core::mem::swap(&mut *self.perf.parts[i].sound, keep);
@@ -546,21 +547,8 @@ impl Project {
         if sound_status(self.part(src.part), &self.pool) == SoundStatus::Edited {
             return Err(ReplaceError::Changed);
         }
-        let landing = self.program_landing(src.part);
+        let landing = KitDoor::landing(self, src.part, LoadVia::Program);
         self.load_part(src, landing)
-    }
-
-    /// A program change's kit (ADR 0391 point 7), weighed before the load
-    /// moves the Origin: one with nothing to lose (its own slot's, the
-    /// default, the library's, one out of play) takes a DRUM slot's; an
-    /// edited one stays.
-    #[inline(always)]
-    fn program_landing(&self, part: PartId) -> KitLanding {
-        if marks::kit_state(self, part) == KitState::Edited {
-            KitLanding::Keep
-        } else {
-            KitLanding::Land
-        }
     }
 
     /// Only through `replace_part`, the program loads or a Part action.

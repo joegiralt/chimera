@@ -282,6 +282,7 @@ fn a_library_load_dedupes_on_the_sound_and_its_kit() {
 /// An ALGO Part keeping an edited kit from DRUM: the kit is out of play
 /// (`KitState::Kept`), so a DRUM slot's load asks nothing. Asking would
 /// never end: an ALGO slot holds no kit, so SAVE PART FIRST can't keep it.
+/// So the load keeps the Part's kit, not the slot's (ADR 0391 point 7).
 #[test]
 fn a_kit_out_of_play_never_asks_before_a_slot_load() {
     let (mut proj, template) = drum_project();
@@ -296,10 +297,14 @@ fn a_kit_out_of_play_never_asks_before_a_slot_load() {
         part: P2,
         from: PartFrom::Slot(slot),
     };
+    let kept = *proj.kit(P2);
+    let confirmed = ReplaceGuard::check(&proj, template, src);
     assert!(
-        ReplaceGuard::check(&proj, template, src).is_ok(),
+        confirmed.is_ok(),
         "a kit out of play has nothing to save first"
     );
+    proj.replace_part(confirmed.unwrap()).unwrap();
+    assert_eq!(*proj.kit(P2), kept, "the Part keeps its edited kit");
 }
 
 /// The slot's first `Kit` record in `proj`'s project file, changed by

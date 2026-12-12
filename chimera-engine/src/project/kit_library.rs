@@ -174,14 +174,23 @@ pub struct KitEnd {
 /// `KitDoor::kit_end`'s entry.
 type KitEndFn = fn(&KitScan, Ready<'_>) -> Result<KitEnd, FileError>;
 
+/// How a slot's load came: through the guard, which asks SAVE PART FIRST
+/// over a DRUM Part's unsaved kit, or by a program change, which never asks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoadVia {
+    Guard,
+    Program,
+}
+
 /// What a slot load does with a DRUM entry's kit (ADR 0391).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KitLanding {
-    /// A slot load, RELOAD, NEW, or a program change over a kit with
-    /// nothing to lose: the slot's kit lands.
+    /// Over a kit with nothing to lose, or one the guard asked about:
+    /// the slot's kit lands.
     Land,
-    /// A library load (its file's kit lands after, `land`), or a program
-    /// change over an edited kit: the Part's stays.
+    /// A library load (its file's kit lands after, `land`), or over an
+    /// unsaved kit no one asked about (a program change's, or one out of
+    /// play): the Part's stays.
     Keep,
 }
 
@@ -221,6 +230,7 @@ pub struct KitDoor {
     restart: fn(&mut KitScan, Option<&mut Kit>),
     lands_unsaved: fn(&Project, super::PartSource) -> bool,
     kit_end: KitEndFn,
+    landing: fn(&Project, PartId, LoadVia) -> KitLanding,
     same_kit: fn(Option<&[u8]>, &crate::preset::Sound, Option<&Kit>) -> bool,
 }
 
@@ -261,6 +271,7 @@ impl KitDoor {
         lands_unsaved: kern::lands_unsaved,
         kit_end: kern::kit_end,
         same_kit: kern::same_kit,
+        landing: kern::landing,
     };
 
     /// `f` on the kit's table: bank 2's through the door on the unit,
@@ -410,6 +421,15 @@ impl KitDoor {
         kit: Option<&Kit>,
     ) -> bool {
         Self::with(|door| (door.same_kit)(tail, sound, kit)).unwrap_or(tail.is_none())
+    }
+
+    /// What Part `part`'s load from a slot does with its kit, weighed
+    /// before the load moves its Origin (ADR 0391 point 7). Closed, no kit
+    /// lands anyway.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn landing(project: &Project, part: PartId, via: LoadVia) -> KitLanding {
+        Self::with(|door| (door.landing)(project, part, via)).unwrap_or(KitLanding::Keep)
     }
 
     /// `src`'s load would land a kit over its Part's unsaved one.

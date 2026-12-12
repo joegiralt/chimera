@@ -504,3 +504,50 @@ fn a_drum_slots_kit_lands_only_over_a_kit_with_nothing_to_lose() {
         "and the Part reads Clean"
     );
 }
+
+/// ADR 0391 point 7: an ALGO Part keeping an unsaved kit from DRUM keeps it
+/// through a program change to a DRUM slot; the slot's kit doesn't land.
+#[test]
+fn a_program_change_keeps_a_kit_out_of_play() {
+    use chimera_core::dsp::drum::types::{Machine, PadId};
+    use chimera_core::project::test_support::save_part_to;
+    use chimera_core::project::{PartSource, ReplaceGuard};
+    #[cfg(feature = "bank2")]
+    chimera_core::bank2::DOOR_CELL.open_host();
+    let mut ui = rig();
+    let template = ui.template();
+    let init = |ui: &mut UiState, part: PartId, engine: EngineType| {
+        let src = PartSource {
+            part,
+            from: PartFrom::Init(engine),
+        };
+        let project = ui.project_mut();
+        let confirmed = match ReplaceGuard::check(project, template, src) {
+            Ok(confirmed) => confirmed,
+            Err(notice) => notice.into_pending().anyway(project),
+        };
+        project.replace_part(confirmed).unwrap();
+    };
+    init(&mut ui, P[0], EngineType::Drum);
+    init(&mut ui, P[2], EngineType::Drum);
+    let four = SlotId::ALL[4];
+    ui.project_mut()
+        .kit_mut(P[0])
+        .pad_mut(PadId::ALL[0])
+        .set_machine(Machine::PlainSine.into());
+    save_part_to(ui.project_mut(), P[0], four);
+    ui.project_mut()
+        .kit_mut(P[2])
+        .pad_mut(PadId::ALL[0])
+        .set_machine(Machine::MetalJingle.into());
+    let unsaved = *ui.project().kit(P[2]);
+    init(&mut ui, P[2], EngineType::Algo);
+
+    pass(&mut ui, &[prog(3, None, 4)]);
+    assert_eq!(from(&ui, P[2]), PartFrom::Slot(four), "the Sound moves");
+    assert_eq!(
+        *ui.project().kit(P[2]),
+        unsaved,
+        "the kit out of play stays"
+    );
+}
