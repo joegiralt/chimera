@@ -36,7 +36,7 @@ UPDATE, offered to the other Parts on a slot a Part saved over, lost a kit the s
 
 ## Consequences
 - A user who plays an old default on a DRUM Part and loads over it isn't asked, as with today's default.
-- ORBIT, against d0a53cdc: bank 1 910,016 B (−100), bank 2 751,840 B (−160). `load_part` now fails with its own `LoadError`, so an `expect` on it no longer links the formatter of every `ReplaceError`, which would have cost 2.5 KB. Voices and RAM: none.
+- ORBIT, against d0a53cdc: bank 1 910,112 B (−4; point 5 is +96 of it), bank 2 751,968 B (−32). `load_part` now fails with its own `LoadError`, so an `expect` on it no longer links the formatter of every `ReplaceError`, which would have cost 2.5 KB. Voices and RAM: none.
 - A Part left out of UPDATE isn't named in the prompt: its mark (`*` or `◦`) is what says it differs from the slot.
 
 ## Sources
