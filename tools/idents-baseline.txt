@@ -1646,6 +1646,6 @@ chimera-utils/src/vanoise.rs 37
 chimera-utils/src/voice.rs 130
 chimera-utils/tests/bank2_slots_test.rs 22
 chimera-utils/tests/bank2_test.rs 6
-chimera-utils/tests/ed_bridge_test.rs 11
+chimera-utils/tests/ed_bridge_test.rs 10
 chimera-waves/src/lib.rs 34
 chimera-waves/tests/recipes_test.rs 19
