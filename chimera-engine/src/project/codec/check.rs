@@ -647,3 +647,111 @@ impl Check for ProjectCheck {
         self.side = s;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use chimera_hal::store::{ByteSink, StoreError};
+
+    use crate::dsp::drum::types::Kit;
+    use crate::midi_map::KeptMap;
+    use crate::name::ProjectName;
+    use crate::params::EngineType;
+    use crate::preset::Sound;
+    use crate::storage::{
+        Check, DecodeInPlace, Event, FileKind, Framer, Generation, Header, ReadTag, RecordTag,
+        write_file,
+    };
+
+    use super::super::super::arena::Cost;
+    use super::super::super::pool::entry_len;
+    use super::super::super::test_support::set_free_to;
+    use super::super::super::{Project, SlotId};
+    use super::super::kit::WHOLE_KIT_BYTES;
+    use super::super::{ProjectDecoder, encode_project};
+
+    struct Bytes(Vec<u8>);
+
+    impl ByteSink for Bytes {
+        fn put(&mut self, more: &[u8]) -> Result<(), StoreError> {
+            self.0.extend_from_slice(more);
+            Ok(())
+        }
+    }
+
+    /// A project whose slot holds a DRUM Sound and `Kit::DEFAULT`, which
+    /// doesn't vary: its file has no `KitVariety`.
+    fn drum_slot_project(slot: SlotId) -> (Vec<u8>, Sound) {
+        crate::bank2::DOOR_CELL.open_host_if_linked();
+        let (mut proj, _) = Project::boxed();
+        let drum = Sound::init(EngineType::Drum);
+        proj.pool
+            .store(slot, &drum, &KeptMap::EMPTY, Some(&Kit::DEFAULT))
+            .expect("it fits");
+        let header = Header {
+            kind: FileKind::Project,
+            generation: Generation::FIRST,
+            name: Some(ProjectName::new("KITS").expect("a name")),
+        };
+        let mut file = Bytes(Vec::new());
+        write_file(&mut file, &header, &mut |writer| {
+            encode_project(&proj, writer)
+        })
+        .expect("a file");
+        (file.0, drum)
+    }
+
+    /// Pass 1 counts a slot's kit at a whole kit's length, its
+    /// `KitVariety` too, never the file's bytes (ADR 0391 point 5).
+    #[test]
+    fn the_plan_counts_a_slots_kit_whole() {
+        let slot = SlotId::ALL[5];
+        let (file, drum) = drum_slot_project(slot);
+        let (mut into, _) = Project::boxed();
+        let mut decoder = ProjectDecoder::new_for_test(&mut into);
+        let mut framer = Framer::new(u32::try_from(file.len()).expect("small")).expect("a file");
+        framer
+            .push(&file, &mut |event| decoder.event(event))
+            .expect("pass 1");
+        framer.finish().expect("whole");
+        decoder.end().expect("pass 1 ends");
+        let whole = entry_len(&drum, &KeptMap::EMPTY, None) + WHOLE_KIT_BYTES;
+        assert_eq!(
+            usize::from(decoder.check.costs().slot_costs[slot.index()]),
+            Cost::of(whole).bytes() as usize
+        );
+    }
+
+    /// A slot that fits pass 2 only without its kit keeps its Sound, and
+    /// the load is lossy (ADR 0312, 0391).
+    #[test]
+    fn a_slot_stored_without_its_kit_makes_the_load_lossy() {
+        // The last slot: the template's are stored before it.
+        let slot = SlotId::ALL[127];
+        let (file, drum) = drum_slot_project(slot);
+        let (mut into, _) = Project::boxed();
+        let alone = Cost::of(entry_len(&drum, &KeptMap::EMPTY, None));
+        let mut decoder = ProjectDecoder::new_for_test(&mut into);
+        let mut framer = Framer::new(u32::try_from(file.len()).expect("small")).expect("a file");
+        framer
+            .push(&file, &mut |event| {
+                let ours = matches!(
+                    event,
+                    Event::Record(ReadTag::Known(RecordTag::Slot), [127, ..])
+                );
+                decoder.apply(event)?;
+                // The slot opened: room for its Sound alone.
+                if ours {
+                    set_free_to(decoder.target, alone);
+                }
+                Ok(())
+            })
+            .expect("pass 2");
+        framer.finish().expect("whole");
+        DecodeInPlace::finish(&mut decoder).expect("pass 2 ends");
+        assert!(decoder.lossy(), "the kit was dropped");
+        let entry = into.pool.get(slot).expect("the Sound is stored");
+        assert_eq!(entry.split_kit().1, None, "without its kit");
+    }
+}
