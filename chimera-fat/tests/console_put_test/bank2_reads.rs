@@ -27,10 +27,15 @@ fn judge_reads(per: u8) -> u32 {
     log(&store).reads.get() - before
 }
 
+/// The file's look-up, paid once a pass: the volume's boot block, the
+/// three directories' blocks on the way down and the FAT blocks linking
+/// them, with room to spare.
+const LOOKUP_READS: u32 = 24;
+
 /// Each card block once, and per `READ_LEN` read only the volume's two
-/// blocks and at most one FAT block: the look-up (three directories, the
-/// chain's FAT blocks) once, never the chain from its start again. Was 42,030 reads on one-block clusters, 20,505 on eight and
-/// 16,390 on 64 (512 B a read, each from the file's look-up).
+/// blocks and at most one FAT block: the look-up once, never the chain from
+/// its start again. Was 42,030 reads on one-block clusters, 20,505 on eight
+/// and 16,390 on 64 (512 B a read, each from the file's look-up).
 #[test]
 fn a_judge_reads_each_block_once_and_walks_no_chain() {
     let blocks = (1u32 << 20) / 512;
@@ -39,8 +44,17 @@ fn a_judge_reads_each_block_once_and_walks_no_chain() {
     for per in [1, 8, 64] {
         let taken = judge_reads(per);
         eprintln!("{per}-block clusters: {taken} reads a judge");
-        assert!(taken <= blocks + 1 + 3 * reads + 24, "{per}: {taken}");
+        assert!(
+            taken <= blocks + 1 + 3 * reads + LOOKUP_READS,
+            "{per}: {taken}"
+        );
     }
+    // 5,143 at 1 KiB a read; 512 B reads would take thousands more.
+    let one_block = judge_reads(1);
+    assert!(
+        one_block < 5_200,
+        "1-block clusters: {one_block} reads a judge"
+    );
 }
 
 /// The self-update's check of a staged bank-1 image, 2 KiB a read from its
@@ -49,7 +63,7 @@ fn a_judge_reads_each_block_once_and_walks_no_chain() {
 fn a_bank1_check_reads_each_block_once() {
     use chimera_hal::store::BANK1_IMAGE;
     const LEN: usize = 908_216;
-    const CHUNK: usize = 2048;
+    use chimera_core::console::BANK1_CHECK_CHUNK as CHUNK;
     for per in [1u8, 8, 64] {
         let disk = Rc::new(fat16_clusters_of(4_200, per, 1));
         let mut store = probed(&disk);
@@ -69,6 +83,6 @@ fn a_bank1_check_reads_each_block_once() {
         let taken = log(&store).reads.get() - before;
         eprintln!("{per}-block clusters: {taken} reads a bank-1 check");
         let (blocks, reads) = (LEN.div_ceil(512) as u32, LEN.div_ceil(CHUNK) as u32);
-        assert!(taken <= blocks + 3 * reads + 24, "{per}: {taken}");
+        assert!(taken <= blocks + 3 * reads + LOOKUP_READS, "{per}: {taken}");
     }
 }

@@ -200,7 +200,7 @@ fn card(error: StoreError) -> NotRun {
 }
 
 /// The FAT pass's read: whole 512-byte blocks, on the UI loop's stack.
-const CHUNK: usize = 2048;
+pub const CHUNK: usize = 2048;
 
 /// How often a seal's 8 bytes pass, byte by byte across chunks.
 #[derive(Clone, Copy)]

@@ -96,20 +96,20 @@ struct Lookup {
 pub struct Place {
     file: FileName,
     /// The entry's first cluster and length.
-    start: u32,
+    start: Cluster,
     len: u32,
     nth: ClusterCount,
     cluster: Cluster,
 }
 
 impl Place {
-    fn first(file: FileName, start: u32, len: u32) -> Self {
+    fn first(file: FileName, start: Cluster, len: u32) -> Self {
         Place {
             file,
             start,
             len,
             nth: ClusterCount(0),
-            cluster: Cluster(start),
+            cluster: start,
         }
     }
 
@@ -222,7 +222,7 @@ impl<'a, B: Blocks> Fs<'a, B> {
             Some(place) if place.file == file => Place::first(file, place.start, place.len),
             _ => {
                 let e = self.find(file)?;
-                Place::first(file, e.start, e.len)
+                Place::first(file, Cluster(e.start), e.len)
             }
         };
         let mut left = at.len.saturating_sub(offset) as usize;
