@@ -215,12 +215,30 @@ pub fn q_round_fixed(x: f32) -> i16 {
     rnd(x).clamp(i16::MIN as i32, i16::MAX as i32) as i16
 }
 
-/// An allpass state write: `x` (in LSBs) truncated toward zero onto the
-/// LSB; saturates at the i16 range. Rounding there sustains a deadband
-/// tail.
+/// An allpass state write under the deadband: `x` (in LSBs) truncated toward
+/// zero onto the LSB; saturates at the i16 range. Truncating lets a tail
+/// drain to exact zero, where rounding would hold it at a deadband.
 #[inline(always)]
 pub fn q_trunc_fixed(x: f32) -> i16 {
     (x as i32).clamp(i16::MIN as i32, i16::MAX as i32) as i16
+}
+
+/// Below this many LSBs an allpass write truncates; from it up, it rounds.
+/// Truncation alone sheds half an LSB a write, which cuts a quiet tail's
+/// RT60 to about 0.6 of its target; rounding alone never reaches silence
+/// (ADR 0028). Rounding above a few LSBs keeps the decay true, and the
+/// truncation under it still drains the tail to exact zero.
+pub const ALLPASS_DEADBAND_LSB: u16 = 6;
+
+/// An allpass state write: `x` (in LSBs) rounded from `ALLPASS_DEADBAND_LSB`
+/// up and truncated toward zero under it; saturates at the i16 range.
+#[inline(always)]
+pub fn q_allpass_fixed(x: f32) -> i16 {
+    if x.abs() >= f32::from(ALLPASS_DEADBAND_LSB) {
+        q_round_fixed(x)
+    } else {
+        q_trunc_fixed(x)
+    }
 }
 
 /// SMEAR 1's depth D, a share of the ring's round trip (ADR 0121): the
@@ -641,7 +659,7 @@ impl Ring {
                     unroll!(M in [0, 1] {
                         let (j, c) = (3 * K + M, AP_COEF[K][M]);
                         let vd = blend!(bn[j], bo[j]);
-                        let vq = q_trunc_fixed(x + c * vd);
+                        let vq = q_allpass_fixed(x + c * vd);
                         if TRACK {
                             written |= vq;
                         }

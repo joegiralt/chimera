@@ -488,8 +488,8 @@ fn tinz(depth: f32) -> u64 {
         })
 }
 
-/// TINZ with the wheel at rest: P1 bit for bit as origin/0.4 (6fb04d0e)
-/// played it.
+/// TINZ with the wheel at rest: P1 as origin/0.4 (6fb04d0e) played it, but
+/// for QUAD's rounding (ADR 0396, accepted 2026-12-12).
 #[test]
 fn tinz_plays_as_on_0_4() {
     let h = tinz(0.0);
@@ -506,8 +506,12 @@ fn tinz_with_the_wheel_up_plays_the_folded_sine() {
 }
 
 /// `tinz_with_the_wheel_up_plays_the_folded_sine`'s hash on the folded
-/// table.
-const TINZ_WHEEL_UP: u64 = 0xad94_b20d_1e80_420c;
+/// table (0xad94_b20d_1e80_420c until ADR 0396: the owner accepted QUAD's
+/// rounding on 2026-12-12, about 47 dB under the signal).
+const TINZ_WHEEL_UP: u64 = 0x7f1b_fc55_4711_7315;
 
-/// `tinz_plays_as_on_0_4`'s hash on origin/0.4 (6fb04d0e).
-const TINZ_0_4: u64 = 0xaea6_c69f_d102_d3e6;
+/// `tinz_plays_as_on_0_4`'s hash: origin/0.4 (6fb04d0e) played 0xaea6_c69f_d102_d3e6.
+/// Re-recorded when QUAD's allpass writes began rounding (ADR 0396): the owner
+/// accepted the change on 2026-12-12. It sits about 47 dB under the signal and
+/// stops quiet tails dying early.
+const TINZ_0_4: u64 = 0x090a_0e42_4b94_c9d9;
