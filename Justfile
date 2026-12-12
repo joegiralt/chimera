@@ -308,6 +308,12 @@ utils := "cargo run -q --profile utils -p chimera-utils --"
 smart-eq-ab:
     {{utils}} smart-eq-ab
 
+# The manual's screenshots: each screen of JOBS.json (`SCREEN_DUMP`'s PPMs)
+# into OUTDIR with numbered markers, the lists to fill in on stdout.
+# chimera-utils/README.md has the jobs' format.
+annotate-shots jobs outdir:
+    {{utils}} annotate-shots {{jobs}} {{outdir}}
+
 # The NRPN guide page (private #926) and its JSON (private #983), from the chart the firmware answers with.
 nrpn-guide:
     {{utils}} nrpn-guide > docs/guide/NRPN.md

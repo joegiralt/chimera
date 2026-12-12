@@ -46,7 +46,8 @@ impl KitMark {
 pub enum KitSeen {
     /// Bank 2 closed: unread, and no load lands a kit.
     Closed,
-    /// `Kit::DEFAULT`: nothing to lose.
+    /// `Kit::DEFAULT`, or an earlier release's (chimera#107): nothing to
+    /// lose.
     Default(KitCrc),
     /// The kit its mark says the library holds.
     InLibrary(KitCrc),
@@ -177,18 +178,40 @@ type KitEndFn = fn(&KitScan, Ready<'_>) -> Result<KitEnd, FileError>;
 /// What a slot load does with a DRUM entry's kit (ADR 0391).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KitLanding {
-    /// Over a kit with nothing to lose, or a DRUM Part's the guard asked
-    /// about: the slot's kit lands.
+    /// Over a kit with nothing to lose, or one the guard asked about: the
+    /// slot's kit lands.
     Land,
     /// A library load (its file's kit lands after, `land`), or a program
     /// change over an unsaved kit: the Part's stays.
     Keep,
-    /// A guarded load into a Part of another engine, whose kit no one asked
-    /// about: an unsaved one stays (out of play, ADR 0391 point 7), else
-    /// the slot's lands. Weighed after the load: a kit out of play can't
-    /// be its old slot's, so only one equal to the new slot's reads
-    /// otherwise, and landing that changes nothing.
-    Unasked,
+}
+
+/// The other Parts on a slot a Part saves over, by their kits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct SavedOver {
+    /// Their kit was the slot's and is no longer: UPDATE lands the new one.
+    pub moved: PartSet,
+    /// Their kit is their own edit, which the slot's new one would replace:
+    /// no UPDATE is offered (ADR 0402).
+    pub own: PartSet,
+}
+
+impl SavedOver {
+    const NONE: SavedOver = SavedOver {
+        moved: PartSet::EMPTY,
+        own: PartSet::EMPTY,
+    };
+}
+
+/// A Part's unsaved kit a slot's load would lose, by the question that
+/// asks about it (ADR 0402).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KitRisk {
+    /// A DRUM Part's: SAVE PART FIRST keeps it.
+    InPlay,
+    /// Kept on a Part of another engine, whose slot can't hold it: KIT NOT
+    /// IN LIBRARY.
+    OutOfPlay,
 }
 
 /// What a library save did with the Part's kit.
@@ -225,9 +248,9 @@ pub struct KitDoor {
     read_variety: ReadVariety,
     land_slot: fn(&mut Project, PartId, SlotId, KitLanding),
     restart: fn(&mut KitScan, Option<&mut Kit>),
-    lands_unsaved: fn(&Project, super::PartSource) -> bool,
+    kit_risk: fn(&Project, super::PartSource) -> Option<KitRisk>,
     kit_end: KitEndFn,
-    kit_moved: fn(&Project, PartSet, PartId) -> PartSet,
+    weigh_save: fn(&Project, PartSet, PartId) -> SavedOver,
     same_kit: fn(Option<&[u8]>, &crate::preset::Sound, Option<&Kit>) -> bool,
 }
 
@@ -265,10 +288,10 @@ impl KitDoor {
         read_variety: kern::read_variety,
         land_slot: kern::land_slot,
         restart: kern::restart,
-        lands_unsaved: kern::lands_unsaved,
+        kit_risk: kern::kit_risk,
         kit_end: kern::kit_end,
         same_kit: kern::same_kit,
-        kit_moved: kern::kit_moved,
+        weigh_save: kern::weigh_save,
     };
 
     /// `f` on the kit's table: bank 2's through the door on the unit,
@@ -420,19 +443,20 @@ impl KitDoor {
         Self::with(|door| (door.same_kit)(tail, sound, kit)).unwrap_or(tail.is_none())
     }
 
-    /// Of `parts`, those whose kit is their slot's (`KitSeen::InSlot`) and
-    /// not Part `saving`'s: its save to that slot moves them.
+    /// Part `saving` is to save over the slot `parts` play: whose kit that
+    /// moves, and whose it must not. Before the store: after it, a kit the
+    /// save moved reads `Unsaved` too.
     #[inline(never)]
     #[optimize(size)]
-    pub(super) fn kit_moved(project: &Project, parts: PartSet, saving: PartId) -> PartSet {
-        Self::with(|door| (door.kit_moved)(project, parts, saving)).unwrap_or(PartSet::EMPTY)
+    pub(super) fn weigh_save(project: &Project, parts: PartSet, saving: PartId) -> SavedOver {
+        Self::with(|door| (door.weigh_save)(project, parts, saving)).unwrap_or(SavedOver::NONE)
     }
 
-    /// `src`'s load would land a kit over its Part's unsaved one.
+    /// The unsaved kit `src`'s load would land a kit over, if any.
     #[inline(never)]
     #[optimize(size)]
-    pub(super) fn lands_unsaved(project: &Project, src: super::PartSource) -> bool {
-        Self::with(|door| (door.lands_unsaved)(project, src)).unwrap_or(false)
+    pub(super) fn kit_risk(project: &Project, src: super::PartSource) -> Option<KitRisk> {
+        Self::with(|door| (door.kit_risk)(project, src)).flatten()
     }
 
     /// Part `id`'s kit against the library.

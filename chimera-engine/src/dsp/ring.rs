@@ -207,12 +207,18 @@ pub fn first_reflection(step: u8) -> usize {
         .unwrap_or(0)
 }
 
+/// `lsbs` held to the i16 range: SSAT on the M7.
+#[inline(always)]
+fn saturate(lsbs: i32) -> i16 {
+    lsbs.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16
+}
+
 /// A delay or damper write: `x` (in LSBs) rounded to the nearest LSB,
 /// ties away from zero; saturates at the i16 range. The lines store plain
 /// i16 (Q3 over ±2.0) at a fixed 1 LSB.
 #[inline(always)]
 pub fn q_round_fixed(x: f32) -> i16 {
-    rnd(x).clamp(i16::MIN as i32, i16::MAX as i32) as i16
+    saturate(rnd(x))
 }
 
 /// An allpass state write under the deadband: `x` (in LSBs) truncated toward
@@ -220,7 +226,7 @@ pub fn q_round_fixed(x: f32) -> i16 {
 /// drain to exact zero, where rounding would hold it at a deadband.
 #[inline(always)]
 pub fn q_trunc_fixed(x: f32) -> i16 {
-    (x as i32).clamp(i16::MIN as i32, i16::MAX as i32) as i16
+    saturate(x as i32)
 }
 
 /// Below this many LSBs an allpass write truncates; from it up, it rounds.
@@ -232,13 +238,18 @@ pub const ALLPASS_DEADBAND_LSB: u16 = 6;
 
 /// An allpass state write: `x` (in LSBs) rounded from `ALLPASS_DEADBAND_LSB`
 /// up and truncated toward zero under it; saturates at the i16 range.
+///
+/// In half LSBs h, both are (h + carry) >> 1: rounding carries on a
+/// positive h, truncating on a negative one. So the carry is h ≥ 2·6, or
+/// −2·6 < h < 0: three sign bits, no compare, no branch (QUAD's ring
+/// writes eight a sample).
 #[inline(always)]
 pub fn q_allpass_fixed(x: f32) -> i16 {
-    if x.abs() >= f32::from(ALLPASS_DEADBAND_LSB) {
-        q_round_fixed(x)
-    } else {
-        q_trunc_fixed(x)
-    }
+    let edge = 2_i32 * i32::from(ALLPASS_DEADBAND_LSB) - 1_i32;
+    let halves = (x + x) as i32;
+    let signs = edge.wrapping_sub(halves) ^ halves ^ halves.wrapping_add(edge);
+    // The carry is the sign bit: an arithmetic shift makes it −1 or 0.
+    saturate(halves.wrapping_sub(signs >> (i32::BITS - 1_u32)) >> 1_u32)
 }
 
 /// SMEAR 1's depth D, a share of the ring's round trip (ADR 0121): the
@@ -659,7 +670,14 @@ impl Ring {
                     unroll!(M in [0, 1] {
                         let (j, c) = (3 * K + M, AP_COEF[K][M]);
                         let vd = blend!(bn[j], bo[j]);
-                        let vq = q_allpass_fixed(x + c * vd);
+                        // A SIZE fade's few ms truncate, as every write did
+                        // before ADR 0396: the fade is the ring's costliest
+                        // block, which the bus bills (ADR 0403).
+                        let vq = if XF {
+                            q_trunc_fixed(x + c * vd)
+                        } else {
+                            q_allpass_fixed(x + c * vd)
+                        };
                         if TRACK {
                             written |= vq;
                         }

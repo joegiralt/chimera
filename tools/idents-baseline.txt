@@ -164,7 +164,7 @@ chimera-core/src/ui/kit_groups.rs 27
 chimera-core/src/ui/learn.rs 11
 chimera-core/src/ui/led.rs 2
 chimera-core/src/ui/lfo_glyph.rs 29
-chimera-core/src/ui/library.rs 73
+chimera-core/src/ui/library.rs 72
 chimera-core/src/ui/meter.rs 8
 chimera-core/src/ui/midi/control.rs 34
 chimera-core/src/ui/midi/dispatch.rs 73
@@ -218,7 +218,7 @@ chimera-core/src/ui/page.rs 7
 chimera-core/src/ui/page_state.rs 16
 chimera-core/src/ui/param_dump.rs 15
 chimera-core/src/ui/param_out.rs 36
-chimera-core/src/ui/part_actions.rs 27
+chimera-core/src/ui/part_actions.rs 26
 chimera-core/src/ui/part_meter.rs 23
 chimera-core/src/ui/part_page.rs 12
 chimera-core/src/ui/part_voices.rs 25
@@ -249,7 +249,7 @@ chimera-core/src/ui/settings/mod.rs 60
 chimera-core/src/ui/settings/naming.rs 30
 chimera-core/src/ui/settings/part.rs 20
 chimera-core/src/ui/settings/prompt.rs 101
-chimera-core/src/ui/settings/replace.rs 13
+chimera-core/src/ui/settings/replace.rs 12
 chimera-core/src/ui/settings/tree.rs 24
 chimera-core/src/ui/settings/view.rs 67
 chimera-core/src/ui/settings/view/bands.rs 21
@@ -1279,7 +1279,7 @@ chimera-engine/src/project/codec.rs 17
 chimera-engine/src/project/codec/check.rs 63
 chimera-engine/src/project/codec/encode.rs 32
 chimera-engine/src/project/codec/kit.rs 20
-chimera-engine/src/project/guard.rs 30
+chimera-engine/src/project/guard.rs 29
 chimera-engine/src/project/ids.rs 7
 chimera-engine/src/project/kit_library.rs 14
 chimera-engine/src/project/kit_library/kern.rs 11

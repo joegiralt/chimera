@@ -250,7 +250,7 @@ impl Ask {
                 panel(&LoadLibrary { part }, *a.choice(), f)
             }
             Ask::LoadLibrary(LibraryAsk::Kit(n, c)) => {
-                let part = n.source().part();
+                let part = n.part();
                 panel(&KitUnsaved { part }, *c, f)
             }
             Ask::UpdateStale {

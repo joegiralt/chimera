@@ -16,6 +16,7 @@ chimera-midi = { path = "../chimera-midi" }
 hound = "3.5"
 libm = "0.2"
 object = { version = "0.36", default-features = false, features = ["read", "write", "std", "elf"] }
+png = "0.18"
 rayon = "1.11"
 rustfft = "6.4"
 serde = { version = "1.0", features = ["derive"] }

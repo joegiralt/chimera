@@ -36,6 +36,7 @@ mod nrpn_guide;
 mod plot;
 mod reference;
 mod reverb_clips;
+mod shots;
 mod sig;
 mod smart_eq_ab;
 mod stim;
@@ -122,6 +123,8 @@ usage: chimera-utils [flags] COMMAND …
   model-taps hall FITS [dens=…] [taps=FILE]
                            search HALL's tap fractions, the fits' knobs held
   model-fit VARIANT PROG … fit a `models` sketch (BURST v2) to programs
+  annotate-shots JOBS.json OUTDIR
+                           the manual's screenshots with numbered markers (README.md)
   beds write DIR [--n 8] [--secs 25] [--rate 24000]
                            bed<k>.wav: a linear chirp from 100 x 1.3^k Hz to 4x that
   beds check OUT.CHK BED.SRC …
@@ -359,6 +362,7 @@ fn run() -> Result<bool, String> {
             };
             mv::start(&cfg, &types)
         }
+        "annotate-shots" => shots::run(rest).map(|()| true),
         "beds" if rest.first().is_some_and(|c| c == "write") => {
             beds::write(&rest[1..]).map(|_| true)
         }
