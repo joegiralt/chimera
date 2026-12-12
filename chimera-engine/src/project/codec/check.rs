@@ -469,8 +469,7 @@ impl ProjectCheck {
                         .pool
                         .store_scratch(s, keep, end.cost.map(|_| t.kits.scratch()))
                     {
-                        Ok(Stored::Whole) => {}
-                        Ok(Stored::KitDropped) => self.lossy = true,
+                        Ok(stored) => self.lossy |= stored == Stored::KitDropped,
                         Err(_) => self.dropped_slots += 1,
                     }
                     Ok(())

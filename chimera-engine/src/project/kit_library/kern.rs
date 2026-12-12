@@ -12,10 +12,9 @@ use crate::params::EngineType;
 use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter, records_crc};
 
 use super::super::codec::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety};
-use super::super::{Origin, PartId, Project, SlotId};
+use super::super::{Origin, PartId, PartSet, Project, SlotId};
 use super::{
-    FileKit, KitBytes, KitCrc, KitEnd, KitFound, KitLanding, KitMark, KitScan, KitSeen, LoadVia,
-    Ready,
+    FileKit, KitBytes, KitCrc, KitEnd, KitFound, KitLanding, KitMark, KitScan, KitSeen, Ready,
 };
 
 /// `kit`'s records, and their CRC: the mark of what was written.
@@ -93,18 +92,17 @@ fn tail_crc(records: &[u8]) -> KitCrc {
     KitCrc(records_crc(records, |_| Ok(())))
 }
 
-/// `KitDoor::landing`: an unsaved kit stays unless the guard asked about
-/// it, which it does only on a DRUM Part (`lands_unsaved`); an out-of-play
-/// one keeps its edit, with no question and no loss.
+/// `KitDoor::kit_moved`.
 #[inline(never)]
 #[optimize(size)]
-pub(super) fn landing(project: &Project, part: PartId, via: LoadVia) -> KitLanding {
-    let asked = via == LoadVia::Guard && project.part(part).sound.engine() == EngineType::Drum;
-    if seen(project, part).unsaved() && !asked {
-        KitLanding::Keep
-    } else {
-        KitLanding::Land
-    }
+pub(super) fn kit_moved(project: &Project, parts: PartSet, saving: PartId) -> PartSet {
+    let kit = project.kits.kit(saving);
+    parts
+        .iter()
+        .filter(|&part| {
+            matches!(seen(project, part), KitSeen::InSlot(_)) && project.kits.kit(part) != kit
+        })
+        .fold(PartSet::EMPTY, PartSet::with)
 }
 
 /// `KitDoor::lands_unsaved`: a kit out of play (its Part plays another
@@ -315,7 +313,8 @@ fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> 
 #[inline(never)]
 #[optimize(size)]
 pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: KitLanding) {
-    if how == KitLanding::Keep || project.part(id).sound.engine() != EngineType::Drum {
+    let unsaved = how == KitLanding::Unasked && seen(project, id).unsaved();
+    if how == KitLanding::Keep || unsaved || project.part(id).sound.engine() != EngineType::Drum {
         return;
     }
     let Project {

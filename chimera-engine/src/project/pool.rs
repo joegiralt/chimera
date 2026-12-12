@@ -469,33 +469,30 @@ impl Pool {
         keep: bool,
         kit: Option<&Kit>,
     ) -> Result<Stored, PoolFull> {
-        // (the kept record, the kit)
-        const ATTEMPTS: [(bool, bool); 3] = [(true, true), (false, true), (false, false)];
+        // Attempt 0: the kept record and the kit; 1: the kit; 2: the Sound
+        // alone. One that would repeat the last (no record to keep, no kit to
+        // drop) is skipped.
         let mut stored = Ok(Stored::Whole);
-        for (with_record, with_kit) in ATTEMPTS {
-            if (with_record && !keep) || (!with_kit && kit.is_none()) {
+        for attempt in 0_u8..3_u8 {
+            if (attempt == 0_u8 && !keep) || (attempt == 2_u8 && kit.is_none()) {
                 continue;
             }
-            let kept = if with_record {
+            let kept = if attempt == 0_u8 {
                 &self.scratch_kept
             } else {
                 &KeptMap::EMPTY
             };
-            let what = if with_kit {
-                Stored::Whole
-            } else {
-                Stored::KitDropped
-            };
+            let with = kit.filter(|_| attempt < 2_u8);
             stored = self
                 .index
-                .store(
-                    &mut self.arena,
-                    s,
-                    &self.scratch,
-                    kept,
-                    kit.filter(|_| with_kit),
-                )
-                .map(|()| what);
+                .store(&mut self.arena, s, &self.scratch, kept, with)
+                .map(|()| {
+                    if attempt == 2_u8 {
+                        Stored::KitDropped
+                    } else {
+                        Stored::Whole
+                    }
+                });
             if stored.is_ok() {
                 break;
             }

@@ -36,7 +36,7 @@ pub(crate) use kit_library::kit_crc;
 pub use kit_library::kit_door_ok;
 pub use kit_library::{
     FileKit, KitBytes, KitCrc, KitDoor, KitEnd, KitFound, KitLanding, KitMark, KitPut, KitScan,
-    KitSeen, KitState, LoadVia, ReadKit,
+    KitSeen, KitState, ReadKit,
 };
 pub use kits::{FollowHold, Kits, PadLights};
 #[cfg(not(target_os = "none"))]
@@ -449,11 +449,9 @@ impl Project {
     pub(crate) fn save_part_to(&mut self, p: PartId, s: SlotId) -> Result<PartSet, PoolFull> {
         self.bump();
         let others = self.users(s);
-        // Those whose kit is the slot's: the save may move it (ADR 0391).
-        let kit_in_slot = others
-            .iter()
-            .filter(|&o| matches!(KitDoor::seen(self, o), KitSeen::InSlot(_)))
-            .fold(PartSet::EMPTY, PartSet::with);
+        // Those whose kit is the slot's and not this one's: the save moves
+        // it (ADR 0391).
+        let kit_moved = KitDoor::kit_moved(self, others, p);
         self.pool.store(
             s,
             &self.perf.parts[p.index()].sound,
@@ -468,15 +466,11 @@ impl Project {
             generation: self.pool.generation(s),
             crc: stored.crc(),
         };
-        Ok(others
+        let stale = others
             .iter()
-            .filter(|&o| {
-                o != p
-                    && (sound_status(self.part(o), &self.pool) == SoundStatus::Stale(s)
-                        || kit_in_slot.contains(o)
-                            && !matches!(KitDoor::seen(self, o), KitSeen::InSlot(_)))
-            })
-            .fold(PartSet::EMPTY, PartSet::with))
+            .filter(|&o| sound_status(self.part(o), &self.pool) == SoundStatus::Stale(s))
+            .fold(kit_moved, PartSet::with);
+        Ok(stale.without(p))
     }
 
     /// Replaces the Part's Sound; its mix stays. Refused if the Part moved
@@ -486,7 +480,13 @@ impl Project {
         if !c.holds(self) {
             return Err(ReplaceError::Changed);
         }
-        let landing = KitDoor::landing(self, c.target().part, LoadVia::Guard);
+        // The guard asked only over a DRUM Part's kit (ADR 0391 point 7).
+        let drum = self.part(c.target().part).sound.engine() == EngineType::Drum;
+        let landing = if drum {
+            KitLanding::Land
+        } else {
+            KitLanding::Unasked
+        };
         self.load_part(c.target(), landing)
     }
 
@@ -515,7 +515,7 @@ impl Project {
             }
             PartFrom::Init(e) => Origin::Init(e),
         };
-        let landing = KitDoor::landing(self, src.part, LoadVia::Program);
+        let landing = self.program_landing(src.part);
         self.bump();
         let i = src.part.index();
         core::mem::swap(&mut *self.perf.parts[i].sound, keep);
@@ -547,8 +547,21 @@ impl Project {
         if sound_status(self.part(src.part), &self.pool) == SoundStatus::Edited {
             return Err(ReplaceError::Changed);
         }
-        let landing = KitDoor::landing(self, src.part, LoadVia::Program);
+        let landing = self.program_landing(src.part);
         self.load_part(src, landing)
+    }
+
+    /// A program change's kit (ADR 0391 point 7), weighed before the load
+    /// moves the Origin: one with nothing to lose (its own slot's, the
+    /// default, the library's) takes a DRUM slot's; an unsaved one stays,
+    /// in play or not.
+    #[inline(always)]
+    fn program_landing(&self, part: PartId) -> KitLanding {
+        if KitDoor::seen(self, part).unsaved() {
+            KitLanding::Keep
+        } else {
+            KitLanding::Land
+        }
     }
 
     /// Only through `replace_part`, the program loads or a Part action.

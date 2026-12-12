@@ -62,7 +62,6 @@ impl PartStatus {
 /// Part `id`'s kit for its status: `Edited` only in play, on a DRUM
 /// Part.
 #[optimize(size)]
-#[inline(always)]
 pub fn kit_state(p: &Project, id: PartId) -> KitState {
     let drum = p.part(id).sound.engine() == crate::params::EngineType::Drum;
     if drum && KitDoor::seen(p, id).unsaved() {
