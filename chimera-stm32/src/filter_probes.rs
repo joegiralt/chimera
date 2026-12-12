@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The filter probes (`filter-probes`), linked though nothing calls them:
-//! `tools/loop_count.py` counts their loops in this ELF. Apart from the
+//! `chimera-tools loop-count` counts their loops in this ELF. Apart from the
 //! bench, whose areas have no room for their ~37 KB. Bank 2's, these
 //! tables with them: bank 1 holds no reference into it.
 
@@ -11,7 +11,7 @@ use chimera_engine::dsp::voice_fx::Ends;
 use chimera_engine::hw::BLOCK_SIZE;
 use chimera_engine::params::FilterParams;
 
-/// One block of one filter path, for `tools/loop_count.py`'s static count.
+/// One block of one filter path, for `chimera-tools loop-count`'s static count.
 type FilterProbe = fn(&mut Clean, &mut [f32; BLOCK_SIZE], &FilterParams);
 
 /// Every filter probe, kept in the ELF though nothing calls them.

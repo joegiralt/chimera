@@ -232,7 +232,7 @@ fn grain_bills_its_cost_and_keeps_the_voices() {
     }
 }
 
-/// ADR 0195: the VCA's gate bills `LPG_COST` (`tools/loop_count.py` on the
+/// ADR 0195: the VCA's gate bills `LPG_COST` (`chimera-tools loop-count` on the
 /// `filter-probes` ELF, `lpg_probe`) only while LPG, DECAY or STRIKE is
 /// above 0 or routed; at 0 a voice costs what it did. Its voices with SEM
 /// and the 2040 in front, ALGO INIT and VA INIT, on rev V and rev Y beside

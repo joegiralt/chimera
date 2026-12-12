@@ -259,7 +259,7 @@ impl AlgoEngine {
     /// A priced table operator under a fast pitch route (private #164): its
     /// block's start increment (`render_ramped`).
     pub const COST_RAMP: Cost = Cost(RAMP_CYCLES);
-    // Counted on the bench-algo ELF with tools/loop_count.py (ADR 0131): a
+    // Counted on the bench-algo ELF with chimera-tools loop-count (ADR 0131): a
     // SKIRT 1–3 FRMT's two lanes in spans (`run_formant::<3>`), SKIRT 0's
     // (`::<0>`), and with links the moving loop (`run_moving` and
     // `tick_at`'s longest path), each at its worst block for a grain clock

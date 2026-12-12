@@ -112,7 +112,7 @@ impl Described {
     }
 
     /// A small schema's mask, kept as its first `K` words (SETTINGS'
-    /// one, ORBIT's three): built once, from `describe`'s walk.
+    /// two, ORBIT's three): built once, from `describe`'s walk.
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.kept"))]
     pub(super) fn kept<const K: usize>(s: Schema, kept: &mut Option<[u32; K]>) -> Described {
         let words = *kept.get_or_insert_with(|| {

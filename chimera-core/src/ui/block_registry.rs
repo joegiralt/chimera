@@ -37,7 +37,7 @@ const EMPTY: ParamSlot = ParamSlot::EMPTY;
 pub use crate::ui::op_page::ALGO_OP_PAGES;
 
 /// The chains besides DEMO's leaves.
-const FIXED: [&ChainDef2; 27 + cfg!(feature = "usb-audio") as usize] = [
+const FIXED: [&ChainDef2; 28 + cfg!(feature = "usb-audio") as usize] = [
     &ALGO_CHAIN,
     &ALGO_FORMANT_CHAIN,
     &MODAL_PLUCK_CHAIN,
@@ -60,6 +60,7 @@ const FIXED: [&ChainDef2; 27 + cfg!(feature = "usb-audio") as usize] = [
     TEXT_LEAF.chain(),
     FOLLOW_LEAF.chain(),
     super::settings::leaves::ALGO_PAGES_LEAF.chain(),
+    super::settings::leaves::CAMERA_LEAF.chain(),
     PUSH_LEAF.chain(),
     ABOUT_LEAF.chain(),
     AUDIO_LOAD_LEAF.chain(),

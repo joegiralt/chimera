@@ -14,7 +14,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
-use chimera_core::dsp::tape_engine::{Tron, Way};
+use chimera_core::dsp::tape_engine::{Takes, Tron, Way};
 use core::mem::MaybeUninit;
 
 use chimera_core::block::{Block, DiskCode, ParamId};

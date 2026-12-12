@@ -283,7 +283,7 @@ fn from_card(
 
 /// The card read's buffer, in AXI (ADR 0341: it left D2 for the 12-voice
 /// pool), not on the stack: a door entry's depth is charged to every call through a
-/// pointer (`stack_depth.py`).
+/// pointer (`chimera-tools stack-depth`).
 struct ReadBuf(core::cell::UnsafeCell<core::mem::MaybeUninit<Buf>>);
 
 // SAFETY: only `from_card` reaches it, on the UI thread (see there).
