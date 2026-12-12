@@ -6,7 +6,7 @@ use chimera_hal::store::{ByteSink, StoreError};
 use crate::dsp::drum::types::Kit;
 use crate::midi_map::KeptMap;
 use crate::preset::Sound;
-use crate::storage::{RecordWriter, encode_sound};
+use crate::storage::{RecordWriter, encode_sound, records_crc};
 
 use super::super::arena::{ArenaWriter, Cost, Shift};
 use super::super::ids::SlotId;
@@ -139,11 +139,27 @@ fn encode_entry(
     if sound.map.is_empty() {
         crate::midi_in::put_kept(kept, w)?;
     }
-    // A DRUM Sound's kit last (ADR 0391); closed, none.
+    put_entry_kit(sound, kit, w)
+}
+
+/// A DRUM Sound's kit, last in its entry (ADR 0391); closed, none.
+#[optimize(size)]
+fn put_entry_kit(
+    sound: &Sound,
+    kit: Option<&Kit>,
+    w: &mut RecordWriter<'_>,
+) -> Result<(), StoreError> {
     if let Some(drum_kit) = kit.filter(|_| sound.engine() == crate::params::EngineType::Drum) {
         super::super::KitDoor::put(drum_kit, w)?;
     }
     Ok(())
+}
+
+/// The CRC of the kit records `sound` and `kit` would store: an entry
+/// holding them has this `EncodedSound::kit_crc`.
+#[optimize(size)]
+pub(crate) fn entry_kit_crc(sound: &Sound, kit: Option<&Kit>) -> u32 {
+    records_crc(&[], |w| put_entry_kit(sound, kit, w))
 }
 
 /// Counts bytes, keeping none.

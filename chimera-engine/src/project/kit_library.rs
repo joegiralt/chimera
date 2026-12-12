@@ -185,6 +185,7 @@ pub struct KitDoor {
     scan: fn(&mut KitScan, &Event<'_>, Option<&mut Kit>) -> Result<(), FileError>,
     found: fn(&KitScan) -> Result<KitFound, FileError>,
     land: fn(&mut Project, PartId, KitFound),
+    ready: fn(&mut Project, KitFound),
     seen: fn(&Project, PartId) -> KitSeen,
     put_variety: fn(&mut RecordWriter<'_>, Option<&Kit>) -> Result<(), StoreError>,
     read_variety: ReadVariety,
@@ -222,6 +223,7 @@ impl KitDoor {
         scan: kern::scan,
         found: kern::found,
         land: kern::land,
+        ready: kern::ready,
         seen: kern::seen,
         put_variety: kern::put_variety,
         read_variety: kern::read_variety,
@@ -311,13 +313,7 @@ impl KitDoor {
         e: &Event<'_>,
         kit: Option<&mut Kit>,
     ) -> Result<bool, FileError> {
-        let mine = matches!(
-            e,
-            Event::Record(
-                ReadTag::Known(RecordTag::Kit | RecordTag::KitSound | RecordTag::KitVariety),
-                _
-            )
-        );
+        let mine = matches!(e, Event::Record(ReadTag::Known(tag), _) if tag.is_kit());
         Self::with(|d| (d.scan)(scan, e, kit)).unwrap_or(Ok(()))?;
         Ok(mine)
     }
@@ -338,6 +334,14 @@ impl KitDoor {
     #[optimize(size)]
     pub(super) fn land(p: &mut Project, id: PartId, found: KitFound) {
         Self::with(|d| (d.land)(p, id, found));
+    }
+
+    /// The scratch kit as a library read found it, as it would land: a
+    /// whole kit's missing pad sounds from the scratch Sound's (ADR 0269).
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn ready(p: &mut Project, found: KitFound) {
+        Self::with(|d| (d.ready)(p, found));
     }
 
     /// Slot `slot`'s kit onto Part `id` after its Sound's load (ADR 0391).

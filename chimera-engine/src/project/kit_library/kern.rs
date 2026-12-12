@@ -221,13 +221,21 @@ pub(super) fn land(p: &mut Project, id: PartId, found: KitFound) {
     }
 }
 
+/// `KitDoor::ready`: a DRUM scratch Sound's whole kit takes its missing
+/// pad sounds from it; an absent kit is the default `scan` reset to.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn ready(p: &mut Project, found: KitFound) {
+    let sound = p.pool.scratch_ref();
+    if let (EngineType::Drum, FileKit::Whole(own)) = (sound.engine(), found.kit) {
+        fill_pad_sounds(p.kits.scratch_mut(), own, &sound.params);
+    }
+}
+
 /// Slot `slot`'s kit records: the entry's last.
 #[optimize(size)]
 fn slot_kit(project: &Project, slot: SlotId) -> Option<&[u8]> {
-    let entry = project.pool.get(slot)?;
-    let records = entry.records();
-    let tail = records.get(entry.kit_at()..)?;
-    (!tail.is_empty()).then_some(tail)
+    project.pool.get(slot)?.split_kit().1
 }
 
 /// Each record of `tail` through `scan`, onto `kit` if given.
@@ -279,7 +287,7 @@ pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: Ki
     let Some(entry) = pool.get(slot) else {
         return;
     };
-    let Some(tail) = entry.records().get(entry.kit_at()..) else {
+    let Some(tail) = entry.split_kit().1 else {
         return;
     };
     let scratch = kits.scratch_mut();

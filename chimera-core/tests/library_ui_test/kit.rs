@@ -79,11 +79,9 @@ fn save_part_first_keeps_the_kit_and_loads() {
     assert_eq!(r.ui.project().pool().sound_count(), slots + 2);
 }
 
-/// SAVE PART FIRST over a slot P2 plays: the Stale Parts' question comes
-/// once the load ends. Private #1060 dropped it with a kit question asked
-/// between the save and the load; since the slot holds the kit (ADR 0391)
-/// none is asked there, and a kit-only edit's question has no SAVE PART
-/// FIRST before it, so no path drops a waiting Stale Parts' question now.
+/// SAVE PART FIRST over a slot P2 plays, on a DRUM Part: the slot keeps the
+/// kit too (ADR 0391), so no kit question follows, and the Stale Parts'
+/// question comes once the load ends.
 #[test]
 fn save_part_first_asks_about_stale_parts_after_its_load() {
     use chimera_core::dsp::drum::types::{Machine, PadId};
@@ -121,5 +119,58 @@ fn save_part_first_asks_about_stale_parts_after_its_load() {
         r.ui.prompt_kind_for_test(),
         Some(AskKind::UpdateStale),
         "P2's slot moved on: asked once the load ended"
+    );
+}
+
+/// An ALGO Part keeping an edited kit from DRUM, its Sound edited, on a
+/// slot P2 plays: a DRUM library load asks SAVE PART FIRST, whose save
+/// (an ALGO slot) can't keep the kit, then the kit's question. That one
+/// dropped by a Part key takes the Stale Parts' question with it, and it
+/// never pops after a later load (private #1060).
+#[test]
+fn a_dropped_kit_question_drops_the_stale_parts_question() {
+    use chimera_core::project::{PartFrom, PartSource, ReplaceGuard};
+    let mut r = kit_rig();
+    let mut sound = Sound::init(EngineType::Algo);
+    sound.name = SoundName::new("SHARED").unwrap();
+    let slot = r.ui.project().pool().first_free().unwrap();
+    let template = r.ui.template();
+    let project = r.ui.project_mut();
+    project.pool_store(slot, &sound).unwrap();
+    for part in [P1, PartId::ALL[1]] {
+        let src = PartSource {
+            part,
+            from: PartFrom::Slot(slot),
+        };
+        let checked = match ReplaceGuard::check(project, template, src) {
+            Ok(checked) => checked,
+            Err(needs) => needs.into_pending().anyway(project),
+        };
+        project.replace_part(checked).unwrap();
+    }
+    r.edit_part();
+    r.start_load();
+    // SAVE PART FIRST is the pill it opens on.
+    tap(&mut r.ui, ButtonId::Edit);
+    assert_eq!(kit_asked(&r), Some(true), "the kit asks after the save");
+    r.press(ButtonId::B2);
+    assert!(!r.ui.prompt_open(), "dropped");
+    r.work();
+    // A later load, its questions answered REPLACE.
+    r.start_load();
+    for _ in 0..2 {
+        match kit_asked(&r) {
+            None => break,
+            Some(true) => r.turn(EncoderId::A, -1),
+            Some(false) => r.turn(EncoderId::A, 1),
+        }
+        tap(&mut r.ui, ButtonId::Edit);
+    }
+    r.work();
+    assert!(r.toast().starts_with("LOADED TO SLOT "));
+    assert_ne!(
+        r.ui.prompt_kind_for_test(),
+        Some(AskKind::UpdateStale),
+        "the dropped Stale Parts' question never pops"
     );
 }

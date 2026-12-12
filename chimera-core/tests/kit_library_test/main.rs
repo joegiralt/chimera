@@ -815,32 +815,3 @@ fn a_file_whose_engine_is_not_the_listed_one_is_changed() {
     let r = read(&mut st, &mut q, t, P1, file);
     assert!(matches!(r, Err(LibNote::Changed)), "read the listed engine");
 }
-
-/// A DRUM library file whose Sound a project slot already holds without
-/// its kit (a demo project's, or one saved before the kit was) still
-/// lands the file's kit: the load dedupes onto the slot.
-#[test]
-fn a_deduped_drum_load_still_lands_the_files_kit() {
-    let (mut saver, _) = drum_project();
-    edit_kit(&mut saver, P1);
-    let want = *saver.kit(P1);
-    let mut st = card();
-    let file = save_part(&mut st, &mut saver, P1);
-
-    // The file's Sound in a slot, without its kit, and Part 2 playing it.
-    let (mut project, template) = drum_project();
-    let mut snd = Sound::clone(&saver.part(P1).sound);
-    snd.name = SoundName::new("KITTEST").unwrap();
-    let slot = project.pool().first_free().unwrap();
-    project.pool_store(slot, &snd).unwrap();
-    let to = PartSource {
-        part: P2,
-        from: PartFrom::Slot(slot),
-    };
-    let onto = ReplaceGuard::check(&project, template, to).unwrap();
-    project.replace_part(onto).unwrap();
-    let reading = read(&mut st, &mut project, template, P2, file).unwrap();
-    let adopted = project.adopt(reading, None).unwrap();
-    assert!(adopted.deduped, "the slot should hold the file's Sound");
-    assert_eq!(*project.kit(P2), want);
-}

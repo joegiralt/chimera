@@ -400,7 +400,7 @@ fn a_missing_source_costs_nothing_and_loads_absent() {
     assert!(!need.on_card && need.held == 0);
     let exact = p
         .pool()
-        .needs(p.pool().first_free().unwrap(), scratch_of(&p));
+        .needs(p.pool().first_free().unwrap(), scratch_of(&p), None);
     set_free_to(&mut p, exact);
     let a = adopt(&mut p, Some(Staged::Missing(need.r))).unwrap();
     let id = p.pool().find_source(need.r).unwrap();
@@ -479,7 +479,7 @@ fn a_translated_file_bigger_than_its_estimate_refuses_cleanly() {
     let estimate = Cost::of(len as usize - HEADER_LEN - TRAILER_LEN + 16);
     let exact = p
         .pool()
-        .needs(p.pool().first_free().unwrap(), scratch_of(&p));
+        .needs(p.pool().first_free().unwrap(), scratch_of(&p), None);
     assert!(
         exact.bytes() > estimate.bytes(),
         "{} vs {}",
@@ -526,7 +526,7 @@ fn a_staged_sources_cost_over_budget_changes_nothing() {
     let need = read(&mut st, &mut p, file).unwrap().source.unwrap();
     let exact = p
         .pool()
-        .needs(p.pool().first_free().unwrap(), scratch_of(&p));
+        .needs(p.pool().first_free().unwrap(), scratch_of(&p), None);
     set_free_to(&mut p, exact);
     let before = counts(&p);
     let e = adopt(&mut p, Some(Staged::Read(need))).unwrap_err();

@@ -19,6 +19,7 @@ use crate::params::EngineType;
 use crate::preset::{MAX_SOUNDS, Sound};
 use crate::storage::{
     Crc32, Event, FileError, ReadTag, RecordTag, RecordWriter, SoundCheck, encode_sound,
+    records_crc,
 };
 
 use super::arena::{ArenaWriter, Cost, MAX_SOURCES};
@@ -31,7 +32,7 @@ mod index;
 mod rehead;
 mod source_ops;
 
-pub(super) use index::entry_len;
+pub(super) use index::{entry_kit_crc, entry_len};
 
 /// How long a load waits, at least, for the voices its kill fades to let
 /// go of the old sources, then for their holes to close and their slots to
@@ -365,12 +366,12 @@ impl Pool {
         self.arena.streams()
     }
 
-    /// What storing `sound` in `s` takes from the gap: its cost less the
-    /// slot's old Sound's.
+    /// What storing `sound`, and `kit` if DRUM, in `s` takes from the gap:
+    /// its cost less the slot's old Sound's.
     #[optimize(size)]
-    pub fn needs(&self, s: SlotId, sound: &Sound) -> Cost {
+    pub fn needs(&self, s: SlotId, sound: &Sound, kit: Option<&Kit>) -> Cost {
         self.index
-            .needs_len(s, entry_len(sound, &KeptMap::EMPTY, None))
+            .needs_len(s, entry_len(sound, &KeptMap::EMPTY, kit))
     }
 
     /// `needs` for a Sound already counted at `len` bytes.
@@ -531,6 +532,22 @@ impl<'a> EncodedSound<'a> {
     pub(crate) fn records(&self) -> &'a [u8] {
         self.bytes.get(NAME_LEN..).unwrap_or_default()
     }
+
+    /// `records()` split at its kit's: the Sound's, then the kit's if any.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(in crate::project) fn split_kit(&self) -> (&'a [u8], Option<&'a [u8]>) {
+        let records = self.records();
+        let mut at = 0;
+        while let Some(&[t0, t1, l0, l1]) = records.get(at..at + 4) {
+            if RecordTag::from_code(u16::from_le_bytes([t0, t1])).is_some_and(RecordTag::is_kit) {
+                let (sound, kit) = records.split_at(at);
+                return (sound, Some(kit));
+            }
+            at += 4 + usize::from(u16::from_le_bytes([l0, l1]));
+        }
+        (records, None)
+    }
 }
 
 impl EncodedSound<'_> {
@@ -557,8 +574,8 @@ impl EncodedSound<'_> {
     }
 
     /// `sound_crc` of the Sound decoded: the same bytes, hashed. Closed,
-    /// a map record isn't the Sound's: it isn't hashed (private #862). Out of
-    /// line: bank 1 holds every caller.
+    /// a map record isn't the Sound's: it isn't hashed (private #862); nor
+    /// is a kit's ever (`kit_crc`). Out of line: bank 1 holds every caller.
     #[inline(never)]
     #[optimize(size)]
     pub fn crc(&self) -> u32 {
@@ -568,17 +585,16 @@ impl EncodedSound<'_> {
         fn hash(c: &mut Crc32, b: &[u8]) {
             c.update(b);
         }
-        let (b, mut c) = (self.bytes, Crc32::new());
+        let b = self
+            .bytes
+            .get(..NAME_LEN + self.split_kit().0.len())
+            .unwrap_or(self.bytes);
+        let mut c = Crc32::new();
         let closed = !crate::midi_in::map_codec_open();
         let (mut at, mut from) = (NAME_LEN, 0);
         while let Some(&[t0, t1, l0, l1]) = b.get(at..at + 4) {
             let end = (at + 4 + usize::from(u16::from_le_bytes([l0, l1]))).min(b.len());
-            if closed
-                && matches!(
-                    u16::from_le_bytes([t0, t1]),
-                    0x001E | 0x001F | 0x0024..=0x0026
-                )
-            {
+            if closed && matches!(u16::from_le_bytes([t0, t1]), 0x001E | 0x001F) {
                 hash(&mut c, &b[from..at]);
                 from = end;
             }
@@ -614,7 +630,7 @@ impl EncodedSound<'_> {
     pub fn matches(&self, s: &Sound) -> bool {
         let (name, records) = self.bytes.split_at(NAME_LEN);
         // The kit's records, last, are weighed by `KitDoor::seen` (ADR 0391).
-        let records = records.get(..self.kit_at()).unwrap_or(records);
+        let records = records.get(..self.split_kit().0.len()).unwrap_or(records);
         if name != s.name.padded() {
             return false;
         }
@@ -631,19 +647,10 @@ impl EncodedSound<'_> {
             }
     }
 
-    /// Where its kit's records start in `records()`: its end if none.
-    #[inline(never)]
+    /// Its kit's records' CRC: `entry_kit_crc`'s for the kit it holds.
     #[optimize(size)]
-    pub(in crate::project) fn kit_at(&self) -> usize {
-        let records = self.records();
-        let mut at = 0;
-        while let Some(&[t0, t1, l0, l1]) = records.get(at..at + 4) {
-            if matches!(u16::from_le_bytes([t0, t1]), 0x0024..=0x0026) {
-                return at;
-            }
-            at += 4 + usize::from(u16::from_le_bytes([l0, l1]));
-        }
-        records.len()
+    pub(in crate::project) fn kit_crc(&self) -> u32 {
+        records_crc(self.split_kit().1.unwrap_or(&[]), |_| Ok(()))
     }
 
     /// Its map record onto `k`, if bank 2's closed door leaves it unread
@@ -686,7 +693,7 @@ impl EncodedSound<'_> {
     /// Each record, in order.
     #[optimize(size)]
     fn each(&self, mut f: impl FnMut(Event<'_>) -> Result<(), FileError>) -> Result<(), FileError> {
-        let mut r = &self.records()[..self.kit_at()];
+        let mut r = self.split_kit().0;
         while let [t0, t1, l0, l1, rest @ ..] = r {
             let len = usize::from(u16::from_le_bytes([*l0, *l1]));
             let tag = RecordTag::from_code(u16::from_le_bytes([*t0, *t1]));

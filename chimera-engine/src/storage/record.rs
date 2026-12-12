@@ -123,6 +123,15 @@ pub enum RecordTag {
 }
 
 impl RecordTag {
+    /// A kit's: last in a DRUM Sound's file or pool entry (ADR 0305, 0391).
+    #[inline(always)]
+    pub const fn is_kit(self) -> bool {
+        matches!(
+            self,
+            RecordTag::Kit | RecordTag::KitSound | RecordTag::KitVariety
+        )
+    }
+
     #[optimize(size)]
     pub const fn code(self) -> u16 {
         match self {

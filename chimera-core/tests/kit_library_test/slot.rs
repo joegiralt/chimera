@@ -158,3 +158,215 @@ fn a_slot_with_no_kit_leaves_the_parts() {
         );
     }
 }
+
+/// A DRUM Part's edited kit saved into a new slot: the slot.
+fn saved_to_a_slot(proj: &mut Project, part: PartId) -> chimera_core::project::SlotId {
+    use chimera_core::project::Origin;
+    let new_slot = part_actions(proj, part)
+        .iter()
+        .find(|action| matches!(action.kind(), PartActionKind::NewSlot(_)))
+        .unwrap();
+    proj.apply_part_action(new_slot).unwrap();
+    let Origin::Slot { slot, .. } = proj.part(part).origin() else {
+        panic!("saved to a slot");
+    };
+    slot
+}
+
+/// Part `part` loads `slot`, whatever the guard asks.
+fn load_slot(
+    proj: &mut Project,
+    template: TemplateCrc,
+    part: PartId,
+    slot: chimera_core::project::SlotId,
+) {
+    let src = PartSource {
+        part,
+        from: PartFrom::Slot(slot),
+    };
+    let confirmed = match ReplaceGuard::check(proj, template, src) {
+        Ok(confirmed) => confirmed,
+        Err(notice) => notice.into_pending().anyway(proj),
+    };
+    proj.replace_part(confirmed).unwrap();
+}
+
+/// ADR 0391 decision 1: a library load's slot holds the file's kit too.
+/// Another Part's load of that slot and RELOAD bring it, and after a
+/// project's save and load the Parts on it read Clean.
+#[test]
+fn a_library_loads_slot_holds_the_files_kit() {
+    use chimera_core::project::Origin;
+    let p3 = PartId::ALL[2];
+    let (mut saver, _) = drum_project();
+    edit_kit(&mut saver, P1);
+    let kit = *saver.kit(P1);
+    let mut st = card();
+    let file = save_part(&mut st, &mut saver, P1);
+
+    let (mut proj, template) = drum_project();
+    load(&mut st, &mut proj, template, P2, file);
+    assert_eq!(*proj.kit(P2), kit, "the file's kit lands");
+    let Origin::Slot { slot, .. } = proj.part(P2).origin() else {
+        panic!("a library load fills a slot");
+    };
+    load_slot(&mut proj, template, p3, slot);
+    assert_eq!(*proj.kit(p3), kit, "the library load's slot holds the kit");
+
+    proj.kit_mut(P2).set_tonal(Tonal::Off);
+    load_slot(&mut proj, template, P2, slot);
+    assert_eq!(*proj.kit(P2), kit, "RELOAD brings the file's kit back");
+
+    let mut card_state = Card::new();
+    let note = save_at(&mut card_state, &mut st, &mut proj, 1);
+    assert!(matches!(note, ProjectNote::Saved(_)), "{note:?}");
+    let (mut loaded, loaded_template) = Project::boxed();
+    let mut found = None;
+    let listed = list_projects(&mut card_state, &mut st, &mut |entry| found = Some(entry));
+    assert!(listed.note.is_none(), "{:?}", listed.note);
+    let entry = found.unwrap();
+    let from = ProjectSource::File {
+        id: entry.id,
+        vol: entry.vol,
+    };
+    let confirmed = ReplaceGuard::check(&loaded, loaded_template, from).unwrap();
+    let out = load_project(
+        &mut card_state,
+        &mut st,
+        &mut loaded,
+        confirmed,
+        &LoadLink::new(),
+    );
+    assert!(out.note.is_none(), "{:?}", out.note);
+    for part in [P2, p3] {
+        assert_eq!(*loaded.kit(part), kit, "{part:?}");
+        assert_eq!(part_status(&loaded, part), PartStatus::Clean, "{part:?}");
+    }
+}
+
+/// A library load dedupes onto a slot only when its Sound and its kit
+/// both match: the same file again shares the slot, while a slot holding
+/// the Sound with another kit doesn't take the file's.
+#[test]
+fn a_library_load_dedupes_on_the_sound_and_its_kit() {
+    use chimera_core::project::Origin;
+    let (mut saver, _) = drum_project();
+    edit_kit(&mut saver, P1);
+    let kit = *saver.kit(P1);
+    let mut st = card();
+    let file = save_part(&mut st, &mut saver, P1);
+
+    let (mut proj, template) = drum_project();
+    load(&mut st, &mut proj, template, P1, file);
+    let Origin::Slot { slot, .. } = proj.part(P1).origin() else {
+        panic!("a library load fills a slot");
+    };
+    let reading = read(&mut st, &mut proj, template, P2, file).unwrap();
+    let adopted = proj.adopt(reading, None).unwrap();
+    assert!(adopted.deduped, "the same Sound and kit share the slot");
+    assert_eq!(adopted.slot, slot);
+    assert_eq!(*proj.kit(P2), kit);
+
+    // The file's Sound in a slot with no kit: not the file's slot.
+    let (mut other, other_template) = drum_project();
+    let mut snd = Sound::clone(&saver.part(P1).sound);
+    snd.name = SoundName::new("KITTEST").unwrap();
+    let bare = other.pool().first_free().unwrap();
+    other.pool_store(bare, &snd).unwrap();
+    let reading = read(&mut st, &mut other, other_template, P2, file).unwrap();
+    let adopted = other.adopt(reading, None).unwrap();
+    assert!(!adopted.deduped, "a slot without the file's kit is another");
+    assert_eq!(*other.kit(P2), kit, "the file's kit lands");
+}
+
+/// An ALGO Part keeping an edited kit from DRUM: the kit is out of play
+/// (`KitState::Kept`), so a DRUM slot's load asks nothing. Asking would
+/// never end: an ALGO slot holds no kit, so SAVE PART FIRST can't keep it.
+#[test]
+fn a_kit_out_of_play_never_asks_before_a_slot_load() {
+    let (mut proj, template) = drum_project();
+    edit_kit(&mut proj, P1);
+    let slot = saved_to_a_slot(&mut proj, P1);
+    init(&mut proj, template, P2, EngineType::Drum);
+    // Another kit than the slot's, in no file.
+    edit_kit(&mut proj, P2);
+    proj.kit_mut(P2).set_tonal(Tonal::Off);
+    init(&mut proj, template, P2, EngineType::Algo);
+    let src = PartSource {
+        part: P2,
+        from: PartFrom::Slot(slot),
+    };
+    assert!(
+        ReplaceGuard::check(&proj, template, src).is_ok(),
+        "a kit out of play has nothing to save first"
+    );
+}
+
+/// The slot's first `Kit` record in `proj`'s project file, changed by
+/// `edit` (slots come before Parts).
+fn with_slot_kit(proj: &Project, edit: impl FnOnce(&mut Vec<u8>, usize, usize)) -> Vec<u8> {
+    let mut bytes = common::codec_util::encode_project(proj);
+    let offsets = record_offsets(&bytes);
+    let at = offsets
+        .iter()
+        .position(|&offset| u16::from_le_bytes([bytes[offset], bytes[offset + 1]]) == 0x0024)
+        .unwrap();
+    edit(&mut bytes, offsets[at], offsets[at + 1]);
+    fix_crc(&mut bytes);
+    bytes
+}
+
+/// A project `Slot` holding a kit in part (its `KitSound`s, no `Kit`) is
+/// refused by the first pass, before anything moves, not mid-load.
+#[test]
+fn a_slots_kit_in_part_is_refused_before_the_load() {
+    let (mut proj, _) = drum_project();
+    edit_kit(&mut proj, P1);
+    saved_to_a_slot(&mut proj, P1);
+    let bytes = with_slot_kit(&proj, |bytes, from, to| {
+        bytes.drain(from..to);
+    });
+    let (mut target, _) = Project::boxed();
+    assert_eq!(
+        common::codec_util::project_pass(&mut target, &bytes, false),
+        Err(FileError::Corrupt),
+        "the first pass refuses a slot's kit in part"
+    );
+}
+
+/// A slot's kit value this firmware reads as another makes the load lossy
+/// (ADR 0312), as a Part's does.
+#[test]
+fn a_slots_kit_read_as_another_is_lossy() {
+    let (mut proj, _) = drum_project();
+    edit_kit(&mut proj, P1);
+    saved_to_a_slot(&mut proj, P1);
+    let bytes = with_slot_kit(&proj, |bytes, from, to| {
+        bytes[from + 4..to].fill(0);
+    });
+    let (mut target, _) = Project::boxed();
+    let lossy = common::codec_util::decode_project_lossy(&bytes, &mut target).unwrap();
+    assert!(lossy, "an all-zero kit is not what a save writes");
+}
+
+/// ADR 0391: an entry's CRC is its Sound's, never its kit's, so a Part
+/// on a DRUM slot another Part saved over reads Stale, as any slot's.
+#[test]
+fn a_save_over_a_drum_slot_stales_its_other_part() {
+    let (mut proj, template) = drum_project();
+    edit_kit(&mut proj, P1);
+    let slot = saved_to_a_slot(&mut proj, P1);
+    load_slot(&mut proj, template, P2, slot);
+    let was = proj.part(P1).sound.params.filter.cutoff;
+    proj.edit_part(P1).sound.params.filter.cutoff = was * 0.5;
+    let over = part_actions(&proj, P1)
+        .iter()
+        .find(|action| action.kind() == PartActionKind::OverSlot(slot))
+        .unwrap();
+    proj.apply_part_action(over).unwrap();
+    assert_eq!(
+        sound_status(proj.part(P2), proj.pool()),
+        SoundStatus::Stale(slot),
+        "the other Part on the slot"
+    );
+}
