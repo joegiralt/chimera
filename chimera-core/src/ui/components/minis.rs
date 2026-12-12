@@ -67,7 +67,7 @@ where
         theme::TextSize::Normal => theme::LEVEL_BOTTOM_NORMAL,
         theme::TextSize::Large => theme::LEVEL_BOTTOM,
     };
-    let top = 2 * theme::ARC_CY - bottom;
+    let top = theme::ARC_CY - (bottom - theme::ARC_CY);
     let travel = bottom - top - w;
     let v = clampf(value, 0.0, 1.0);
     let rise = libm::roundf(v * travel as f32) as i32;

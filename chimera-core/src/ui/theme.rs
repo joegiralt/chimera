@@ -215,7 +215,8 @@ pub const XF_ENDS_GAP: i32 = 6;
 pub const STAFF_W: i32 = 60;
 pub const STAFF_X: i32 = SCREEN_W - MARGIN_X - STAFF_W;
 pub const STAFF_GAP: i32 = 8;
-pub const STAFF_KNEE: i32 = 5 * STAFF_GAP / 2;
+pub const STAFF_STEP: i32 = STAFF_GAP / 2;
+pub const STAFF_KNEE: i32 = 5 * STAFF_STEP;
 pub const STAFF_NOTE_X: i32 = STAFF_X + STAFF_W / 2 + 8;
 /// The WAVE glyph's scope: a frame flush with the right margin on the
 /// arc's centre line; the trace keeps `WAVE_PAD` px inside it.

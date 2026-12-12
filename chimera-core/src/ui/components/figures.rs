@@ -38,11 +38,18 @@ where
             theme::MID,
         );
     }
-    let y = note_y(step);
+    let y = staff_row(cy - libm::roundf(step * (gap / 2) as f32) as i32);
     let reach = libm::roundf(libm::fabsf(step)) as i32;
     let side = if step < 0.0 { -1 } else { 1 };
     for s in (4..=reach).step_by(2) {
-        draw::fill_rect(d, nx - 10, note_y((side * s) as f32), 21, 1, theme::MID);
+        draw::fill_rect(
+            d,
+            nx - 10,
+            staff_row(cy - side * s * gap / 2),
+            21,
+            1,
+            theme::MID,
+        );
     }
     draw::round_rect(d, nx - 6, y - gap / 2, 13, gap + 1, 4, theme::ACCENT);
     let (ax, c) = (nx - 16, theme::ACCENT);
@@ -63,14 +70,12 @@ where
     }
 }
 
-/// The row of a STAFF notehead `step` diatonic steps above the middle
-/// line: half a gap a step, but a pixel a step past `STAFF_KNEE` below it.
-pub fn note_y(step: f32) -> i32 {
-    let half = theme::STAFF_GAP / 2;
-    let y = theme::ARC_CY - libm::roundf(step * half as f32) as i32;
+/// Row `y` of the STAFF, half a gap a step from its middle line, closed up
+/// past `STAFF_KNEE` below it to a pixel a step.
+pub fn staff_row(y: i32) -> i32 {
     let knee = theme::ARC_CY + theme::STAFF_KNEE;
     if y > knee {
-        knee + (y - knee) / half
+        knee + (y - knee) / theme::STAFF_STEP
     } else {
         y
     }

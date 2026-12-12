@@ -17,7 +17,7 @@ mod title;
 
 pub use band::{GLYPH_GAP, TAPE_GAP, focus_band, focus_label_slot, status_font, viz_status};
 pub use cells::{Cell, Look, cell, cell_slots};
-pub use figures::note_y;
+pub use figures::staff_row;
 #[cfg(any(test, feature = "test-support"))]
 pub use gauge::glyph_box;
 pub use gauge::{

@@ -25,25 +25,25 @@ pub enum Glyph {
 
 /// `gauge`'s box as the firmware lays it out; `None`: no gauge.
 pub fn gauge_box(gauge: &Gauge) -> Option<Rect> {
-    let (x, y, w, h) = glyph_box(gauge)?;
-    Some(Rect::span(x, y, x + w, y + h))
+    let (left, top, width, height) = glyph_box(gauge)?;
+    Some(Rect::span(left, top, left + width, top + height))
 }
 
 impl Mirror {
-    /// Page `n`'s focused cell's gauge, shown as `how` says, as the focus
+    /// Page `page`'s focused cell's gauge, shown as `how` says, as the focus
     /// band would draw it (before it fits the gauge to the value).
     /// `None` as `show`'s.
-    pub fn gauge(&mut self, n: PageNo, how: Shown) -> Option<Gauge> {
-        self.show(n, how)?;
+    pub fn gauge(&mut self, page: PageNo, how: Shown) -> Option<Gauge> {
+        self.show(page, how)?;
         self.ui.update(UiTick::for_test());
         self.ui.frame_for_test(how.frame);
         Some(self.ui.focus_gauge_for_test(&SCOPE))
     }
 
-    /// Page `n`'s focused gauge alone on the page's ground, where the unit
+    /// Page `page`'s focused gauge alone on the page's ground, where the unit
     /// draws it at NORMAL (the editor's size), in the unit's colours.
-    pub fn glyph(&mut self, n: PageNo, how: Shown, fb: &mut Fb) -> Glyph {
-        let Some(gauge) = self.gauge(n, how) else {
+    pub fn glyph(&mut self, page: PageNo, how: Shown, fb: &mut Fb) -> Glyph {
+        let Some(gauge) = self.gauge(page, how) else {
             return Glyph::NotShown;
         };
         fb.0.fill(RawU16::from(theme::BG).into_inner());

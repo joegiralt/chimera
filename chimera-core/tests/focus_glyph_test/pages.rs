@@ -215,7 +215,9 @@ fn glyph_staff_page_moves_the_note() {
     let trnsp = ParamAddr::new(BlockRef::Algo, AlgoParams::TRANSPOSE);
     let ctx = SlotCtx::read(ui.params(), ui.selected_op());
     assert_eq!(view(ui.page_def(), 0, &ctx).addr(), Some(trnsp));
-    let note_y = |step: i32| chimera_core::ui::components::note_y(step as f32);
+    let note_y = |step: i32| {
+        chimera_core::ui::components::staff_row(theme::ARC_CY - step * theme::STAFF_STEP)
+    };
     for (semis, step) in [
         (0i8, 0),
         (1, 0),
