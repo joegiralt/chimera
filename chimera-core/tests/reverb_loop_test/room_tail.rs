@@ -288,6 +288,41 @@ fn room_rt60_tracks_decay_to_2_s() {
     }
 }
 
+/// LOOPS and DIFFUSE up don't shorten DECAY 1's 1 kHz octave: it read 10-18 %
+/// short at θ 90° and DIFFUSE 1 (private #373), now within 10 % of 2.0 s.
+/// At DECAY ¼ the law already reads 9 % long with LOOPS at 0, and LOOPS up
+/// may add 5 % at most there (the coupling is a fixed rate, ADR 0397).
+#[test]
+fn room_rt60_holds_at_high_loops_and_diffuse() {
+    let mut room = params(1.0);
+    (room.damping, room.smear, room.time) = (0.0, 0.0, 1.0);
+    for (loops, diffuse, size) in [
+        (1.0, 1.0, 0.0),
+        (1.0, 1.0, 0.5),
+        (1.0, 1.0, 1.0),
+        (0.5, 1.0, 0.5),
+        (1.0, 0.5, 0.0),
+    ] {
+        (room.shape, room.diffuse, room.size) = (loops, diffuse, size);
+        let rt = band_rt60(&room, 1_000.0);
+        println!("LOOPS {loops} DIFFUSE {diffuse} SIZE {size}: 1 kHz RT60 {rt:.3} s");
+        assert!(
+            (rt / 2.0 - 1.0).abs() <= 0.1,
+            "LOOPS {loops} DIFFUSE {diffuse} SIZE {size}: {rt} s against 2.0"
+        );
+    }
+    (room.diffuse, room.size, room.time) = (1.0, 0.5, 0.25);
+    room.shape = 0.0;
+    let uncoupled = band_rt60(&room, 1_000.0);
+    room.shape = 1.0;
+    let coupled = band_rt60(&room, 1_000.0);
+    println!("DECAY 0.25: LOOPS 0 {uncoupled:.3} s, LOOPS 1 {coupled:.3} s");
+    assert!(
+        coupled <= 1.05 * uncoupled,
+        "DECAY 0.25: LOOPS 1 reads {coupled} s against {uncoupled} at LOOPS 0"
+    );
+}
+
 /// DAMP is in the loop: 1.5 kHz against 10 kHz shortens the 4 kHz octave
 /// by 30 % or more and leaves 500 Hz within 5 %. TONE is at the input: 10
 /// → 2.5 kHz pulls the tail's centroid down, its 1 kHz RT60 within 5 %.
@@ -408,4 +443,37 @@ fn round_trip_moves_at_most_5_ms_per_crossfade() {
         }
     }
     panic!("never landed");
+}
+
+/// The meter reads a known decay: white noise for 1 s, then falling 60 dB
+/// in `rt60` s, four seeds, through `band_rt60`'s own estimator (ADR 0397).
+fn known_decay_rt60(rt60: f32) -> f32 {
+    let cut = SR as usize;
+    let runs: Vec<(Vec<f32>, Vec<f32>)> = (0u32..4)
+        .map(|seed| {
+            let channel = |salt| {
+                let mut noise = Noise(0x1234 + seed * 2 + salt);
+                (0..cut + (2.0 * rt60 * SR as f32) as usize)
+                    .map(|idx| {
+                        let secs = idx.saturating_sub(cut) as f32 / SR as f32;
+                        0.25 * noise.next() * 10f32.powf(-3.0 * secs / rt60)
+                    })
+                    .collect::<Vec<f32>>()
+            };
+            (channel(0), channel(1))
+        })
+        .collect();
+    octave_rt60(&runs, cut, 1_000.0)
+}
+
+#[test]
+fn the_rt60_meter_reads_a_known_decay() {
+    for rt60 in [1.0, 2.0, 4.0] {
+        let read = known_decay_rt60(rt60);
+        println!("known {rt60} s: read {read:.3} s");
+        assert!(
+            (read / rt60 - 1.0).abs() <= 0.015,
+            "{read} s against a known {rt60} s"
+        );
+    }
 }
