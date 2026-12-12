@@ -760,6 +760,43 @@ fn stepped_targets_index_and_bin() {
     assert_eq!(r.stored(P1, MORPH), s.max, "the MSB's top bin");
 }
 
+/// Whole-valued, more than 128 values (OP FRMT and BW, PITCH's FINE, VA's
+/// FINE 1 and 2): a CC jump from end to end lands on the target's last
+/// value and back on its first (private #522). Each glides as a knob,
+/// never through the bins, whose one move is at most 127 steps
+/// (`cc_bin`): no stepped-motion target may span more.
+#[test]
+fn a_cc_jump_crosses_a_wide_stepped_target() {
+    use chimera_core::block::Motion;
+    let mut wide = 0;
+    for engine in EngineType::ALL {
+        for block in BlockRef::ALL {
+            for spec in block.specs() {
+                let addr = ParamAddr::new(block, spec.id);
+                let steps = spec.max - spec.min + 1.0;
+                let Some(mappable) = Mappable::new(addr) else {
+                    continue;
+                };
+                let binned = matches!(spec.motion(), Motion::Stepped(_));
+                assert!(!binned || steps <= 128.0, "{addr:?}: {steps} bins");
+                if spec.kind != ParamKind::Stepped || steps <= 128.0 || !mappable.live(engine) {
+                    continue;
+                }
+                wide += 1;
+                let mut rig = Rig::new(Sound::plain_init(engine));
+                rig.bind(P1, cc_input(20, CcKind::Absolute(Takeover::Jump)), addr);
+                for (value, end) in [(0, spec.min), (127, spec.max), (0, spec.min)] {
+                    let event = rig.cc(P1, 20, value);
+                    rig.pass(&[event]);
+                    rig.passes(250);
+                    assert_eq!(rig.stored(P1, addr), end, "{engine:?} {addr:?} at {value}");
+                }
+            }
+        }
+    }
+    assert!(wide >= 5, "{wide}");
+}
+
 /// An NRPN bound relative turns as detents; one bound IncDec steps on
 /// CC 96 / 97 (private #820).
 #[test]

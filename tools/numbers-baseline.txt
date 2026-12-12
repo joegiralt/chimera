@@ -46,7 +46,7 @@ chimera-core/src/ui/mod_grid/state.rs 4
 chimera-core/src/ui/nav/settings_at.rs 2
 chimera-core/src/ui/notes.rs 5
 chimera-core/src/ui/notes/chorus.rs 26
-chimera-core/src/ui/op_page.rs 14
+chimera-core/src/ui/op_page.rs 10
 chimera-core/src/ui/orbit/cells.rs 2
 chimera-core/src/ui/orbit/draw/chrd_page.rs 4
 chimera-core/src/ui/orbit/draw/orb_page.rs 4

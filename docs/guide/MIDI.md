@@ -656,7 +656,7 @@ On DIN an ALGO Sound is 235 cells and takes about 0.55 s; the other engines have
 
 - A request while ECHO is off gets no answer. PARAM OUT need not be on.
 - A `pp` naming no Part (a number past 6, a channel no Part is on, any other value) gets no answer.
-- If the Part loads another Sound while its dump is going out, the dump starts again from the first cell, so the last complete run before the end message is the Sound that plays. A second request on the same port replaces the first.
+- If the Part loads another Sound while its dump is going out, the dump starts again from the first cell, so the last complete run before the end message is the Sound that plays. A request while a dump is going out on the same port waits its turn: each other Part asked for is dumped once, in Part order, after the one going out. Asking again for the Part already going out does not restart it.
 - The dump is the cells' values only. It does not carry the mod matrix's routes, the MIDI map, the Sound's name, the Part's LEVEL and PAN, or the project's effects: it is not a way to move a Sound between units.
 
 ## USB MIDI and audio

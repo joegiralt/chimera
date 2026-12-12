@@ -490,6 +490,36 @@ fn delete_names_the_control() {
     assert_eq!((q.as_str(), r.as_str()), ("DELETE NRPN 10:3?", "CUTOFF"));
 }
 
+/// Two SysEx bindings learned from one box (the value at the same byte)
+/// read apart: each row's word is its key's low hex digits in place of
+/// JUMP, the kind every SysEx control has, and no wider than PICKUP, which
+/// a CC row's word already is (private #890).
+#[test]
+fn sysex_rows_tell_apart() {
+    use chimera_core::midi_map::SxKey;
+    use chimera_core::ui::draw::text_width;
+    use chimera_midi::sxmap::Shape;
+    use theme::{FONT_LABEL, LABEL_TRACKING};
+    let shape = Shape::new(7, false, false).unwrap();
+    let sx = |key| Input::SysEx(SxKey::new(shape, key).unwrap());
+    let reso = ParamAddr::new(BlockRef::Filter, FilterParams::RESONANCE);
+    let ui = page(&[bind(sx(0x1234_3F2A), CUTOFF), bind(sx(0x1234_0B07), reso)]);
+    let rows = [row(&ui, 0), row(&ui, 1)];
+    assert_eq!(
+        rows.map(|row| (row.0, row.1)),
+        [
+            ("SYSEX 9  CUTOFF".into(), "\u{b7}3F2A".into()),
+            ("SYSEX 9  RESO".into(), "\u{b7}0B07".into()),
+        ]
+    );
+    assert_eq!(focus(&ui, 0).0, "ABSOLUTE \u{b7} JUMPS TO THE KNOB");
+    let width = |text: &str| text_width(&FONT_LABEL, text, LABEL_TRACKING);
+    for digit in "0123456789ABCDEF".chars() {
+        let widest: String = core::iter::once('\u{b7}').chain([digit; 4]).collect();
+        assert!(width(&widest) <= width("PICKUP"), "{widest}");
+    }
+}
+
 // The pickup hint and learn's DONE on the sound pages.
 
 /// Part 1 on INIT Algo, empty map, on the page `def_id` and its first
