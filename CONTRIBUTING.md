@@ -37,7 +37,7 @@ The pull requests here work like this:
 - It says what changed and how it was checked.
 - Commit messages are short and plain, with no `fix:`-style prefixes.
 - `just check` passes first.
-- Nothing private goes in: `python3 -I tools/oss_export.py scan .
+- Nothing private goes in: `cargo run -q -p chimera-tools -- scan .
   --no-deny` fails on emails, keys, home paths, audio and patch banks, and
   CI runs it. Run it before each push: it reads the last commit and the
   working tree, not the commits before.
@@ -75,7 +75,7 @@ These hold for every change, and the checks enforce most of them.
   0348). An exception is `#[expect(lint, reason = "why")]`, never a bare
   `#[allow]`. The lints too big to clean at once (unwraps, casts, `let
   _`, wildcard arms and more) are per-file ratchets like the names':
-  `tools/lint_ratchet.py`, its baselines in `tools/*-baseline.txt`, never
+  `chimera-tools lint-ratchet`, its baselines in `tools/*-baseline.txt`, never
   silenced (`LINTS_LOWER=1 just clippy-main` lowers them; chimera#30
   burns them down).
 - No heap allocation in the audio callback. The audio thread never

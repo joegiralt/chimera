@@ -164,22 +164,6 @@ impl Way {
         Way::Wave,
     ];
 
-    /// Plays a source of `shape`: WAVE a wave table alone, TRON no zone set
-    /// (per-key zones are the streamed TRON's, spec § 8), the rest any.
-    pub fn plays(self, shape: Shape) -> bool {
-        match self {
-            Way::Wave => shape == Shape::Transwave,
-            Way::Tron => shape != Shape::ZoneSet,
-            Way::One | Way::Loop | Way::Ping | Way::Scrub | Way::Stretch => true,
-        }
-    }
-
-    /// Some shape it doesn't play (`plays`).
-    #[inline(always)]
-    pub fn picky(self) -> bool {
-        !(self.plays(Shape::Plain) && self.plays(Shape::Transwave) && self.plays(Shape::ZoneSet))
-    }
-
     pub const fn of(m: TapeMachine, d: Direction, tron: Tron) -> Way {
         match (m, d, tron) {
             (TapeMachine::Walk, Direction::Forward | Direction::Reverse, Tron::Off) => Way::One,
@@ -224,6 +208,55 @@ impl Way {
             Way::One | Way::Loop | Way::Tron | Way::Stretch => true,
             Way::Ping | Way::Scrub | Way::Wave => false,
         }
+    }
+}
+
+/// The sources a note takes: its path, and TRON's tape on it (on ONE's
+/// path, LOOP's or PING's). Built from the machine, DIRECTION and TRON
+/// together, so TRON around a loop is never read as plain LOOP (private
+/// #760).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Takes {
+    way: Way,
+    tron: Tron,
+}
+
+impl Takes {
+    /// TRANSWAVE's.
+    pub const WAVE: Takes = Takes::of(TapeMachine::Wave, Direction::Forward, Tron::Off);
+
+    /// TRON runs on WALK alone.
+    pub const fn of(machine: TapeMachine, direction: Direction, tron: Tron) -> Takes {
+        let tron = match (machine, tron) {
+            (TapeMachine::Walk, Tron::On) => Tron::On,
+            (TapeMachine::Walk, Tron::Off)
+            | (TapeMachine::Scrub | TapeMachine::Stretch | TapeMachine::Wave, _) => Tron::Off,
+        };
+        Takes {
+            way: Way::of(machine, direction, tron),
+            tron,
+        }
+    }
+
+    pub const fn way(self) -> Way {
+        self.way
+    }
+
+    /// Plays a source of `shape`: WAVE a wave table alone, TRON no zone set
+    /// on any path (per-key zones are the streamed TRON's, spec § 8), the
+    /// rest any.
+    pub fn plays(self, shape: Shape) -> bool {
+        match (self.way, shape) {
+            (Way::Wave, _) => shape == Shape::Transwave,
+            (_, Shape::ZoneSet) => self.tron == Tron::Off,
+            (Way::One | Way::Loop | Way::Ping | Way::Tron | Way::Scrub | Way::Stretch, _) => true,
+        }
+    }
+
+    /// Some shape it doesn't play (`plays`).
+    #[inline(always)]
+    pub fn picky(self) -> bool {
+        !(self.plays(Shape::Plain) && self.plays(Shape::Transwave) && self.plays(Shape::ZoneSet))
     }
 }
 
@@ -469,6 +502,11 @@ impl TapeEngineParams {
     /// The deck's path for this machine, DIRECTION and TRON.
     pub const fn way(&self) -> Way {
         Way::of(self.machine, self.direction, self.tron)
+    }
+
+    /// The sources its notes take (`Takes`).
+    pub const fn takes(&self) -> Takes {
+        Takes::of(self.machine, self.direction, self.tron)
     }
 
     /// The SLICE a note plays: OFF while SLICE is on hold (ADR 0199, on

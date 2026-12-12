@@ -71,7 +71,7 @@ impl SourceState {
             notes: None,
         };
         match pool.source_view(r) {
-            Some(v) if wave::playable(p.way(), &v) => held,
+            Some(v) if wave::playable(p.takes(), &v) => held,
             Some(_) if p.machine == TapeMachine::Wave => SourceState::NotWaveTable,
             None if pool.streamed(r) => match tape_engine::needs_ram(p) {
                 Some(n) => SourceState::NeedsRam(n),
@@ -218,6 +218,7 @@ impl SourceState {
             SourceState::Absent(Absence::StreamsFull) => crate::ui::source_cell::STREAMS_FULL,
             SourceState::Absent(Absence::Fragmented) => crate::ui::source_cell::FRAGMENTED,
             SourceState::Absent(Absence::NeedsRam(r)) => crate::ui::source_cell::refusal_words(r),
+            SourceState::Absent(Absence::Unsealed) => crate::ui::source_cell::UNSEALED,
             SourceState::Damaged => crate::ui::source_cell::FILE_DAMAGED,
             SourceState::NotWaveTable => "NEEDS A WAVE TABLE",
             SourceState::ZonesOnTron => "ZONES: NOT TRON",
@@ -244,7 +245,9 @@ impl SourceState {
             SourceState::Absent(Absence::NeedsRam(r)) => {
                 buf.write_str(crate::ui::source_cell::refusal_cell(r))
             }
-            SourceState::Damaged => buf.write_str("BAD FILE"),
+            SourceState::Damaged | SourceState::Absent(Absence::Unsealed) => {
+                buf.write_str("BAD FILE")
+            }
             SourceState::NotWaveTable => buf.write_str("NO WAVE"),
             SourceState::ZonesOnTron => buf.write_str("ZONES"),
             SourceState::NeedsRam(_) => buf.write_str("RAM"),

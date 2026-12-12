@@ -4,7 +4,8 @@
 //! SETTINGS › PERSONALIZE › THEME: backlight, panel gamma, accent and
 //! ground (ADR 0033), light mode (ADR 0126), whether focus bands show gesture hints (ADR
 //! 0086), how the chain map draws sub-pages (ADR 0145), and the text size
-//! (ADR 0154), and whether a live hit moves KIT's pad (ADR 0268).
+//! (ADR 0154), whether a live hit moves KIT's pad (ADR 0268), and the
+//! panel's refresh for filming (CAMERA, ADR 0398).
 //!
 //! The values, their disk codes and the THEME block; what they look like
 //! (colours, PWM duty, the panel's gamma tables) is the UI's
@@ -307,6 +308,51 @@ impl AlgoFirst {
     pub const ALL: [AlgoFirst; 2] = [AlgoFirst::Parameter, AlgoFirst::Operator];
 }
 
+/// CAMERA (ADR 0398): the panel's refresh for filming it. A rate whose
+/// frames fill the camera's exposure whole leaves no frame-to-frame ripple.
+/// The values are the mains standard the camera's anti-flicker setting
+/// names. Disk codes are frozen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Camera {
+    /// The refresh the panel has always had.
+    Off,
+    /// 30 or 60 fps, a 1/60 or 1/120 s shutter.
+    Hz60,
+    /// 25 or 50 fps, a 1/50 or 1/100 s shutter.
+    Hz50,
+}
+
+impl DiskCode for Camera {
+    fn disk_code(self) -> u8 {
+        match self {
+            Camera::Off => 0,
+            Camera::Hz60 => 1,
+            Camera::Hz50 => 2,
+        }
+    }
+
+    fn disk_ident(self) -> &'static str {
+        match self {
+            Camera::Off => "OFF",
+            Camera::Hz60 => "60HZ",
+            Camera::Hz50 => "50HZ",
+        }
+    }
+
+    fn from_disk_code(code: u8) -> Option<Self> {
+        match code {
+            0 => Some(Camera::Off),
+            1 => Some(Camera::Hz60),
+            2 => Some(Camera::Hz50),
+            _ => None,
+        }
+    }
+}
+
+impl Camera {
+    pub const ALL: [Camera; 3] = [Camera::Off, Camera::Hz60, Camera::Hz50];
+}
+
 /// Ground lift in RGB565 levels, −2..=4: green (6-bit) moves one level per
 /// step, red and blue follow at half that, so the ground stays neutral and
 /// every step differs (−2 is pure black; +4 is `#181818`, still well below
@@ -406,6 +452,8 @@ pub struct ThemeSettings {
     pub pad_follow: PadFollow,
     /// Which of ALGO's views OSC opens on.
     pub algo_first: AlgoFirst,
+    /// The panel's refresh, for filming it.
+    pub camera: Camera,
 }
 
 impl Default for ThemeSettings {
@@ -428,6 +476,7 @@ impl ThemeSettings {
         text: TextSize::Normal,
         pad_follow: PadFollow::Idle,
         algo_first: AlgoFirst::Parameter,
+        camera: Camera::Off,
     };
 
     /// TEAL at ground 0: the palette the renderer draws, unchanged.
@@ -447,6 +496,7 @@ impl ThemeSettings {
     pub const TEXT: ParamId = ParamId(8);
     pub const FOLLOW: ParamId = ParamId(9);
     pub const ALGO_FIRST: ParamId = ParamId(10);
+    pub const CAMERA: ParamId = ParamId(11);
 }
 
 const GAMMA_NAMES: [&str; 3] = ["PANEL", "SOFT", "PUNCH"];
@@ -460,13 +510,14 @@ const TEXT_NAMES: [&str; 2] = ["NORMAL", "LARGE"];
 const FOLLOW_NAMES: [&str; 3] = ["OFF", "IDLE", "ALWAYS"];
 /// As the cell and the band show them: PARAMETER is too wide for the band.
 const ALGO_FIRST_NAMES: [&str; 2] = ["PARAMS", "OPS"];
+const CAMERA_NAMES: [&str; 3] = ["OFF", "60 HZ", "50 HZ"];
 
 const _: () = assert!(BRIGHT_IDENTS.len() == THEME_SPECS[0].max as usize + 1);
 const _: () = assert!(BLACK_IDENTS.len() == THEME_SPECS[3].max as usize + 1);
 
 /// Choices by index: BRIGHT 0..=18 (10..100 %), BLACK 0..=6 (−2..+4). The
 /// defaults are the chosen look: 70, PUNCH, TEAL, −2.
-pub static THEME_SPECS: [ParamSpec; 11] = [
+pub static THEME_SPECS: [ParamSpec; 12] = [
     ParamSpec::choice(
         0,
         "BRIGHT",
@@ -588,6 +639,17 @@ pub static THEME_SPECS: [ParamSpec; 11] = [
     )
     .ident("ALGO_FIRST")
     .glyph(crate::glyph::FocusGlyph::None),
+    // A SYSTEM from before CAMERA has none: OFF.
+    ParamSpec::choice(
+        11,
+        "CAMERA",
+        ValFmt::Names(&CAMERA_NAMES),
+        2.0,
+        0.0,
+        Change::Snap,
+    )
+    .ident("CAMERA")
+    .glyph(crate::glyph::FocusGlyph::None),
 ];
 
 impl Block for ThemeSettings {
@@ -609,6 +671,7 @@ impl Block for ThemeSettings {
             Self::TEXT => self.text as u8 as f32,
             Self::FOLLOW => self.pad_follow as u8 as f32,
             Self::ALGO_FIRST => f32::from(self.algo_first.disk_code()),
+            Self::CAMERA => f32::from(self.camera.disk_code()),
             _ => 0.0,
         }
     }
@@ -632,6 +695,11 @@ impl Block for ThemeSettings {
             Self::ALGO_FIRST => {
                 self.algo_first = AlgoFirst::ALL[(i as usize).min(AlgoFirst::ALL.len() - 1)]
             }
+            Self::CAMERA => {
+                if let Some(&camera) = Camera::ALL.get(usize::from(i)) {
+                    self.camera = camera;
+                }
+            }
             _ => {}
         }
     }
@@ -646,6 +714,7 @@ impl Block for ThemeSettings {
             Self::TEXT => Some(self.text.disk_code()),
             Self::FOLLOW => Some(self.pad_follow.disk_code()),
             Self::ALGO_FIRST => Some(self.algo_first.disk_code()),
+            Self::CAMERA => Some(self.camera.disk_code()),
             _ => None,
         }
     }
@@ -660,6 +729,7 @@ impl Block for ThemeSettings {
             Self::TEXT => Some(self.text.disk_ident()),
             Self::FOLLOW => Some(self.pad_follow.disk_ident()),
             Self::ALGO_FIRST => Some(self.algo_first.disk_ident()),
+            Self::CAMERA => Some(self.camera.disk_ident()),
             _ => None,
         }
     }
@@ -676,6 +746,7 @@ impl Block for ThemeSettings {
             Self::ALGO_FIRST => {
                 apply_code(AlgoFirst::from_disk_code(code), |a| self.algo_first = a)
             }
+            Self::CAMERA => apply_code(Camera::from_disk_code(code), |camera| self.camera = camera),
             _ => false,
         }
     }

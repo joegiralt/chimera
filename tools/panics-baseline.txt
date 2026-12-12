@@ -100,7 +100,7 @@ chimera-core/src/ui/nav/settings_at.rs 6
 chimera-core/src/ui/nav/steps.rs 1
 chimera-core/src/ui/notes.rs 48
 chimera-core/src/ui/notes/chorus.rs 2
-chimera-core/src/ui/op_page.rs 9
+chimera-core/src/ui/op_page.rs 3
 chimera-core/src/ui/orbit/cells.rs 15
 chimera-core/src/ui/orbit/draw.rs 11
 chimera-core/src/ui/orbit/draw/chrd_page.rs 1
@@ -111,7 +111,7 @@ chimera-core/src/ui/orbit/draw/ring_page.rs 3
 chimera-core/src/ui/orbit/mod.rs 9
 chimera-core/src/ui/orbit/pages.rs 1
 chimera-core/src/ui/orbit_input.rs 2
-chimera-core/src/ui/param_dump.rs 7
+chimera-core/src/ui/param_dump.rs 3
 chimera-core/src/ui/param_out.rs 5
 chimera-core/src/ui/part_meter.rs 2
 chimera-core/src/ui/part_voices.rs 2
@@ -124,7 +124,7 @@ chimera-core/src/ui/render.rs 19
 chimera-core/src/ui/renderer.rs 13
 chimera-core/src/ui/renderer/cells.rs 9
 chimera-core/src/ui/renderer/focus.rs 2
-chimera-core/src/ui/renderer/viz_draw.rs 30
+chimera-core/src/ui/renderer/viz_draw.rs 29
 chimera-core/src/ui/reverb_panel.rs 7
 chimera-core/src/ui/saver.rs 16
 chimera-core/src/ui/settings/leaves.rs 7

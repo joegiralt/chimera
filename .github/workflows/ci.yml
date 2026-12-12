@@ -66,13 +66,13 @@ jobs:
       - name: The tools' tests
         run: just check-tools
       - name: Single-letter names' baseline against its base, and no bypass
-        run: python3 -I tools/idents.py --static
+        run: cargo run -q -p chimera-tools -- idents --static
       - name: Lint ratchets' baselines against their base, and no bypass
-        run: python3 -I tools/lint_ratchet.py --static
+        run: cargo run -q -p chimera-tools -- lint-ratchet --static
       - name: Headers
-        run: python3 -I tools/headers.py --check
+        run: cargo run -q -p chimera-tools -- headers --check
       - name: Secrets and personal-data scan
-        run: python3 -I tools/oss_export.py scan . --no-deny
+        run: cargo run -q -p chimera-tools -- scan . --no-deny
       - name: rustfmt
         run: cargo fmt --all -- --check
 

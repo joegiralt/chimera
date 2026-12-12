@@ -38,7 +38,7 @@ chimera-core/src/console/ed/orbit.rs 9
 chimera-core/src/console/ed/pages.rs 3
 chimera-core/src/console/ed/route.rs 1
 chimera-core/src/console/ed/schema.rs 3
-chimera-core/src/console/ed/since.rs 3
+chimera-core/src/console/ed/since.rs 2
 chimera-core/src/console/flash.rs 1
 chimera-core/src/console/hands.rs 7
 chimera-core/src/console/mod.rs 4
@@ -107,7 +107,7 @@ chimera-core/src/ui/nav/steps.rs 10
 chimera-core/src/ui/notes.rs 3
 chimera-core/src/ui/notes/chorus.rs 17
 chimera-core/src/ui/onset.rs 3
-chimera-core/src/ui/op_page.rs 11
+chimera-core/src/ui/op_page.rs 8
 chimera-core/src/ui/orbit/cells.rs 34
 chimera-core/src/ui/orbit/draw.rs 10
 chimera-core/src/ui/orbit/draw/chrd_page.rs 5

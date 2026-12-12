@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Static-cost probes (spec § Cost): each runs one block of one path,
-//! `#[inline(never)]`, so `tools/loop_count.py` finds its loops by name in the
+//! `#[inline(never)]`, so `chimera-tools loop-count` finds its loops by name in the
 //! `filter-probes` ELF, whose `FILTER_PROBES` keeps them linked.
 //!
 //! Today's LP24 before CLEAN, `old_lp24_probe`, counted `OLD_LP24` at

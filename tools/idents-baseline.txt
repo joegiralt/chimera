@@ -102,8 +102,8 @@ chimera-core/src/console/ed/since/panels.rs 21
 chimera-core/src/console/ed/since/sections.rs 19
 chimera-core/src/console/ed/since/slots.rs 31
 chimera-core/src/console/ed/since/tests.rs 16
-chimera-core/src/console/ed/since/walk.rs 6
-chimera-core/src/console/ed/value.rs 38
+chimera-core/src/console/ed/since/walk.rs 5
+chimera-core/src/console/ed/value.rs 36
 chimera-core/src/console/flash.rs 20
 chimera-core/src/console/hands.rs 28
 chimera-core/src/console/mod.rs 2
@@ -200,7 +200,7 @@ chimera-core/src/ui/notes.rs 63
 chimera-core/src/ui/notes/chorus.rs 35
 chimera-core/src/ui/onset.rs 4
 chimera-core/src/ui/onset/detect.rs 10
-chimera-core/src/ui/op_page.rs 22
+chimera-core/src/ui/op_page.rs 17
 chimera-core/src/ui/orbit/cells.rs 17
 chimera-core/src/ui/orbit/door.rs 26
 chimera-core/src/ui/orbit/draw.rs 17
@@ -216,7 +216,7 @@ chimera-core/src/ui/orbit/raster.rs 18
 chimera-core/src/ui/orbit_input.rs 20
 chimera-core/src/ui/page.rs 7
 chimera-core/src/ui/page_state.rs 16
-chimera-core/src/ui/param_dump.rs 17
+chimera-core/src/ui/param_dump.rs 15
 chimera-core/src/ui/param_out.rs 36
 chimera-core/src/ui/part_actions.rs 27
 chimera-core/src/ui/part_meter.rs 23
@@ -237,7 +237,7 @@ chimera-core/src/ui/render.rs 43
 chimera-core/src/ui/renderer.rs 39
 chimera-core/src/ui/renderer/cells.rs 46
 chimera-core/src/ui/renderer/focus.rs 18
-chimera-core/src/ui/renderer/viz_draw.rs 62
+chimera-core/src/ui/renderer/viz_draw.rs 60
 chimera-core/src/ui/reverb_panel.rs 30
 chimera-core/src/ui/saver.rs 46
 chimera-core/src/ui/settings/job.rs 29
@@ -1011,7 +1011,7 @@ chimera-engine/src/dsp/algo/algorithms.rs 16
 chimera-engine/src/dsp/algo/engine.rs 57
 chimera-engine/src/dsp/algo/engine/cost.rs 15
 chimera-engine/src/dsp/algo/engine/law.rs 27
-chimera-engine/src/dsp/algo/engine/live.rs 11
+chimera-engine/src/dsp/algo/engine/live.rs 10
 chimera-engine/src/dsp/algo/engine/note.rs 9
 chimera-engine/src/dsp/algo/env.rs 17
 chimera-engine/src/dsp/algo/formant.rs 33
@@ -1163,7 +1163,7 @@ chimera-engine/src/dsp/tape_engine/stretch/mod.rs 10
 chimera-engine/src/dsp/tape_engine/stretch/period.rs 77
 chimera-engine/src/dsp/tape_engine/views.rs 16
 chimera-engine/src/dsp/tape_engine/warble.rs 1
-chimera-engine/src/dsp/tape_engine/wave.rs 36
+chimera-engine/src/dsp/tape_engine/wave.rs 35
 chimera-engine/src/dsp/tape_engine/window.rs 8
 chimera-engine/src/dsp/va/blep.rs 16
 chimera-engine/src/dsp/va/combine.rs 55
