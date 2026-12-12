@@ -28,7 +28,7 @@ ADR 0301's parameter dump keeps one walk a port, and a new request replaced it. 
 - **Document it:** the controller would still lose Parts 1 to 5 after a load.
 
 ## Consequences
-- `MidiUi` grows by 2 B (one `PartSet` a port), in the AXI slot bank 2 builds.
+- `MidiUi` grows by 8 B, 16,184 to 16,192 B measured on the host (`size_of`): one `PartSet` a port, each port's entry padded to its walk's alignment; in the AXI slot bank 2 builds.
 - A controller asking for six Sounds on DIN waits about six walks (ADR 0301's 300–550 ms each).
 - A Part asked again after its end message is answered again in full.
 
