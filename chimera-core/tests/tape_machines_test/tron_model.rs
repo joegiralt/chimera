@@ -139,10 +139,20 @@ fn tron_refuses_a_zone_set() {
     let mut zs = d.to_bytes().to_vec();
     zs.resize(DESC_LEN + 27 + 3 * 33, 0);
     let zs = SourceView::new(&zs).unwrap();
-    assert!(!wave::playable(Way::Tron, &zs));
     let plain = sine_src(4_800);
     let wv = held_transwave(512, 2, |_, h| if h == 1 { 0.5 } else { 0.0 });
-    for held in [&plain, &wv] {
-        assert!(wave::playable(Way::Tron, &SourceView::new(held).unwrap()));
+    // On every DIRECTION: TRON around a loop is LOOP's or PING's path, and
+    // still TRON's (private #760).
+    for direction in Direction::ALL {
+        let tron = Takes::of(TapeMachine::Walk, direction, Tron::On);
+        assert!(!wave::playable(tron, &zs), "{direction:?}");
+        for held in [&plain, &wv] {
+            assert!(
+                wave::playable(tron, &SourceView::new(held).unwrap()),
+                "{direction:?}"
+            );
+        }
+        let off = Takes::of(TapeMachine::Walk, direction, Tron::Off);
+        assert!(wave::playable(off, &zs), "{direction:?} TRON off");
     }
 }

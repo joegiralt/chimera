@@ -17,7 +17,7 @@ use core::num::NonZeroU32;
 use chimera_hal::card_bus::CardFault;
 use chimera_hal::store::{ReadSink, Store, StoreError};
 
-use crate::dsp::tape_engine::params::{TapeEngineParams, Way};
+use crate::dsp::tape_engine::params::{Direction, Takes, TapeEngineParams, TapeMachine, Tron};
 #[cfg(feature = "tape")]
 use crate::dsp::tape_engine::read::head_table;
 use crate::dsp::tape_engine::{NeedsRam, Seeks};
@@ -476,8 +476,8 @@ pub(crate) struct Chase {
 #[derive(Clone, Copy)]
 pub(crate) struct Listed {
     tapes: TapeList,
-    way: Way,
-    /// A bit a file of `tapes`: its shape doesn't play on `way`.
+    takes: Takes,
+    /// A bit a file of `tapes`: its shape doesn't play on `takes`.
     refused: [u32; MAX_TAPES / 32],
     chase: Option<Chase>,
 }
@@ -489,7 +489,7 @@ impl Listed {
     fn new(tapes: &TapeList) -> Listed {
         Listed {
             tapes: *tapes,
-            way: Way::One,
+            takes: Takes::of(TapeMachine::Walk, Direction::Forward, Tron::Off),
             refused: [0; MAX_TAPES / 32],
             chase: None,
         }
@@ -506,10 +506,10 @@ impl Listed {
         None
     }
 
-    /// File `stem` was read, and its shape doesn't play on `way`.
+    /// File `stem` was read, and its shape doesn't play on `takes`.
     #[inline(always)]
-    pub(crate) fn refuses(&self, stem: Stem, way: Way) -> bool {
-        match (self.way == way, self.bit(stem)) {
+    pub(crate) fn refuses(&self, stem: Stem, takes: Takes) -> bool {
+        match (self.takes == takes, self.bit(stem)) {
             (true, Some((word, bit))) => match self.refused.get(word) {
                 Some(word) => word & bit != 0,
                 None => false,
@@ -520,9 +520,9 @@ impl Listed {
 
     /// `refuses` from now on.
     #[inline(always)]
-    fn refuse(&mut self, stem: Stem, way: Way) {
-        if self.way != way {
-            (self.way, self.refused) = (way, [0; MAX_TAPES / 32]);
+    fn refuse(&mut self, stem: Stem, takes: Takes) {
+        if self.takes != takes {
+            (self.takes, self.refused) = (takes, [0; MAX_TAPES / 32]);
         }
         if let Some((word, bit)) = self.bit(stem)
             && let Some(word) = self.refused.get_mut(word)
