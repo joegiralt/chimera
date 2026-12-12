@@ -4,18 +4,29 @@
 //! SYSTEM's PUSH ENCODERS through the UI (ADR 0140): a push let go with no
 //! turn sets the cell to its default, a turn while pushed steps a tenth,
 //! MIX wins over the push, cells with no value take nothing, OFF changes
-//! nothing, and a value cell's band hints the pushes.
+//! nothing, and a value cell's band hints the pushes. The editor's
+//! double-click, `ed set <addr> default`, lands where a push does.
 
 #![cfg(feature = "push-encoders")]
 
 mod common;
 mod screen;
 
+use chimera_core::addr::{BlockRead, BlockRef, ParamAddr};
+use chimera_core::block::{Block, ParamKind};
+use chimera_core::console::{EdAddr, Round};
+use chimera_core::dsp::drum::sound::RouteId;
+use chimera_core::dsp::drum::types::PadId;
+use chimera_core::params::EngineType;
 use chimera_core::project::PartId;
+use chimera_core::ui::block_def::PageAt;
 use chimera_core::ui::midi_settings::MidiSettings;
+use chimera_core::ui::nav::{Location, PartChain};
 use chimera_core::ui::push::{self, Push, PushStep};
+use chimera_core::ui::view;
 use chimera_core::ui::{UiState, hint, theme};
-use chimera_hal::{ButtonId, ButtonState, Controls, Edges, EncoderId, Ms};
+use chimera_hal::{ALL_ENCODERS, ButtonId, ButtonState, Controls, Edges, EncoderId, Ms};
+use common::console_fake::{Fake, ask};
 use screen::render_ui;
 
 /// One frame: turns, pushes, MIX.
@@ -241,4 +252,226 @@ fn push_steps() {
     };
     assert_eq!(step(&mut p, again, false), tap);
     assert_eq!(step(&mut p, HELD, true), fine, "the new push is held");
+}
+
+/// A choice made on INIT: a cell and the value it is set to.
+type Choice = (ParamAddr, f32);
+
+/// A fresh Part 1 on INIT `engine` with `choice` made, on page `at` of
+/// its chain.
+fn fresh(engine: EngineType, choice: Option<Choice>, at: Option<PageAt>) -> Box<UiState> {
+    let mut ui = Box::new(UiState::new());
+    ui.set_midi(MidiSettings::DEFAULT.with_push(true));
+    screen::init_part_engine(&mut ui, PartId::ALL[0], engine);
+    if let Some((cell, value)) = choice {
+        ui.edit_to(PartId::ALL[0], cell, value);
+    }
+    if let Some(at) = at {
+        ui.go_for_test(Location::pages(PartId::ALL[0], at));
+    }
+    ui
+}
+
+/// Each page of Part 1's chain.
+fn pages(ui: &UiState) -> Vec<PageAt> {
+    let chain = PartChain::of(&ui.project().part(PartId::ALL[0]).sound).def();
+    (0..chain.blocks.len())
+        .flat_map(|node| {
+            let subs = chain.blocks[node].sub_pages.len().max(1);
+            (0..subs).filter_map(move |sub| chain.page(node, sub))
+        })
+        .collect()
+}
+
+/// Slot `slot`'s param on the page shown.
+fn addr(ui: &UiState, slot: usize) -> Option<ParamAddr> {
+    view::view(ui.page_def(), slot, &ui.slot_ctx_for_test()).addr()
+}
+
+/// INIT `engine`, and INIT with each choice its pages show made, each of
+/// its other values (TYPE, FX, MODEL, an ENV's MODE, a pad's MACHINE, …).
+fn choices(engine: EngineType) -> Vec<Option<Choice>> {
+    let mut out = vec![None];
+    let mut ui = fresh(engine, None, None);
+    for at in pages(&ui) {
+        ui.go_for_test(Location::pages(PartId::ALL[0], at));
+        for slot in 0..ALL_ENCODERS.len() {
+            let Some(cell) = addr(&ui, slot) else {
+                continue;
+            };
+            let Some(spec) = cell
+                .spec()
+                .filter(|spec| spec.kind == ParamKind::Enum && !spec.patching)
+            else {
+                continue;
+            };
+            let now = ui.stored_value_for_test(cell);
+            for index in spec.min as i32..=spec.max as i32 {
+                let choice = Some((cell, index as f32));
+                if now != Some(index as f32) && !out.contains(&choice) {
+                    out.push(choice);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Whether slot `slot` takes a push (ADR 0140): a param that is no jack
+/// and not dimmed. A route cell's push is 0, which every fresh Sound's
+/// matrix cell on these pages is.
+fn takes_push(ui: &UiState, slot: usize) -> bool {
+    let ctx = ui.slot_ctx_for_test();
+    let cell = view::view(ui.page_def(), slot, &ctx);
+    let sound = &ui.project().part(PartId::ALL[0]).sound;
+    cell.addr()
+        .and_then(|at| at.spec())
+        .is_some_and(|spec| !spec.patching)
+        && !view::is_dimmed(&cell, sound, &ctx)
+}
+
+/// Every value Part 1 holds, its Sound's and its kit's pads', as bits: a
+/// cell put back after a push leaves it as it was.
+fn fingerprint(ui: &UiState) -> Vec<u32> {
+    let mut bits = Vec::new();
+    let mut take = |block: &dyn Block| {
+        bits.extend(
+            block
+                .specs()
+                .iter()
+                .map(|spec| block.get(spec.id).to_bits()),
+        );
+    };
+    for which in BlockRef::ALL {
+        if let Some(view) = ui.params().block(which) {
+            take(&*view);
+        }
+    }
+    let kit = ui.project().kit(PartId::ALL[0]);
+    for id in PadId::ALL {
+        let pad = kit.pad(id);
+        take(pad);
+        let sound = pad.sound();
+        take(sound.filter());
+        take(sound.amp());
+        take(sound.env());
+        take(sound.lfo());
+        for route in RouteId::ALL {
+            take(sound.routes().route(route));
+        }
+    }
+    bits
+}
+
+/// The editor's double-click on slot `slot`'s `cell` of the console's UI:
+/// `ed set <addr> default`, applied as the UI pass applies it; the cell's
+/// stored value after.
+fn double_click(fake: &mut Fake, cell: ParamAddr, slot: usize) -> f32 {
+    let part = PartId::ALL[0];
+    let addr = if cell.block.is_pad() {
+        EdAddr::on_pad(fake.ui.project().selected_pad(part), cell)
+    } else {
+        EdAddr::shown(cell, Round::Shared)
+    }
+    .unwrap();
+    let said = ask(fake, &format!("ed set {addr} default\n"));
+    assert_eq!(said, "OK queued\n", "{addr}");
+    chimera_core::bank2::DOOR_CELL.open_host_if_linked();
+    chimera_core::bank2::ed_apply(fake.ed.as_mut().unwrap(), &mut fake.ui);
+    fake.ui.stored_values_for_test()[slot]
+}
+
+/// Turns slot `slot` off `held` (5 detents, else 5 back); whether it moved.
+fn turn_off(ui: &mut UiState, slot: usize, held: f32) -> bool {
+    let enc = ALL_ENCODERS[slot];
+    let moved = |ui: &UiState| (ui.stored_values_for_test()[slot] - held).abs() > 1e-6;
+    for detents in [5, -5] {
+        let turn = Frame {
+            enc: vec![(enc, detents)],
+            ..Frame::default()
+        };
+        feed(ui, turn);
+        if moved(ui) {
+            return true;
+        }
+    }
+    false
+}
+
+/// A push lands where a fresh Sound is (ADR 0389, chimera#62): on every
+/// page of each engine, on INIT and with each choice made, a cell that
+/// takes a push, turned off its value and pushed, reads what the fresh
+/// Sound held there (the choice's own cell, INIT's), and so does the
+/// editor's double-click after the same turn. One UI each for the push
+/// and the editor, put back where a cell left the Part changed: every
+/// host `UiState` leaks its arena, so building one a cell runs to GBs.
+#[test]
+fn every_push_lands_where_a_fresh_sound_is() {
+    let mut bad = Vec::new();
+    for engine in [
+        EngineType::Algo,
+        EngineType::Modal,
+        EngineType::Va,
+        EngineType::Tape,
+        EngineType::Drum,
+    ] {
+        let mut console = Fake::new();
+        let mut init = fresh(engine, None, None);
+        for choice in choices(engine) {
+            let mut ui = fresh(engine, choice, None);
+            console.ui = fresh(engine, choice, None);
+            for at in pages(&ui) {
+                let page = Location::pages(PartId::ALL[0], at);
+                ui.go_for_test(page);
+                console.ui.go_for_test(page);
+                init.go_for_test(page);
+                let held = ui.stored_values_for_test();
+                let before = fingerprint(&ui);
+                for (slot, &enc) in ALL_ENCODERS.iter().enumerate() {
+                    if !takes_push(&ui, slot) {
+                        continue;
+                    }
+                    let cell = addr(&ui, slot);
+                    let want = match choice {
+                        Some((made, _)) if Some(made) == cell => {
+                            init.stored_values_for_test()[slot]
+                        }
+                        _ => held[slot],
+                    };
+                    if !turn_off(&mut ui, slot, held[slot]) {
+                        continue;
+                    }
+                    // The editor turns the same cell, then double-clicks it.
+                    assert!(turn_off(&mut console.ui, slot, held[slot]));
+                    let clicked = double_click(&mut console, cell.unwrap(), slot);
+                    if (clicked - want).abs() > 1e-5 {
+                        bad.push(format!(
+                            "{engine:?} {choice:?} {} {cell:?}: double-clicked {clicked}, fresh {want}",
+                            ui.page_def().name,
+                        ));
+                    }
+                    tap(&mut ui, enc);
+                    let got = ui.stored_values_for_test()[slot];
+                    if (got - want).abs() > 1e-5 {
+                        bad.push(format!(
+                            "{engine:?} {choice:?} {} {cell:?}: pushed {got}, fresh {want}",
+                            ui.page_def().name,
+                        ));
+                    }
+                    if fingerprint(&ui) != before {
+                        ui = fresh(engine, choice, Some(at));
+                    }
+                    if fingerprint(&console.ui) != before {
+                        console.ui = fresh(engine, choice, Some(at));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} pushes off a fresh Sound:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
