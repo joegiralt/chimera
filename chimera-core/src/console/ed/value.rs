@@ -285,7 +285,7 @@ pub(super) fn reading(
             };
             let text = cell_text::value_text(&cx, i, norm);
             let held = dimmed(shown, ui, addr).map(|dim| {
-                let place = f32::from(dim.held.code()) / f32::from(spec.fmt.max_int().max(1));
+                let place = spec.normalize(f32::from(dim.held.code()));
                 let cx = CellCx {
                     held: &Some(dim),
                     ..cx
