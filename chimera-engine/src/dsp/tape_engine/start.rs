@@ -9,7 +9,7 @@ use super::span::StreamRow;
 use crate::project::SourceId;
 use crate::source_table::GateView;
 use crate::stream::admit::ReadRatio;
-use crate::stream::cursor::{HeadIdx, Streamed};
+use crate::stream::cursor::{BLOCK, HeadIdx, Streamed};
 use crate::stream::port::StreamPort;
 use crate::stream::units::Frames;
 use crate::stream::units::{Cents, Inc, SourceFrame, SourceRate};
@@ -57,7 +57,9 @@ impl TapeDeck {
             None => None,
         };
         match v {
-            Some(v) if wave::playable(p.way(), &v) => self.note_on(note.get(), p, &v, sample_rate),
+            Some(v) if wave::playable(p.takes(), &v) => {
+                self.note_on(note.get(), p, &v, sample_rate)
+            }
             None if self.src.is_some_and(|id| src.moving(id)) => {
                 self.note = note;
                 if self.tape_machine() != p.way() {
@@ -143,11 +145,18 @@ impl TapeDeck {
     /// A note that waited `blocks` on a moving source plays from where
     /// tape time has reached (private #595), its cursor starting there, cold if no
     /// head holds it: ONE to its end, LOOP up to its first event (a gate
-    /// moves for a few blocks).
+    /// moves for a few blocks). TRON's tape ran on meanwhile (private #760).
     fn catch_up(&mut self, blocks: u32, sample_rate: u32) {
         let Some(&Stream { rate, .. }) = self.stream() else {
             return;
         };
+        match self.tape.after(blocks.saturating_mul(BLOCK)) {
+            Some(tape) => self.tape = tape,
+            None => {
+                self.end();
+                return;
+            }
+        }
         let i = inc(
             rate,
             self.note,
@@ -264,7 +273,7 @@ impl TapeDeck {
         };
         match Descriptor::from_bytes(held) {
             Some(d) if d.is_streamed() => params::needs_ram(p).is_some(),
-            Some(d) => !SourceView::of(held, d).is_some_and(|v| wave::playable(p.way(), &v)),
+            Some(d) => !SourceView::of(held, d).is_some_and(|v| wave::playable(p.takes(), &v)),
             None => true,
         }
     }
