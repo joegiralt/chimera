@@ -309,6 +309,7 @@ fn a_grain_delay_turned_on_returns() {
 /// note, turned down a detent on DELAY (ADR 0302): the engine's head
 /// moves to 1/8D at the project's 120 BPM, then to 1/4T, and the free
 /// TIME stays the ms it was.
+#[cfg(feature = "orbit")]
 #[test]
 fn a_synced_delay_turned_by_hand_plays_its_note() {
     use chimera_core::dsp::delay::{DelayNote, DelayParams, DelaySync};

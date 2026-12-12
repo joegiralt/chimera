@@ -122,6 +122,8 @@ fn every_engine_variant_is_a_panel() {
 /// DELAY's note is a place in its list, stored `i / 10` (ADR 0302): a
 /// stepped param, so a number between two notes lands on one, on the box
 /// and from `ed set` alike (private #1055, ADR 0306).
+/// SYNC's: without ORBIT there is none (private #367).
+#[cfg(feature = "orbit")]
 #[test]
 fn the_delays_note_is_stored_on_a_note() {
     let mut f = fake(EngineType::Algo);

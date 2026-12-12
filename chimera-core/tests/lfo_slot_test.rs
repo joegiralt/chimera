@@ -89,21 +89,6 @@ fn classic_is_todays_lfo() {
     }
 }
 
-#[test]
-fn offset_is_no_longer_applied() {
-    let with = LfoParams {
-        offset: 0.5,
-        ..LfoParams::default()
-    };
-    let (mut a, mut b) = (Lfo::new(), Lfo::new());
-    for _ in 0..100 {
-        assert_eq!(
-            a.run_block(&with, SR),
-            b.run_block(&LfoParams::default(), SR)
-        );
-    }
-}
-
 /// FUNC is Envelope B locked to LFO mode (DEPTH not applied).
 #[test]
 fn func_matches_b_in_lfo_mode() {

@@ -100,10 +100,17 @@ static PREDELAY: RevKnob = RevKnob {
     ..k(P::PREDELAY, "PRE-DLY")
 };
 /// A word choice: one tick a word (ROOM's walk skips ALL).
-static SYNC: RevKnob = RevKnob {
+#[cfg(feature = "orbit")]
+static SYNC_KNOB: RevKnob = RevKnob {
     step: 1.0,
     ..k(P::SYNC, "SYNC")
 };
+/// SYNC's cell: none without ORBIT, whose clock is the only tempo
+/// (private #367).
+#[cfg(feature = "orbit")]
+const SYNC: Option<&RevKnob> = Some(&SYNC_KNOB);
+#[cfg(not(feature = "orbit"))]
+const SYNC: Option<&RevKnob> = None;
 
 /// SIZE · TIME · DAMP · SMEAR; MORE: RATE.
 static QUAD: Panel = [
@@ -136,7 +143,7 @@ static ROOM: Panel = [
     Some(&DAMP),
     Some(&SMEAR),
     Some(&RATE),
-    Some(&SYNC),
+    SYNC,
     Some(&LOOPS),
     None,
     None,
@@ -157,7 +164,7 @@ static HALL: Panel = [
     Some(&DAMP),
     Some(&SMEAR),
     Some(&RATE),
-    Some(&SYNC),
+    SYNC,
     Some(&SPREAD),
     Some(&TAPS),
     None,
@@ -178,7 +185,7 @@ static BLOOM: Panel = [
     None,
     Some(&SMEAR),
     Some(&RATE),
-    Some(&SYNC),
+    SYNC,
     None,
     None,
     None,
@@ -199,7 +206,7 @@ static GATE: Panel = [
     Some(&SHAPE),
     Some(&SMEAR),
     Some(&RATE),
-    Some(&SYNC),
+    SYNC,
     Some(&DAMP),
     None,
     None,
@@ -220,7 +227,7 @@ static REVERSE: Panel = [
     Some(&CURVE),
     Some(&SMEAR),
     Some(&RATE),
-    Some(&SYNC),
+    SYNC,
     None,
     None,
     None,

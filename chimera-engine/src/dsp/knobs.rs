@@ -204,6 +204,8 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
         BlockRef::Lfo(s) => {
             let f = if id == LfoParams::DEPTH.0 {
                 offset_of!(LfoParams, depth)
+            } else if id == LfoParams::OFFSET.0 {
+                offset_of!(LfoParams, offset)
             } else if id == LfoParams::SHAPE_B.0 {
                 offset_of!(LfoParams, func.shape)
             } else {

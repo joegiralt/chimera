@@ -10,12 +10,13 @@ use crate::dsp::algo::kinds::OpKind;
 use crate::dsp::algo::params::AlgoOpParams;
 use crate::dsp::algo::plan::OPS;
 use crate::dsp::drum::sound::{KitBill, PartBill};
-use crate::dsp::engines::EngineSlot;
+use crate::dsp::engines::{EngineSlot, SlotKind};
 use crate::dsp::fast_exp2;
 use crate::dsp::filter::stability::STAB_COST;
 use crate::dsp::filter::{FB_COST, FILTER_LEVEL_COST, FilterKind, K2040Voice};
 use crate::dsp::knobs::Gliding;
 use crate::dsp::lpg::LPG_COST;
+use crate::dsp::modal::ModalEngine;
 use crate::dsp::voice_fx::params::{FxType, VoiceFxParams};
 use crate::hw::Cost;
 use crate::modulation::{FixedCol, ModRouting, ModState};
@@ -231,6 +232,21 @@ impl Voice {
         self.slot.playing_cost().map_or(Cost::ZERO, |held| {
             Cost(held.0.saturating_sub(self.slot.model_cost(p).0))
         })
+    }
+
+    /// What a held MODAL note restarting on `params`' MODE adds (ADR 0400,
+    /// private #835): `ModalEngine::RESTART` while its slot plays another
+    /// model, nothing else. Inlined into its one caller, bank 2's.
+    #[inline(always)]
+    pub fn modal_restart_extra(&self, params: &ParamSnapshot) -> Cost {
+        match (self.slot.kind(), SlotKind::of(params)) {
+            (SlotKind::Modal(held), SlotKind::Modal(set))
+                if held != set && self.active && self.held =>
+            {
+                ModalEngine::RESTART
+            }
+            _ => Cost::ZERO,
+        }
     }
 
     /// The taps the voice plays: an FX tap acts only on FOLD; under any

@@ -71,9 +71,13 @@ pub fn note_text_at(buf: &mut FmtBuf, v: f32, fold: FoldState) {
 
 /// The band's hint on the delay's TIME cell, the ms or the note, with
 /// words `w`: its flip, and learn's or the fine turn beside it. Any other
-/// cell has none here.
+/// cell has none here; nor has any without ORBIT, which has no SYNC
+/// (private #367).
 #[inline(never)]
 pub fn hint(v: &View, w: Words) -> Option<Hint> {
+    if !cfg!(feature = "orbit") {
+        return None;
+    }
     let learn = w == Words::Learn;
     match v.addr() {
         Some(a) if a == DELAY_TIME => Some(if learn { &FREE_LEARN } else { &FREE_FINE }),
@@ -85,10 +89,10 @@ pub fn hint(v: &View, w: Words) -> Option<Hint> {
 
 /// MIX + turn on the delay's TIME cell: SYNC on a turn right, FREE on a
 /// turn left; the ms and the note stay as they were. Any other cell
-/// snaps by its spec.
+/// snaps by its spec, as TIME does without ORBIT (private #367).
 #[inline(never)]
 pub fn snap(b: &mut dyn Block, a: ParamAddr, d: Ticks) -> Nudged {
-    if (a != DELAY_TIME && a != DELAY_NOTE) || d.get() == 0 {
+    if !cfg!(feature = "orbit") || (a != DELAY_TIME && a != DELAY_NOTE) || d.get() == 0 {
         return Nudged::Spec;
     }
     let to = if d.get() > 0 {

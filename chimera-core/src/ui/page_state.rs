@@ -29,7 +29,7 @@ impl UiState {
         let pad = self.project.selected_pad(self.active_part);
         let ctx = SlotCtx {
             delay: self.project.perf().fx.delay.kind(),
-            delay_sync: self.project.perf().fx.delay.sync(),
+            delay_sync: self.project.perf().fx.delay.played_sync(),
             clash: self.clashes(),
             ..ctx
         }

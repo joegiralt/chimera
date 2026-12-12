@@ -4,6 +4,7 @@
 //! Tempo sync on ORBIT's clock (reverb TYPEs spec § Tempo sync): the
 //! division lists, the fold, the tempo quantiser, SYNC's conversion, and
 //! the clock reaching the reverb through `OrbitRunner` and `Instrument`.
+#![cfg(feature = "orbit")]
 
 mod common;
 

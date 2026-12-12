@@ -332,6 +332,8 @@ fn since_answers_the_mixer_whole_then_its_diffs() {
 /// The delay's TIME cell is a panel of its own, DELAY (ADR 0302): the ms
 /// under FREE, the note under SYNC, each described, and `since` answers
 /// the mixer whole with the panel's variant when SYNC flips.
+/// SYNC's: without ORBIT the cell is the ms alone (private #367).
+#[cfg(feature = "orbit")]
 #[test]
 fn the_delays_time_cell_is_the_note_under_sync() {
     let mut f = Fake::new();
@@ -465,14 +467,18 @@ fn the_schema_hash_is_describes_bytes_and_the_same_every_boot() {
 }
 
 /// The editor's fixture of the mixer's schema, as the default build
-/// describes it (`master-tape` adds REEL).
+/// describes it (`master-tape` adds REEL), and without ORBIT, whose REV
+/// and DLY have no SYNC (private #367), its own.
 #[cfg(not(feature = "master-tape"))]
 #[test]
 fn mixer_fixture() {
     let mut f = Fake::new();
     let text = mixer_pages(&mut f).join("");
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/editor/mixer-schema.txt");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(if cfg!(feature = "orbit") {
+        "tests/fixtures/editor/mixer-schema.txt"
+    } else {
+        "tests/fixtures/editor/mixer-schema-no-orbit.txt"
+    });
     if std::env::var_os("BLESS").is_some() {
         std::fs::write(&path, &text).unwrap();
     }

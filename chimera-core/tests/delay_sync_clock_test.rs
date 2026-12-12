@@ -5,6 +5,7 @@
 //! `OrbitRunner` and `Instrument` as the reverb's is
 //! (`reverb_sync_test`'s rig). Its own binary: it renders, so it
 //! publishes the global clock.
+#![cfg(feature = "orbit")]
 
 mod common;
 

@@ -3,6 +3,7 @@
 
 use super::clients::{Asker, Client};
 use super::*;
+#[cfg(feature = "orbit")]
 use crate::dsp::rev::sync::FoldState;
 
 /// An answer past the bound is one `ERR` line, nothing kept: the next
@@ -58,6 +59,8 @@ fn reading<'a>(
 /// One answer reads the delay's fold once: MIXER's commit writes what
 /// its measure counted, and the note's text is at that fold, not the
 /// meter's (private #1059).
+/// SYNC's: without ORBIT there is none (private #367).
+#[cfg(feature = "orbit")]
 #[test]
 fn the_answers_fold_is_the_one_its_passes_and_texts_read() {
     let ui = UiState::new();

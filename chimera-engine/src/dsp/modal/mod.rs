@@ -542,6 +542,15 @@ impl ModalEngine {
         })
     }
 
+    /// A held note's MODE change (ADR 0400): the old model fades, the slot
+    /// rebuilds into the new one and the note strikes it again, a cost
+    /// neither model's steady bill holds. The 0.3 bench's MDL SWITCH row
+    /// (STRING and SYMP, flipped every 4 blocks, 4 voices) read 880 against
+    /// 637 billed, 811 against 503 with the Part's routes off: 308 over,
+    /// rounded up. Billed as a glide (admission's) from the publish that
+    /// switches until the next.
+    pub const RESTART: Cost = Cost(310);
+
     /// More with a route into PITCH or FINE, or at STEAL GLIDE (private #254):
     /// the strings re-split every block. A host estimate, as the `COST_*`:
     /// SYMP's eight `set_period`s a block and the halo's octave fold, 18

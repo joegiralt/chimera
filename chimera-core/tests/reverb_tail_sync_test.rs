@@ -4,7 +4,7 @@
 //! private #366: the reverb's TAIL glyph draws the lengths the reverb plays, so
 //! under SYNC its synced ones (GATE's LENGTH in note values).
 
-#![cfg(feature = "tape")]
+#![cfg(all(feature = "tape", feature = "orbit"))]
 
 mod screen;
 

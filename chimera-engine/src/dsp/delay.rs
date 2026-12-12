@@ -118,6 +118,17 @@ impl DelaySync {
     pub const fn value(self) -> f32 {
         self as u8 as f32
     }
+
+    /// As it plays: FREE without ORBIT, which has no clock to follow
+    /// (private #367). The one gate: the engine, the pages and `ed` read
+    /// SYNC through it.
+    pub const fn played(self) -> Self {
+        if cfg!(feature = "orbit") {
+            self
+        } else {
+            Self::Free
+        }
+    }
 }
 
 /// TIME's note under SYNC: a place in the reverb's `GATE_LENGTH`, 1/32T
@@ -256,6 +267,11 @@ impl DelayParams {
     /// SYNC's state.
     pub const fn sync(&self) -> DelaySync {
         DelaySync::at(self.more[5])
+    }
+
+    /// SYNC as it plays (`DelaySync::played`).
+    pub const fn played_sync(&self) -> DelaySync {
+        self.sync().played()
     }
 
     /// SYNC's note, whatever `sync` is: FREE keeps it.

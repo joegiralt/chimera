@@ -551,7 +551,7 @@ chimera-core/tests/led_test.rs 7
 chimera-core/tests/lfo_clock_test.rs 15
 chimera-core/tests/lfo_depth_dest_test.rs 16
 chimera-core/tests/lfo_glyph_test.rs 36
-chimera-core/tests/lfo_slot_test.rs 19
+chimera-core/tests/lfo_slot_test.rs 17
 chimera-core/tests/lfo_test.rs 8
 chimera-core/tests/lfo_view_test.rs 1
 chimera-core/tests/library_format_test.rs 98

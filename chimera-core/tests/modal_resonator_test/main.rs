@@ -29,6 +29,7 @@ mod dispersion;
 mod ensemble;
 mod macros;
 mod release;
+mod restart;
 mod tuning;
 
 const MODES: [ResonatorMode; 4] = [

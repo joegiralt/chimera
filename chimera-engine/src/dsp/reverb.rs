@@ -332,8 +332,15 @@ pub struct Synced {
     pub beats: bool,
 }
 
+/// Without ORBIT there is no clock to follow (private #367): SYNC plays
+/// OFF, whatever is stored, and the panel shows no SYNC.
 pub fn synced(p: &ReverbParams) -> Synced {
     use ReverbParams as P;
+    let sync = if cfg!(feature = "orbit") {
+        p.sync
+    } else {
+        RevSync::Off
+    };
     let time = match p.kind {
         ReverbType::Room => (P::PREDELAY, ROOM_PRE),
         ReverbType::Hall | ReverbType::Bloom => (P::PREDELAY, HALL_PRE),
@@ -347,8 +354,8 @@ pub fn synced(p: &ReverbParams) -> Synced {
         }
     };
     Synced {
-        time: (p.sync != RevSync::Off).then_some(time),
-        beats: p.sync == RevSync::All && matches!(p.kind, ReverbType::Hall | ReverbType::Bloom),
+        time: (sync != RevSync::Off).then_some(time),
+        beats: sync == RevSync::All && matches!(p.kind, ReverbType::Hall | ReverbType::Bloom),
     }
 }
 
