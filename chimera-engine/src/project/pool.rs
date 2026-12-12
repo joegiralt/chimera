@@ -529,7 +529,7 @@ impl<'a> EncodedSound<'a> {
     /// The records alone, as `encode_sound` wrote them.
     #[optimize(size)]
     pub(crate) fn records(&self) -> &'a [u8] {
-        &self.bytes[NAME_LEN..]
+        self.bytes.get(NAME_LEN..).unwrap_or_default()
     }
 }
 
@@ -614,7 +614,7 @@ impl EncodedSound<'_> {
     pub fn matches(&self, s: &Sound) -> bool {
         let (name, records) = self.bytes.split_at(NAME_LEN);
         // The kit's records, last, are weighed by `KitDoor::seen` (ADR 0391).
-        let records = &records[..self.kit_at()];
+        let records = records.get(..self.kit_at()).unwrap_or(records);
         if name != s.name.padded() {
             return false;
         }

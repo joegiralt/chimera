@@ -226,7 +226,7 @@ pub(super) fn land(p: &mut Project, id: PartId, found: KitFound) {
 fn slot_kit(project: &Project, slot: SlotId) -> Option<&[u8]> {
     let entry = project.pool.get(slot)?;
     let records = entry.records();
-    let tail = &records[entry.kit_at()..];
+    let tail = records.get(entry.kit_at()..)?;
     (!tail.is_empty()).then_some(tail)
 }
 
@@ -239,9 +239,9 @@ fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> 
     let mut left = tail;
     while let [t0, t1, l0, l1, rest @ ..] = left {
         let len = usize::from(u16::from_le_bytes([*l0, *l1]));
-        let (Some(tag), Some(body)) = (
+        let (Some(tag), Some((body, next))) = (
             RecordTag::from_code(u16::from_le_bytes([*t0, *t1])),
-            rest.get(..len),
+            rest.split_at_checked(len),
         ) else {
             return Err(FileError::Corrupt);
         };
@@ -250,7 +250,7 @@ fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> 
             &Event::Record(ReadTag::Known(tag), body),
             kit.as_deref_mut(),
         )?;
-        left = &rest[len..];
+        left = next;
     }
     found(&sc)
 }
@@ -279,14 +279,16 @@ pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: Ki
     let Some(entry) = pool.get(slot) else {
         return;
     };
-    let tail = &entry.records()[entry.kit_at()..];
+    let Some(tail) = entry.records().get(entry.kit_at()..) else {
+        return;
+    };
     let scratch = kits.scratch_mut();
     reset(scratch);
     if scan_tail(tail, Some(scratch)).is_err() {
         return;
     }
     kits.land(id);
-    fill_pad_sounds(kits.kit_mut(id), own, &perf.parts[id.index()].sound.params);
+    fill_pad_sounds(kits.kit_mut(id), own, &perf.part(id).sound.params);
 }
 
 #[inline(never)]
