@@ -48,7 +48,6 @@ impl ProjectCheck {
             origin: false,
             kit: KitRead::NONE,
             slot_kit: super::super::KitScan::NEW,
-            slot_kit_bytes: 0,
             origins: [ReadOrigin::Missing; MAX_PARTS],
             lossy: false,
             over: false,
@@ -132,13 +131,6 @@ impl ProjectCheck {
                 if super::super::KitDoor::scan(&mut self.slot_kit, &e, kit)? {
                     // Closed, the slot's kit is passed over: lossy (ADR 0391).
                     self.lossy |= !super::super::KitDoor::open();
-                    if let Event::Record(_, body) = e {
-                        // A record's head and body; past a u16, no kit.
-                        self.slot_kit_bytes = u16::try_from(4 + body.len())
-                            .ok()
-                            .and_then(|len| self.slot_kit_bytes.checked_add(len))
-                            .ok_or(FileError::Bounds)?;
-                    }
                     return Ok(());
                 }
                 let staged = stage.or(target.map(|t| {
@@ -365,7 +357,6 @@ impl ProjectCheck {
                 return Err(FileError::Corrupt);
             }
             c.slots |= bit;
-            self.slot_kit_bytes = 0;
             let kit = match target {
                 Some(t) => {
                     t.pool.scratch_kept().1.clear();
@@ -470,33 +461,35 @@ impl ProjectCheck {
                     if keep {
                         self.plan.left -= record;
                     }
-                    let kit = match super::super::KitDoor::found(&self.slot_kit)? {
-                        super::super::ReadKit::Found(found) => match found.kit() {
-                            super::super::FileKit::Whole(own) => {
-                                let params = &t.pool.scratch_ref().params;
-                                fill_pad_sounds(t.kits.scratch_mut(), own, params);
-                                Some(&*t.kits.scratch_mut())
-                            }
-                            super::super::FileKit::Absent => None,
-                        },
-                        super::super::ReadKit::Closed => None,
-                    };
+                    let ready = Some((t.kits.scratch_mut(), &t.pool.scratch_ref().params));
+                    let whole =
+                        super::super::KitDoor::slot_end(&self.slot_kit, ready, &mut self.lossy)?;
                     // A source still sounding from the last project can
-                    // hold what the plan counted on: that slot didn't fit.
-                    if t.pool.store_scratch(s, keep, kit).is_err() {
-                        self.dropped_slots += 1;
+                    // hold what the plan counted on: that slot didn't fit,
+                    // or fit without its kit (lossy).
+                    match t
+                        .pool
+                        .store_scratch(s, keep, whole.map(|_| t.kits.scratch()))
+                    {
+                        Ok(kit_dropped) => self.lossy |= kit_dropped,
+                        Err(_) => self.dropped_slots += 1,
                     }
                     Ok(())
                 }
                 (None, Some(stage)) => {
                     self.sound.finish(Some(&mut *stage))?;
-                    let len =
-                        entry_len(stage, &KeptMap::EMPTY, None) + usize::from(self.slot_kit_bytes);
+                    let kit =
+                        super::super::KitDoor::slot_end(&self.slot_kit, None, &mut self.lossy)?;
+                    let len = entry_len(stage, &KeptMap::EMPTY, None)
+                        + kit.map_or(0, super::super::KitBytes::get);
                     let c = Cost::of(len).bytes();
                     self.costs_mut().slot_costs[s.index()] = c as u16;
                     Ok(())
                 }
-                (None, None) => self.sound.finish(None),
+                (None, None) => {
+                    self.sound.finish(None)?;
+                    super::super::KitDoor::slot_end(&self.slot_kit, None, &mut self.lossy).map(drop)
+                }
             },
             Context::Part(n) => {
                 let Some(t) = target else {

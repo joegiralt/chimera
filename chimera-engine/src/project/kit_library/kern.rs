@@ -13,7 +13,7 @@ use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter, records
 
 use super::super::codec::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety};
 use super::super::{Origin, PartId, Project, SlotId};
-use super::{FileKit, KitCrc, KitFound, KitLanding, KitMark, KitScan, KitSeen};
+use super::{FileKit, KitBytes, KitCrc, KitFound, KitLanding, KitMark, KitScan, KitSeen};
 
 /// `kit`'s records, and their CRC: the mark of what was written.
 #[inline(never)]
@@ -199,6 +199,25 @@ pub(super) fn found(scan: &KitScan) -> Result<KitFound, FileError> {
     })
 }
 
+/// `KitDoor::slot_end`.
+#[inline(never)]
+#[optimize(size)]
+pub(super) fn slot_end(
+    scan: &KitScan,
+    ready: Option<(&mut Kit, &crate::params::ParamSnapshot)>,
+    lossy: &mut bool,
+) -> Result<Option<KitBytes>, FileError> {
+    let read = found(scan)?;
+    *lossy |= read.lossy;
+    let FileKit::Whole(own) = read.kit else {
+        return Ok(None);
+    };
+    if let Some((kit, sound)) = ready {
+        fill_pad_sounds(kit, own, sound);
+    }
+    Ok(Some(KitBytes::WHOLE))
+}
+
 /// After Part `id`'s Sound loaded from the library: a DRUM Sound brings
 /// its file's kit (the scratch, its missing pad sounds from the Sound,
 /// ADR 0269), which the library holds, or the default kit if its file
@@ -266,37 +285,31 @@ fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> 
 }
 
 /// After Part `id`'s Sound loaded from `slot` (ADR 0391): a DRUM
-/// entry's kit, checked whole, then landed; none leaves the Part's.
+/// entry's kit, read once onto the scratch, lands if whole; none, or
+/// one in part, leaves the Part's.
 #[inline(never)]
 #[optimize(size)]
 pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: KitLanding) {
     if how == KitLanding::Keep || project.part(id).sound.engine() != EngineType::Drum {
         return;
     }
-    let Some(tail) = slot_kit(project, slot) else {
-        return;
-    };
-    let Ok(KitFound {
-        kit: FileKit::Whole(own),
-        ..
-    }) = scan_tail(tail, None)
-    else {
-        return;
-    };
     let Project {
         pool, kits, perf, ..
     } = project;
-    let Some(entry) = pool.get(slot) else {
-        return;
-    };
-    let Some(tail) = entry.split_kit().1 else {
+    // The scratch kit is a library read's too: its adopt now refuses.
+    let _ = pool.scratch();
+    let Some(tail) = pool.get(slot).and_then(|entry| entry.split_kit().1) else {
         return;
     };
     let scratch = kits.scratch_mut();
     reset(scratch);
-    if scan_tail(tail, Some(scratch)).is_err() {
+    let Ok(KitFound {
+        kit: FileKit::Whole(own),
+        ..
+    }) = scan_tail(tail, Some(scratch))
+    else {
         return;
-    }
+    };
     kits.land(id);
     fill_pad_sounds(kits.kit_mut(id), own, &perf.part(id).sound.params);
 }
@@ -319,5 +332,30 @@ pub(super) fn seen(p: &Project, id: PartId) -> KitSeen {
         KitSeen::InLibrary(crc)
     } else {
         KitSeen::Unsaved(crc)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::dsp::drum::types::{Kit, KitVariety, PadId, Variety};
+    use crate::midi_map::KeptMap;
+    use crate::params::EngineType;
+    use crate::preset::Sound;
+    use chimera_midi::value::U7;
+
+    use super::super::super::pool::entry_len;
+    use super::KitBytes;
+
+    /// A kit that varies writes every record: `KitBytes::WHOLE` to the byte.
+    #[test]
+    fn a_whole_kit_costs_whole_kit_bytes() {
+        let mut kit = Kit::DEFAULT;
+        kit.set_variety(KitVariety::clamped(50));
+        kit.pad_mut(PadId::ALL[0])
+            .set_variety(Variety::new(U7::MAX));
+        let drum = Sound::init(EngineType::Drum);
+        let with = entry_len(&drum, &KeptMap::EMPTY, Some(&kit));
+        let without = entry_len(&drum, &KeptMap::EMPTY, None);
+        assert_eq!(with - without, KitBytes::WHOLE.get());
     }
 }

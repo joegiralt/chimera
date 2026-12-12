@@ -450,7 +450,8 @@ impl Pool {
     }
 
     /// `store` of the scratch Sound, with its kept record if `keep` and
-    /// it fits (a budget counts the Sound alone): without, when not.
+    /// it fits (a budget counts the Sound alone): without, when not; and
+    /// then without `kit`, the Sound kept: whether that dropped the kit.
     #[inline(never)]
     #[optimize(size)]
     pub(in crate::project) fn store_scratch(
@@ -458,17 +459,23 @@ impl Pool {
         s: SlotId,
         keep: bool,
         kit: Option<&Kit>,
-    ) -> Result<(), PoolFull> {
-        let mut r = Ok(());
+    ) -> Result<bool, PoolFull> {
+        let mut r = Ok(false);
         let first = if keep {
             &self.scratch_kept
         } else {
             &KeptMap::EMPTY
         };
-        for kept in [first, &KeptMap::EMPTY] {
+        let tries = [
+            (first, kit),
+            (&KeptMap::EMPTY, kit),
+            (&KeptMap::EMPTY, None),
+        ];
+        for (n, (kept, with)) in tries.into_iter().enumerate() {
             r = self
                 .index
-                .store(&mut self.arena, s, &self.scratch, kept, kit);
+                .store(&mut self.arena, s, &self.scratch, kept, with)
+                .map(|()| n == 2);
             if r.is_ok() {
                 break;
             }
@@ -708,5 +715,31 @@ impl EncodedSound<'_> {
         } else {
             Err(FileError::Corrupt)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::dsp::drum::types::Kit;
+    use crate::params::EngineType;
+    use crate::preset::Sound;
+
+    use super::super::Project;
+    use super::super::test_support::set_free_to;
+
+    /// A scratch Sound that fits only without its kit keeps the Sound and
+    /// says the kit was dropped: the load's lossy (ADR 0312, 0391).
+    #[test]
+    fn a_scratch_that_fits_only_without_its_kit_drops_the_kit() {
+        let (mut p, _) = Project::boxed();
+        *p.pool.scratch() = Sound::init(EngineType::Drum);
+        let slot = p.pool.first_free().expect("a free slot");
+        let alone = p.pool.needs(slot, p.pool.scratch_ref(), None);
+        set_free_to(&mut p, alone);
+        let slot = p.pool.first_free().expect("still a free slot");
+        let stored = p.pool.store_scratch(slot, false, Some(&Kit::DEFAULT));
+        assert!(matches!(stored, Ok(true)), "{stored:?}");
+        let entry = p.pool.get(slot).expect("the Sound is stored");
+        assert_eq!(entry.split_kit().1, None, "without its kit");
     }
 }

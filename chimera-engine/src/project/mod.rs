@@ -35,8 +35,8 @@ pub(crate) use kit_library::kit_crc;
 #[cfg(feature = "bank2")]
 pub use kit_library::kit_door_ok;
 pub use kit_library::{
-    FileKit, KitCrc, KitDoor, KitFound, KitLanding, KitMark, KitPut, KitScan, KitSeen, KitState,
-    ReadKit,
+    FileKit, KitBytes, KitCrc, KitDoor, KitFound, KitLanding, KitMark, KitPut, KitScan, KitSeen,
+    KitState, ReadKit,
 };
 pub use kits::{FollowHold, Kits, PadLights};
 #[cfg(not(target_os = "none"))]

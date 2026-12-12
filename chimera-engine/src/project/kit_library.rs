@@ -145,6 +145,27 @@ pub enum ReadKit {
     Found(KitFound),
 }
 
+/// A whole kit's records' bytes in a pool entry, at most: what a
+/// project's slot kit costs the load's plan (ADR 0391).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KitBytes(usize);
+
+impl KitBytes {
+    const WHOLE: KitBytes = KitBytes(super::codec::WHOLE_KIT_BYTES);
+
+    #[inline(always)]
+    pub fn get(self) -> usize {
+        self.0
+    }
+}
+
+/// A project `Slot`'s kit at its end: `KitDoor::slot_end`'s entry.
+type SlotEnd = fn(
+    &KitScan,
+    Option<(&mut Kit, &crate::params::ParamSnapshot)>,
+    &mut bool,
+) -> Result<Option<KitBytes>, FileError>;
+
 /// What a slot load does with a DRUM entry's kit (ADR 0391).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KitLanding {
@@ -192,6 +213,7 @@ pub struct KitDoor {
     land_slot: fn(&mut Project, PartId, SlotId, KitLanding),
     restart: fn(&mut KitScan, Option<&mut Kit>),
     lands_unsaved: fn(&Project, super::PartSource) -> bool,
+    slot_end: SlotEnd,
 }
 
 /// `KitDoor::read_variety`'s entry.
@@ -230,6 +252,7 @@ impl KitDoor {
         land_slot: kern::land_slot,
         restart: kern::restart,
         lands_unsaved: kern::lands_unsaved,
+        slot_end: kern::slot_end,
     };
 
     /// `f` on the kit's table: bank 2's through the door on the unit,
@@ -356,6 +379,20 @@ impl KitDoor {
     #[optimize(size)]
     pub(super) fn restart(scan: &mut KitScan, kit: Option<&mut Kit>) {
         Self::with(|door| (door.restart)(scan, kit));
+    }
+
+    /// A project `Slot`'s kit at its end, either pass: a kit in part is
+    /// `Corrupt`, one read as another lossy (ADR 0312). A whole kit fills
+    /// `ready`'s missing pad sounds from its Sound's and costs
+    /// `KitBytes`; none, or closed, nothing.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn slot_end(
+        scan: &KitScan,
+        ready: Option<(&mut Kit, &crate::params::ParamSnapshot)>,
+        lossy: &mut bool,
+    ) -> Result<Option<KitBytes>, FileError> {
+        Self::with(|door| (door.slot_end)(scan, ready, lossy)).unwrap_or(Ok(None))
     }
 
     /// `src`'s load would land a kit over its Part's unsaved one.
