@@ -58,7 +58,8 @@ impl TapeDeck {
         };
         match v {
             Some(v) if wave::playable(p.takes(), &v) => {
-                self.note_on(note.get(), p, &v, sample_rate)
+                self.note_on(note.get(), p, &v, sample_rate);
+                self.run_tape(waited);
             }
             None if self.src.is_some_and(|id| src.moving(id)) => {
                 self.note = note;
@@ -142,6 +143,21 @@ impl TapeDeck {
         crate::stream::admit::ratio_max(note, root, Cents::new(self.pitch.get() + wow), Cents::ZERO)
     }
 
+    /// TRON's tape run on by `blocks` a note waited, streamed or whole
+    /// (private #760): false, the note ended, if it ran out meanwhile.
+    fn run_tape(&mut self, blocks: u32) -> bool {
+        match self.tape.after(blocks.saturating_mul(BLOCK)) {
+            Some(tape) => {
+                self.tape = tape;
+                true
+            }
+            None => {
+                self.end();
+                false
+            }
+        }
+    }
+
     /// A note that waited `blocks` on a moving source plays from where
     /// tape time has reached (private #595), its cursor starting there, cold if no
     /// head holds it: ONE to its end, LOOP up to its first event (a gate
@@ -150,12 +166,8 @@ impl TapeDeck {
         let Some(&Stream { rate, .. }) = self.stream() else {
             return;
         };
-        match self.tape.after(blocks.saturating_mul(BLOCK)) {
-            Some(tape) => self.tape = tape,
-            None => {
-                self.end();
-                return;
-            }
+        if !self.run_tape(blocks) {
+            return;
         }
         let i = inc(
             rate,
