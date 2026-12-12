@@ -306,7 +306,11 @@ fn saved_over_shared(own: &[PartId]) -> Rig {
         part: P1,
         from: PartFrom::Init(EngineType::Algo),
     });
-    assert_eq!(rig.ui.prompt_kind_for_test(), Some(AskKind::ReplacePart));
+    assert_eq!(
+        rig.ui.prompt_kind_for_test(),
+        Some(AskKind::ReplacePart),
+        "SAVE PART FIRST"
+    );
     tap(&mut rig.ui, ButtonId::Edit);
     assert_eq!(
         rig.ui.project().part(P1).sound.engine(),
@@ -321,12 +325,20 @@ fn saved_over_shared(own: &[PartId]) -> Rig {
 fn update_leaves_out_a_part_with_its_own_kit_edit() {
     let mut rig = saved_over_shared(&[PartId::ALL[1]]);
     let kept = *rig.ui.project().kit(PartId::ALL[1]);
-    assert_eq!(rig.ui.prompt_kind_for_test(), Some(AskKind::UpdateStale));
+    assert_eq!(
+        rig.ui.prompt_kind_for_test(),
+        Some(AskKind::UpdateStale),
+        "P3 is offered"
+    );
     let (question, why) = rig.ui.prompt_words_for_test().unwrap();
     let words = format!("{} {}", question.as_str(), why.as_str());
     assert!(words.contains("P3") && !words.contains("P2"), "{words}");
     tap(&mut rig.ui, ButtonId::Edit);
-    assert_eq!(*rig.ui.project().kit(PartId::ALL[1]), kept);
+    assert_eq!(
+        *rig.ui.project().kit(PartId::ALL[1]),
+        kept,
+        "P2 keeps its own"
+    );
 }
 
 #[test]
