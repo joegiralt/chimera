@@ -426,6 +426,12 @@ fn fx_pages_light_their_effect_in_the_flow() {
 fn the_delay_page_is_type_time_fdbk_tone_rev_mix_with_char_and_grain_below() {
     use chimera_core::dsp::delay::DelayParams as D;
     let at = |p| Some(ParamAddr::new(BlockRef::Delay, p));
+    // SYNC in cell E, only with ORBIT's clock (private #367).
+    let sync_cell = if cfg!(feature = "orbit") {
+        at(D::SYNC)
+    } else {
+        None
+    };
     assert_eq!(
         bound(&reg::DELAY),
         [
@@ -444,7 +450,7 @@ fn the_delay_page_is_type_time_fdbk_tone_rev_mix_with_char_and_grain_below() {
             at(D::SATURATION),
             None,
             None,
-            at(D::SYNC),
+            sync_cell,
             None
         ]
     );
@@ -455,7 +461,7 @@ fn the_delay_page_is_type_time_fdbk_tone_rev_mix_with_char_and_grain_below() {
             at(D::DENSITY),
             at(D::PITCH),
             at(D::TEXTURE),
-            at(D::SYNC),
+            sync_cell,
             None
         ]
     );
@@ -809,6 +815,8 @@ const FOCUS_BOTTOM: usize = chimera_core::ui::theme::FOCUS_BOTTOM as usize;
 /// private #761, m11): DLY › GRAIN under TAPE, DLY › CHAR under GRAIN; DELAY's
 /// shared cells never, nor SYNC, both TYPEs', in cell E of either page
 /// (ADR 0302).
+/// SYNC's: without ORBIT there is none (private #367).
+#[cfg(feature = "orbit")]
 #[test]
 fn delay_cells_dim_under_the_other_type() {
     use chimera_core::block::Block;
