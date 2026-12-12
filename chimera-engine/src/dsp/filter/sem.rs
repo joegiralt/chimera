@@ -139,7 +139,7 @@ pub fn sem_g(fc: f32, fs: f32) -> f32 {
 }
 
 /// The steady bill over `OLD_LP24` (95), the `filter-probes` ELF's count
-/// (`tools/loop_count.py`, `probe::sem_probe`, ADR 0192): MODE's loop 84
+/// (`chimera-tools loop-count`, `probe::sem_probe`, ADR 0192): MODE's loop 84
 /// instructions with the diodes conducting (77 quiet), 0 `vdiv`, its block
 /// 1.83 and 0.062 `vdiv`: ceil5(85.83 × 1.606 + 12 × 0.062) = 140, less 95.
 /// BANDPASS's runs 79: 135. The unit reads SEM 9 over CLEAN LP4 (667 and

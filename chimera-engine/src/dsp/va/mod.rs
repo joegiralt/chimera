@@ -95,7 +95,7 @@ pub const COST_LOOPFM: Cost = Cost(480);
 /// AM: 158.2 + 134.4 + 41.0 + 3.3 (the sub) + 72.6 (with `am_reach` at the
 /// BLEND ramp's two ends a block, ADR 0176) + 29.9 + 95 = 534.3; the unit
 /// read 550. Its product's corrector (private #660, ADR 0321) adds, by
-/// `tools/loop_count.py` on `render_am_kinks` in the release ELF, in
+/// `chimera-tools loop-count` on `render_am_kinks` in the release ELF, in
 /// cycles (instructions × 1.606, MAX's convention): the operator's round,
 /// 55.25 instructions a sample against today's 25.5, +29.75 = +47.8; a
 /// sample where both waves step, 80 instructions more (128.5 cycles), six
@@ -117,7 +117,7 @@ pub const COST_SOFTSYNC: Cost = Cost(610);
 /// 31.3 + 95 = 641.9.
 pub const COST_PHASE: Cost = Cost(590);
 
-/// NOISE's pass by KIND (ADR 0197): `tools/loop_count.py` on
+/// NOISE's pass by KIND (ADR 0197): `chimera-tools loop-count` on
 /// `va::noise::kern::add` in the release ELF (bank 2), a sample's round
 /// plus the entry's setup ÷ 64 (1.7): WHITE 10.6 instructions, PINK 20.0,
 /// RED 16.0, DIGITAL 18.25 with a draw every sample (its fast path 12.0).

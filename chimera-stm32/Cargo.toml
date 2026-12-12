@@ -25,7 +25,7 @@ perf-probe = ["chimera-board/perf-probe"]
 # build (ADR 0194).
 bench = ["perf-probe", "chimera-core/probe", "chimera-board/bench", "usb-console"]
 # ALGO's patches, the FX bus, the kernel and FORMANT's rows; its ELF is the one
-# `tools/loop_count.py` counts the kernel's loops on. Its bank 1 holds the
+# `chimera-tools loop-count` counts the kernel's loops on. Its bank 1 holds the
 # rig; the reverb and VA's MOD path play from bank 2 (private #654).
 bench-algo = ["bench", "midi-din", "midi-usb", "chimera-core/span-count", "chimera-engine/demo-sounds", "chimera-engine/bench-warm"]
 # A PC profile of ALGO's 6 OP and 1 OP rows and the idle bus, no other
@@ -44,7 +44,7 @@ bench-orbit = ["bench", "midi-din", "midi-usb", "orbit"]
 # (private #507). TAPE plays from bank 2 (private #506): the run needs its .bk2 installed.
 bench-tape = ["bench", "chimera-core/tape", "chimera-board/bench-tape"]
 # The filter probes, linked though nothing calls them, for
-# `tools/loop_count.py`'s static counts: the shipping build plus them, less
+# `chimera-tools loop-count`'s static counts: the shipping build plus them, less
 # the console's `put`, the MIDI map and PUSH ENCODERS as the bench's (bank
 # 2's install filled FLASH; private #507; the filters' loops are the same).
 filter-probes = ["midi-din", "midi-usb", "perf-probe", "usb-console", "sweep-free", "chimera-core/filter-probe"]
