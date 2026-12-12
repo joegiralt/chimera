@@ -35,6 +35,7 @@ mod mv;
 mod nrpn_guide;
 mod plot;
 mod reference;
+mod reverb_clips;
 mod sig;
 mod smart_eq_ab;
 mod stim;
@@ -100,6 +101,8 @@ usage: chimera-utils [flags] COMMAND …
   chorus-listen OUTDIR     the chorus slot's TYPEs (#794): stab and sine × OFF, I, II,
                            I+II, FLANGER, PHASER through the full engine, raw stereo
                            WAVs; then each TYPE's host ns a sample against I+II
+  reverb-clips DIR LABEL   ROOM snare, QUAD stab at three sends, ROOM DECAY sweep: raw WAVs
+                           and numbers_LABEL.json (the reverb fixes' before/after)
   devices                  the devices and their knobs (fx-soft/fuzz/fold: p1 p2 p3 mix
                            place pre|post input, the voice FX slot beside an open filter)
   mv-refs [PROG …]         MidiVerb II references (default 1–49)
@@ -308,6 +311,7 @@ fn run() -> Result<bool, String> {
         "unitab" => unitab::run(rest).map(|_| true),
         "grain-listen" => grain_listen::run(rest).map(|_| true),
         "chorus-listen" => chorus_listen::run(rest).map(|_| true),
+        "reverb-clips" => reverb_clips::run(rest).map(|_| true),
         "circuit" => circuit::run(rest).map(|_| true),
         "vanoise" => vanoise::run(rest).map(|_| true),
         "lpg-amp" if rest.first().is_some_and(|c| c == "render") => {

@@ -412,17 +412,17 @@ const GOLDENS: &[(&str, u64)] = &[
     ("reverb_ring_smear", 0xbd62f98a27b55457),
     // ROOM v2 (ADR 0095, reverb TYPEs T9b), on program 5's knobs; HALL on
     // the LOOP engine (T10).
-    ("rev_room", 0xc99ade96ae3ae2e4),
+    ("rev_room", 0x26b083d01a7692f8),
     // ROOM v2 at each MidiVerb II program's fitted knobs (`MV2_ROOM`).
     ("rev_room_mv01", 0x10496e589c83394e),
     ("rev_room_mv02", 0xc476a64eb32c2793),
-    ("rev_room_mv03", 0x98dfd3b37e3e3535),
-    ("rev_room_mv05", 0xc99ade96ae3ae2e4),
-    ("rev_room_mv08", 0xc8a3275ac804ba99),
-    ("rev_room_mv09", 0xbb7ccf9aa2d6a855),
-    ("rev_room_mv10", 0x18b8fdb1c9ff3918),
-    ("rev_room_mv11", 0x0b3122477ee0516c),
-    ("rev_room_mv14", 0x7f3146738ce901c8),
+    ("rev_room_mv03", 0x122a2431e22f33c2),
+    ("rev_room_mv05", 0x26b083d01a7692f8),
+    ("rev_room_mv08", 0x1cc39a9cbbc80b6e),
+    ("rev_room_mv09", 0x309ffff4d3dee87f),
+    ("rev_room_mv10", 0x308d3f6cf9199c62),
+    ("rev_room_mv11", 0x0161b56447da82d3),
+    ("rev_room_mv14", 0xe6cd2c451e4c750b),
     ("rev_hall", 0x6aca219cb0b70005),
     // tail gate + tail low-pass, and ADR 0121 SMEAR depths/RATE
     ("rev_hall_plate", 0xc16ebf2b274f362f),

@@ -217,19 +217,29 @@ fn bandpass(x: &[f32], fc: f32) -> Vec<f32> {
 fn band_rt60(p: &ReverbParams, fc: f32) -> f32 {
     let tail = 0.3 + 1.5 * knobs_120(p).rt60_s;
     let cut = SR as usize;
+    let runs: Vec<(Vec<f32>, Vec<f32>)> = (0..4)
+        .map(|seed| {
+            let (rv, pc) = (fresh(p), RefCell::new(*p));
+            let mut n = Noise(0x1234 + seed);
+            run(
+                &mut bus(&rv, &pc),
+                &mut |i| if i < cut { 0.25 * n.next() } else { 0.0 },
+                1.0 + tail,
+            )
+        })
+        .collect();
+    octave_rt60(&runs, cut, fc)
+}
+
+/// The `fc` octave's T20 from `runs` (L, R per seed) cut at `cut`: the
+/// band energy of the decays averaged, then Schroeder's curve.
+fn octave_rt60(runs: &[(Vec<f32>, Vec<f32>)], cut: usize, fc: f32) -> f32 {
     let mut e: Vec<f64> = Vec::new();
-    for seed in 0..4 {
-        let (rv, pc) = (fresh(p), RefCell::new(*p));
-        let mut n = Noise(0x1234 + seed);
-        let (l, r) = run(
-            &mut bus(&rv, &pc),
-            &mut |i| if i < cut { 0.25 * n.next() } else { 0.0 },
-            1.0 + tail,
-        );
+    for (l, r) in runs {
         // Twice through the band: steeper skirts.
         let (bl, br) = (
-            bandpass(&bandpass(&l, fc), fc),
-            bandpass(&bandpass(&r, fc), fc),
+            bandpass(&bandpass(l, fc), fc),
+            bandpass(&bandpass(r, fc), fc),
         );
         let sq: Vec<f64> = bl[cut..]
             .iter()
