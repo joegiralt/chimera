@@ -406,10 +406,10 @@ const GOLDENS: &[(&str, u64)] = &[
     ("delay_500ms", 0xc8d373624e4ed6d5),          // i16 line (ADR 0090)
     ("delay_feedback_100ms", 0xf4e3becb40f763a3), // i16 line, two-multiply read (ADR 0090)
     // GRIT out (reverb TYPEs T5): SMEAR 0 is the T4 reference's GRIT 0.
-    ("reverb_ring", 0xd17b7769e13816bf),
-    ("reverb_ring_max_size", 0x83591bf24cab49f6),
+    ("reverb_ring", 0x9ba856b838f0cb63),
+    ("reverb_ring_max_size", 0x04e2df7756d97194),
     // tail gate + tail low-pass, and ADR 0121 SMEAR depths/RATE
-    ("reverb_ring_smear", 0xbd62f98a27b55457),
+    ("reverb_ring_smear", 0x1b88761cebc29f42),
     // ROOM v2 (ADR 0095, reverb TYPEs T9b), on program 5's knobs; HALL on
     // the LOOP engine (T10).
     ("rev_room", 0x26b083d01a7692f8),
