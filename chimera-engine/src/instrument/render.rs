@@ -358,7 +358,7 @@ impl Instrument {
                 && age[p].is_none_or(|a| s.age() >= a)
             {
                 age[p] = Some(s.age());
-                out[p] = FormantView::live(f);
+                out[p] = f;
             }
         }
     }
