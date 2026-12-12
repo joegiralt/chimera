@@ -115,12 +115,19 @@ impl Instrument {
         false
     }
 
-    /// Each voice's DRUM hit's live follow next block (private #962), from the kit
-    /// of the Part it sounds for (a steal across Parts hasn't handed it on).
-    pub(super) fn follows_in(&self) -> [Cost; MAX_VOICES] {
+    /// Each voice's passing extra, billed as a glide (admission's, never
+    /// shed), from the Part it sounds for (a steal across Parts hasn't
+    /// handed it on): its DRUM hit's live follow next block (private #962),
+    /// and a held MODAL note's restart on a new MODE (ADR 0400).
+    pub(super) fn passing_in(&self, shared: &super::AudioShared) -> [Cost; MAX_VOICES] {
         core::array::from_fn(|v| {
             self.sounding[v].map_or(Cost::ZERO, |s| {
-                self.voices[v].drum_follow_extra(crate::dsp::drum::view::KIT_VIEW.seq(s))
+                let voice = &self.voices[v];
+                let restart = shared
+                    .parts
+                    .get(s.index())
+                    .map_or(Cost::ZERO, |part| voice.modal_restart_extra(&part.params));
+                voice.drum_follow_extra(crate::dsp::drum::view::KIT_VIEW.seq(s)) + restart
             })
         })
     }

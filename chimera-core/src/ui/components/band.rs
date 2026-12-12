@@ -56,7 +56,7 @@ pub fn focus_band<D>(
                 theme::LABEL_TRACKING,
             );
             if live {
-                draw_gauge(d, gauge);
+                draw_gauge(d, gauge, size);
             }
         }
         None if wide => {
@@ -95,7 +95,7 @@ pub fn focus_band<D>(
         // A TAPE cell its machine ignores, an LFO cell its mode ignores:
         // dimmed, its glyph as it was.
         None if look == Look::Dimmed && matches!(gauge, Gauge::Tape(_) | Gauge::Lfo(_)) => {
-            focus_value(d, value_text, gauge, layout, theme::MID)
+            focus_value(d, value_text, gauge, layout, theme::MID, size)
         }
         None if look != Look::Live => {
             let color = match look {
@@ -104,7 +104,7 @@ pub fn focus_band<D>(
             };
             big_value(d, value_text, color, color);
         }
-        None => focus_value(d, value_text, gauge, layout, theme::INK),
+        None => focus_value(d, value_text, gauge, layout, theme::INK, size),
     }
 }
 
@@ -197,8 +197,14 @@ pub const TAPE_GAP: i32 = 8;
 pub const GLYPH_GAP: i32 = 8;
 
 /// The value large and its gauge; with none, the text has the band.
-fn focus_value<D>(d: &mut D, value_text: &str, gauge: Gauge, layout: Layout, ink: Rgb565)
-where
+fn focus_value<D>(
+    d: &mut D,
+    value_text: &str,
+    gauge: Gauge,
+    layout: Layout,
+    ink: Rgb565,
+    size: theme::TextSize,
+) where
     D: DrawTarget<Color = Rgb565>,
 {
     if let Gauge::Tape(_) | Gauge::Braid(_) = gauge {
@@ -216,7 +222,7 @@ where
         } else {
             big_value(d, value_text, ink, theme::MID);
         }
-        draw_gauge(d, gauge);
+        draw_gauge(d, gauge, size);
         return;
     }
     if let Gauge::Lfo(g) = gauge {
@@ -250,7 +256,7 @@ where
     }
     big_value(d, value_text, ink, theme::MID);
     if layout == Layout::WithGauge {
-        draw_gauge(d, gauge);
+        draw_gauge(d, gauge, size);
     }
 }
 

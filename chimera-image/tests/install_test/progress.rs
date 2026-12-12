@@ -74,7 +74,7 @@ fn progress_lands_between_the_ops() {
         f: SimFlash::new(),
         log: log.clone(),
     };
-    let mut buf = [0u8; 512];
+    let mut buf = [0u8; chimera_image::READ_LEN];
     let mut st = Staged::new(img.clone());
     let p = slot_plan(&mut f.f);
     let r = install_with(

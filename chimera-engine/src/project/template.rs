@@ -130,9 +130,15 @@ impl Project {
                 Some(_) => PartFrom::Slot(slot),
                 None => init,
             };
-            if self.load_part(PartSource { part, from }).is_err() {
+            if self
+                .load_part(PartSource { part, from }, crate::project::KitLanding::Land)
+                .is_err()
+            {
                 // INIT never fails.
-                let _ = self.load_part(PartSource { part, from: init });
+                let _ = self.load_part(
+                    PartSource { part, from: init },
+                    crate::project::KitLanding::Land,
+                );
             }
         }
     }
@@ -214,10 +220,13 @@ mod tests {
         let (fresh, t) = Project::boxed();
         let s = SlotId::ALL[0];
         p.set_name(ProjectName::new("OLD").unwrap());
-        p.load_part(PartSource {
-            part: PartId::ALL[2],
-            from: PartFrom::Slot(s),
-        })
+        p.load_part(
+            PartSource {
+                part: PartId::ALL[2],
+                from: PartFrom::Slot(s),
+            },
+            crate::project::KitLanding::Land,
+        )
         .unwrap();
         p.edit_fx().delay.mix = 0.5;
         p.pool_store(SlotId::ALL[25], &Sound::init(EngineType::Modal))

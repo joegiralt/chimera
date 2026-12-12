@@ -39,7 +39,11 @@ fn at(mode: ChorusMode, set: [f32; 3], focus: Option<BraidPart>, frame: u32) -> 
 
 fn shot(b: Braid) -> Fb {
     let mut fb = Fb::new();
-    draw_gauge(&mut fb, Gauge::Braid(b));
+    draw_gauge(
+        &mut fb,
+        Gauge::Braid(b),
+        chimera_core::ui::theme::TextSize::Normal,
+    );
     fb
 }
 

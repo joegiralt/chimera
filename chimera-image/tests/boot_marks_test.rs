@@ -267,7 +267,7 @@ fn boot_with(
     };
     *bkp = BANK2_INSTALLING;
     flash.trap = faults(Stage::Install);
-    let mut buf = [0u8; 512];
+    let mut buf = [0u8; chimera_image::READ_LEN];
     let r = install_with(flash, &mut Staged(image()), &seal, &mut buf, &mut (), &plan);
     if flash.tripped {
         flash.tripped = false;

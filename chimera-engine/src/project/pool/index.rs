@@ -3,6 +3,7 @@
 
 use chimera_hal::store::{ByteSink, StoreError};
 
+use crate::dsp::drum::types::Kit;
 use crate::midi_map::KeptMap;
 use crate::preset::Sound;
 use crate::storage::{RecordWriter, encode_sound};
@@ -25,9 +26,10 @@ impl Index {
         s: SlotId,
         sound: &Sound,
         kept: &KeptMap,
+        kit: Option<&Kit>,
     ) -> Result<(), PoolFull> {
-        self.store_with(arena, s, entry_len(sound, kept), |to| {
-            write_entry(to, sound, kept)
+        self.store_with(arena, s, entry_len(sound, kept, kit), |to| {
+            write_entry(to, sound, kept, kit)
         })
     }
 
@@ -106,31 +108,49 @@ impl Index {
 
 /// `sound`'s name and records into `to`, which is its `entry_len`.
 #[optimize(size)]
-fn write_entry(to: &mut [u8], sound: &Sound, kept: &KeptMap) {
+fn write_entry(to: &mut [u8], sound: &Sound, kept: &KeptMap, kit: Option<&Kit>) {
     let (name, records) = to.split_at_mut(NAME_LEN);
     name.copy_from_slice(&sound.name.padded());
     let mut w = Fill(records);
-    let wrote = encode_entry(sound, kept, &mut RecordWriter::over(&mut w));
+    let wrote = encode_entry(sound, kept, kit, &mut RecordWriter::over(&mut w));
     debug_assert!(wrote.is_ok() && w.0.is_empty(), "the count's length");
 }
 
 /// The bytes `sound` takes in the pool: its name, then its records, and
 /// `kept`'s while it has no map.
 #[optimize(size)]
-pub(crate) fn entry_len(sound: &Sound, kept: &KeptMap) -> usize {
+pub(crate) fn entry_len(sound: &Sound, kept: &KeptMap, kit: Option<&Kit>) -> usize {
     let mut n = Count(0);
     // `Count::put` is never Err.
-    let _ = encode_entry(sound, kept, &mut RecordWriter::over(&mut n));
+    let _ = encode_entry(sound, kept, kit, &mut RecordWriter::over(&mut n));
     NAME_LEN + n.0
 }
 
 /// `encode_sound`, then the Part's kept map record while the Sound has no
 /// map, as `put_part` writes it (private #815).
 #[optimize(size)]
-fn encode_entry(sound: &Sound, kept: &KeptMap, w: &mut RecordWriter<'_>) -> Result<(), StoreError> {
+fn encode_entry(
+    sound: &Sound,
+    kept: &KeptMap,
+    kit: Option<&Kit>,
+    w: &mut RecordWriter<'_>,
+) -> Result<(), StoreError> {
     encode_sound(sound, w)?;
     if sound.map.is_empty() {
         crate::midi_in::put_kept(kept, w)?;
+    }
+    put_entry_kit(sound, kit, w)
+}
+
+/// A DRUM Sound's kit, last in its entry (ADR 0391); closed, none.
+#[optimize(size)]
+fn put_entry_kit(
+    sound: &Sound,
+    kit: Option<&Kit>,
+    writer: &mut RecordWriter<'_>,
+) -> Result<(), StoreError> {
+    if let Some(drum_kit) = kit.filter(|_| sound.engine() == crate::params::EngineType::Drum) {
+        super::super::KitDoor::put(drum_kit, writer)?;
     }
     Ok(())
 }

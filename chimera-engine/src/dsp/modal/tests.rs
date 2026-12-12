@@ -73,6 +73,7 @@ fn the_halo_is_no_darker_than_the_main_string() {
 /// whole from a note's first block.
 #[test]
 fn couple_and_halo_default_to_todays_mix() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let mut pool = SymPool::boxed();
     let mut e = engine(&mut pool, ResonatorMode::Sympathetic);
     let mut p = sym_params();
@@ -214,6 +215,7 @@ fn lifetime(e: &mut ModalEngine, pool: &mut SymPool, p: &ModalParams, max: usize
 /// A re-strike and a glide (to a semitone up) alike.
 #[test]
 fn a_soft_strike_on_a_loud_ring_rings_its_own_t60() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let p = ModalParams {
         mode: ResonatorMode::String,
         damp: damp_for(1.0),
@@ -257,6 +259,7 @@ fn all_lines<'a>(e: &'a ModalEngine, pool: &'a SymPool) -> Vec<&'a KsString> {
 /// the loop takes in silence.
 #[test]
 fn a_glide_grows_no_ring_on_its_way() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     for mode in [
         ResonatorMode::String,
         ResonatorMode::Bowed,
@@ -295,6 +298,7 @@ fn a_glide_grows_no_ring_on_its_way() {
 /// the growth would be written unbilled on the audio path.
 #[test]
 fn a_retune_grows_no_ring_on_its_way() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     for mode in [
         ResonatorMode::String,
         ResonatorMode::Bowed,
@@ -520,6 +524,7 @@ fn sets_over(e: &mut ModalEngine, p: &ModalParams, pool: &mut SymPool, blocks: u
 #[test]
 #[cfg_attr(miri, ignore = "a sweep, no unsafe: hours under Miri")]
 fn bank_sets_its_filters_only_when_their_inputs_move() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let p = ModalParams {
         mode: ResonatorMode::Modal,
         ..Default::default()
@@ -677,6 +682,7 @@ fn the_bows_smoothing_moves_smoothly_with_pitch() {
 /// note-on still starts silent (the same note's re-strike adds).
 #[test]
 fn bowed_clears_the_ring_it_wrote() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let p = ModalParams {
         mode: ResonatorMode::Bowed,
         ..Default::default()

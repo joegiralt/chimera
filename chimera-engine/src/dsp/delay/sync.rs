@@ -82,7 +82,7 @@ impl Aim {
 
     pub fn of(p: &DelayParams) -> Self {
         Self {
-            sync: p.sync(),
+            sync: p.played_sync(),
             note: p.note(),
         }
     }
@@ -345,8 +345,11 @@ mod tests {
 
     /// A head on its time with a glide's speed left over doesn't rest
     /// there: it takes one block to stop, back on its time, and then rests.
+    /// SYNC's: it plays FREE without ORBIT (private #367).
+    #[cfg(feature = "orbit")]
     #[test]
     fn a_stale_speed_is_stopped() {
+        crate::bank2::DOOR_CELL.open_host_if_linked();
         let (mut d, p) = warm();
         assert_eq!((d.time, d.speed), (18_000.0, 0.0));
         d.speed = 0.01;

@@ -392,6 +392,7 @@ fn unit(values: [u8; 6]) -> [f32; 6] {
 /// whose range runs past the prototype's sit where its value was.
 #[test]
 fn the_heard_settings_play_as_the_prototypes() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     type Proto = fn([f32; 6], usize) -> Vec<f32>;
     type Case = (&'static str, NimbleMachine, [u8; 8], Proto, [u8; 6]);
     let cases: [Case; 6] = [
@@ -462,6 +463,7 @@ fn the_heard_settings_play_as_the_prototypes() {
 /// Every machine at its defaults sounds and rings out.
 #[test]
 fn each_machine_sounds_and_ends() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     for machine in NimbleMachine::ALL {
         let x = play(
             &mut hit(machine, &KnobSet::defaults(machine.machine())),
@@ -501,6 +503,7 @@ fn differ(left: &[f32], right: &[f32]) -> f32 {
 /// Every knob of every machine changes its hit.
 #[test]
 fn every_knob_changes_the_sound() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     for machine in NimbleMachine::ALL {
         let base = play(
             &mut hit(machine, &KnobSet::defaults(machine.machine())),
@@ -521,6 +524,7 @@ fn every_knob_changes_the_sound() {
 /// ms), the rest of the hit is not the hit left alone.
 #[test]
 fn every_knob_moves_a_ringing_hit() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     for machine in NimbleMachine::ALL {
         let set = KnobSet::defaults(machine.machine());
         let mut alone = hit(machine, &set);
@@ -553,6 +557,7 @@ fn every_knob_moves_a_ringing_hit() {
 /// never moved it, fails.
 #[test]
 fn a_live_edit_ramps_every_coefficient_a_sample() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let near = |got: f32, want: f32, scale: f32| (got - want).abs() <= 1e-4 * scale + 1e-6;
     for machine in NimbleMachine::ALL {
         let mut struck = hit(machine, &KnobSet::defaults(machine.machine()));
@@ -603,6 +608,7 @@ fn a_live_edit_ramps_every_coefficient_a_sample() {
 /// glides, and bills its moving path, for its life.
 #[test]
 fn a_glide_lands_within_its_time() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     const BLOCKS: usize = 280;
     for machine in NimbleMachine::ALL {
         let defaults = KnobSet::defaults(machine.machine());
@@ -650,6 +656,7 @@ fn a_glide_lands_within_its_time() {
 /// block).
 #[test]
 fn an_exponential_glide_lands_without_a_step() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let turns = [
         (NimbleMachine::Tom, Knob::A),
         (NimbleMachine::Rim, Knob::A),
@@ -738,6 +745,7 @@ fn null_db(got: &[f32], want: &[f32]) -> f32 {
 /// lower's, a gain, a fall) fails it.
 #[test]
 fn the_kernels_null_against_the_prototypes() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let sr = SampleRate::HW;
     let bd_808 = knobs([40, 70, 20, 30, 25, 10, 77, 45]);
     let bd_909 = knobs([55, 45, 70, 25, 60, 40, 77, 45]);
@@ -811,6 +819,7 @@ fn the_kernels_null_against_the_prototypes() {
 /// 4 ms, SD's fifth and 9 kHz, HAT's Q of 1.4, CLAP's 3.5 ms.
 #[test]
 fn the_added_knobs_default_to_the_prototypes_constants() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let sr = SampleRate::HW;
     let near = |got: f32, want: f32| (got - want).abs() <= 0.01 * want;
     let Typed::Resonator(bd) = typed_at(NimbleMachine::Bd, &KnobSet::defaults(Machine::NimbleBd))
@@ -874,6 +883,7 @@ fn the_hat_nulls_against_the_prototype() {
 /// tail at once, as the last clap would have: a live edit never drops it.
 #[test]
 fn claps_down_to_those_struck_starts_the_tail() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let defaults = KnobSet::defaults(Machine::NimbleClap);
     let mut struck = hit(NimbleMachine::Clap, &defaults);
     let mut block: Blk = [0.0; BLOCK_SIZE];

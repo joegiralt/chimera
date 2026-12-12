@@ -15,7 +15,7 @@ use crate::dsp::drum::types::{Kit, KitVarietyBytes, PadSet};
 use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter};
 
 use super::codec::KitRead;
-use super::{PartId, Project};
+use super::{PartId, PartSet, Project, SlotId};
 
 /// A kit's CRC: its records', so two kits a card round trip can't tell
 /// apart are one. Its own type: never a Sound's CRC. Only `kern` makes
@@ -50,6 +50,8 @@ pub enum KitSeen {
     Default(KitCrc),
     /// The kit its mark says the library holds.
     InLibrary(KitCrc),
+    /// The kit its Part's slot holds (ADR 0391).
+    InSlot(KitCrc),
     /// Neither: a library load of a DRUM Sound would lose it.
     Unsaved(KitCrc),
 }
@@ -68,6 +70,7 @@ impl KitSeen {
             KitSeen::Default(c) => (2, c.0),
             KitSeen::InLibrary(c) => (3, c.0),
             KitSeen::Unsaved(c) => (4, c.0),
+            KitSeen::InSlot(slot_crc) => (5, slot_crc.0),
         };
         let [a, b, c, d] = crc.to_le_bytes();
         [tag, a, b, c, d]
@@ -142,6 +145,52 @@ pub enum ReadKit {
     Found(KitFound),
 }
 
+/// A whole kit's records' bytes in a pool entry, at most: what a
+/// project's slot kit costs the load's plan (ADR 0391).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KitBytes(usize);
+
+impl KitBytes {
+    const WHOLE: KitBytes = KitBytes(super::codec::WHOLE_KIT_BYTES);
+
+    #[inline(always)]
+    pub fn get(self) -> usize {
+        self.0
+    }
+}
+
+/// A kit to fill as its records end, and the Sound whose FILTER and AMP
+/// its pads with no `KitSound` take (ADR 0269).
+pub(super) type Ready<'a> = Option<(&'a mut Kit, &'a crate::params::ParamSnapshot)>;
+
+/// A kit's records at their end (`KitDoor::kit_end`): what a whole kit
+/// costs the plan, none if absent, and whether a value read as another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KitEnd {
+    pub cost: Option<KitBytes>,
+    pub lossy: bool,
+}
+
+/// `KitDoor::kit_end`'s entry.
+type KitEndFn = fn(&KitScan, Ready<'_>) -> Result<KitEnd, FileError>;
+
+/// What a slot load does with a DRUM entry's kit (ADR 0391).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KitLanding {
+    /// Over a kit with nothing to lose, or a DRUM Part's the guard asked
+    /// about: the slot's kit lands.
+    Land,
+    /// A library load (its file's kit lands after, `land`), or a program
+    /// change over an unsaved kit: the Part's stays.
+    Keep,
+    /// A guarded load into a Part of another engine, whose kit no one asked
+    /// about: an unsaved one stays (out of play, ADR 0391 point 7), else
+    /// the slot's lands. Weighed after the load: a kit out of play can't
+    /// be its old slot's, so only one equal to the new slot's reads
+    /// otherwise, and landing that changes nothing.
+    Unasked,
+}
+
 /// What a library save did with the Part's kit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KitPut {
@@ -169,11 +218,17 @@ pub struct KitDoor {
     magic: Magic,
     put: fn(&Kit, &mut RecordWriter<'_>) -> Result<KitCrc, StoreError>,
     scan: fn(&mut KitScan, &Event<'_>, Option<&mut Kit>) -> Result<(), FileError>,
-    found: fn(&KitScan) -> Result<KitFound, FileError>,
+    found: fn(&KitScan, Ready<'_>) -> Result<KitFound, FileError>,
     land: fn(&mut Project, PartId, KitFound),
     seen: fn(&Project, PartId) -> KitSeen,
     put_variety: fn(&mut RecordWriter<'_>, Option<&Kit>) -> Result<(), StoreError>,
     read_variety: ReadVariety,
+    land_slot: fn(&mut Project, PartId, SlotId, KitLanding),
+    restart: fn(&mut KitScan, Option<&mut Kit>),
+    lands_unsaved: fn(&Project, super::PartSource) -> bool,
+    kit_end: KitEndFn,
+    kit_moved: fn(&Project, PartSet, PartId) -> PartSet,
+    same_kit: fn(Option<&[u8]>, &crate::preset::Sound, Option<&Kit>) -> bool,
 }
 
 /// `KitDoor::read_variety`'s entry.
@@ -208,6 +263,12 @@ impl KitDoor {
         seen: kern::seen,
         put_variety: kern::put_variety,
         read_variety: kern::read_variety,
+        land_slot: kern::land_slot,
+        restart: kern::restart,
+        lands_unsaved: kern::lands_unsaved,
+        kit_end: kern::kit_end,
+        same_kit: kern::same_kit,
+        kit_moved: kern::kit_moved,
     };
 
     /// `f` on the kit's table: bank 2's through the door on the unit,
@@ -282,8 +343,8 @@ impl KitDoor {
     /// starts `scan` anew (and resets `kit`, pass 2's scratch); a `Kit` or
     /// `KitSound` record is checked, and lands on `kit` if given. Whether
     /// the event was a kit record: the kit's alone, which the Sound's own
-    /// check would refuse. Closed, it is still the kit's, unread. Out of
-    /// line: every reader shares the one call.
+    /// check would refuse. Closed, it is still the kit's, unread, and
+    /// the scan lossy. Out of line: every reader shares the one call.
     #[inline(never)]
     #[optimize(size)]
     pub(super) fn scan(
@@ -291,22 +352,21 @@ impl KitDoor {
         e: &Event<'_>,
         kit: Option<&mut Kit>,
     ) -> Result<bool, FileError> {
-        let mine = matches!(
-            e,
-            Event::Record(
-                ReadTag::Known(RecordTag::Kit | RecordTag::KitSound | RecordTag::KitVariety),
-                _
-            )
-        );
-        Self::with(|d| (d.scan)(scan, e, kit)).unwrap_or(Ok(()))?;
+        let mine = matches!(e, Event::Record(ReadTag::Known(tag), _) if tag.is_kit());
+        match Self::with(|door| (door.scan)(scan, e, kit)) {
+            Some(read) => read?,
+            // Closed, a kit record is passed over: lossy (ADR 0391).
+            None => scan.lossy |= mine,
+        }
         Ok(mine)
     }
 
-    /// The file's kit at a pass's end; a kit in part is `Corrupt`.
+    /// The file's kit at a pass's end, onto `ready` if whole; a kit in
+    /// part is `Corrupt`.
     #[inline(never)]
     #[optimize(size)]
-    pub(super) fn found(scan: &KitScan) -> Result<ReadKit, FileError> {
-        match Self::with(|d| (d.found)(scan)) {
+    pub(super) fn found(scan: &KitScan, ready: Ready<'_>) -> Result<ReadKit, FileError> {
+        match Self::with(|door| (door.found)(scan, ready)) {
             Some(r) => r.map(ReadKit::Found),
             None => Ok(ReadKit::Closed),
         }
@@ -318,6 +378,61 @@ impl KitDoor {
     #[optimize(size)]
     pub(super) fn land(p: &mut Project, id: PartId, found: KitFound) {
         Self::with(|d| (d.land)(p, id, found));
+    }
+
+    /// Slot `slot`'s kit onto Part `id` after its Sound's load (ADR 0391).
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: KitLanding) {
+        Self::with(|door| (door.land_slot)(project, id, slot, how));
+    }
+
+    /// A project `Slot`'s kit begins: `scan` anew, `kit` the default.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn restart(scan: &mut KitScan, kit: Option<&mut Kit>) {
+        Self::with(|door| (door.restart)(scan, kit));
+    }
+
+    /// A kit's records at their end, a project `Slot`'s or a library
+    /// file's, either pass: a kit in part is `Corrupt`, one read as
+    /// another lossy (ADR 0312). A whole kit fills `ready`'s missing pad
+    /// sounds from its Sound's (ADR 0269) and costs `KitBytes`; none, or
+    /// closed, nothing.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn kit_end(scan: &KitScan, ready: Ready<'_>) -> Result<KitEnd, FileError> {
+        Self::with(|door| (door.kit_end)(scan, ready)).unwrap_or(Ok(KitEnd {
+            cost: None,
+            lossy: scan.lossy,
+        }))
+    }
+
+    /// A slot's kit records `tail` are the ones `sound` and `kit` would
+    /// store (ADR 0391). Closed, none is stored: only no kit is the same.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn same_kit(
+        tail: Option<&[u8]>,
+        sound: &crate::preset::Sound,
+        kit: Option<&Kit>,
+    ) -> bool {
+        Self::with(|door| (door.same_kit)(tail, sound, kit)).unwrap_or(tail.is_none())
+    }
+
+    /// Of `parts`, those whose kit is their slot's (`KitSeen::InSlot`) and
+    /// not Part `saving`'s: its save to that slot moves them.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn kit_moved(project: &Project, parts: PartSet, saving: PartId) -> PartSet {
+        Self::with(|door| (door.kit_moved)(project, parts, saving)).unwrap_or(PartSet::EMPTY)
+    }
+
+    /// `src`'s load would land a kit over its Part's unsaved one.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(super) fn lands_unsaved(project: &Project, src: super::PartSource) -> bool {
+        Self::with(|door| (door.lands_unsaved)(project, src)).unwrap_or(false)
     }
 
     /// Part `id`'s kit against the library.

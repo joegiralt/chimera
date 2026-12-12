@@ -166,7 +166,7 @@ fn a_reinstall_with_slots_already_ours_ends_open() {
         &mut f,
         &mut Img(&b),
         &seal(SEAL_B),
-        &mut [0u8; 512],
+        &mut [0u8; chimera_image::READ_LEN],
         &mut (),
         &p,
     );

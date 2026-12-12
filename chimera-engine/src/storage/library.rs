@@ -480,6 +480,12 @@ impl<'a> LibraryDecoder<'a> {
         self.check.skips()
     }
 
+    /// The Sound as decoded so far.
+    #[inline(always)]
+    pub fn target(&self) -> &Sound {
+        self.target
+    }
+
     /// `SoundCheck::over_budget`.
     #[optimize(size)]
     pub fn over_budget(&self) -> bool {

@@ -28,7 +28,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("algo_formant_page", 0x8ed74c2becd31432),
     // Re-recorded: FDBK reads to a tenth (ADR 0299).
     ("algo_op_page_3", 0xa015ddcb345890ba),
-    ("algo_op_page_3_turned", 0x527188a1b5769ce1),
+    ("algo_op_page_3_turned", 0x70f2f83f70d3e684),
     ("algo_op_page_frmt", 0x3248e92fc9e0cf08),
     ("algo_op_page_nois", 0x3e18fb656fe7a252),
     // Re-recorded on the merge of main (private #614): the filter picture in layout A.

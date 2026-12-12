@@ -737,7 +737,9 @@ mod tests {
     #[test]
     #[cfg_attr(miri, ignore = "8,000 blocks, no unsafe: hours under Miri")]
     fn a_moving_rest_is_the_full_block() {
+        crate::bank2::DOOR_CELL.open_host_if_linked();
         use crate::dsp::NEVER_SKIP;
+        let _held = crate::dsp::SkipLock::take();
         use core::sync::atomic::Ordering;
         let fresh = || {
             let mut chorus = JunoChorus::new();

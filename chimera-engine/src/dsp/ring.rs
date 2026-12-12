@@ -846,6 +846,7 @@ mod tests {
             smear: None,
         };
         let (mut l, mut r) = ([1.0; HALF], [1.0; HALF]);
+        let _held = crate::dsp::SkipLock::take();
         NEVER_SKIP.store(!skip, Ordering::Relaxed);
         ring.process(&mut arena, &[0.0; HALF], &blk, &mut l, &mut r);
         NEVER_SKIP.store(false, Ordering::Relaxed);

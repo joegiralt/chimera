@@ -263,7 +263,8 @@ fn snare_interval_and_tom_noise() {
     let KernelParams::Tone(ToneParams::Tom(t)) = resolve(Machine::ToneTom, &ks) else {
         panic!();
     };
-    assert_eq!(t.noise_hz.get(), 1600.0);
+    // 4 × 400 Hz is under the burst filter's 3 kHz floor (chimera-releases#25).
+    assert_eq!(t.noise_hz.get(), 3000.0);
     assert_eq!(t.body.pitch.get(), 400.0);
 }
 

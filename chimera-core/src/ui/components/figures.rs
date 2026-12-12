@@ -38,11 +38,18 @@ where
             theme::MID,
         );
     }
-    let y = cy - libm::roundf(step * (gap / 2) as f32) as i32;
+    let y = staff_row(cy - libm::roundf(step * (gap / 2) as f32) as i32);
     let reach = libm::roundf(libm::fabsf(step)) as i32;
     let side = if step < 0.0 { -1 } else { 1 };
     for s in (4..=reach).step_by(2) {
-        draw::fill_rect(d, nx - 10, cy - side * s * gap / 2, 21, 1, theme::MID);
+        draw::fill_rect(
+            d,
+            nx - 10,
+            staff_row(cy - side * s * gap / 2),
+            21,
+            1,
+            theme::MID,
+        );
     }
     draw::round_rect(d, nx - 6, y - gap / 2, 13, gap + 1, 4, theme::ACCENT);
     let (ax, c) = (nx - 16, theme::ACCENT);
@@ -60,6 +67,17 @@ where
                 draw::fill_rect(d, ax - 1 + dx, y + dy, w, 1, c);
             }
         }
+    }
+}
+
+/// Row `y` of the STAFF, half a gap a step from its middle line, closed up
+/// past `STAFF_KNEE` below it to a pixel a step.
+pub fn staff_row(y: i32) -> i32 {
+    let knee = theme::ARC_CY + theme::STAFF_KNEE;
+    if y > knee {
+        knee + (y - knee) / theme::STAFF_STEP
+    } else {
+        y
     }
 }
 
@@ -85,7 +103,7 @@ where
     // Strands kept 2 px inside the box, so their thickness never leaves it.
     let (x0, w, h) = (theme::BRAID_X + 2, theme::BRAID_W - 4, theme::BRAID_H);
     let cy = theme::BRAID_Y + h / 2;
-    let amp = 3.0 + b.depth * (h / 2 - 6) as f32;
+    let amp = 3.0 + b.depth * (h / 2 - 7) as f32;
     let k = TAU * b.turns() / w as f32;
     let twist = b.twist();
     let level = ((b.mix * 3.0) as usize).min(2);

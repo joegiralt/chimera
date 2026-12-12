@@ -174,19 +174,31 @@ fn lfo_depth_scales_output() {
     );
 }
 
-/// Spec § LFO slots: OFFSET is stored but no longer applied.
+/// OFST shifts CLASSIC's output, depth first, clamped to ±1 (private #917).
 #[test]
-fn lfo_offset_is_not_applied() {
+fn lfo_offset_shifts_the_output() {
     let (mut a, mut b) = (Lfo::new(), Lfo::new());
     let p = LfoParams {
-        offset: 0.5,
+        offset: 0.25,
         depth: 0.5,
         rate: 5.0,
         ..Default::default()
     };
     let q = LfoParams { offset: 0.0, ..p };
     for _ in 0..500 {
-        assert_eq!(a.process(&p, SAMPLE_RATE), b.process(&q, SAMPLE_RATE));
+        assert_eq!(
+            a.process(&p, SAMPLE_RATE),
+            b.process(&q, SAMPLE_RATE) + 0.25
+        );
+    }
+    let mut pinned = Lfo::new();
+    let top = LfoParams {
+        offset: 1.0,
+        depth: 1.0,
+        ..p
+    };
+    for _ in 0..500 {
+        assert!(pinned.process(&top, SAMPLE_RATE) <= 1.0);
     }
 }
 

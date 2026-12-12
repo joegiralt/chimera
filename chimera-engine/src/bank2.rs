@@ -331,7 +331,7 @@ impl DoorCell {
 
     /// Opens on this build's own `DOOR`, linked into the host's binary:
     /// the host's tests of what bank 2 runs.
-    #[cfg(all(feature = "bank2", feature = "test-support"))]
+    #[cfg(all(feature = "bank2", any(test, feature = "test-support")))]
     pub fn open_host(&self) {
         self.0.store(&raw const DOOR as usize, Ordering::Release);
     }
@@ -339,7 +339,7 @@ impl DoorCell {
     /// `open_host` where this build links bank 2, nothing where it plays
     /// TAPE from bank 1: a host test run under the firmware's features
     /// (`just test-firmware-features`) loads as the unit does, door open.
-    #[cfg(feature = "test-support")]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn open_host_if_linked(&self) {
         #[cfg(feature = "bank2")]
         self.open_host();

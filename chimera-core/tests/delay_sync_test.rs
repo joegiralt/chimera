@@ -6,6 +6,10 @@
 //! 500 ms line by halves and never off the grid; GRAIN on the same note;
 //! a small tempo change gliding TAPE's head within 2 % of its speed,
 //! anything else crossfading; and what a project stores.
+#![cfg_attr(
+    not(feature = "orbit"),
+    allow(unused_imports, dead_code, reason = "SYNC's tests need ORBIT's clock")
+)]
 
 use chimera_core::addr::{BlockRead, BlockRef, BlockView, BlockViewMut, Blocks};
 use chimera_core::block::{Block, find_spec};
@@ -206,6 +210,7 @@ fn free_plays_the_same_at_any_tempo_and_note() {
 /// every note in the list: on the sample where the note is whole samples,
 /// else between the two either side of it. A note longer than the line
 /// plays halved, and `fold` says how often.
+#[cfg(feature = "orbit")]
 #[test]
 fn each_note_repeats_on_its_time() {
     for bpm in [60.0, 90.0, 120.0, 140.0, 174.0] {
@@ -229,6 +234,7 @@ fn each_note_repeats_on_its_time() {
 
 /// The design's two: 1/8D at 120 BPM is 18,000 samples, and 1/4 at 90 BPM,
 /// 667 ms, plays halved at 16,000.
+#[cfg(feature = "orbit")]
 #[test]
 fn a_dotted_eighth_at_120_and_a_halved_quarter_at_90() {
     for (n, bpm, at, fold) in [
@@ -247,6 +253,7 @@ fn a_dotted_eighth_at_120_and_a_halved_quarter_at_90() {
 /// with feedback and MECHANICS running: SYNC changes where TIME comes
 /// from and nothing else. 1/8D at 120 BPM is the default 375 ms; 1/4 at
 /// 90 BPM the halved 333.3 ms.
+#[cfg(feature = "orbit")]
 #[test]
 fn sync_is_free_at_the_notes_ms() {
     let quarter = note(4, DivKind::Straight);
@@ -285,6 +292,7 @@ fn sync_is_free_at_the_notes_ms() {
 /// Eight repeats each land within a sample of the grid, on a note of
 /// whole samples and on one that isn't (1/8T at 140 BPM, 6,857.14), and
 /// on a halved one: the fold never holds a time off the grid.
+#[cfg(feature = "orbit")]
 #[test]
 fn eight_repeats_stay_on_the_grid() {
     for (n, bpm) in [
@@ -321,6 +329,7 @@ fn eight_repeats_stay_on_the_grid() {
 /// 1/4 through a sweep from 123 BPM down to 118 and back, a grid step
 /// every 20 ms: it halves once, under 120 BPM, and comes back whole once,
 /// 2 % inside the line (122.4 BPM); the head ends where it began.
+#[cfg(feature = "orbit")]
 #[test]
 fn a_tempo_sweep_flips_the_fold_once_each_way() {
     let n = note(4, DivKind::Straight);
@@ -350,6 +359,7 @@ fn a_tempo_sweep_flips_the_fold_once_each_way() {
 /// there. At 81 BPM 1/4T is 493.8 ms and fits; 1/4 and 1/8D are halved.
 /// Turned down to from 1/4, up to from 1/8, through 1/8D, or from rest,
 /// 1/4T plays whole; and 1/4, halved, plays halved from either side.
+#[cfg(feature = "orbit")]
 #[test]
 fn a_note_plays_the_same_however_it_was_reached() {
     let (q, qt, ed, e) = (
@@ -394,6 +404,7 @@ fn a_note_plays_the_same_however_it_was_reached() {
 /// GRAIN's repeat follows the note: a click comes back from the grains a
 /// note later (within the read's four taps), at three tempos, halved
 /// where it must be. DENSITY stays the knob's: free.
+#[cfg(feature = "orbit")]
 #[test]
 fn grain_repeats_on_the_note() {
     let p = grain(clean())
@@ -453,6 +464,7 @@ fn through(secs: f32, at: impl Fn(usize) -> (DelayParams, f32)) -> (Vec<f32>, Ve
 /// repeat bends no more than 2 % either way and does bend; no sample
 /// steps; each glide lands inside 250 ms, after which the repeat is the
 /// one a delay always at that tempo plays, bit for bit.
+#[cfg(feature = "orbit")]
 #[test]
 fn a_small_tempo_change_glides_within_two_percent() {
     let p = on(clean(), DelayNote::DEFAULT);
@@ -543,6 +555,7 @@ fn crossfades(what: &str, from: (DelayParams, f32), to: (DelayParams, f32)) {
 /// A tempo jump too far to glide in 250 ms (120 → 90 BPM, 375 → 500 ms),
 /// a note turned, SYNC switched on and off, and a tempo move that flips
 /// the fold all crossfade, as a FREE TIME turn does.
+#[cfg(feature = "orbit")]
 #[test]
 fn a_jump_a_note_a_fold_and_sync_itself_crossfade() {
     let p = on(clean(), DelayNote::DEFAULT);
@@ -789,4 +802,25 @@ fn each_notes_value_is_what_quantize_stores() {
         assert_eq!(spec.quantize(v).to_bits(), v.to_bits(), "{i}");
         assert_eq!(DelayNote::at(v).index(), i);
     }
+}
+
+/// Without ORBIT there is no clock (private #367): SYNC plays FREE, bit
+/// for bit, and MIX + turn on TIME no longer flips it.
+#[cfg(not(feature = "orbit"))]
+#[test]
+fn sync_plays_free_without_orbit() {
+    let free = |_| (clean(), 90.0);
+    let synced = |_| (on(clean(), note(4, DivKind::Straight)), 90.0);
+    let want = play(&mut Box::new(TapeDelay::new()), 400, plucks, free);
+    let got = play(&mut Box::new(TapeDelay::new()), 400, plucks, synced);
+    assert!(bits(&got) == bits(&want));
+
+    let mut fx = FxParams::default();
+    let nudged = chimera_core::ui::delay_sync::snap(
+        &mut fx.delay,
+        chimera_core::ui::view::DELAY_TIME,
+        chimera_hal::Ticks::new(1),
+    );
+    assert_eq!(nudged, chimera_core::ui::feel::Nudged::Spec);
+    assert_eq!(fx.delay.sync(), DelaySync::Free);
 }

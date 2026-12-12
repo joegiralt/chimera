@@ -78,6 +78,88 @@ fn remove_dir_takes_only_an_empty_one() {
     }
 }
 
+/// A piece of `len` bytes at `off`, as `CardImage` reads one.
+fn piece<S: Store>(
+    store: &mut S,
+    vol: VolumeId,
+    file: FileName,
+    off: usize,
+    len: usize,
+) -> Vec<u8> {
+    struct Take(usize, Vec<u8>);
+    impl chimera_hal::store::ReadSink for Take {
+        fn begin(&mut self, _: u32) -> core::ops::ControlFlow<()> {
+            core::ops::ControlFlow::Continue(())
+        }
+        fn chunk(&mut self, bytes: &[u8]) -> core::ops::ControlFlow<()> {
+            let taken = bytes.len().min(self.0 - self.1.len());
+            self.1.extend_from_slice(&bytes[..taken]);
+            if self.1.len() == self.0 {
+                core::ops::ControlFlow::Break(())
+            } else {
+                core::ops::ControlFlow::Continue(())
+            }
+        }
+    }
+    let mut take = Take(len, Vec::new());
+    store.read_at(vol, file, off as u32, &mut take).unwrap();
+    take.1
+}
+
+/// A read resumes where the last stopped (private #533), and only then:
+/// pieces forward, back, of another file between, and after the file is
+/// written again, are each the file's bytes as it is.
+#[test]
+fn a_read_resumes_only_where_the_last_stopped() {
+    let disk = Rc::new(fat16(16_384, 1));
+    let mut store = probed(&disk);
+    let vol = store.mount().unwrap();
+    store.make_dir(vol, Dir::Chimera).unwrap();
+    let (file_a, file_b) = (pattern(5, 9_000), pattern(9, 6_000));
+    store
+        .write(vol, name(b"A"), &mut |writer| writer.put(&file_a))
+        .unwrap();
+    store
+        .write(vol, name(b"B"), &mut |writer| writer.put(&file_b))
+        .unwrap();
+    for (off, len) in [
+        (0, 700),
+        (700, 1_300),
+        (2_000, 512),
+        (2_512, 4_000),
+        (100, 50),
+        (8_000, 1_000),
+    ] {
+        assert_eq!(
+            piece(&mut store, vol, name(b"A"), off, len),
+            file_a[off..off + len],
+            "A at {off}"
+        );
+    }
+    assert_eq!(
+        piece(&mut store, vol, name(b"A"), 3_000, 600),
+        file_a[3_000..3_600]
+    );
+    assert_eq!(
+        piece(&mut store, vol, name(b"B"), 3_600, 600),
+        file_b[3_600..4_200],
+        "B between"
+    );
+    assert_eq!(
+        piece(&mut store, vol, name(b"A"), 3_600, 600),
+        file_a[3_600..4_200]
+    );
+    let again = pattern(7, 9_000);
+    store
+        .write(vol, name(b"A"), &mut |writer| writer.put(&again))
+        .unwrap();
+    assert_eq!(
+        piece(&mut store, vol, name(b"A"), 4_200, 600),
+        again[4_200..4_800],
+        "written again"
+    );
+}
+
 /// TAPE Task 17: `read_at(off)` streams `read()[off..]`, its `begin` that
 /// length, for offsets across block and cluster edges; past the end, none.
 #[test]

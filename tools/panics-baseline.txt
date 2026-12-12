@@ -351,7 +351,7 @@ chimera-engine/src/project/marks.rs 1
 chimera-engine/src/project/mod.rs 17
 chimera-engine/src/project/note.rs 3
 chimera-engine/src/project/parts.rs 3
-chimera-engine/src/project/pool.rs 11
+chimera-engine/src/project/pool.rs 9
 chimera-engine/src/project/pool/index.rs 4
 chimera-engine/src/project/pool/rehead.rs 5
 chimera-engine/src/project/pool/source_ops.rs 20

@@ -68,7 +68,7 @@ pub struct AdmitDoor {
     admit_sym: fn(&mut Instrument, VoiceIdx, &crate::params::ParamSnapshot, MidiNote) -> bool,
     strike_ready: StrikeReady,
     ringing_kits: fn(&Instrument) -> [crate::dsp::drum::sound::KitBill; crate::hw::MAX_PARTS],
-    follows: fn(&Instrument) -> [Cost; MAX_VOICES],
+    passing: fn(&Instrument, &AudioShared) -> [Cost; MAX_VOICES],
     before_notes: fn(&mut Instrument, &AudioShared),
     ramps: fn(&AudioShared) -> super::part_sound::Ramps,
     streams: fn(&AudioShared, &GateView<'_>) -> bool,
@@ -179,8 +179,8 @@ impl AdmitDoor {
     }
 
     #[inline(always)]
-    pub(crate) fn follows(&self, i: &Instrument) -> [Cost; MAX_VOICES] {
-        (self.follows)(i)
+    pub(crate) fn passing(&self, i: &Instrument, shared: &AudioShared) -> [Cost; MAX_VOICES] {
+        (self.passing)(i, shared)
     }
 
     #[inline(always)]
@@ -251,7 +251,7 @@ impl Instrument {
         admit_sym: Self::admit_sym_in,
         strike_ready: Self::strike_ready_in,
         ringing_kits: Self::ringing_kits_in,
-        follows: Self::follows_in,
+        passing: Self::passing_in,
         before_notes: Self::before_notes_in,
         ramps: Self::ramps_in,
         streams: Self::streams_in,

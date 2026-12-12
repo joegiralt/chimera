@@ -12,6 +12,7 @@ use core::ptr::addr_of_mut;
 use chimera_hal::store::{ByteSink, StoreError, VolumeId};
 
 use crate::block::DiskCode;
+use crate::dsp::drum::types::Kit;
 use crate::midi_map::KeptMap;
 use crate::name::SoundName;
 use crate::params::EngineType;
@@ -164,6 +165,15 @@ struct Index {
 // `init_in_place` writes each field: a new one fails to build here first.
 crate::in_place::field_list!(Pool => Pool { index, sources, clock, new_skipped, arena, scratch, scratch_kept, scratch_epoch, streams_on });
 crate::in_place::field_list!(Index => Index { slots, gens });
+
+/// What `Pool::store_scratch` stored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stored {
+    /// The Sound and its kit, if it has one.
+    Whole,
+    /// The Sound alone: its kit didn't fit (ADR 0391), a lossy load.
+    KitDropped,
+}
 
 impl Pool {
     /// Empty, every generation 0, built in place: no `Pool` passes
@@ -364,11 +374,12 @@ impl Pool {
         self.arena.streams()
     }
 
-    /// What storing `sound` in `s` takes from the gap: its cost less the
-    /// slot's old Sound's.
+    /// What storing `sound`, and `kit` if DRUM, in `s` takes from the gap:
+    /// its cost less the slot's old Sound's.
     #[optimize(size)]
-    pub fn needs(&self, s: SlotId, sound: &Sound) -> Cost {
-        self.index.needs_len(s, entry_len(sound, &KeptMap::EMPTY))
+    pub fn needs(&self, s: SlotId, sound: &Sound, kit: Option<&Kit>) -> Cost {
+        self.index
+            .needs_len(s, entry_len(sound, &KeptMap::EMPTY, kit))
     }
 
     /// `needs` for a Sound already counted at `len` bytes.
@@ -386,8 +397,9 @@ impl Pool {
         s: SlotId,
         sound: &Sound,
         kept: &KeptMap,
+        kit: Option<&Kit>,
     ) -> Result<(), PoolFull> {
-        self.index.store(&mut self.arena, s, sound, kept)
+        self.index.store(&mut self.arena, s, sound, kept, kit)
     }
 
     /// Slot `s` takes an entry's bytes as they are: no encode. The bytes must
@@ -441,32 +453,58 @@ impl Pool {
     #[inline(never)]
     #[optimize(size)]
     pub(in crate::project) fn scratch_record_cost(&self) -> u32 {
-        let len = |k| Cost::of(entry_len(&self.scratch, k)).bytes();
+        let len = |k| Cost::of(entry_len(&self.scratch, k, None)).bytes();
         len(&self.scratch_kept) - len(&KeptMap::EMPTY)
     }
 
-    /// `store` of the scratch Sound, with its kept record if `keep` and
-    /// it fits (a budget counts the Sound alone): without, when not.
+    /// `store` of the scratch Sound: with its kept record if `keep` and `kit`;
+    /// then without the record (a budget counts the Sound alone); then, a
+    /// kit given, without it, the Sound kept. Each attempt differs from the
+    /// one before.
     #[inline(never)]
     #[optimize(size)]
     pub(in crate::project) fn store_scratch(
         &mut self,
         s: SlotId,
         keep: bool,
-    ) -> Result<(), PoolFull> {
-        let mut r = Ok(());
-        let first = if keep {
-            &self.scratch_kept
-        } else {
-            &KeptMap::EMPTY
-        };
-        for kept in [first, &KeptMap::EMPTY] {
-            r = self.index.store(&mut self.arena, s, &self.scratch, kept);
-            if r.is_ok() {
+        kit: Option<&Kit>,
+    ) -> Result<Stored, PoolFull> {
+        // Attempt 0: the kept record and the kit; 1: the kit; 2: the Sound
+        // alone. One that would repeat the last (no record to keep, no kit to
+        // drop) is skipped.
+        let mut stored = Ok(Stored::Whole);
+        for attempt in 0_u8..3_u8 {
+            if (attempt == 0_u8 && !keep) || (attempt == 2_u8 && kit.is_none()) {
+                continue;
+            }
+            let kept = if attempt == 0_u8 {
+                &self.scratch_kept
+            } else {
+                &KeptMap::EMPTY
+            };
+            let with = kit.filter(|_| attempt < 2_u8);
+            stored = self
+                .index
+                .store(&mut self.arena, s, &self.scratch, kept, with)
+                .map(|()| {
+                    if attempt == 2_u8 {
+                        Stored::KitDropped
+                    } else {
+                        Stored::Whole
+                    }
+                });
+            if stored.is_ok() {
                 break;
             }
         }
-        r
+        stored
+    }
+
+    /// Moves the scratch's epoch, as every scratch writer does: a library
+    /// read's pending adopt then refuses. For a writer of the scratch kit.
+    #[inline(always)]
+    pub(in crate::project) fn touch_scratch(&mut self) {
+        self.scratch_epoch = self.scratch_epoch.wrapping_add(1);
     }
 
     /// Moves the generation even when the slot is already empty.
@@ -519,6 +557,28 @@ impl<'a> EncodedSound<'a> {
     pub fn new(bytes: &'a [u8]) -> Self {
         Self { bytes }
     }
+
+    /// The records alone, as `encode_sound` wrote them.
+    #[optimize(size)]
+    pub(crate) fn records(&self) -> &'a [u8] {
+        self.bytes.get(NAME_LEN..).unwrap_or_default()
+    }
+
+    /// `records()` split at its kit's: the Sound's, then the kit's if any.
+    #[inline(never)]
+    #[optimize(size)]
+    pub(in crate::project) fn split_kit(&self) -> (&'a [u8], Option<&'a [u8]>) {
+        let records = self.records();
+        let mut at = 0;
+        while let Some(&[t0, t1, l0, l1]) = records.get(at..at + 4) {
+            if RecordTag::is_kit_code(u16::from_le_bytes([t0, t1])) {
+                let (sound, kit) = records.split_at(at);
+                return (sound, Some(kit));
+            }
+            at += 4 + usize::from(u16::from_le_bytes([l0, l1]));
+        }
+        (records, None)
+    }
 }
 
 impl EncodedSound<'_> {
@@ -545,8 +605,8 @@ impl EncodedSound<'_> {
     }
 
     /// `sound_crc` of the Sound decoded: the same bytes, hashed. Closed,
-    /// a map record isn't the Sound's: it isn't hashed (private #862). Out of
-    /// line: bank 1 holds every caller.
+    /// a map record isn't the Sound's: it isn't hashed (private #862); nor
+    /// is a kit's ever (`kit_crc`). Out of line: bank 1 holds every caller.
     #[inline(never)]
     #[optimize(size)]
     pub fn crc(&self) -> u32 {
@@ -556,7 +616,11 @@ impl EncodedSound<'_> {
         fn hash(c: &mut Crc32, b: &[u8]) {
             c.update(b);
         }
-        let (b, mut c) = (self.bytes, Crc32::new());
+        let b = self
+            .bytes
+            .get(..NAME_LEN + self.split_kit().0.len())
+            .unwrap_or(self.bytes);
+        let mut c = Crc32::new();
         let closed = !crate::midi_in::map_codec_open();
         let (mut at, mut from) = (NAME_LEN, 0);
         while let Some(&[t0, t1, l0, l1]) = b.get(at..at + 4) {
@@ -590,18 +654,14 @@ impl EncodedSound<'_> {
         self.bytes
     }
 
-    /// The records alone, as `encode_sound` wrote them.
-    #[optimize(size)]
-    pub(crate) fn records(&self) -> &[u8] {
-        &self.bytes[NAME_LEN..]
-    }
-
     /// `s` encodes to these bytes: a Part on this Sound is Clean. With
     /// bank 2 closed no map is written (spec § 6.4), so a last map record
     /// left over matches: closed, nothing edits a map.
     #[optimize(size)]
     pub fn matches(&self, s: &Sound) -> bool {
         let (name, records) = self.bytes.split_at(NAME_LEN);
+        // The kit's records, last, are weighed by `KitDoor::seen` (ADR 0391).
+        let records = records.get(..self.split_kit().0.len()).unwrap_or(records);
         if name != s.name.padded() {
             return false;
         }
@@ -658,7 +718,7 @@ impl EncodedSound<'_> {
     /// Each record, in order.
     #[optimize(size)]
     fn each(&self, mut f: impl FnMut(Event<'_>) -> Result<(), FileError>) -> Result<(), FileError> {
-        let mut r = &self.bytes[NAME_LEN..];
+        let mut r = self.split_kit().0;
         while let [t0, t1, l0, l1, rest @ ..] = r {
             let len = usize::from(u16::from_le_bytes([*l0, *l1]));
             let tag = RecordTag::from_code(u16::from_le_bytes([*t0, *t1]));
@@ -673,5 +733,33 @@ impl EncodedSound<'_> {
         } else {
             Err(FileError::Corrupt)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::dsp::drum::types::Kit;
+    use crate::params::EngineType;
+    use crate::preset::Sound;
+
+    use super::super::Project;
+    use super::super::test_support::set_free_to;
+    use super::Stored;
+
+    /// A scratch Sound that fits only without its kit keeps the Sound and
+    /// says the kit was dropped: the load's lossy (ADR 0312, 0391).
+    #[test]
+    fn a_scratch_that_fits_only_without_its_kit_drops_the_kit() {
+        crate::bank2::DOOR_CELL.open_host_if_linked();
+        let (mut proj, _) = Project::boxed();
+        *proj.pool.scratch() = Sound::init(EngineType::Drum);
+        let slot = proj.pool.first_free().expect("a free slot");
+        let alone = proj.pool.needs(slot, proj.pool.scratch_ref(), None);
+        set_free_to(&mut proj, alone);
+        let slot = proj.pool.first_free().expect("still a free slot");
+        let stored = proj.pool.store_scratch(slot, false, Some(&Kit::DEFAULT));
+        assert_eq!(stored, Ok(Stored::KitDropped));
+        let entry = proj.pool.get(slot).expect("the Sound is stored");
+        assert_eq!(entry.split_kit().1, None, "without its kit");
     }
 }

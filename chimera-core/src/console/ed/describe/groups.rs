@@ -132,7 +132,7 @@ impl Group {
             Group::Machine(m) => c.pad = Some(m),
             Group::Route(r) => c.route = r,
             Group::Reverb(t) => c.rev = t,
-            Group::Delay(s) => c.delay_sync = s,
+            Group::Delay(s) => c.delay_sync = s.played(),
         }
         c
     }

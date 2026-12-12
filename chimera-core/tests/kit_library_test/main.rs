@@ -7,7 +7,9 @@
 //! host's own door is opened: the kit's records and marks are bank 2's
 //! (`kit_library_closed_test` has the closed door).
 
+#[path = "../common/mod.rs"]
 mod common;
+mod slot;
 
 use std::ops::ControlFlow;
 
@@ -376,11 +378,10 @@ fn a_kit_from_a_project_load_asks_before_a_drum_library_load() {
     assert_eq!(ask(&q, tq, P1, file).unwrap_err(), Prompt::KitUnsaved);
 }
 
-/// The kit is weighed by a library load alone: a slot or INIT load, a
-/// reload and a program change leave it on the Part, so they never ask
-/// about it (and SAVE PART FIRST never saves a slot for it: I-a).
+/// An INIT load leaves the kit on the Part, so it never asks about it.
+/// (A slot's kit lands, ADR 0391: `a_drum_slot_holds_its_kit`.)
 #[test]
-fn a_kit_edit_never_asks_before_a_slot_or_init_load() {
+fn a_kit_edit_never_asks_before_an_init_load() {
     let (mut p, t) = drum_project();
     edit_kit(&mut p, P1);
     let kit = *p.kit(P1);
@@ -445,10 +446,10 @@ fn a_parts_status_names_what_is_edited() {
     assert_eq!(part_status(&p, P1), PartStatus::Edited(Edits::Sound));
 }
 
-/// T7: only a save's `SavedPart` marks the kit as the library's, and a
-/// slot save never does.
+/// T7: a library save's `SavedPart` marks the kit as the library's; a
+/// slot save holds it in the slot (ADR 0391). Either makes it safe.
 #[test]
-fn only_a_library_save_holds_the_kit() {
+fn a_library_or_slot_save_holds_the_kit() {
     let (mut src, _) = drum_project();
     let mut st = card();
     let file = save_part(&mut st, &mut src, P1);
@@ -456,12 +457,30 @@ fn only_a_library_save_holds_the_kit() {
     edit_kit(&mut p, P1);
     assert_eq!(ask(&p, t, P1, file).unwrap_err(), Prompt::KitUnsaved);
 
-    // To a slot: the Sound's status only.
+    // To a slot: the kit goes with the Sound, nothing to lose.
     let new_slot = part_actions(&p, P1)
         .iter()
         .find(|a| matches!(a.kind(), PartActionKind::NewSlot(_)))
         .unwrap();
     p.apply_part_action(new_slot).unwrap();
+    assert_eq!(
+        part_status(&p, P1),
+        PartStatus::Clean,
+        "a slot save holds the kit"
+    );
+    assert!(
+        ask(&p, t, P1, file).is_ok(),
+        "a kit in the Part's slot needs no question"
+    );
+    // Edited again, it is in no slot again.
+    p.kit_mut(P1)
+        .pad_mut(PadId::ALL[0])
+        .set_choke(ChokeGroup::A);
+    assert_eq!(
+        part_status(&p, P1),
+        PartStatus::Edited(Edits::Kit),
+        "a kit edit after the slot save is unsaved again"
+    );
     assert_eq!(ask(&p, t, P1, file).unwrap_err(), Prompt::KitUnsaved);
 
     // To the library: saved, and still asking until the Part is told.
@@ -795,33 +814,4 @@ fn a_file_whose_engine_is_not_the_listed_one_is_changed() {
     assert!(ask(&q, t, P1, file).is_ok(), "listed VA: no kit question");
     let r = read(&mut st, &mut q, t, P1, file);
     assert!(matches!(r, Err(LibNote::Changed)), "read the listed engine");
-}
-
-/// A DRUM library file whose Sound a project slot already holds without
-/// its kit (a demo project's, or one saved before the kit was) still
-/// lands the file's kit: the load dedupes onto the slot.
-#[test]
-fn a_deduped_drum_load_still_lands_the_files_kit() {
-    let (mut saver, _) = drum_project();
-    edit_kit(&mut saver, P1);
-    let want = *saver.kit(P1);
-    let mut st = card();
-    let file = save_part(&mut st, &mut saver, P1);
-
-    // The file's Sound in a slot, without its kit, and Part 2 playing it.
-    let (mut project, template) = drum_project();
-    let mut snd = Sound::clone(&saver.part(P1).sound);
-    snd.name = SoundName::new("KITTEST").unwrap();
-    let slot = project.pool().first_free().unwrap();
-    project.pool_store(slot, &snd).unwrap();
-    let to = PartSource {
-        part: P2,
-        from: PartFrom::Slot(slot),
-    };
-    let onto = ReplaceGuard::check(&project, template, to).unwrap();
-    project.replace_part(onto).unwrap();
-    let reading = read(&mut st, &mut project, template, P2, file).unwrap();
-    let adopted = project.adopt(reading, None).unwrap();
-    assert!(adopted.deduped, "the slot should hold the file's Sound");
-    assert_eq!(*project.kit(P2), want);
 }

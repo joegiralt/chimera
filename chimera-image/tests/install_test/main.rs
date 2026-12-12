@@ -253,6 +253,10 @@ impl ImageRead for Staged {
     }
 }
 
+/// A judge's reads: the header, the body to its first card block's end,
+/// then `READ_LEN` a read.
+const JUDGE_READS: usize = 2 + (IMAGE_BODY as usize - (READ_LEN - 256)).div_ceil(READ_LEN);
+
 const SEAL_A: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
 const SEAL_B: [u8; 8] = [9, 10, 11, 12, 13, 14, 15, 16];
 
@@ -319,14 +323,14 @@ fn install(
     f: &mut SimFlash,
     staged: &mut impl ImageRead,
     want: &Seal,
-    buf: &mut [u8; 512],
+    buf: &mut [u8; chimera_image::READ_LEN],
 ) -> Result<Header, InstallFail> {
     let p = slot_plan(f);
     install_with(f, staged, want, buf, &mut (), &p)
 }
 
 fn run(flash: &mut SimFlash, img: &[u8], want: &Seal) -> Result<Header, InstallFail> {
-    let mut buf = [0u8; 512];
+    let mut buf = [0u8; chimera_image::READ_LEN];
     install(flash, &mut Staged::new(img.to_vec()), want, &mut buf)
 }
 
@@ -377,7 +381,7 @@ fn guarded(f: &mut SimFlash, img: &[u8], s: [u8; 8]) -> Result<Result<Header, In
         f,
         &mut Img(img),
         &seal(s),
-        &mut [0u8; 512],
+        &mut [0u8; chimera_image::READ_LEN],
         &mut (),
         &p,
     ))

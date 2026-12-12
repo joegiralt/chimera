@@ -84,11 +84,12 @@ fn print(m: Machine, kit: &Kit) -> u64 {
     h.0
 }
 
-/// The prints at origin/0.4 `262039d9`.
+/// The prints at origin/0.4 `262039d9`; TONE TOM's since its NOISE
+/// change (chimera-releases#25).
 const BEFORE: &[(Machine, u64)] = &[
     (Machine::ToneKick, 0x3ba825dfc53b88d6),
     (Machine::ToneSnare, 0x3119c7d44a1111dc),
-    (Machine::ToneTom, 0xd30fe2554ff4c1d7),
+    (Machine::ToneTom, 0x09835987fb270eb9),
     (Machine::ToneClap, 0x212596044d49ee6f),
     (Machine::ToneCowbell, 0xf7e5811c1bee77d5),
     (Machine::ToneCymbal, 0x8b83f2791425ec73),

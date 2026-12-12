@@ -3,6 +3,10 @@
 
 //! Each reverb TYPE's panel (reverb TYPEs spec § Pages, § Each TYPE's
 //! knobs): REV's knobs 1–4, REV › MORE, their words, values and steps.
+#![cfg_attr(
+    not(feature = "orbit"),
+    allow(unused_imports, dead_code, reason = "SYNC's tests need ORBIT's clock")
+)]
 
 use chimera_core::addr::{BlockRef, Op, ParamAddr};
 use chimera_core::block::{Block, ParamId};
@@ -36,6 +40,7 @@ fn ctx(t: ReverbType) -> SlotCtx {
     }
 }
 
+#[cfg(feature = "orbit")]
 #[test]
 fn every_type_shows_its_cells() {
     use ReverbType::*;
@@ -199,6 +204,7 @@ fn quad_size_still_ticks_by_one_table_step() {
 /// Every word on every panel fits its bar, or has a short of ≤ 6 that
 /// does (ADR 0053); every value QUAD's panel can show fits its cell and,
 /// large, the focus band beside the cube.
+#[cfg(feature = "orbit")]
 #[test]
 fn labels_and_values_fit_their_cells() {
     let w = |s: &str| draw::text_width(&theme::FONT_LABEL, s, theme::LABEL_TRACKING);
@@ -273,6 +279,7 @@ fn labels_and_values_fit_their_cells() {
 /// DECAY in beats marks a count the row clamps (spec § Tempo sync): at 120
 /// BPM BLOOM's 1–3 beats play its 2 s floor (▴), 4–24 as read (24 is
 /// its 12 s top exactly), 32 its top (▾).
+#[cfg(feature = "orbit")]
 #[test]
 fn clamped_decay_beats_are_marked() {
     use chimera_core::dsp::rev::sync::{DECAY_BEATS, p_of};
@@ -529,6 +536,7 @@ fn hall_size_cell_reads_plate_in_its_zone() {
 /// ROOM's SYNC walks OFF and TIME only (spec: 7 of 10 beat values would
 /// clamp at its 1.5 s); a stored ALL reads, and turns, as TIME. The others
 /// walk OFF, TIME, ALL.
+#[cfg(feature = "orbit")]
 #[test]
 fn room_sync_steps_off_and_time_only() {
     let mem = KnobMemory::new();
@@ -569,6 +577,7 @@ fn room_sync_steps_off_and_time_only() {
 /// A synced knob walks its notes, one a tick, fine or not; its cell shows
 /// the note that plays, marked when the engine folds it (GATE's 1/4 at
 /// 90 BPM plays ▾1/8).
+#[cfg(feature = "orbit")]
 #[test]
 fn synced_knobs_step_by_note_and_show_the_fold() {
     use chimera_core::ui::reverb_panel::{step, whole_ticks};
@@ -616,4 +625,23 @@ fn synced_knobs_step_by_note_and_show_the_fold() {
     let fast = ReverbParams { size: 0.0, ..g };
     let shown = value_text(ReverbParams::SIZE, &fast, at90, FoldState(-1));
     assert_eq!(shown.as_str(), "▴1/16T");
+}
+
+/// Without ORBIT no clock sets the tempo (private #367): no TYPE shows
+/// SYNC, and a stored SYNC plays OFF, not at 120 BPM.
+#[cfg(not(feature = "orbit"))]
+#[test]
+fn no_sync_without_orbit() {
+    for t in ALL {
+        for page in [RevPage::Main, RevPage::More, RevPage::More2] {
+            assert!(!words(t, page, 6).contains(&Some("SYNC")), "{t:?}");
+        }
+        let p = ReverbParams {
+            kind: t,
+            sync: RevSync::All,
+            ..ReverbParams::default()
+        };
+        let s = chimera_core::dsp::reverb::synced(&p);
+        assert_eq!((s.time, s.beats), (None, false), "{t:?}");
+    }
 }

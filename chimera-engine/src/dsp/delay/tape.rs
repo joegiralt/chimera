@@ -446,6 +446,7 @@ mod tests {
         let mut d = Box::new(TapeDelay::new());
         (d.lp_state, d.zeros) = (lp, MAX_DELAY_SAMPLES as u32);
         let mut buf = [0.0; BLOCK_SIZE];
+        let _held = crate::dsp::SkipLock::take();
         NEVER_SKIP.store(!skip, Ordering::Relaxed);
         run(
             &mut d,

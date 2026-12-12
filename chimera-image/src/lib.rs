@@ -35,5 +35,7 @@ pub use install::{
     bank2_ecc_fault, boot_action, fault_mark, guard_marks, install_with, pick_staged, plan,
     slot_mark, slot_mark_set, wants_staged,
 };
-pub use judge::{Bank2Memory, Door, ImageRead, ReadFail, Verdict, judge, judge_uncommitted};
+pub use judge::{
+    Bank2Memory, Door, ImageRead, READ_LEN, ReadFail, Verdict, judge, judge_uncommitted,
+};
 pub use slot::{Slot, SlotSet};

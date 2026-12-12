@@ -33,6 +33,8 @@ fn since_answers_every_engine_whole_and_fits_the_clock() {
 
 /// The delay's SYNC is the mixer's: its flip answers MIXER whole and
 /// nothing of PART, whose texts never read it (25 kB on DRUM otherwise).
+/// SYNC's: without ORBIT there is none (private #367).
+#[cfg(feature = "orbit")]
 #[test]
 fn a_delay_sync_flip_says_nothing_of_the_part() {
     let mut f = fake(EngineType::Drum);
@@ -46,6 +48,8 @@ fn a_delay_sync_flip_says_nothing_of_the_part() {
 /// PART's texts read a `SlotCtx` with the delay's SYNC held at FREE
 /// (`since::PartCtx`): every engine's whole PART answer is the same under
 /// FREE and SYNC, so no PART text reads SYNC (private #1059).
+/// SYNC's: without ORBIT there is none (private #367).
+#[cfg(feature = "orbit")]
 #[test]
 fn every_engine_part_reads_the_same_under_free_and_sync() {
     for e in EngineType::ALL {

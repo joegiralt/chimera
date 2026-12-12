@@ -259,7 +259,7 @@ impl SlotCtx {
     pub fn on_delay(self, fx: &DelayParams) -> Self {
         Self {
             delay: fx.kind(),
-            delay_sync: fx.sync(),
+            delay_sync: fx.played_sync(),
             ..self
         }
     }

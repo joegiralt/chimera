@@ -43,9 +43,10 @@ impl Instrument {
         // hits' all from the same kit, with each ringing hit's struck
         // sound, whose filter it runs whatever the kit says now (private #977).
         let kits = self.ringing_kits();
-        // Each hit's live follow (`AdmitDoor::follows`, bank 2's); none
-        // with the door closed.
-        let follows = Self::admission(|d| d.follows(self)).unwrap_or([Cost::ZERO; MAX_VOICES]);
+        // Each voice's passing extra, a hit's live follow or a MODAL
+        // restart (`AdmitDoor::passing`, bank 2's); none with the door closed.
+        let passing =
+            Self::admission(|d| d.passing(self, shared)).unwrap_or([Cost::ZERO; MAX_VOICES]);
         // Only a Part with a gliding knob pays the glide scans (ADR 0117).
         let glides: [Cost; MAX_PARTS] = core::array::from_fn(|p| {
             let g = self.knobs[p].0.gliding();
@@ -117,10 +118,10 @@ impl Instrument {
                     Some(b) => HitKernel::Sounding(b),
                     None => HitKernel::Ended,
                 });
-                // A hit's live follow (private #962), as a knob's glide: admission's.
-                let follow = follows[v];
+                // A hit's live follow (private #962) or a MODAL restart (ADR
+                // 0400), as a knob's glide: admission's.
                 self.alloc
-                    .recost_with_glide(vi, own + held, glides[p] + follow);
+                    .recost_with_glide(vi, own + held, glides[p] + passing[v]);
             }
         }
         // Only the bus as billed, the knobs' reads, the LFO clocks and the

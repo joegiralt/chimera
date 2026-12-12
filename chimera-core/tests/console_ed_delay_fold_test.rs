@@ -5,6 +5,7 @@
 //! 0302): the note's text reads the fold the audio thread publishes,
 //! outside the note's own value. Its own binary: it publishes the global
 //! clock (`meter::publish_rev_clock`).
+#![cfg(feature = "orbit")]
 mod common;
 use common::console_fake::{Fake, ask};
 

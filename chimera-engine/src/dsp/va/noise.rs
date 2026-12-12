@@ -297,6 +297,7 @@ mod tests {
     /// Every KIND at the waves' RMS within ½ dB, on a low and a high note.
     #[test]
     fn every_kind_at_r() {
+        crate::bank2::DOOR_CELL.open_host_if_linked();
         for k in NoiseKind::ALL {
             for inc in [55.0 / SAMPLE_RATE as f32, 880.0 / SAMPLE_RATE as f32] {
                 let db = 20.0 * (rms(&noise(k, inc, 3000)) / R).log10();

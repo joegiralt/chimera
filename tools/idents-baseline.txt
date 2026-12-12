@@ -180,7 +180,7 @@ chimera-core/src/ui/midi/out.rs 8
 chimera-core/src/ui/midi/page.rs 92
 chimera-core/src/ui/midi/part_midi.rs 18
 chimera-core/src/ui/midi/place.rs 37
-chimera-core/src/ui/midi/program.rs 18
+chimera-core/src/ui/midi/program.rs 17
 chimera-core/src/ui/midi/ramp.rs 13
 chimera-core/src/ui/midi/resolve.rs 27
 chimera-core/src/ui/mod.rs 2
@@ -255,7 +255,7 @@ chimera-core/src/ui/settings/view.rs 67
 chimera-core/src/ui/settings/view/bands.rs 21
 chimera-core/src/ui/settings/view/legends.rs 1
 chimera-core/src/ui/settings/view/list.rs 30
-chimera-core/src/ui/settings/view/strip.rs 23
+chimera-core/src/ui/settings/view/strip.rs 22
 chimera-core/src/ui/smart_eq.rs 32
 chimera-core/src/ui/smart_view.rs 13
 chimera-core/src/ui/source_cell.rs 60
@@ -545,13 +545,13 @@ chimera-core/tests/instrument_test/steals.rs 37
 chimera-core/tests/keep_map_test.rs 14
 chimera-core/tests/kinds_test.rs 113
 chimera-core/tests/kit_library_closed_test.rs 17
-chimera-core/tests/kit_library_test.rs 117
+chimera-core/tests/kit_library_test/main.rs 117
 chimera-core/tests/knob_reads_test.rs 42
 chimera-core/tests/led_test.rs 7
 chimera-core/tests/lfo_clock_test.rs 15
 chimera-core/tests/lfo_depth_dest_test.rs 16
 chimera-core/tests/lfo_glyph_test.rs 36
-chimera-core/tests/lfo_slot_test.rs 19
+chimera-core/tests/lfo_slot_test.rs 17
 chimera-core/tests/lfo_test.rs 8
 chimera-core/tests/lfo_view_test.rs 1
 chimera-core/tests/library_format_test.rs 98
@@ -559,7 +559,7 @@ chimera-core/tests/library_load_test.rs 83
 chimera-core/tests/library_store_test.rs 84
 chimera-core/tests/library_ui_test/console_edits.rs 18
 chimera-core/tests/library_ui_test/factory_tab.rs 21
-chimera-core/tests/library_ui_test/kit.rs 13
+chimera-core/tests/library_ui_test/kit.rs 7
 chimera-core/tests/library_ui_test/library_loads.rs 14
 chimera-core/tests/library_ui_test/main.rs 49
 chimera-core/tests/library_ui_test/tape_loads.rs 29
@@ -1291,7 +1291,7 @@ chimera-engine/src/project/marks.rs 24
 chimera-engine/src/project/mod.rs 39
 chimera-engine/src/project/note.rs 17
 chimera-engine/src/project/parts.rs 10
-chimera-engine/src/project/pool.rs 48
+chimera-engine/src/project/pool.rs 47
 chimera-engine/src/project/pool/index.rs 12
 chimera-engine/src/project/pool/rehead.rs 10
 chimera-engine/src/project/pool/source_ops.rs 34
@@ -1419,7 +1419,7 @@ chimera-engine/tests/voice_tune_test.rs 3
 chimera-fat/src/deadline.rs 3
 chimera-fat/src/dir.rs 13
 chimera-fat/src/fat.rs 33
-chimera-fat/src/fs.rs 66
+chimera-fat/src/fs.rs 65
 chimera-fat/src/fsinfo.rs 6
 chimera-fat/src/h7_spi.rs 7
 chimera-fat/src/mark.rs 25
