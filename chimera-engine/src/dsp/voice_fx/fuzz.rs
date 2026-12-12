@@ -320,7 +320,7 @@ impl Fuzz {
 
     /// The steady loop: one setting over `buf`, two samples a time round
     /// so the stages' memory alternates registers instead of moving. Its
-    /// own symbol, for `tools/loop_count.py`.
+    /// own symbol, for `chimera-tools loop-count`.
     #[inline(never)]
     fn steady<const AA: bool>(&mut self, buf: &mut [f32], c: Coef) {
         for [a, b] in buf.as_chunks_mut::<2>().0 {

@@ -76,7 +76,7 @@ impl<'a> Grains<'a> {
     /// A grain starts on the lane that fired less recently, latching the
     /// block's law. `_pm_cycles` is this sample's PM, for the cut count.
     /// Out of line: once a period, and one copy serves every SKIRT (in
-    /// line under `span-count`, so `loop_count` counts the spans with it).
+    /// line under `span-count`, so `loop-count` counts the spans with it).
     #[cfg_attr(not(feature = "span-count"), inline(never))]
     #[cfg_attr(feature = "span-count", inline(always))]
     fn fire(&mut self, ph: u32, _pm_cycles: f32) {

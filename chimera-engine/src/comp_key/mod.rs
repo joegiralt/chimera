@@ -227,7 +227,7 @@ pub enum Door {
 /// What KEY reserves from the budget beside the bus (ADR 0303), cycles a
 /// sample: nothing at FULL, so every bill is then as before. Each covers
 /// what the keyed loop runs past FULL's, counted in the ORBIT build's
-/// `kern::run` at 1.606 cycles an instruction (`tools/loop_count.py`'s
+/// `kern::run` at 1.606 cycles an instruction (`chimera-tools loop-count`'s
 /// factor), with room; ADR 0303 has the counts. Bank 1's: admission runs
 /// with the door open or closed (closed, FULL plays and these over-bill),
 /// and whether or not the compressor is on.
