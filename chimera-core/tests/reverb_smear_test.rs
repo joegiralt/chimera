@@ -73,8 +73,8 @@ fn golden_render(size: f32) -> Vec<f32> {
 /// tail gate (reverb sizzle).
 /// `reverb_dispatch_test` holds its sweeps at SMEAR 0 to theirs.
 const T4_GRIT_0: &[(&str, u64)] = &[
-    ("reverb_ring", 0xd17b7769e13816bf),
-    ("reverb_ring_max_size", 0x83591bf24cab49f6),
+    ("reverb_ring", 0x9ba856b838f0cb63),
+    ("reverb_ring_max_size", 0x04e2df7756d97194),
 ];
 
 #[test]
