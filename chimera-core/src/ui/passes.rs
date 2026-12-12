@@ -32,8 +32,6 @@ use super::{SCRUB_FINGER, UiState};
 use super::{jog, lfo_glyph, push, tape_strip, view};
 #[cfg(feature = "push-encoders")]
 use crate::addr::BlockRef;
-#[cfg(feature = "push-encoders")]
-use crate::dsp::drum::types::PadMachine;
 #[cfg(feature = "test-support")]
 use crate::project::PartId;
 #[cfg(any(test, feature = "test-support"))]
@@ -198,13 +196,10 @@ impl UiState {
             return;
         }
         self.focus.touch(def.id, slot);
-        // A pad knob's default is its machine's.
-        let own = ctx
-            .pad
-            .filter(|_| a.block == BlockRef::Pad)
-            .and_then(PadMachine::machine)
-            .and_then(|m| crate::dsp::drum::params::PadParams::default_on(m, a.param));
-        if let Some(d) = own.or_else(|| a.spec().map(|s| s.default)) {
+        // A fresh Sound's value under the Part's choices; the mix's, the
+        // FX's and SETTINGS' cells, and a closed door, the spec's.
+        let fresh = crate::bank2::feel::fresh(self, a);
+        if let Some(d) = fresh.or_else(|| a.spec().map(|s| s.default)) {
             self.edit_in(at, a, part_page::Edit::To(d));
         }
     }
@@ -216,6 +211,28 @@ impl UiState {
         let scope = [0.0; SCOPE_LEN];
         let perf = PerfStats::zero();
         renderer::Renderer::focus_hint(&self.frame(&perf, None, &scope))
+    }
+
+    /// The page's six values as stored, the display's glide aside.
+    #[cfg(any(test, feature = "test-support"))]
+    #[doc(hidden)]
+    pub fn stored_values_for_test(&self) -> [f32; 6] {
+        let ctx = self.ctx();
+        super::page_values(
+            self.page,
+            self.page_def(),
+            &self.read(self.active_part),
+            &ctx,
+        )
+    }
+
+    /// `cell` on the active Part as stored.
+    #[cfg(any(test, feature = "test-support"))]
+    #[doc(hidden)]
+    pub fn stored_value_for_test(&self, cell: crate::addr::ParamAddr) -> Option<f32> {
+        use crate::addr::BlockRead;
+        let read = self.read(self.active_part);
+        read.block(cell.block).map(|block| block.get(cell.param))
     }
 
     /// The focused cell's band label, as `render` draws it.
