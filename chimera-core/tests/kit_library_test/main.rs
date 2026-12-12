@@ -9,7 +9,9 @@
 
 #[path = "../common/mod.rs"]
 mod common;
+mod shipped;
 mod slot;
+mod update;
 
 use std::ops::ControlFlow;
 
@@ -23,8 +25,8 @@ use chimera_core::project::test_support::save_at;
 use chimera_core::project::{
     AdoptError, Confirmed, Edits, FileKit, LibFile, LibNote, LibPage, LibraryKit, LibraryPart,
     LoadLink, PageAt, PartActionKind, PartFrom, PartId, PartSource, PartStatus, Project,
-    ProjectNote, ProjectSource, Prompt, ReadKit, ReadPart, ReplaceGuard, Shelf, SoundStatus,
-    TemplateCrc, list_library, list_projects, load_project, part_actions, part_status,
+    ProjectNote, ProjectSource, Prompt, ReadKit, ReadPart, ReplaceError, ReplaceGuard, Shelf,
+    SoundStatus, TemplateCrc, list_library, list_projects, load_project, part_actions, part_status,
     read_library_sound, save_library_part, save_library_sound, sound_status,
 };
 use chimera_core::storage::{

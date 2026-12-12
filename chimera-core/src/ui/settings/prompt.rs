@@ -237,7 +237,8 @@ impl Prompt for LoadLibrary {
     }
 }
 
-/// A DRUM library Sound over a kit in no library file (ADR 0305).
+/// A DRUM Sound, the library's or a slot's, over a kit in no library file
+/// (ADR 0305, 0402).
 pub struct KitUnsaved {
     pub part: PartId,
 }
@@ -537,6 +538,7 @@ pub fn refused(e: &ReplaceError) -> &'static str {
         ReplaceError::Changed => "PART CHANGED",
         ReplaceError::Unreadable => "SOUND UNREADABLE",
         ReplaceError::Full(_) => "POOL FULL",
+        ReplaceError::Kit(_) => "KIT NOT IN LIBRARY",
     }
 }
 

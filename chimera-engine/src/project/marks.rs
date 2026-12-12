@@ -10,7 +10,7 @@ use crate::storage::sound_crc;
 
 use super::arena::Cost;
 use super::pool::entry_len;
-use super::{KitDoor, KitState, TemplateCrc, project_crc};
+use super::{KitDoor, KitRisk, KitSeen, KitState, TemplateCrc, project_crc};
 use super::{Origin, Part, PartFrom, PartId, PartSet, PartSource, Pool, PoolFull, Project, SlotId};
 
 /// A Part's Sound against its slot: `Edited` is `*`, `Stale` is `◦`.
@@ -253,7 +253,7 @@ pub enum PartActionKind {
 }
 
 /// An action `part_actions` offered, with what it was offered against: the
-/// Part's Origin, status and `sound_crc`. Only `part_actions` makes one.
+/// Part's Origin, status, `sound_crc` and kit. Only `part_actions` makes one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PartAction {
     part: PartId,
@@ -261,6 +261,7 @@ pub struct PartAction {
     origin: Origin,
     status: SoundStatus,
     crc: u32,
+    kit: KitSeen,
 }
 
 impl PartAction {
@@ -305,6 +306,7 @@ pub fn part_actions(p: &Project, part: PartId) -> PartActions {
     let x = p.part(part);
     let status = sound_status(x, &p.pool);
     let crc = sound_crc(&x.sound);
+    let kit = KitDoor::seen(p, part);
     // Counted once: every save below weighs the same bytes.
     let len = entry_len(&x.sound, &p.kept[part.index()], Some(p.kits.kit(part)));
     let new_needs = Cost::of(len);
@@ -343,6 +345,7 @@ pub fn part_actions(p: &Project, part: PartId) -> PartActions {
                 origin: x.origin,
                 status,
                 crc,
+                kit,
             })
         }),
         status,
@@ -353,8 +356,9 @@ pub fn part_actions(p: &Project, part: PartId) -> PartActions {
 /// Why a Part action didn't run.
 #[derive(Debug, PartialEq)]
 pub enum ActionRefused {
-    /// It no longer applies: its Part's status, Origin or Sound changed,
-    /// its new slot filled, or its revert slot emptied.
+    /// It no longer applies: its Part's status, Origin, Sound or kit
+    /// changed, its new slot filled, its revert slot emptied, or the revert
+    /// would replace an unsaved kit out of play (ADR 0402).
     Gone,
     /// The Sound won't fit the pool's free bytes.
     Full(PoolFull),
@@ -369,6 +373,7 @@ impl Project {
         if x.origin != a.origin
             || sound_status(x, &self.pool) != a.status
             || sound_crc(&x.sound) != a.crc
+            || KitDoor::seen(self, a.part) != a.kit
         {
             return Err(ActionRefused::Gone);
         }
@@ -384,6 +389,9 @@ impl Project {
                     part: a.part,
                     from: PartFrom::Slot(s),
                 };
+                if KitDoor::kit_risk(self, src) == Some(KitRisk::OutOfPlay) {
+                    return Err(ActionRefused::Gone);
+                }
                 self.load_part(src, crate::project::KitLanding::Land)
                     .map_err(|_| ActionRefused::Gone)?;
                 Ok(PartSet::EMPTY)

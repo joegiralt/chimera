@@ -30,7 +30,7 @@ use crate::ui::nav::{ListAt, Location};
 use crate::ui::settings::job::Job;
 use crate::ui::settings::part::Offer;
 use crate::ui::settings::prompt;
-use crate::ui::settings::replace::{LibraryAsk, LibraryReply, Reply};
+use crate::ui::settings::replace::{KitGo, KitPending, LibraryAsk, LibraryReply, Reply};
 use crate::ui::settings::{Ask, NamingFor, PART_ROW, SAVE_TO_LIB_ROW};
 use crate::ui::source_cell::{READ_FAILED, SOURCE_MISSING, SourceLoad, SourceNote, StagedStep};
 
@@ -367,7 +367,9 @@ impl UiState {
                 true
             }
             Err(n) => {
-                self.ask(Ask::LoadLibrary(LibraryAsk::kit(n)));
+                self.ask(Ask::LoadLibrary(LibraryAsk::kit(KitPending::Library(
+                    n.into_pending(),
+                ))));
                 false
             }
         }
@@ -390,7 +392,11 @@ impl UiState {
                 UiState::queue_library,
             ),
             LibraryReply::Sound(Reply::Cancel) => {}
-            LibraryReply::Kit(Some(k)) => self.queue(Job::LibraryLoad(k)),
+            LibraryReply::Kit(Some(KitGo::Library(load))) => self.queue(Job::LibraryLoad(load)),
+            LibraryReply::Kit(Some(KitGo::Slot(load))) => {
+                self.replace_kit(load);
+                self.lib_ended();
+            }
             // What SAVE PART FIRST left Stale is asked now.
             LibraryReply::Kit(None) => self.lib_ended(),
         }
@@ -425,6 +431,12 @@ impl UiState {
         // The kit's question open: the Stale Parts wait for its answer
         // too (a CANCEL asks them, `lib_ended`).
         let waits = !self.library_go(c) || self.job.is_some();
+        self.stale_after(waits, stale);
+    }
+
+    /// The Stale Parts SAVE PART FIRST left, asked about now, or kept for
+    /// `lib_ended` if the load `waits`.
+    pub(crate) fn stale_after(&mut self, waits: bool, stale: Option<Ask>) {
         match (waits, stale) {
             (true, s) => self.lib.after = s.and_then(|a| a.stale_parts()),
             (false, Some(a)) => self.ask(a),

@@ -57,8 +57,9 @@ use crate::storage::{Crc32, Generation, ProjectId, sound_crc};
 
 use super::marks::status_at;
 use super::{
-    KitDoor, LibraryPart, Origin, PartFrom, PartSource, Project, ProjectEntry, ProjectFile,
-    ProjectStatus, SoundStatus, TemplateCrc, project_crc, project_status, sound_status,
+    KitDoor, KitRisk, LibraryPart, Origin, PartFrom, PartSource, Project, ProjectEntry,
+    ProjectFile, ProjectStatus, SoundStatus, TemplateCrc, project_crc, project_status,
+    sound_status,
 };
 use crate::confirm::Said;
 
@@ -70,7 +71,8 @@ pub enum Prompt {
     /// SAVE THEN LOAD / LOAD ANYWAY / CANCEL.
     SaveProjectFirst,
     /// REPLACE / CANCEL: a library load of a DRUM Sound over a kit in no
-    /// library file (ADR 0305). No save first: a slot holds no kit.
+    /// library file (ADR 0305), or a slot's over one kept on a Part of
+    /// another engine (ADR 0402), which no slot save can keep.
     KitUnsaved,
 }
 
@@ -80,6 +82,8 @@ mod sealed {
     impl Sealed for super::ProjectSource {}
     impl Sealed for super::LibraryPart {}
     impl Sealed for super::LibraryKit {}
+    impl Sealed for super::SlotKit {}
+    impl Sealed for super::KitLoss {}
     impl Sealed for super::OverwriteTarget {}
     impl Sealed for super::DeleteTarget {}
     impl Sealed for super::SceneSlot {}
@@ -112,14 +116,14 @@ impl Witnessed for PartSource {
     type Witness = u32;
 }
 
-/// A Part whose Sound is `Edited` asks; a `Clean` or `Stale` one
-/// doesn't. Its kit is not weighed: a slot or INIT load, a reload and a
-/// program change leave the kit on the Part (ADR 0265, 0305).
+/// A Part whose Sound is `Edited` asks, or a DRUM Part whose unsaved kit
+/// the slot's would replace (ADR 0391). A kit kept on a Part of another
+/// engine has its own question after (`SlotKit`).
 impl Target for PartSource {
     #[optimize(size)]
     fn at_risk(&self, p: &Project, _: TemplateCrc) -> Option<Prompt> {
         (sound_status(p.part(self.part), p.pool()) == SoundStatus::Edited
-            || super::KitDoor::lands_unsaved(p, *self))
+            || KitDoor::kit_risk(p, *self) == Some(KitRisk::InPlay))
         .then_some(Prompt::SavePartFirst)
     }
 
@@ -227,14 +231,11 @@ impl Target for LibraryKit {
         (drum && KitDoor::seen(p, self.lib.part).unsaved()).then_some(Prompt::KitUnsaved)
     }
 
-    /// The Part's own witness now, then its kit as seen: its place and
-    /// CRC, in every engine state.
+    /// The Part's own, which ends with its kit as seen: its place and CRC,
+    /// in every engine state.
     #[optimize(size)]
     fn witness(&self, p: &Project) -> u32 {
-        let mut c = Crc32::new();
-        c.update(&self.lib.as_part().witness(p).to_le_bytes());
-        c.update(&KitDoor::seen(p, self.lib.part).bytes());
-        c.finish()
+        self.lib.as_part().witness(p)
     }
 }
 
@@ -243,8 +244,74 @@ impl Confirmed<LibraryKit> {
     /// kit's (`holds`), and the Sound's before it.
     #[optimize(size)]
     pub fn still(&self, p: &Project) -> bool {
-        self.holds(p) && self.target.lib.as_part().witness(p) == self.target.sound
+        self.holds(p) && self.witness == self.target.sound
     }
+}
+
+/// A slot's load whose Sound question is settled: its kit's turn, when
+/// the Part keeps an unsaved kit and plays another engine (ADR 0402).
+/// Made only by `replace_part`, from the Sound's confirmation:
+///
+/// ```compile_fail,E0451
+/// use chimera_engine::project::{PartSource, SlotKit};
+/// fn forge(src: PartSource) -> SlotKit {
+///     SlotKit { src, sound: 0 }
+/// }
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SlotKit {
+    src: PartSource,
+    /// The Part's witness as the Sound's question confirmed it.
+    sound: u32,
+}
+
+impl SlotKit {
+    #[optimize(size)]
+    pub fn source(&self) -> PartSource {
+        self.src
+    }
+}
+
+impl Witnessed for SlotKit {
+    type Witness = u32;
+}
+
+impl Target for SlotKit {
+    #[optimize(size)]
+    fn at_risk(&self, project: &Project, _: TemplateCrc) -> Option<Prompt> {
+        self.loses(project)
+    }
+
+    #[optimize(size)]
+    fn witness(&self, project: &Project) -> u32 {
+        self.src.witness(project)
+    }
+}
+
+impl SlotKit {
+    #[inline(always)]
+    fn loses(&self, project: &Project) -> Option<Prompt> {
+        (KitDoor::kit_risk(project, self.src) == Some(KitRisk::OutOfPlay))
+            .then_some(Prompt::KitUnsaved)
+    }
+}
+
+impl Confirmed<SlotKit> {
+    /// The Part and its kit still what both questions confirmed.
+    #[optimize(size)]
+    pub fn still(&self, project: &Project) -> bool {
+        self.holds(project) && self.witness == self.target.sound
+    }
+}
+
+/// What REPLACE under KIT NOT IN LIBRARY commits: the kit, whichever
+/// load asked. Its `Said` confirms that load alone (`Said::library`,
+/// `Said::slot`).
+#[derive(Clone, Copy, Debug)]
+pub struct KitLoss;
+
+impl Witnessed for KitLoss {
+    type Witness = ();
 }
 
 /// A project to load over the current one.
@@ -324,7 +391,7 @@ impl<R: Target> Confirmed<R> {
 
 /// A replace that needs its prompt answered.
 #[must_use]
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct NeedsConfirm<R> {
     pending: Pending<R>,
     prompt: Prompt,
@@ -344,7 +411,7 @@ impl<R> NeedsConfirm<R> {
 
 /// A replace waiting on its prompt: the source's id, never parsed data.
 /// CANCEL drops it.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Pending<R>(R);
 
 impl<R: Target> Pending<R> {
@@ -379,6 +446,25 @@ impl<R: Target> Pending<R> {
 pub struct ReplaceGuard;
 
 impl ReplaceGuard {
+    /// A slot load's second question, after its Sound's: the kit's.
+    #[optimize(size)]
+    pub(super) fn slot_kit(
+        project: &Project,
+        sound: Confirmed<PartSource>,
+    ) -> Result<(), NeedsConfirm<SlotKit>> {
+        let kit = SlotKit {
+            src: sound.target,
+            sound: sound.witness,
+        };
+        match kit.loses(project) {
+            None => Ok(()),
+            Some(prompt) => Err(NeedsConfirm {
+                pending: Pending(kit),
+                prompt,
+            }),
+        }
+    }
+
     /// A library load's second question, after its Sound's: the kit's.
     #[optimize(size)]
     pub fn kit(
