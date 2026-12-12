@@ -3,8 +3,8 @@
 
 use super::super::math::clampf;
 
-use super::{AlgoLive, FormantView, OpLatch};
-use crate::addr::{BlockRef, ParamAddr};
+use super::{AlgoLive, FormantView, OpLatch, Skirts};
+use crate::addr::{BlockRef, Op, ParamAddr};
 use crate::dsp::algo::formant::{Skirt, formant_law};
 use crate::dsp::algo::kinds::OpKind;
 use crate::dsp::algo::params::{AlgoOpParams, AlgoParams, bw_hz};
@@ -16,16 +16,24 @@ impl FormantView {
     pub const NONE: FormantView = FormantView {
         fc: [0.0; OPS],
         bw_eff: [0.0; OPS],
+        skirt: Skirts::S0,
         sounding: false,
     };
 
-    /// A voice's view, sounding.
-    pub fn live(v: [(f32, f32); OPS]) -> FormantView {
+    /// A voice's view, sounding: `(fc, bw_eff)` and SKIRT per operator.
+    pub fn live(bands: [(f32, f32); OPS], skirt: [Skirt; OPS]) -> FormantView {
         FormantView {
-            fc: v.map(|o| o.0),
-            bw_eff: v.map(|o| o.1),
+            fc: bands.map(|band| band.0),
+            bw_eff: bands.map(|band| band.1),
+            skirt: Skirts::of(skirt),
             sounding: true,
         }
+    }
+
+    /// Operator `op`'s band is the live voice's: one sounds and has
+    /// taken the operator's law.
+    pub fn takes(&self, op: Op) -> bool {
+        self.sounding && self.fc.get(op.index()).is_some_and(|&fc| fc > 0.0)
     }
 
     /// `p` with no voice (spec § 6): each operator's FC and BW_eff at C4,
@@ -38,6 +46,7 @@ impl FormantView {
         let slots = resolve_slots(&p.kinds(), vslot);
         let vowel = f32::from(p.vowel);
         let mut v = FormantView::NONE;
+        v.skirt = Skirts::of(p.ops.map(|op| Skirt::from_code(op.skirt)));
         for (i, o) in p.ops.iter().enumerate() {
             let fc = fc_hz(f32::from(o.frmt), vowel, slots[i], 0.0, 0.0);
             let bw = bw_hz(f32::from(o.bw));

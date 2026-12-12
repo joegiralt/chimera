@@ -107,6 +107,12 @@ impl PartSet {
         PartSet(b & ((1u16 << MAX_PARTS) - 1) as u8)
     }
 
+    /// `self` less `p`. Inlined, so a bank 2 caller keeps it in bank 2.
+    #[inline(always)]
+    pub const fn without(self, part: PartId) -> PartSet {
+        PartSet(self.0 & !(1 << part.0))
+    }
+
     #[optimize(size)]
     pub fn contains(self, p: PartId) -> bool {
         self.0 & 1 << p.0 != 0
