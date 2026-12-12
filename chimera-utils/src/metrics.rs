@@ -693,4 +693,30 @@ mod tests {
         let m = ir_metrics(&h, None);
         assert!((m.c50_db - 10.0).abs() < 1e-6, "{}", m.c50_db);
     }
+
+    #[test]
+    fn noise_rt60_reads_a_known_decay() {
+        // 3 s of noise, then falling 60 dB in `rt60` s, four seeds: the
+        // whole band path, as `reverb-clips` runs it on a return.
+        for rt60 in [1.0, 2.0, 4.0] {
+            let charge = (3.0 * SR) as usize;
+            let runs: Vec<Vec<f64>> = (0..4)
+                .map(|seed| {
+                    let mut rng = crate::stim::Rng::new(seed);
+                    (0..charge + (2.0 * rt60 * SR) as usize)
+                        .map(|idx| {
+                            let secs = idx.saturating_sub(charge) as f64 / SR;
+                            0.1 * rng.normal() * 10f64.powf(-3.0 * secs / rt60)
+                        })
+                        .collect()
+                })
+                .collect();
+            let read = noise_band_rt60(&runs, charge).bands[3].expect("an RT60");
+            println!("known {rt60} s: read {read:.3} s");
+            assert!(
+                (read / rt60 - 1.0).abs() <= 0.03,
+                "{read} s against a known {rt60} s"
+            );
+        }
+    }
 }
