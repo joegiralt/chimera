@@ -155,11 +155,15 @@ impl Bits {
     /// block that appears is reported whatever it holds.
     const ABSENT: Bits = Bits(u32::MAX);
 
-    /// A refused choice the box dims in the slot's cell, by its code: a
-    /// quiet NaN no stored value is, nor `ABSENT`.
+    /// A refused choice the box dims in the slot's cell, by its code, over
+    /// the cell's stored value: a NaN no stored value is, nor `ABSENT`,
+    /// that moves when either does. A choice stores a whole code below
+    /// 256, whose f32 bits all sit in the top 16, the sign 0: those 15
+    /// and the held code's 8 fill the NaN's 23.
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.since.held"))]
-    fn held(code: u8) -> Bits {
-        Bits(0x7FC0_0100 | u32::from(code))
+    fn held(stored: f32, code: u8) -> Bits {
+        let top = (stored.to_bits() >> 16_u32) & 0x7FFF_u32;
+        Bits(0x7F80_0000 | (top << 8_u32) | u32::from(code))
     }
 }
 

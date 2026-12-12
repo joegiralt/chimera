@@ -50,8 +50,9 @@ pub(super) fn values(
     if let Pass::Beside = pass {
         return Ok(());
     }
-    // The refused choice the box dims, once: a slot's bits are its code
-    // while it shows there, so a hold that comes or goes is told.
+    // The refused choice the box dims, once: a slot's bits fold its code
+    // into the stored value's while it shows there, so a hold that comes
+    // or goes is told, and so is a stored value moving under it.
     let shown = ui.held_choice();
     let (mut slot, mut b) = (0usize, 0);
     while let Some(at) = block_at(c.schema, b) {
@@ -72,7 +73,7 @@ pub(super) fn values(
         while let Some(id) = at.id_at(i) {
             let addr = EdAddr::new(at, id);
             let now = match addr.and_then(|cell| dimmed(shown, ui, cell)) {
-                Some(dim) => Bits::held(dim.held.code()),
+                Some(dim) => Bits::held(blk.get(id), dim.held.code()),
                 None => Bits(blk.get(id).to_bits()),
             };
             if c.described.has_slot(slot + i)
