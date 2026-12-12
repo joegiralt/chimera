@@ -8,6 +8,7 @@ use crate::dsp::modal::SymPool;
 /// whose engine went quiet on its own (inactive, never reset).
 #[test]
 fn a_note_after_silence_starts_without_a_ramp() {
+    crate::bank2::DOOR_CELL.open_host_if_linked();
     let p = ParamSnapshot::default();
     let mut pool = SymPool::boxed();
     let none = crate::source_table::GateView::empty();

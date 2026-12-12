@@ -347,6 +347,7 @@ mod tests {
     /// there: it takes one block to stop, back on its time, and then rests.
     #[test]
     fn a_stale_speed_is_stopped() {
+        crate::bank2::DOOR_CELL.open_host_if_linked();
         let (mut d, p) = warm();
         assert_eq!((d.time, d.speed), (18_000.0, 0.0));
         d.speed = 0.01;
