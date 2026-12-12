@@ -559,7 +559,7 @@ chimera-core/tests/library_load_test.rs 83
 chimera-core/tests/library_store_test.rs 84
 chimera-core/tests/library_ui_test/console_edits.rs 18
 chimera-core/tests/library_ui_test/factory_tab.rs 21
-chimera-core/tests/library_ui_test/kit.rs 13
+chimera-core/tests/library_ui_test/kit.rs 7
 chimera-core/tests/library_ui_test/library_loads.rs 14
 chimera-core/tests/library_ui_test/main.rs 49
 chimera-core/tests/library_ui_test/tape_loads.rs 29
