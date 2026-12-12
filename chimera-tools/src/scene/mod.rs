@@ -30,7 +30,7 @@ mod events;
 mod tests;
 
 use crate::usb::{self, Answer, Conn, Env, Failure, Lost, Target};
-use events::{Load, Orbit, Stat, Stats};
+use events::{Length, Load, Orbit, Program, Stat, Stats};
 use regex::Regex;
 use std::io::Write;
 use std::process::{Child, Command, ExitCode};
@@ -58,8 +58,8 @@ const SINK: &str = "alsa_output.usb-Chimera_Chimera";
 /// The command line.
 #[derive(Clone, Debug, PartialEq)]
 struct Args {
-    seconds: u32,
-    programs: Vec<u8>,
+    seconds: Length,
+    programs: Vec<Program>,
     limit: Option<i64>,
     wav: Option<String>,
     source: Option<String>,
@@ -71,7 +71,7 @@ struct Args {
 
 fn parse_args(args: &[String]) -> Result<Args, String> {
     let mut parsed = Args {
-        seconds: 60,
+        seconds: Length::new(60).expect("60 s is long enough"),
         programs: events::PROGRAMS.to_vec(),
         limit: None,
         wav: None,
@@ -99,11 +99,23 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
         };
         let bad = |what: &str| format!("{flag}: {what}\n{USAGE}");
         match flag {
-            "--seconds" => parsed.seconds = value()?.parse().map_err(|_| bad("whole seconds"))?,
+            "--seconds" => {
+                parsed.seconds = value()?
+                    .parse()
+                    .ok()
+                    .and_then(Length::new)
+                    .ok_or_else(|| bad(&format!("whole seconds, {} or more", Length::MIN)))?;
+            }
             "--programs" => {
                 parsed.programs = value()?
                     .split(',')
-                    .map(|prog| prog.trim().parse().map_err(|_| bad("programs 0-127")))
+                    .map(|prog| {
+                        prog.trim()
+                            .parse()
+                            .ok()
+                            .and_then(Program::new)
+                            .ok_or_else(|| bad("programs 0-127"))
+                    })
                     .collect::<Result<_, _>>()?;
             }
             "--limit" => parsed.limit = Some(value()?.parse().map_err(|_| bad("a percentage"))?),
@@ -164,8 +176,11 @@ impl Console {
             Err(Lost::NoAnswer | Lost::Vanished) => {
                 self.drops += 1;
                 std::thread::sleep(Duration::from_secs(1));
+                // The port picked again: the unit may come back on another.
+                self.target = usb::target(&Env::from_os()).map_err(|Failure(why)| why)?;
                 self.link = usb::open_conn(&self.target).map_err(|Failure(why)| why)?;
-                usb::request(&mut self.link, line).map_err(|lost| format!("{line}: {lost:?}"))?
+                usb::request(&mut self.link, line)
+                    .map_err(|lost| format!("{line}: {lost} from {}", self.target))?
             }
         };
         Ok(match answered {
@@ -178,6 +193,58 @@ impl Console {
             }
         })
     }
+}
+
+/// What the scene acts on: the console's answers and the recorders.
+trait Rig {
+    fn ask(&mut self, line: &str) -> Result<String, String>;
+    /// A recorder or player started; stopped when the scene ends.
+    fn spawn(&mut self, program: &str, args: &[&str]) -> Result<(), String>;
+}
+
+/// The unit's console and the processes started beside it.
+struct Live {
+    console: Console,
+    children: Vec<Child>,
+}
+
+impl Rig for Live {
+    fn ask(&mut self, line: &str) -> Result<String, String> {
+        self.console.ask(line)
+    }
+
+    fn spawn(&mut self, program: &str, args: &[&str]) -> Result<(), String> {
+        let child = Command::new(program)
+            .args(args)
+            .spawn()
+            .map_err(|error| format!("{program}: {error}"))?;
+        self.children.push(child);
+        Ok(())
+    }
+}
+
+/// `--wav`'s recorder and `--play`'s player.
+fn start_recording(rig: &mut dyn Rig, args: &Args) -> Result<(), String> {
+    let Some(wav) = &args.wav else {
+        return Ok(());
+    };
+    let source = args.source.as_deref().unwrap_or(SOURCE);
+    rig.spawn(
+        "pw-record",
+        &[
+            "--target",
+            source,
+            "--rate",
+            "48000",
+            "--channels",
+            "2",
+            wav,
+        ],
+    )?;
+    if let Some(input) = &args.play {
+        rig.spawn("pw-play", &["--target", &args.sink, input])?;
+    }
+    Ok(())
 }
 
 fn play(
@@ -226,7 +293,7 @@ fn known_project(console: &mut Console, wanted: Option<u32>) -> Result<(), Strin
     Ok(())
 }
 
-fn orbit_playing(console: &mut Console) -> Result<Orbit, String> {
+fn orbit_playing(console: &mut dyn Rig) -> Result<Orbit, String> {
     let playing = Regex::new(r"(?m)^song playing").expect("a pattern");
     Ok(if playing.is_match(&console.ask("ed since 0")?) {
         Orbit::Played
@@ -250,7 +317,7 @@ struct Played {
     orbit: Orbit,
 }
 
-fn perform(console: &mut Console, args: &Args, port: &str) -> Result<Played, String> {
+fn perform(console: &mut dyn Rig, args: &Args, port: &str) -> Result<Played, String> {
     for line in events::setup_lines() {
         console.ask(&line)?;
     }
@@ -270,6 +337,8 @@ fn perform(console: &mut Console, args: &Args, port: &str) -> Result<Played, Str
     }
     std::thread::sleep(Duration::from_secs(2));
     let scene = events::events(args.seconds, &args.programs);
+    // The loads done: the recording holds the scene only.
+    start_recording(console, args)?;
     let stop = Arc::new(AtomicBool::new(false));
     let start = Instant::now();
     let player = {
@@ -287,7 +356,7 @@ fn perform(console: &mut Console, args: &Args, port: &str) -> Result<Played, Str
                 console.ask("ed orbit play")?;
                 orbit_on = true;
             }
-            if !woke && now > f64::from(args.seconds) / 2.0 {
+            if !woke && now > f64::from(args.seconds.seconds()) / 2.0 {
                 for line in events::WAKE_LINES {
                     console.ask(line)?;
                 }
@@ -326,43 +395,21 @@ fn perform(console: &mut Console, args: &Args, port: &str) -> Result<Played, Str
     Ok(Played { reads, orbit })
 }
 
-fn spawn(program: &str, args: &[&str]) -> Result<Child, String> {
-    Command::new(program)
-        .args(args)
-        .spawn()
-        .map_err(|error| format!("{program}: {error}"))
-}
-
 fn run(args: &Args) -> Result<bool, String> {
     let port = midi_port()?;
     let mut console = Console::open()?;
     let status = console.ask("status")?;
     known_project(&mut console, args.project)?;
-    let mut children = Vec::new();
-    let played = (|| {
-        if let Some(wav) = &args.wav {
-            let source = args.source.as_deref().unwrap_or(SOURCE);
-            children.push(spawn(
-                "pw-record",
-                &[
-                    "--target",
-                    source,
-                    "--rate",
-                    "48000",
-                    "--channels",
-                    "2",
-                    wav,
-                ],
-            )?);
-            if let Some(input) = &args.play {
-                children.push(spawn("pw-play", &["--target", &args.sink, input])?);
-            }
-        }
-        perform(&mut console, args, &port)
-    })();
-    for child in children.iter_mut().rev() {
+    let mut live = Live {
+        console,
+        children: Vec::new(),
+    };
+    let played = perform(&mut live, args, &port);
+    // Every path: the recorder finishes its file.
+    for child in live.children.iter_mut().rev() {
         terminate(child);
     }
+    let console = live.console;
     let played = played?;
     let total = events::summarise(&played.reads);
     for line in status.lines().filter(|line| {
@@ -373,7 +420,7 @@ fn run(args: &Args) -> Result<bool, String> {
     }) {
         println!("{line}");
     }
-    let programs: Vec<String> = args.programs.iter().map(u8::to_string).collect();
+    let programs: Vec<String> = args.programs.iter().map(ToString::to_string).collect();
     let heavy = if args.load == Load::Heavy {
         ", heavy"
     } else {
@@ -381,7 +428,7 @@ fn run(args: &Args) -> Result<bool, String> {
     };
     println!(
         "scene {} s, programs {}{heavy}",
-        args.seconds,
+        args.seconds.seconds(),
         programs.join(",")
     );
     let played_word = if played.orbit == Orbit::Played {

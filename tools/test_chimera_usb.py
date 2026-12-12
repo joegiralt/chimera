@@ -266,16 +266,20 @@ class Tool(unittest.TestCase):
         self.assertTrue(1.8 < took < 4.0, took)
 
     def test_an_ok_with_words_ends_the_answer_and_prints(self):
-        # private #1065: protocol 4's queued acts and `ed since` end on `OK <words>`.
-        answers = {
-            b"ed set MIDI.SYNC INT\n": b"OK queued\n",
-            b"ed since 0\n": b"chg 3 MIDI.SYNC 0\nOK 6 more\n",
-        }
-        with FakeUnit(answers) as u:
-            queued = run_tool(["ed", "set", "MIDI.SYNC", "INT"], u.target)
-            since = run_tool(["ed", "since", "0"], u.target)
-        self.assertEqual((queued.returncode, queued.stdout), (0, b"OK queued\n"), queued.stderr)
-        self.assertEqual((since.returncode, since.stdout), (0, b"chg 3 MIDI.SYNC 0\nOK 6 more\n"), since.stderr)
+        # private #1065: an answer may end on `OK <words>`.
+        with FakeUnit({b"status\n": b"firmware 0.4.0\nOK 6 more\n"}) as u:
+            r = run_tool(["status"], u.target)
+        self.assertEqual((r.returncode, r.stdout), (0, b"firmware 0.4.0\nOK 6 more\n"), r.stderr)
+
+    def test_developer_commands_are_refused_with_the_other_tool(self):
+        # No port opened: the refusal comes before the unit is asked.
+        for args in (["card"], ["stats"], ["key", "MENU"], ["ed", "since", "0"], ["ls", "tapes"],
+                     ["rm", "/CHIMERA/SOUNDS/S0000003"], ["get", "/CHIMERA/PROJECTS/A.PRJ"]):
+            with FakeUnit({}) as u:
+                r = run_tool(args, u.target)
+            self.assertEqual(r.returncode, 1, args)
+            self.assertIn(b"chimera-tools usb " + " ".join(args).encode(), r.stderr)
+            self.assertEqual(u.requests, [], args)
 
     def tty_sysfs(self, root, ttys):
         r = pathlib.Path(root)
@@ -791,12 +795,14 @@ class Bank2(unittest.TestCase):
         self.assertEqual(tool.UPDATE_BOOT_WAIT_S, 120.0)
         self.assertEqual(tool.PUT_WAIT_S, 125.0)
 
-    def test_a_plain_put_of_a_stale_bk2_prints_the_line(self):
+    def test_a_put_outside_the_maps_and_tunings_is_refused(self):
         f = self.local("old.bk2")
-        with PutUnit(after=b"OK staged: needs firmware 0.3.0\n") as u:
-            r = run_tool(["put", f, "/CHIMERA/SYSTEM/BANK2.BK2"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn(b"staged: needs firmware 0.3.0", r.stdout)
+        for remote in ("/CHIMERA/SYSTEM/BANK2.BK2", "/CHIMERA/TAPES/", "/CHIMERA/SOUNDS/"):
+            with PutUnit() as u:
+                r = run_tool(["put", f, remote], u.target)
+            self.assertEqual(r.returncode, 1, remote)
+            self.assertIn(b"the rest: chimera-tools usb put", r.stderr)
+            self.assertEqual(u.requests, [], remote)
 
     def test_the_flashing_dfu_util_has_no_timeout(self):
         seen = {}

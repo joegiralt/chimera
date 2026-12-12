@@ -28,11 +28,22 @@ pub fn base64_encode(data: &[u8]) -> String {
     out
 }
 
+/// Not in the alphabet.
+const NO_SEXTET: u8 = 0xFF;
+/// Each byte's value in the alphabet, else `NO_SEXTET`.
+const SEXTETS: [u8; 256] = {
+    let mut table = [NO_SEXTET; 256];
+    let mut value = 0_u8;
+    while value < 64 {
+        table[ALPHABET[value as usize] as usize] = value;
+        value += 1;
+    }
+    table
+};
+
 fn sextet(byte: u8) -> Option<u32> {
-    ALPHABET
-        .iter()
-        .position(|&letter| letter == byte)
-        .and_then(|at| u32::try_from(at).ok())
+    let value = SEXTETS[usize::from(byte)];
+    (value != NO_SEXTET).then_some(u32::from(value))
 }
 
 /// Base64 back to bytes, characters outside the alphabet skipped (as

@@ -241,7 +241,7 @@ fn silence_after_the_data_is_no_answer() {
         &mut conn,
         &[b'z'; 100],
         &remote,
-        false,
+        files::Overwrite::Keep,
         Duration::from_millis(300),
         &mut |_, _| {},
     );
@@ -432,7 +432,7 @@ fn busy_gives_up_after_five_tries() {
             &mut conn,
             &[b'q'; 30],
             &remote,
-            false,
+            files::Overwrite::Keep,
             files::PUT_WAIT,
             &mut |_, _| {},
         )

@@ -104,6 +104,13 @@ impl CardPath {
     }
 }
 
+/// What a put does to a file already on the card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Overwrite {
+    Keep,
+    Replace,
+}
+
 /// What a put came to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stored {
@@ -127,7 +134,7 @@ impl MaybeBusy for Stored {
 pub enum PutError {
     Lost(Lost),
     /// The file can't go: the reason.
-    Refused(String),
+    CantSend(String),
 }
 
 impl From<Lost> for PutError {
@@ -176,18 +183,21 @@ pub fn put(
     port: &mut dyn Port,
     data: &[u8],
     remote: &CardPath,
-    over: bool,
+    overwrite: Overwrite,
     wait: Duration,
     progress: &mut dyn FnMut(usize, usize),
 ) -> Result<Stored, PutError> {
     let cap = remote.cap();
     if data.len() > cap {
-        return Err(PutError::Refused(format!(
+        return Err(PutError::CantSend(format!(
             "{} bytes: put takes at most {cap}",
             data.len()
         )));
     }
-    let flag = if over { " --over" } else { "" };
+    let flag = match overwrite {
+        Overwrite::Keep => "",
+        Overwrite::Replace => " --over",
+    };
     link::send(
         port,
         &format!(
@@ -206,7 +216,7 @@ pub fn put(
         return Ok(Stored::Present);
     }
     if first != b"READY" {
-        return Err(PutError::Refused(format!(
+        return Err(PutError::CantSend(format!(
             "put: expected READY, got {}",
             py_repr(&first)
         )));
@@ -254,7 +264,7 @@ pub fn next_sound(port: &mut dyn Port) -> Result<CardPath, PutError> {
         Answer::Ok(body) => body,
         Answer::Err { line, .. } if line == b"ERR ls: FILE NOT FOUND" => Vec::new(),
         Answer::Err { line, .. } => {
-            return Err(PutError::Refused(
+            return Err(PutError::CantSend(
                 String::from_utf8_lossy(&line).into_owned(),
             ));
         }
@@ -265,7 +275,7 @@ pub fn next_sound(port: &mut dyn Port) -> Result<CardPath, PutError> {
         .max()
         .unwrap_or(0);
     if top >= USER_MAX {
-        return Err(PutError::Refused(format!(
+        return Err(PutError::CantSend(format!(
             "put: no Sound ids left above S{top:07}"
         )));
     }

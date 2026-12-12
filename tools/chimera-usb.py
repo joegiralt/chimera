@@ -531,7 +531,10 @@ def show_progress(sent, total):
 
 def put_file(t: Target, local: str, remote: str, over=False) -> int:
     """`put` with progress on stderr, again while the unit is busy: 0 on
-    OK, 1 with the reason."""
+    OK, 1 with the reason. Maps and tunings only: the other folders take
+    `chimera-tools usb put`."""
+    if not on_players_card(remote):
+        return fail("put: %s: this tool puts maps and tunings; the rest: chimera-tools usb put" % remote)
     try:
         data = pathlib.Path(local).read_bytes()
     except OSError as e:
@@ -555,8 +558,6 @@ def put_file(t: Target, local: str, remote: str, over=False) -> int:
     if status is Status.ERR:
         return fail(body.decode(errors="replace"))
     print("%s %d" % (remote, len(data)))
-    if body.startswith(b"staged:"):
-        print(body.decode(errors="replace"))
     return 0
 
 
@@ -1348,6 +1349,21 @@ def update(t: Target, env, pkg: Package, shown: str = "<file.bin>") -> int:
     return updated(again.target, pkg, again) if again else updated(back.target, pkg)
 
 
+def on_players_card(remote: str) -> bool:
+    """A path under the maps or tunings, the card folders this tool writes."""
+    return remote.upper().startswith((MAPS, TUNINGS))
+
+
+def players(argv) -> bool:
+    """A command this tool takes; the rest are `chimera-tools usb`'s."""
+    word = argv[0].lower()
+    if word in ("help", "status", "shot", "update", "tuning", "put"):
+        return True
+    if word == "ls":
+        return [arg.lower() for arg in argv[1:]] == ["maps"]
+    return word in ("get", "rm") and len(argv) > 1 and on_players_card(argv[1])
+
+
 def main(argv, env) -> int:
     if argv[:1] == ["--version"]:
         print(VERSION)
@@ -1355,6 +1371,8 @@ def main(argv, env) -> int:
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip(), file=sys.stderr)
         return 2
+    if not players(argv):
+        return fail("%s: a developer's command: chimera-tools usb %s" % (argv[0], " ".join(argv)))
     t = target(env)
     if argv[0] == "update":
         try:

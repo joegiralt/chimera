@@ -1008,9 +1008,9 @@ screens:
     SCREEN_DUMP="$(pwd)/target/screens" cargo test -p chimera-core --test screen_golden_test --test screen_atlas_test -q
     for f in target/screens/*.ppm; do magick "$f" -filter point -resize 200% "docs/screens/$(basename "$f" .ppm).png"; done
 
-# Read the unit over USB (CHIMERA_USB=sim for the desktop sim)
+# The USB console's developer commands (CHIMERA_USB=sim for the desktop sim)
 usb +cmd:
-    python3 tools/chimera-usb.py {{cmd}}
+    {{tools}} usb {{cmd}}
 shot *args:
     python3 tools/chimera-usb.py shot {{args}}
 stats:

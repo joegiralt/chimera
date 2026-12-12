@@ -41,7 +41,52 @@ const MPE_NOTE_CHANNELS: [Channel; 4] = [
 ];
 /// Bank 0 programs (the project's slots 1-128): NEW's Parts 1-5 (TX BASS,
 /// TX EPIANO, MORPH PAD, TX BELL, SAW LEAD) and slot 3 on Part 6.
-pub const PROGRAMS: [u8; PARTS] = [0, 1, 6, 3, 4, 2];
+pub const PROGRAMS: [Program; PARTS] = [
+    Program::known(0),
+    Program::known(1),
+    Program::known(6),
+    Program::known(3),
+    Program::known(4),
+    Program::known(2),
+];
+
+/// A program change's number, 0-127.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Program(u8);
+
+impl Program {
+    const fn known(number: u8) -> Self {
+        assert!(number < 128, "a program is 0-127");
+        Self(number)
+    }
+
+    pub fn new(number: u8) -> Option<Self> {
+        (number < 128).then_some(Self(number))
+    }
+}
+
+impl std::fmt::Display for Program {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(out, "{}", self.0)
+    }
+}
+
+/// The scene's length in whole seconds: `MIN` at least, so the chords
+/// struck at 1 s come off (at the end less half a second) after it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Length(u32);
+
+impl Length {
+    pub const MIN: u32 = 2;
+
+    pub fn new(seconds: u32) -> Option<Self> {
+        (seconds >= Self::MIN).then_some(Self(seconds))
+    }
+
+    pub const fn seconds(self) -> u32 {
+        self.0
+    }
+}
 /// Each Part's chord, low to high: 4 notes, 24 held in all, past twelve.
 const CHORDS: [[u8; 4]; PARTS] = [
     [36, 43, 48, 55],
@@ -78,11 +123,11 @@ fn pressure(channel: Channel, value: u8) -> Vec<u8> {
 }
 
 /// Bank 0 (CC 0 then CC 32) before the program change.
-fn program(channel: Channel, prog: u8) -> Vec<u8> {
+fn program(channel: Channel, prog: Program) -> Vec<u8> {
     [
         cc(channel, 0, 0),
         cc(channel, 32, 0),
-        vec![0xC0 | channel.0, prog],
+        vec![0xC0 | channel.0, prog.0],
     ]
     .concat()
 }
@@ -174,7 +219,7 @@ pub enum Load {
 
 /// The program changes, Part by Part, and the console lines that follow
 /// each.
-pub fn loads(programs: &[u8], load: Load) -> Vec<(Vec<u8>, Vec<String>)> {
+pub fn loads(programs: &[Program], load: Load) -> Vec<(Vec<u8>, Vec<String>)> {
     CHANNELS
         .iter()
         .zip(programs)
@@ -242,8 +287,8 @@ fn bursts(seconds: f64, events: &mut Vec<Event>) {
 
 /// The scene's MIDI, sorted by time (stable). The programs load before it
 /// (`loads`).
-pub fn events(seconds: u32, programs: &[u8]) -> Vec<Event> {
-    let seconds = f64::from(seconds);
+pub fn events(length: Length, programs: &[Program]) -> Vec<Event> {
+    let seconds = f64::from(length.0);
     let mut events = vec![at(0.0, mpe_upper(4))];
     for &channel in CHANNELS.iter().take(programs.len()) {
         events.extend(

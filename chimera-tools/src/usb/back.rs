@@ -4,8 +4,9 @@
 //! Waiting for the unit after a restart: its console back on the bus, its
 //! port (by USB id, never a guessed path) open and answering `status`.
 
-use super::bus::{Bus, CONSOLE_ID, ROM_DFU_ID, same_file};
+use super::bus::{Bus, CONSOLE_ID, Env, ROM_DFU_ID, same_file};
 use super::link::{self, Answer, Lost, MaybeBusy, Rows, SILENCE, Target};
+use std::path::PathBuf;
 use std::time::Duration;
 
 pub const BACK_POLL: Duration = Duration::from_millis(250);
@@ -59,12 +60,32 @@ pub struct Back {
     pub status: Answer,
 }
 
+/// The port the wait may use.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Watch {
+    /// A TCP console (the sim): no bus to watch.
+    Tcp(Target),
+    /// The tty CHIMERA_USB named, once it is the console's.
+    Named(PathBuf),
+    /// The console's tty as listed: the only one, or the serial's.
+    Listed,
+}
+
+impl Watch {
+    /// What to watch for `target`, named by CHIMERA_USB or found.
+    pub fn of(target: &Target, env: &Env) -> Self {
+        match target {
+            Target::Tcp { .. } => Self::Tcp(target.clone()),
+            Target::Tty(path) if env.get("CHIMERA_USB").is_some() => Self::Named(path.clone()),
+            Target::Tty(_) => Self::Listed,
+        }
+    }
+}
+
 /// Which port the wait may use.
 #[derive(Clone, Debug)]
 pub struct Waiting<'serial> {
-    pub target: Target,
-    /// CHIMERA_USB named the port: use it once it is the console's.
-    pub named: bool,
+    pub watch: Watch,
     /// The unit's USB serial seen before, to know it among others.
     pub serial: Option<&'serial str>,
 }
@@ -95,14 +116,11 @@ fn pick(bus: &dyn Bus, waiting: &Waiting<'_>) -> Result<Option<Target>, NotBack>
                 .is_none_or(|serial| port.serial.as_deref() == Some(serial))
         })
         .collect();
-    if waiting.named {
-        let Target::Tty(path) = &waiting.target else {
-            return Ok(None);
-        };
+    if let Watch::Named(path) = &waiting.watch {
         return Ok(ports
             .iter()
             .any(|port| same_file(&port.path, path))
-            .then(|| waiting.target.clone()));
+            .then(|| Target::Tty(path.clone())));
     }
     match ports.as_slice() {
         [] => Ok(None),
@@ -154,8 +172,8 @@ pub fn back_after_restart(
     let mut cause = Cause::OffBus;
     let mut here: Option<Target> = None;
     loop {
-        if matches!(waiting.target, Target::Tcp { .. }) {
-            here = Some(waiting.target.clone());
+        if let Watch::Tcp(target) = &waiting.watch {
+            here = Some(target.clone());
         } else if here.is_none() {
             here = pick(bus, waiting)?;
             if here.is_none() {

@@ -31,7 +31,7 @@ pub use bus::{Env, Failure, open_conn};
 pub use link::{Answer, Conn, Lost, Target, request};
 
 use bus::{Bus, SystemBus, UDEV_LINK};
-use files::{CardDir, CardPath, GetFault, PUT_WAIT, PutError, Stored};
+use files::{CardDir, CardPath, GetFault, Overwrite, PUT_WAIT, PutError, Stored};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -41,6 +41,7 @@ const USAGE: &str = "\
 usage: chimera-tools usb <cmd> [<arg>…]   the USB console's developer commands (players: tools/chimera-usb.py)
   stats, bench, sweep, flash, dfu       the console's answer: stats, the bench, the lost-cluster sweep,
                                         the flash controller's registers (read only), ROM DFU
+  ed <line>, fault <test>               the editor protocol; a fault-inject build's fault test
   card [clean|seed=N]                   the card's read speed beside audio
   card-wait <bench> [N|kind]            a bench build's `card dma <bench>`, then `card dma report`
                                         every CHIMERA_POLL_S s (default 10) until its result
@@ -112,6 +113,7 @@ impl Io<'_> {
 /// A command line, parsed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Command {
+    Help,
     /// Watches the bus only: no port.
     WaitConsole(Duration),
     OnPort(PortCommand),
@@ -125,13 +127,16 @@ enum PortCommand {
     CardWait(Vec<String>),
     ToDfu,
     Get {
-        remote: String,
+        remote: CardPath,
         local: PathBuf,
     },
+    /// `get` without a local file: the answer as it is.
+    Show(CardPath),
+    Remove(CardPath),
     Put {
         local: PathBuf,
         remote: CardPath,
-        over: bool,
+        overwrite: Overwrite,
     },
     /// A line the console answers as it is: its body to stdout.
     Pass(String),
@@ -160,9 +165,16 @@ fn card_path(remote: &str) -> Result<CardPath, Failure> {
     })
 }
 
+/// The words, the command's lowercased (as the unit's table is).
 fn parse(args: &[String]) -> Result<Command, Failure> {
-    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    let verb = args.first().map(|word| word.to_lowercase());
+    let words: Vec<&str> = verb
+        .iter()
+        .map(String::as_str)
+        .chain(args.iter().skip(1).map(String::as_str))
+        .collect();
     match words.as_slice() {
+        ["-h" | "--help"] => Ok(Command::Help),
         ["wait-console"] => Ok(Command::WaitConsole(Duration::from_secs(10))),
         ["wait-console", secs] => secs
             .parse()
@@ -185,28 +197,29 @@ fn parse_port(words: &[&str]) -> Result<PortCommand, Failure> {
             verbs.iter().map(|&verb| verb.to_owned()).collect(),
         )),
         ["to-dfu"] => Ok(Command::ToDfu),
-        ["get", remote, local] => {
-            card_path(remote)?;
-            Ok(Command::Get {
-                remote: (*remote).to_owned(),
-                local: PathBuf::from(local),
-            })
-        }
-        ["put", local, remote] | ["put", local, remote, "--over"] => Ok(Command::Put {
+        ["get", remote, local] => Ok(Command::Get {
+            remote: card_path(remote)?,
+            local: PathBuf::from(local),
+        }),
+        ["put", local, remote] => Ok(Command::Put {
             local: PathBuf::from(local),
             remote: card_path(remote)?,
-            over: words.len() == 4,
+            overwrite: Overwrite::Keep,
+        }),
+        ["put", local, remote, "--over"] => Ok(Command::Put {
+            local: PathBuf::from(local),
+            remote: card_path(remote)?,
+            overwrite: Overwrite::Replace,
         }),
         ["put", ..] => Err(usage("put takes <local> <remote> [--over]")),
-        ["get" | "rm", remote] => {
-            card_path(remote)?;
-            Ok(Command::Pass(words.join(" ")))
-        }
+        ["get", remote] => Ok(Command::Show(card_path(remote)?)),
+        ["rm", remote] => Ok(Command::Remove(card_path(remote)?)),
         ["ls", "maps"] => Err(usage("ls maps: tools/chimera-usb.py ls maps")),
         ["ls"]
         | ["ls", "tapes" | "sounds"]
         | [
-            "stats" | "bench" | "sweep" | "flash" | "dfu" | "card" | "key" | "turn",
+            "stats" | "bench" | "sweep" | "flash" | "dfu" | "card" | "key" | "turn" | "ed"
+            | "fault",
             ..,
         ] => Ok(Command::Pass(words.join(" "))),
         [other, ..] => Err(usage(&format!(
@@ -218,12 +231,12 @@ fn parse_port(words: &[&str]) -> Result<PortCommand, Failure> {
 
 /// `get <remote>`, its CRC checked, written to `local` (never over a
 /// file there).
-fn get_file(io: &mut Io<'_>, target: &Target, remote: &str, local: &Path) -> Exit {
+fn get_file(io: &mut Io<'_>, target: &Target, remote: &CardPath, local: &Path) -> Exit {
     let mut conn = match bus::open_conn(target) {
         Ok(conn) => conn,
         Err(Failure(why)) => return io.fail(&why),
     };
-    let asked = link::request(&mut conn, &format!("get {remote}"));
+    let asked = link::request(&mut conn, &format!("get {}", remote.as_str()));
     drop(conn);
     let body = match asked {
         Ok(Answer::Ok(body)) => body,
@@ -253,7 +266,13 @@ fn get_file(io: &mut Io<'_>, target: &Target, remote: &str, local: &Path) -> Exi
 }
 
 /// `put` with progress on stderr, again while the unit is busy.
-fn put_file(io: &mut Io<'_>, target: &Target, local: &Path, remote: &CardPath, over: bool) -> Exit {
+fn put_file(
+    io: &mut Io<'_>,
+    target: &Target,
+    local: &Path,
+    remote: &CardPath,
+    overwrite: Overwrite,
+) -> Exit {
     let data = match std::fs::read(local) {
         Ok(data) => data,
         Err(error) => {
@@ -279,7 +298,7 @@ fn put_file(io: &mut Io<'_>, target: &Target, local: &Path, remote: &CardPath, o
                 &mut conn,
                 &data,
                 &remote,
-                over,
+                overwrite,
                 PUT_WAIT,
                 &mut |sent, total| {
                     io.note(&files::progress_line(sent, total));
@@ -291,7 +310,7 @@ fn put_file(io: &mut Io<'_>, target: &Target, local: &Path, remote: &CardPath, o
     drop(conn);
     let (remote, stored) = match ran {
         Ok(done) => done,
-        Err(PutError::Refused(why)) => return io.fail(&why),
+        Err(PutError::CantSend(why)) => return io.fail(&why),
         Err(PutError::Lost(Lost::NoAnswer)) => {
             return io.fail(&format!("\nput: no answer from {target}"));
         }
@@ -362,7 +381,15 @@ pub fn run(args: &[String], env: &Env, io: &mut Io<'_>) -> Exit {
     };
     let bus = SystemBus::new(env);
     let command = match command {
-        Command::WaitConsole(wait) => return dfu::wait_console(io, &bus, wait),
+        Command::Help => {
+            io.say(USAGE);
+            return Exit::Done;
+        }
+        Command::WaitConsole(wait) => {
+            return dfu::wait_console(io, &bus, wait)
+                .err()
+                .unwrap_or(Exit::Done);
+        }
         Command::OnPort(command) => command,
     };
     let target = match target(env) {
@@ -386,11 +413,13 @@ fn run_on(
         Command::CardWait(verbs) => dfu::card_wait(io, env, target, &verbs),
         Command::ToDfu => dfu::to_dfu(io, env, bus, target),
         Command::Get { remote, local } => get_file(io, target, &remote, &local),
+        Command::Show(remote) => pass(io, target, &format!("get {}", remote.as_str())),
+        Command::Remove(remote) => pass(io, target, &format!("rm {}", remote.as_str())),
         Command::Put {
             local,
             remote,
-            over,
-        } => put_file(io, target, &local, &remote, over),
+            overwrite,
+        } => put_file(io, target, &local, &remote, overwrite),
         Command::Pass(line) => pass(io, target, &line),
     }
 }

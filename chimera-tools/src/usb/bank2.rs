@@ -4,7 +4,7 @@
 //! `bank2 <file.bk2>`: a .bk2 installed under the running firmware (put
 //! where the unit stages it, then `bank2 install`), and `bank2 erase`.
 
-use super::back::{Waiting, back_after_restart};
+use super::back::{Waiting, Watch, back_after_restart};
 use super::bus::{Bus, Env, Failure, open_conn, unit_serial};
 use super::dfu::wait_console;
 use super::files::{self, CardPath, PUT_WAIT, PutError, Stored};
@@ -91,7 +91,7 @@ fn talk(io: &mut Io<'_>, port: &mut dyn Port, data: &[u8], seal: &str) -> Result
             port,
             data,
             &CardPath::bank2(),
-            false,
+            files::Overwrite::Keep,
             PUT_WAIT,
             &mut |sent, total| {
                 io.note(&files::progress_line(sent, total));
@@ -139,9 +139,7 @@ pub fn install(io: &mut Io<'_>, env: &Env, bus: &dyn Bus, target: &Target, local
         Ok(wait) => wait,
         Err(Failure(why)) => return io.fail(&why),
     };
-    if let exit @ (Exit::Failed | Exit::NotInstalled | Exit::Usage) =
-        wait_console(io, bus, console_wait)
-    {
+    if let Err(exit) = wait_console(io, bus, console_wait) {
         return exit;
     }
     // The unit before its restart, to know it after.
@@ -163,7 +161,7 @@ pub fn install(io: &mut Io<'_>, env: &Env, bus: &dyn Bus, target: &Target, local
             return Exit::NotInstalled;
         }
         Ok(Talk::Answered { line, before }) => (line, before),
-        Err(PutError::Refused(why)) => return io.fail(&why),
+        Err(PutError::CantSend(why)) => return io.fail(&why),
         Err(PutError::Lost(lost)) => {
             io.note("\n");
             return io.fail(&match lost {
@@ -178,8 +176,7 @@ pub fn install(io: &mut Io<'_>, env: &Env, bus: &dyn Bus, target: &Target, local
         io.say(&said);
         io.note("restarting: the open door's USB MIDI and audio come up at boot\n");
         let waiting = Waiting {
-            target: target.clone(),
-            named: env.get("CHIMERA_USB").is_some(),
+            watch: Watch::of(target, env),
             serial: serial.as_deref(),
         };
         return match back_after_restart(bus, &waiting, RESTART_WAIT) {

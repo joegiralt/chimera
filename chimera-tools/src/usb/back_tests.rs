@@ -5,7 +5,7 @@
 //! tools/test_chimera_usb.py's BackAfterFlash that `bank2`'s restart
 //! shares).
 
-use super::back::{BACK_POLL, Back, Cause, NotBack, Waiting, back_after_restart};
+use super::back::{BACK_POLL, Back, Cause, NotBack, Waiting, Watch, back_after_restart};
 use super::bus::{Bus, CONSOLE_ID, Failure, ROM_DFU_ID, UnitPort, UsbId};
 use super::link::{Answer, Lost, Port, Target};
 use std::cell::{Cell, RefCell};
@@ -142,8 +142,7 @@ impl Bus for FakeConsole {
 
 fn tty() -> Waiting<'static> {
     Waiting {
-        target: Target::Tty(PathBuf::from("/dev/ttyACM0")),
-        named: false,
+        watch: Watch::Listed,
         serial: None,
     }
 }
@@ -242,11 +241,10 @@ fn a_tcp_target_needs_no_bus() {
         Duration::ZERO,
     );
     let waiting = Waiting {
-        target: Target::Tcp {
+        watch: Watch::Tcp(Target::Tcp {
             host: "127.0.0.1".to_owned(),
             port: 9,
-        },
-        named: true,
+        }),
         serial: None,
     };
     assert!(

@@ -4,7 +4,8 @@
 //! The scene's pure parts: the events, the stats parse and the verdict.
 
 use super::events::{self, Load, Orbit, Stat, Stats};
-use super::{Args, parse_args};
+use super::{Args, Rig, parse_args, perform};
+use crate::testdir::TestDir;
 use std::collections::BTreeSet;
 
 const STATS: &str = "load_pct 61
@@ -83,9 +84,13 @@ fn held_through(scene: &[events::Event]) -> (BTreeSet<(u8, u8)>, usize) {
     (held, most)
 }
 
+fn twenty() -> events::Length {
+    events::Length::new(20).expect("a length")
+}
+
 #[test]
 fn events_are_sorted_and_end_silent() {
-    let scene = events::events(20, &events::PROGRAMS);
+    let scene = events::events(twenty(), &events::PROGRAMS);
     assert!(
         scene.windows(2).all(|pair| pair[0].at <= pair[1].at),
         "sorted by time"
@@ -143,7 +148,7 @@ fn a_scene_with_no_stats_errors_drops_or_no_orbit_fails() {
 
 #[test]
 fn twenty_four_keys_are_held() {
-    let (_, most) = held_through(&events::events(20, &events::PROGRAMS));
+    let (_, most) = held_through(&events::events(twenty(), &events::PROGRAMS));
     assert_eq!(most, 24, "six chords of four");
 }
 
@@ -200,10 +205,19 @@ fn options_parse_as_argparse_took_them() {
     .map(|&arg| arg.to_owned())
     .collect();
     let parsed: Args = parse_args(&args).expect("good options");
-    assert_eq!(parsed.seconds, 90, "--seconds");
+    assert_eq!(parsed.seconds.seconds(), 90, "--seconds");
     assert_eq!(parsed.wav.as_deref(), Some("take.wav"), "--wav=");
     assert_eq!(parsed.load, Load::Heavy, "--heavy");
-    assert_eq!(parsed.programs, [0, 1, 2, 3, 4, 5], "--programs");
+    let shown: Vec<String> = parsed.programs.iter().map(ToString::to_string).collect();
+    assert_eq!(shown, ["0", "1", "2", "3", "4", "5"], "--programs");
+    for bad in [
+        ["--programs", "0,128"],
+        ["--seconds", "0"],
+        ["--seconds", "1"],
+    ] {
+        let bad: Vec<String> = bad.iter().map(|&arg| arg.to_owned()).collect();
+        assert!(parse_args(&bad).is_err(), "{bad:?} refused");
+    }
     assert!(
         parse_args(&["--seconds".to_owned()]).is_err(),
         "a flag without its value"
@@ -211,5 +225,62 @@ fn options_parse_as_argparse_took_them() {
     assert!(
         parse_args(&["--bogus".to_owned()]).is_err(),
         "an unknown flag"
+    );
+}
+
+/// The scene's steps in order: every ask and spawn.
+#[derive(Default)]
+struct Recorded(Vec<String>);
+
+impl Rig for Recorded {
+    fn ask(&mut self, line: &str) -> Result<String, String> {
+        self.0.push(format!("ask {line}"));
+        Ok(String::new())
+    }
+
+    fn spawn(&mut self, program: &str, _args: &[&str]) -> Result<(), String> {
+        self.0.push(format!("spawn {program}"));
+        Ok(())
+    }
+}
+
+#[test]
+fn the_recording_starts_after_the_loads() {
+    let dir = TestDir::new("scene-order");
+    let port = dir.write("midi", "");
+    let args: Vec<String> = [
+        "--seconds",
+        "2",
+        "--heavy",
+        "--wav",
+        "out.wav",
+        "--play",
+        "in.wav",
+    ]
+    .iter()
+    .map(|&arg| arg.to_owned())
+    .collect();
+    let args = parse_args(&args).expect("good options");
+    let mut rig = Recorded::default();
+    perform(&mut rig, &args, &port).expect("the scene");
+    let steps = &rig.0;
+    let record = steps
+        .iter()
+        .position(|step| step == "spawn pw-record")
+        .expect("recorded");
+    assert!(
+        steps[..record].iter().any(|step| step == "ask ed part 3"),
+        "the heavy set's loads first"
+    );
+    assert!(
+        steps[..record]
+            .iter()
+            .all(|step| step.starts_with("ask ") && step != "ask stats"),
+        "nothing read or spawned before"
+    );
+    assert_eq!(
+        steps[record + 1..record + 3],
+        ["spawn pw-play", "ask stats"],
+        "the player, then the scene's reads"
     );
 }

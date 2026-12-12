@@ -22,20 +22,18 @@ fn devices_have(io: &mut Io<'_>, bus: &dyn Bus, id: super::bus::UsbId) -> Result
         .map_err(|Failure(why)| io.fail(&why))
 }
 
-/// Done once the console is on the bus, Failed after `wait`.
-pub fn wait_console(io: &mut Io<'_>, bus: &dyn Bus, wait: Duration) -> Exit {
+/// Ok once the console is on the bus, Failed after `wait`.
+pub fn wait_console(io: &mut Io<'_>, bus: &dyn Bus, wait: Duration) -> Result<(), Exit> {
     let deadline = bus.now() + wait;
     loop {
-        match devices_have(io, bus, CONSOLE_ID) {
-            Ok(true) => return Exit::Done,
-            Ok(false) => {}
-            Err(exit) => return exit,
+        if devices_have(io, bus, CONSOLE_ID)? {
+            return Ok(());
         }
         if bus.now() >= deadline {
-            return io.fail(&format!(
+            return Err(io.fail(&format!(
                 "console not back {} s after the flash",
                 wait.as_secs_f64()
-            ));
+            )));
         }
         bus.sleep(BUS_POLL);
     }

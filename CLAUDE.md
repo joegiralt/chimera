@@ -26,7 +26,7 @@ chimera-utils/       — host tools: A/B renders, clips, budget measures
 chimera-tools/    — host lint/budget/release tools, the USB console's developer commands (Rust ports of tools/*.py)
 chimera-bootloader/  — Chimera's own jump stub (bootloader.bin), never shipped
 (editor)             — the Elm browser editor and site live in joegiralt/chimera-releases (`editor/`)
-tools/               — Python checks and the USB tool (chimera-usb.py)
+tools/               — the players' USB tool (chimera-usb.py) and the checks' data
 ```
 
 ## Task runner

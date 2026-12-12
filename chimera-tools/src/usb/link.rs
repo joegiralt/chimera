@@ -36,6 +36,15 @@ pub enum Lost {
     Vanished,
 }
 
+impl std::fmt::Display for Lost {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(match self {
+            Self::NoAnswer => "no answer",
+            Self::Vanished => "went away",
+        })
+    }
+}
+
 /// A byte stream to the unit.
 pub trait Port {
     /// Some bytes, or none after `wait` of silence. Err(Vanished) once

@@ -252,6 +252,31 @@ fn players_commands_and_other_folders_are_refused_here() {
     );
 }
 
+#[test]
+fn help_prints_the_usage_and_command_words_go_lowercase() {
+    for flag in ["--help", "-h"] {
+        let ran = run_tool(&[flag], "tcp:127.0.0.1:9", &[]);
+        assert_eq!(ran.exit, Exit::Done, "{flag}");
+        assert!(
+            String::from_utf8_lossy(&ran.out).starts_with("usage: chimera-tools usb"),
+            "{flag}: the usage on stdout"
+        );
+    }
+    let unit = answers(&[
+        ("stats", b"load_pct 61\nOK\n"),
+        ("ed since 0", b"OK 6 more\n"),
+    ]);
+    let ran = run_tool(&["STATS"], &unit.target, &[]);
+    assert_eq!(ran.exit, Exit::Done, "{}", ran.err_text());
+    let ran = run_tool(&["ed", "since", "0"], &unit.target, &[]);
+    assert_eq!(ran.exit, Exit::Done, "{}", ran.err_text());
+    assert_eq!(
+        unit.requests(),
+        [&b"stats"[..], b"ed since 0"],
+        "the editor protocol passes"
+    );
+}
+
 fn no_udev(dir: &TestDir) -> PathBuf {
     dir.path().join("no-such-link")
 }
