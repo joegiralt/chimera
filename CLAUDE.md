@@ -23,7 +23,7 @@ chimera-circuits/    — circuit models kept for reference (ADR 0196)
 chimera-screen/      — the browser editor's glyphs (headless UiState, WASM)
 chimera-desktop/     — simulator (minifb window, cpal audio) and importers
 chimera-utils/       — host tools: A/B renders, clips, budget measures
-chimera-tools/    — host lint/budget/release tools (Rust ports of tools/*.py)
+chimera-tools/    — host lint/budget/release tools, the USB console's developer commands (Rust ports of tools/*.py)
 chimera-bootloader/  — Chimera's own jump stub (bootloader.bin), never shipped
 (editor)             — the Elm browser editor and site live in joegiralt/chimera-releases (`editor/`)
 tools/               — Python checks and the USB tool (chimera-usb.py)

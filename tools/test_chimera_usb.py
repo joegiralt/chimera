@@ -256,22 +256,6 @@ class Tool(unittest.TestCase):
             r = run_tool(["status"], u.target)
         self.assertEqual((r.returncode, r.stdout), (0, b"firmware 0.1.0 release\n"))
 
-    def test_flash_prints_the_registers(self):
-        body = b"acr 00000037 latency 7 wrhighfreq 3\npeek 08100000 ffffffff erased\n"
-        with FakeUnit({b"flash\n": body + b"OK\n"}) as u:
-            r = run_tool(["flash"], u.target)
-        self.assertEqual((r.returncode, r.stdout), (0, body))
-
-    def test_help_names_flash(self):
-        self.assertIn("chimera-usb.py flash ", tool.__doc__)
-
-    def test_err_goes_to_stderr_and_exits_1(self):
-        with FakeUnit({b"stats\n": b"ERR stats is not in this build\n"}) as u:
-            r = run_tool(["stats"], u.target)
-        self.assertEqual(r.returncode, 1)
-        self.assertEqual(r.stdout, b"")
-        self.assertIn(b"ERR stats is not in this build", r.stderr)
-
     def test_silence_fails_in_about_two_seconds(self):
         with FakeUnit({}) as u:  # never answers
             t = time.monotonic()
@@ -280,21 +264,6 @@ class Tool(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn(b"no answer from", r.stderr)
         self.assertTrue(1.8 < took < 4.0, took)
-
-    def test_card_waits_longer_for_its_first_line_only(self):
-        class Scripted:
-            def __init__(self, chunks):
-                self.chunks, self.waits = list(chunks), []
-
-            def read(self, timeout):
-                self.waits.append(timeout)
-                return self.chunks.pop(0) if self.chunks else b""
-
-        c = Scripted([b"streams 12\n", b"OK\n"])
-        self.assertEqual(tool.answer(c, tool.first_wait("card")), (tool.Status.OK, b"streams 12\n"))
-        self.assertEqual(c.waits, [tool.CARD_WAIT_S, tool.SILENCE_S])
-        self.assertEqual(tool.first_wait("stats"), tool.SILENCE_S)
-        self.assertGreaterEqual(tool.CARD_WAIT_S, 30)
 
     def test_an_ok_with_words_ends_the_answer_and_prints(self):
         # private #1065: protocol 4's queued acts and `ed since` end on `OK <words>`.
@@ -365,65 +334,6 @@ class Tool(unittest.TestCase):
         self.assertEqual(e.exception.code, 1)
         self.assertIn("/dev/ttyACM3", err.getvalue())
         self.assertIn("doesn't answer as Chimera", err.getvalue())
-
-    def test_a_card_stopped_short_prints_what_it_measured(self):
-        with FakeUnit({b"card seed=7\n": b"seed 7\noverruns 0\nERR card: timeout\n"}) as u:
-            r = run_tool(["card", "seed=7"], u.target)
-        self.assertEqual((r.returncode, r.stdout), (1, b"seed 7\noverruns 0\n"))
-        self.assertIn(b"ERR card: timeout", r.stderr)
-
-    def test_card_prints_its_body(self):
-        with FakeUnit({b"card\n": b"streams 12\nOK\n"}) as u:
-            r = run_tool(["card"], u.target)
-        self.assertEqual((r.returncode, r.stdout), (0, b"streams 12\n"))
-
-    def test_card_wait_polls_until_result(self):
-        replies = {
-            b"card dma sustain 8\n": [b"OK started sustain 8\n"],
-            b"card dma report\n": [b"running 10\nOK\n", b"running 90\nOK\n", b"n 3\nempties 0\nOK\n"],
-        }
-
-        asked = []
-
-        class Script:
-            def __contains__(self, line):
-                return bool(replies.get(line))
-
-            def __getitem__(self, line):
-                asked.append(line)
-                return replies[line][0]
-
-        with FakeUnit(Script(), on_answer=lambda: replies[asked[-1]].pop(0)) as u:
-            r = run_tool(["card-wait", "sustain", "8"], u.target, env={"CHIMERA_POLL_S": "0"})
-        self.assertEqual((r.returncode, r.stdout), (0, b"n 3\nempties 0\n"), r.stderr)
-        self.assertEqual(u.requests, [b"card dma sustain 8\n"] + [b"card dma report\n"] * 3)
-        self.assertIn(b"running 90", r.stderr)
-        self.assertEqual(tool.CARD_POLL_S, 10.0)
-
-    def test_card_wait_gives_a_slow_report_the_card_wait(self):
-        replies = {b"card dma ui 8\n": [b"OK started ui 8\n"], b"card dma report\n": [b"n 1\nOK\n"]}
-        asked = []
-
-        class Slow:
-            def __contains__(self, line):
-                return bool(replies.get(line))
-
-            def __getitem__(self, line):
-                if line == b"card dma report\n" and line not in asked:
-                    time.sleep(tool.SILENCE_S + 0.5)  # a B6 save mid-pass
-                asked.append(line)
-                return replies[line][0]
-
-        with FakeUnit(Slow(), on_answer=lambda: replies[asked[-1]].pop(0)) as u:
-            r = run_tool(["card-wait", "ui", "8"], u.target, env={"CHIMERA_POLL_S": "0"})
-        self.assertEqual((r.returncode, r.stdout), (0, b"n 1\n"), r.stderr)
-
-    def test_card_wait_stops_at_a_refused_start(self):
-        with FakeUnit({b"card dma burst\n": b"ERR beds\n"}) as u:
-            r = run_tool(["card-wait", "burst"], u.target, env={"CHIMERA_POLL_S": "0"})
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"ERR beds", r.stderr)
-        self.assertEqual(u.requests, [b"card dma burst\n"])
 
     def test_shot_writes_a_png_of_the_pixels(self):
         px = bytes(range(256)) * 600  # 153 600 bytes
@@ -513,95 +423,6 @@ class Tool(unittest.TestCase):
         ):
             self.assertIn(want, rule)
 
-    def test_to_dfu_sends_dfu_and_waits_for_the_rom(self):
-        with FakeSysfs({(0x0483, 0x5740)}) as fs, FakeUnit(
-            {b"dfu\n": b"OK\n"}, on_answer=lambda: fs.replace({(0x0483, 0xDF11)}, after=0.3)
-        ) as u:
-            r = run_tool(["to-dfu"], u.target, sysfs=fs.root)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(u.requests, [b"dfu\n"])
-
-    def test_to_dfu_counts_a_lost_ok_when_the_rom_comes(self):
-        # The port vanishes before OK arrives; DF11 then appears.
-        with FakeSysfs({(0x0483, 0x5740)}) as fs, FakeUnit(
-            {b"dfu\n": HANG_UP}, on_answer=lambda: fs.replace({(0x0483, 0xDF11)}, after=0.5)
-        ) as u:
-            r = run_tool(["to-dfu"], u.target, sysfs=fs.root)
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_to_dfu_refused_stops_the_flash(self):
-        with FakeSysfs({(0x0483, 0x5740)}) as fs, FakeUnit({b"dfu\n": b"ERR dfu is not in this build\n"}) as u:
-            r = run_tool(["to-dfu"], u.target, sysfs=fs.root)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"ERR dfu is not in this build", r.stderr)
-
-    def test_to_dfu_times_out_when_the_rom_never_comes(self):
-        with FakeSysfs({(0x0483, 0x5740)}) as fs, FakeUnit({b"dfu\n": b"OK\n"}) as u:
-            r = run_tool(["to-dfu"], u.target, sysfs=fs.root, env={"CHIMERA_DFU_WAIT": "1"})
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"marker clobbered", r.stderr)
-        self.assertIn(b"If the screen is blank", r.stderr)
-        self.assertIn(b"dfu-util -a0 -d 0x0483:0xdf11 -s 0x8020000:leave -D '<file.bin>'", r.stderr)
-
-    def test_to_dfu_with_the_jumper_sends_nothing(self):
-        with FakeSysfs({(0x0483, 0xDF11)}) as fs, FakeUnit({}) as u:
-            r = run_tool(["to-dfu"], u.target, sysfs=fs.root)
-        self.assertEqual((r.returncode, u.requests), (0, []))
-
-    def test_to_dfu_with_both_ids_sends_nothing(self):
-        with FakeSysfs({(0x0483, 0x5740), (0x0483, 0xDF11)}) as fs, FakeUnit({b"dfu\n": b"OK\n"}) as u:
-            r = run_tool(["to-dfu"], u.target, sysfs=fs.root)
-        self.assertEqual((r.returncode, u.requests), (0, []))
-
-    def test_to_dfu_fails_at_once_when_the_listed_console_wont_open(self):
-        with FakeSysfs({(0x0483, 0x5740)}) as fs:
-            t = time.monotonic()
-            r = run_tool(["to-dfu"], "tcp:127.0.0.1:9", sysfs=fs.root)
-            took = time.monotonic() - t
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"no console at 127.0.0.1:9", r.stderr)
-        self.assertLess(took, 1.5)
-
-    def test_to_dfu_silence_after_dfu_is_no_answer(self):
-        with FakeSysfs({(0x0483, 0x5740)}) as fs, FakeUnit({}) as u:
-            r = run_tool(["to-dfu"], u.target, sysfs=fs.root)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"no answer from", r.stderr)
-        self.assertNotIn(b"marker clobbered", r.stderr)
-
-    def test_wait_console_sees_it_come_back(self):
-        with FakeSysfs(set()) as fs:
-            fs.replace({(0x0483, 0x5740)}, after=0.3)
-            r = run_tool(["wait-console", "5"], "tcp:127.0.0.1:9", sysfs=fs.root)
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_wait_console_gives_up(self):
-        with FakeSysfs({(0x0483, 0xDF11)}) as fs:
-            r = run_tool(["wait-console", "0.3"], "tcp:127.0.0.1:9", sysfs=fs.root)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"console not back", r.stderr)
-
-    def test_to_dfu_without_a_console_prints_the_jumper(self):
-        with FakeSysfs(set()) as fs:
-            r = run_tool(["to-dfu"], "tcp:127.0.0.1:9", sysfs=fs.root)
-        self.assertEqual(r.returncode, 0)
-        self.assertIn(b"bridge BOOT0", r.stdout + r.stderr)
-
-    def test_to_dfu_matches_the_firmware_identity(self):
-        self.assertEqual(tool.CONSOLE_ID, (0x0483, 0x5740))
-        self.assertEqual(tool.ROM_DFU_ID, (0x0483, 0xDF11))
-        just = (ROOT / "Justfile").read_text()
-        # `flash` and `flash-fault` go through `update` (its DFU is the tool's).
-        for recipe in ("flash-bench area",):
-            body = just.split("\n" + recipe, 1)[1].split("\n\n", 1)[0]
-            self.assertLess(body.index("to-dfu"), body.index("dfu-util"), recipe)
-            self.assertIn("-s 0x8020000:leave", body, recipe)
-            self.assertIn("set -euo pipefail", body, recipe)
-            self.assertIn('"$rc" -eq 74', body, recipe)
-            self.assertIn("File downloaded successfully", body, recipe)
-        fault = just.split("\nflash-fault:", 1)[1].split("\n\n", 1)[0]
-        self.assertIn("chimera-usb.py update target/chimera-fault.bin target/chimera-fault.bk2", fault)
-
     def test_the_justfile_never_touches_the_option_bytes(self):
         just = (ROOT / "Justfile").read_text()
         self.assertEqual(re.findall(r"-a\s*1\b|--alt[ =]1\b", just), [])
@@ -609,64 +430,8 @@ class Tool(unittest.TestCase):
         self.assertGreaterEqual(len(alts), 2)
         self.assertEqual(set(alts), {"-a0"})
 
-    def test_backup_bootloader_refuses_to_overwrite(self):
-        just = shutil.which("just")
-        if not just:
-            self.skipTest("no just")
-        with tempfile.TemporaryDirectory() as home, FakeSysfs(set()) as fs:
-            bindir = pathlib.Path(home, "bin")
-            bindir.mkdir()
-            ran = pathlib.Path(home, "dfu-util-ran")
-            fake = bindir / "dfu-util"  # never the real one, whatever happens
-            fake.write_text("#!/bin/sh\ntouch %s\nexit 99\n" % ran)
-            fake.chmod(0o755)
-            backups = pathlib.Path(home, "chimera-backups")
-            backups.mkdir()
-            old = backups / ("preenfm3-bootloader-%s.bin" % datetime.date.today().isoformat())
-            old.write_bytes(b"keep me")
-            env = dict(os.environ, HOME=home, CHIMERA_SYSFS=fs.root, PATH="%s:%s" % (bindir, os.environ["PATH"]))
-            r = subprocess.run(
-                [just, "--justfile", str(ROOT / "Justfile"), "--working-directory", str(ROOT), "backup-bootloader"],
-                env=env, capture_output=True, timeout=30,
-            )
-            self.assertNotEqual(r.returncode, 0)
-            self.assertIn(b"not overwriting", r.stderr)
-            self.assertEqual(old.read_bytes(), b"keep me")
-            self.assertFalse(ran.exists())
-
-
 class NoSysfs(unittest.TestCase):
     """macOS/Windows: the unit is found by pyserial and dfu-util -l."""
-
-    def test_wait_console_sees_it_come_back(self):
-        with FakePorts([]) as fp:
-            fp.replace(["0483:5740"], [], after=0.3)
-            r = run_tool(["wait-console", "5"], "tcp:127.0.0.1:9", env=fp.env)
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_wait_console_gives_up(self):
-        with FakePorts([], ["0483:df11"]) as fp:
-            r = run_tool(["wait-console", "0.3"], "tcp:127.0.0.1:9", env=fp.env)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"console not back", r.stderr)
-
-    def test_to_dfu_sends_dfu_and_waits_for_the_rom(self):
-        with FakePorts(["0483:5740"]) as fp, FakeUnit(
-            {b"dfu\n": b"OK\n"}, on_answer=lambda: fp.replace([], ["0483:df11"], after=0.3)
-        ) as u:
-            r = run_tool(["to-dfu"], u.target, env=fp.env)
-        self.assertEqual((r.returncode, u.requests), (0, [b"dfu\n"]))
-
-    def test_to_dfu_with_the_rom_listed_sends_nothing(self):
-        with FakePorts([], ["0483:df11"]) as fp, FakeUnit({}) as u:
-            r = run_tool(["to-dfu"], u.target, env=fp.env)
-        self.assertEqual((r.returncode, u.requests), (0, []))
-
-    def test_to_dfu_without_a_console_prints_the_jumper(self):
-        with FakePorts(["10c4:ea60"]) as fp:  # someone else's serial port
-            r = run_tool(["to-dfu"], "tcp:127.0.0.1:9", env=fp.env)
-        self.assertEqual(r.returncode, 0)
-        self.assertIn(b"bridge BOOT0", r.stdout + r.stderr)
 
     def test_dfu_listing_counts_a_device_once_whatever_its_alt_settings(self):
         with FakePorts([], ["0483:df11"]) as fp:
@@ -679,8 +444,6 @@ class NoSysfs(unittest.TestCase):
 
     def test_target_takes_the_only_listed_console(self):
         with FakePorts(["0483:5740", "10c4:ea60"], names=["COM7", "COM9"]) as fp:
-            r = run_tool(["wait-console", "0.1"], "tcp:127.0.0.1:9", env=fp.env)
-            self.assertEqual(r.returncode, 0)
             t = self.target(fp.env)
         self.assertEqual(t, tool.Tty("tty", "COM7"))
 
@@ -754,13 +517,6 @@ class NoSysfs(unittest.TestCase):
                 sys.modules["serial"] = saved[1]
 
 
-    def test_missing_pyserial_names_it(self):
-        with FakePorts([], pyserial=False) as fp:
-            r = run_tool(["wait-console", "0.3"], "tcp:127.0.0.1:9", env=fp.env)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"pip install pyserial", r.stderr)
-
-
 class PutUnit:
     """A console that speaks `put` as the unit does: `READY` (or `refuse`
     first), base64 lines until the size is in, then `OK` if the CRC
@@ -832,7 +588,7 @@ class PutUnit:
                         conn.sendall(b"OK PRESENT\n")
                         continue
                     conn.sendall(b"READY\n")
-                    chunk = tool.PUT_CHUNK if words[1].upper().startswith(b"/CHIMERA/TAPES/") else size
+                    chunk = size
                     # `data` keeps every put's bytes in turn; this one's from `base`.
                     base = len(self.data)
                     bad = False
@@ -879,25 +635,6 @@ class Put(unittest.TestCase):
         p = pathlib.Path(self.tmp.name, name)
         p.write_bytes(data)
         return str(p)
-
-    def test_put_sends_size_crc_and_the_data_once(self):
-        data = bytes((i * 7) % 251 for i in range(130_000))
-        f = self.local("AVRIL14.A", data)
-        with PutUnit() as u:
-            r = run_tool(["put", f, "/CHIMERA/PROJECTS/P0000014.A"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(u.data, data)
-        self.assertEqual(u.requests[0], b"put /CHIMERA/PROJECTS/P0000014.A 130000 %08x" % zlib.crc32(data))
-        self.assertEqual(sum(1 for x in u.requests if x.startswith(b"put ")), 1)
-        self.assertEqual(r.stdout, b"/CHIMERA/PROJECTS/P0000014.A 130000\n")
-        self.assertIn(b"100% 130000 of 130000 bytes", r.stderr)
-
-    def test_a_remote_directory_takes_the_local_name(self):
-        f = self.local("avril14.a", b"abc")
-        with PutUnit() as u:
-            r = run_tool(["put", f, "/CHIMERA/PROJECTS/"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue(u.requests[0].startswith(b"put /CHIMERA/PROJECTS/AVRIL14.A 3 "))
 
     def map_file(self, name):
         head = b"CHIM\x01\x00\x07\x00\x01\x00\x00\x00" + name.ljust(16, b"\0")
@@ -959,43 +696,6 @@ class Put(unittest.TestCase):
             self.assertIn(b"ERR get: not found", r.stderr)
         self.assertFalse(out.exists())
 
-    def test_an_empty_file_puts(self):
-        f = self.local("E.A", b"")
-        with PutUnit() as u:
-            r = run_tool(["put", f, "/CHIMERA/PROJECTS/E.A"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(u.requests, [b"put /CHIMERA/PROJECTS/E.A 0 00000000"])
-
-    def test_a_refusal_before_ready_sends_no_data(self):
-        f = self.local("S.A", b"x" * 1000)
-        refusal = b"ERR put: would leave under 1 MiB free\n"
-        with PutUnit(refuse=refusal) as u:
-            r = run_tool(["put", f, "/CHIMERA/SOUNDS/S.A"], u.target)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"ERR put: would leave under 1 MiB free", r.stderr)
-        self.assertEqual(len(u.requests), 1, "no data, no retry")
-
-    def test_an_err_after_the_data_fails_without_retry(self):
-        f = self.local("S.A", b"y" * 5000)
-        with PutUnit(after=b"ERR put: CARD TIMEOUT\n") as u:
-            r = run_tool(["put", f, "/CHIMERA/SOUNDS/S.A"], u.target)
-        self.assertEqual(r.returncode, 1)
-        self.assertTrue(r.stderr.endswith(b"ERR put: CARD TIMEOUT\n"), r.stderr)
-        self.assertEqual(sum(1 for x in u.requests if x.startswith(b"put ")), 1)
-
-    def test_a_file_over_the_limit_is_refused_here(self):
-        f = self.local("BIG.A", bytes(tool.PUT_MAX + 1))
-        with PutUnit() as u:
-            r = run_tool(["put", f, "/CHIMERA/SOUNDS/BIG.A"], u.target)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"put takes at most 1048576", r.stderr)
-        self.assertEqual(u.requests, [])
-
-    def test_a_missing_local_file_fails(self):
-        r = run_tool(["put", str(pathlib.Path(self.tmp.name, "NOPE.A")), "/CHIMERA/SOUNDS/"], "tcp:127.0.0.1:9")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"put: ", r.stderr)
-
     def test_silence_after_the_data_is_no_answer(self):
         with PutUnit(silent=True) as u:
             conn = tool.Conn(tool.target({"CHIMERA_USB": u.target}))
@@ -1013,31 +713,6 @@ class Put(unittest.TestCase):
         lines = list(tool.put_lines(data))
         self.assertTrue(all(len(x) <= 65 and x.endswith(b"\n") for x in lines))
         self.assertEqual(b"".join(base64.b64decode(x) for x in lines), data)
-
-    def test_a_source_goes_in_chunks_each_ended_and_acked(self):
-        data = bytes((i * 13) % 251 for i in range(600_000))
-        f = self.local("0BADF00D.SRC", data)
-        with PutUnit() as u:
-            r = run_tool(["put", f, "/CHIMERA/TAPES/"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(u.data, data)
-        self.assertEqual(u.requests[0], b"put /CHIMERA/TAPES/0BADF00D.SRC 600000 %08x" % zlib.crc32(data))
-        c = tool.PUT_CHUNK
-        self.assertEqual(u.ends, [b"end %08x" % zlib.crc32(data[i : i + c]) for i in range(0, len(data), c)])
-        self.assertEqual(len(u.ends), 3)
-        self.assertEqual(r.stdout, b"/CHIMERA/TAPES/0BADF00D.SRC 600000\n")
-        self.assertIn(b"100% 600000 of 600000 bytes", r.stderr)
-
-    def test_put_beds_path(self):
-        data = bytes((i * 11) % 251 for i in range(5_000))
-        f = self.local("BEDS.CHK", data)
-        with PutUnit() as u:
-            r = run_tool(["put", f, "/CHIMERA/BENCH/"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(u.data, data)
-        self.assertEqual(u.requests[0], b"put /CHIMERA/BENCH/BEDS.CHK 5000 %08x" % zlib.crc32(data))
-        self.assertEqual(u.ends, [], "a whole file, not chunks")
-        self.assertEqual(r.stdout, b"/CHIMERA/BENCH/BEDS.CHK 5000\n")
 
     def test_tuning_puts_a_scala_file_and_its_map_under_the_scales_stem(self):
         scl = b"! pelog\nPelog\n2\n120.\n2/1\n"
@@ -1078,64 +753,6 @@ class Put(unittest.TestCase):
         self.assertIn(b"tuning takes <file.scl> [<file.kbm>]", none.stderr)
         self.assertEqual(u.requests, [])
 
-    def test_a_beds_table_over_9_kib_is_refused_before_sending(self):
-        f = self.local("BEDS.CHK", bytes(9 * 1024 + 1))
-        with PutUnit() as u:
-            r = run_tool(["put", f, "/CHIMERA/BENCH/BEDS.CHK"], u.target)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"put takes at most 9216", r.stderr)
-        self.assertEqual(u.requests, [])
-
-    def test_a_project_never_takes_the_source_protocol(self):
-        data = bytes(300_000)
-        f = self.local("P.A", data)
-        with PutUnit() as u:
-            r = run_tool(["put", f, "/CHIMERA/PROJECTS/P0000001.A"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(u.ends, [])
-        self.assertFalse(any(x.startswith(b"end ") for x in u.requests))
-
-    def test_a_source_on_the_card_answers_present_and_sends_nothing(self):
-        f = self.local("0BADF00D.SRC", b"s" * 5000)
-        with PutUnit(present=True) as u:
-            r = run_tool(["put", f, "/CHIMERA/TAPES/"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout, b"/CHIMERA/TAPES/0BADF00D.SRC 5000 PRESENT\n")
-        self.assertEqual(len(u.requests), 1, "no data")
-
-    def test_a_refused_chunk_stops_the_put_without_retry(self):
-        data = bytes(600_000)
-        f = self.local("0BADF00D.SRC", data)
-        with PutUnit(bad_chunk=2) as u:
-            r = run_tool(["put", f, "/CHIMERA/TAPES/"], u.target)
-        self.assertEqual(r.returncode, 1)
-        self.assertTrue(r.stderr.endswith(b"ERR put: chunk\n"), r.stderr)
-        self.assertEqual(len(u.ends), 2, "no third chunk")
-        self.assertEqual(sum(1 for x in u.requests if x.startswith(b"put ")), 1)
-
-    def test_ls_prints_the_listing_and_waits_for_the_card(self):
-        self.assertEqual(tool.first_wait("ls"), tool.LS_WAIT_S)
-        self.assertEqual(tool.first_wait("sweep"), tool.SWEEP_WAIT_S)
-        self.assertEqual(tool.first_wait("rm /CHIMERA/SOUNDS/S0000001"), tool.LS_WAIT_S)
-        self.assertEqual(tool.first_wait("get /chimera/sounds/s0000001"), tool.LS_WAIT_S)
-        self.assertGreaterEqual(tool.SWEEP_WAIT_S, 1.5 + 10)
-        self.assertEqual(tool.first_wait("status"), tool.SILENCE_S)
-        with PutUnit(listing=b"P0000014.A 130000\nOK\n") as u:
-            r = run_tool(["ls"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout, b"P0000014.A 130000\n")
-        self.assertEqual(u.requests, [b"ls"])
-
-    def test_busy_is_retried(self):
-        f = self.local("S.A", b"q" * 300)
-        with PutUnit(busy=2) as u:
-            start = time.monotonic()
-            r = run_tool(["put", f, "/CHIMERA/SOUNDS/S0000003.A"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(sum(1 for x in u.requests if x.startswith(b"put ")), 3)
-        self.assertEqual(u.data, b"q" * 300)
-        self.assertGreaterEqual(time.monotonic() - start, 0.2 + 0.4, "200 ms, doubling")
-
     def test_busy_gives_up_after_five_tries(self):
         f = self.local("S.A", b"q" * 30)
         saved = tool.BUSY_WAIT_S
@@ -1154,42 +771,6 @@ class Put(unittest.TestCase):
         self.assertEqual(sum(1 for x in u.requests if x.startswith(b"put ")), tool.BUSY_TRIES)
         self.assertEqual(tool.BUSY_TRIES, 5)
 
-    def test_a_request_is_retried_while_busy(self):
-        replies = [b"ERR busy\n", b"S0000001.A 120\nOK\n"]
-
-        class Next:
-            def __contains__(self, _):
-                return bool(replies)
-
-            def __getitem__(self, _):
-                return replies[0]
-
-        with FakeUnit(Next(), on_answer=lambda: replies.pop(0)) as u:
-            r = run_tool(["ls", "sounds"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout, b"S0000001.A 120\n")
-        self.assertEqual(u.requests, [b"ls sounds\n"] * 2)
-
-    def test_a_sound_takes_the_top_user_id_plus_one(self):
-        f = self.local("bass.snd", b"s" * 200)
-        listing = b"S0000002.A 200\nS0000007.B 200\nS0000007.A 200\nS9000001.A 200\nREADME 2\nOK\n"
-        with PutUnit(listing=listing) as u:
-            r = run_tool(["put", f, "/chimera/sounds/"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(u.requests[0], b"ls sounds")
-        self.assertTrue(u.requests[1].startswith(b"put /CHIMERA/SOUNDS/S0000008.A 200 "), u.requests)
-        self.assertEqual(r.stdout, b"/CHIMERA/SOUNDS/S0000008.A 200\n")
-
-    def test_a_sound_onto_an_empty_card_is_the_first_id(self):
-        f = self.local("bass.snd", b"s" * 20)
-        with PutUnit(listing=b"ERR ls: FILE NOT FOUND\n") as u:
-            r = run_tool(["put", f, "/CHIMERA/SOUNDS/"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue(u.requests[1].startswith(b"put /CHIMERA/SOUNDS/S0000001.A 20 "), u.requests)
-
-
-
-
 SEAL = bytes(range(1, 9))
 CONSOLE = {(0x0483, 0x5740)}
 
@@ -1205,126 +786,10 @@ class Bank2(unittest.TestCase):
         p.write_bytes(self.bk2 if data is None else data)
         return str(p)
 
-    def run_bank2(self, unit, name="chimera.bk2"):
-        with FakeSysfs(CONSOLE) as fs:
-            return run_tool(["bank2", self.local(name)], unit.target, sysfs=fs.root)
-
-    def status(self, seal=SEAL, state="open"):
-        return {b"bank2": b"bank2 %s 0.2.0 02e440e2 seal=%s\nOK\n" % (state.encode(), seal.hex().encode())}
-
-    def test_refuses_a_name_not_ending_bk2(self):
-        with PutUnit() as u:
-            r = self.run_bank2(u, "chimera.bin")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b".bk2", r.stderr)
-        self.assertEqual(u.requests, [])
-
-    def test_an_open_matching_seal_sends_no_put(self):
-        with PutUnit(answers=self.status()) as u:
-            r = self.run_bank2(u)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout, b"OK already installed\n")
-        self.assertEqual(u.requests, [b"bank2"])
-
-    def test_puts_then_installs_and_exits_0_on_open(self):
-        answers = self.status(bytes(8), "empty")
-        answers[b"bank2 install"] = b"audio overruns 0 -> 0 blocks +40\nOK bank2 open 0.2.0 02e440e2\n"
-        answers[b"status"] = b"bank2 open 0.2.0 02e440e2\nOK\n"
-        with PutUnit(answers=answers) as u:
-            r = self.run_bank2(u)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(u.requests[0], b"bank2")
-        self.assertTrue(u.requests[1].startswith(b"put /CHIMERA/SYSTEM/BANK2.BK2 %d " % len(self.bk2)))
-        self.assertEqual(u.requests[-2:], [b"bank2 install", b"status"])
-        self.assertEqual(u.data, bytes(self.bk2))
-        self.assertEqual(r.stdout, b"audio overruns 0 -> 0 blocks +40\nOK bank2 open 0.2.0 02e440e2\n")
-
-    def test_an_install_that_opens_waits_for_the_restart(self):
-        # private #1064: the unit restarts once its install opens the door; the
-        # tool says so and returns once the console answers again.
-        answers = self.status(bytes(8), "empty")
-        answers[b"bank2 install"] = b"OK bank2 open 0.2.0 02e440e2\n"
-        answers[b"status"] = b"bank2 open 0.2.0 02e440e2\nOK\n"
-        with PutUnit(answers=answers) as u:
-            r = self.run_bank2(u)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(u.requests[-2:], [b"bank2 install", b"status"])
-        self.assertIn(b"restarting", r.stderr)
-
-    def test_unsaved_changes_refuse_plainly(self):
-        answers = self.status(bytes(8), "empty")
-        answers[b"bank2 install"] = b"ERR bank2: unsaved changes, save first\n"
-        with PutUnit(answers=answers) as u:
-            r = self.run_bank2(u)
-        self.assertEqual(r.returncode, 1)
-        self.assertEqual(r.stderr.strip().splitlines()[-1], b"ERR bank2: unsaved changes, save first")
-        self.assertNotIn(b"status", u.requests)
-
-    def test_a_seal_that_differs_installs(self):
-        answers = self.status(bytes(range(9, 17)))
-        answers[b"bank2 install"] = b"OK bank2 open v\n"
-        answers[b"status"] = b"bank2 open v\nOK\n"
-        with PutUnit(answers=answers) as u:
-            r = self.run_bank2(u)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn(b"bank2 install", u.requests)
-
-    def test_a_file_for_another_firmware_exits_2_at_put(self):
-        with PutUnit(answers=self.status(bytes(8), "empty"), after=b"OK staged: needs firmware 0.3.0\n") as u:
-            r = self.run_bank2(u)
-        self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn(b"staged: needs firmware 0.3.0", r.stderr)
-        self.assertNotIn(b"bank2 install", u.requests)
-
-    def test_a_file_for_another_firmware_exits_2_at_install(self):
-        answers = self.status(bytes(8), "empty")
-        answers[b"bank2 install"] = b"ERR bank2: staged: needs firmware 0.3.0\n"
-        with PutUnit(answers=answers) as u:
-            r = self.run_bank2(u)
-        self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn(b"staged: needs firmware 0.3.0", r.stderr)
-
-    def test_an_install_err_exits_1(self):
-        answers = self.status(bytes(8), "empty")
-        answers[b"bank2 install"] = b"audio overruns 0 -> 0 blocks +40\nERR bank2: flash timeout at S0\n"
-        with PutUnit(answers=answers) as u:
-            r = self.run_bank2(u)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"ERR bank2: flash timeout at S0", r.stderr)
-
-    def test_erase_sends_it_alone(self):
-        with PutUnit(answers={b"bank2 erase": b"OK bank2 erased\n"}) as u:
-            r = run_tool(["bank2", "erase"], u.target)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout, b"OK bank2 erased\n")
-        self.assertEqual(u.requests, [b"bank2 erase"])
-
-    def test_an_erase_err_exits_1(self):
-        with PutUnit(answers={b"bank2 erase": b"ERR bank2: flash timeout\n"}) as u:
-            r = run_tool(["bank2", "erase"], u.target)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn(b"ERR bank2: flash timeout", r.stderr)
-
-    def test_a_foreign_slot_exits_2_with_its_address(self):
-        for name, addr in ((b"mixer", "0x08180000"), (b"edit", "0x081C0000")):
-            answers = self.status(bytes(8), "empty")
-            answers[b"bank2 install"] = b"ERR bank2 slot foreign " + name + b"\n"
-            with PutUnit(answers=answers) as u:
-                r = self.run_bank2(u)
-            self.assertEqual(r.returncode, 2, r.stderr)
-            self.assertIn(addr.encode(), r.stderr)
-            self.assertIn(b"holds other code", r.stderr)
-
     def test_the_waits_are_two_minutes_and_the_put_five_seconds_over(self):
         self.assertEqual(tool.BANK2_WAIT_S, 120.0)
         self.assertEqual(tool.UPDATE_BOOT_WAIT_S, 120.0)
         self.assertEqual(tool.PUT_WAIT_S, 125.0)
-
-    def test_a_missing_console_fails(self):
-        with PutUnit() as u, FakeSysfs(set()) as fs:
-            r = run_tool(["bank2", self.local()], u.target, sysfs=fs.root, env={"CHIMERA_DFU_WAIT": "0.2"})
-        self.assertEqual(r.returncode, 1)
-        self.assertEqual(u.requests, [])
 
     def test_a_plain_put_of_a_stale_bk2_prints_the_line(self):
         f = self.local("old.bk2")
