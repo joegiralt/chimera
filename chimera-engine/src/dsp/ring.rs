@@ -215,9 +215,9 @@ pub fn q_round_fixed(x: f32) -> i16 {
     rnd(x).clamp(i16::MIN as i32, i16::MAX as i32) as i16
 }
 
-/// An allpass state write: `x` (in LSBs) truncated toward zero onto the
-/// LSB; saturates at the i16 range. Rounding there sustains a deadband
-/// tail.
+/// An allpass state write under the deadband: `x` (in LSBs) truncated toward
+/// zero onto the LSB; saturates at the i16 range. Truncating lets a tail
+/// drain to exact zero, where rounding would hold it at a deadband.
 #[inline(always)]
 pub fn q_trunc_fixed(x: f32) -> i16 {
     (x as i32).clamp(i16::MIN as i32, i16::MAX as i32) as i16
@@ -234,11 +234,10 @@ pub const ALLPASS_DEADBAND_LSB: u16 = 6;
 /// up and truncated toward zero under it; saturates at the i16 range.
 #[inline(always)]
 pub fn q_allpass_fixed(x: f32) -> i16 {
-    let cut = q_trunc_fixed(x);
-    if cut.unsigned_abs() >= ALLPASS_DEADBAND_LSB {
+    if x.abs() >= f32::from(ALLPASS_DEADBAND_LSB) {
         q_round_fixed(x)
     } else {
-        cut
+        q_trunc_fixed(x)
     }
 }
 

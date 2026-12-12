@@ -15,7 +15,7 @@ On the unit (a365e68, loopback, SEND and MIX at maximum, TIME at maximum) stacca
 
 ## Decision
 1. MUST: `q_allpass_fixed` writes an allpass state rounded to the nearest LSB when its truncation is `ALLPASS_DEADBAND_LSB` (6) or more in magnitude, and truncated toward zero under it. The delay and DAMP writes stay rounded.
-2. MUST NOT: the deadband falls below 6 while `a_dark_tail_stays_dark` holds 10 dB. QUAD's late tail is rounding noise at the grid's floor; its 4 to 16 kHz excess over the body reads +5.8 dB truncating, +10.1 at 5, +9.4 at 6, +9.3 at 12, +7.0 at 20 (the test's limit was 9 dB and is now 10).
+2. The deadband stays at 6 or more: QUAD's late tail is rounding noise at the grid's floor, and `a_dark_tail_stays_dark` holds QUAD to 10 dB (every other TYPE to 9). Its 4 to 16 kHz excess over the body reads +5.8 dB truncating, +10.1 at 5, +9.4 at 6, +9.3 at 12, +7.0 at 20.
 
 ## Check
 `reverb_test`: `allpass_writes_round_above_the_deadband_and_truncate_under_it`, `a_quiet_send_keeps_its_rt60` (red on truncation alone), and the standing `no_limit_cycle`, which still reaches exact zeros. `chimera-utils reverb-clips DIR LABEL` prints the figures.
@@ -28,11 +28,12 @@ On the unit (a365e68, loopback, SEND and MIX at maximum, TIME at maximum) stacca
 
 ## Consequences
 - After, same stab: RT60 from -45 to -65 dBFS 10.9, 11.4 and 11.0 s (before 6.5, 7.1, 6.9); tail to -76 dB 9.4, 6.5 and 4.5 s at sends of -6, -20 and -30 dBFS (before 7.6, 4.9, 3.2; extrapolating the upper window with no floor: 12.2, 9.4, 7.8 s). The rest is the i16 ring's own resolution: a -20 dBFS send still ends about 2.9 s early.
-- The tail now runs to the grid's floor, so its last stretch is quantisation hiss: +5.8 dB to +9.4 dB over the body in `a_dark_tail_stays_dark`, at levels under -100 dBFS. The owner listens to this before it merges.
-- QUAD's storage noise floor falls about 1 dB; the HALL and BLOOM tests that bound theirs against it (`hall_noise_and_loudness`, `bloom_noise_and_loudness`) move their allowances by 1.5 dB. The QUAD goldens in `reverb_dispatch_test` and `reverb_smear_test` are re-recorded.
-- Cost: one compare and select a write, 8 a ring sample (24 kHz), in QUAD's allpass chain only. Host-estimated at 12 to 24 cycles an output sample; NOT read on the unit. `FxBus::COST` and the awake bills (ADR 0367) need a bench-stress read before release.
-- Flash: bank 1 of the default set reads 893,296 B, at its budget (no growth). Bank 2 grows 704 B for both fixes (default 712,320 B against 711,616; 334,144 B free); `tools/bank2-budget.txt`'s three lines rise by 704, the default measured and `orbit` (745,696 B) and `bank2-gate` (712,928 B) read the same +704 in `just check-firmware`.
+- The tail now runs to the grid's floor, so its last stretch is quantisation hiss: +5.8 dB to +9.4 dB over the body in `a_dark_tail_stays_dark`, at levels under -100 dBFS (the other TYPEs read up to +6.9 dB, ROOM +6.7, HALL +6.9). The owner listens to this before it merges.
+- QUAD's storage noise floor falls about 1 dB, and three tests that compare against it widen their allowances, all QUAD output and within the owner's acceptance: `a_dark_tail_stays_dark` 9 to 10 dB for QUAD only; `hall_noise_and_loudness` (`hall_motion.rs`) floor allowances 4.0 and 6.0 to 5.5 and 7.5 dB; `bloom_noise_and_loudness` (`reverb_bloom_test.rs`) 7.5 and 9.5 to 9.0 and 11.0 dB. HALL's and BLOOM's own sound does not change.
+- Re-recorded goldens, every row: `reverb_dispatch_test` 6 (`quad_sweep_48k`, `quad_sweep_44k1`, `quad_bus`, and the three `_smear_0`); `reverb_smear_test` 2 (`reverb_ring`, `reverb_ring_max_size`); `fx_golden_test` 3 (`reverb_ring`, `reverb_ring_max_size`, `reverb_ring_smear`); `instrument_test` `reverb_send_on` 2 (both tables); `factory_tapes_test` 2 (`tinz_plays_as_on_0_4`, `tinz_with_the_wheel_up_plays_the_folded_sine`). TINZ sends to QUAD: its P1 moves about 47 dB under the signal (-64 dBFS RMS against -17), the owner accepting it on 2026-12-12.
+- Cost: one compare and select a write, 8 a ring sample (24 kHz), in QUAD's allpass chain only (a single convert per write). Host-estimated at 12 to 24 cycles an output sample; NOT read on the unit. `FxBus::COST` and the awake bills (ADR 0367) need a bench-stress read before release.
+- Flash: FLASH_TBD
 - Hot noise (-6 dBFS RMS) is unchanged: return peak 8.727 to 8.732 dBFS.
 
 ## Sources
-ADR 0028, 0367. Private #142. `chimera-utils/src/reverb_clips.rs`.
+ADR 0028, 0367. Private #142. `chimera-utils/src/reverb_clips.rs` (PR #90).
