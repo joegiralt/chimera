@@ -318,7 +318,10 @@ pub fn replace_ids(root: &str, ids: &[UsbId], after: Duration) {
 
 fn write_ids(root: &str, ids: &[UsbId]) {
     let devices = std::path::Path::new(root).join("bus/usb/devices");
-    drop(std::fs::remove_dir_all(&devices));
+    // Empty it in place: a poll between remove and create would see no sysfs.
+    for entry in std::fs::read_dir(&devices).into_iter().flatten().flatten() {
+        drop(std::fs::remove_dir_all(entry.path()));
+    }
     std::fs::create_dir_all(&devices).expect("the devices folder");
     for (idx, id) in ids.iter().enumerate() {
         let device = devices.join(format!("1-{}", idx + 1));
