@@ -205,7 +205,7 @@ impl Voice {
     }
 
     /// An Algo voice's formant and noise operators' last `(fc, bw_eff)`.
-    pub fn formant_view(&self) -> Option<[(f32, f32); crate::dsp::algo::plan::OPS]> {
+    pub fn formant_view(&self) -> Option<crate::dsp::algo::engine::FormantView> {
         match &self.slot {
             EngineSlot::Algo(a) => Some(a.formant_view()),
             _ => None,

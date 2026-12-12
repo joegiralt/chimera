@@ -4,7 +4,9 @@
 //! `ed get <addr>`: `val <addr> <normalized> <stored> "<text>"`. The text
 //! is the box's own (`cell_text::value_text`) from the cell that shows the
 //! param under the Sound's panels now, a pad's under its own; a param no
-//! cell shows now reads by its spec's format.
+//! cell shows now reads by its spec's format. Where the box shows a
+//! refused choice dimmed in the cell (ADR 0151), a `held <addr>
+//! <normalized> "<text>"` line follows: that choice, never stored.
 
 use core::fmt::{self, Write};
 
@@ -23,6 +25,7 @@ use crate::ui::UiState;
 use crate::ui::block_def::{BlockDef, SlotBinding};
 use crate::ui::cell_text::{self, CellCx, CellOwn};
 use crate::ui::fmt::FmtBuf;
+use crate::ui::held::{Held, Shown};
 use crate::ui::view::{self, SlotCtx};
 use chimera_engine::addr::BlockView;
 use chimera_engine::params::EngineType;
@@ -210,18 +213,51 @@ fn cell_part(ui: &UiState, a: EdAddr) -> &Part {
     ui.project().part(part_of(ui, a))
 }
 
-/// What `ed get` and `ed since`'s `val` line say of an address: its place, the
-/// stored value and the box's own text. One path, so a since line and a get
-/// never disagree. `None` for an address the Part's Sound doesn't hold (not
-/// its engine's, or a block it lacks). The value is the Sound's stored one, as
-/// the unit holds it: a refused choice the box shows dimmed is not reported.
+/// What `ed get` and `ed since` say of an address: its `val` line and,
+/// where the box shows a refused choice dimmed in its cell, its `held`
+/// line.
+pub(super) struct Reading {
+    pub(super) norm: f32,
+    pub(super) stored: f32,
+    pub(super) text: FmtBuf,
+    /// The refused choice's place and text.
+    pub(super) held: Option<(f32, FmtBuf)>,
+}
+
+/// The refused choice `shown` (`UiState::held_choice`, the focused
+/// cell's) if it is `a`'s cell: on the followed Part and, a pad's CHOKE,
+/// on its pad.
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.value.dimmed"))]
+pub(super) fn dimmed(shown: Option<Shown>, ui: &UiState, addr: EdAddr) -> Option<Shown> {
+    let dim = shown?;
+    let on = match (addr.at(), dim.held) {
+        (EdBlock::Pad(pad, _), Held::Choke(choke)) => pad == choke.pad,
+        (EdBlock::Pad(..), _) | (_, Held::Choke(_)) => false,
+        (EdBlock::Part(part, _), _) => part == ui.active_part,
+        _ => true,
+    };
+    if on && addr.param() == dim.held.addr() {
+        Some(dim)
+    } else {
+        None
+    }
+}
+
+/// What `ed get` and `ed since`'s lines say of an address: its place, the
+/// stored value and the box's own text, and the refused choice `shown`
+/// the box dims in its cell, if it is this one's. One path, so a since
+/// line and a get never disagree. `None` for an address the Part's Sound
+/// doesn't hold (not its engine's, or a block it lacks). The value is the
+/// Sound's stored one, as the unit holds it; the refused choice is never
+/// stored.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.value.reading"))]
 pub(super) fn reading(
     addr: EdAddr,
     ui: &UiState,
     own: &CellOwn,
     delay: FoldState,
-) -> Option<(f32, f32, FmtBuf)> {
+    shown: Option<Shown>,
+) -> Option<Reading> {
     if !addr.at().reachable(engine_of(ui)) {
         return None;
     }
@@ -233,20 +269,42 @@ pub(super) fn reading(
     if addr.param() == crate::ui::view::DELAY_NOTE {
         let mut text = FmtBuf::new();
         crate::ui::delay_sync::note_text_at(&mut text, norm, delay);
-        return Some((norm, stored, text));
+        return Some(Reading {
+            norm,
+            stored,
+            text,
+            held: None,
+        });
     }
-    let text = match find(ui, own, addr) {
+    let (text, held) = match find(ui, own, addr) {
         Some((def, i, ctx)) => {
             let cx = CellCx {
                 ctx: &ctx,
                 part: cell_part(ui, addr),
                 ..ui.cell_cx(def, own)
             };
-            cell_text::value_text(&cx, i, norm)
+            let text = cell_text::value_text(&cx, i, norm);
+            let held = dimmed(shown, ui, addr).map(|dim| {
+                let place = spec.normalize(f32::from(dim.held.code()));
+                let cx = CellCx {
+                    held: &Some(dim),
+                    ..cx
+                };
+                (place, cell_text::value_text(&cx, i, place))
+            });
+            (text, held)
         }
-        None => cell_text::fmt_text(Some(addr.param()), spec.fmt, norm),
+        None => (
+            cell_text::fmt_text(Some(addr.param()), spec.fmt, norm),
+            None,
+        ),
     };
-    Some((norm, stored, text))
+    Some(Reading {
+        norm,
+        stored,
+        text,
+        held,
+    })
 }
 
 /// TAPE's SOURCE as the box reads it, if the followed engine shows one.
@@ -275,31 +333,39 @@ pub(super) fn source_text(ui: &UiState, own: &CellOwn) -> Option<FmtBuf> {
 /// The answer but for the closing `OK`.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.value.get"))]
 pub(super) fn get(addr: EdAddr, ui: &UiState, w: &mut dyn Write) -> Option<fmt::Result> {
-    let (norm, stored, text) = reading(addr, ui, &ui.cell_own(), crate::meter::delay_fold())?;
-    Some(line(addr, norm, stored, text.as_str(), w))
+    let fold = crate::meter::delay_fold();
+    let read = reading(addr, ui, &ui.cell_own(), fold, ui.held_choice())?;
+    Some(line(addr, &read, w))
 }
 
-/// `val <addr> <normalized> <stored> "<text>"`, newline-ended. The stored
-/// value reads back as itself (`exact::stored`, private #1035); the normalized
-/// one, a display's place, keeps `num`'s seven decimals.
+/// `val <addr> <normalized> <stored> "<text>"`, newline-ended, then `held
+/// <addr> <normalized> "<text>"` if the box dims a refused choice there.
+/// The stored value reads back as itself (`exact::stored`, private #1035);
+/// the normalized one, a display's place, keeps `num`'s seven decimals.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.value.line"))]
-pub(super) fn line(
-    a: EdAddr,
-    norm: f32,
-    stored: f32,
-    text: &str,
-    w: &mut dyn Write,
-) -> fmt::Result {
-    w.write_str(VAL.get())?;
-    a.write(w)?;
-    w.write_char(' ')?;
-    num(w, norm)?;
-    w.write_char(' ')?;
-    super::exact::stored(w, stored)?;
-    super::lit::quoted(w, text)
+pub(super) fn line(addr: EdAddr, read: &Reading, out: &mut dyn Write) -> fmt::Result {
+    out.write_str(VAL.get())?;
+    addr.write(out)?;
+    out.write_char(' ')?;
+    num(out, read.norm)?;
+    out.write_char(' ')?;
+    super::exact::stored(out, read.stored)?;
+    super::lit::quoted(out, read.text.as_str())?;
+    if let Some((place, text)) = &read.held {
+        out.write_str(HELD.get())?;
+        addr.write(out)?;
+        out.write_char(' ')?;
+        num(out, *place)?;
+        super::lit::quoted(out, text.as_str())?;
+    }
+    Ok(())
 }
 
 lit!(
     /// A value's line's head.
     VAL = "val "
+);
+lit!(
+    /// A refused choice's line's head (ADR 0151).
+    HELD = "held "
 );

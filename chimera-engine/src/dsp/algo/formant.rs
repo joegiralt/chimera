@@ -286,6 +286,16 @@ impl Skirt {
         }
     }
 
+    /// Its stored code, 0–3.
+    pub const fn code(self) -> u8 {
+        match self {
+            Skirt::S0 => 0,
+            Skirt::S1 => 1,
+            Skirt::S2 => 2,
+            Skirt::S3 => 3,
+        }
+    }
+
     pub const fn q(self) -> u32 {
         2 << self as u32
     }

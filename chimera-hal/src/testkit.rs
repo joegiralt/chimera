@@ -296,6 +296,14 @@ pub trait StoreHook<S: Store = MemStore> {
     fn delete(&mut self, store: &mut S, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
         store.delete(vol, file)
     }
+    fn runs(
+        &mut self,
+        store: &mut S,
+        vol: VolumeId,
+        file: FileName,
+    ) -> Result<FileRuns, RunsError> {
+        store.runs(vol, file)
+    }
 }
 
 /// A store with a call or two changed by `hook` (a test's fault or log);
@@ -346,7 +354,7 @@ impl<H: StoreHook<S>, S: Store> Store for Hooked<H, S> {
         self.store.read_at(vol, file, offset, sink)
     }
     fn runs(&mut self, vol: VolumeId, file: FileName) -> Result<FileRuns, RunsError> {
-        self.store.runs(vol, file)
+        self.hook.runs(&mut self.store, vol, file)
     }
     fn write(
         &mut self,

@@ -91,6 +91,10 @@ pub enum Absence {
     Fragmented,
     /// Too big for the arena, and it can't stream: why.
     NeedsRam(super::Refusal),
+    /// Too big for the arena and unsealed (copied by hand), and its
+    /// samples don't hash to its name: never sealed, never streamed (ADR
+    /// 0210). A whole load checks its CRC and doesn't need the seal.
+    Unsealed,
 }
 
 /// A pool source: its ref and how many of its bytes the arena holds. An

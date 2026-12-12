@@ -19,7 +19,8 @@ use chimera_core::part::PartParams;
 use chimera_core::preset::Sound;
 use chimera_core::project::PartId;
 use chimera_core::ui::block_registry::{ALGO_CHAIN, ALGO_FEEDBACK, ALGO_OP_PAGES, MODAL_1};
-use chimera_core::ui::op_page::{band_curve, grain_curve, shown};
+use chimera_core::ui::notes::op_inset::shown;
+use chimera_core::ui::op_page::{band_curve, grain_curve};
 use chimera_core::ui::view::{SlotCtx, view};
 use chimera_core::ui::{UiState, draw, part_page, theme};
 use chimera_core::{MidiNote, Velocity};
@@ -257,6 +258,65 @@ impl Live {
         )
         .0
     }
+}
+
+/// While a voice sounds the grain inset draws the SKIRT it latched at
+/// its note-on, not one stored since; rung out, the stored one (T14).
+#[test]
+fn the_grain_inset_draws_the_latched_skirt() {
+    use chimera_core::ui::op_page::Inset;
+    let mut sound = demo_sound(Demo::TalkBass);
+    sound.params.algo.ops[1].skirt = 0;
+    let mut live = Live::new(sound);
+    let skirt = |live: &Live| match Inset::look(
+        &live.bench.sound().params.algo,
+        live.ui.formant_view(),
+        Op::B,
+    )
+    .map(|band| band.1)
+    {
+        Some(Inset::Grain { skirt, .. }) => skirt,
+        other => panic!("{other:?}"),
+    };
+    live.hold_note(48);
+    live.set_param(Op::B, AlgoOpParams::SKIRT, 3.0);
+    live.run(SETTLE);
+    assert!(live.ui.formant_view().sounding);
+    assert_eq!(skirt(&live), Skirt::S0, "the held note's grain");
+    live.release();
+    live.run(SAMPLE_RATE as usize / 64 * 4);
+    assert!(!live.ui.formant_view().sounding);
+    assert_eq!(skirt(&live), Skirt::S3, "the stored one, rung out");
+}
+
+/// The OP page's key changes with each of its inputs on its own: a SKIRT
+/// step and an RR step together don't cancel (T14).
+#[test]
+fn op_page_key_moves_with_each_change() {
+    use chimera_core::dsp::algo::env::EnvRates;
+    use chimera_core::ui::notes::op_inset::key;
+    use chimera_core::ui::op_page::Inset;
+    let rates = |rr| EnvRates {
+        ar: 31,
+        d1r: 0,
+        d1l: 15,
+        d2r: 0,
+        rr,
+        rs: 0,
+    };
+    let grain = |skirt| Inset::Grain {
+        skirt,
+        fc: 700.0,
+        bw: 90.0,
+    };
+    assert_ne!(
+        key(rates(4), grain(Skirt::S0)),
+        key(rates(5), grain(Skirt::S1))
+    );
+    assert_ne!(
+        key(rates(4), grain(Skirt::S2)),
+        key(rates(6), grain(Skirt::S0))
+    );
 }
 
 #[test]
