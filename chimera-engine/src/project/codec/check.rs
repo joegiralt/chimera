@@ -18,7 +18,7 @@ use crate::storage::{
 };
 
 use super::super::arena::{ARENA_BYTES, Cost, MAX_SOURCES};
-use super::super::pool::entry_len;
+use super::super::pool::{Stored, entry_len};
 use super::super::sources::{SourceRef, SourceSet, ref_cost};
 use super::super::{Origin, PartId, PartSet, Project, SlotId};
 use super::kit::{KitRead, fill_pad_sounds};
@@ -460,16 +460,17 @@ impl ProjectCheck {
                         self.plan.left -= record;
                     }
                     let ready = Some((t.kits.scratch_mut(), &t.pool.scratch_ref().params));
-                    let whole =
-                        super::super::KitDoor::kit_end(&self.slot_kit, ready, &mut self.lossy)?;
+                    let end = super::super::KitDoor::kit_end(&self.slot_kit, ready)?;
+                    self.lossy |= end.lossy;
                     // A source still sounding from the last project can
                     // hold what the plan counted on: that slot didn't fit,
                     // or fit without its kit (lossy).
                     match t
                         .pool
-                        .store_scratch(s, keep, whole.map(|_| t.kits.scratch()))
+                        .store_scratch(s, keep, end.cost.map(|_| t.kits.scratch()))
                     {
-                        Ok(kit_dropped) => self.lossy |= kit_dropped,
+                        Ok(Stored::Whole) => {}
+                        Ok(Stored::KitDropped) => self.lossy = true,
                         Err(_) => self.dropped_slots += 1,
                     }
                     Ok(())
@@ -477,11 +478,11 @@ impl ProjectCheck {
                 (None, stage) => {
                     let mut stage = stage;
                     self.sound.finish(stage.as_deref_mut())?;
-                    let kit =
-                        super::super::KitDoor::kit_end(&self.slot_kit, None, &mut self.lossy)?;
+                    let end = super::super::KitDoor::kit_end(&self.slot_kit, None)?;
+                    self.lossy |= end.lossy;
                     if let Some(stage) = stage {
                         let len = entry_len(stage, &KeptMap::EMPTY, None)
-                            + kit.map_or(0, super::super::KitBytes::get);
+                            + end.cost.map_or(0, super::super::KitBytes::get);
                         let c = Cost::of(len).bytes();
                         self.costs_mut().slot_costs[s.index()] = c as u16;
                     }

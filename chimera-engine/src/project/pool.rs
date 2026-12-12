@@ -166,6 +166,15 @@ struct Index {
 crate::in_place::field_list!(Pool => Pool { index, sources, clock, new_skipped, arena, scratch, scratch_kept, scratch_epoch, streams_on });
 crate::in_place::field_list!(Index => Index { slots, gens });
 
+/// What `Pool::store_scratch` stored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stored {
+    /// The Sound and its kit, if it has one.
+    Whole,
+    /// The Sound alone: its kit didn't fit (ADR 0391), a lossy load.
+    KitDropped,
+}
+
 impl Pool {
     /// Empty, every generation 0, built in place: no `Pool` passes
     /// through the stack. The arena's Sounds are dropped; its sources stay.
@@ -448,9 +457,10 @@ impl Pool {
         len(&self.scratch_kept) - len(&KeptMap::EMPTY)
     }
 
-    /// `store` of the scratch Sound, with its kept record if `keep` and
-    /// it fits (a budget counts the Sound alone): without, when not; and
-    /// then without `kit`, the Sound kept: whether that dropped the kit.
+    /// `store` of the scratch Sound: with its kept record if `keep` and `kit`;
+    /// then without the record (a budget counts the Sound alone); then, a
+    /// kit given, without it, the Sound kept. Each attempt differs from the
+    /// one before.
     #[inline(never)]
     #[optimize(size)]
     pub(in crate::project) fn store_scratch(
@@ -458,24 +468,46 @@ impl Pool {
         s: SlotId,
         keep: bool,
         kit: Option<&Kit>,
-    ) -> Result<bool, PoolFull> {
-        let mut stored = Ok(false);
-        for attempt in 0_u8..3_u8 {
-            let kept = if keep && attempt == 0_u8 {
+    ) -> Result<Stored, PoolFull> {
+        // (the kept record, the kit)
+        const ATTEMPTS: [(bool, bool); 3] = [(true, true), (false, true), (false, false)];
+        let mut stored = Ok(Stored::Whole);
+        for (with_record, with_kit) in ATTEMPTS {
+            if (with_record && !keep) || (!with_kit && kit.is_none()) {
+                continue;
+            }
+            let kept = if with_record {
                 &self.scratch_kept
             } else {
                 &KeptMap::EMPTY
             };
-            let with = kit.filter(|_| attempt < 2_u8);
+            let what = if with_kit {
+                Stored::Whole
+            } else {
+                Stored::KitDropped
+            };
             stored = self
                 .index
-                .store(&mut self.arena, s, &self.scratch, kept, with)
-                .map(|()| attempt == 2_u8);
+                .store(
+                    &mut self.arena,
+                    s,
+                    &self.scratch,
+                    kept,
+                    kit.filter(|_| with_kit),
+                )
+                .map(|()| what);
             if stored.is_ok() {
                 break;
             }
         }
         stored
+    }
+
+    /// Moves the scratch's epoch, as every scratch writer does: a library
+    /// read's pending adopt then refuses. For a writer of the scratch kit.
+    #[inline(always)]
+    pub(in crate::project) fn touch_scratch(&mut self) {
+        self.scratch_epoch = self.scratch_epoch.wrapping_add(1);
     }
 
     /// Moves the generation even when the slot is already empty.
@@ -715,11 +747,13 @@ mod tests {
 
     use super::super::Project;
     use super::super::test_support::set_free_to;
+    use super::Stored;
 
     /// A scratch Sound that fits only without its kit keeps the Sound and
     /// says the kit was dropped: the load's lossy (ADR 0312, 0391).
     #[test]
     fn a_scratch_that_fits_only_without_its_kit_drops_the_kit() {
+        crate::bank2::DOOR_CELL.open_host_if_linked();
         let (mut proj, _) = Project::boxed();
         *proj.pool.scratch() = Sound::init(EngineType::Drum);
         let slot = proj.pool.first_free().expect("a free slot");
@@ -727,7 +761,7 @@ mod tests {
         set_free_to(&mut proj, alone);
         let slot = proj.pool.first_free().expect("still a free slot");
         let stored = proj.pool.store_scratch(slot, false, Some(&Kit::DEFAULT));
-        assert!(matches!(stored, Ok(true)), "{stored:?}");
+        assert_eq!(stored, Ok(Stored::KitDropped));
         let entry = proj.pool.get(slot).expect("the Sound is stored");
         assert_eq!(entry.split_kit().1, None, "without its kit");
     }

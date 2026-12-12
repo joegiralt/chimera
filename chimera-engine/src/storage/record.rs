@@ -122,6 +122,13 @@ pub enum RecordTag {
     KitVariety,
 }
 
+// `RecordTag::is_kit_code` reads the kit's codes as one run, none between.
+const _: () = assert!(
+    RecordTag::KitSound.code() == RecordTag::Kit.code() + 1
+        && RecordTag::KitVariety.code() == RecordTag::KitSound.code() + 1,
+    "the kit's tag codes run Kit, KitSound, KitVariety"
+);
+
 impl RecordTag {
     /// A kit's: last in a DRUM Sound's file or pool entry (ADR 0305, 0391).
     #[inline(always)]

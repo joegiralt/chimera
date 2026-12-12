@@ -13,7 +13,9 @@ use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter, records
 
 use super::super::codec::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety};
 use super::super::{Origin, PartId, Project, SlotId};
-use super::{FileKit, KitBytes, KitCrc, KitFound, KitLanding, KitMark, KitScan, KitSeen, Ready};
+use super::{
+    FileKit, KitBytes, KitCrc, KitEnd, KitFound, KitLanding, KitMark, KitScan, KitSeen, Ready,
+};
 
 /// `kit`'s records, and their CRC: the mark of what was written.
 #[inline(never)]
@@ -229,14 +231,12 @@ pub(super) fn found(scan: &KitScan, ready: Ready<'_>) -> Result<KitFound, FileEr
 /// `KitDoor::kit_end`.
 #[inline(never)]
 #[optimize(size)]
-pub(super) fn kit_end(
-    scan: &KitScan,
-    ready: Ready<'_>,
-    lossy: &mut bool,
-) -> Result<Option<KitBytes>, FileError> {
+pub(super) fn kit_end(scan: &KitScan, ready: Ready<'_>) -> Result<KitEnd, FileError> {
     let read = found(scan, ready)?;
-    *lossy |= read.lossy;
-    Ok(matches!(read.kit, FileKit::Whole(_)).then_some(KitBytes::WHOLE))
+    Ok(KitEnd {
+        cost: matches!(read.kit, FileKit::Whole(_)).then_some(KitBytes::WHOLE),
+        lossy: read.lossy,
+    })
 }
 
 /// After Part `id`'s Sound loaded from the library: a DRUM Sound brings
@@ -307,7 +307,7 @@ pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: Ki
         pool, kits, perf, ..
     } = project;
     // The scratch kit is a library read's too: its adopt now refuses.
-    let _: &mut crate::preset::Sound = pool.scratch();
+    pool.touch_scratch();
     let Some(tail) = pool.get(slot).and_then(|entry| entry.split_kit().1) else {
         return;
     };
@@ -357,6 +357,7 @@ mod tests {
     /// A kit that varies writes every record: `KitBytes::WHOLE` to the byte.
     #[test]
     fn a_whole_kit_costs_whole_kit_bytes() {
+        crate::bank2::DOOR_CELL.open_host_if_linked();
         let mut kit = Kit::DEFAULT;
         kit.set_variety(KitVariety::clamped(50));
         kit.pad_mut(PadId::ALL[0])

@@ -163,8 +163,16 @@ impl KitBytes {
 /// its pads with no `KitSound` take (ADR 0269).
 pub(super) type Ready<'a> = Option<(&'a mut Kit, &'a crate::params::ParamSnapshot)>;
 
+/// A kit's records at their end (`KitDoor::kit_end`): what a whole kit
+/// costs the plan, none if absent, and whether a value read as another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KitEnd {
+    pub cost: Option<KitBytes>,
+    pub lossy: bool,
+}
+
 /// `KitDoor::kit_end`'s entry.
-type KitEnd = fn(&KitScan, Ready<'_>, &mut bool) -> Result<Option<KitBytes>, FileError>;
+type KitEndFn = fn(&KitScan, Ready<'_>) -> Result<KitEnd, FileError>;
 
 /// What a slot load does with a DRUM entry's kit (ADR 0391).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -212,7 +220,7 @@ pub struct KitDoor {
     land_slot: fn(&mut Project, PartId, SlotId, KitLanding),
     restart: fn(&mut KitScan, Option<&mut Kit>),
     lands_unsaved: fn(&Project, super::PartSource) -> bool,
-    kit_end: KitEnd,
+    kit_end: KitEndFn,
     same_kit: fn(Option<&[u8]>, &crate::preset::Sound, Option<&Kit>) -> bool,
 }
 
@@ -385,15 +393,11 @@ impl KitDoor {
     /// closed, nothing.
     #[inline(never)]
     #[optimize(size)]
-    pub(super) fn kit_end(
-        scan: &KitScan,
-        ready: Ready<'_>,
-        lossy: &mut bool,
-    ) -> Result<Option<KitBytes>, FileError> {
-        Self::with(|door| (door.kit_end)(scan, ready, &mut *lossy)).unwrap_or_else(|| {
-            *lossy |= scan.lossy;
-            Ok(None)
-        })
+    pub(super) fn kit_end(scan: &KitScan, ready: Ready<'_>) -> Result<KitEnd, FileError> {
+        Self::with(|door| (door.kit_end)(scan, ready)).unwrap_or(Ok(KitEnd {
+            cost: None,
+            lossy: scan.lossy,
+        }))
     }
 
     /// A slot's kit records `tail` are the ones `sound` and `kit` would
