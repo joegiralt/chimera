@@ -28,11 +28,13 @@ pub mod said {
 use chimera_hal::Controls;
 
 use crate::project::{
-    Confirmed, LibraryKit, LibraryPart, NeedsConfirm, PartSource, Pending, Project, ProjectSource,
-    Target, TemplateCrc,
+    Confirmed, KitLoss, LibraryKit, LibraryPart, NeedsConfirm, PartId, PartSource, Pending,
+    Project, ProjectSource, SlotKit, Target, TemplateCrc,
 };
 use crate::ui::hold::Presses;
 use crate::ui::list_turn;
+
+use said::Said;
 
 use super::prompt::{Choice, KitAnswer, LibraryAnswer, LoadAnswer, ReloadAnswer, ReplaceAnswer};
 
@@ -50,14 +52,46 @@ pub type PartAsk = Asked<PartSource, ReplaceAnswer>;
 /// SAVE PART FIRST / RELOAD / CANCEL.
 pub type ReloadAsk = Asked<PartSource, ReloadAnswer>;
 /// A library Sound's prompt, one state for its two questions (ADR
-/// 0305): why it asks is data, so the prompts' dispatch has one arm.
+/// 0305): why it asks is data, so the prompts' dispatch has one arm. A
+/// slot load's kit question is the same one (ADR 0402).
 #[derive(Debug)]
 pub enum LibraryAsk {
     /// The Part's Sound is edited: SAVE PART FIRST / REPLACE / CANCEL.
     Sound(Asked<LibraryPart, LibraryAnswer>),
     /// The Part's kit is in no library file: REPLACE / CANCEL, opening
-    /// on CANCEL. No save first: a slot holds no kit.
-    Kit(Pending<LibraryKit>, Choice<KitAnswer>),
+    /// on CANCEL. No save first: no slot save would keep it, or the
+    /// Sound's question offered one already.
+    Kit(KitPending, Choice<KitAnswer>),
+}
+
+/// The load a kit's question holds.
+#[derive(Debug)]
+pub enum KitPending {
+    Library(Pending<LibraryKit>),
+    Slot(Pending<SlotKit>),
+}
+
+impl KitPending {
+    pub fn part(&self) -> PartId {
+        match self {
+            KitPending::Library(load) => load.source().part(),
+            KitPending::Slot(load) => load.source().source().part,
+        }
+    }
+
+    fn confirm(self, project: &Project, yes: Said<KitLoss>) -> KitGo {
+        match self {
+            KitPending::Library(load) => KitGo::Library(load.confirm(project, yes.library())),
+            KitPending::Slot(load) => KitGo::Slot(load.confirm(project, yes.slot())),
+        }
+    }
+}
+
+/// A load whose kit's question said REPLACE.
+#[derive(Debug)]
+pub enum KitGo {
+    Library(Confirmed<LibraryKit>),
+    Slot(Confirmed<SlotKit>),
 }
 
 /// What a library prompt's answer leaves.
@@ -65,7 +99,7 @@ pub enum LibraryAsk {
 pub enum LibraryReply {
     Sound(Reply<LibraryPart, LibraryAnswer>),
     /// REPLACE's confirmation, or CANCEL.
-    Kit(Option<Confirmed<LibraryKit>>),
+    Kit(Option<KitGo>),
 }
 
 impl LibraryAsk {
@@ -73,8 +107,8 @@ impl LibraryAsk {
         LibraryAsk::Sound(Asked::new(n))
     }
 
-    pub fn kit(n: NeedsConfirm<LibraryKit>) -> Self {
-        LibraryAsk::Kit(n.into_pending(), Choice::new())
+    pub fn kit(load: KitPending) -> Self {
+        LibraryAsk::Kit(load, Choice::new())
     }
 
     /// A frame's keys: still open, or answered against the target as it

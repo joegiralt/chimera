@@ -174,3 +174,106 @@ fn a_dropped_kit_question_drops_the_stale_parts_question() {
         "the dropped Stale Parts' question never pops"
     );
 }
+
+/// P1 an ALGO Part keeping an edited kit from DRUM, `edited` or not, on a
+/// slot P2 plays too; the browser open on P1, and a DRUM slot to load,
+/// whose kit is its own.
+fn slot_rig(edited: bool) -> (Rig, chimera_core::project::PartSource) {
+    use chimera_core::dsp::drum::types::{Machine, PadId};
+    use chimera_core::project::test_support::save_part_to;
+    use chimera_core::project::{PartFrom, PartSource, ReplaceGuard};
+    let mut rig = kit_rig();
+    let template = rig.ui.template();
+    let project = rig.ui.project_mut();
+    let drum = project.pool().first_free().unwrap();
+    save_part_to(project, P1, drum);
+    project
+        .kit_mut(P1)
+        .pad_mut(PadId::ALL[1])
+        .set_machine(Machine::PlainNoise.into());
+    let mut sound = Sound::init(EngineType::Algo);
+    sound.name = SoundName::new("SHARED").unwrap();
+    let shared = project.pool().first_free().unwrap();
+    project.pool_store(shared, &sound).unwrap();
+    for part in [P1, PartId::ALL[1]] {
+        let src = PartSource {
+            part,
+            from: PartFrom::Slot(shared),
+        };
+        let checked = match ReplaceGuard::check(project, template, src) {
+            Ok(checked) => checked,
+            Err(needs) => needs.into_pending().anyway(project),
+        };
+        project.replace_part(checked).unwrap();
+    }
+    if edited {
+        rig.edit_part();
+    }
+    let src = PartSource {
+        part: P1,
+        from: PartFrom::Slot(drum),
+    };
+    (rig, src)
+}
+
+/// A slot load over a kit kept out of play asks the library's kit
+/// question (ADR 0402): CANCEL loads nothing, REPLACE lands the slot's.
+#[test]
+fn a_slot_load_over_a_kit_out_of_play_asks_about_it() {
+    let (mut rig, src) = slot_rig(false);
+    let kept = *rig.ui.project().kit(P1);
+    rig.ui.load_for_test(src);
+    let (question, why) = rig.ui.prompt_words_for_test().unwrap();
+    assert_eq!(
+        (question.as_str(), why.as_str()),
+        ("LOAD INTO P1?", "KIT NOT IN LIBRARY")
+    );
+    // It opens on CANCEL.
+    tap(&mut rig.ui, ButtonId::Edit);
+    assert!(!rig.ui.prompt_open());
+    let project = rig.ui.project();
+    assert_eq!(project.part(P1).sound.engine(), EngineType::Algo);
+    assert_eq!(*project.kit(P1), kept);
+    rig.ui.load_for_test(src);
+    rig.turn(EncoderId::A, -1);
+    tap(&mut rig.ui, ButtonId::Edit);
+    assert!(!rig.ui.prompt_open());
+    let project = rig.ui.project();
+    assert_eq!(project.part(P1).sound.engine(), EngineType::Drum);
+    assert_ne!(*project.kit(P1), kept, "the slot's kit");
+}
+
+/// The Sound edited too: SAVE PART FIRST saves it, then the kit's question
+/// (once: no loop), and the Stale Parts' after that, whichever its answer.
+/// REPLACE under the first asks the kit's too.
+#[test]
+fn a_slot_load_asks_about_the_sound_then_the_kit() {
+    for replace in [false, true] {
+        let (mut rig, src) = slot_rig(true);
+        rig.ui.load_for_test(src);
+        assert_eq!(kit_asked(&rig), Some(false), "the Sound's first");
+        // SAVE PART FIRST is the pill it opens on.
+        tap(&mut rig.ui, ButtonId::Edit);
+        assert_eq!(kit_asked(&rig), Some(true), "then the kit's");
+        if replace {
+            rig.turn(EncoderId::A, -1);
+        }
+        tap(&mut rig.ui, ButtonId::Edit);
+        assert_eq!(
+            rig.ui.prompt_kind_for_test(),
+            Some(AskKind::UpdateStale),
+            "P2's slot moved on"
+        );
+        let want = if replace {
+            EngineType::Drum
+        } else {
+            EngineType::Algo
+        };
+        assert_eq!(rig.ui.project().part(P1).sound.engine(), want);
+    }
+    let (mut rig, src) = slot_rig(true);
+    rig.ui.load_for_test(src);
+    rig.turn(EncoderId::A, 1);
+    tap(&mut rig.ui, ButtonId::Edit);
+    assert_eq!(kit_asked(&rig), Some(true), "REPLACE, then the kit's");
+}

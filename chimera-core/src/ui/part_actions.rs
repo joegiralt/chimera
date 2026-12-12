@@ -1,7 +1,10 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use crate::project::{self, Confirmed, Line, PartFrom, PartId, PartSource, ReplaceGuard, SceneAsk};
+use crate::project::{
+    self, Confirmed, Line, PartFrom, PartId, PartSource, ReplaceError, ReplaceGuard, SceneAsk,
+    SlotKit,
+};
 
 use super::UiState;
 use super::nav::{Browse, Location, PartChain, SettingsAt};
@@ -9,7 +12,7 @@ use super::settings::job::Job;
 use super::settings::part::{Offer, PartCmd, slot_of};
 use super::settings::prompt;
 use super::settings::prompt::ReplaceTo;
-use super::settings::replace::{Asked, Guarded, PartAsk};
+use super::settings::replace::{Asked, Guarded, KitPending, LibraryAsk, PartAsk};
 use super::settings::{Act, Ask, NamingFor};
 use super::{browser, busy};
 
@@ -23,22 +26,38 @@ impl UiState {
     }
 
     /// A confirmed replace; on the Sound rung, then the Part's pages. A
-    /// refused one says why and stays.
+    /// refused one says why and stays, and one that would lose a kit asks
+    /// about it (ADR 0402).
     pub(super) fn replace(&mut self, c: Confirmed<PartSource>) {
-        let part = c.target().part;
-        let was = self.active_chain();
-        if let Err(e) = self.project.replace_part(c) {
-            return self.error(Line::new(prompt::refused(&e)));
-        }
-        self.landed(part, was);
+        let (part, was) = (c.target().part, self.active_chain());
+        let done = self.project.replace_part(c);
+        self.replaced(part, was, done);
     }
 
-    /// SAVE PART FIRST's replace, then what the save left Stale.
+    /// The kit's question answered REPLACE.
+    pub(super) fn replace_kit(&mut self, load: Confirmed<SlotKit>) {
+        let (part, was) = (load.target().source().part, self.active_chain());
+        let done = self.project.replace_kit(load);
+        self.replaced(part, was, done);
+    }
+
+    fn replaced(&mut self, part: PartId, was: PartChain, done: Result<(), ReplaceError>) {
+        match done {
+            Ok(()) => self.landed(part, was),
+            Err(ReplaceError::Kit(asked)) => {
+                let kit = KitPending::Slot(asked.into_pending());
+                self.ask(Ask::LoadLibrary(LibraryAsk::kit(kit)));
+            }
+            Err(why) => self.error(Line::new(prompt::refused(&why))),
+        }
+    }
+
+    /// SAVE PART FIRST's replace, then what the save left Stale: after the
+    /// kit's question, if that opened.
     pub(super) fn replace_then(&mut self, c: Confirmed<PartSource>, stale: Option<Ask>) {
         self.replace(c);
-        if let Some(x) = stale {
-            self.ask(x);
-        }
+        let waits = self.modal.is_some();
+        self.stale_after(waits, stale);
     }
 
     /// After `part`'s Sound was replaced: from the Sound rung, its pages.

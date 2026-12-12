@@ -12,9 +12,10 @@ use crate::params::EngineType;
 use crate::storage::{Event, FileError, ReadTag, RecordTag, RecordWriter, records_crc};
 
 use super::super::codec::{KitRead, fill_pad_sounds, put_kit, put_kit_sounds, put_kit_variety};
-use super::super::{Origin, PartId, PartSet, Project, SlotId};
+use super::super::{Origin, PartFrom, PartId, PartSet, PartSource, Project, SlotId};
 use super::{
-    FileKit, KitBytes, KitCrc, KitEnd, KitFound, KitLanding, KitMark, KitScan, KitSeen, Ready,
+    FileKit, KitBytes, KitCrc, KitEnd, KitFound, KitLanding, KitMark, KitRisk, KitScan, KitSeen,
+    Ready,
 };
 
 /// `kit`'s records, and their CRC: the mark of what was written.
@@ -38,6 +39,18 @@ pub(crate) fn kit_crc(kit: Option<&Kit>) -> KitCrc {
         put_kit_variety(w, kit)
     }))
 }
+
+/// Every `Kit::DEFAULT` a project may hold untouched on each Part, so with
+/// nothing to lose (chimera#107): each release's, today's last. When
+/// `Kit::DEFAULT` moves, add its CRC; never drop or change one a release
+/// shipped. 0.3.0 and before had no kits.
+const SHIPPED_DEFAULTS: [KitCrc; 2] = [
+    // 0.4.0: the TONE kit, TOM's NOISE 20 (`Kit::tone` has since moved to
+    // 10, which no build had as its default).
+    KitCrc(0x7D4E_D762),
+    // 0.4.1: the NIMBLE line (ADR 0387).
+    KitCrc(0x5227_7DEC),
+];
 
 /// A project Part's `KitVariety` record (`KitDoor::put_variety`).
 #[inline(never)]
@@ -105,23 +118,23 @@ pub(super) fn kit_moved(project: &Project, parts: PartSet, saving: PartId) -> Pa
         .fold(PartSet::EMPTY, PartSet::with)
 }
 
-/// `KitDoor::lands_unsaved`: a kit out of play (its Part plays another
-/// engine) is `KitState::Kept`, nothing to save first.
+/// `KitDoor::kit_risk`.
 #[inline(never)]
 #[optimize(size)]
-pub(super) fn lands_unsaved(project: &Project, src: super::super::PartSource) -> bool {
-    match src.from {
-        super::super::PartFrom::Slot(slot) => {
-            project
-                .pool
-                .get(slot)
-                .is_some_and(|entry| entry.engine() == EngineType::Drum)
-                && project.part(src.part).sound.engine() == EngineType::Drum
-                && slot_kit(project, slot).is_some()
-                && seen(project, src.part).unsaved()
-        }
-        super::super::PartFrom::Init(_) => false,
+pub(super) fn kit_risk(project: &Project, src: PartSource) -> Option<KitRisk> {
+    let PartFrom::Slot(slot) = src.from else {
+        return None;
+    };
+    slot_kit(project, slot)?;
+    if !seen(project, src.part).unsaved() {
+        return None;
     }
+    Some(match project.part(src.part).sound.engine() {
+        EngineType::Drum => KitRisk::InPlay,
+        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => {
+            KitRisk::OutOfPlay
+        }
+    })
 }
 
 /// `KitDoor::restart`.
@@ -313,8 +326,7 @@ fn scan_tail(tail: &[u8], kit: Option<&mut Kit>) -> Result<KitFound, FileError> 
 #[inline(never)]
 #[optimize(size)]
 pub(super) fn land_slot(project: &mut Project, id: PartId, slot: SlotId, how: KitLanding) {
-    let unsaved = how == KitLanding::Unasked && seen(project, id).unsaved();
-    if how == KitLanding::Keep || unsaved || project.part(id).sound.engine() != EngineType::Drum {
+    if how == KitLanding::Keep || project.part(id).sound.engine() != EngineType::Drum {
         return;
     }
     let Project {
@@ -346,7 +358,7 @@ pub(super) fn seen(p: &Project, id: PartId) -> KitSeen {
         Origin::Slot { slot, .. } => slot_kit(p, slot).is_some_and(|tail| tail_crc(tail) == crc),
         Origin::Init(_) => false,
     };
-    if crc == kit_crc(None) {
+    if SHIPPED_DEFAULTS.contains(&crc) {
         KitSeen::Default(crc)
     } else if in_slot {
         KitSeen::InSlot(crc)
@@ -366,7 +378,14 @@ mod tests {
     use chimera_midi::value::U7;
 
     use super::super::super::pool::entry_len;
-    use super::KitBytes;
+    use super::{KitBytes, SHIPPED_DEFAULTS, kit_crc};
+
+    /// `Kit::DEFAULT` moved: add its CRC, keep the old one (its projects
+    /// are out there; `kit_library_test`'s `shipped` loads each).
+    #[test]
+    fn todays_default_is_the_last_shipped() {
+        assert_eq!(SHIPPED_DEFAULTS.last(), Some(&kit_crc(None)));
+    }
 
     /// A kit that varies writes every record: `KitBytes::WHOLE` to the byte.
     #[test]

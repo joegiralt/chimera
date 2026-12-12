@@ -26,8 +26,8 @@ pub mod test_support;
 
 pub use codec::{ProjectCheck, ProjectDecoder, encode_new_project, encode_project, project_crc};
 pub use guard::{
-    Confirmed, DeleteTarget, Held, LibraryKit, NeedsConfirm, OverwriteTarget, Pending,
-    ProjectSource, Prompt, ReplaceGuard, SceneAsk, SceneSlot, Seen, Target, Witnessed,
+    Confirmed, DeleteTarget, Held, KitLoss, LibraryKit, NeedsConfirm, OverwriteTarget, Pending,
+    ProjectSource, Prompt, ReplaceGuard, SceneAsk, SceneSlot, Seen, SlotKit, Target, Witnessed,
 };
 pub(crate) use ids::bounded_index;
 pub use ids::{PartId, PartSet, SlotId};
@@ -35,8 +35,8 @@ pub(crate) use kit_library::kit_crc;
 #[cfg(feature = "bank2")]
 pub use kit_library::kit_door_ok;
 pub use kit_library::{
-    FileKit, KitBytes, KitCrc, KitDoor, KitEnd, KitFound, KitLanding, KitMark, KitPut, KitScan,
-    KitSeen, KitState, ReadKit,
+    FileKit, KitBytes, KitCrc, KitDoor, KitEnd, KitFound, KitLanding, KitMark, KitPut, KitRisk,
+    KitScan, KitSeen, KitState, ReadKit,
 };
 pub use kits::{FollowHold, Kits, PadLights};
 #[cfg(not(target_os = "none"))]
@@ -157,6 +157,27 @@ pub enum ReplaceError {
     Unreadable,
     /// A library load the pool has no room for; `None`: no slot free.
     Full(Option<PoolFull>),
+    /// The slot's kit would land over an unsaved one kept on a Part of
+    /// another engine: its question first, then `replace_kit` (ADR 0402).
+    Kit(NeedsConfirm<SlotKit>),
+}
+
+/// What a load itself can fail on, its guard passed. No wider: a caller
+/// whose slot can't fail `expect`s it, and prints only this.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LoadError {
+    SlotEmpty,
+    Unreadable,
+}
+
+impl From<LoadError> for ReplaceError {
+    #[inline(always)]
+    fn from(why: LoadError) -> Self {
+        match why {
+            LoadError::SlotEmpty => ReplaceError::SlotEmpty,
+            LoadError::Unreadable => ReplaceError::Unreadable,
+        }
+    }
 }
 
 /// The Parts a project names a controller map for: none without
@@ -474,20 +495,25 @@ impl Project {
     }
 
     /// Replaces the Part's Sound; its mix stays. Refused if the Part moved
-    /// since it was confirmed, or the slot emptied.
+    /// since it was confirmed, or the slot emptied, or with the question of
+    /// a kit it would lose (`ReplaceError::Kit`).
     #[optimize(size)]
     pub fn replace_part(&mut self, c: Confirmed<PartSource>) -> Result<(), ReplaceError> {
         if !c.holds(self) {
             return Err(ReplaceError::Changed);
         }
-        // The guard asked only over a DRUM Part's kit (ADR 0391 point 7).
-        let drum = self.part(c.target().part).sound.engine() == EngineType::Drum;
-        let landing = if drum {
-            KitLanding::Land
-        } else {
-            KitLanding::Unasked
-        };
-        self.load_part(c.target(), landing)
+        let src = c.target();
+        ReplaceGuard::slot_kit(self, c).map_err(ReplaceError::Kit)?;
+        Ok(self.load_part(src, KitLanding::Land)?)
+    }
+
+    /// `replace_part`, its kit's question answered REPLACE.
+    #[optimize(size)]
+    pub fn replace_kit(&mut self, load: Confirmed<SlotKit>) -> Result<(), ReplaceError> {
+        if !load.still(self) {
+            return Err(ReplaceError::Changed);
+        }
+        Ok(self.load_part(load.target().source(), KitLanding::Land)?)
     }
 
     /// A program change's load (ADR 0224), the one that needs no guard: it
@@ -529,7 +555,7 @@ impl Project {
                 core::mem::swap(&mut *part.sound, keep);
                 (part.loads, part.env) = (loads, env);
             }
-            return r;
+            return Ok(r?);
         }
         let part = &mut self.perf.parts[i];
         part.loads.bump();
@@ -548,7 +574,7 @@ impl Project {
             return Err(ReplaceError::Changed);
         }
         let landing = self.program_landing(src.part);
-        self.load_part(src, landing)
+        Ok(self.load_part(src, landing)?)
     }
 
     /// A program change's kit (ADR 0391 point 7), weighed before the load
@@ -566,17 +592,17 @@ impl Project {
 
     /// Only through `replace_part`, the program loads or a Part action.
     #[optimize(size)]
-    fn load_part(&mut self, src: PartSource, landing: KitLanding) -> Result<(), ReplaceError> {
+    fn load_part(&mut self, src: PartSource, landing: KitLanding) -> Result<(), LoadError> {
         self.bump();
         let part = &mut self.perf.parts[src.part.index()];
         // Cleared only once the load can't fail: a refused one keeps it.
         let kept = &mut self.kept[src.part.index()];
         match src.from {
             PartFrom::Slot(s) => {
-                let sound = self.pool.get(s).ok_or(ReplaceError::SlotEmpty)?;
+                let sound = self.pool.get(s).ok_or(LoadError::SlotEmpty)?;
                 sound
                     .decode_into(&mut part.sound)
-                    .map_err(|_| ReplaceError::Unreadable)?;
+                    .map_err(|_| LoadError::Unreadable)?;
                 kept.clear();
                 sound.keep_map(kept);
                 part.origin = Origin::Slot {

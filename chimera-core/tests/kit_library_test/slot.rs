@@ -279,17 +279,14 @@ fn a_library_load_dedupes_on_the_sound_and_its_kit() {
     assert_eq!(*other.kit(P2), kit, "the file's kit lands");
 }
 
-/// An ALGO Part keeping an edited kit from DRUM: the kit is out of play
-/// (`KitState::Kept`), so a DRUM slot's load asks nothing. Asking would
-/// never end: an ALGO slot holds no kit, so SAVE PART FIRST can't keep it.
-/// So the load keeps the Part's kit, not the slot's (ADR 0391 point 7).
-#[test]
-fn a_kit_out_of_play_never_asks_before_a_slot_load() {
+/// P2 an ALGO Part keeping an edited kit from DRUM, in no file and not the
+/// slot's: the load of the DRUM slot it returns, and that slot's kit.
+fn out_of_play() -> (Box<Project>, TemplateCrc, PartSource, Kit) {
     let (mut proj, template) = drum_project();
     edit_kit(&mut proj, P1);
     let slot = saved_to_a_slot(&mut proj, P1);
+    let kit = *proj.kit(P1);
     init(&mut proj, template, P2, EngineType::Drum);
-    // Another kit than the slot's, in no file.
     edit_kit(&mut proj, P2);
     proj.kit_mut(P2).set_tonal(Tonal::Off);
     init(&mut proj, template, P2, EngineType::Algo);
@@ -297,14 +294,58 @@ fn a_kit_out_of_play_never_asks_before_a_slot_load() {
         part: P2,
         from: PartFrom::Slot(slot),
     };
+    (proj, template, src, kit)
+}
+
+/// Never SAVE PART FIRST: an ALGO slot can't hold the kit, so it would
+/// ask again for ever. The load asks the kit's own question instead, and
+/// touches nothing until it is answered (ADR 0402).
+#[test]
+fn a_slot_load_asks_about_a_kit_out_of_play() {
+    let (mut proj, template, src, slot_kit) = out_of_play();
     let kept = *proj.kit(P2);
-    let confirmed = ReplaceGuard::check(&proj, template, src);
-    assert!(
-        confirmed.is_ok(),
-        "a kit out of play has nothing to save first"
-    );
-    proj.replace_part(confirmed.unwrap()).unwrap();
-    assert_eq!(*proj.kit(P2), kept, "the Part keeps its edited kit");
+    let sound = ReplaceGuard::check(&proj, template, src).expect("no SAVE PART FIRST");
+    let Err(ReplaceError::Kit(asked)) = proj.replace_part(sound) else {
+        panic!("the kit's question");
+    };
+    assert_eq!(asked.prompt(), Prompt::KitUnsaved);
+    assert_eq!(proj.part(P2).sound.engine(), EngineType::Algo, "no load");
+    assert_eq!(*proj.kit(P2), kept, "no kit lost");
+    // REPLACE: the slot's Sound and its kit.
+    let confirmed = asked.into_pending().anyway(&proj);
+    proj.replace_kit(confirmed).unwrap();
+    assert_eq!(proj.part(P2).sound.engine(), EngineType::Drum);
+    assert_eq!(*proj.kit(P2), slot_kit);
+    assert_eq!(part_status(&proj, P2), PartStatus::Clean);
+}
+
+/// The Sound edited while the kit's question was open: REPLACE answered
+/// about the kit alone, so it is refused.
+#[test]
+fn a_sound_edited_under_the_kits_question_refuses_the_load() {
+    let (mut proj, template, src, _) = out_of_play();
+    let sound = ReplaceGuard::check(&proj, template, src).expect("no SAVE PART FIRST");
+    let Err(ReplaceError::Kit(asked)) = proj.replace_part(sound) else {
+        panic!("the kit's question");
+    };
+    proj.edit_part(P2).sound.params.filter.cutoff *= 0.5;
+    let confirmed = asked.into_pending().anyway(&proj);
+    assert_eq!(proj.replace_kit(confirmed), Err(ReplaceError::Changed));
+    assert_eq!(proj.part(P2).sound.engine(), EngineType::Algo);
+}
+
+/// A slot with no kit leaves the Part's, so it asks nothing.
+#[test]
+fn a_slot_with_no_kit_asks_nothing_about_one_out_of_play() {
+    let (mut proj, template, src, _) = out_of_play();
+    let kept = *proj.kit(P2);
+    let bare = chimera_core::project::SlotId::ALL[20];
+    proj.pool_store(bare, &Sound::init(EngineType::Drum))
+        .unwrap();
+    let from = PartFrom::Slot(bare);
+    let confirmed = ReplaceGuard::check(&proj, template, PartSource { from, ..src }).unwrap();
+    proj.replace_part(confirmed).unwrap();
+    assert_eq!(*proj.kit(P2), kept);
 }
 
 /// The slot's first `Kit` record in `proj`'s project file, changed by

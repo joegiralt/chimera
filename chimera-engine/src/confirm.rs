@@ -15,8 +15,8 @@ use chimera_hal::{ButtonId, Controls, PART_BUTTONS};
 use crate::boot::RomDfu;
 use crate::orbit::RINGS;
 use crate::project::{
-    DeleteTarget, Held, LibraryKit, LibraryPart, OverwriteTarget, PartSource, ProjectSource,
-    SceneSlot, Witnessed,
+    DeleteTarget, Held, KitLoss, LibraryKit, LibraryPart, OverwriteTarget, PartSource,
+    ProjectSource, SceneSlot, SlotKit, Witnessed,
 };
 
 /// A key's press: a tap acts on release, a hold fires once while down.
@@ -145,8 +145,8 @@ answers!(ReplaceAnswer { SavePartFirst, Replace, Cancel } Three);
 answers!(ReloadAnswer { SavePartFirst, Reload, Cancel } Three);
 answers!(LibraryAnswer { SavePartFirst, Replace, Cancel } Three);
 answers!(
-    /// A library load over a kit in no library file (ADR 0305): no save
-    /// first, as no slot holds a kit.
+    /// A load over a kit in no library file that no slot save can keep (ADR
+    /// 0305, 0402): no save first.
     KitAnswer { Replace, Cancel } Two, start 1
 );
 answers!(
@@ -252,7 +252,7 @@ commits!(
     ReplaceAnswer => Replace, PartSource;
     ReloadAnswer => Reload, PartSource;
     LibraryAnswer => Replace, LibraryPart;
-    KitAnswer => Replace, LibraryKit;
+    KitAnswer => Replace, KitLoss;
     LoadAnswer => LoadAnyway, ProjectSource;
     DeleteAnswer => Delete, DeleteTarget;
     ClearAnswer => Clear, OverwriteTarget;
@@ -291,6 +291,20 @@ pub struct Said<T>(PhantomData<T>);
 impl<T> Said<T> {
     fn new() -> Self {
         Said(PhantomData)
+    }
+}
+
+impl Said<KitLoss> {
+    /// The yes to a library load's kit question.
+    #[inline(always)]
+    pub fn library(self) -> Said<LibraryKit> {
+        Said::new()
+    }
+
+    /// The yes to a slot load's.
+    #[inline(always)]
+    pub fn slot(self) -> Said<SlotKit> {
+        Said::new()
     }
 }
 
