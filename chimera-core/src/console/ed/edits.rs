@@ -102,18 +102,19 @@ impl Queued {
     };
 
     /// As it lands on Part `at`: a default read at the pass, under the
-    /// choices the Part has then (a TYPE queued before it counts).
+    /// choices the Part has then (a TYPE queued before it counts); refused
+    /// where the cell has none it could store.
     #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.land"))]
-    fn land(self, ui: &mut UiState, at: PartId) -> Pending {
+    fn land(self, ui: &mut UiState, at: PartId) -> Result<Pending, Line> {
         let to = match self.want {
             Want::To(to) => to,
-            Want::Fresh => fresh_to(ui, at, self.addr),
+            Want::Fresh => fresh_to(ui, at, self.addr).ok_or(Line::new(NO_DEFAULT.get()))?,
         };
-        Pending {
+        Ok(Pending {
             taken: self.taken,
             addr: self.addr,
             to,
-        }
+        })
     }
 }
 
@@ -136,7 +137,7 @@ struct Pending {
 /// under the Part's choices, a pad cell's under its own pad's; else its
 /// spec's. Read with the pad selected, as its turn lands.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.fresh_to"))]
-fn fresh_to(ui: &mut UiState, at: PartId, a: EdAddr) -> To {
+fn fresh_to(ui: &mut UiState, at: PartId, a: EdAddr) -> Option<To> {
     let cell = a.param();
     let was = ui.project().selected_pad(at);
     if let Some(pad) = a.pad() {
@@ -147,18 +148,25 @@ fn fresh_to(ui: &mut UiState, at: PartId, a: EdAddr) -> To {
     let fresh = crate::ui::feel::fresh::default_in(ui, at, cell);
     #[cfg(not(feature = "push-encoders"))]
     let fresh = None;
-    let value = fresh
-        .or_else(|| cell.spec().map(|spec| spec.default))
-        .unwrap_or_default();
+    let value = fresh.or_else(|| cell.spec().map(|spec| spec.default));
+    // The cell as its pad's page shows it: a choice stores its option's index.
+    let names = fmt_of(ui, a).and_then(super::describe::names);
     ui.project_mut().select_pad(at, was);
-    // A choice stores its option's index.
-    let names = fmt_of(ui, a)
-        .and_then(super::describe::names)
-        .unwrap_or(&[]);
+    match names {
+        Some(names) => option_of(value?, names.len()).map(To::Opt),
+        None => value.map(To::Num),
+    }
+}
+
+/// `value` as one of `count` options: a whole number below `count`. Each
+/// option compared exactly, not a float-to-int cast (the cast ratchet,
+/// chimera#3): a choice has a few dozen at most.
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.edits.option_of"))]
+fn option_of(value: f32, count: usize) -> Option<OptIndex> {
     (0..=u8::MAX)
-        .take(names.len())
-        .find(|&option| f32::from(option).to_bits() == value.to_bits())
-        .map_or(To::Num(value), |option| To::Opt(OptIndex::new(option)))
+        .take(count)
+        .find(|&index| f32::from(index).to_bits() == value.to_bits())
+        .map(OptIndex::new)
 }
 
 /// A set's value: a choice's option, or a continuous param's number.
@@ -520,8 +528,11 @@ impl EdState {
             if let Some(&queued) = self.items.get(i)
                 && let Some(at) = queued.taken.lands(ui)
             {
-                let landing = queued.land(ui, at);
-                if let Some(why) = turn(ui, at, landing) {
+                let refused = match queued.land(ui, at) {
+                    Ok(landing) => turn(ui, at, landing),
+                    Err(why) => Some(why),
+                };
+                if let Some(why) = refused {
                     self.refuse(at, queued.addr, why, false);
                 }
             }
@@ -587,10 +598,10 @@ impl EdState {
             return Err(StoredRefusal::NotHere);
         }
         let val = match fmt_of(ui, addr).and_then(super::describe::names) {
-            Some(_) if v.fract() == 0.0 && (0.0..=255.0).contains(&v) => {
-                EdValue::Index(OptIndex::new(v as u8))
-            }
-            Some(_) => return Err(StoredRefusal::Set(SetRefusal::NoSuchOption)),
+            Some(_) => match option_of(v, usize::from(u8::MAX) + 1) {
+                Some(index) => EdValue::Index(index),
+                None => return Err(StoredRefusal::Set(SetRefusal::NoSuchOption)),
+            },
             None => EdValue::Num(v, super::super::Word::new(b"")),
         };
         resolve(ui, addr, val)
@@ -900,6 +911,10 @@ lit!(
 );
 lit!(TAKES_A_NUMBER = "takes a number");
 lit!(TAKES_A_NAME = "takes one of its names");
+lit!(
+    /// `ed set <addr> default` where the cell has no default it could store.
+    NO_DEFAULT = "NO DEFAULT"
+);
 lit!(ROUTE_UNBUILT = "ERR ed route is not in this build\n");
 lit!(PROJECTS_UNBUILT = "ERR ed projects is not in this build\n");
 lit!(PROJECT_UNBUILT = "ERR ed project is not in this build\n");
