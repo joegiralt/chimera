@@ -119,12 +119,11 @@ impl ProjectCmd {
         } else if is(LOAD.bytes()) {
             // A match, not `and_then(uint)`: that instance's name matches
             // the tuning group's glob, S0-S3's.
-            let n = |w: Option<&[u8]>| match w {
-                Some(w) => chimera_theory::tuning::uint(w),
+            let id = match words.next() {
+                Some(w) => chimera_theory::tuning::uint(w).and_then(ProjectId::new),
                 None => None,
             };
-            let id = n(words.next()).and_then(ProjectId::new);
-            let generation = n(words.next()).map(Generation::new);
+            let generation = words.next().and_then(generation);
             let (Some(id), Some(generation)) = (id, generation) else {
                 return Err(ProjectRefusal::Usage);
             };
@@ -148,6 +147,28 @@ impl ProjectCmd {
             Some(_) => Err(ProjectRefusal::Usage),
         }
     }
+}
+
+/// A generation: any number a `u32` holds, as a fresh pair starts anywhere
+/// in one (`Generation::seed_fresh`). `tuning::uint` ends at nine digits.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_ed.project.generation")
+)]
+fn generation(digits: &[u8]) -> Option<Generation> {
+    if digits.is_empty() {
+        return None;
+    }
+    let mut number = 0_u32;
+    for byte in digits {
+        if !byte.is_ascii_digit() {
+            return None;
+        }
+        number = number
+            .checked_mul(10)?
+            .checked_add(u32::from(byte - b'0'))?;
+    }
+    Some(Generation::new(number))
 }
 
 /// Why the box wouldn't take `c` now, said at once (the UI pass checks it

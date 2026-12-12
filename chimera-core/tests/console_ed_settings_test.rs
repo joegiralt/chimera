@@ -18,7 +18,7 @@ use chimera_core::console::{
 };
 use chimera_core::name::is_name_byte;
 use chimera_core::project::{LoadLink, PartId, ProjectStatus};
-use chimera_core::storage::{Card, SystemSettings, SystemSync};
+use chimera_core::storage::{Card, Generation, SystemSettings, SystemSync};
 use chimera_core::ui::block_def::SlotBinding;
 use chimera_core::ui::settings::CardCx;
 use chimera_core::ui::settings::tree::{Kind, ROOT, Row};
@@ -578,6 +578,20 @@ fn project_commands_parse_and_refuse() {
         ask(&mut f, "ed project load 3 1\n"),
         "ERR ed project load has no such id at that gen: ed projects\n"
     );
+    // A fresh pair's generation starts anywhere in a `u32`
+    // (`Generation::seed_fresh`), so its ten digits are one too.
+    for generation in ["1329986286", "4294967295"] {
+        assert_eq!(
+            ask(&mut f, &format!("ed project load 3 {generation}\n")),
+            "ERR ed project load has no such id at that gen: ed projects\n",
+            "{generation}"
+        );
+    }
+    assert_eq!(
+        ask(&mut f, "ed project load 3 4294967296\n"),
+        "ERR ed project takes save, saveas <name> or load <id> <gen> [discard]\n",
+        "past a generation"
+    );
 }
 
 /// `ed projects` while the card is BUSY waits for the job, and the answer
@@ -656,6 +670,30 @@ fn projects_save_saveas_and_load_go_through_the_boxs_card_work() {
     r.pass();
     assert_eq!(r.loaded(), song);
     assert_eq!(r.f.ui.project().meta().name().as_str(), "MY SONG");
+}
+
+/// A project whose file started counting past nine digits loads by the
+/// generation its own listing says.
+#[test]
+fn a_ten_digit_generation_loads() {
+    let mut rig = Rig::new();
+    Generation::seed_fresh(1_329_986_286);
+    assert_eq!(rig.ask("ed project saveas FIRST\n"), "OK queued\n");
+    rig.pass();
+    let first = rig.loaded();
+    assert_eq!(rig.ask("ed project saveas SECOND\n"), "OK queued\n");
+    rig.pass();
+    assert_ne!(rig.loaded(), first);
+    assert_eq!(rig.ask("ed projects\n"), "OK queued\n");
+    rig.pass();
+    let (id, generation) = rig.listed("FIRST");
+    assert_eq!(generation.to_string(), "1329986286");
+    assert_eq!(
+        rig.ask(&format!("ed project load {id} {generation}\n")),
+        "OK queued\n"
+    );
+    rig.pass();
+    assert_eq!(rig.loaded(), first);
 }
 
 /// A load whose listing moved between the answer and its pass writes
