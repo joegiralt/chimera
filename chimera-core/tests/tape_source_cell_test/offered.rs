@@ -520,14 +520,18 @@ fn an_unreadable_file_is_no_row_to_come_back_to() {
     assert_eq!(card_row(&rig), Some(stem(&second)), "past it");
 }
 
-/// `Way::picky` is `plays` over every shape.
+/// `Takes::picky` is `plays` over every shape.
 #[test]
 fn picky_is_what_plays_refuses() {
     for way in Way::ALL {
-        let refuses = (0..=u8::MAX)
-            .filter_map(Shape::from_code)
-            .any(|shape| !way.plays(shape));
-        assert_eq!(way.picky(), refuses, "{way:?}");
+        let (machine, direction, _) = way.parts();
+        for tron in [Tron::Off, Tron::On] {
+            let takes = Takes::of(machine, direction, tron);
+            let refuses = (0..=u8::MAX)
+                .filter_map(Shape::from_code)
+                .any(|shape| !takes.plays(shape));
+            assert_eq!(takes.picky(), refuses, "{takes:?}");
+        }
     }
 }
 

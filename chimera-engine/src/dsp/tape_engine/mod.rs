@@ -109,8 +109,8 @@ pub use oneshot::SliceCode;
 pub use params::{
     Choice, DIRECTION_NAMES, Direction, Drift, FADE_HOLD, KeyMode, MACHINE_NAMES, MODEL_NAMES,
     MachineIndex, NeedsRam, RetiredModel, Retrig, STRETCH_DEFAULTS, Seeks, StretchKnobs,
-    StretchType, TAPE_ENGINE_SPECS, TapeEngineParams, TapeMachine, TapeModel, Tron, Way, Wow,
-    at_root, backward, cuts, drag_s, fade_default, jogs, needs_ram, reads,
+    StretchType, TAPE_ENGINE_SPECS, Takes, TapeEngineParams, TapeMachine, TapeModel, Tron, Way,
+    Wow, at_root, backward, cuts, drag_s, fade_default, jogs, needs_ram, reads,
 };
 
 // Each model's bill: its measured worst a sample, the M7's static count
@@ -529,6 +529,15 @@ impl Tape {
     /// `left` output samples, at least one and short of `OFF`'s word.
     fn rolling(left: u32) -> Tape {
         Tape(left.clamp(1, u32::MAX - 1))
+    }
+
+    /// `samples` output samples on: `None` if it ran out by then.
+    fn after(self, samples: u32) -> Option<Tape> {
+        match self.state() {
+            TapeState::Rolling(left) if left <= samples => None,
+            TapeState::Rolling(left) => Some(Tape::rolling(left - samples)),
+            TapeState::Off | TapeState::Out => Some(self),
+        }
     }
 
     fn state(self) -> TapeState {
