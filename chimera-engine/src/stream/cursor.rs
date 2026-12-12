@@ -48,7 +48,8 @@ const _: () = assert!(
 );
 
 const CF: u32 = CHUNK_FRAMES.get();
-const BLOCK: u32 = BLOCK_SIZE as u32;
+/// A block's frames, as `u32`.
+pub(crate) const BLOCK: u32 = BLOCK_SIZE as u32;
 /// Taps after a read's own frame.
 const AFTER: u32 = 2;
 const AFTER_F: Frames = Frames::new(AFTER);

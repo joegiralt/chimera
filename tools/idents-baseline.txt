@@ -1163,7 +1163,7 @@ chimera-engine/src/dsp/tape_engine/stretch/mod.rs 10
 chimera-engine/src/dsp/tape_engine/stretch/period.rs 77
 chimera-engine/src/dsp/tape_engine/views.rs 16
 chimera-engine/src/dsp/tape_engine/warble.rs 1
-chimera-engine/src/dsp/tape_engine/wave.rs 36
+chimera-engine/src/dsp/tape_engine/wave.rs 35
 chimera-engine/src/dsp/tape_engine/window.rs 8
 chimera-engine/src/dsp/va/blep.rs 16
 chimera-engine/src/dsp/va/combine.rs 55

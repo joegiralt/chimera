@@ -37,7 +37,7 @@ The pull requests here work like this:
 - It says what changed and how it was checked.
 - Commit messages are short and plain, with no `fix:`-style prefixes.
 - `just check` passes first.
-- Nothing private goes in: `python3 -I tools/oss_export.py scan .
+- Nothing private goes in: `cargo run -q -p chimera-tools -- scan .
   --no-deny` fails on emails, keys, home paths, audio and patch banks, and
   CI runs it. Run it before each push: it reads the last commit and the
   working tree, not the commits before.

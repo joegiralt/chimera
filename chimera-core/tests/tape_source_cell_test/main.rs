@@ -11,7 +11,7 @@ mod common;
 #[path = "../screen/mod.rs"]
 mod screen;
 
-use chimera_core::dsp::tape_engine::Way;
+use chimera_core::dsp::tape_engine::{Takes, Tron, Way};
 use core::ops::ControlFlow;
 
 use chimera_core::dsp::knobs::KnobPublisher;

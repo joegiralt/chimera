@@ -5,6 +5,7 @@
 //! host only and light, so CI's tools job builds it in seconds.
 
 mod budgets;
+mod factory_zip;
 mod file_size;
 mod headers;
 mod idents;
@@ -17,7 +18,9 @@ mod nm;
 mod private;
 mod ratchet;
 mod ratio;
+mod release;
 mod repo;
+mod scan;
 mod stack_depth;
 #[cfg(test)]
 mod testdir;
@@ -31,11 +34,15 @@ usage: chimera-tools COMMAND …
   bank2-budget SET ELF      bank 2 under its set's budget and its room; BANK2_LOWER, BANK2_RAISE likewise
   bank-row SET BIN ELF      one set's sizes, lines and deltas (`just bank-measure` builds every set)
   check-itcm ELF            ITCM holds only the residents tools/itcm-residents.txt lists
+  demos                     the release notes' demo list, from projects.toml
+  factory-zip PUB TAPES MAPS OUT  the card's factory set as one zip, or why not
   file-size                 .rs files over 1,000 lines warned, over 2,000 failed (ADR 0342)
   headers [--check]         write (or check) every published source's licence header (ADR 0330)
   idents …                  the single-letter names' ratchet (ADR 0342); `idents` alone for its usage
   lint-ratchet …            the clippy lints' per-file ratchets (ADR 0348); alone for its usage
   loop-count ELF SYMBOL     a render loop's cycles per sample
+  release-version V NRPN.json  the release, the workspace and the NRPN chart name one version
+  scan DIR [--no-deny]      the secrets and personal-data scan (ADR 0349)
   stack-depth STACK_BYTES   worst-case stack from a disassembly on stdin (ADR 0025)";
 
 /// Exit 1 if there is any error, else 0.
@@ -58,7 +65,11 @@ fn main() -> ExitCode {
         "bank2-budget" => budgets::bank2_main(rest),
         "bank-row" => budgets::bank_row_main(rest),
         "check-itcm" => itcm::main(rest),
+        "demos" => release::demos_main(),
+        "factory-zip" => factory_zip::main(rest),
         "loop-count" => loop_count::main(rest),
+        "release-version" => release::version_main(rest),
+        "scan" => scan::main(rest),
         "stack-depth" => stack_depth::main(rest),
         "file-size" => file_size::main(),
         "headers" => headers::main(rest),
