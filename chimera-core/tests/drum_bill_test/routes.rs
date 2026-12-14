@@ -142,7 +142,7 @@ fn a_kits_glide_bills_its_pads_not_the_masked_sound() {
     }
     let g = Gliding {
         filter: true,
-        fx: false,
+        ..Gliding::default()
     };
     let p = drum_init();
     let extra = Voice::drum_glide_extra(&p, &ModState::new(), g, kit_bill(&kit));

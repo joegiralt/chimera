@@ -321,26 +321,27 @@ fn the_model_reads_the_units_bursts() {
 
 /// The paced model over the unit: ALGO's and VA's bursts from silence at
 /// ADR 0404's and 0405's bills, ten voices each, as the shipping image
-/// paces them (rev V, 70ce5fe2, 2026-12-14; the peak of the burst's
-/// blocks). The model reads no burst under the unit by more than the
-/// whole table's 3.5, and none at the net.
+/// paces them (rev V, 2026-12-14, read twice; the peak of the burst's
+/// blocks). None models at the net. VA's eight keys model 5.4 under the
+/// unit, where the whole table holds 3.5: a VA start costs more than
+/// `VA_START` since its reach is read (ADR 0405), unfitted while the unit
+/// stays under the net.
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
 fn the_paced_model_covers_the_units_bursts() {
     use EngineType::{Algo, Va};
     for (engine, keys, unit) in [
-        (Algo, 8, 82.0),
-        (Algo, 10, 82.0),
-        (Algo, 12, 81.0),
-        (Algo, 14, 79.0),
+        (Algo, 8, 83.0),
+        (Algo, 10, 83.0),
+        (Algo, 12, 83.0),
+        (Algo, 14, 83.0),
         (Va, 8, 87.0),
-        (Va, 10, 88.0),
-        (Va, 12, 90.0),
+        (Va, 10, 87.0),
+        (Va, 12, 89.0),
         (Va, 14, 89.0),
     ] {
         let reads = worst(&burst(engine, CPU_HZ_REV_V, Drain::Paced, keys));
-        println!("PACED {engine:?} {keys}: {reads:.1} for {unit}");
         assert!(
             reads > unit - 6.0 && reads < 95.0,
             "{engine:?} {keys}: {reads:.1} for {unit}"
@@ -366,10 +367,9 @@ fn no_burst_reaches_the_load_net() {
                 // ninth voice ADR 0404 admits leaves its blocks room for
                 // one steal where 0.4.1's had two, so four keys wait for
                 // the cap. Unmeasured: no rev Y unit; the model reads
-                // rev V's ALGO bursts 8 over (`the_paced_model_covers`).
+                // rev V's ALGO bursts 7 over (`the_paced_model_covers`).
                 let late = hz == CPU_HZ_REV_Y && engine == EngineType::Algo && keys == 14;
                 let paced = if late {
-                    println!("LATE {keys}: {run:?}");
                     assert!(worst(&run) < 97.0, "{engine:?} {hz} {keys}: {run:?}");
                     &run[..CAP.min(run.len())]
                 } else {

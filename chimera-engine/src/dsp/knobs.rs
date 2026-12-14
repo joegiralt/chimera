@@ -414,6 +414,9 @@ const BEND_LAND: f32 = 1e-4;
 pub struct Gliding {
     pub filter: bool,
     pub fx: bool,
+    /// An ALGO operator's LEVEL: the sines' credit waits for it (ADR
+    /// 0404).
+    pub levels: bool,
 }
 
 /// A Part's knobs on their way to the stored values, as its voices play
@@ -570,6 +573,8 @@ impl Knobs {
             g.filter |= b == BlockRef::Filter
                 && (p == FilterParams::CUTOFF || p == FilterParams::RESONANCE);
             g.fx |= b == BlockRef::VoiceFx;
+            g.levels |= matches!(b, BlockRef::AlgoOp(_))
+                && p == crate::dsp::algo::params::AlgoOpParams::LEVEL;
         }
         g
     }

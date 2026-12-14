@@ -21,11 +21,10 @@ mod common;
 
 use chimera_core::addr::{BlockRead, BlockRef, Blocks, ParamAddr};
 use chimera_core::block::{ParamSpec, Smoothing};
-use chimera_core::dsp::knobs::{KNOBS, Knob, coeff};
+use chimera_core::dsp::knobs::{Gliding, KNOBS, Knob, coeff};
 use chimera_core::dsp::modal::ResonatorMode;
 use chimera_core::dsp::tape_engine::TapeMachine;
 use chimera_core::dsp::voice::Voice;
-use chimera_core::dsp::voice::gate::Glides;
 use chimera_core::params::EngineType;
 use chimera_core::preset::Sound;
 use chimera_core::project::PartId;
@@ -390,9 +389,9 @@ fn a_gliding_knob_is_billed_its_moving_path_until_it_lands() {
             let landed = steady + 3 * bill(&mut r) - 3 * before;
             let held = if name == "CUTOFF" || name == "RES" {
                 let sound = r.sound(0);
-                let gliding = Glides {
+                let gliding = Gliding {
                     filter: true,
-                    levels: false,
+                    ..Gliding::default()
                 };
                 Voice::withheld_credit(&sound.params, &sound.mod_state, gliding).0
             } else {

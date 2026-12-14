@@ -8,10 +8,7 @@
 
 use super::Instrument;
 use crate::MidiNote;
-use crate::addr::{BlockRef, Op, ParamAddr};
-use crate::dsp::algo::params::AlgoOpParams;
 use crate::dsp::voice::Voice;
-use crate::dsp::voice::gate::Glides;
 use crate::hw::{Cost, MAX_VOICES};
 use crate::project::PartId;
 use crate::voice_alloc::VoiceIdx;
@@ -125,18 +122,14 @@ impl Instrument {
     /// and a held MODAL note's restart on a new MODE (ADR 0400).
     pub(super) fn passing_in(&self, shared: &super::AudioShared) -> [Cost; MAX_VOICES] {
         // Each Part's credits its gliding knobs hold off (ADR 0404, 0112).
+        // Nothing to read while no knob moves: every block's case.
         let mut withheld = [Cost::ZERO; crate::hw::MAX_PARTS];
         let parts = self.knobs.iter().zip(&shared.parts);
         for (held, (knobs, sound)) in withheld.iter_mut().zip(parts) {
-            let levels = Op::ALL.into_iter().any(|op| {
-                let level = ParamAddr::new(BlockRef::AlgoOp(op), AlgoOpParams::LEVEL);
-                knobs.0.place(level).is_some_and(|(_, moving)| moving)
-            });
-            let gliding = Glides {
-                filter: knobs.0.gliding().filter,
-                levels,
-            };
-            *held = Voice::withheld_credit(&sound.params, &sound.mod_state, gliding);
+            let gliding = knobs.0.gliding();
+            if gliding.filter || gliding.levels {
+                *held = Voice::withheld_credit(&sound.params, &sound.mod_state, gliding);
+            }
         }
         core::array::from_fn(|v| {
             self.sounding[v].map_or(Cost::ZERO, |s| {

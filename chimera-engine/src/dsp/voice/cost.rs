@@ -32,7 +32,11 @@ impl Voice {
     /// 0112). None with the door closed, where none was taken. Inlined
     /// into bank 2's `passing_in`.
     #[inline(always)]
-    pub fn withheld_credit(params: &ParamSnapshot, mods: &ModState, gliding: gate::Glides) -> Cost {
+    pub fn withheld_credit(
+        params: &ParamSnapshot,
+        mods: &ModState,
+        gliding: crate::dsp::knobs::Gliding,
+    ) -> Cost {
         gate::through(|_| gate::kern::withheld(params, mods, gliding)).unwrap_or(Cost::ZERO)
     }
 

@@ -18,12 +18,12 @@
 //! Bank 2's, with the gate's bill: bank 1 passes its sum through
 //! `GateDoor::cost` and keeps it whole while the door is closed.
 
-use crate::dsp::algo::algorithms::plan;
 use crate::dsp::algo::kinds::OpKind;
 use crate::dsp::algo::waves::WaveId;
 use crate::dsp::engines::pitch_ramps;
 use crate::dsp::filter::clean::OpenTop;
 use crate::dsp::filter::{FilterKind, FilterMode};
+use crate::dsp::knobs::Gliding;
 use crate::dsp::modulator::{EnvSlot, EnvType, FuncMode};
 use crate::dsp::voice::Voice;
 use crate::hw::Cost;
@@ -124,7 +124,7 @@ impl Credit {
     /// What `of` took that still runs while knobs glide (ADR 0112): the
     /// filter's under a gliding CUTOFF or RES, the sines' under a gliding
     /// operator LEVEL (a table on its way to 0 still reads two).
-    pub(super) fn withheld(params: &ParamSnapshot, mods: &ModState, gliding: Glides) -> Credit {
+    pub(super) fn withheld(params: &ParamSnapshot, mods: &ModState, gliding: Gliding) -> Credit {
         if params.engine() != EngineType::Algo {
             return Credit::NONE;
         }
@@ -159,13 +159,13 @@ impl Credit {
     }
 
     /// Each sounding sine operator while every sounding table is one (the
-    /// kernel's `reads_one`): LEVEL above 0 or routed. None where the
-    /// kernel never takes that loop: a fast pitch route ramps the
-    /// increments (`render_ramped`), and a link read a sample late runs
-    /// sample by sample (`render_samples`).
+    /// kernel's `reads_one`): LEVEL above 0 or routed. None under a fast
+    /// pitch route, whose ramped kernel never takes that loop
+    /// (`render_ramped`). No pair of the 32 algorithms links a sample late
+    /// (`render_samples`), which `credit_test` holds: building the plan to
+    /// ask cost every Part's bill 1 % of a block on the unit.
     fn sines(params: &ParamSnapshot, mods: &ModState) -> Credit {
-        let (alg_a, alg_b) = params.algo.algs();
-        if pitch_ramps(mods) || plan(alg_a, alg_b).delayed != 0 {
+        if pitch_ramps(mods) {
             return Credit::NONE;
         }
         let routed = mods.algo_levels_routed();
@@ -189,15 +189,6 @@ impl Credit {
             Credit::NONE
         }
     }
-}
-
-/// Which of a Part's knobs glide toward their stored values.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Glides {
-    /// CUTOFF or RES.
-    pub filter: bool,
-    /// An operator's LEVEL.
-    pub levels: bool,
 }
 
 /// The engines whose chain rows read an unread ENV slot's saving.
