@@ -25,7 +25,7 @@ Bank 1 is frozen (ADR 0198) and holds every bill.
 | ENV type B in ENV mode on the VCA (ADR 0362) | ALGO 30 | B GLIDE − B CURVE: 48; 34 |
 
 3. The sines' credit MUST NOT be taken where the kernel never runs the one-table loop: under a fast pitch route (`pitch_ramps`, the ramped kernel). A link read a sample late would skip it too: no pair of the 32 algorithms has one, which `credit_test` holds, and the bill does not build the plan to ask (it read 1 to 2 % of a block on the unit).
-4. A knob glides to its stored value over some 250 blocks and its stage runs until it lands (ADR 0112). While a Part's CUTOFF or RES glides its voices MUST bill the filter's credit back, and while an operator LEVEL glides the sines' (`Credit::withheld`, a passing extra of each voice).
+4. A knob glides to its stored value over some 250 blocks and its stage runs until it lands (ADR 0112). While a Part's CUTOFF or RES glides its voices MUST bill the filter's credit back, and while an operator LEVEL glides the sines' (`Credit::withheld`, a passing extra of each voice), from the edit's own block: its bill is read before the knobs take the move (`Knobs::pending`).
 5. An unread LFO MUST NOT be credited: the LFO page runs its Part's LFOs for the playhead. A silent operator's prep (ADR 0375) is not: with the ENV term at 15, SEM and LP24 HOT leave no room. MODAL, TAPE and DRUM are not: no row of theirs reads a stage both ways.
 6. ADR 0366's start costs were fitted over the whole bills. `onset_in` MUST add what a note's bill has come down (`Voice::start_slack`) to the block's starts wherever it books the bill, and MUST NOT where the note steals.
 
@@ -40,7 +40,7 @@ Bank 1 is frozen (ADR 0198) and holds every bill.
 - Bills: 1 OP 513 to 403; INIT ALGO 795 to 640 (8 to 10 voices with every effect awake); a six-sine Sound 903 to 703. Of 59 factory ALGO Sounds 31 gain a voice or more.
 - Bursts on the unit (shipping image, 14 keys in one write, six times over what rings, then 8 to 14 from silence): INIT ALGO peaks 84 % with 10 voices (main 79 % with 8), INIT VA 92 % with 10 (main 92 % with 8), MODAL STRING 93 %; no overrun or shed. The paced model reads VA's eight keys 5.4 under the unit (87 %), unfitted.
 - Rev Y is not measured. Its ninth ALGO voice leaves a block room for one steal where 0.4.1 had two, so 14 keys from silence leave four for the cap's block, which models 97 %, over the net's 95 (13 keys: 94.7). The model reads rev V's ALGO bursts of ten keys and more 7 over the unit. Holding the bound would take rev Y's ninth voice back or two more blocks of wait (ADR 0366's cap).
-- Bank 2 +1,024 B and bank 1 +1,608 B with ADR 0405, measured together (ORBIT set: bank 2 751,616 to 752,640, bank 1 910,112 to 911,720).
+- Bank 2 +1,760 B and bank 1 +1,608 B with ADR 0405, measured together (ORBIT set: bank 2 751,616 to 753,376, its S4-S5 region 1,696 B free; bank 1 910,112 to 911,720).
 - 9 of 476 factory QA renders differ from main: chords that now keep notes admission refused. The render code is untouched.
 
 ## Sources

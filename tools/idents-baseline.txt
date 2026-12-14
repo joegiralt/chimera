@@ -1079,7 +1079,7 @@ chimera-engine/src/dsp/gate.rs 3
 chimera-engine/src/dsp/glide.rs 3
 chimera-engine/src/dsp/grain/core.rs 59
 chimera-engine/src/dsp/halfband.rs 10
-chimera-engine/src/dsp/knobs.rs 95
+chimera-engine/src/dsp/knobs.rs 93
 chimera-engine/src/dsp/knobs/delta.rs 19
 chimera-engine/src/dsp/knobs/tests.rs 57
 chimera-engine/src/dsp/lfo.rs 12

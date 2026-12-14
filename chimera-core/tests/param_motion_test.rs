@@ -293,6 +293,50 @@ fn a_level_gliding_to_zero_is_billed_until_it_lands() {
     }
 }
 
+/// A SAW among sines turned to 0 leaves only sines sounding, and the sines'
+/// credit (ADR 0404) waits for it: the bill stands from the edit's own
+/// block until the LEVEL lands, the SAW's table read all the way down.
+#[test]
+fn a_saw_gliding_out_from_among_sines_keeps_its_bill_until_it_lands() {
+    use chimera_core::addr::Op;
+    use chimera_core::dsp::algo::kinds::OpKind;
+    use chimera_core::dsp::algo::params::AlgoOpParams;
+    use chimera_core::dsp::algo::waves::WaveId;
+    let mut sound = Sound::init(EngineType::Algo);
+    sound.params.envelopes[0].sustain = 1.0;
+    for op in &mut sound.params.algo.ops {
+        op.level = 99;
+    }
+    let saw = OpKind::Table(WaveId::W2);
+    sound.params.algo.try_set_kind(0, saw).unwrap();
+    let mut rig = Rig::new([sound, Sound::init(EngineType::Algo)]);
+    rig.note(0, true);
+    for _ in 0..50 {
+        rig.render();
+    }
+    let full = rig.inst.allocator().sounding_cost();
+    let bill = |rig: &mut Rig| {
+        let sound = rig.sound(0);
+        Voice::cost(&sound.params, &sound.mod_state)
+    };
+    let whole = bill(&mut rig);
+    rig.sound(0).params.algo.ops[0].level = 0;
+    let credited = bill(&mut rig);
+    assert!(credited < whole, "the sines' credit, once it lands");
+    let level = ParamAddr::new(BlockRef::AlgoOp(Op::ALL[0]), AlgoOpParams::LEVEL);
+    let mut blocks = 0;
+    while rig.inst.knob(0, level).is_none_or(|knob| knob.1) || blocks == 0 {
+        rig.render();
+        assert_eq!(rig.inst.allocator().sounding_cost(), full, "block {blocks}");
+        blocks += 1;
+        assert!(blocks < 1000, "never lands");
+    }
+    assert!(blocks > 100, "landed in {blocks} blocks");
+    rig.render();
+    rig.render();
+    assert!(rig.inst.allocator().sounding_cost() < full, "still billed");
+}
+
 /// SCRUB's POSITION is its jog, moved by the UI with DRAG's momentum: the
 /// knobs hand each step on at once (ADR 0112). On every other machine it
 /// glides.

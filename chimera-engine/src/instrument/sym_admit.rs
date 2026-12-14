@@ -8,6 +8,7 @@
 
 use super::Instrument;
 use crate::MidiNote;
+use crate::dsp::knobs::Gliding;
 use crate::dsp::voice::Voice;
 use crate::hw::{Cost, MAX_VOICES};
 use crate::project::PartId;
@@ -122,11 +123,21 @@ impl Instrument {
     /// and a held MODAL note's restart on a new MODE (ADR 0400).
     pub(super) fn passing_in(&self, shared: &super::AudioShared) -> [Cost; MAX_VOICES] {
         // Each Part's credits its gliding knobs hold off (ADR 0404, 0112).
-        // Nothing to read while no knob moves: every block's case.
+        // An edit's own block too: its bill is read before `ease` takes the
+        // move, so what it is about to move waits there. Nothing to read while no knob moves:
+        // every block's case.
         let mut withheld = [Cost::ZERO; crate::hw::MAX_PARTS];
         let parts = self.knobs.iter().zip(&shared.parts);
         for (held, (knobs, sound)) in withheld.iter_mut().zip(parts) {
-            let gliding = knobs.0.gliding();
+            let pending = knobs
+                .0
+                .pending((&sound.params, &sound.mod_state), &sound.knobs);
+            let moving = knobs.0.gliding();
+            let gliding = Gliding {
+                filter: moving.filter || pending.filter,
+                levels: moving.levels || pending.levels,
+                ..moving
+            };
             if gliding.filter || gliding.levels {
                 *held = Voice::withheld_credit(&sound.params, &sound.mod_state, gliding);
             }
