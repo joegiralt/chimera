@@ -193,6 +193,81 @@ fn a_shared_stream_names_whose_heads_it_keeps() {
     }
 }
 
+/// chimera#114: on the Part whose stream's heads are another's, SOURCE on
+/// an unloaded card row draws that row's MIX + PLUS hint alone, never the
+/// heads' hint under it: the band's hint line has one writer.
+#[test]
+fn a_card_row_owns_the_hint_line_over_the_heads_hint() {
+    use chimera_core::ui::nav::Location;
+    use chimera_core::ui::notes::heads_of;
+    let b = bed(6);
+    let small = source(9, 2_000, "SMALL");
+    let mut rig = Rig::new(&[b.clone(), small.clone()]);
+    rig.tape(|t| t.set_way(Way::One));
+    rig.turn(1);
+    while !matches!(rig.ui.source_state(), SourceState::Card { stem, .. } if stem == b.0.sref.stem())
+    {
+        rig.turn(1);
+    }
+    rig.load();
+    assert!(rig.ui.project().pool().streamed(b.0.sref));
+    let p2 = PartId::ALL[1];
+    rig.ui.load_for_test(chimera_core::project::PartSource {
+        part: p2,
+        from: chimera_core::project::PartFrom::Init(EngineType::Tape),
+    });
+    {
+        let s = rig.ui.project_mut().edit_part(p2).sound;
+        s.params.tape.set_way(Way::One);
+        s.source = Some(b.0.sref.into());
+    }
+    assert_eq!(heads_of(rig.ui.project(), p2), Some(P1));
+    // SOURCE on `part`, turned onto SMALL's unloaded card row: the band.
+    let on_small = |rig: &mut Rig, part| {
+        let chain = chimera_core::ui::nav::chain_def_for(EngineType::Tape);
+        let (at, k) = (0..chain.blocks.len())
+            .flat_map(|node| (0..).map_while(move |sub| chain.page(node, sub)))
+            .find_map(|at| {
+                rig.ui.go_for_test(Location::pages(part, at));
+                (0..6)
+                    .find_map(|k| {
+                        rig.ui.focus_for_test(k);
+                        (rig.ui.focus_label_for_test().as_str() == "SOURCE").then_some(k)
+                    })
+                    .map(|k| (at, k))
+            })
+            .expect("a SOURCE cell");
+        rig.ui.go_for_test(Location::pages(part, at));
+        rig.ui.focus_for_test(k);
+        let enc = chimera_hal::ALL_ENCODERS[k];
+        for _ in 0..8 {
+            if matches!(rig.ui.source_state(), SourceState::Card { stem, .. } if stem == small.0.sref.stem())
+            {
+                break;
+            }
+            rig.feed(Input::turn(enc, 1));
+        }
+        assert!(
+            matches!(rig.ui.source_state(), SourceState::Card { stem, .. } if stem == small.0.sref.stem()),
+            "on SMALL's row: {:?}",
+            rig.ui.source_state()
+        );
+        screen::render_ui(&rig.ui)
+    };
+    let own = on_small(&mut rig, P1);
+    let shared = on_small(&mut rig, p2);
+    let y = chimera_core::ui::hint::FOCUS_Y;
+    for row in y - 10..=y + 2 {
+        for x in 0..240 {
+            assert_eq!(
+                shared.at(x, row),
+                own.at(x, row),
+                "hint line at ({x}, {row}): only the card row's words"
+            );
+        }
+    }
+}
+
 /// private #1083: with nothing faulted, a card op's mount that finds another card
 /// stops the card IRQ at once (`Moved`), before any pass's `recover`; the
 /// next one drops the old card's rows, then clears it.

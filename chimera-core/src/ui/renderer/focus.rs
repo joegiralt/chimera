@@ -134,6 +134,10 @@ impl Renderer {
                 Self::draw_reason(display, why.as_str(), theme::ALERT)
             }
             (None, Some(n)) => Self::draw_reason(display, n, theme::MID),
+            // A card row's load words own the line (chimera#114): SOURCE
+            // has no address, so neither a held reason nor a note is drawn
+            // over them.
+            (None, None) if matches!(view, View::Source(view::SourceState::Card { .. })) => {}
             (None, None) => hint::focus(display, Self::focus_hint(f), f.text, hint_right(&gauge)),
         }
         if let View::Source(view::SourceState::Card { cost, free, .. }) = view {
