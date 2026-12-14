@@ -253,6 +253,9 @@ fn the_419_knobs_are_declared() {
 /// then drops it (private #424).
 #[test]
 fn a_level_gliding_to_zero_is_billed_until_it_lands() {
+    // Whole bills, as these were set up on: the credits (ADR 0404) are
+    // `credit_test`'s.
+    chimera_core::dsp::skips::force(&[chimera_core::dsp::skips::Skip::Credits]);
     use chimera_core::addr::Op;
     use chimera_core::dsp::algo::params::AlgoOpParams;
     for op in Op::ALL {
@@ -343,6 +346,9 @@ fn a_sounding_part_is_billed_its_knobs_once() {
 /// the steady one again after.
 #[test]
 fn a_gliding_knob_is_billed_its_moving_path_until_it_lands() {
+    // Whole bills, as these were set up on: the credits (ADR 0404) are
+    // `credit_test`'s.
+    chimera_core::dsp::skips::force(&[chimera_core::dsp::skips::Skip::Credits]);
     use chimera_core::dsp::filter::FilterKind;
     let kinds = [
         FilterKind::Svf,

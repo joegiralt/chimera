@@ -274,6 +274,9 @@ mod door {
 
 #[test]
 fn orbit_plays_as_it_did_before_the_move() {
+    // Whole bills, as these were set up on: the credits (ADR 0404) are
+    // `credit_test`'s.
+    chimera_core::dsp::skips::force(&[chimera_core::dsp::skips::Skip::Credits]);
     let _open = door::open();
     let got: Vec<_> = songs()
         .into_iter()

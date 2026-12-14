@@ -14,6 +14,7 @@ use crate::dsp::drum::sound::HitKernel;
 use crate::dsp::drum::types::HitVariety;
 use crate::dsp::drum::view::KIT_VIEW;
 use crate::dsp::modal::{MAX_STRING_DELAY, ResonatorMode};
+use crate::dsp::voice::Voice;
 use crate::hw::{AUDIO_BUDGET_PERCENT, Cost};
 use crate::note_queue::{NoteEvent, Turn};
 use crate::orbit::runner::OrbitRunner;
@@ -227,6 +228,10 @@ impl Instrument {
         }
         let (mut cost, mut parts) = (CHECK, sounding);
         let (mut bills, mut hits) = (Cost::ZERO, Cost::ZERO);
+        // What the notes' bills have come down since the starts were
+        // fitted over them (`Voice::start_slack`): booked with the bills,
+        // so a start that fits reads as it did.
+        let mut slack = Cost::ZERO;
         // A DRUM Part hearing the note has a voice fading out of a choke or
         // CUT (`dying`), billed until its fade ends (`sounding_cost`).
         let mut fade_frees_room = false;
@@ -257,6 +262,7 @@ impl Instrument {
                 (&mut hits, bill.hit(kernel))
             } else {
                 notes = true;
+                slack = slack + Voice::start_slack(&part.params, &part.mod_state);
                 (&mut bills, bill.whole())
             };
             *booking = *booking + voice;
@@ -270,6 +276,7 @@ impl Instrument {
         // A hit's never do: what it chokes, CUTs or steals fades beside it
         // (ADR 0379).
         let booked = if booked + bills <= budget {
+            cost += f64::from(slack.0);
             booked + bills
         } else {
             booked

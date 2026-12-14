@@ -12,6 +12,16 @@ use crate::modulation::{FixedCol, ModSource, ModState, amount_scale};
 use crate::params::ParamSnapshot;
 
 impl OpenTop {
+    /// CUTOFF at `hz` weighs the dry at 1: where `call` idles the cascade
+    /// while nothing but a knob moves the filter (ADR 0374), at the
+    /// unit's rate. The bill's credit asks it (ADR 0404).
+    #[inline(always)]
+    pub(crate) fn rests(hz: f32) -> bool {
+        let top = OpenTop::for_rate(crate::hw::SAMPLE_RATE);
+        let open = crate::dsp::filter::coef::g_of(hz, crate::hw::SAMPLE_RATE_HZ);
+        top.weight(top.lifted(open)).to_bits() == 1.0f32.to_bits()
+    }
+
     /// MODE LP4, CUTOFF with every route at full swing up past the band's
     /// foot, and not held at the top by routes that only push up. A knob's
     /// move bills nothing (ADR 0262).

@@ -3,6 +3,10 @@
 
 use super::*;
 
+/// MIX at its lowest notes: its top voice's 510 less the 75 it climbs
+/// (ADR 0405).
+const MIX_LOW: Cost = Cost(510 - 75);
+
 fn va_sound(mode: chimera_core::dsp::va::VaMode) -> ParamSnapshot {
     let mut p = ParamSnapshot::for_engine(EngineType::Va);
     p.va.mode = mode;
@@ -20,6 +24,8 @@ fn va_sound(mode: chimera_core::dsp::va::VaMode) -> ParamSnapshot {
 /// edge, point 13.
 #[test]
 fn va_bills_each_mode() {
+    whole_bills();
+    use chimera_core::dsp::va::VaEngine;
     use chimera_core::dsp::va::VaMode::{
         Am, Bits, Fm, LoopFm, Max, Mix, Phase, Ring, SoftSync, Sync, Xor,
     };
@@ -50,13 +56,18 @@ fn va_bills_each_mode() {
         (SoftSync, 610, [7, 5, 7, 6]),
         (Phase, 590, [7, 5, 7, 7]),
     ] {
-        let p = va_sound(mode);
+        let sound = va_sound(mode);
+        // The top voice's: the lowest notes' bill and the whole climb (ADR
+        // 0405, `a_va_voice_is_billed_by_its_note`).
+        let top = chimera_core::MidiNote::new(127).unwrap();
+        let climb = Voice::high_note_extra(&sound, &ModState::new(), 0, 0, top, 1.0);
         assert_eq!(
-            EngineSlot::cost(&p, &ModState::new()),
+            EngineSlot::cost(&sound, &ModState::new()) + climb,
             Cost(bill),
             "{mode:?}"
         );
-        let voice = Voice::cost(&p, &ModState::new()).0;
+        assert_eq!(VaEngine::top_cost(mode), Cost(bill), "{mode:?}");
+        let voice = (Voice::cost(&sound, &ModState::new()) + climb).0;
         assert_eq!(voice, bill + 83 + 78, "{mode:?}");
         assert_eq!(at(voice), voices, "{mode:?}");
     }
@@ -67,20 +78,21 @@ fn va_bills_each_mode() {
 /// MODE's bill is untouched, so every existing Sound keeps its voices.
 #[test]
 fn va_noise_bills_only_when_it_plays() {
+    whole_bills();
     use chimera_core::addr::{BlockRef, ParamAddr};
     use chimera_core::dsp::va::{NoiseKind, VaEngine, VaMode, VaParams};
     let none = ModState::new();
     for kind in NoiseKind::ALL {
         let mut p = va_sound(VaMode::Mix);
         p.va.noise_kind = kind;
-        assert_eq!(EngineSlot::cost(&p, &none), Cost(510), "{kind:?} at 0");
+        assert_eq!(EngineSlot::cost(&p, &none), MIX_LOW, "{kind:?} at 0");
         let mut ms = chimera_core::preset::Sound::plain_init(EngineType::Va).mod_state;
         let lvl = ms
             .push(ParamAddr::new(BlockRef::Va, VaParams::NOISE))
             .unwrap();
         ms.set_route(ModSource::Lfo1.index(), lvl, 0);
-        assert_eq!(EngineSlot::cost(&p, &ms), Cost(510), "{kind:?} amount 0");
-        let with = Cost(510 + VaEngine::noise_cost(kind).0);
+        assert_eq!(EngineSlot::cost(&p, &ms), MIX_LOW, "{kind:?} amount 0");
+        let with = MIX_LOW + VaEngine::noise_cost(kind);
         ms.set_route(ModSource::Lfo1.index(), lvl, 64);
         assert_eq!(EngineSlot::cost(&p, &ms), with, "{kind:?} routed");
         p.va.noise = 0.01;
@@ -95,7 +107,11 @@ fn va_noise_bills_only_when_it_plays() {
 /// duck's first block, then none.
 #[test]
 fn a_held_va_note_bills_its_playing_mode() {
-    use chimera_core::dsp::va::{COST_MIX, COST_SYNC, VaMode};
+    whole_bills();
+    use chimera_core::dsp::va::{VaEngine, VaMode};
+    // Both at their lowest notes' bills (ADR 0405): SYNC 465, MIX 435.
+    let over = Cost(VaEngine::mode_cost(VaMode::Sync).0 - VaEngine::mode_cost(VaMode::Mix).0);
+    assert_eq!(over, Cost(30));
     use chimera_core::{MidiNote, Velocity};
     let (sync, mix) = (va_sound(VaMode::Sync), va_sound(VaMode::Mix));
     let mods = ModState::new();
@@ -107,10 +123,10 @@ fn a_held_va_note_bills_its_playing_mode() {
     );
     let mut block = [0.0; chimera_hal::BLOCK_SIZE];
     rig.render(&mut block, &sync, &mods);
-    assert_eq!(rig.held_model_extra(&mix), Cost(COST_SYNC.0 - COST_MIX.0));
+    assert_eq!(rig.held_model_extra(&mix), over);
     // MIX stored: block 0 ducks down, block 1 ducks down and swaps.
     rig.render(&mut block, &mix, &mods);
-    assert_eq!(rig.held_model_extra(&mix), Cost(COST_SYNC.0 - COST_MIX.0));
+    assert_eq!(rig.held_model_extra(&mix), over);
     rig.render(&mut block, &mix, &mods);
     assert_eq!(rig.held_model_extra(&mix), Cost::ZERO);
 }
@@ -172,6 +188,7 @@ fn vibrato_costs_no_level_heads() {
 /// rather than overrun: once the fades end, the booked cost is in budget.
 #[test]
 fn the_reverb_type_is_paid_for_by_admission() {
+    whole_bills();
     use chimera_core::dsp::rev::{SWITCH_BILLED, extra_cost};
     use chimera_core::dsp::reverb::ReverbType as T;
     // Rev Y leaves QUAD four A16 ∪ A17 voices and 984: BLOOM's 206 fits.
@@ -204,5 +221,52 @@ fn the_reverb_type_is_paid_for_by_admission() {
         r.shared.fx.reverb.kind = kind;
         r.render(SWITCH_BILLED as usize + 40);
         assert!(r.inst.cost_pct() <= 100, "{kind:?}: {}%", r.inst.cost_pct());
+    }
+}
+
+/// ADR 0405: a VA voice is billed by the note its pitch can reach, in the
+/// bands the unit's rows read (their tops B3, B5, B7 and B8): MIX 435 at
+/// its lowest notes, then 15, 35, 55 and 75 more. The bend's range, the
+/// higher oscillator's CRSE and a glide steal's start raise the reach; a
+/// route into an oscillator's CRSE or FINE bills the top band. Every
+/// MODE's top band is its top voice's bill.
+#[test]
+fn a_va_voice_is_billed_by_its_note() {
+    use chimera_core::MidiNote;
+    use chimera_core::addr::{BlockRef, ParamAddr};
+    use chimera_core::dsp::va::{VaEngine, VaMode, VaParams};
+    let none = ModState::new();
+    let extra = |p: &ParamSnapshot, mods: &ModState, bend, note, slide| {
+        Voice::high_note_extra(p, mods, bend, 0, MidiNote::new(note).unwrap(), slide).0
+    };
+    let mut mix = va_sound(VaMode::Mix);
+    let bands = [(0, 0), (59, 0), (60, 15), (83, 15), (84, 35), (107, 35)];
+    for (note, want) in bands
+        .into_iter()
+        .chain([(108, 55), (119, 55), (120, 75), (127, 75)])
+    {
+        assert_eq!(extra(&mix, &none, 0, note, 1.0), want, "note {note}");
+    }
+    assert_eq!(extra(&mix, &none, 2, 58, 1.0), 15, "the bend's range");
+    assert_eq!(
+        extra(&mix, &none, 0, 48, 2.0),
+        15,
+        "a glide from an octave up"
+    );
+    assert_eq!(extra(&mix, &none, 0, 48, 0.5), 0, "a glide from below");
+    mix.va.coarse = [-12, 12];
+    assert_eq!(extra(&mix, &none, 0, 48, 1.0), 15, "the higher oscillator");
+    mix.va.coarse = [0, 0];
+    let mut routed = chimera_core::preset::Sound::plain_init(EngineType::Va).mod_state;
+    let fine = ParamAddr::new(BlockRef::Va, VaParams::FINE2);
+    assert!(routed.set_route_addr(ModSource::Lfo1.index(), fine, 1));
+    assert_eq!(extra(&mix, &routed, 0, 0, 1.0), 75, "a routed FINE");
+    for mode in VaMode::ALL {
+        let sound = va_sound(mode);
+        let low = VaEngine::mode_cost(mode);
+        let top = Cost(low.0 + extra(&sound, &none, 0, 127, 1.0));
+        assert_eq!(top, VaEngine::top_cost(mode), "{mode:?}");
+        let climbs = [0, 60, 84, 108, 120].map(|note| extra(&sound, &none, 0, note, 1.0));
+        assert!(climbs.iter().all(|&climb| climb <= climbs[4]), "{mode:?}");
     }
 }

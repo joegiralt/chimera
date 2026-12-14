@@ -115,6 +115,7 @@ fn the_model_bills_every_bench_row_high() {
 /// one, change the other.
 #[test]
 fn the_model_bills_every_routing_row_high() {
+    whole_bills();
     use chimera_core::addr::{BlockRef, ParamAddr};
     use chimera_core::dsp::modulator::{EnvForm, EnvSlot, EnvType, Func, LfoForm, LfoType};
     use chimera_core::params::EnvParams;
@@ -266,6 +267,7 @@ fn mods_row() -> (ParamSnapshot, ModState) {
 /// The brief's MODS check: the voice's bill at or above the 668 read.
 #[test]
 fn the_model_bills_the_mods_row_high() {
+    whole_bills();
     use ModRouting as M;
     let (p, ms) = mods_row();
     let billed = Voice::cost(&p, &ms);

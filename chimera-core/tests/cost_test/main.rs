@@ -47,6 +47,14 @@ mod voice_counts;
 
 const UNROUTED: [bool; OPS] = [false; OPS];
 
+/// Bills with every stage run, as with bank 2 closed: the terms these
+/// tests sum. The credits (ADR 0404) are `credit_test`'s; nothing in this
+/// binary takes the switch back.
+fn whole_bills() {
+    use chimera_core::dsp::skips::{Skip, force};
+    force(&[Skip::Credits]);
+}
+
 fn cost(p: &AlgoParams) -> u32 {
     AlgoEngine::cost(p, &UNROUTED).0
 }
@@ -74,6 +82,7 @@ fn worst() -> AlgoParams {
 /// 2040 REV2, 15).
 #[test]
 fn voice_costs_are_the_billed_literals() {
+    whole_bills();
     assert_eq!(Voice::CHAIN_COST, Cost(36));
     assert_eq!(
         voice_cost(EngineType::Modal),

@@ -27,8 +27,9 @@ pub struct Gate {
 /// gain and OUT LEVEL's ramp `(from, step)`; `None`, the block untouched,
 /// while LPG, DECAY and STRIKE are all 0.
 pub type GateRun = fn(&mut Voice, &mut Buf, Option<&Buf>, (f32, f32)) -> Option<Gate>;
-/// The gate's bill on a Sound: `LPG_COST` while it runs.
-pub type GateCost = fn(&ParamSnapshot, &ModState) -> Cost;
+/// A Sound's bill finished: `LPG_COST` on it while the gate runs, and the
+/// chain's credits off it (`kern::credit`, ADR 0404).
+pub type GateCost = fn(&ParamSnapshot, &ModState, Cost) -> Cost;
 
 #[repr(C)]
 pub struct GateDoor {
@@ -71,17 +72,34 @@ pub(super) mod kern {
     use crate::dsp::voice::EngineSlot;
     use crate::params::OutParams;
 
-    /// Billed while LPG, DECAY or STRIKE is stored above 0 or routed.
+    mod credit;
+
+    /// `bill` with the gate on it, billed while LPG, DECAY or STRIKE is
+    /// stored above 0 or routed, less what the chain's skips leave unspent
+    /// (`credit`).
     #[inline(never)]
-    pub(super) fn cost(p: &ParamSnapshot, mods: &ModState) -> Cost {
+    pub(super) fn cost(p: &ParamSnapshot, mods: &ModState, bill: Cost) -> Cost {
         let routed = [OutParams::LPG, OutParams::DECAY, OutParams::STRIKE]
             .iter()
             .any(|&id| mods.moves_addr(ParamAddr::new(BlockRef::Out, id)));
-        if p.out.gated() || routed {
+        let gate = if p.out.gated() || routed {
             LPG_COST
         } else {
             Cost::ZERO
+        };
+        if crate::dsp::skips::forced(crate::dsp::skips::Skip::Credits) {
+            return bill + gate;
         }
+        credit::Credit::of(p, mods).off(bill + gate)
+    }
+
+    /// What the credits take off a voice of `p`, none while they are
+    /// forced off: a start's model puts it back (`Voice::start_slack`).
+    pub(in crate::dsp::voice) fn credited(params: &ParamSnapshot, mods: &ModState) -> Cost {
+        if crate::dsp::skips::forced(crate::dsp::skips::Skip::Credits) {
+            return Cost::ZERO;
+        }
+        credit::Credit::of(params, mods).off_by()
     }
 
     /// The gate in the VCA's place: AMP's VEL on the routes and the

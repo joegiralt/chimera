@@ -96,11 +96,16 @@ fn steal_glide_glides() {
 #[test]
 fn bills_follow_the_mode() {
     // AM 630 with its product corrected (private #660, ADR 0321); MIX 510 and FM
-    // 590 from the 0.4 unit's top voices (ADR 0343).
+    // 590 from the 0.4 unit's top voices (ADR 0343). A voice is billed its
+    // lowest notes', the climb to these by its note (ADR 0405).
     let bills = [510, 550, 540, 550, 540, 590, 630, 550, 480, 610, 590];
     assert!(VaEngine::mode_cost(VaMode::Sync) > VaEngine::mode_cost(VaMode::Mix));
     for (mode, bill) in VaMode::ALL.into_iter().zip(bills) {
-        assert_eq!(VaEngine::mode_cost(mode), Cost(bill), "{mode:?}");
+        assert_eq!(VaEngine::top_cost(mode), Cost(bill), "{mode:?}");
+        assert!(
+            VaEngine::mode_cost(mode) < VaEngine::top_cost(mode),
+            "{mode:?}"
+        );
         let p = VaParams {
             mode,
             ..VaParams::default()

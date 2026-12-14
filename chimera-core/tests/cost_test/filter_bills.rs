@@ -120,6 +120,7 @@ fn the_moving_path_bills_once() {
 /// over the folder's moving 45 (80); each wanted op's capture 8.75, 15.
 #[test]
 fn taps_bill_each_destination() {
+    whole_bills();
     use chimera_core::taps::{TAP_CAPTURE_COST, TAP_FOLD_COST, TAP_VCA_COST};
     assert!(TAP_VCA_COST >= Cost(30) && TAP_FOLD_COST >= Cost(51));
     assert!(TAP_CAPTURE_COST >= Cost(15) && FxType::Fold.ramp_cost() >= Cost(80 - 45));
@@ -270,6 +271,7 @@ fn a_running_clipper_bills_until_it_stops() {
 /// `OLD_LP24` (95): REV2 78 cycles, EXP 136 (the unit's, private #642); CLEAN ignores VOICE.
 #[test]
 fn the_2040_bills_its_voice() {
+    whole_bills();
     let mut f = chimera_core::params::FilterParams::default();
     f.set_kind(FilterKind::K2040);
     for (v, want) in [(K2040Voice::Rev2, 78), (K2040Voice::Exp, 136)] {
@@ -291,6 +293,7 @@ fn the_2040_bills_its_voice() {
 /// it counts under LP24's 95 cycles).
 #[test]
 fn dirty_bills_nothing_over_lp24() {
+    whole_bills();
     let mut p = ParamSnapshot::default();
     let mods = ModState::new();
     let clean = Voice::cost(&p, &mods);
@@ -311,6 +314,7 @@ fn dirty_bills_nothing_over_lp24() {
 /// 0.4.1 unit (rev V at 480 MHz, 10b08f49, 12 voices), billed 596 before.
 #[test]
 fn a_cutoff_route_into_the_open_top_bills_its_loop() {
+    whole_bills();
     use chimera_core::dsp::filter::{CLEAN_OPEN_COST, FB_COST};
     use chimera_core::dsp::modulator::{EnvForm, EnvType, Func};
     use chimera_core::modulation::CUTOFF;

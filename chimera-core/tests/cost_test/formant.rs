@@ -57,6 +57,7 @@ fn heavy_routes() -> (ParamSnapshot, ModState) {
 
 #[test]
 fn heavy_routes_bill_their_named_sum() {
+    whole_bills();
     let (p, mods) = heavy_routes();
     assert_eq!(ModRouting::cost(&p, &mods), ModRouting::HEAVY);
     assert_eq!(

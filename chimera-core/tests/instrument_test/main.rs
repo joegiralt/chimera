@@ -111,13 +111,23 @@ mod notes;
 mod pairs;
 mod steals;
 
+/// Bills with every stage run, as with bank 2 closed: these tests' pools
+/// and steals were set up on them. The credits (ADR 0404) are
+/// `credit_test`'s; nothing in this binary takes the switch back.
+fn whole_bills() {
+    use chimera_core::dsp::skips::{Skip, force};
+    force(&[Skip::Credits]);
+}
+
 impl Rig {
     fn new() -> Self {
+        whole_bills();
         Self::with_budget(BUDGET)
     }
     /// The chip's own budget, for tests that fill the pool rather than the
     /// pre-diet voice share.
     fn rev_v() -> Self {
+        whole_bills();
         Self::with_budget(SampleBudget::for_cpu(CPU_HZ_REV_V))
     }
     /// A budget for eight voices of ALGO INIT (rev V's, with the master tape

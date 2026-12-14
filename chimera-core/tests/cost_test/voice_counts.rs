@@ -69,6 +69,7 @@ fn formant_sounds_keep_the_floor_with_their_routes() {
 /// (with the tape: seven, seven, six, seven; MORPH five).
 #[test]
 fn every_factory_sound_gets_at_least_six_voices_on_rev_v() {
+    whole_bills();
     use chimera_core::instrument::Instrument;
     use chimera_core::orbit::runner::OrbitRunner;
     // The single-oscillator Sounds (4, 5) are held by the budget, not the

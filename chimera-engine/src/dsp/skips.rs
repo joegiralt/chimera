@@ -1,7 +1,8 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The voice chain's skips (ADR 0373, 0374, 0375), each forceable off in
+//! The voice chain's skips (ADR 0373, 0374, 0375) and their credits on
+//! the bill (ADR 0404), each forceable off in
 //! tests, so a test renders the same notes both ways and compares. Off
 //! the host's test builds `forced` is `false`, a constant: no code.
 
@@ -17,6 +18,9 @@ pub enum Skip {
     FixedColumns = 1 << 2,
     /// CLEAN LP4's cascade idles while fully open (ADR 0374).
     OpenTop = 1 << 3,
+    /// The bill's credits for the stages a Sound skips (ADR 0404): forced,
+    /// a voice bills its whole chain, as with bank 2 closed.
+    Credits = 1 << 4,
 }
 
 impl Skip {
