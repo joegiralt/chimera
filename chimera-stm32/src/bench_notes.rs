@@ -43,5 +43,6 @@ const fn distinct(low: u8, step: u8) -> bool {
     }
     true
 }
-// Every row's (low, step): ALGO, VA, WARM and ROUTING; MODAL; FORMANT.
+// Every row's (low, step): ALGO, VA, WARM and ROUTING; MODAL; FORMANT; VA NOTE.
 const _: () = assert!(distinct(36, 12) && distinct(48, 5) && distinct(36, 10));
+const _: () = assert!(distinct(24, 1) && distinct(116, 1));

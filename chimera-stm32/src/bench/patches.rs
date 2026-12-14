@@ -60,6 +60,112 @@ pub(super) static VA: [Row; VA_ROWS] = [
     ("PHASE", || va(VaMode::Phase), 36, 12),
 ];
 
+/// VA MIX by its note: twelve voices a semitone apart from each low, on
+/// the saw and off WAVE's anchors (ROUTING's `VA OFF`).
+pub(super) const VA_NOTE_ROWS: usize = 6;
+#[unsafe(link_section = ".bank2.rodata.bench")]
+pub(super) static VA_NOTE: [Row; VA_NOTE_ROWS] = [
+    ("N24", || va(VaMode::Mix), 24, 1),
+    ("N48", || va(VaMode::Mix), 48, 1),
+    ("N72", || va(VaMode::Mix), 72, 1),
+    ("N96", || va(VaMode::Mix), 96, 1),
+    ("N108", || va(VaMode::Mix), 108, 1),
+    ("N116", || va(VaMode::Mix), 116, 1),
+];
+#[unsafe(link_section = ".bank2.rodata.bench")]
+pub(super) static VA_OFF_NOTE: [Row; VA_NOTE_ROWS] = [
+    ("OFF24", va_off, 24, 1),
+    ("OFF48", va_off, 48, 1),
+    ("OFF72", va_off, 72, 1),
+    ("OFF96", va_off, 96, 1),
+    ("OFF108", va_off, 108, 1),
+    ("OFF116", va_off, 116, 1),
+];
+
+/// Each other MODE by its note, off WAVE's anchors as `VA_OFF_NOTE`:
+/// twelve voices a semitone apart from each of `VA_MODE_LOWS`.
+pub(super) const VA_MODE_ROWS: usize = 10;
+pub(super) const VA_MODE_LOWS: [u8; 5] = [48, 72, 96, 108, 116];
+
+fn va_off_mode(mode: VaMode) -> ParamSnapshot {
+    let mut patch = va(mode);
+    patch.va.wave = [VA_OFF_WAVE; 2];
+    patch
+}
+
+#[unsafe(link_section = ".bank2.rodata.bench")]
+pub(super) static VA_MODE_48: [Row; VA_MODE_ROWS] = [
+    ("SYNC", || va_off_mode(VaMode::Sync), 48, 1),
+    ("RING", || va_off_mode(VaMode::Ring), 48, 1),
+    ("XOR", || va_off_mode(VaMode::Xor), 48, 1),
+    ("BITS", || va_off_mode(VaMode::Bits), 48, 1),
+    ("FM", || va_off_mode(VaMode::Fm), 48, 1),
+    ("AM", || va_off_mode(VaMode::Am), 48, 1),
+    ("MAX", || va_off_mode(VaMode::Max), 48, 1),
+    ("LOOPFM", || va_off_mode(VaMode::LoopFm), 48, 1),
+    ("SOFT", || va_off_mode(VaMode::SoftSync), 48, 1),
+    ("PHASE", || va_off_mode(VaMode::Phase), 48, 1),
+];
+#[unsafe(link_section = ".bank2.rodata.bench")]
+pub(super) static VA_MODE_72: [Row; VA_MODE_ROWS] = [
+    ("SYNC", || va_off_mode(VaMode::Sync), 72, 1),
+    ("RING", || va_off_mode(VaMode::Ring), 72, 1),
+    ("XOR", || va_off_mode(VaMode::Xor), 72, 1),
+    ("BITS", || va_off_mode(VaMode::Bits), 72, 1),
+    ("FM", || va_off_mode(VaMode::Fm), 72, 1),
+    ("AM", || va_off_mode(VaMode::Am), 72, 1),
+    ("MAX", || va_off_mode(VaMode::Max), 72, 1),
+    ("LOOPFM", || va_off_mode(VaMode::LoopFm), 72, 1),
+    ("SOFT", || va_off_mode(VaMode::SoftSync), 72, 1),
+    ("PHASE", || va_off_mode(VaMode::Phase), 72, 1),
+];
+#[unsafe(link_section = ".bank2.rodata.bench")]
+pub(super) static VA_MODE_96: [Row; VA_MODE_ROWS] = [
+    ("SYNC", || va_off_mode(VaMode::Sync), 96, 1),
+    ("RING", || va_off_mode(VaMode::Ring), 96, 1),
+    ("XOR", || va_off_mode(VaMode::Xor), 96, 1),
+    ("BITS", || va_off_mode(VaMode::Bits), 96, 1),
+    ("FM", || va_off_mode(VaMode::Fm), 96, 1),
+    ("AM", || va_off_mode(VaMode::Am), 96, 1),
+    ("MAX", || va_off_mode(VaMode::Max), 96, 1),
+    ("LOOPFM", || va_off_mode(VaMode::LoopFm), 96, 1),
+    ("SOFT", || va_off_mode(VaMode::SoftSync), 96, 1),
+    ("PHASE", || va_off_mode(VaMode::Phase), 96, 1),
+];
+#[unsafe(link_section = ".bank2.rodata.bench")]
+pub(super) static VA_MODE_108: [Row; VA_MODE_ROWS] = [
+    ("SYNC", || va_off_mode(VaMode::Sync), 108, 1),
+    ("RING", || va_off_mode(VaMode::Ring), 108, 1),
+    ("XOR", || va_off_mode(VaMode::Xor), 108, 1),
+    ("BITS", || va_off_mode(VaMode::Bits), 108, 1),
+    ("FM", || va_off_mode(VaMode::Fm), 108, 1),
+    ("AM", || va_off_mode(VaMode::Am), 108, 1),
+    ("MAX", || va_off_mode(VaMode::Max), 108, 1),
+    ("LOOPFM", || va_off_mode(VaMode::LoopFm), 108, 1),
+    ("SOFT", || va_off_mode(VaMode::SoftSync), 108, 1),
+    ("PHASE", || va_off_mode(VaMode::Phase), 108, 1),
+];
+#[unsafe(link_section = ".bank2.rodata.bench")]
+pub(super) static VA_MODE_116: [Row; VA_MODE_ROWS] = [
+    ("SYNC", || va_off_mode(VaMode::Sync), 116, 1),
+    ("RING", || va_off_mode(VaMode::Ring), 116, 1),
+    ("XOR", || va_off_mode(VaMode::Xor), 116, 1),
+    ("BITS", || va_off_mode(VaMode::Bits), 116, 1),
+    ("FM", || va_off_mode(VaMode::Fm), 116, 1),
+    ("AM", || va_off_mode(VaMode::Am), 116, 1),
+    ("MAX", || va_off_mode(VaMode::Max), 116, 1),
+    ("LOOPFM", || va_off_mode(VaMode::LoopFm), 116, 1),
+    ("SOFT", || va_off_mode(VaMode::SoftSync), 116, 1),
+    ("PHASE", || va_off_mode(VaMode::Phase), 116, 1),
+];
+
+/// MIX off WAVE's anchors: both oscillators run their pair.
+fn va_off() -> ParamSnapshot {
+    let mut patch = va(VaMode::Mix);
+    patch.va.wave = [VA_OFF_WAVE; 2];
+    patch
+}
+
 #[inline(never)]
 pub(super) fn va(mode: VaMode) -> ParamSnapshot {
     let mut p = snapshot(EngineType::Va);

@@ -129,12 +129,13 @@ use stress::*;
 use tape::*;
 
 /// The bench's screens as text, `# TRUNCATED` past this: ROUTING's rows
-/// alone pass 6 KB, so a build with it takes 12 KB (TAPE, ROUTING and
+/// alone pass 6 KB and VA's MODEs by note 4 KB more, so a build with it
+/// takes 16 KB (TAPE, ROUTING and
 /// STRESS together fit D2); without it 6 KB. ALGO's took seven trims to
 /// 5,152 B as its D2 filled, until the card bench's histogram left D2
 /// (ADR 0306): the floor keeps that room now.
 pub const BENCH_TEXT_LEN: usize = if cfg!(feature = "bench-routing") {
-    12288
+    16384
 } else {
     6144
 };

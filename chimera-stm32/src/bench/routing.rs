@@ -3,7 +3,7 @@
 
 use super::*;
 
-pub(super) const ROUTING_ROWS: usize = 102;
+pub(super) const ROUTING_ROWS: usize = 109;
 pub(super) const ROUTING_PAGE: usize = 10; // rows a ROUTING screen: ten from y 46 at `ROW_H` 25 end at 283
 
 /// A ROUTING row: its label, the Part it plays (params and matrix), set
@@ -323,7 +323,65 @@ pub(super) static ROUTING: [RoutingRow; ROUTING_ROWS] = [
         STILL,
     ),
     ("INIT MDL", |part| init(part, EngineType::Modal), STILL),
+    // The bill's credits (ADR 0404), each against its twin in this build:
+    // the sine rows' (6 OP and A16+17, ALGO's own), the ENVs read (3 ENV RD
+    // − 3 VEL RD), and each engine with every credited stage run: all
+    // six slots read and CLEAN LP4 at 10 kHz, 1 OP with its five silent
+    // operators prepared too, VA off WAVE's anchors.
+    (
+        "6 OP",
+        |part| *part.params = algo(AlgoId::A1, ALL, 0),
+        STILL,
+    ),
+    ("A16+17", |part| *part.params = a16_a17(), STILL),
+    (
+        "3 VEL RD",
+        |part| read_three(part, [ModSource::Vel; 3]),
+        STILL,
+    ),
+    (
+        "3 ENV RD",
+        |part| read_three(part, [ModSource::Env1, ModSource::Env2, ModSource::Env3]),
+        STILL,
+    ),
+    ("1 OP FULL", one_op_full, STILL),
+    (
+        "VA 6RD",
+        |part| {
+            va_with(part).va.wave = [VA_OFF_WAVE; 2];
+            read_six(part);
+        },
+        STILL,
+    ),
+    (
+        "MDL FULL",
+        |part| {
+            init(part, EngineType::Modal);
+            part.params.filter.cutoff = 10_000.0;
+            read_six(part);
+        },
+        STILL,
+    ),
 ];
+
+/// 1 OP with `sources` on the first three quiet destinations.
+fn read_three(part: &mut PartAudio, sources: [ModSource; 3]) {
+    one_op(part);
+    let dests = quiet_dests();
+    *part.mod_state = matrix(&[
+        (sources[0], dests[0], 32),
+        (sources[1], dests[1], 32),
+        (sources[2], dests[2], 32),
+    ]);
+}
+
+/// 1 OP with nothing skipped: its five silent operators prepared (`5
+/// HELD`), all six slots read and CLEAN LP4 at 10 kHz.
+fn one_op_full(part: &mut PartAudio) {
+    five_held(part);
+    part.params.filter.cutoff = 10_000.0;
+    read_six(part);
+}
 
 /// `engine`'s INIT Sound, its params and matrix. Out of line: setup,
 /// never timed.
@@ -337,6 +395,11 @@ pub(super) fn init(part: &mut PartAudio, engine: EngineType) {
 /// destination: every modulator slot read (ADR 0373).
 pub(super) fn six_read(part: &mut PartAudio) {
     init(part, EngineType::Algo);
+    read_six(part);
+}
+
+/// The Part's three ENVs and three LFOs each on a quiet destination.
+fn read_six(part: &mut PartAudio) {
     let sources = [
         ModSource::Env1,
         ModSource::Env2,
