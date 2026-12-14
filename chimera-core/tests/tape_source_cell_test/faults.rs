@@ -200,46 +200,46 @@ fn a_shared_stream_names_whose_heads_it_keeps() {
 fn a_card_row_owns_the_hint_line_over_the_heads_hint() {
     use chimera_core::ui::nav::Location;
     use chimera_core::ui::notes::heads_of;
-    let b = bed(6);
+    let streamed = bed(6);
     let small = source(9, 2_000, "SMALL");
-    let mut rig = Rig::new(&[b.clone(), small.clone()]);
-    rig.tape(|t| t.set_way(Way::One));
+    let mut rig = Rig::new(&[streamed.clone(), small.clone()]);
+    rig.tape(|tape| tape.set_way(Way::One));
     rig.turn(1);
-    while !matches!(rig.ui.source_state(), SourceState::Card { stem, .. } if stem == b.0.sref.stem())
+    while !matches!(rig.ui.source_state(), SourceState::Card { stem, .. } if stem == streamed.0.sref.stem())
     {
         rig.turn(1);
     }
     rig.load();
-    assert!(rig.ui.project().pool().streamed(b.0.sref));
+    assert!(rig.ui.project().pool().streamed(streamed.0.sref));
     let p2 = PartId::ALL[1];
     rig.ui.load_for_test(chimera_core::project::PartSource {
         part: p2,
         from: chimera_core::project::PartFrom::Init(EngineType::Tape),
     });
     {
-        let s = rig.ui.project_mut().edit_part(p2).sound;
-        s.params.tape.set_way(Way::One);
-        s.source = Some(b.0.sref.into());
+        let sound = rig.ui.project_mut().edit_part(p2).sound;
+        sound.params.tape.set_way(Way::One);
+        sound.source = Some(streamed.0.sref.into());
     }
     assert_eq!(heads_of(rig.ui.project(), p2), Some(P1));
     // SOURCE on `part`, turned onto SMALL's unloaded card row: the band.
     let on_small = |rig: &mut Rig, part| {
         let chain = chimera_core::ui::nav::chain_def_for(EngineType::Tape);
-        let (at, k) = (0..chain.blocks.len())
+        let (at, cell) = (0..chain.blocks.len())
             .flat_map(|node| (0..).map_while(move |sub| chain.page(node, sub)))
             .find_map(|at| {
                 rig.ui.go_for_test(Location::pages(part, at));
                 (0..6)
-                    .find_map(|k| {
-                        rig.ui.focus_for_test(k);
-                        (rig.ui.focus_label_for_test().as_str() == "SOURCE").then_some(k)
+                    .find(|&cell| {
+                        rig.ui.focus_for_test(cell);
+                        rig.ui.focus_label_for_test().as_str() == "SOURCE"
                     })
-                    .map(|k| (at, k))
+                    .map(|cell| (at, cell))
             })
             .expect("a SOURCE cell");
         rig.ui.go_for_test(Location::pages(part, at));
-        rig.ui.focus_for_test(k);
-        let enc = chimera_hal::ALL_ENCODERS[k];
+        rig.ui.focus_for_test(cell);
+        let enc = chimera_hal::ALL_ENCODERS[cell];
         for _ in 0..8 {
             if matches!(rig.ui.source_state(), SourceState::Card { stem, .. } if stem == small.0.sref.stem())
             {
