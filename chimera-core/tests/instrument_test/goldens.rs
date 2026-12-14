@@ -163,6 +163,7 @@ fn a_light_patch_plays_every_voice_on_rev_v() {
 #[test]
 fn twelve_voices_play_and_a_thirteenth_steals_the_oldest() {
     let shared = AudioShared::from_performance(&factory(4));
+    super::whole_bills();
     let mut rig = Rig::with_budget(SampleBudget::for_cpu(u32::MAX));
     for n in CHORD_FULL {
         rig.inst.handle(on(0, n), &shared);

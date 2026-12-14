@@ -3,15 +3,18 @@
 
 //! The bill's credits for the stages a Sound skips (ADR 0404): each term
 //! against the whole bill (`Skip::Credits` forced, as with bank 2 closed).
-//! One test: the switch is the binary's.
 
+use chimera_core::addr::{BlockRef, ParamAddr};
+use chimera_core::dsp::algo::algorithms::{AlgoId, plan};
 use chimera_core::dsp::algo::kinds::OpKind;
 use chimera_core::dsp::algo::waves::WaveId;
+use chimera_core::dsp::engines::pitch_ramps;
 use chimera_core::dsp::filter::{FilterKind, FilterMode};
 use chimera_core::dsp::modulator::{EnvForm, EnvType, Func, LfoForm};
 use chimera_core::dsp::skips::{Skip, force};
 use chimera_core::dsp::voice::Voice;
 use chimera_core::modulation::{CUTOFF, MAX_MOD_SOURCES, ModSource, ModState, VCA};
+use chimera_core::params::PitchParams;
 use chimera_core::params::{EngineType, ParamSnapshot};
 
 /// What `params` under `mods` is credited: its whole bill less its bill.
@@ -92,6 +95,21 @@ fn a_voice_is_credited_the_stages_its_sound_skips() {
     let mut sem = saw.clone();
     sem.filter.set_kind(FilterKind::Sem);
     assert_eq!(credit(&sem, &none), 3 * ENV);
+    // The one-table loop never runs under a fast pitch route's ramps
+    // (`render_ramped`): no sine credit there.
+    let pitch = ParamAddr::new(BlockRef::Pitch, PitchParams::PITCH);
+    let ramped = routes(&[(ModSource::Lfo1, pitch)]);
+    assert!(pitch_ramps(&ramped), "LFO1 into PITCH ramps");
+    assert_eq!(credit(&one_op(WaveId::W1), &ramped), 3 * ENV + CLEAN);
+    // No pair of the 32 algorithms links late today; one that did would
+    // bill its sines whole (`Credit::sines`).
+    let late = (0..32)
+        .flat_map(|first| (0..32).map(move |second| (first, second)))
+        .filter_map(|(first, second)| {
+            Some((AlgoId::from_index(first)?, AlgoId::from_index(second)?))
+        })
+        .find(|&(first, second)| plan(first, second).delayed != 0);
+    assert_eq!(late, None, "a pair links late: pin its sines' bill here");
     // VA takes the ENV term alone, at its own figure; MODAL, TAPE and
     // DRUM bill whole.
     let va = ParamSnapshot::for_engine(EngineType::Va);

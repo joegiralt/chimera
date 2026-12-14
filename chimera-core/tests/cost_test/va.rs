@@ -109,9 +109,11 @@ fn va_noise_bills_only_when_it_plays() {
 fn a_held_va_note_bills_its_playing_mode() {
     whole_bills();
     use chimera_core::dsp::va::{VaEngine, VaMode};
-    // Both at their lowest notes' bills (ADR 0405): SYNC 465, MIX 435.
-    let over = Cost(VaEngine::mode_cost(VaMode::Sync).0 - VaEngine::mode_cost(VaMode::Mix).0);
-    assert_eq!(over, Cost(30));
+    // The playing MODE at its top voice over the stored one at its lowest
+    // notes: `HighNote` bills the reach on the stored MODE (ADR 0405).
+    // SYNC 550, MIX 435.
+    let over = Cost(VaEngine::top_cost(VaMode::Sync).0 - VaEngine::mode_cost(VaMode::Mix).0);
+    assert_eq!(over, Cost(115));
     use chimera_core::{MidiNote, Velocity};
     let (sync, mix) = (va_sound(VaMode::Sync), va_sound(VaMode::Mix));
     let mods = ModState::new();
@@ -269,4 +271,31 @@ fn a_va_voice_is_billed_by_its_note() {
         let climbs = [0, 60, 84, 108, 120].map(|note| extra(&sound, &none, 0, note, 1.0));
         assert!(climbs.iter().all(|&climb| climb <= climbs[4]), "{mode:?}");
     }
+}
+
+/// A key its Part's tuning table plays sharp reaches as high as it
+/// sounds (Scala, MTS): 7-EDO's steps are 171.4 cents, so its keys sit up
+/// to 4.3 semitones over 12-TET's. A flat key reaches no higher.
+#[test]
+fn a_va_voice_in_a_tuning_table_is_billed_where_it_sounds() {
+    use chimera_core::MidiNote;
+    use chimera_core::dsp::va::VaMode;
+    use chimera_core::dsp::voice::HighNote;
+    let mix = va_sound(VaMode::Mix);
+    let reach = HighNote::of(&mix, &ModState::new(), 0, 0).expect("VA has a reach");
+    // Key `key` of 7-EDO from C4, semitones off 12-TET.
+    let seven_edo = |key: u8| (f32::from(key) - 60.0) * (12.0 / 7.0 - 1.0);
+    let key = MidiNote::new(59).unwrap();
+    assert_eq!(reach.extra(key, 1.0), Cost(0), "B3 in 12-TET");
+    let low = MidiNote::new(57).unwrap();
+    assert_eq!(reach.tuned(seven_edo(57)).extra(low, 1.0), Cost(0), "flat");
+    let sharp = MidiNote::new(66).unwrap();
+    assert_eq!(reach.extra(sharp, 1.0), Cost(15), "F#4 in 12-TET");
+    let high = MidiNote::new(80).unwrap();
+    assert_eq!(reach.extra(high, 1.0), Cost(15), "G#5 in 12-TET");
+    assert_eq!(
+        reach.tuned(seven_edo(80)).extra(high, 1.0),
+        Cost(35),
+        "G#5 in 7-EDO sounds 14.3 semitones up, past B5"
+    );
 }

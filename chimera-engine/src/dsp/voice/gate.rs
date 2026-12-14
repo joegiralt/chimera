@@ -64,6 +64,8 @@ pub(super) fn through<R>(f: impl FnOnce(&GateDoor) -> R) -> Option<R> {
     }
 }
 
+pub use kern::Glides;
+
 pub(super) mod kern {
     use super::{Buf, Cost, Drive, Gate, Key, Knobs, Level, ModState, ParamSnapshot, Unit, Voice};
     use crate::addr::{BlockRef, ParamAddr};
@@ -73,6 +75,7 @@ pub(super) mod kern {
     use crate::params::OutParams;
 
     mod credit;
+    pub use credit::Glides;
 
     /// `bill` with the gate on it, billed while LPG, DECAY or STRIKE is
     /// stored above 0 or routed, less what the chain's skips leave unspent
@@ -100,6 +103,19 @@ pub(super) mod kern {
             return Cost::ZERO;
         }
         credit::Credit::of(params, mods).off_by()
+    }
+
+    /// The credits a voice of `params` gets back on its bill while its
+    /// Part's knobs glide (`Credit::withheld`).
+    pub(in crate::dsp::voice) fn withheld(
+        params: &ParamSnapshot,
+        mods: &ModState,
+        gliding: Glides,
+    ) -> Cost {
+        if crate::dsp::skips::forced(crate::dsp::skips::Skip::Credits) {
+            return Cost::ZERO;
+        }
+        credit::Credit::withheld(params, mods, gliding).off_by()
     }
 
     /// The gate in the VCA's place: AMP's VEL on the routes and the

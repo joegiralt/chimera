@@ -24,6 +24,8 @@ use chimera_core::block::{ParamSpec, Smoothing};
 use chimera_core::dsp::knobs::{KNOBS, Knob, coeff};
 use chimera_core::dsp::modal::ResonatorMode;
 use chimera_core::dsp::tape_engine::TapeMachine;
+use chimera_core::dsp::voice::Voice;
+use chimera_core::dsp::voice::gate::Glides;
 use chimera_core::params::EngineType;
 use chimera_core::preset::Sound;
 use chimera_core::project::PartId;
@@ -253,9 +255,6 @@ fn the_419_knobs_are_declared() {
 /// then drops it (private #424).
 #[test]
 fn a_level_gliding_to_zero_is_billed_until_it_lands() {
-    // Whole bills, as these were set up on: the credits (ADR 0404) are
-    // `credit_test`'s.
-    chimera_core::dsp::skips::force(&[chimera_core::dsp::skips::Skip::Credits]);
     use chimera_core::addr::Op;
     use chimera_core::dsp::algo::params::AlgoOpParams;
     for op in Op::ALL {
@@ -275,10 +274,12 @@ fn a_level_gliding_to_zero_is_billed_until_it_lands() {
         let mut blocks = 0;
         while r.inst.knob(0, a).is_none_or(|k| k.1) || blocks == 0 {
             r.render();
-            assert_eq!(
-                r.inst.allocator().sounding_cost(),
-                full,
-                "{op:?} block {blocks}"
+            // Never under what it paid; over by at most the six sines'
+            // credit, held off while a LEVEL glides (ADR 0404).
+            let now = r.inst.allocator().sounding_cost();
+            assert!(
+                now >= full && now.0 <= full.0 + 6 * 15,
+                "{op:?} block {blocks}: {now:?} for {full:?}"
             );
             blocks += 1;
             assert!(blocks < 1000, "{op:?} never lands");
@@ -346,9 +347,6 @@ fn a_sounding_part_is_billed_its_knobs_once() {
 /// the steady one again after.
 #[test]
 fn a_gliding_knob_is_billed_its_moving_path_until_it_lands() {
-    // Whole bills, as these were set up on: the credits (ADR 0404) are
-    // `credit_test`'s.
-    chimera_core::dsp::skips::force(&[chimera_core::dsp::skips::Skip::Credits]);
     use chimera_core::dsp::filter::FilterKind;
     let kinds = [
         FilterKind::Svf,
@@ -380,7 +378,26 @@ fn a_gliding_knob_is_billed_its_moving_path_until_it_lands() {
                 r.render();
             }
             let steady = r.inst.allocator().sounding_cost().0;
+            let bill = |rig: &mut Rig| {
+                let sound = rig.sound(0);
+                Voice::cost(&sound.params, &sound.mod_state).0
+            };
+            let before = bill(&mut r);
             set(r.sound(0));
+            // What the edit does to the bill at rest (a CUTOFF off the top
+            // loses CLEAN's credit), and the credit a gliding CUTOFF or
+            // RES holds off until it lands (ADR 0404).
+            let landed = steady + 3 * bill(&mut r) - 3 * before;
+            let held = if name == "CUTOFF" || name == "RES" {
+                let sound = r.sound(0);
+                let gliding = Glides {
+                    filter: true,
+                    levels: false,
+                };
+                Voice::withheld_credit(&sound.params, &sound.mod_state, gliding).0
+            } else {
+                0
+            };
             r.render();
             r.render();
             let moving = r.inst.allocator().sounding_cost().0;
@@ -389,13 +406,17 @@ fn a_gliding_knob_is_billed_its_moving_path_until_it_lands() {
             } else {
                 kind.glide_cost().0
             };
-            assert_eq!(moving, steady + 3 * extra, "{kind:?} {name} gliding");
+            assert_eq!(
+                moving,
+                landed + 3 * (extra + held),
+                "{kind:?} {name} gliding"
+            );
             for _ in 0..400 {
                 r.render();
             }
             assert_eq!(
                 r.inst.allocator().sounding_cost().0,
-                steady,
+                landed,
                 "{kind:?} {name} landed"
             );
         }

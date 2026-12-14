@@ -27,6 +27,15 @@ use crate::taps::{
 };
 
 impl Voice {
+    /// The credits (ADR 0404) a voice of `params` gets back on its bill
+    /// while its Part's knobs glide: the stage runs until they land (ADR
+    /// 0112). None with the door closed, where none was taken. Inlined
+    /// into bank 2's `passing_in`.
+    #[inline(always)]
+    pub fn withheld_credit(params: &ParamSnapshot, mods: &ModState, gliding: gate::Glides) -> Cost {
+        gate::through(|_| gate::kern::withheld(params, mods, gliding)).unwrap_or(Cost::ZERO)
+    }
+
     /// What a voice of `p` bills under the bill its start was fitted over
     /// (ADR 0366): the credits (ADR 0404) and, on VA, its MODE's climb to
     /// the top band (ADR 0405; the note's own band is admission's, not
@@ -35,9 +44,7 @@ impl Voice {
     #[inline(always)]
     pub fn start_slack(params: &ParamSnapshot, mods: &ModState) -> Cost {
         let climb = match params.engine() {
-            EngineType::Va => {
-                Cost(VaEngine::top_cost(params.va.mode).0 - VaEngine::mode_cost(params.va.mode).0)
-            }
+            EngineType::Va => VaEngine::climb_top(params.va.mode),
             EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Drum => {
                 Cost::ZERO
             }
@@ -265,6 +272,19 @@ impl Voice {
         if let EngineSlot::Algo(a) = &self.slot {
             return a.held_skirt_extra(&p.algo);
         }
+        // VA's reach is billed on the stored MODE (`HighNote`): a note
+        // still playing another MODE is billed that one's top voice.
+        if let EngineSlot::Va(va) = &self.slot
+            && va.mode() != p.va.mode
+        {
+            return va.playing_cost().map_or(Cost::ZERO, |_| {
+                Cost(
+                    VaEngine::top_cost(va.mode())
+                        .0
+                        .saturating_sub(self.slot.model_cost(p).0),
+                )
+            });
+        }
         self.slot.playing_cost().map_or(Cost::ZERO, |held| {
             Cost(held.0.saturating_sub(self.slot.model_cost(p).0))
         })
@@ -357,6 +377,9 @@ enum Reach {
     Formant(SpanReach),
     /// VA's MODE, whose voices cost more as they climb (ADR 0405).
     Va(VaMode),
+    /// The same with a route into an oscillator's CRSE or FINE: the top
+    /// band at any note.
+    VaAnywhere(VaMode),
 }
 
 impl HighNote {
@@ -386,9 +409,16 @@ impl HighNote {
             + crate::dsp::engines::pitch_reach(mods) / 100.0
             - 69.0;
         if !formant {
-            return Some(HighNote {
-                st: st + VaEngine::tuned_up(&p.va, mods),
-                reach: Reach::Va(p.va.mode),
+            let mode = p.va.mode;
+            return Some(match VaEngine::tuned_up(&p.va, mods) {
+                Some(up) => HighNote {
+                    st: st + up,
+                    reach: Reach::Va(mode),
+                },
+                None => HighNote {
+                    st,
+                    reach: Reach::VaAnywhere(mode),
+                },
             });
         }
         let fine_top = mods.algo_routed(&[AlgoOpParams::FINE]);
@@ -403,12 +433,23 @@ impl HighNote {
     }
 
     /// A voice at `note`, gliding from `slide` (its ratio, 1 at rest).
+    /// The reach with its key `up` semitones sharp in the Part's tuning
+    /// table (Scala, MTS); a flat key reaches no higher.
+    #[must_use]
+    pub fn tuned(self, up: f32) -> HighNote {
+        HighNote {
+            st: self.st + up.max(0.0),
+            ..self
+        }
+    }
+
     pub fn extra(&self, note: MidiNote, slide: f32) -> Cost {
         let st = f32::from(note.get()) + self.st;
         let top_hz = 440.0 * fast_exp2(st / 12.0) * slide.max(1.0);
         match self.reach {
             Reach::Formant(spans) => spans.extra(top_hz),
-            Reach::Va(mode) => VaEngine::climbed(mode, top_hz),
+            Reach::Va(mode) => VaEngine::climbed(mode, crate::dsp::Hz::new(top_hz)),
+            Reach::VaAnywhere(mode) => VaEngine::climb_top(mode),
         }
     }
 
@@ -419,7 +460,7 @@ impl HighNote {
         let work = match self.reach {
             Reach::Formant(_) if first => Self::VOICE_COST + Self::PART_COST,
             Reach::Formant(_) => Self::VOICE_COST,
-            Reach::Va(_) => Cost::ZERO,
+            Reach::Va(_) | Reach::VaAnywhere(_) => Cost::ZERO,
         };
         self.extra(note, slide) + work
     }

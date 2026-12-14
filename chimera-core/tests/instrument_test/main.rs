@@ -113,7 +113,7 @@ mod steals;
 
 /// Bills with every stage run, as with bank 2 closed: these tests' pools
 /// and steals were set up on them. The credits (ADR 0404) are
-/// `credit_test`'s; nothing in this binary takes the switch back.
+/// `credit_test`'s. Every rig forces them, on its test's own thread.
 fn whole_bills() {
     use chimera_core::dsp::skips::{Skip, force};
     force(&[Skip::Credits]);
@@ -190,6 +190,7 @@ fn full_pool(mode: PartMode) -> (Rig, AudioShared) {
     let shared = AudioShared::from_performance(&p);
     // Three Parts play: room for the two more Parts' fixed overhead
     // (`PART_REST`, ADR 0343) beside the one `budget_for` holds.
+    whole_bills();
     let mut rig = Rig::with_budget(budget_for(
         VOICE_SHARE + 2 * chimera_core::budget::PART_REST.0,
     ));

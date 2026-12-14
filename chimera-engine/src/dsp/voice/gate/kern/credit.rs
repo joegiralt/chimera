@@ -9,15 +9,19 @@
 //! back, each term at or under what the unit read it saves and under what
 //! every row it applies to leaves over its reading (rev V at 480 MHz, 12
 //! voices, 2026-12-14: the worst marginal slope and the top voice, ADR
-//! 0262). Read from the Sound and its routes alone, as the bill is: a
-//! skip a voice's own state holds off for a few blocks (a route just
-//! deleted, a LEVEL gliding to 0) is the UI share's, as a knob's move.
+//! 0262). Read from the Sound and its routes, as the bill is. A knob
+//! glides to its stored value over some 250 blocks, and the stage runs
+//! until it lands: while a Part's CUTOFF, RES or an operator LEVEL
+//! glides, its voices get the filter's and the sines' credits back on
+//! their bills (`withheld`, ADR 0112).
 //!
 //! Bank 2's, with the gate's bill: bank 1 passes its sum through
 //! `GateDoor::cost` and keeps it whole while the door is closed.
 
+use crate::dsp::algo::algorithms::plan;
 use crate::dsp::algo::kinds::OpKind;
 use crate::dsp::algo::waves::WaveId;
+use crate::dsp::engines::pitch_ramps;
 use crate::dsp::filter::clean::OpenTop;
 use crate::dsp::filter::{FilterKind, FilterMode};
 use crate::dsp::modulator::{EnvSlot, EnvType, FuncMode};
@@ -57,8 +61,8 @@ impl Credit {
         }
     }
 
-    fn times(self, count: usize) -> Credit {
-        (0..count).fold(Credit::NONE, |sum, _| sum.and(self))
+    const fn times(self, count: u32) -> Credit {
+        Credit(self.0 * count)
     }
 
     const fn and(self, other: Credit) -> Credit {
@@ -98,7 +102,8 @@ impl Credit {
         let unread = EnvSlot::ALL
             .into_iter()
             .filter(|&slot| read & (1 << ModSource::of_env(slot).index()) == 0)
-            .count();
+            .map(|_| 1)
+            .sum();
         Credit::env_unread(engine).times(unread)
     }
 
@@ -116,6 +121,26 @@ impl Credit {
         }
     }
 
+    /// What `of` took that still runs while knobs glide (ADR 0112): the
+    /// filter's under a gliding CUTOFF or RES, the sines' under a gliding
+    /// operator LEVEL (a table on its way to 0 still reads two).
+    pub(super) fn withheld(params: &ParamSnapshot, mods: &ModState, gliding: Glides) -> Credit {
+        if params.engine() != EngineType::Algo {
+            return Credit::NONE;
+        }
+        let filter = if gliding.filter {
+            Self::filter(params, mods)
+        } else {
+            Credit::NONE
+        };
+        let sines = if gliding.levels {
+            Self::sines(params, mods)
+        } else {
+            Credit::NONE
+        };
+        filter.and(sines)
+    }
+
     /// Each ENV slot of type B in ENV mode on the VCA.
     fn env_b(params: &ParamSnapshot, mods: &ModState) -> Credit {
         let on_vca = mods.routes_into(VCA);
@@ -128,13 +153,21 @@ impl Credit {
                     .get(slot.index())
                     .is_some_and(|env| env.env_type == EnvType::B && env.func.mode == FuncMode::Env)
             })
-            .count();
+            .map(|_| 1)
+            .sum();
         Credit::B_ENV.times(slots)
     }
 
     /// Each sounding sine operator while every sounding table is one (the
-    /// kernel's `reads_one`): LEVEL above 0 or routed.
+    /// kernel's `reads_one`): LEVEL above 0 or routed. None where the
+    /// kernel never takes that loop: a fast pitch route ramps the
+    /// increments (`render_ramped`), and a link read a sample late runs
+    /// sample by sample (`render_samples`).
     fn sines(params: &ParamSnapshot, mods: &ModState) -> Credit {
+        let (alg_a, alg_b) = params.algo.algs();
+        if pitch_ramps(mods) || plan(alg_a, alg_b).delayed != 0 {
+            return Credit::NONE;
+        }
         let routed = mods.algo_levels_routed();
         let kinds = params.algo.kinds();
         let sounding = || {
@@ -151,11 +184,20 @@ impl Credit {
                 })
         };
         if sounding().all(|wave| wave == WaveId::W1) {
-            Credit::SINE.times(sounding().count())
+            Credit::SINE.times(sounding().map(|_| 1).sum())
         } else {
             Credit::NONE
         }
     }
+}
+
+/// Which of a Part's knobs glide toward their stored values.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Glides {
+    /// CUTOFF or RES.
+    pub filter: bool,
+    /// An operator's LEVEL.
+    pub levels: bool,
 }
 
 /// The engines whose chain rows read an unread ENV slot's saving.

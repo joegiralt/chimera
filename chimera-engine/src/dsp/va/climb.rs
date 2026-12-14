@@ -9,6 +9,7 @@
 
 use super::{VaEngine, VaMode, VaParams};
 use crate::addr::{BlockRef, ParamAddr};
+use crate::dsp::Hz;
 use crate::hw::Cost;
 use crate::modulation::ModState;
 
@@ -49,9 +50,22 @@ impl Climb {
         })
     }
 
-    /// A band's; past the last, the top one's.
-    fn band(self, band: usize) -> Cost {
-        self.0.get(band).map_or(self.top(), |&climb| Cost(climb))
+    /// The band's that holds `reach`.
+    fn at(self, reach: Hz) -> Cost {
+        let [first, second, third, fourth, top] = self.0;
+        let [to_first, to_second, to_third, to_fourth] = TOPS;
+        let hz = reach.get();
+        Cost(if hz <= to_first {
+            first
+        } else if hz <= to_second {
+            second
+        } else if hz <= to_third {
+            third
+        } else if hz <= to_fourth {
+            fourth
+        } else {
+            top
+        })
     }
 
     /// The top band's: what `VaEngine::mode_cost` takes off the top
@@ -63,15 +77,21 @@ impl Climb {
 }
 
 impl VaEngine {
-    /// A voice of `mode` reaching `reach_hz`: its band's climb.
-    pub fn climbed(mode: VaMode, reach_hz: f32) -> Cost {
-        let band = TOPS.iter().take_while(|&&top| reach_hz > top).count();
-        Climb::of(mode).band(band)
+    /// A voice of `mode` reaching `reach`: its band's climb.
+    pub fn climbed(mode: VaMode, reach: Hz) -> Cost {
+        Climb::of(mode).at(reach)
     }
 
-    /// Semitones the higher oscillator sits over the note: its CRSE and
-    /// FINE, and with a route into either of any oscillator, every band.
-    pub fn tuned_up(va: &VaParams, mods: &ModState) -> f32 {
+    /// A MODE's climb to the top band: what `mode_cost` takes off the top
+    /// voice's bill.
+    pub const fn climb_top(mode: VaMode) -> Cost {
+        Climb::of(mode).top()
+    }
+
+    /// Semitones the higher oscillator sits over the note, its CRSE and
+    /// FINE; `None` with a route into either of any oscillator, which
+    /// reaches every band.
+    pub fn tuned_up(va: &VaParams, mods: &ModState) -> Option<f32> {
         let routed = [
             VaParams::CRSE1,
             VaParams::FINE1,
@@ -81,11 +101,13 @@ impl VaEngine {
         .into_iter()
         .any(|param| mods.moves_addr(ParamAddr::new(BlockRef::Va, param)));
         if routed {
-            return 127.0;
+            return None;
         }
         let tuned = va.coarse.iter().zip(va.fine);
-        tuned
-            .map(|(&coarse, fine)| f32::from(coarse) + fine / 100.0)
-            .fold(f32::MIN, f32::max)
+        Some(
+            tuned
+                .map(|(&coarse, fine)| f32::from(coarse) + fine / 100.0)
+                .fold(f32::MIN, f32::max),
+        )
     }
 }

@@ -466,7 +466,9 @@ fn saved(sound: &Sound) -> u32 {
         .map(|op| params.algo.kinds().get(op))
         .collect();
     let sine = OpKind::Table(chimera_core::dsp::algo::waves::WaveId::W1);
-    let sines = if sounding.iter().all(|&kind| kind == sine) {
+    // The one-table loop never runs under a fast pitch route's ramps.
+    let ramped = chimera_core::dsp::engines::pitch_ramps(mods);
+    let sines = if !ramped && sounding.iter().all(|&kind| kind == sine) {
         sounding.len() as u32
     } else {
         0

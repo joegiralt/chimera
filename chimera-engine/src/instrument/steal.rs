@@ -92,7 +92,11 @@ impl Instrument {
                     );
                 }
                 let high = match (self.alloc.slot(vi).note(), reach[p]) {
-                    (Some(n), Some(h)) => h.bill(n, self.voices[v].algo_slide(), first),
+                    (Some(n), Some(h)) => h.tuned(crate::tuning::offset(p, n.get())).bill(
+                        n,
+                        self.voices[v].algo_slide(),
+                        first,
+                    ),
                     _ => Cost::ZERO,
                 };
                 // A voice still fading out on another Part plays that Part's
@@ -174,7 +178,11 @@ impl Instrument {
             shared.tune,
         )
         .map_or(Cost::ZERO, |h| {
-            h.bill(MidiNote::new(top).unwrap_or(note), slide, first)
+            // The sharper in the Part's table of the two keys it may play.
+            let part = q.index();
+            let up = crate::tuning::offset(part, top).max(crate::tuning::offset(part, note.get()));
+            h.tuned(up)
+                .bill(MidiNote::new(top).unwrap_or(note), slide, first)
         })
     }
 

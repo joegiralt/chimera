@@ -667,7 +667,7 @@ impl VaEngine {
     /// A MODE's bill at its lowest notes: its top voice's less the climb
     /// `climbed` puts back by the note (ADR 0405).
     pub const fn mode_cost(m: VaMode) -> Cost {
-        Cost(Self::top_cost(m).0 - climb::Climb::of(m).top().0)
+        Cost(Self::top_cost(m).0 - Self::climb_top(m).0)
     }
 
     /// A MODE's bill at its top voice, as the unit read it (ADR 0218).
