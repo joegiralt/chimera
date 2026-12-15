@@ -30,6 +30,7 @@ use crate::preset::Sound;
 use crate::project::{
     Loads, Origin, PartFrom, PartId, PartSource, SlotId, SoundStatus, sound_status,
 };
+use crate::storage::Stem;
 
 /// A Part's recall copy: the edited Sound it left, and where it left it.
 pub struct Recall {
@@ -98,6 +99,24 @@ fn from_of(o: Origin) -> PartFrom {
 }
 
 impl UiState {
+    /// Whether a Part's recall copy plays source `stem` and can still come
+    /// back: nothing else has loaded the Part since. A copy whose slot
+    /// holds another Sound now counts too, as that slot can be put back.
+    pub fn recalls_source(&self, stem: Stem) -> bool {
+        if !self.cc.built().is_some_and(|ui| ui.recall_ready) {
+            return false;
+        }
+        // SAFETY: `recall_ready` says `recalls` wrote every copy through
+        // this pointer, which is this slot's alone; `&self` borrows the
+        // slot, and only `recalls`, on `&mut`, writes them.
+        let copies = unsafe { &*self.cc.recall.cast::<[Recall; MAX_PARTS]>() };
+        PartId::ALL.into_iter().zip(copies).any(|(part, copy)| {
+            copy.from.is_some()
+                && copy.loads == self.project.part(part).loads()
+                && copy.sound.source_ref().is_some_and(|at| at.stem() == stem)
+        })
+    }
+
     /// Before this pass's messages: the pipes learn PROGRAM IN.
     pub(super) fn programs_published(&mut self) {
         self.cc.heard = 0;
@@ -200,18 +219,22 @@ impl UiState {
         }
         let pool = self.project.pool();
         let r = &mut recalls(self.cc, &self.project.part(p).sound)[p.index()];
-        // The copy is `from`'s, nothing loaded the Part since, and the
-        // slot still holds what it was edited from.
-        let back = r.loads == loads
-            && r.from.is_some_and(|o| {
-                from_of(o) == from
-                    && match o {
-                        Origin::Slot { slot, crc, .. } => {
-                            pool.get(slot).is_some_and(|e| e.crc() == crc)
-                        }
-                        Origin::Init(_) => true,
+        // Loaded by anything else since: dropped for good, before `r.loads`
+        // below follows this change and would say the copy is current.
+        if r.loads != loads {
+            r.from = None;
+        }
+        // The copy is `from`'s, and the slot still holds what it was edited
+        // from.
+        let back = r.from.is_some_and(|o| {
+            from_of(o) == from
+                && match o {
+                    Origin::Slot { slot, crc, .. } => {
+                        pool.get(slot).is_some_and(|e| e.crc() == crc)
                     }
-            });
+                    Origin::Init(_) => true,
+                }
+        });
         let edited = status == SoundStatus::Edited;
         let src = PartSource { part: p, from };
         let loaded = if edited || back {

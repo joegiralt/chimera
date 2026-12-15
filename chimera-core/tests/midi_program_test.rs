@@ -18,7 +18,9 @@ use chimera_core::MidiChannel;
 use chimera_core::midi_in::{CtrlEvent, PROGRAM_PENDING, Port};
 use chimera_core::params::EngineType;
 use chimera_core::preset::Sound;
-use chimera_core::project::{Origin, PartFrom, PartId, SlotId, SoundStatus, sound_status};
+use chimera_core::project::{
+    Origin, PartFrom, PartId, PartSource, SlotId, SoundStatus, sound_status,
+};
 use chimera_core::ui::UiState;
 use chimera_core::ui::midi_settings::MidiSettings;
 use chimera_hal::{ButtonId, Ms};
@@ -215,6 +217,30 @@ fn another_load_drops_the_recall_copy() {
     pass(&mut ui, &[prog(3, None, 0)]);
     assert_eq!(cutoff(&ui, P[2]), clean);
     assert_eq!(status(&ui, P[2]), SoundStatus::Clean);
+}
+
+/// Dropped, a copy stays dropped: a clean change after the other load
+/// doesn't bring it back to life.
+#[test]
+fn a_dropped_recall_copy_never_comes_back() {
+    let mut ui = rig();
+    pass(&mut ui, &[prog(2, None, 0)]);
+    let saved = cutoff(&ui, P[0]);
+    edit(&mut ui, P[0]);
+    pass(&mut ui, &[prog(2, None, 1)]);
+    ui.load_for_test(PartSource {
+        part: P[0],
+        from: PartFrom::Init(EngineType::Tape),
+    });
+    for program in [2, 1, 0] {
+        pass(&mut ui, &[prog(2, None, program)]);
+    }
+    assert_eq!(from(&ui, P[0]), PartFrom::Slot(SlotId::ALL[0]));
+    assert_eq!(
+        (cutoff(&ui, P[0]), status(&ui, P[0])),
+        (saved, SoundStatus::Clean),
+        "the slot's Sound, not the discarded edit"
+    );
 }
 
 #[test]

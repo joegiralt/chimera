@@ -739,6 +739,20 @@ class Put(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(u.requests, [line])
 
+    def test_rm_takes_a_tape_source_off_the_card_and_shows_a_refusal(self):
+        self.assertIn("/CHIMERA/TAPES/<CRC>.SRC", tool.__doc__)
+        gone = b"rm /CHIMERA/TAPES/0BADF00D.SRC"
+        used = b"rm /CHIMERA/TAPES/E90B6618.SRC"
+        answers = {gone: b"OK\n", used: b"ERR rm: the open project uses it\n"}
+        with PutUnit(answers=answers) as u:
+            ok = run_tool(["rm", "/CHIMERA/TAPES/0BADF00D.SRC"], u.target)
+            refused = run_tool(["rm", "/CHIMERA/TAPES/E90B6618.SRC"], u.target)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn(b"the open project uses it", refused.stderr)
+        self.assertEqual(u.requests, [gone, used])
+        self.assertFalse(tool.players(["get", "/CHIMERA/TAPES/0BADF00D.SRC"]))
+
     def test_tuning_refuses_a_name_past_8_3_and_a_file_past_4_kib(self):
         f = self.local("big.scl", bytes(4 * 1024 + 1))
         long = self.local("bohlen-pierce.scl", b"x\n1\n2/1\n")

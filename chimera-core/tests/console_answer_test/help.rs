@@ -37,7 +37,7 @@ fn help_is_the_specs_text() {
          ed      editor protocol\n\
          ls      files and sizes in PROJECTS; ls tapes|sounds|maps: theirs\n\
          put     a project, Sound or source: <path> <size> <crc32> [--over]\n\
-         rm      SOUNDS/S#######, MAPS/<stem> or TUNINGS/<stem>.SCL|KBM\n\
+         rm      a Sound, map, tuning or TAPE source, by its /CHIMERA/ path\n\
          get     base64 of a pair: /CHIMERA/SOUNDS/S####### or MAPS/<stem>\n\
          OK\n"
     );

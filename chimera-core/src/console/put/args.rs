@@ -61,7 +61,7 @@ fn sound(p: &[u8]) -> Option<LibId> {
 
 /// `/CHIMERA/TAPES/0BADF00D.SRC`, any case: the stem is the source's CRC.
 #[cfg(feature = "source-writer")]
-fn source(p: &[u8]) -> Option<Stem> {
+pub(crate) fn source(p: &[u8]) -> Option<Stem> {
     let (dir, name) = p.split_at_checked(TAPES.len())?;
     let (stem, ext) = name.split_at_checked(8)?;
     if !dir.eq_ignore_ascii_case(TAPES) || !ext.eq_ignore_ascii_case(b".SRC") {

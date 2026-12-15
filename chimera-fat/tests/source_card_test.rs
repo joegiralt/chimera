@@ -493,3 +493,34 @@ fn runs_say_whether_the_file_is_sealed() {
     s.seal(vol, file).unwrap();
     assert_eq!(seal(&mut s), Seal::Sealed);
 }
+
+/// A sealed source refuses `delete`; `delete_source` (`rm`'s) takes it,
+/// its clusters freed, and refuses any file outside TAPES.
+#[test]
+fn only_a_sources_rm_deletes_it_sealed() {
+    use chimera_core::storage::source_name;
+    use chimera_hal::store::{DeleteSource, FileName};
+    let (head, _) = source(11, FRAMES);
+    let file = source_name(head.sref.stem());
+    let disk = Rc::new(with_clusters(CLUSTERS, 0x57E));
+    let mut store = probed(&disk);
+    let vol = store.mount().unwrap();
+    store.make_dir(vol, Dir::Chimera).unwrap();
+    store.make_dir(vol, Dir::Tapes).unwrap();
+    store.make_dir(vol, Dir::Sounds).unwrap();
+    store
+        .write(vol, file, &mut |sink| sink.put(&[7; 3_000]))
+        .unwrap();
+    store.seal(vol, file).unwrap();
+    assert_eq!(store.delete(vol, file), Err(StoreError::ReadOnly));
+    let sound = FileName::new(Dir::Sounds, b"S0000001", b"A").unwrap();
+    store
+        .write(vol, sound, &mut |sink| sink.put(&[1; 100]))
+        .unwrap();
+    assert_eq!(store.delete_source(vol, sound), Err(StoreError::Io));
+    assert_eq!(store.delete_source(vol, file), Ok(()));
+    assert_eq!(store.delete_source(vol, file), Err(StoreError::NotFound));
+    clean("a sealed source deleted", &disk);
+    let report = fat_check(&disk);
+    assert!(report.lost.is_empty(), "its clusters freed: {report:?}");
+}

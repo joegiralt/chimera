@@ -5,8 +5,8 @@
 
 use chimera_hal::card_bus::{CardBus, CardFault};
 use chimera_hal::store::{
-    ByteSink, CHUNK, Dir, FileName, FileRuns, Files, ReadSink, RunsError, Seal, Store, StoreError,
-    VolumeId, synthetic_runs,
+    ByteSink, CHUNK, DeleteSource, Dir, FileName, FileRuns, Files, ReadSink, RunsError, Seal,
+    Store, StoreError, VolumeId, synthetic_runs,
 };
 use chimera_hal::units::Bytes;
 use std::fs::{self, File};
@@ -333,6 +333,17 @@ impl Store for DirStore {
         let mut perm = fs::metadata(&path).map_err(io_err)?.permissions();
         perm.set_readonly(true);
         fs::set_permissions(&path, perm).map_err(io_err)
+    }
+}
+
+/// A source's `rm`: its file goes, read-only (sealed) or not.
+impl DeleteSource for DirStore {
+    fn delete_source(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
+        self.open(vol)?;
+        if file.dir() != Dir::Tapes {
+            return Err(StoreError::Io);
+        }
+        fs::remove_file(self.file_path(file)).map_err(io_err)
     }
 }
 

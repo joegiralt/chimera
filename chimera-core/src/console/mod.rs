@@ -178,7 +178,7 @@ macro_rules! table {
 table! {
     Ls     (LsArg)   => "ls",     "files and sizes in PROJECTS; ls tapes|sounds|maps: theirs",
     Put    (PutArg)  => "put",    "a project, Sound or source: <path> <size> <crc32> [--over]",
-    Rm     (RmArg)   => "rm",    "SOUNDS/S#######, MAPS/<stem> or TUNINGS/<stem>.SCL|KBM",
+    Rm     (RmArg)   => "rm",    "a Sound, map, tuning or TAPE source, by its /CHIMERA/ path",
     Get    (PairArg) => "get",   "base64 of a pair: /CHIMERA/SOUNDS/S####### or MAPS/<stem>",
     Fault  (FaultArg) => "fault",  "fault test: fault dma <1|2>, fault ndtr, fault card (fault-inject builds)",
 }
@@ -186,7 +186,7 @@ table! {
 table! {
     Ls     (LsArg)   => "ls",     "files and sizes in PROJECTS; ls tapes|sounds|maps: theirs",
     Put    (PutArg)  => "put",    "a project, Sound or source: <path> <size> <crc32> [--over]",
-    Rm     (RmArg)   => "rm",    "SOUNDS/S#######, MAPS/<stem> or TUNINGS/<stem>.SCL|KBM",
+    Rm     (RmArg)   => "rm",    "a Sound, map, tuning or TAPE source, by its /CHIMERA/ path",
     Get    (PairArg) => "get",   "base64 of a pair: /CHIMERA/SOUNDS/S####### or MAPS/<stem>",
 }
 #[cfg(all(not(feature = "card-put"), feature = "fault-inject"))]
@@ -325,6 +325,10 @@ pub use put::*;
 mod sound_file;
 #[cfg(feature = "card-put")]
 pub use sound_file::*;
+#[cfg(all(feature = "card-put", feature = "source-writer"))]
+mod source_rm;
+#[cfg(all(feature = "card-put", feature = "source-writer"))]
+pub use source_rm::{rm_source, source_used};
 #[cfg(feature = "fault-inject")]
 mod fault;
 #[cfg(feature = "fault-inject")]

@@ -18,7 +18,9 @@ use crate::storage::{
     save_target, write_file,
 };
 #[cfg(feature = "source-writer")]
-use crate::storage::{SourceCheck, Stem, Wrote, source_name, source_target, verify_and_seal};
+use crate::storage::{
+    SourceCheck, Stem, Wrote, source_changed, source_name, source_target, verify_and_seal,
+};
 
 /// A whole file on the mounted card (bank 2's image, the bench's table):
 /// `dir`, the old file deleted, `READY`, the data written as it comes, then
@@ -176,6 +178,9 @@ pub(super) fn source_session<F: Files, P: Out>(
     if source_target(s, r, stem)? == Wrote::Present {
         return Ok(Done::Present);
     }
+    // From here the card differs, whatever comes: a torn file went, or this
+    // one stays.
+    source_changed();
     port.fresh();
     port.put(READY.as_bytes())
         .map_err(|Stalled| PutFail::Stalled)?;

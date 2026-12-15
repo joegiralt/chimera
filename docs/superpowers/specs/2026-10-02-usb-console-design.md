@@ -86,7 +86,7 @@ turn    <encoder 1-6> <delta -64..64>: detents at a hand's pace
 ed      editor protocol
 ls      files and sizes in PROJECTS; ls tapes|sounds|maps: theirs
 put     a project, Sound or source: <path> <size> <crc32> [--over]
-rm      SOUNDS/S#######, MAPS/<stem> or TUNINGS/<stem>.SCL|KBM
+rm      a Sound, map, tuning or TAPE source, by its /CHIMERA/ path
 get     base64 of a pair: /CHIMERA/SOUNDS/S####### or MAPS/<stem>
 OK
 ```

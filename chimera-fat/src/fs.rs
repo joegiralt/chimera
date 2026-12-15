@@ -19,6 +19,14 @@ use chimera_hal::store::{ByteSink, Dir, FileName, MAX_RUNS, ReadSink, Seal, Stor
 use chimera_hal::units::Bytes;
 use core::ops::ControlFlow;
 
+/// Whether a delete takes a read-only (sealed) file: only a source's
+/// `rm` does (`DeleteSource`); every other delete keeps it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sealed {
+    Kept,
+    Taken,
+}
+
 /// The directories from the root down to `dir`.
 fn path(dir: Dir) -> &'static [Dir] {
     match dir {
@@ -420,7 +428,13 @@ impl<'a, B: Blocks> Fs<'a, B> {
     /// run's checksum matches, become 0xE5, then its chain is freed. A
     /// directory under the name is `NotFound`.
     pub fn delete(&mut self, file: FileName) -> Result<(), FsError<B::Error>> {
-        let r = self.remove(file);
+        self.delete_as(file, Sealed::Kept)
+    }
+
+    /// `delete`, a sealed file taken too where `sealed` says so (a
+    /// source's `rm`).
+    pub fn delete_as(&mut self, file: FileName, sealed: Sealed) -> Result<(), FsError<B::Error>> {
+        let r = self.remove(file, sealed);
         self.settle(r)
     }
 
@@ -588,13 +602,16 @@ impl<'a, B: Blocks> Fs<'a, B> {
         }
     }
 
-    fn remove(&mut self, file: FileName) -> Result<(), FsError<B::Error>> {
+    fn remove(&mut self, file: FileName, sealed: Sealed) -> Result<(), FsError<B::Error>> {
         let dir = self.open(file.dir())?;
         let found = self.lookup(dir, ShortName::file(&file))?;
         let Some((Slot::File(e), at)) = found.hit else {
             return Err(FsError::NotFound);
         };
-        self.writable(at)?;
+        match sealed {
+            Sealed::Kept => self.writable(at)?,
+            Sealed::Taken => {}
+        }
         self.will_change()?;
         self.mark_free(at, &found.run.at[..found.run.n])?;
         self.table.drop_chain(e.start)

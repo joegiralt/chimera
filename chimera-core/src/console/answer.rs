@@ -225,6 +225,12 @@ pub trait Unit {
     /// A Sound `put` or `rm` reached the card: the library's page goes,
     /// once the answer is out.
     fn forget_library(&mut self) {}
+    /// `rm` of TAPE source `stem` (`source_rm`): its whole answer, `OK` or
+    /// `ERR rm: <why>`. `None`: not in this build, or bank 2 closed.
+    #[cfg(all(feature = "card-put", feature = "source-writer"))]
+    fn rm_source(&mut self, _: crate::storage::Stem, _: &mut dyn Write) -> Option<fmt::Result> {
+        None
+    }
 }
 
 /// Why an answer is a single `ERR` line.
@@ -396,8 +402,15 @@ pub fn answer(
                 }
             }
         }
+        // Bank 2's (`BoardDoor::rm_source`): its words; bank 1 says them.
+        #[cfg(all(feature = "card-put", feature = "source-writer"))]
+        Ok(request @ Request::Rm(super::RmArg::Source(stem))) => match unit.rm_source(stem, &mut t)
+        {
+            None => Err(Why::Absent(request.command())),
+            Some(said) => return said.map_err(|fmt::Error| Stalled),
+        },
         #[cfg(feature = "card-put")]
-        Ok(r @ Request::Rm(arg)) => match unit.files() {
+        Ok(r @ Request::Rm(super::RmArg::File(arg))) => match unit.files() {
             None => Err(Why::Absent(r.command())),
             Some(f) => {
                 let said = super::rm(arg, f, t.0);

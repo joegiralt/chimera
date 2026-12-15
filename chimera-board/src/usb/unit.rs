@@ -176,6 +176,17 @@ impl Unit for ChipUnit<'_> {
         Some(&mut *self.files)
     }
 
+    /// Bank 2's (`BoardDoor::rm_source`); closed, none.
+    #[cfg(all(feature = "card-put", not(feature = "bench")))]
+    fn rm_source(
+        &mut self,
+        stem: chimera_core::storage::Stem,
+        out: &mut dyn core::fmt::Write,
+    ) -> Option<core::fmt::Result> {
+        let (files, ui) = (&mut *self.files, self.ui);
+        crate::bank2::board_door(|door| (door.rm_source)(files, ui, stem, out))
+    }
+
     /// `ls` and `put` are not in this build: no `card-put`, or a bench
     /// build.
     #[cfg(not(all(feature = "card-put", not(feature = "bench"))))]
