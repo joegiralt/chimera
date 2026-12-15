@@ -526,7 +526,8 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     let nimble =
         "    *(.text.*14chimera_engine3dsp4drum6nimble* .rodata.*14chimera_engine3dsp4drum6nimble*
       .bank2_nimble .bank2_nimble.*);
-    *(.text.*12chimera_core2ui11source_cell4card*10SourceCell4list .text.*12chimera_core2ui11source_cell4card*10SourceCell6relist);\n";
+    *(.text.*12chimera_core2ui11source_cell4card*10SourceCell4list .text.*12chimera_core2ui11source_cell4card*10SourceCell6relist
+      .text.*12chimera_core2ui11source_cell4card*10SourceCell9turn_pool);\n";
     let s4 = format!(
         "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}{self_update}"
     );

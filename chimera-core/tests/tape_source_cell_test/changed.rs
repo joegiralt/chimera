@@ -322,3 +322,116 @@ fn a_turn_after_a_failed_list_tries_again() {
     rig.turn(1);
     assert_eq!(card_row(&rig), Some(stem(&files[0])));
 }
+
+/// No list of the card, TAPES unreadable or no card at all: each turn tries
+/// again, the pool's sources turn as ever, and the words come where the
+/// card's rows would. Never a stored source lost to the card's fault.
+#[test]
+fn the_pools_rows_turn_without_the_card() {
+    let files = three();
+    let pool = [source(9, 6_000, "ARP"), source(10, 6_000, "BASS")];
+    for ejected in [false, true] {
+        let mut rig = Rig::new(&files);
+        rig.pool(&[&pool[0], &pool[1]]);
+        match ejected {
+            true => rig.s.inner.eject(),
+            false => rig.s.fail_list = true,
+        }
+        let mut met = Vec::new();
+        for turn in [1, 1, 1, 1, -1, -1] {
+            rig.turn(turn);
+            met.push((rig.sound().source_ref(), rig.band() == READ_FAILED));
+            assert_eq!(card_row(&rig), None, "ejected: {ejected}");
+        }
+        let [first, second] = [met[0].0, met[1].0];
+        assert_ne!(first, second, "ejected: {ejected}");
+        assert!(first.is_some() && second.is_some(), "ejected: {ejected}");
+        let want = [
+            (first, false),
+            (second, false),
+            (second, true),
+            (second, true),
+            (first, false),
+            (first, true),
+        ];
+        assert_eq!(met, want, "ejected: {ejected}");
+        match ejected {
+            true => rig.s.inner.insert(),
+            false => rig.s.fail_list = false,
+        }
+        rig.turn(2);
+        assert_eq!(card_row(&rig), Some(stem(&files[0])), "read again");
+    }
+}
+
+/// On a card row with the list gone, on is nowhere and back is the pool:
+/// never round to the pool's first source.
+#[test]
+fn off_a_card_row_without_its_list_only_back_moves() {
+    let files = three();
+    let pool = [source(9, 6_000, "ARP"), source(10, 6_000, "BASS")];
+    let mut rig = Rig::new(&files);
+    rig.pool(&[&pool[0], &pool[1]]);
+    rig.turn(1);
+    rig.turn(1);
+    let last = rig.sound().source_ref();
+    rig.turn(-1);
+    let own = rig.sound().source_ref();
+    assert_ne!(own, last);
+    rig.turn(2);
+    let row = card_row(&rig);
+    assert_eq!(row, Some(stem(&files[0])));
+    rm_source(
+        stem(&files[2]),
+        &rig.ui,
+        &mut rig.s.inner,
+        &mut String::new(),
+    )
+    .unwrap();
+    rig.s.fail_list = true;
+    rig.work();
+    rig.turn(1);
+    assert_eq!(
+        (rig.sound().source_ref(), rig.band().as_str()),
+        (own, READ_FAILED)
+    );
+    rig.turn(-1);
+    assert_eq!((card_row(&rig), rig.sound().source_ref()), (None, last));
+}
+
+/// The row a turn began on deleted while it reads the next: nothing that
+/// way plays, so it would come back, and the row is gone.
+#[test]
+fn a_turn_never_comes_back_to_a_deleted_row() {
+    let table = wave_table(40, "SAW");
+    let plain = (1..=40)
+        .map(|seed| source(seed, 6_000, "PLAIN"))
+        .find(|file| stem(file).get() > stem(&table).get())
+        .unwrap();
+    let mut rig = Rig::new(&[table.clone(), plain]);
+    rig.tape(|tape| tape.machine = TapeMachine::Wave);
+    rig.turn(1);
+    assert_eq!(card_row(&rig), Some(stem(&table)));
+    feed(&mut rig.ui, Input::turn(EncoderId::A, 1));
+    assert!(rig.ui.card_pending(), "reading the plain file");
+    rig.console_rm(&table);
+    while rig.ui.card_pending() {
+        rig.work();
+    }
+    assert_eq!((card_row(&rig), rig.band().as_str()), (None, "NONE"));
+}
+
+/// An `rm` that fails with the file's name already off the card: the row
+/// goes, whatever the answer.
+#[test]
+fn a_delete_that_breaks_off_is_listed_again() {
+    let only = choir();
+    let mut rig = Rig::new(std::slice::from_ref(&only));
+    rig.turn(1);
+    rig.s.delete_breaks = true;
+    let mut said = String::new();
+    rm_source(stem(&only), &rig.ui, &mut rig.s, &mut said).unwrap();
+    assert!(said.starts_with("ERR rm: "), "{said}");
+    rig.work();
+    assert_eq!((card_row(&rig), rig.band().as_str()), (None, "NONE"));
+}

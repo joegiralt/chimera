@@ -41,7 +41,8 @@ pub fn source_used(project: &Project, stem: Stem) -> bool {
 /// Source `stem` deleted from `store`'s card, unless `ui`'s project
 /// uses it (`source_used`) or a recall copy does (`recalls_source`, which
 /// PURGE doesn't count): `rm`'s whole answer to `out`, `OK` or `ERR rm: <why>`.
-/// Deleted, the SOURCE cell lists the card again (`source_changed`).
+/// Deleted, or broken off in the middle, the SOURCE cell lists the card again
+/// (`source_changed`).
 pub fn rm_source<S: DeleteSource>(
     stem: Stem,
     ui: &UiState,
@@ -52,7 +53,14 @@ pub fn rm_source<S: DeleteSource>(
         true => Err(IN_USE),
         false => store
             .mount()
-            .and_then(|vol| store.delete_source(vol, source_name(stem)))
+            .and_then(|vol| {
+                let gone = store.delete_source(vol, source_name(stem));
+                // One that broke off may have taken the name off the card.
+                if !matches!(gone, Err(StoreError::NotFound)) {
+                    source_changed();
+                }
+                gone
+            })
             // Every other refusal in the store's own words.
             .map_err(|err| match matches!(err, StoreError::NotFound) {
                 true => "not found",
@@ -60,10 +68,7 @@ pub fn rm_source<S: DeleteSource>(
             }),
     };
     match gone {
-        Ok(()) => {
-            source_changed();
-            out.write_str("OK\n")
-        }
+        Ok(()) => out.write_str("OK\n"),
         Err(why) => writeln!(out, "ERR rm: {why}"),
     }
 }

@@ -388,14 +388,38 @@ impl SourceCell {
         Ok(())
     }
 
+    /// SOURCE turned with the card unlisted, for `why`: over the pool's
+    /// rows alone, off a card row only back. `why` is said when the turn
+    /// moves nothing. No list is kept, so the next turn asks the card again.
+    #[inline(never)]
+    fn turn_pool(&mut self, project: &mut Project, part: PartId, delta: i8, why: SourceNote) {
+        let on_card = matches!(self.at, Some((on, ..)) if on == part);
+        let was = (on_card, project.part(part).sound.source_ref());
+        if delta < 0 || !on_card {
+            // By value: a borrowed `EMPTY` is 516 B of bank 1's rodata.
+            let none = TapeList::EMPTY;
+            self.card = Some(Listed::new(&none));
+            self.turn_in(project, part, delta);
+            self.card = None;
+        }
+        let on_card = matches!(self.at, Some((on, ..)) if on == part);
+        let now = (on_card, project.part(part).sound.source_ref());
+        self.note = (now == was).then_some(why);
+    }
+
     /// Every card pass, before the cell's own work: the card listed again
     /// if the console changed its sources since (`source_changes`), in the
     /// loop that answered it and never under BUSY, which would refuse the
     /// host's next `ls`. A card that won't list says nothing until the next
-    /// turn.
+    /// turn. That turn with no card to mount is made here, over the pool.
     #[inline(never)]
-    pub(crate) fn relist(&mut self, card: &mut Card, store: &mut dyn Store) {
-        if self
+    pub(crate) fn relist(&mut self, card: &mut Card, store: &mut dyn Store, project: &mut Project) {
+        if let Some(SourceJob::List(part, delta)) = self.job {
+            if card.run(store, |_, _| Ok::<_, StoreError>(())).is_err() {
+                self.job = None;
+                self.turn_pool(project, part, delta, SourceNote::ReadFailed);
+            }
+        } else if self
             .card
             .as_ref()
             .is_some_and(|listed| listed.changes != source_changes())
@@ -414,7 +438,7 @@ impl SourceCell {
                     self.note = None;
                     self.turn_in(p, part, delta);
                 }
-                Err(why) => self.note = Some(said(why)),
+                Err(why) => self.turn_pool(p, part, delta, said(why)),
             },
             SourceJob::Head {
                 part,
