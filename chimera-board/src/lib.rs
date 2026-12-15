@@ -416,7 +416,14 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     // only when the card's mark owes one (an unclean change), its bitmap
     // in the arena's gap before the project fills it. A clean mark costs
     // a few block reads. A doubt is reported and the boot goes on.
-    let swept = chimera_core::storage::boot_sweep(store, SWEEP, ui.project_mut().sweep_scratch());
+    let swept =
+        chimera_core::storage::boot_sweep(store, SWEEP, ui.project_mut().sweep_scratch(), || {
+            show_splash(
+                &mut display,
+                &theme,
+                chimera_core::ui::splash::draw_checking,
+            )
+        });
     #[cfg(feature = "usb-console")]
     let usb_parts = usb::UsbParts {
         sweep: Some(swept),
@@ -435,11 +442,7 @@ pub fn synth(board: Board, shell: Shell) -> ! {
     ui.note_sweep(&swept);
     ui.note_bank2();
     // The splash again in the card's theme; it stays up until PART 1.
-    // The Yellow Sign ignores INVERT (`splash_palette`).
-    display.set_palette(chimera_core::ui::theme_settings::splash_palette(&theme));
-    let _ = chimera_core::ui::splash::draw(&mut display);
-    display.flush();
-    display.set_palette(palette(&theme));
+    show_splash(&mut display, &theme, chimera_core::ui::splash::draw);
     marker.stage(BootStage::Card);
     let perf = PerfTracker::new();
     // The audio's one source reader, taken once the boot's source passes
@@ -865,6 +868,22 @@ pub fn audio_stats(
         s.stack_used = probe::stack_used();
         s
     })
+}
+
+/// A splash screen in the card's theme, at once. The Yellow Sign ignores
+/// INVERT (`splash_palette`).
+#[inline(never)]
+fn show_splash<E>(
+    display: &mut Display,
+    theme: &ThemeSettings,
+    draw: fn(&mut Display) -> Result<(), E>,
+) {
+    use chimera_hal::ChimeraDisplay;
+    display.set_palette(chimera_core::ui::theme_settings::splash_palette(theme));
+    // A splash that fails to draw never stops a boot.
+    let _: Result<(), E> = draw(display);
+    display.flush();
+    display.set_palette(palette(theme));
 }
 
 /// Pushes `new` to the backlight and the panel. True when the palette

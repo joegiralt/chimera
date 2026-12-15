@@ -37,7 +37,8 @@ fn sweep_read_error_frees_nothing() {
             let mut s = probed(&d);
             let vol = s.mount().unwrap();
             d.reads.set(0);
-            s.sweep(vol, Sweep::Free, &mut marks_for(&*d)).unwrap();
+            s.sweep(vol, Sweep::Free, OWED, &mut marks_for(&*d))
+                .unwrap();
             assert!(!log(&s).writes.borrow().is_empty());
             // The free phase's reads come after its first write: only
             // the read phases' count.
@@ -53,7 +54,7 @@ fn sweep_read_error_frees_nothing() {
             let vol = s.mount().unwrap();
             d.reads.set(0);
             d.after.set(after);
-            let got = s.sweep(vol, Sweep::Free, &mut marks_for(&*d));
+            let got = s.sweep(vol, Sweep::Free, OWED, &mut marks_for(&*d));
             if let Err((Doubt::Unreadable, _)) = got {
                 assert!(log(&s).writes.borrow().is_empty(), "{kind:?} read {after}");
                 assert_eq!(blocks(&d.inner), blocks(&base), "{kind:?} read {after}");
@@ -73,7 +74,7 @@ fn sweep_read_error_frees_nothing() {
                 "fail_reads" => log(&s).fail_reads.set(u32::MAX),
                 _ => log(&s).absent.set(true),
             }
-            let got = s.sweep(vol, Sweep::Free, &mut marks_for(&*disk));
+            let got = s.sweep(vol, Sweep::Free, OWED, &mut marks_for(&*disk));
             assert!(
                 matches!(
                     got,
@@ -140,7 +141,9 @@ fn free_writes(base: &RamDisk) -> Vec<u32> {
     let disk = Rc::new(copy(base));
     let mut s = probed(&disk);
     let vol = s.mount().unwrap();
-    let got: Swept = s.sweep(vol, Sweep::Free, &mut marks_for(&*disk)).unwrap();
+    let got: Swept = s
+        .sweep(vol, Sweep::Free, OWED, &mut marks_for(&*disk))
+        .unwrap();
     assert!(got.freed > 300 && got.healed);
     log(&s).writes.borrow().iter().map(|&(b, _)| b).collect()
 }
@@ -163,7 +166,7 @@ fn sweep_write_error_is_safe() {
                     false => log(&s).fail_write.set(Some(block)),
                     true => log(&s).land_then_fail.set(Some(k)),
                 }
-                let got = s.sweep(vol, Sweep::Free, &mut marks_for(&*disk));
+                let got = s.sweep(vol, Sweep::Free, OWED, &mut marks_for(&*disk));
                 after_a_stopped_sweep(&what, &disk, &disk, (&base, &lost), got);
             }
         }

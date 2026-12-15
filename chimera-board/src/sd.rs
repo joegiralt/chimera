@@ -14,7 +14,7 @@ use core::sync::atomic::{AtomicBool, Ordering};
 
 use chimera_core::hw::STORE_RESERVE;
 use chimera_fat::deadline::{Deadline, Over};
-use chimera_fat::sd::{CMD0, NCR_BYTES, Presence, presence, r1_within_ncr};
+use chimera_fat::sd::{CMD0, NCR_BYTES, Presence, drain, presence, r1_within_ncr};
 use chimera_fat::sd_addr::CardAddr;
 use chimera_fat::shared_card::{Hooks, SharedCard};
 use chimera_fat::{BusPhase, FatStore, SdBus};
@@ -242,6 +242,19 @@ impl SdSpi {
 impl SdBus for SdSpi {
     fn wake(&mut self) {
         SdSpi::wake(self);
+    }
+
+    fn drain(&mut self) {
+        self.cs.set_low();
+        drain(|| {
+            let mut byte = [0xFF];
+            // A bus that fails reads as a card with nothing to send.
+            match self.spi.transfer(&mut byte) {
+                Ok(_) => byte[0],
+                Err(_) => 0xFF,
+            }
+        });
+        self.cs.set_high();
     }
 
     fn set_phase(&mut self, p: BusPhase) {
