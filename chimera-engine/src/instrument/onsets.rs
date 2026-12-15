@@ -63,10 +63,10 @@ const _: () = assert!(
     "LONGEST_LINE is MAX_STRING_DELAY"
 );
 
-/// Blocks in a row a note-on may wait before a block takes every synth
-/// note-on whatever its load and drops the hits with no room: four, so the
-/// last key of any burst starts within about 5 ms (the owner, 2026-12-03,
-/// ADR 0366; hits dropped, 2026-12-09, ADR 0383).
+/// Blocks in a row a note-on may wait before a block drops the hits with
+/// no room: four (the owner, 2026-12-03, ADR 0366; hits dropped,
+/// 2026-12-09, ADR 0383). A synth note waits on, a block at a time: the
+/// block that took them all overran on the unit (ADR 0407).
 pub const WAIT_CAP: Option<u32> = Some(4);
 
 /// What the live notes a block has started so far cost it to start, and
@@ -195,10 +195,10 @@ impl Instrument {
     /// and a choke or CUT in its own kit is still fading: the fade frees
     /// its room within two blocks (ADR 0379). One on a channel whose
     /// program change waits starts, so a chord's tail plays on the Sound
-    /// its head did; and past `WAIT_CAP` blocks of waiting every synth
-    /// note starts, and a hit with no room is dropped (ADR 0383). A
-    /// note past the budget steals or is refused, so its bookings stand; a
-    /// hit's are always booked, what it ends fading beside it.
+    /// its head did; and past `WAIT_CAP` blocks of waiting a hit with no
+    /// room is dropped (ADR 0383), where a synth note waits on (ADR 0407).
+    /// A note past the budget steals or is refused, so its bookings stand;
+    /// a hit's are always booked, what it ends fading beside it.
     #[optimize(size)]
     pub(super) fn onset_in(
         &self,
@@ -304,11 +304,10 @@ impl Instrument {
         if load > limit && heard_any && (after_a_start || fade_frees_room) && !program {
             // Past the cap a hit with no room is dropped, so the cap's
             // block holds its budget; the older hits took the room first
-            // (ADR 0383). A synth note still starts.
-            if !(capped && notes) {
-                onsets.unstarted_reads += reads;
-                return onsets.no_room(capped);
-            }
+            // (ADR 0383). A synth note is never dropped: it waits on
+            // (ADR 0407).
+            onsets.unstarted_reads += reads;
+            return onsets.no_room(capped && !notes);
         }
         onsets.unstarted_reads += none_reads;
         onsets.start(started, cost, (booked, parts))
