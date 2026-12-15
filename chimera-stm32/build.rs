@@ -521,9 +521,12 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // is full on ORBIT).
     // Its functions each in a `.bank2_nimble.*` section, so the machine
     // outliner puts no call to them in a bank-1 helper.
+    // And SOURCE's list of the card, read again after a console `put` or
+    // `rm` (ADR 0406), for the same room.
     let nimble =
         "    *(.text.*14chimera_engine3dsp4drum6nimble* .rodata.*14chimera_engine3dsp4drum6nimble*
-      .bank2_nimble .bank2_nimble.*);\n";
+      .bank2_nimble .bank2_nimble.*);
+    *(.text.*12chimera_core2ui11source_cell4card*10SourceCell4list .text.*12chimera_core2ui11source_cell4card*10SourceCell6relist);\n";
     let s4 = format!(
         "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}{self_update}"
     );

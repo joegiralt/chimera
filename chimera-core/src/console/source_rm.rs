@@ -14,7 +14,7 @@ use core::fmt::{self, Write};
 use chimera_hal::store::{DeleteSource, StoreError};
 
 use crate::project::{PartId, Project, SlotId, SourceId};
-use crate::storage::{Stem, source_name};
+use crate::storage::{Stem, source_changed, source_name};
 use crate::ui::UiState;
 
 /// `ERR rm: <this>` for a source the open project uses.
@@ -41,6 +41,7 @@ pub fn source_used(project: &Project, stem: Stem) -> bool {
 /// Source `stem` deleted from `store`'s card, unless `ui`'s project
 /// uses it (`source_used`) or a recall copy does (`recalls_source`, which
 /// PURGE doesn't count): `rm`'s whole answer to `out`, `OK` or `ERR rm: <why>`.
+/// Deleted, the SOURCE cell lists the card again (`source_changed`).
 pub fn rm_source<S: DeleteSource>(
     stem: Stem,
     ui: &UiState,
@@ -59,7 +60,10 @@ pub fn rm_source<S: DeleteSource>(
             }),
     };
     match gone {
-        Ok(()) => out.write_str("OK\n"),
+        Ok(()) => {
+            source_changed();
+            out.write_str("OK\n")
+        }
         Err(why) => writeln!(out, "ERR rm: {why}"),
     }
 }

@@ -61,6 +61,7 @@ use chimera_hal::{ButtonId, EncoderId};
 use screen::{Input, feed, load_init, tap};
 
 mod card_rows;
+mod changed;
 mod faults;
 mod offered;
 mod streamed;
@@ -109,6 +110,9 @@ struct Log {
     inner: MemStore,
     reads: Vec<(u32, u32)>,
     fail_reads: bool,
+    /// TAPES won't list, and how often it was asked then.
+    fail_list: bool,
+    lists_failed: u32,
     /// Source reads from here on give no bytes: a file shorter than listed.
     ends_at: u32,
     /// `runs` finds every file in 33 runs.
@@ -175,6 +179,10 @@ impl Store for Log {
         d: Dir,
         f: &mut dyn FnMut(FileName, u32),
     ) -> Result<(), StoreError> {
+        if d == Dir::Tapes && self.fail_list {
+            self.lists_failed += 1;
+            return Err(StoreError::Io);
+        }
         self.inner.list(v, d, f)
     }
     fn read(&mut self, v: VolumeId, f: FileName, s: &mut dyn ReadSink) -> Result<(), StoreError> {
@@ -247,6 +255,8 @@ impl Rig {
             inner: MemStore::new(1),
             reads: Vec::new(),
             fail_reads: false,
+            fail_list: false,
+            lists_failed: 0,
             ends_at: u32::MAX,
             fragmented: false,
             fault: CardFault::Clear,

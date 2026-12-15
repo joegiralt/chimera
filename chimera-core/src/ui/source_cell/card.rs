@@ -355,14 +355,65 @@ impl SourceCell {
         }
     }
 
+    /// The card's sources listed. A row whose file is gone is left for
+    /// what the Part plays, never a neighbour MIX + PLUS would load; a turn
+    /// reading its way over the rows goes on over these. One that fails
+    /// leaves no list, so the next turn lists again.
+    #[inline(never)]
+    fn list(&mut self, s: &mut dyn Store, r: &Ready) -> Result<(), StoreError> {
+        let chase = self.card.take().and_then(|listed| listed.chase);
+        self.card = Some(Listed::new(&TapeList::list(s, r)?));
+        if let Some((_, stem, _)) = self.at
+            && self.size(stem).is_none()
+        {
+            self.at = None;
+            // Its name is of no use now, and reading it would fail.
+            if let Some(SourceJob::Head {
+                to: HeadFor::Name | HeadFor::Label,
+                ..
+            }) = self.job
+            {
+                self.job = None;
+            }
+        } else if let Some(mut chase) = chase {
+            if let Some(Landing::Card(stem)) = chase.last
+                && self.size(stem).is_none()
+            {
+                chase.last = None;
+            }
+            if let Some(listed) = &mut self.card {
+                listed.chase = Some(chase);
+            }
+        }
+        Ok(())
+    }
+
+    /// Every card pass, before the cell's own work: the card listed again
+    /// if the console changed its sources since (`source_changes`), in the
+    /// loop that answered it and never under BUSY, which would refuse the
+    /// host's next `ls`. A card that won't list says nothing until the next
+    /// turn.
+    #[inline(never)]
+    pub(crate) fn relist(&mut self, card: &mut Card, s: &mut dyn Store) {
+        if self
+            .card
+            .as_ref()
+            .is_some_and(|listed| listed.changes != source_changes())
+            && card.run(s, |s, r| self.list(s, r)).is_err()
+        {
+            self.card = None;
+        }
+    }
+
     pub(crate) fn run_in(&mut self, job: SourceJob, s: &mut dyn Store, r: &Ready, p: &mut Project) {
         match job {
-            SourceJob::List(part, delta) => {
-                let listed = TapeList::list(s, r);
-                self.card = Some(Listed::new(listed.as_ref().unwrap_or(&TapeList::EMPTY)));
-                self.note = listed.err().map(said);
-                self.turn_in(p, part, delta);
-            }
+            SourceJob::List(part, delta) => match self.list(s, r) {
+                Ok(()) => {
+                    self.note = None;
+                    self.turn_in(p, part, delta);
+                }
+                Err(why) => self.note = Some(said(why)),
+            },
             SourceJob::Head {
                 part,
                 stem,

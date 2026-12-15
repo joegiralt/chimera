@@ -23,6 +23,7 @@ use super::file::{LoadError, Scan, scan};
 use super::frame::{Event, FileError, FileKind, Framer, HEADER_LEN, RECORD_HEAD_LEN};
 use super::record::{ReadTag, RecordTag};
 
+mod changes;
 mod check;
 mod layout;
 mod records;
@@ -31,6 +32,7 @@ mod write;
 
 #[cfg(feature = "source-writer")]
 use super::{SaveError, frame, record};
+pub use changes::{source_changed, source_changes};
 pub use check::PutRefusal;
 pub use layout::{
     SourceHead, WholeShape, Zone, data_offset, held_for_file_len, held_len, held_len_zoned,
