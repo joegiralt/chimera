@@ -7,15 +7,16 @@
 
 use crate::blocks::{BLOCK, Blocks, FsError};
 use crate::fat::{FatCache, Orphan, Stale, Table};
-use crate::fs::{Fs, Place};
+use crate::fs::{Fs, Place, Sealed};
 use crate::mark::{self, CLEAN};
 use crate::sd_addr::AddrMode;
 use crate::sweep::{self, Fail};
 use crate::volume::{Layout, first_partition, layout};
 use chimera_hal::card_bus::CardFault;
 use chimera_hal::store::{
-    BANK1_IMAGE, ByteSink, Dir, Doubt, FileName, FileRuns, Files, Mark, ReadSink, Runs, RunsError,
-    Seal, Store, StoreError, Strike, Sweep, SweepSeen, SweepStats, Swept, Trigger, VolumeId,
+    BANK1_IMAGE, ByteSink, DeleteSource, Dir, Doubt, FileName, FileRuns, Files, Mark, ReadSink,
+    Runs, RunsError, Seal, Store, StoreError, Strike, Sweep, SweepSeen, SweepStats, Swept, Trigger,
+    VolumeId,
 };
 use chimera_hal::units::{BlockCount, Bytes, Lba, Millis};
 use embedded_hal::delay::DelayNs;
@@ -703,6 +704,38 @@ impl<D: Medium> FatStore<D> {
     }
 }
 
+impl<D: Medium> FatStore<D> {
+    /// `file`'s delete under `sealed`: `Store::delete`'s and a source's
+    /// `rm`'s, one op. The mark and the root's files (bank 1's image
+    /// aside) are never deleted, nor a file a stream reads.
+    #[inline(never)]
+    fn remove_as(
+        &mut self,
+        vol: VolumeId,
+        file: FileName,
+        sealed: Sealed,
+    ) -> Result<(), StoreError> {
+        if file == mark::name() || (file.dir() == Dir::Root && file != BANK1_IMAGE) {
+            return Err(StoreError::ReadOnly);
+        }
+        if (self.streamed)(file) {
+            return Err(StoreError::Streaming);
+        }
+        self.change(vol, |fs| fs.delete_as(file, sealed))
+    }
+}
+
+/// A source's `rm`: bank 2's caller (`console::source_rm`) inlines it.
+impl<D: Medium> DeleteSource for FatStore<D> {
+    #[inline(always)]
+    fn delete_source(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
+        if file.dir() != Dir::Tapes {
+            return Err(StoreError::Io);
+        }
+        self.remove_as(vol, file, Sealed::Taken)
+    }
+}
+
 impl<D: Medium> Store for FatStore<D> {
     fn read_fault(&self) -> CardFault {
         self.dev.read_fault()
@@ -827,13 +860,7 @@ impl<D: Medium> Store for FatStore<D> {
     }
 
     fn delete(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
-        if file == mark::name() || (file.dir() == Dir::Root && file != BANK1_IMAGE) {
-            return Err(StoreError::ReadOnly);
-        }
-        if (self.streamed)(file) {
-            return Err(StoreError::Streaming);
-        }
-        self.change(vol, |fs| fs.delete(file))
+        self.remove_as(vol, file, Sealed::Kept)
     }
 
     fn make_dir(&mut self, vol: VolumeId, dir: Dir) -> Result<(), StoreError> {

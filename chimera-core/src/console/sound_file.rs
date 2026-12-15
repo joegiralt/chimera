@@ -3,9 +3,10 @@
 
 //! `rm` and `get`: a library Sound's pair over the console (library spec
 //! § Audio and card rules), or a controller map's (ADR 0226); `rm` also a
-//! tuning file (ADR 0240, 0259). Only `/CHIMERA/SOUNDS/S#######`,
-//! `/CHIMERA/MAPS/<stem>` and, for `rm`, `/CHIMERA/TUNINGS/<stem>.SCL|KBM`
-//! parse, so neither verb names any other file on the card.
+//! tuning file (ADR 0240, 0259) and a TAPE source (`source_rm`). Only
+//! `/CHIMERA/SOUNDS/S#######`, `/CHIMERA/MAPS/<stem>` and, for `rm`,
+//! `/CHIMERA/TUNINGS/<stem>.SCL|KBM` and `/CHIMERA/TAPES/<CRC>.SRC` parse,
+//! so neither verb names any other file on the card.
 
 use core::fmt::{self, Write};
 use core::ops::ControlFlow;
@@ -15,6 +16,8 @@ use chimera_hal::store::{CHUNK, FileName, Files, ReadSink, Store, StoreError};
 use super::put::{SOUNDS, map_pair, numbered, tuning};
 use super::{Arg, Out, Stalled, Words};
 use crate::project::PartCheck;
+#[cfg(feature = "source-writer")]
+use crate::storage::Stem;
 use crate::storage::{
     AbFile, Card, CardFault, Check, Crc32, FileError, FileKind, LibId, Pick, Ready, Side,
     check_file, check_frame, delete_ab, delete_order, library_file, pick,
@@ -40,21 +43,40 @@ impl Arg for PairArg {
     }
 }
 
-/// `rm`'s argument: a pair, or a tuning file `put` wrote (private #906).
+/// `rm`'s argument: a file `rm` deletes itself, or a TAPE source, which
+/// the open project must neither hold nor play (`source_rm`, bank 2's).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RmArg {
+    File(RmFile),
+    /// `/CHIMERA/TAPES/<CRC>.SRC`, by its stem.
+    #[cfg(feature = "source-writer")]
+    Source(Stem),
+}
+
+/// A pair, or a tuning file `put` wrote (private #906).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RmFile {
     Pair(PairArg),
     Tuning(FileName),
 }
 
 impl Arg for RmArg {
+    #[cfg(not(feature = "source-writer"))]
     const USAGE: &'static str =
         "/CHIMERA/SOUNDS/S#######, /CHIMERA/MAPS/<stem> or /CHIMERA/TUNINGS/<stem>.SCL|KBM";
+    #[cfg(feature = "source-writer")]
+    const USAGE: &'static str = "/CHIMERA/SOUNDS/S#######, /CHIMERA/MAPS/<stem>, \
+        /CHIMERA/TUNINGS/<stem>.SCL|KBM or /CHIMERA/TAPES/<CRC>.SRC";
     fn parse(words: Words<'_>) -> Option<Self> {
         let mut w = words;
-        match w.next().and_then(tuning) {
-            Some(f) => w.next().is_none().then_some(RmArg::Tuning(f)),
-            None => PairArg::parse(words).map(RmArg::Pair),
+        let first = w.next()?;
+        #[cfg(feature = "source-writer")]
+        if let Some(stem) = super::put::source(first) {
+            return w.next().is_none().then_some(RmArg::Source(stem));
+        }
+        match tuning(first) {
+            Some(f) => w.next().is_none().then_some(RmArg::File(RmFile::Tuning(f))),
+            None => PairArg::parse(words).map(|p| RmArg::File(RmFile::Pair(p))),
         }
     }
 }
@@ -130,16 +152,16 @@ impl CardFault for Fail {
 /// pair goes in the same order, judged by its framing, and the UI's layers
 /// read again.
 #[inline(never)]
-pub fn rm<F: Files>(arg: RmArg, f: &mut F, out: &mut impl Out) -> Result<(), Stalled> {
+pub fn rm<F: Files>(arg: RmFile, f: &mut F, out: &mut impl Out) -> Result<(), Stalled> {
     let r = match arg {
-        RmArg::Pair(PairArg::Sound(id)) if id.is_factory() => Err(Fail::Factory),
+        RmFile::Pair(PairArg::Sound(id)) if id.is_factory() => Err(Fail::Factory),
         _ => Card::new()
             .run(f, |s, r| {
                 let arg = match arg {
-                    RmArg::Pair(a) => a,
+                    RmFile::Pair(a) => a,
                     // The Parts on its `TUNEn` read again: a file gone
                     // plays 12-TET and says NOT FOUND.
-                    RmArg::Tuning(t) => {
+                    RmFile::Tuning(t) => {
                         return match s.delete(r.volume(), t) {
                             Ok(()) => {
                                 crate::tuning::file_put();

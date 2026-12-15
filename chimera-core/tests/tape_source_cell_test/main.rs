@@ -50,8 +50,8 @@ use chimera_core::ui::source_cell::{
 use chimera_core::ui::view::SourceState;
 use chimera_hal::card_bus::CardFault;
 use chimera_hal::store::{
-    ByteSink, Dir, FileName, FileRuns, MAX_RUNS, ReadSink, Runs, RunsError, Store, StoreError,
-    VolumeId,
+    ByteSink, DeleteSource, Dir, FileName, FileRuns, MAX_RUNS, ReadSink, Runs, RunsError, Store,
+    StoreError, VolumeId,
 };
 use chimera_hal::store::{Seal, synthetic_runs};
 use chimera_hal::testkit::MemStore;
@@ -61,6 +61,8 @@ use chimera_hal::{ButtonId, EncoderId};
 use screen::{Input, feed, load_init, tap};
 
 mod card_rows;
+#[cfg(all(feature = "card-put", feature = "tuning"))]
+mod changed;
 mod faults;
 mod offered;
 mod streamed;
@@ -109,6 +111,11 @@ struct Log {
     inner: MemStore,
     reads: Vec<(u32, u32)>,
     fail_reads: bool,
+    /// TAPES won't list, and how often it was asked then.
+    fail_list: bool,
+    lists_failed: u32,
+    /// A source's delete fails once its name is off the card.
+    delete_breaks: bool,
     /// Source reads from here on give no bytes: a file shorter than listed.
     ends_at: u32,
     /// `runs` finds every file in 33 runs.
@@ -175,6 +182,10 @@ impl Store for Log {
         d: Dir,
         f: &mut dyn FnMut(FileName, u32),
     ) -> Result<(), StoreError> {
+        if d == Dir::Tapes && self.fail_list {
+            self.lists_failed += 1;
+            return Err(StoreError::Io);
+        }
         self.inner.list(v, d, f)
     }
     fn read(&mut self, v: VolumeId, f: FileName, s: &mut dyn ReadSink) -> Result<(), StoreError> {
@@ -231,6 +242,16 @@ impl Store for Log {
     }
 }
 
+impl DeleteSource for Log {
+    fn delete_source(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
+        self.inner.delete_source(vol, file)?;
+        match self.delete_breaks {
+            true => Err(StoreError::Io),
+            false => Ok(()),
+        }
+    }
+}
+
 struct Rig {
     ui: Box<UiState>,
     s: Log,
@@ -247,6 +268,9 @@ impl Rig {
             inner: MemStore::new(1),
             reads: Vec::new(),
             fail_reads: false,
+            fail_list: false,
+            lists_failed: 0,
+            delete_breaks: false,
             ends_at: u32::MAX,
             fragmented: false,
             fault: CardFault::Clear,

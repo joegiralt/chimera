@@ -5,7 +5,8 @@
 """Talk to your Chimera over USB: status for bug reports, screenshots, files onto the card.
 
     python3 chimera-usb.py <cmd> [<arg>]     help, status, shot [raw], ls maps, rm|get /CHIMERA/MAPS/<stem>;
-                                                   rm also /CHIMERA/TUNINGS/<NAME>.SCL|KBM
+                                                   rm also /CHIMERA/TUNINGS/<NAME>.SCL|KBM and /CHIMERA/TAPES/<CRC>.SRC
+                                                   (an imported source the open project does not use)
     python3 chimera-usb.py get <remote> <local>    the file `get` reads, checked and written to <local>
     python3 chimera-usb.py put <local> <remote>
                                                    a controller map onto the card as /CHIMERA/MAPS/<stem>.A
@@ -125,6 +126,7 @@ PUT_LINE = 48  # bytes a data line carries: 64 base64 characters
 TUNINGS = "/CHIMERA/TUNINGS/"
 PUT_TUNING_MAX = 4 * 1024  # what the unit reads of a tuning file
 MAPS = "/CHIMERA/MAPS/"
+TAPES = "/CHIMERA/TAPES/"  # rm only: an imported TAPE source, <CRC>.SRC
 MAP_KIND = 7  # a Chimera file's header byte 6: a controller map
 BUSY_TRIES = 5
 BUSY_WAIT_S = 0.2  # doubling after each `ERR busy`
@@ -1361,7 +1363,11 @@ def players(argv) -> bool:
         return True
     if word == "ls":
         return [arg.lower() for arg in argv[1:]] == ["maps"]
-    return word in ("get", "rm") and len(argv) > 1 and on_players_card(argv[1])
+    if len(argv) < 2:
+        return False
+    if word == "rm" and argv[1].upper().startswith(TAPES):
+        return True
+    return word in ("get", "rm") and on_players_card(argv[1])
 
 
 def main(argv, env) -> int:

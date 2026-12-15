@@ -204,8 +204,8 @@ pub enum StoreError {
     VolumeChanged(VolumeId),
     /// The file's chain or length is inconsistent: a file error, not a card fault.
     Corrupt,
-    /// The file is marked read-only on the card: nothing rewrites or
-    /// deletes it. A file error, not a card fault.
+    /// The file is marked read-only on the card: nothing rewrites it, and
+    /// only `DeleteSource` deletes it. A file error, not a card fault.
     ReadOnly,
     Io,
     /// The streams held the card bus past the UI's wait: nothing was sent,
@@ -808,6 +808,16 @@ impl SweepRun {
             SweepRun::Ran { .. } => false,
         }
     }
+}
+
+/// A `Store` that deletes a TAPE source on its owner's word (the console's
+/// `rm /CHIMERA/TAPES/<CRC>.SRC`): the seal keeps a source from being
+/// written over, not from being deleted. Not `Store`'s: no `dyn Store`
+/// carries it, so bank 1 links none of it.
+pub trait DeleteSource: Store {
+    /// Deletes `file`, sealed or not. Any file outside `Dir::Tapes` is
+    /// `Io`, as `seal` says; a streamed one is `Streaming`.
+    fn delete_source(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError>;
 }
 
 /// A `Store` whose operations' time can be capped: the console's `put`

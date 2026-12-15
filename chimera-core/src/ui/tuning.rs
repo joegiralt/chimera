@@ -123,8 +123,10 @@ fn key_of(p: &Part) -> u32 {
 }
 
 /// Every Part whose TUNING differs from what its table plays, applied, and
-/// a waiting turn made: the door's entry, every card pass.
+/// a waiting turn made: the door's entry, every card pass. SOURCE's stale
+/// list is read again here too (ADR 0406): bank 2's one entry of that pass.
 pub(crate) fn work_in(ui: &mut UiState, card: &mut Card, s: &mut dyn Store) {
+    ui.src.relist(card, s, &mut ui.project);
     if let Some((p, d)) = ui.tuned.turn.take() {
         super::tuning_walk::turn(ui, card, s, p, d);
     }

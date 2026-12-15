@@ -11,14 +11,14 @@ use chimera_core::dsp::tape_engine::wave::frame_len;
 type File = (SourceHead, Vec<u8>);
 
 /// A wave table of 8 frames.
-fn wave_table(seed: u8, name: &str) -> (SourceHead, Vec<u8>) {
+pub(super) fn wave_table(seed: u8, name: &str) -> (SourceHead, Vec<u8>) {
     let (mut head, data) = source(seed, 8 * frame_len(512), name);
     (head.shape, head.count) = (Shape::Transwave, 8);
     head.sref.crc = source_crc(WholeShape::Transwave, 8, &data);
     (head, data)
 }
 
-fn stem(src: &(SourceHead, Vec<u8>)) -> chimera_core::storage::Stem {
+pub(super) fn stem(src: &(SourceHead, Vec<u8>)) -> chimera_core::storage::Stem {
     src.0.sref.stem()
 }
 
@@ -36,7 +36,7 @@ fn plain(count: usize, stems: impl Fn(u32) -> bool) -> Vec<(SourceHead, Vec<u8>)
 }
 
 /// SOURCE's card row, by its stem.
-fn card_row(rig: &Rig) -> Option<chimera_core::storage::Stem> {
+pub(super) fn card_row(rig: &Rig) -> Option<chimera_core::storage::Stem> {
     if let SourceState::Card { stem, .. } = rig.ui.source_state() {
         Some(stem)
     } else {

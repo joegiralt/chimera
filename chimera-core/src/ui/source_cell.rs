@@ -31,7 +31,7 @@ pub use crate::project::{LoadKind, load_kind};
 use crate::project::{StreamLoad, StreamStep};
 use crate::storage::{
     Card, MAX_TAPES, Ready, SourceCheck, SourceHead, SourceRef, Stem, TapeList, TapeSource,
-    after_mount, held_for_file_len, source_name,
+    after_mount, held_for_file_len, source_changes, source_name,
 };
 #[cfg(feature = "tape")]
 use crate::stream::stage::{Heads, heads_for};
@@ -486,6 +486,8 @@ pub(crate) struct Listed {
     /// A bit a file of `tapes`: its shape doesn't play on `takes`.
     refused: [u32; MAX_TAPES / 32],
     chase: Option<Chase>,
+    /// `source_changes` as it was listed: another count, and it is stale.
+    changes: u8,
 }
 
 const _: () = assert!(MAX_TAPES.is_multiple_of(32), "`refused` has a bit a file");
@@ -498,6 +500,7 @@ impl Listed {
             takes: Takes::of(TapeMachine::Walk, Direction::Forward, Tron::Off),
             refused: [0; MAX_TAPES / 32],
             chase: None,
+            changes: source_changes(),
         }
     }
 

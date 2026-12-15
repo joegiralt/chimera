@@ -265,6 +265,21 @@ impl Store for MemStore {
     }
 }
 
+impl crate::store::DeleteSource for MemStore {
+    fn delete_source(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError> {
+        self.open(vol)?;
+        if file.dir() != Dir::Tapes {
+            return Err(StoreError::Io);
+        }
+        self.sealed.remove(&file);
+        self.longs.remove(&file);
+        self.files
+            .remove(&file)
+            .map(|_| ())
+            .ok_or(StoreError::NotFound)
+    }
+}
+
 /// What a test fake changes in a [`Hooked`] store: `read`, `write` or
 /// `delete`; each it leaves alone goes straight to the store.
 ///

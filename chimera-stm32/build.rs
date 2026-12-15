@@ -482,9 +482,10 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // The panel's health check (ADR 0326, `BoardDoor::panel`): the read and
     // `tend` (`.bank2_panel.*`) and the check's logic, and a TAPE source's
     // room on the card before its `put` (`BoardDoor::make_room`,
-    // `.bank2_board.*`), and `stats`' stream lines (`BoardDoor::tally`). An
+    // `.bank2_board.*`), a TAPE source's `rm` (`BoardDoor::rm_source`,
+    // `console::source_rm`), and `stats`' stream lines (`BoardDoor::tally`). An
     // S4 group.
-    let panel = "    *(.bank2_board .bank2_board.*);\n    *(.bank2_panel .bank2_panel.* .text.*11chimera_hal5panel4tend*
+    let panel = "    *(.bank2_board .bank2_board.*);\n    *(.text.*12chimera_core7console9source_rm* .rodata.*12chimera_core7console9source_rm*);\n    *(.bank2_panel .bank2_panel.* .text.*11chimera_hal5panel4tend*
       .text.*11chimera_hal5panel6Health5judge* .text.*11chimera_hal5panel6Health3due*);\n";
     // S4 groups.
     let delay_sync = "    *(.text.*5delay4sync* .rodata.*5delay4sync*
@@ -520,9 +521,13 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
     // is full on ORBIT).
     // Its functions each in a `.bank2_nimble.*` section, so the machine
     // outliner puts no call to them in a bank-1 helper.
+    // And SOURCE's list of the card, read again after a console `put` or
+    // `rm` (ADR 0406), for the same room.
     let nimble =
         "    *(.text.*14chimera_engine3dsp4drum6nimble* .rodata.*14chimera_engine3dsp4drum6nimble*
-      .bank2_nimble .bank2_nimble.*);\n";
+      .bank2_nimble .bank2_nimble.*);
+    *(.text.*12chimera_core2ui11source_cell4card*10SourceCell4list .text.*12chimera_core2ui11source_cell4card*10SourceCell6relist
+      .text.*12chimera_core2ui11source_cell4card*10SourceCell9turn_pool);\n";
     let s4 = format!(
         "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}{self_update}"
     );

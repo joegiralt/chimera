@@ -415,3 +415,20 @@ fn project_put_unchanged() {
     );
     assert_eq!(ask(&mut s, &line, &lines(&file), 0).0, "READY\nOK\n");
 }
+
+/// The SOURCE page lists the card again after a `put` that moved it, not
+/// after one that found the file there (ADR 0406).
+#[test]
+fn a_source_put_says_the_card_moved() {
+    use chimera_core::storage::source_changes;
+    let mut store = mem();
+    let (head, file) = source(5, 4_000);
+    let line = put_line(head.sref.crc, &file);
+    let was = source_changes();
+    ask(&mut store, &line, &chunked(&file), 0);
+    let put = source_changes();
+    assert_ne!(put, was);
+    let (said, _) = ask(&mut store, &line, &[], 0);
+    assert!(said.contains("PRESENT"), "{said}");
+    assert_eq!(source_changes(), put);
+}
