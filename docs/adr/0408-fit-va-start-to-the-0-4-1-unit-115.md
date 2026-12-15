@@ -4,7 +4,7 @@
 # 0408. Fit VA_START to the 0.4.1 unit: 115
 
 - **Status:** Proposed (2026-12-15)
-- **Deciders:** firmware; owner (a later start of about a block accepted against a shed, as relayed with chimera#120)
+- **Deciders:** firmware (the fit); owner (the later VA starts: owed)
 - **Applies to:** `chimera-engine/src/instrument/onsets.rs` (`VA_START`), `chimera-core/tests/strike_burst_test/main.rs`
 - **Would supersede in part:** [0366](0366-a-blocks-live-note-ons-start-as-its-room-allows.md) decision 2 (`VA_START` as fitted to the 2026-12-01 unit: 70)
 
