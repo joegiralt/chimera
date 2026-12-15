@@ -384,7 +384,9 @@ fn musical() -> [Musical; 8] {
             kits: vec![Nimble, Algo],
             burst: chord,
             before: 2,
-            now: 3,
+            // The chord's fourth note fits at ADR 0404's bill, where it
+            // stole at 0.4.1's: a voice more to start, a block later.
+            now: 4,
         },
     ]
 }

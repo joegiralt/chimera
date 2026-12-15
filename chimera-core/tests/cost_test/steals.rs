@@ -132,6 +132,7 @@ const STRESS_BLOCKS: usize = 7_500;
 /// within the budget.
 #[test]
 fn orbit_and_a_burst_fit_beside_what_renders() {
+    whole_bills();
     use chimera_core::instrument::Instrument;
     use chimera_core::orbit::runner::OrbitRunner;
     let budget = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0;

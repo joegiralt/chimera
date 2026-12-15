@@ -147,18 +147,28 @@ pub(super) fn algo_page(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Clock
     hold(clocks);
     warm_page(rig, rec);
     hold(clocks);
-    let mut va = [Counts::default(); VA_ROWS];
-    for (row, &(_, patch, low, step)) in va.iter_mut().zip(&VA) {
-        for n in 0..=MAX_VOICES {
-            let setup = |s: &mut AudioShared| *s.parts[0].params = black_box(patch());
-            row.add(n, rig.time(&setup, &|_, _| {}, n, low, step));
-        }
-    }
+    va_page(rig, rec, "VA", &VA);
+    // VA by its note: MIX on the saw (its solo) and off WAVE's
+    // anchors (the pair's runs), twelve notes a semitone apart from each low.
+    hold(clocks);
+    va_page(rig, rec, "VA NOTE", &VA_NOTE);
+    hold(clocks);
+    va_page(rig, rec, "VA OFF NOTE", &VA_OFF_NOTE);
+}
+
+/// A screen of VA `rows`, each at 0 to `MAX_VOICES` voices.
+#[cfg(any(feature = "bench-algo", feature = "bench-routing"))]
+fn va_page(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, heading: &str, rows: &[Row]) {
     rec.clear();
     let mut line = FmtBuf::new();
-    rec.heading("VA");
-    for (i, (&(label, ..), c)) in VA.iter().zip(&va).enumerate() {
-        voice_row(rec, &mut line, 46 + i as i32 * ROW_H, label, c);
+    rec.heading(heading);
+    for (i, &(label, patch, low, step)) in rows.iter().enumerate() {
+        let mut counts = Counts::default();
+        for n in 0..=MAX_VOICES {
+            let setup = |s: &mut AudioShared| *s.parts[0].params = black_box(patch());
+            counts.add(n, rig.time(&setup, &|_, _| {}, n, low, step));
+        }
+        voice_row(rec, &mut line, 46 + i as i32 * ROW_H, label, &counts);
     }
     rec.flush();
 }
@@ -336,6 +346,18 @@ pub(super) fn routing_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: C
         rec,
         [format_args!("MIX {mix}"), format_args!("MIX DRY {dry}")].into_iter(),
     );
+    // Each VA MODE by its note (ADR 0405), here for the report's room.
+    let modes: [(&str, &[Row]); VA_MODE_LOWS.len()] = [
+        ("VA MODE 48", &VA_MODE_48),
+        ("VA MODE 72", &VA_MODE_72),
+        ("VA MODE 96", &VA_MODE_96),
+        ("VA MODE 108", &VA_MODE_108),
+        ("VA MODE 116", &VA_MODE_116),
+    ];
+    for (heading, rows) in modes {
+        hold(clocks);
+        va_page(rig, rec, heading, rows);
+    }
     hold(clocks);
 }
 

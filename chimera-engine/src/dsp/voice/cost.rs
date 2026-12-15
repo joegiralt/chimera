@@ -17,6 +17,7 @@ use crate::dsp::filter::{FB_COST, FILTER_LEVEL_COST, FilterKind, K2040Voice};
 use crate::dsp::knobs::Gliding;
 use crate::dsp::lpg::LPG_COST;
 use crate::dsp::modal::ModalEngine;
+use crate::dsp::va::{VaEngine, VaMode};
 use crate::dsp::voice_fx::params::{FxType, VoiceFxParams};
 use crate::hw::Cost;
 use crate::modulation::{FixedCol, ModRouting, ModState};
@@ -26,11 +27,45 @@ use crate::taps::{
 };
 
 impl Voice {
+    /// The credits (ADR 0404) a voice of `params` gets back on its bill
+    /// while its Part's knobs glide: the stage runs until they land (ADR
+    /// 0112). None with the door closed, where none was taken. Inlined
+    /// into bank 2's `passing_in`.
+    #[inline(always)]
+    pub fn withheld_credit(
+        params: &ParamSnapshot,
+        mods: &ModState,
+        gliding: crate::dsp::knobs::Gliding,
+    ) -> Cost {
+        gate::through(|_| gate::kern::withheld(params, mods, gliding)).unwrap_or(Cost::ZERO)
+    }
+
+    /// What a voice of `p` bills under the bill its start was fitted over
+    /// (ADR 0366): the credits (ADR 0404) and, on VA, its MODE's climb to
+    /// the top band (ADR 0405; the note's own band is admission's, not
+    /// the bookings'). Bank 2's `onset_in` books it with the bill; inlined
+    /// there, as the credits are bank 2's.
+    #[inline(always)]
+    pub fn start_slack(params: &ParamSnapshot, mods: &ModState) -> Cost {
+        let climb = match params.engine() {
+            EngineType::Va => VaEngine::climb_top(params.va.mode),
+            EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Drum => {
+                Cost::ZERO
+            }
+        };
+        // No credit was taken with the door closed.
+        climb + gate::through(|_| gate::kern::credited(params, mods)).unwrap_or(Cost::ZERO)
+    }
+}
+
+impl Voice {
     /// Cycles/sample of a voice playing `p` under `mods`.
     pub fn cost(p: &ParamSnapshot, mods: &ModState) -> Cost {
-        // The VCA's gate (ADR 0195), bank 2's: none with its door closed.
-        let gate = gate::through(|d| (d.cost)(p, mods)).unwrap_or(Cost::ZERO);
-        EngineSlot::cost(p, mods) + Self::cost_with(p, mods, Self::filter_cost(p, mods), gate)
+        let bill = EngineSlot::cost(p, mods)
+            + Self::cost_with(p, mods, Self::filter_cost(p, mods), Cost::ZERO);
+        // The VCA's gate (ADR 0195) and the chain's credits (ADR 0404),
+        // bank 2's: neither with its door closed.
+        gate::through(|door| (door.cost)(p, mods, bill)).unwrap_or(bill)
     }
 
     /// `cost` past its engine, with its filter's and gate's bills given.
@@ -138,6 +173,16 @@ impl Voice {
         p.filter.fb != 0.0 || mods.moves_addr(ParamAddr::new(BlockRef::Filter, FilterParams::FB))
     }
 
+    /// No route, FB or (on ALGO) tap moves the filter's `g` or `k`: only
+    /// a knob does, as `FilterMods::glide` and `OpenTop::call` read it.
+    /// Inlined into the bill's credits, bank 2's.
+    #[inline(always)]
+    pub(super) fn filter_still(params: &ParamSnapshot, mods: &ModState) -> bool {
+        let tapped = params.engine() == EngineType::Algo
+            && (params.taps.moving(FixedCol::Freq) || params.taps.moving(FixedCol::Q));
+        !(tapped || Self::fb_runs(params, mods) || mods.filter_routed())
+    }
+
     /// LEVEL's gate can open: stored over ½, or routed.
     fn level_may_open(p: &ParamSnapshot, mods: &ModState) -> bool {
         p.filter.level > 0.5
@@ -213,10 +258,12 @@ impl Voice {
         }
     }
 
-    /// A glide steal's ratio now on an Algo voice, 1 otherwise.
+    /// A glide steal's ratio now on an Algo or VA voice (`HighNote` bills
+    /// its reach), 1 otherwise.
     pub fn algo_slide(&self) -> f32 {
         match &self.slot {
             EngineSlot::Algo(a) => a.slide(),
+            EngineSlot::Va(va) => va.slide(),
             _ => 1.0,
         }
     }
@@ -228,6 +275,19 @@ impl Voice {
     pub fn held_model_extra(&self, p: &ParamSnapshot) -> Cost {
         if let EngineSlot::Algo(a) = &self.slot {
             return a.held_skirt_extra(&p.algo);
+        }
+        // VA's reach is billed on the stored MODE (`HighNote`): a note
+        // still playing another MODE is billed that one's top voice.
+        if let EngineSlot::Va(va) = &self.slot
+            && va.mode() != p.va.mode
+        {
+            return va.playing_cost().map_or(Cost::ZERO, |_| {
+                Cost(
+                    VaEngine::top_cost(va.mode())
+                        .0
+                        .saturating_sub(self.slot.model_cost(p).0),
+                )
+            });
         }
         self.slot.playing_cost().map_or(Cost::ZERO, |held| {
             Cost(held.0.saturating_sub(self.slot.model_cost(p).0))
@@ -308,9 +368,22 @@ impl Voice {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HighNote {
     /// Semitones over the note from A4: TRNSP, the PITCH offset, TUNING
-    /// (up only), the bend's range and every PITCH route at full swing.
+    /// (up only), the bend's range and every PITCH route at full swing;
+    /// on VA its higher oscillator's CRSE and FINE too.
     st: f32,
-    reach: SpanReach,
+    reach: Reach,
+}
+
+/// What a voice's reach is billed by.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Reach {
+    /// A formant Sound's spans past the C8 grain clock (ADR 0131).
+    Formant(SpanReach),
+    /// VA's MODE, whose voices cost more as they climb (ADR 0405).
+    Va(VaMode),
+    /// The same with a route into an oscillator's CRSE or FINE: the top
+    /// band at any note.
+    VaAnywhere(VaMode),
 }
 
 impl HighNote {
@@ -329,34 +402,71 @@ impl HighNote {
     /// `None`: no FRMT to bill.
     #[inline(never)]
     pub fn of(p: &ParamSnapshot, mods: &ModState, bend: u8, tune_cents: i8) -> Option<HighNote> {
-        if p.engine() != EngineType::Algo || !p.algo.kinds().all().contains(&OpKind::Formant) {
+        let formant =
+            p.engine() == EngineType::Algo && p.algo.kinds().all().contains(&OpKind::Formant);
+        if !formant && p.engine() != EngineType::Va {
             return None;
         }
-        let st = f32::from(p.algo.transpose)
-            + p.pitch.semitones()
+        let st = p.pitch.semitones()
             + f32::from(tune_cents.max(0)) / 100.0
             + f32::from(bend)
             + crate::dsp::engines::pitch_reach(mods) / 100.0
             - 69.0;
+        if !formant {
+            let mode = p.va.mode;
+            return Some(match VaEngine::tuned_up(&p.va, mods) {
+                Some(up) => HighNote {
+                    st: st + up,
+                    reach: Reach::Va(mode),
+                },
+                None => HighNote {
+                    st,
+                    reach: Reach::VaAnywhere(mode),
+                },
+            });
+        }
         let fine_top = mods.algo_routed(&[AlgoOpParams::FINE]);
         Some(HighNote {
-            st,
-            reach: SpanReach::of(&p.algo, &mods.algo_levels_routed(), &fine_top),
+            st: st + f32::from(p.algo.transpose),
+            reach: Reach::Formant(SpanReach::of(
+                &p.algo,
+                &mods.algo_levels_routed(),
+                &fine_top,
+            )),
         })
     }
 
     /// A voice at `note`, gliding from `slide` (its ratio, 1 at rest).
-    pub fn extra(&self, note: MidiNote, slide: f32) -> Cost {
-        let st = f32::from(note.get()) + self.st;
-        self.reach
-            .extra(440.0 * fast_exp2(st / 12.0) * slide.max(1.0))
+    /// The reach with its key `up` semitones sharp in the Part's tuning
+    /// table (Scala, MTS); a flat key reaches no higher.
+    #[must_use]
+    pub fn tuned(self, up: f32) -> HighNote {
+        HighNote {
+            st: self.st + up.max(0.0),
+            ..self
+        }
     }
 
-    /// What a voice at `note` is billed for the reach: its `extra` and
-    /// `VOICE_COST`, and on the Part's `first` voice `PART_COST`.
+    pub fn extra(&self, note: MidiNote, slide: f32) -> Cost {
+        let st = f32::from(note.get()) + self.st;
+        let top_hz = 440.0 * fast_exp2(st / 12.0) * slide.max(1.0);
+        match self.reach {
+            Reach::Formant(spans) => spans.extra(top_hz),
+            Reach::Va(mode) => VaEngine::climbed(mode, crate::dsp::Hz::new(top_hz)),
+            Reach::VaAnywhere(mode) => VaEngine::climb_top(mode),
+        }
+    }
+
+    /// What a voice at `note` is billed for the reach: its `extra`, and
+    /// for a formant Sound recost's own work, `VOICE_COST` and on the
+    /// Part's `first` voice `PART_COST` (VA's low bill holds its own).
     pub fn bill(&self, note: MidiNote, slide: f32, first: bool) -> Cost {
-        let part = if first { Self::PART_COST } else { Cost::ZERO };
-        self.extra(note, slide) + Self::VOICE_COST + part
+        let work = match self.reach {
+            Reach::Formant(_) if first => Self::VOICE_COST + Self::PART_COST,
+            Reach::Formant(_) => Self::VOICE_COST,
+            Reach::Va(_) | Reach::VaAnywhere(_) => Cost::ZERO,
+        };
+        self.extra(note, slide) + work
     }
 }
 

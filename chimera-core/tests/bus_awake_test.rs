@@ -62,15 +62,15 @@ fn budget(rig: &InstRig) -> u32 {
 }
 
 #[test]
-fn a_bus_asleep_gives_va_its_tenth_voice_and_takes_it_back() {
+fn a_bus_asleep_gives_va_its_eleventh_voice_and_takes_it_back() {
     let mut rig = rested(CPU_HZ_REV_V);
     chord(&mut rig);
-    assert_eq!(sounding(&rig), 10);
+    assert_eq!(sounding(&rig), 11);
     // Every effect on, with no note played since: one voice fades for it.
     rig.shared.parts[0].params.out.sends = [SendLevel::new(0.5); 3];
     rig.render(8);
     assert_eq!(rig.inst.bus_cost(), FxBus::COST);
-    assert_eq!(sounding(&rig), 9);
+    assert_eq!(sounding(&rig), 10);
     assert!(booked(&rig) <= budget(&rig), "over the budget awake");
 }
 

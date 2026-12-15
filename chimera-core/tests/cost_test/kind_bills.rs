@@ -59,12 +59,14 @@ fn fuzz_routed_adds_its_ramp() {
 /// sixth needs MIX under its worst voice (ADR 0218).
 #[test]
 fn a_fuzz_part_gets_the_voices_its_reading_allows() {
+    whole_bills();
     let none = ModState::new();
     let room = SampleBudget::for_cpu(CPU_HZ_REV_V).as_cost().0 - reserved();
     let at = |v| room / Voice::cost(&fuzz_voice(v), &none).0;
     assert_eq!((at(K2040Voice::Rev2), at(K2040Voice::Exp)), FUZZ_VOICES);
 }
-const FUZZ_VOICES: (u32, u32) = (6, 5);
+/// At VA's lowest notes (ADR 0405); (6, 5) at its top.
+const FUZZ_VOICES: (u32, u32) = (6, 6);
 
 /// ADR 0168, 0192: STABILITY bills `STAB_COST` (5, the unit's 4) on the 2040, LADDER and
 /// SEM below 1 or routed, and nothing at 1, so a stable Sound's bill is today's; CLEAN
@@ -162,6 +164,7 @@ fn fb_bills_its_loop_and_the_moving_path() {
 /// reserve (ALGO / VA, steady / moving).
 #[test]
 fn sem_bills_its_count_and_its_voices() {
+    whole_bills();
     assert_eq!(SEM_COST, Cost(10));
     assert_eq!(SEM_MOVE_COST, Cost(70));
     let rooms = [
@@ -197,8 +200,9 @@ fn sem_bills_its_count_and_its_voices() {
     }
     assert_eq!(
         table[3],
-        // VA moving on SEM: 8 on rev V at 80 % (ADR 0343).
-        [[7, 5], [6, 4], [9, 7], [8, 6]],
+        // VA moving on SEM: 8 on rev V at 80 % (ADR 0343), 9 at its
+        // lowest notes (ADR 0405).
+        [[7, 5], [6, 4], [10, 8], [9, 7]],
         "SEM: ALGO steady, moving; VA steady, moving"
     );
 }
@@ -239,6 +243,7 @@ fn grain_bills_its_cost_and_keeps_the_voices() {
 /// the reserve.
 #[test]
 fn the_gate_bills_only_when_up_and_its_voices() {
+    whole_bills();
     use chimera_core::addr::{BlockRef, ParamAddr};
     use chimera_core::dsp::lpg::LPG_COST;
     use chimera_core::params::OutParams;
@@ -296,12 +301,13 @@ fn the_gate_bills_only_when_up_and_its_voices() {
     assert_eq!(table, GATE_VOICES, "SEM off, on; 2040 off, on");
 }
 
-/// SEM off, on; the 2040 off, on: ALGO and VA, rev V and rev Y.
+/// SEM off, on; the 2040 off, on: ALGO and VA (at its lowest notes, ADR
+/// 0405), rev V and rev Y.
 const GATE_VOICES: [[[u32; 2]; 2]; 4] = [
-    [[7, 5], [9, 7]],
-    [[6, 4], [7, 6]],
+    [[7, 5], [10, 8]],
     [[6, 4], [8, 6]],
-    [[5, 4], [7, 5]],
+    [[6, 4], [9, 7]],
+    [[5, 4], [8, 6]],
 ];
 
 /// A route on VA's WAVE bills its worst block's segment crossing (VA WAVE

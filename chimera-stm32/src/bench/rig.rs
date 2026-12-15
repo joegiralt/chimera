@@ -58,7 +58,17 @@ impl Rig<'_> {
         for part in shared.parts.iter_mut() {
             part.params.out.sends = [SendLevel::new(0.5); FX_SENDS];
         }
-        let bill = Voice::cost(&shared.parts[0].params, &shared.parts[0].mod_state).0;
+        let part = &shared.parts[0];
+        // A VA voice is billed by its note (ADR 0405): the row's highest.
+        let climb = chimera_core::dsp::voice::HighNote::of(&part.params, &part.mod_state, 0, 0)
+            .filter(|_| part.params.engine() == EngineType::Va)
+            .and_then(|high| {
+                (0..voices.max(1))
+                    .map(|v| high.extra(crate::bench_notes::note(low, step, v), 1.0))
+                    .max()
+            })
+            .unwrap_or(Cost::ZERO);
+        let bill = (Voice::cost(&part.params, &part.mod_state) + climb).0;
         for v in 0..voices {
             let note = crate::bench_notes::note(low, step, v);
             let ev = NoteEvent {

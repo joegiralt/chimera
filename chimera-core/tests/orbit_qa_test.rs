@@ -310,6 +310,9 @@ fn steal_scene(released: bool, steal: bool) -> (OrbitRig, usize) {
 /// allocator takes first).
 #[test]
 fn a_steal_fades_clean_on_its_pair() {
+    // Whole bills, as these were set up on: the credits (ADR 0404) are
+    // `credit_test`'s.
+    chimera_core::dsp::skips::force(&[chimera_core::dsp::skips::Skip::Credits]);
     for released in [false, true] {
         let case = if released { "a tail" } else { "a held note" };
         let (rig, e) = steal_scene(released, true);

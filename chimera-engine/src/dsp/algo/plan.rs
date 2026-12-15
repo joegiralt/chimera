@@ -51,7 +51,7 @@ pub struct EvalPlan {
 
 impl EvalPlan {
     /// `mods[i]` bit `j`: operator `i` modulates operator `j`; `carriers` bit `i`: heard.
-    /// Links past the fifteenth, which only a custom pair can have, are dropped.
+    /// Links past the fifteenth are dropped.
     pub fn build(a_mods: &[u8; OPS], a_carriers: u8, b_mods: &[u8; OPS], b_carriers: u8) -> Self {
         let union: [u8; OPS] = core::array::from_fn(|i| a_mods[i] | b_mods[i]);
         let order = topo_order(&union);

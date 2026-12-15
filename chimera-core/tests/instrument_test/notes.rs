@@ -119,6 +119,7 @@ fn each_overloaded_block_sheds_one_voice_until_none_is_left() {
 #[test]
 fn refused_notes_are_counted_and_silent() {
     // Six Parts: five more Parts' fixed overhead beside `budget_for`'s one.
+    super::whole_bills();
     let mut rig = Rig::with_budget(budget_for(
         6 * factory_voice_cost(7)
             + factory_voice_cost(7) / 2

@@ -21,9 +21,10 @@ mod common;
 
 use chimera_core::addr::{BlockRead, BlockRef, Blocks, ParamAddr};
 use chimera_core::block::{ParamSpec, Smoothing};
-use chimera_core::dsp::knobs::{KNOBS, Knob, coeff};
+use chimera_core::dsp::knobs::{Gliding, KNOBS, Knob, coeff};
 use chimera_core::dsp::modal::ResonatorMode;
 use chimera_core::dsp::tape_engine::TapeMachine;
+use chimera_core::dsp::voice::Voice;
 use chimera_core::params::EngineType;
 use chimera_core::preset::Sound;
 use chimera_core::project::PartId;
@@ -272,10 +273,12 @@ fn a_level_gliding_to_zero_is_billed_until_it_lands() {
         let mut blocks = 0;
         while r.inst.knob(0, a).is_none_or(|k| k.1) || blocks == 0 {
             r.render();
-            assert_eq!(
-                r.inst.allocator().sounding_cost(),
-                full,
-                "{op:?} block {blocks}"
+            // Never under what it paid; over by at most the six sines'
+            // credit, held off while a LEVEL glides (ADR 0404).
+            let now = r.inst.allocator().sounding_cost();
+            assert!(
+                now >= full && now.0 <= full.0 + 6 * 15,
+                "{op:?} block {blocks}: {now:?} for {full:?}"
             );
             blocks += 1;
             assert!(blocks < 1000, "{op:?} never lands");
@@ -288,6 +291,50 @@ fn a_level_gliding_to_zero_is_billed_until_it_lands() {
             "{op:?} still billed"
         );
     }
+}
+
+/// A SAW among sines turned to 0 leaves only sines sounding, and the sines'
+/// credit (ADR 0404) waits for it: the bill stands from the edit's own
+/// block until the LEVEL lands, the SAW's table read all the way down.
+#[test]
+fn a_saw_gliding_out_from_among_sines_keeps_its_bill_until_it_lands() {
+    use chimera_core::addr::Op;
+    use chimera_core::dsp::algo::kinds::OpKind;
+    use chimera_core::dsp::algo::params::AlgoOpParams;
+    use chimera_core::dsp::algo::waves::WaveId;
+    let mut sound = Sound::init(EngineType::Algo);
+    sound.params.envelopes[0].sustain = 1.0;
+    for op in &mut sound.params.algo.ops {
+        op.level = 99;
+    }
+    let saw = OpKind::Table(WaveId::W2);
+    sound.params.algo.try_set_kind(0, saw).unwrap();
+    let mut rig = Rig::new([sound, Sound::init(EngineType::Algo)]);
+    rig.note(0, true);
+    for _ in 0..50 {
+        rig.render();
+    }
+    let full = rig.inst.allocator().sounding_cost();
+    let bill = |rig: &mut Rig| {
+        let sound = rig.sound(0);
+        Voice::cost(&sound.params, &sound.mod_state)
+    };
+    let whole = bill(&mut rig);
+    rig.sound(0).params.algo.ops[0].level = 0;
+    let credited = bill(&mut rig);
+    assert!(credited < whole, "the sines' credit, once it lands");
+    let level = ParamAddr::new(BlockRef::AlgoOp(Op::ALL[0]), AlgoOpParams::LEVEL);
+    let mut blocks = 0;
+    while rig.inst.knob(0, level).is_none_or(|knob| knob.1) || blocks == 0 {
+        rig.render();
+        assert_eq!(rig.inst.allocator().sounding_cost(), full, "block {blocks}");
+        blocks += 1;
+        assert!(blocks < 1000, "never lands");
+    }
+    assert!(blocks > 100, "landed in {blocks} blocks");
+    rig.render();
+    rig.render();
+    assert!(rig.inst.allocator().sounding_cost() < full, "still billed");
 }
 
 /// SCRUB's POSITION is its jog, moved by the UI with DRAG's momentum: the
@@ -374,7 +421,26 @@ fn a_gliding_knob_is_billed_its_moving_path_until_it_lands() {
                 r.render();
             }
             let steady = r.inst.allocator().sounding_cost().0;
+            let bill = |rig: &mut Rig| {
+                let sound = rig.sound(0);
+                Voice::cost(&sound.params, &sound.mod_state).0
+            };
+            let before = bill(&mut r);
             set(r.sound(0));
+            // What the edit does to the bill at rest (a CUTOFF off the top
+            // loses CLEAN's credit), and the credit a gliding CUTOFF or
+            // RES holds off until it lands (ADR 0404).
+            let landed = steady + 3 * bill(&mut r) - 3 * before;
+            let held = if name == "CUTOFF" || name == "RES" {
+                let sound = r.sound(0);
+                let gliding = Gliding {
+                    filter: true,
+                    ..Gliding::default()
+                };
+                Voice::withheld_credit(&sound.params, &sound.mod_state, gliding).0
+            } else {
+                0
+            };
             r.render();
             r.render();
             let moving = r.inst.allocator().sounding_cost().0;
@@ -383,13 +449,17 @@ fn a_gliding_knob_is_billed_its_moving_path_until_it_lands() {
             } else {
                 kind.glide_cost().0
             };
-            assert_eq!(moving, steady + 3 * extra, "{kind:?} {name} gliding");
+            assert_eq!(
+                moving,
+                landed + 3 * (extra + held),
+                "{kind:?} {name} gliding"
+            );
             for _ in 0..400 {
                 r.render();
             }
             assert_eq!(
                 r.inst.allocator().sounding_cost().0,
-                steady,
+                landed,
                 "{kind:?} {name} landed"
             );
         }

@@ -6,6 +6,7 @@
 //! block and `VaEngine`.
 
 pub mod blep;
+mod climb;
 pub mod combine;
 pub mod lbfm;
 mod modes;
@@ -663,8 +664,15 @@ impl VaEngine {
         self.playing
     }
 
+    /// A MODE's bill at its lowest notes: its top voice's less the climb
+    /// `climbed` puts back by the note (ADR 0405).
     pub const fn mode_cost(m: VaMode) -> Cost {
-        match m {
+        Cost(Self::top_cost(m).0 - Self::climb_top(m).0)
+    }
+
+    /// A MODE's bill at its top voice, as the unit read it (ADR 0218).
+    pub const fn top_cost(mode: VaMode) -> Cost {
+        match mode {
             VaMode::Mix => COST_MIX,
             VaMode::Sync => COST_SYNC,
             VaMode::Ring => COST_RING,
@@ -693,13 +701,14 @@ impl VaEngine {
         }
     }
 
-    /// The playing MODE's bill, while a note sounds.
+    /// The playing MODE's bill, while a note sounds: its low one, as the
+    /// stored MODE's it is held against.
     pub fn playing_cost(&self) -> Option<Cost> {
         self.active.then(|| Self::mode_cost(self.playing))
     }
 
-    /// A glide steal's ratio now, 1 at rest.
-    #[cfg(any(test, feature = "test-support"))]
+    /// A glide steal's ratio now, 1 at rest: its start bills the voice's
+    /// climb (`HighNote`).
     pub fn slide(&self) -> f32 {
         self.slide.value()
     }

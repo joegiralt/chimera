@@ -7,14 +7,20 @@
 //! rev V at 480 MHz, 2026-11-25, 096d58f2 at 12 voices, ADR 0343), term by term, each the worst
 //! row that holds it. Run with `--nocapture` for the census: bill, model
 //! and voices on rev V per Sound.
+//!
+//! Since the rows were read a voice runs only what its Sound reads (ADR
+//! 0362, 0373, 0374), and its bill credits it (ADR 0404): the model takes
+//! off what the 0.4.1 unit read each skipped stage saves (`saved`), so
+//! a credit over its stage's saving fails here. A VA voice is billed by
+//! its note (ADR 0405): its rows are the top voice's, so its bill there.
 
 use chimera_core::addr::{BlockRef, ParamAddr};
 use chimera_core::dsp::algo::kinds::OpKind;
 use chimera_core::dsp::algo::params::AlgoParams;
 use chimera_core::dsp::algo::plan::OPS;
 use chimera_core::dsp::engines::EngineSlot;
-use chimera_core::dsp::filter::FilterKind;
 use chimera_core::dsp::filter::k2040::K2040Voice;
+use chimera_core::dsp::filter::{FilterKind, FilterMode};
 use chimera_core::dsp::fx_bus::awake::{Fx, FxSet, bus_cost};
 use chimera_core::dsp::modal::ResonatorMode;
 use chimera_core::dsp::modulator::{EnvSlot, EnvType, FuncMode, LfoType};
@@ -407,6 +413,79 @@ fn model(s: &Sound) -> u32 {
     core + filter_model(p, m) + routes_model(p, m) + rest_model(p, m)
 }
 
+/// What the stages a voice of `s` skips save, each the least its row
+/// pair read on the 0.4.1 unit (rev V at 480 MHz, 2026-12-14, 901b722b
+/// with ADR 0404's rows, 12 voices; the lower of the slopes' and the top
+/// voices' difference). Read from the Sound alone, not from the bill's
+/// credits. ALGO's rows; VA takes the ENV term (the modulators are the
+/// voice's, not the engine's) and MODAL, TAPE and DRUM none.
+fn saved(sound: &Sound) -> u32 {
+    /// (3 ENV RD − 3 VEL RD) / 3: an ENV slot no route reads (ADR 0373).
+    const ENV_UNREAD: u32 = (443 - 368) / 3;
+    /// LP4 10K − 1 OP: CLEAN LP4 at rest, fully open (ADR 0374).
+    const CLEAN_RESTS: u32 = 402 - 333;
+    /// (A16+17 − A16+17 S) / 6, the least of the sine rows' slopes against
+    /// their twins (1 OP 21, 6 OP 23): a sine among sines (ADR 0362). The
+    /// top voices read alike either way, 151 or more under their bills.
+    const SINE: u32 = (766 - 675) / 6;
+    /// B GLIDE − B CURVE: type B in ENV mode on the VCA (ADR 0362).
+    const B_ENV: u32 = 481 - 447;
+    let (params, mods) = (&sound.params, &sound.mod_state);
+    let algo = match params.engine() {
+        EngineType::Algo => true,
+        EngineType::Va => false,
+        EngineType::Modal | EngineType::Tape | EngineType::Drum => return 0,
+    };
+    let read = mods.sources_read();
+    let on_vca = mods.routes_into(VCA);
+    let slot_bit = |slot: EnvSlot| 1 << ModSource::of_env(slot).index();
+    let unread = EnvSlot::ALL
+        .into_iter()
+        .filter(|&slot| read & slot_bit(slot) == 0)
+        .count() as u32;
+    if !algo {
+        return unread * ENV_UNREAD;
+    }
+    let filter = &params.filter;
+    let fb = filter.fb != 0.0 || moves(mods, BlockRef::Filter, FilterParams::FB);
+    let rests = filter.kind() == FilterKind::Svf
+        && filter.mode() == FilterMode::Lp24
+        && filter.cutoff >= 20_000.0
+        && !(fb || filter_moves(mods) || shaped(params));
+    let b_envs = EnvSlot::ALL
+        .into_iter()
+        .filter(|&slot| on_vca & slot_bit(slot) != 0)
+        .filter(|&slot| {
+            let env = &params.envelopes[slot.index()];
+            env.env_type == EnvType::B && env.func.mode == FuncMode::Env
+        })
+        .count() as u32;
+    let routed = mods.algo_levels_routed();
+    let sounding: Vec<OpKind> = (0..OPS)
+        .filter(|&op| params.algo.ops[op].level > 0 || routed[op])
+        .map(|op| params.algo.kinds().get(op))
+        .collect();
+    let sine = OpKind::Table(chimera_core::dsp::algo::waves::WaveId::W1);
+    // The one-table loop never runs under a fast pitch route's ramps.
+    let ramped = chimera_core::dsp::engines::pitch_ramps(mods);
+    let sines = if !ramped && sounding.iter().all(|&kind| kind == sine) {
+        sounding.len() as u32
+    } else {
+        0
+    };
+    unread * ENV_UNREAD + if rests { CLEAN_RESTS } else { 0 } + b_envs * B_ENV + sines * SINE
+}
+
+/// What a VA voice at the top note bills over its lowest notes' (ADR
+/// 0405); nothing on another engine.
+fn va_climb(sound: &Sound) -> u32 {
+    if sound.params.engine() != EngineType::Va {
+        return 0;
+    }
+    let top = chimera_core::MidiNote::new(127).unwrap();
+    Voice::high_note_extra(&sound.params, &sound.mod_state, 0, 0, top, 1.0).0
+}
+
 /// Voices of `bill` a sample on rev V beside the bus with `on` awake, the
 /// control reserve and one Part's first voice (QUAD, no ORBIT): the pool
 /// caps it.
@@ -432,20 +511,21 @@ fn factory() -> Vec<(String, Sound)> {
 }
 
 /// Sounds the model reads over their bill, each with the margin it may
-/// not fall under: VOWEL BUZZ and THROAT SING (a 2040 tapped and routed,
-/// read from CLEAN's tap row, ADR 0262), 4 under, and NYLON, 1 under on
-/// its routes (ADR 0343). A bill cut that widens one fails here; closing
-/// one moves it out.
-const KNOWN_UNDER: &[(&str, i64)] = &[("VOWEL BUZZ", -4), ("THROAT SING", -4), ("NYLON", -1)];
+/// not fall under: NYLON, 1 under on its routes (ADR 0343). VOWEL BUZZ and
+/// THROAT SING (a 2040 tapped and routed, read from CLEAN's tap row, ADR
+/// 0262) closed with the ENV slots they leave unread (ADR 0404). A bill
+/// cut that widens one fails here; closing one moves it out.
+const KNOWN_UNDER: &[(&str, i64)] = &[("NYLON", -1)];
 
 #[test]
 fn every_factory_sound_is_billed_at_or_over_its_reading() {
     let mut under = Vec::new();
     for (name, s) in factory() {
-        let bill = Voice::cost(&s.params, &s.mod_state).0;
-        let read = model(&s);
+        let low = Voice::cost(&s.params, &s.mod_state).0;
+        let bill = low + va_climb(&s);
+        let read = model(&s) - saved(&s);
         let margin = i64::from(bill) - i64::from(read);
-        let (v, room) = voices(bill, FxSet::ALL);
+        let (v, room) = voices(low, FxSet::ALL);
         // The effects its own sends wake, and none (ADR 0361).
         let own = Fx::ALL
             .into_iter()
@@ -453,9 +533,10 @@ fn every_factory_sound_is_billed_at_or_over_its_reading() {
             .fold(FxSet::EMPTY, |set, (fx, send)| {
                 set.with_if(fx, send.get() > 0.0)
             });
-        let ((sent, _), (asleep, _)) = (voices(bill, own), voices(bill, FxSet::EMPTY));
+        let ((sent, _), (asleep, _)) = (voices(low, own), voices(low, FxSet::EMPTY));
+        let (top, _) = voices(bill, FxSet::ALL);
         println!(
-            "BILL\t{name}\t{:?}\tbill {bill}\tmodel {read}\tmargin {margin}\tvoices {v} ({room} by room), {sent} its sends alone, {asleep} effects off",
+            "BILL\t{name}\t{:?}\tbill {bill}\tmodel {read}\tmargin {margin}\tvoices {v} ({room} by room), {sent} its sends alone, {asleep} effects off, {top} at its top note",
             s.params.engine(),
         );
         let floor = KNOWN_UNDER.iter().find(|k| k.0 == name).map_or(0, |k| k.1);
@@ -483,7 +564,8 @@ fn every_known_gap_is_still_open() {
             .iter()
             .find(|(n, _)| n == k)
             .unwrap_or_else(|| panic!("{k}: no such Sound"));
-        let margin = i64::from(Voice::cost(&s.params, &s.mod_state).0) - i64::from(model(s));
+        let bill = Voice::cost(&s.params, &s.mod_state).0 + va_climb(s);
+        let margin = i64::from(bill) - i64::from(model(s) - saved(s));
         assert!(
             margin < 0,
             "{k}: margin {margin}, closed: take it off KNOWN_UNDER"
@@ -575,12 +657,21 @@ fn matrix(routes: &[(ModSource, ParamAddr, i8)]) -> ModState {
     mods
 }
 
-/// Routing rows that read over their bills (ADR 0343), pinned: the row, its
-/// worst slope on the 0.4 unit, and the gap it may not pass. A cut that
-/// widens one fails; closing one shows here.
+/// The routing rows the credits reach, billed at or over their readings
+/// on the 0.4.1 unit (rev V at 480 MHz, 2026-12-14, 901b722b with ADR
+/// 0404's rows, 12 voices: the higher of the worst slope and the top
+/// voice). 3 LFO, VEL 4R and VEL 7R read 25 and 15 over their bills at ADR
+/// 0343; they closed when ADR 0373 stopped the modulators no route reads.
 #[test]
-fn routing_rows_under_their_reading_are_pinned() {
+fn routing_rows_are_billed_at_or_over_their_readings() {
     let dests = quiet_dests();
+    let on_three = |sources: [ModSource; 3]| {
+        matrix(&[
+            (sources[0], dests[0], 32),
+            (sources[1], dests[1], 32),
+            (sources[2], dests[2], 32),
+        ])
+    };
     let lfos = matrix(&[
         (ModSource::Lfo1, dests[0], 127),
         (ModSource::Lfo2, dests[1], 64),
@@ -595,19 +686,108 @@ fn routing_rows_under_their_reading_are_pinned() {
         );
         matrix(&routes)
     };
+    let none = || matrix(&[]);
+    let with = |edit: fn(&mut ParamSnapshot)| {
+        let mut params = one_op();
+        edit(&mut params);
+        params
+    };
     let rows = [
-        ("3 LFO", lfos, 571, 25),
-        ("VEL 4R", vel(4), 613, 15),
-        ("VEL 7R", vel(7), 613, 15),
+        ("1 OP", one_op(), none(), 333),
+        (
+            "1 DEST",
+            one_op(),
+            matrix(&[(ModSource::Lfo1, dests[0], 127)]),
+            349,
+        ),
+        ("3 VEL RD", one_op(), on_three([ModSource::Vel; 3]), 368),
+        (
+            "3 ENV RD",
+            one_op(),
+            on_three([ModSource::Env1, ModSource::Env2, ModSource::Env3]),
+            444,
+        ),
+        ("3 LFO", one_op(), lfos, 411),
+        ("A VCA", one_op(), vel(0), 401),
+        ("VEL 1R", one_op(), vel(1), 416),
+        ("VEL 4R", one_op(), vel(4), 450),
+        ("VEL 7R", one_op(), vel(7), 451),
+        ("LP4 10K", with(|p| p.filter.cutoff = 10_000.0), none(), 402),
+        (
+            "LADDER",
+            with(|p| p.filter.set_kind(FilterKind::Ladder)),
+            none(),
+            584,
+        ),
+        (
+            "SEM",
+            with(|p| p.filter.set_kind(FilterKind::Sem)),
+            none(),
+            449,
+        ),
     ];
-    let params = one_op();
-    for (row, mods, read, gap) in rows {
+    for (row, params, mods, read) in rows {
         let bill = Voice::cost(&params, &mods).0;
-        let under = i64::from(read) - i64::from(bill);
-        println!("ROW\t{row}\tbill {bill}\tread {read}\tunder {under}");
-        assert!(
-            under <= gap,
-            "{row}: {under} under its reading, pinned at {gap}"
+        println!(
+            "ROW\t{row}\tbill {bill}\tread {read}\tover {}",
+            i64::from(bill) - i64::from(read)
         );
+        assert!(bill >= read, "{row}: billed {bill}, read {read}");
+    }
+}
+
+/// `VA MODE`'s readings from notes 48, 72, 96, 108 and 116: SYNC, RING,
+/// XOR, BITS, FM, AM, MAX, LOOPFM, SOFT SYNC, PHASE.
+const VA_ROWS: [[u32; 5]; 10] = [
+    [554, 566, 582, 614, 643],
+    [589, 570, 593, 609, 643],
+    [569, 592, 591, 615, 649],
+    [564, 571, 605, 614, 646],
+    [604, 601, 641, 678, 685],
+    [607, 616, 652, 682, 705],
+    [582, 570, 587, 612, 648],
+    [546, 553, 556, 562, 566],
+    [570, 585, 630, 655, 704],
+    [597, 615, 641, 692, 699],
+];
+
+/// VA's MODEs by their note (ADR 0405): off WAVE's anchors at AMOUNT 1,
+/// twelve voices a semitone apart from each low note, billed at the
+/// row's top note at or over its reading (the ROUTING bench's `VA MODE`
+/// pages, as the rows above; MIX the ALGO bench's `VA OFF NOTE`).
+#[test]
+fn va_rows_are_billed_at_or_over_their_readings_by_note() {
+    use VaMode::{Am, Bits, Fm, LoopFm, Max, Mix, Phase, Ring, SoftSync, Sync, Xor};
+    const LOWS: [u8; 5] = [48, 72, 96, 108, 116];
+    let rows = [
+        (Mix, [549, 568, 576, 610, 625]),
+        (Sync, VA_ROWS[0]),
+        (Ring, VA_ROWS[1]),
+        (Xor, VA_ROWS[2]),
+        (Bits, VA_ROWS[3]),
+        (Fm, VA_ROWS[4]),
+        (Am, VA_ROWS[5]),
+        (Max, VA_ROWS[6]),
+        (LoopFm, VA_ROWS[7]),
+        (SoftSync, VA_ROWS[8]),
+        (Phase, VA_ROWS[9]),
+    ];
+    let none = matrix(&[]);
+    for (mode, reads) in rows {
+        // The bench's row: the slave a fifth up in the SYNCs.
+        let mut params = ParamSnapshot::for_engine(EngineType::Va);
+        (params.va.mode, params.va.amount) = (mode, 1.0);
+        if matches!(mode, Sync | SoftSync) {
+            params.va.coarse[1] = 7;
+        }
+        for (low, read) in LOWS.into_iter().zip(reads) {
+            let top = chimera_core::MidiNote::new(low + 11).unwrap();
+            let climb = Voice::high_note_extra(&params, &none, 0, 0, top, 1.0);
+            let bill = Voice::cost(&params, &none).0 + climb.0;
+            assert!(
+                bill >= read,
+                "{mode:?} from {low}: billed {bill}, read {read}"
+            );
+        }
     }
 }

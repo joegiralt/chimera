@@ -8,6 +8,8 @@
 
 use super::Instrument;
 use crate::MidiNote;
+use crate::dsp::knobs::Gliding;
+use crate::dsp::voice::Voice;
 use crate::hw::{Cost, MAX_VOICES};
 use crate::project::PartId;
 use crate::voice_alloc::VoiceIdx;
@@ -120,6 +122,26 @@ impl Instrument {
     /// handed it on): its DRUM hit's live follow next block (private #962),
     /// and a held MODAL note's restart on a new MODE (ADR 0400).
     pub(super) fn passing_in(&self, shared: &super::AudioShared) -> [Cost; MAX_VOICES] {
+        // Each Part's credits its gliding knobs hold off (ADR 0404, 0112).
+        // An edit's own block too: its bill is read before `ease` takes the
+        // move, so what it is about to move waits there. Nothing to read while no knob moves:
+        // every block's case.
+        let mut withheld = [Cost::ZERO; crate::hw::MAX_PARTS];
+        let parts = self.knobs.iter().zip(&shared.parts);
+        for (held, (knobs, sound)) in withheld.iter_mut().zip(parts) {
+            let pending = knobs
+                .0
+                .pending((&sound.params, &sound.mod_state), &sound.knobs);
+            let moving = knobs.0.gliding();
+            let gliding = Gliding {
+                filter: moving.filter || pending.filter,
+                levels: moving.levels || pending.levels,
+                ..moving
+            };
+            if gliding.filter || gliding.levels {
+                *held = Voice::withheld_credit(&sound.params, &sound.mod_state, gliding);
+            }
+        }
         core::array::from_fn(|v| {
             self.sounding[v].map_or(Cost::ZERO, |s| {
                 let voice = &self.voices[v];
@@ -127,7 +149,8 @@ impl Instrument {
                     .parts
                     .get(s.index())
                     .map_or(Cost::ZERO, |part| voice.modal_restart_extra(&part.params));
-                voice.drum_follow_extra(crate::dsp::drum::view::KIT_VIEW.seq(s)) + restart
+                let held = withheld.get(s.index()).copied().unwrap_or(Cost::ZERO);
+                voice.drum_follow_extra(crate::dsp::drum::view::KIT_VIEW.seq(s)) + restart + held
             })
         })
     }

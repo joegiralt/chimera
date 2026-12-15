@@ -414,6 +414,23 @@ const BEND_LAND: f32 = 1e-4;
 pub struct Gliding {
     pub filter: bool,
     pub fx: bool,
+    /// An ALGO operator's LEVEL: the sines' credit waits for it (ADR
+    /// 0404).
+    pub levels: bool,
+}
+
+impl Gliding {
+    /// Knob `knob` moves: the paths it feeds.
+    #[inline(always)]
+    fn feed(&mut self, knob: usize) {
+        use crate::params::FilterParams;
+        let (block, param) = (KNOBS[knob].addr.block, KNOBS[knob].addr.param);
+        self.filter |= block == BlockRef::Filter
+            && (param == FilterParams::CUTOFF || param == FilterParams::RESONANCE);
+        self.fx |= block == BlockRef::VoiceFx;
+        self.levels |= matches!(block, BlockRef::AlgoOp(_))
+            && param == crate::dsp::algo::params::AlgoOpParams::LEVEL;
+    }
 }
 
 /// A Part's knobs on their way to the stored values, as its voices play
@@ -563,13 +580,9 @@ impl Knobs {
 
     #[inline(never)]
     fn gliding_of_moving(&self) -> Gliding {
-        use crate::params::FilterParams;
         let mut g = Gliding::default();
         for i in self.moving.iter() {
-            let (b, p) = (KNOBS[i].addr.block, KNOBS[i].addr.param);
-            g.filter |= b == BlockRef::Filter
-                && (p == FilterParams::CUTOFF || p == FilterParams::RESONANCE);
-            g.fx |= b == BlockRef::VoiceFx;
+            g.feed(i);
         }
         g
     }
@@ -587,6 +600,40 @@ impl Knobs {
         d: &KnobDelta,
     ) -> bool {
         !self.busy && d.count == self.seen && (p.stamp(), m.stamp()) == self.stamps
+    }
+
+    /// The paths the moves `ease` has not taken yet will feed: each knob
+    /// about to leave where it plays. None while `delta` and the stamps are
+    /// as seen. Inlined into its one caller, bank 2's.
+    #[inline(always)]
+    pub fn pending(
+        &self,
+        (params, mods): (&Tracked<ParamSnapshot>, &Tracked<ModState>),
+        delta: &KnobDelta,
+    ) -> Gliding {
+        let mut feeds = Gliding::default();
+        let stamps = (params.stamp(), mods.stamp());
+        if delta.count == self.seen && stamps == self.stamps {
+            return feeds;
+        }
+        // As `ease` will take them: the delta's moves, or past the
+        // publisher every knob read again. Past the window all land.
+        if stamps == (delta.of, delta.of) {
+            for mv in delta.since(self.seen).into_iter().flatten() {
+                let knob = usize::from(mv.knob);
+                if knob < KNOB_COUNT && mv.from.to_bits() != mv.to.to_bits() {
+                    feeds.feed(knob);
+                }
+            }
+        } else {
+            let knobs = KNOBS.iter().zip(&self.v).enumerate();
+            for (index, (knob, at)) in knobs {
+                if self.known.has(index) && knob.read(params).to_bits() != at.to_bits() {
+                    feeds.feed(index);
+                }
+            }
+        }
+        feeds
     }
 
     /// One block: `d`'s moves since the last taken, each knob's target set

@@ -1079,7 +1079,7 @@ chimera-engine/src/dsp/gate.rs 3
 chimera-engine/src/dsp/glide.rs 3
 chimera-engine/src/dsp/grain/core.rs 59
 chimera-engine/src/dsp/halfband.rs 10
-chimera-engine/src/dsp/knobs.rs 95
+chimera-engine/src/dsp/knobs.rs 93
 chimera-engine/src/dsp/knobs/delta.rs 19
 chimera-engine/src/dsp/knobs/tests.rs 57
 chimera-engine/src/dsp/lfo.rs 12
@@ -1557,7 +1557,7 @@ chimera-stm32/src/audio/sai.rs 5
 chimera-stm32/src/bench.rs 6
 chimera-stm32/src/bench/fx.rs 26
 chimera-stm32/src/bench/kernel.rs 14
-chimera-stm32/src/bench/pages.rs 28
+chimera-stm32/src/bench/pages.rs 27
 chimera-stm32/src/bench/patches.rs 16
 chimera-stm32/src/bench/recorder.rs 17
 chimera-stm32/src/bench/rig.rs 26

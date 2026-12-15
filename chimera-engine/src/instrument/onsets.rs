@@ -14,6 +14,7 @@ use crate::dsp::drum::sound::HitKernel;
 use crate::dsp::drum::types::HitVariety;
 use crate::dsp::drum::view::KIT_VIEW;
 use crate::dsp::modal::{MAX_STRING_DELAY, ResonatorMode};
+use crate::dsp::voice::Voice;
 use crate::hw::{AUDIO_BUDGET_PERCENT, Cost};
 use crate::note_queue::{NoteEvent, Turn};
 use crate::orbit::runner::OrbitRunner;
@@ -227,6 +228,10 @@ impl Instrument {
         }
         let (mut cost, mut parts) = (CHECK, sounding);
         let (mut bills, mut hits) = (Cost::ZERO, Cost::ZERO);
+        // What the notes' bills have come down since the starts were
+        // fitted over them (`Voice::start_slack`): booked with the bills,
+        // so a start that fits reads as it did.
+        let mut slack = Cost::ZERO;
         // A DRUM Part hearing the note has a voice fading out of a choke or
         // CUT (`dying`), billed until its fade ends (`sounding_cost`).
         let mut fade_frees_room = false;
@@ -256,8 +261,24 @@ impl Instrument {
                 cost += f64::from(drum_start(hit.variety()).0);
                 (&mut hits, bill.hit(kernel))
             } else {
+                // A note is booked a Part at a time, as the allocator
+                // admits it: of a layered key the Parts with room get
+                // voices and the rest steal or are refused, their
+                // bookings standing.
                 notes = true;
-                (&mut bills, bill.whole())
+                cost += start_cost(&part.params, ev.note);
+                let rest = if parts.contains(id) {
+                    Cost::ZERO
+                } else {
+                    PART_REST + *terms
+                };
+                parts = parts.with(id);
+                let voice = bill.whole() + rest;
+                if booked + bills + voice <= budget {
+                    bills = bills + voice;
+                    slack = slack + Voice::start_slack(&part.params, &part.mod_state);
+                }
+                continue;
             };
             *booking = *booking + voice;
             cost += start_cost(&part.params, ev.note);
@@ -266,14 +287,10 @@ impl Instrument {
                 parts = parts.with(id);
             }
         }
-        // A note past the budget steals or is refused: the bookings stand.
-        // A hit's never do: what it chokes, CUTs or steals fades beside it
-        // (ADR 0379).
-        let booked = if booked + bills <= budget {
-            booked + bills
-        } else {
-            booked
-        } + hits;
+        // A hit's bookings always stand: what it chokes, CUTs or steals
+        // fades beside it (ADR 0379).
+        cost += f64::from(slack.0);
+        let booked = booked + bills + hits;
         // A note no Part hears, or only NONE pads, starts nothing: only its
         // check and reads are billed.
         let heard_any = cost > CHECK;

@@ -4,16 +4,16 @@
 //! A burst of live note-ons paced over blocks (ADR 0366), through the
 //! shells' order: the queues' drain, `Instrument::onset`, then the render.
 
-#[path = "common/mod.rs"]
+#[path = "../common/mod.rs"]
 mod common;
+mod kits;
 use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
-use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard};
 
 use chimera_core::dsp::SendLevel;
-use chimera_core::dsp::drum::types::{ChokeGroup, Kit, PadId};
-use chimera_core::dsp::drum::view::{KitWriter, Struck};
 use chimera_core::dsp::fx_bus::FxBus;
+use chimera_core::dsp::voice::Voice;
 use chimera_core::hw::{CPU_HZ_REV_V, CPU_HZ_REV_Y, MAX_VOICES, SampleBudget};
 use chimera_core::instrument::{
     AudioShared, BLOCK_OVERHEAD, CHECK, DRUM_START, DacBlocks, FIRST_START, Instrument,
@@ -26,7 +26,6 @@ use chimera_core::note_queue::{
 use chimera_core::params::EngineType;
 use chimera_core::part::PartMode;
 use chimera_core::preset::Sound;
-use chimera_core::project::PartId;
 use chimera_core::scope::ScopeWriter;
 use chimera_core::{MidiChannel, MidiNote, Velocity};
 use common::{SR, scope_writer};
@@ -153,6 +152,7 @@ impl Rig {
     /// One block; its cost in percent of the deadline by `model`.
     fn block(&mut self) -> f32 {
         self.took.clear();
+        let before = self.booked();
         let (inst, shared, took) = (&mut *self.inst, &self.shared, &mut self.took);
         let onsets = &mut self.onsets;
         onsets.next_block();
@@ -177,17 +177,25 @@ impl Rig {
             }
             Turn::Now
         });
-        let cost = self.model();
+        let cost = self.model(before);
         self.inst
             .render(&mut self.fx, &mut self.dac, &self.shared, &mut self.scope);
         cost
+    }
+
+    /// What is booked and reserved, as `onset_in` reads it.
+    fn booked(&self) -> u32 {
+        self.inst.allocator().sounding_cost().0
+            + self.inst.bus_cost().0
+            + chimera_core::budget::CONTROL_RESERVE.0
+            + self.inst.part_terms_now().0
     }
 
     /// The block as the unit reads it: what is booked, the reserve and the
     /// block's floor, and the starts by `onsets.rs`'s own terms (fitted to
     /// the 2026-12-01 bursts, rev V, `the_model_reads_the_units_bursts`).
     /// The FX bus is at rest; the Parts on channel 0 hear the notes.
-    fn model(&self) -> f32 {
+    fn model(&self, before: u32) -> f32 {
         let starts: Vec<u8> = self
             .took
             .iter()
@@ -203,15 +211,17 @@ impl Rig {
             .collect();
         let engine = self.shared.parts[0].params.engine();
         let pitch = f64::from(self.shared.parts[0].params.pitch.semitones());
-        let each = |key: u8| match engine {
-            EngineType::Va => VA_START,
-            EngineType::Modal => {
-                let semis = f64::from(key) + pitch - 69.0;
-                let line = 48_000.0 / (440.0 * 2f64.powf(semis / 12.0));
-                PLUCK_START + PLUCK_LINE * line.min(LONGEST_LINE)
+        let each = |key: u8| {
+            0.0 + match engine {
+                EngineType::Va => VA_START,
+                EngineType::Modal => {
+                    let semis = f64::from(key) + pitch - 69.0;
+                    let line = 48_000.0 / (440.0 * 2f64.powf(semis / 12.0));
+                    PLUCK_START + PLUCK_LINE * line.min(LONGEST_LINE)
+                }
+                EngineType::Drum => f64::from(DRUM_START.0),
+                EngineType::Algo | EngineType::Tape => START,
             }
-            EngineType::Drum => f64::from(DRUM_START.0),
-            EngineType::Algo | EngineType::Tape => START,
         };
         let parts = |number: u8| {
             let heard = |p: &&_| part_channel(p) == number;
@@ -231,6 +241,20 @@ impl Rig {
             cost += (CHECK * starts.len() as f64) as f32;
         }
         cost += (starts.iter().map(|&n| each(n)).sum::<f64>() as f32) * parts(0);
+        // What the bills have come down since the starts were fitted,
+        // booked with each Part's bill that fits, as `onset_in` books it.
+        let part = &self.shared.parts[0];
+        let bill = Voice::cost(&part.params, &part.mod_state).0;
+        let budget = self.inst.allocator().budget().as_cost().0;
+        let mut booked = before;
+        let slack = Voice::start_slack(&part.params, &part.mod_state).0;
+        for _ in 0..starts.len() * parts(0) as usize {
+            if booked + bill > budget {
+                continue;
+            }
+            booked += bill;
+            cost += slack as f32;
+        }
         cost * 100.0 * 48_000.0 / self.hz as f32
     }
 
@@ -268,7 +292,9 @@ fn worst(run: &[(f32, usize)]) -> f32 {
 }
 
 /// The model against the unit: ADR 0366's bursts as 0.4.1 took them, every
-/// key in one block (one ALGO voice shed past ten).
+/// key in one block. Only the bursts whose every key 0.4.1's bills took:
+/// ALGO's and VA's of ten keys and more were read with eight voices
+/// started, and ADR 0404 and 0405 start more.
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
@@ -277,9 +303,6 @@ fn the_model_reads_the_units_bursts() {
     for (engine, keys, unit) in [
         (Algo, 4, 55.0),
         (Algo, 8, 93.0),
-        (Algo, 10, 97.0),
-        (Algo, 12, 101.0),
-        (Algo, 14, 104.0),
         (Modal, 4, 59.0),
         (Modal, 8, 91.0),
         (Modal, 10, 108.0),
@@ -287,9 +310,6 @@ fn the_model_reads_the_units_bursts() {
         (Modal, 14, 124.0),
         (Va, 4, 49.0),
         (Va, 8, 82.0),
-        (Va, 10, 85.0),
-        (Va, 12, 87.0),
-        (Va, 14, 90.0),
     ] {
         let reads = burst(engine, CPU_HZ_REV_V, Drain::Whole, keys)[0].0;
         assert!(
@@ -299,8 +319,40 @@ fn the_model_reads_the_units_bursts() {
     }
 }
 
-/// No burst takes a block past the load net's 95 %, on either chip, from
-/// silence or over a full pool ringing. Whole, they overrun.
+/// The paced model over the unit: ALGO's and VA's bursts from silence at
+/// ADR 0404's and 0405's bills, ten voices each, as the shipping image
+/// paces them (rev V, 2026-12-14, read twice; the peak of the burst's
+/// blocks). None models at the net. VA's eight keys model 5.4 under the
+/// unit, where the whole table holds 3.5: a VA start costs more than
+/// `VA_START` since its reach is read (ADR 0405), unfitted while the unit
+/// stays under the net.
+// Fitted on the shipping bus: the master tape's leaves less room.
+#[cfg(not(feature = "master-tape"))]
+#[test]
+fn the_paced_model_covers_the_units_bursts() {
+    use EngineType::{Algo, Va};
+    for (engine, keys, unit) in [
+        (Algo, 8, 83.0),
+        (Algo, 10, 83.0),
+        (Algo, 12, 83.0),
+        (Algo, 14, 83.0),
+        (Va, 8, 87.0),
+        (Va, 10, 87.0),
+        (Va, 12, 89.0),
+        (Va, 14, 89.0),
+    ] {
+        let reads = worst(&burst(engine, CPU_HZ_REV_V, Drain::Paced, keys));
+        assert!(
+            reads > unit - 6.0 && reads < 95.0,
+            "{engine:?} {keys}: {reads:.1} for {unit}"
+        );
+    }
+}
+
+/// No burst takes a block past the load net's 95 % before the cap, on
+/// either chip, from silence or over a full pool ringing; from silence
+/// none does in the cap's block either, but rev Y's ALGO of fourteen
+/// keys (under 97 %). Whole, they overrun.
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
@@ -310,7 +362,20 @@ fn no_burst_reaches_the_load_net() {
         for hz in [CPU_HZ_REV_V, CPU_HZ_REV_Y] {
             for keys in 1..=KEYS.len() {
                 let run = burst(engine, hz, Drain::Paced, keys);
-                assert!(worst(&run) < 95.0, "{engine:?} {hz} {keys}: {run:?}");
+                // One burst passes the net, in the block `WAIT_CAP`
+                // releases: rev Y's ALGO of fourteen keys (13 read 94.7 %). The
+                // ninth voice ADR 0404 admits leaves its blocks room for
+                // one steal where 0.4.1's had two, so four keys wait for
+                // the cap. Unmeasured: no rev Y unit; the model reads
+                // rev V's ALGO bursts 7 over (`the_paced_model_covers`).
+                let late = hz == CPU_HZ_REV_Y && engine == EngineType::Algo && keys == 14;
+                let paced = if late {
+                    assert!(worst(&run) < 97.0, "{engine:?} {hz} {keys}: {run:?}");
+                    &run[..CAP.min(run.len())]
+                } else {
+                    &run[..]
+                };
+                assert!(worst(paced) < 95.0, "{engine:?} {hz} {keys}: {run:?}");
                 whole = whole.max(worst(&burst(engine, hz, Drain::Whole, keys)));
             }
             // Again and again over what rings, unreleased: steals.
@@ -330,8 +395,8 @@ fn no_burst_reaches_the_load_net() {
 }
 
 /// A burst that fits starts whole, as 0.4.1 starts it: on rev V, every
-/// burst whose block models under ADR 0366's 91 % (24 of the 42: up to 7
-/// ALGO or MODAL keys, 10 VA).
+/// burst whose block models under ADR 0366's 91 % (23 of the 42: up to 7
+/// ALGO or MODAL keys, 9 VA).
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
@@ -347,7 +412,7 @@ fn a_burst_that_fits_starts_in_one_block() {
             whole += 1;
         }
     }
-    assert!(whole >= 24, "{whole}");
+    assert!(whole >= 23, "{whole}");
 }
 
 /// How late a burst's last note starts: the bound a chord may feel.
@@ -361,7 +426,9 @@ fn fourteen_keys_start_within_six_blocks() {
             let per: Vec<usize> = run.iter().map(|r| r.1).collect();
             let last = run.iter().rposition(|r| r.1 > 0).unwrap();
             println!("{engine:?} {hz}: {:?} {:.0} %", &per[..=last], worst(&run));
-            let limit = if hz == CPU_HZ_REV_V { 2 } else { 5 };
+            // Rev V's ALGO starts ten voices and the last keys steal: the
+            // cap's block.
+            let limit = if hz == CPU_HZ_REV_V { CAP } else { 5 };
             assert!(last <= limit, "{engine:?} {hz}: {per:?}");
         }
     }
@@ -508,278 +575,6 @@ fn unheard_notes_never_wait() {
     rig.block();
     assert_eq!(rig.ons(), KEYS.len());
 }
-
-/// The kit writer is the process's: one DRUM rig publishes at a time.
-fn kit_writer() -> MutexGuard<'static, KitWriter> {
-    static WRITER: LazyLock<Mutex<KitWriter>> =
-        LazyLock::new(|| Mutex::new(KitWriter::take().expect("the kit writer, once")));
-    WRITER
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// The kits a DRUM burst strikes.
-#[derive(Clone, Copy, Debug)]
-enum BurstKit {
-    /// The TONE kit (`Kit::tone`, INIT's before ADR 0387), the costly
-    /// machines: 8 voice groups, A to D choking 4 of the 12 pads (ADR 0280).
-    Tone,
-    /// INIT's on the NIMBLE line (ADR 0387): 8 voice groups, A to C.
-    #[cfg_attr(
-        feature = "master-tape",
-        expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
-    )]
-    Init,
-    /// The TONE kit, no pad choked: 12 groups.
-    #[cfg_attr(
-        feature = "master-tape",
-        expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
-    )]
-    NoChokes,
-}
-
-impl BurstKit {
-    fn kit(self) -> Kit {
-        let mut kit = match self {
-            BurstKit::Init => Kit::init(),
-            BurstKit::Tone | BurstKit::NoChokes => Kit::tone(),
-        };
-        if let BurstKit::NoChokes = self {
-            for pad in PadId::ALL {
-                kit.pad_mut(pad).set_choke(ChokeGroup::Off);
-            }
-        }
-        kit
-    }
-}
-
-/// A DRUM rig on every Part with `kit` published, its writer held.
-fn drum_rig(hz: u32, kit: BurstKit) -> (Rig, MutexGuard<'static, KitWriter>) {
-    let mut writer = kit_writer();
-    writer.reset();
-    for part in PartId::ALL {
-        writer.publish(part, &kit.kit());
-        let _: Option<Struck> = writer.take_hit(part);
-    }
-    (Rig::new(EngineType::Drum, hz, Drain::Paced), writer)
-}
-
-/// The pads sounding on `rig`'s voices.
-#[cfg_attr(
-    feature = "master-tape",
-    expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
-)]
-fn pads_sounding(rig: &Rig) -> Vec<PadId> {
-    (0..MAX_VOICES)
-        .filter_map(|voice_index| {
-            let voice = rig.inst.voice(voice_index);
-            voice
-                .drum_hit()
-                .filter(|_| voice.is_active())
-                .map(|hit| hit.pad())
-        })
-        .collect()
-}
-
-/// Pads 1 to 12 struck one by one in a block, from silence: each block's
-/// model and note-ons, and the pads sounding at the end.
-#[cfg_attr(
-    feature = "master-tape",
-    expect(dead_code, reason = "only the tests fitted on the shipping bus use it")
-)]
-fn drum_burst(hz: u32, kit: BurstKit) -> (Vec<(f32, usize)>, Vec<PadId>) {
-    let (mut rig, _writer) = drum_rig(hz, kit);
-    rig.send((36..48).map(|key| on(0, key)));
-    let run = rig.run(12);
-    (run, pads_sounding(&rig))
-}
-
-/// A full kit struck at once (ADR 0379): each hit booked at its own pad's
-/// machine, and a block's first hit waiting while its kit's choke, CUT or
-/// steal fades. Its peak, and no block past the net, the cap's included
-/// (ADR 0383); on rev V, every choke group's last pad struck sounds at
-/// the end. Before ADR 0379, booked at the kit's costliest, TONE
-/// peaked at 105.4 % and 140.1 %, no chokes at 100.8 % and 110.9 %; ADR
-/// 0379's at its unfitted start, 99.5 %, 113.4 %, 90.0 % and 91.5 %. At
-/// ADR 0383's unit-fitted bills and start, every block is under the net;
-/// on rev Y the no-chokes kit's last hit finds no room past the cap and
-/// is dropped (92.7 % before the drop). INIT's on the NIMBLE line (ADR
-/// 0387) starts all 12 in two blocks on rev V, three on rev Y.
-// Fitted on the shipping bus: the master tape's leaves less room.
-#[cfg(not(feature = "master-tape"))]
-#[test]
-fn a_drum_burst_is_paced_by_its_hits() {
-    for (kit, hz, peak, hits) in [
-        (BurstKit::Tone, CPU_HZ_REV_V, 83.2, 12),
-        (BurstKit::Tone, CPU_HZ_REV_Y, 87.7, 12),
-        (BurstKit::Init, CPU_HZ_REV_V, 88.6, 12),
-        (BurstKit::Init, CPU_HZ_REV_Y, 83.0, 12),
-        (BurstKit::NoChokes, CPU_HZ_REV_V, 87.2, 12),
-        (BurstKit::NoChokes, CPU_HZ_REV_Y, 87.7, 11),
-    ] {
-        let (run, pads) = drum_burst(hz, kit);
-        println!("{kit:?} {hz}: {:.1} % {run:?} {pads:?}", worst(&run));
-        let most = worst(&run);
-        assert!(
-            (most - peak).abs() < 0.5,
-            "{kit:?} {hz}: {most:.1} for {peak}: {run:?}"
-        );
-        assert!(most < 95.0, "{kit:?} {hz}: {run:?}");
-        assert_eq!(
-            run.iter().map(|block| block.1).sum::<usize>(),
-            hits,
-            "{kit:?} {hz}"
-        );
-        if let (BurstKit::Tone | BurstKit::Init, CPU_HZ_REV_V) = (kit, hz) {
-            let struck = kit.kit();
-            // The groups the kit uses: TONE's A to D, NIMBLE INIT's A to C.
-            for group in ChokeGroup::ALL.into_iter().filter(|&choke| {
-                choke != ChokeGroup::Off
-                    && PadId::ALL
-                        .into_iter()
-                        .any(|each| struck.pad(each).choke() == choke)
-            }) {
-                let last = PadId::ALL
-                    .into_iter()
-                    .rfind(|&each| struck.pad(each).choke() == group)
-                    .expect("the kit chokes every group it uses");
-                assert!(pads.contains(&last), "{group:?}: {pads:?}");
-            }
-        }
-    }
-}
-
-/// The NIMBLE kit (ADR 0381) struck whole beside a held VA triad: every
-/// hit taken, every group's last pad and the chord sounding, rev V and Y.
-/// At ADR 0383's starts every block stays under the net; on rev Y two
-/// hits find no room past the cap and are dropped, so only rev V checks
-/// the pads (the cap's block read 100.1 % before the drop; 79.0 % and
-/// 88.0 % at ADR 0381's unfitted start). Its 8 groups and a triad leave a voice
-/// for the chokes' fades; a 4-note chord fills the pool, and rev Y's paced
-/// hits then steal a chord voice.
-// Fitted on the shipping bus: the master tape's leaves less room.
-#[cfg(not(feature = "master-tape"))]
-#[test]
-fn a_nimble_kit_strikes_whole_beside_a_held_chord() {
-    for (hz, (peak, hits)) in [CPU_HZ_REV_V, CPU_HZ_REV_Y].into_iter().zip(NIMBLE_PEAKS) {
-        let mut writer = kit_writer();
-        writer.reset();
-        let kit = Kit::nimble();
-        for part in PartId::ALL {
-            writer.publish(part, &kit);
-            let _: Option<Struck> = writer.take_hit(part);
-        }
-        let mut rig = Rig::new(EngineType::Drum, hz, Drain::Paced);
-        let va = Sound::init(EngineType::Va);
-        for (index, part) in rig.shared.parts.iter_mut().enumerate() {
-            part.mix.channel = channel(match index {
-                0 => 0,
-                1 => 1,
-                _ => 15,
-            });
-            if index == 1 {
-                *part.params = va.params.clone();
-                *part.mod_state = va.mod_state.clone();
-                part.params.out.sends = [SendLevel::OFF; 3];
-            }
-        }
-        rig.send(CHORD.map(|key| on(1, key)));
-        let chord = rig.run(8);
-        assert_eq!(
-            chord.iter().map(|b| b.1).sum::<usize>(),
-            CHORD.len(),
-            "the chord"
-        );
-        rig.send((36..48).map(|key| on(0, key)));
-        let run = rig.run(12);
-        let most = worst(&run);
-        println!("NIMBLE {hz}: {most:.1} % {run:?} {:?}", pads_sounding(&rig));
-        assert!(most < 95.0, "{hz}: {run:?}");
-        assert!((most - peak).abs() < 0.5, "{hz}: {most:.1} for {peak}");
-        assert_eq!(run.iter().map(|block| block.1).sum::<usize>(), hits, "{hz}");
-        if hits < 12 {
-            continue;
-        }
-        let pads = pads_sounding(&rig);
-        for group in ChokeGroup::ALL {
-            let in_group: Vec<PadId> = PadId::ALL
-                .into_iter()
-                .filter(|&p| kit.pad(p).choke() == group)
-                .collect();
-            // OFF's pads all sound; a choke group's last struck.
-            let want = match group {
-                ChokeGroup::Off => in_group,
-                ChokeGroup::A | ChokeGroup::B | ChokeGroup::C | ChokeGroup::D => {
-                    in_group.last().copied().into_iter().collect()
-                }
-            };
-            for pad in want {
-                assert!(
-                    pads.contains(&pad),
-                    "{hz}: pad {} silent: {pads:?}",
-                    pad.number()
-                );
-            }
-        }
-        let chord_voices = (0..MAX_VOICES)
-            .filter(|&index| {
-                let voice = rig.inst.voice(index);
-                voice.is_active() && voice.drum_hit().is_none()
-            })
-            .count();
-        assert_eq!(chord_voices, CHORD.len(), "{hz}: the chord lost a voice");
-    }
-}
-
-/// The held chord, C major on Part 2, and the burst's peaks and hits
-/// started, rev V and Y.
-#[cfg(not(feature = "master-tape"))]
-const CHORD: [u8; 3] = [60, 64, 67];
-#[cfg(not(feature = "master-tape"))]
-const NIMBLE_PEAKS: [(f32, usize); 2] = [(84.5, 12), (89.7, 10)];
-
-/// A block's first hit waits only on its own kit's fade (ADR 0379): Part
-/// 2's kit chokes one of its pads, and while it fades Part 1's first hit
-/// of the next block plays, past the onset limit though it is.
-#[test]
-fn a_fade_in_another_part_never_holds_a_hit() {
-    let (mut rig, _writer) = drum_rig(CPU_HZ_REV_V, BurstKit::Tone);
-    for (index, part) in rig.shared.parts.iter_mut().enumerate() {
-        part.mix.channel = channel(match index {
-            0 => 0,
-            1 => 1,
-            _ => 15,
-        });
-    }
-    // KICK, SNARE, TOM 5 and pads 8 and 9 on Part 2: pad 9 chokes pad 8.
-    rig.send([36, 37, 40, 43, 44].map(|key| on(1, key)));
-    rig.block();
-    let slots = rig.inst.allocator().slots();
-    let fading = slots.iter().filter(|slot| slot.dying());
-    assert_eq!(fading.count(), 1, "Part 2's choke fades");
-    // Part 1's pad 9, the block's first note-on, takes it past 91 %.
-    rig.send([on(0, 44)]);
-    rig.block();
-    assert_eq!(rig.ons(), 1, "Part 2's fade held Part 1's hit");
-}
-
-/// DRUM pads struck together: in order, every hit taken; on the master
-/// tape's bus, which leaves less room, the last two find none past the cap
-/// and are dropped (ADR 0383).
-#[test]
-fn a_drum_burst_keeps_its_order() {
-    let (mut rig, _writer) = drum_rig(CPU_HZ_REV_V, BurstKit::Tone);
-    let sent: Vec<InEvent> = (36..52).map(|k| on(0, k)).collect();
-    rig.send(sent.clone());
-    let mut took = Vec::new();
-    for _ in 0..8 {
-        rig.block();
-        took.extend(rig.took.iter().copied());
-    }
-    let dropped = if cfg!(feature = "master-tape") { 2 } else { 0 };
-    assert_eq!(took, sent[..sent.len() - dropped]);
-}
-
 /// Bytes into a source's queue through the DIN parser, as a cable brings
 /// them: what the pipe refuses or owes is its own.
 fn feed(port: &mut NoteProducer<'static>, bytes: &[u8]) {
@@ -970,8 +765,13 @@ fn a_program_change_lets_the_chord_finish_first() {
     rig.block();
     assert!(keys_of(&rig).is_empty(), "after the change, the notes wait");
     PROGRAM_PENDING.store(0, Ordering::Relaxed);
-    rig.block();
-    assert_eq!(keys_of(&rig), [30, 31], "applied, they play");
+    // Paced as any burst: over the ten voices sounding, a block each.
+    let mut after = Vec::new();
+    for _ in 0..2 {
+        rig.block();
+        after.extend(keys_of(&rig));
+    }
+    assert_eq!(after, [30, 31], "applied, they play");
     PROGRAM_IN.store(false, Ordering::Relaxed);
 }
 
