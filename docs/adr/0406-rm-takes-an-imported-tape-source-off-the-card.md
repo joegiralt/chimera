@@ -30,7 +30,7 @@ The parse and the console's answer are bank 1's (ADR 0198). The owner approved 2
 - `chimera-core/tests/tape_source_cell_test/changed.rs`: the SOURCE page's list after an `rm` and a `put`: the row deleted above, below and under the cursor, the last one, a turn or a load before the list is made again, a list that fails, a refused `rm`, and the per-source memory.
 - `chimera-core/tests/midi_program_test.rs` `a_dropped_recall_copy_never_comes_back`: decision 2's "can still come back".
 - `chimera-fat/tests/source_card_test.rs` `only_a_sources_rm_deletes_it_sealed`: a sealed source refuses `delete`; `delete_source` frees its clusters and leaves the FAT clean.
-- `just check-bank1` holds the raised lines.
+- `just check-bank1` holds the lines.
 
 ## Alternatives considered
 - **Unseal, then `delete`:** two store calls and a window in which `put` could write over the open file. The seal is what makes a source's CRC trustworthy.
@@ -43,7 +43,7 @@ The parse and the console's answer are bank 1's (ADR 0198). The owner approved 2
   - `default`: 893,376 → 893,584 B (+208).
   - `orbit`: 911,720 → 911,952 B (+232).
   - `bank2-gate`: +232 B; `orbit,usb-config-writer`: +224 B.
-  - Decision 6 then took an empty list's 516 B constant out of bank 1: `default` builds 893,056 B, `orbit` 911,432 B, under main's own lines. The raised lines stay.
+  - Decision 6 then took an empty list's 516 B constant out of bank 1: `default` builds 893,056 B, `orbit` 911,432 B, under main's own lines. `tools/bank1-budget.txt` holds each line at its build plus 32 B, so no raise stands.
   - Bench sets build without `card-put` and are unchanged.
   - Rough breakdown:
     - `answer`'s new arm: about 84 B.
