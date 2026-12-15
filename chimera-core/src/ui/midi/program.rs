@@ -110,8 +110,7 @@ impl UiState {
         // this pointer, which is this slot's alone; `&self` borrows the
         // slot, and only `recalls`, on `&mut`, writes them.
         let copies = unsafe { &*self.cc.recall.cast::<[Recall; MAX_PARTS]>() };
-        PartId::ALL.into_iter().any(|part| {
-            let copy = &copies[part.index()];
+        PartId::ALL.into_iter().zip(copies).any(|(part, copy)| {
             copy.from.is_some()
                 && copy.loads == self.project.part(part).loads()
                 && copy.sound.source_ref().is_some_and(|at| at.stem() == stem)
