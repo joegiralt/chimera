@@ -287,8 +287,11 @@ fn worst(run: &[(f32, usize)]) -> f32 {
 
 /// The model against the unit: ADR 0366's bursts as 0.4.1 took them, every
 /// key in one block. Only the bursts whose every key 0.4.1's bills took:
-/// ALGO's and VA's of ten keys and more were read with eight voices
-/// started, and ADR 0404 and 0405 start more.
+/// ALGO's of ten keys and more were read with eight voices started, and
+/// ADR 0404 starts more. VA's rows are the shipping image's at ADR 0404's
+/// and 0405's bills (rev V, 2026-12-15, the highest of four reads; up to
+/// eight keys start in one block, paced or not), which `VA_START` is
+/// fitted to (ADR 0408): at 70 the model read up to 4 under them.
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
@@ -302,8 +305,14 @@ fn the_model_reads_the_units_bursts() {
         (Modal, 10, 108.0),
         (Modal, 12, 122.0),
         (Modal, 14, 124.0),
-        (Va, 4, 49.0),
-        (Va, 8, 82.0),
+        (Va, 1, 25.0),
+        (Va, 2, 35.0),
+        (Va, 3, 44.0),
+        (Va, 4, 52.0),
+        (Va, 5, 60.0),
+        (Va, 6, 69.0),
+        (Va, 7, 77.0),
+        (Va, 8, 86.0),
     ] {
         let reads = burst(engine, CPU_HZ_REV_V, Drain::Whole, keys)[0].0;
         assert!(
@@ -315,11 +324,10 @@ fn the_model_reads_the_units_bursts() {
 
 /// The paced model over the unit: ALGO's and VA's bursts from silence at
 /// ADR 0404's and 0405's bills, ten voices each, as the shipping image
-/// paces them (rev V, 2026-12-14, read twice; the peak of the burst's
-/// blocks). None models at the net. VA's eight keys model 5.4 under the
-/// unit, where the whole table holds 3.5: a VA start costs more than
-/// `VA_START` since its reach is read (ADR 0405), unfitted while the unit
-/// stays under the net.
+/// paces them (rev V; ALGO 2026-12-14, VA 2026-12-15 at ADR 0408's
+/// `VA_START`, each read twice; the peak of the burst's blocks). None
+/// models at the net, and none under the unit by more than the whole
+/// table's 3.5.
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
@@ -330,14 +338,14 @@ fn the_paced_model_covers_the_units_bursts() {
         (Algo, 10, 83.0),
         (Algo, 12, 83.0),
         (Algo, 14, 83.0),
-        (Va, 8, 87.0),
-        (Va, 10, 87.0),
-        (Va, 12, 89.0),
-        (Va, 14, 89.0),
+        (Va, 8, 86.0),
+        (Va, 10, 86.0),
+        (Va, 12, 86.0),
+        (Va, 14, 87.0),
     ] {
         let reads = worst(&burst(engine, CPU_HZ_REV_V, Drain::Paced, keys));
         assert!(
-            reads > unit - 6.0 && reads < 95.0,
+            reads > unit - 3.5 && reads < 95.0,
             "{engine:?} {keys}: {reads:.1} for {unit}"
         );
     }
@@ -371,8 +379,8 @@ fn no_burst_reaches_the_load_net() {
 }
 
 /// A burst that fits starts whole, as 0.4.1 starts it: on rev V, every
-/// burst whose block models under ADR 0366's 91 % (23 of the 42: up to 7
-/// ALGO or MODAL keys, 9 VA).
+/// burst whose block models under ADR 0366's 91 % (22 of the 42: up to 7
+/// ALGO or MODAL keys, 8 VA).
 // Fitted on the shipping bus: the master tape's leaves less room.
 #[cfg(not(feature = "master-tape"))]
 #[test]
@@ -388,7 +396,7 @@ fn a_burst_that_fits_starts_in_one_block() {
             whole += 1;
         }
     }
-    assert!(whole >= 23, "{whole}");
+    assert!(whole >= 22, "{whole}");
 }
 
 /// How late a burst's last note starts from silence: the bound a chord
@@ -549,6 +557,41 @@ fn a_layered_key_starts_whole() {
     assert!(worst(&run) < 95.0, "{run:?}");
     let started = first + run.iter().map(|r| r.1).sum::<usize>();
     assert_eq!(started, KEYS.len(), "{run:?}");
+}
+
+/// Two VA Parts layered on one channel (chimera#120): the model against
+/// the unit (rev V, 2026-12-15, the shipping image at ADR 0408's
+/// `VA_START`). One to three keys start whole. Fourteen are paced, and
+/// past the first block none takes four keys: at `VA_START` 70 the third
+/// did, eight starts over a sounding pool, and the unit read 97 to 98 %
+/// and shed a voice (93 % under twelve keys).
+// Fitted on the shipping bus: the master tape's leaves less room.
+#[cfg(not(feature = "master-tape"))]
+#[test]
+fn two_layered_va_parts_stay_under_the_net() {
+    let layered = |keys: usize| {
+        let mut rig = Rig::new(EngineType::Va, CPU_HZ_REV_V, Drain::Paced);
+        for part in &mut rig.shared.parts[..2] {
+            part.mix.channel = channel(0);
+        }
+        rig.send(KEYS[..keys].iter().map(|&key| on(0, key)));
+        rig.run(12)
+    };
+    for (keys, unit) in [(1, 33.0), (2, 51.0), (3, 67.0)] {
+        let run = layered(keys);
+        assert_eq!(run[0].1, keys, "{run:?}");
+        let reads = run[0].0;
+        assert!(
+            reads > unit - 3.5 && reads < unit + 6.0,
+            "{keys}: {reads:.1} for {unit}"
+        );
+    }
+    let run = layered(KEYS.len());
+    assert_eq!(run.iter().map(|r| r.1).sum::<usize>(), KEYS.len());
+    assert!(run[1..].iter().all(|r| r.1 < 4), "{run:?}");
+    // The unit's peak, 88 to 89 % with no shed.
+    let reads = worst(&run);
+    assert!(reads > 89.0 - 3.5 && reads < 95.0, "{run:?}");
 }
 
 /// A note no Part hears costs nothing and waits for nothing.
