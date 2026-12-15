@@ -583,9 +583,9 @@ check-slots elf bk2:
 # the card root, the next boot installs it) and factory-v1.zip (the
 # card's whole CHIMERA folder: every factory Sound, TAPE's sources, the
 # demo projects and the factory controller maps) and NRPN.json (the NRPN
-# chart for scripts, private #983); writes
+# chart for scripts, private #983) and chimera-usb.py (the update tool); writes
 # SHA256SUMS and the notes from docs/alpha/RELEASE-NOTES.md.tmpl; asserts
-# the assets are exactly those five and none is a private file's bytes. A
+# the assets are exactly those and none is a private file's bytes. A
 # draft only: the maintainer publishes. --dry-run does everything but `gh release create`.
 release version *flags:
     #!/usr/bin/env bash
@@ -633,10 +633,11 @@ release version *flags:
     cmp -s "$out/NRPN.json" docs/guide/NRPN.json || { echo "docs/guide/NRPN.json is stale: run just nrpn-guide" >&2; exit 1; }
     # It names the firmware it lists: this release, which is the workspace's version too.
     {{tools}} release-version "$V" "$out/NRPN.json"
-    (cd "$out" && sha256sum CHIMERA.BIN CHIMERA.BK2 NRPN.json factory-v1.zip > SHA256SUMS)
+    cp tools/chimera-usb.py "$out/"
+    (cd "$out" && sha256sum CHIMERA.BIN CHIMERA.BK2 NRPN.json chimera-usb.py factory-v1.zip > SHA256SUMS)
     # Nothing private ships: exactly these assets, and none is a private
     # file (the bootloader, a dev chimera.bin or .bk2).
-    [ "$(ls "$out" | LC_ALL=C sort | tr '\n' ' ')" = "CHIMERA.BIN CHIMERA.BK2 NRPN.json SHA256SUMS factory-v1.zip " ] || { echo "unexpected assets in $out" >&2; exit 1; }
+    [ "$(ls "$out" | LC_ALL=C sort | tr '\n' ' ')" = "CHIMERA.BIN CHIMERA.BK2 NRPN.json SHA256SUMS chimera-usb.py factory-v1.zip " ] || { echo "unexpected assets in $out" >&2; exit 1; }
     for p in bootloader.bin chimera.bin chimera.bk2 target/chimera.bin target/chimera.bk2; do
         [ -f "$p" ] || continue
         h=$(sha256sum "$p" | cut -d' ' -f1)
@@ -654,8 +655,8 @@ release version *flags:
         -e "/@DEMOS@/{r $out/demos.md" -e "d}" -e "/@CRATES@/{r $out/crates.md" -e "d}" docs/alpha/RELEASE-NOTES.md.tmpl > "$out/RELEASE-NOTES.md"
     rm "$out/demos.md" "$out/crates.md"
     ! grep -q '@[A-Z]*@' "$out/RELEASE-NOTES.md" || { echo "unfilled template field" >&2; exit 1; }
-    assets=("$out/CHIMERA.BIN" "$out/CHIMERA.BK2" "$out/NRPN.json" "$out/factory-v1.zip" "$out/SHA256SUMS")
-    echo "assets:"; (cd "$out" && ls -l CHIMERA.BIN CHIMERA.BK2 NRPN.json factory-v1.zip SHA256SUMS && cat SHA256SUMS)
+    assets=("$out/CHIMERA.BIN" "$out/CHIMERA.BK2" "$out/NRPN.json" "$out/chimera-usb.py" "$out/factory-v1.zip" "$out/SHA256SUMS")
+    echo "assets:"; (cd "$out" && ls -l CHIMERA.BIN CHIMERA.BK2 NRPN.json chimera-usb.py factory-v1.zip SHA256SUMS && cat SHA256SUMS)
     if [ $dry = 1 ]; then
         echo "dry run: would draft v$V on $REPO with notes $out/RELEASE-NOTES.md"; exit 0
     fi
