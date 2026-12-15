@@ -50,7 +50,12 @@ fn mark_of<D: embedded_sdmmc::BlockDevice<Error = DiskError>>(disk: &Rc<D>) -> M
 
 /// The boot's sweep, freeing.
 fn boot<D: embedded_sdmmc::BlockDevice<Error = DiskError>>(disk: &Rc<D>) -> SweepRun {
-    boot_sweep(&mut probed(disk), Sweep::Free, &mut marks_for(&**disk))
+    boot_sweep(
+        &mut probed(disk),
+        Sweep::Free,
+        &mut marks_for(&**disk),
+        || (),
+    )
 }
 
 /// `/CHIMERA` holding `OLD.BIN` and a sealed source, its mark made clean by a settled sweep.
@@ -62,7 +67,7 @@ fn clean_card() -> RamDisk {
     s.write(vol, name(b"OLD"), &mut |w| w.put(&[7; 3_000]))
         .unwrap();
     s.make_dir(vol, Dir::Tapes).unwrap();
-    s.write(vol, source_file(), &mut |w| w.put(&[3; 3_000]))
+    s.write(vol, source_file(), &mut |sink| sink.put(&[3; 3_000]))
         .unwrap();
     s.seal(vol, source_file()).unwrap();
     assert_eq!(s.mark(vol), Ok(Mark::Missing));
@@ -95,8 +100,8 @@ const CHANGES: [(&str, Change); 5] = [
     }),
     ("a delete", |s, v| s.delete(v, name(b"OLD"))),
     ("a directory", |s, v| s.make_dir(v, Dir::Projects)),
-    ("a sealed source's rm", |s, v| {
-        s.delete_source(v, source_file())
+    ("a sealed source's rm", |store, vol| {
+        store.delete_source(vol, source_file())
     }),
 ];
 
@@ -140,7 +145,7 @@ fn only_a_settled_sweep_clears_the_mark() {
     let disk = Rc::new(disk);
     // A dry run that finds lost clusters keeps the mark, and writes nothing.
     let mut s = probed(&disk);
-    let run = boot_sweep(&mut s, Sweep::DryRun, &mut marks_for(&*disk));
+    let run = boot_sweep(&mut s, Sweep::DryRun, &mut marks_for(&*disk), || ());
     assert!(
         matches!(
             run,
@@ -370,7 +375,7 @@ fn an_odd_mark_is_dirty_until_a_sweep_rewrites_it() {
 fn a_clean_boot_reads_a_few_blocks_and_writes_none() {
     let disk = Rc::new(clean_card());
     let mut s = probed(&disk);
-    let run = boot_sweep(&mut s, Sweep::Free, &mut marks_for(&*disk));
+    let run = boot_sweep(&mut s, Sweep::Free, &mut marks_for(&*disk), || ());
     assert!(matches!(run, SweepRun::Skipped(Mark::Clean)), "{run:?}");
     let reads = log(&s).reads.get();
     println!("a clean boot: {reads} reads");
@@ -486,7 +491,7 @@ fn a_cut_making_the_mark_owes_a_sweep() {
     let n = {
         let d = slot(missing());
         let mut s = probed(&d);
-        boot_sweep(&mut s, Sweep::Free, &mut marks_for(&*d));
+        boot_sweep(&mut s, Sweep::Free, &mut marks_for(&*d), || ());
         log(&s).writes.borrow().len() as u32
     };
     assert!(n >= 3, "{n} writes");
@@ -606,7 +611,7 @@ fn three_doubting_boots_stop_the_automatic_sweep() {
     }
     // The fourth boot skips, writing nothing, and says why.
     let mut s = probed(&disk);
-    let run = boot_sweep(&mut s, Sweep::Free, &mut marks_for(&*disk));
+    let run = boot_sweep(&mut s, Sweep::Free, &mut marks_for(&*disk), || ());
     assert_eq!(run, SweepRun::Skipped(Mark::Doubted(DOUBT_HALT)));
     assert!(run.halted());
     assert!(log(&s).writes.borrow().is_empty());
@@ -676,7 +681,12 @@ fn a_boot_without_a_doubt_resets_the_count() {
     fix(&disk);
     Tree::new(&disk).lose(4, None);
     // A dry run finds the lost chain: no doubt, not settled.
-    let run = boot_sweep(&mut probed(&disk), Sweep::DryRun, &mut marks_for(&*disk));
+    let run = boot_sweep(
+        &mut probed(&disk),
+        Sweep::DryRun,
+        &mut marks_for(&*disk),
+        || (),
+    );
     assert!(
         matches!(run, SweepRun::Ran { seen: Ok(sw), then: Then::Kept, .. } if sw.lost == 4),
         "{run:?}"
@@ -701,7 +711,7 @@ fn a_doubt_on_a_card_with_no_mark_writes_nothing() {
         t.put(&mut root, tree::raw(*b"TWIN    BIN", 0x20, f.chain[0], 1));
     }
     let mut s = probed(&disk);
-    let run = boot_sweep(&mut s, Sweep::Free, &mut marks_for(&*disk));
+    let run = boot_sweep(&mut s, Sweep::Free, &mut marks_for(&*disk), || ());
     assert!(
         matches!(
             run,
@@ -758,7 +768,12 @@ fn a_cut_count_write_never_reads_clean() {
         fix(&base);
         Tree::new(&base).lose(4, None);
         let disk = Rc::new(CutDisk::new(copy(&base), cut));
-        boot_sweep(&mut probed(&disk), Sweep::DryRun, &mut marks_for(&*disk));
+        boot_sweep(
+            &mut probed(&disk),
+            Sweep::DryRun,
+            &mut marks_for(&*disk),
+            || (),
+        );
         disk.cut.set(Cut::Never);
         let m = mark_of(&disk);
         assert!(
@@ -773,7 +788,7 @@ fn a_cut_count_write_never_reads_clean() {
 
 /// A bitmap with no room for the card.
 fn boot_with_no_room<D: embedded_sdmmc::BlockDevice<Error = DiskError>>(disk: &Rc<D>) -> SweepRun {
-    boot_sweep(&mut probed(disk), Sweep::Free, &mut [])
+    boot_sweep(&mut probed(disk), Sweep::Free, &mut [], || ())
 }
 
 /// `clean_card` with no mark, as Chimera's first save leaves it.
@@ -832,7 +847,7 @@ fn a_cut_giving_up_never_reads_clean() {
     let writes = {
         let disk = slot(unmarked_card());
         let mut s = probed(&disk);
-        boot_sweep(&mut s, Sweep::Free, &mut []);
+        boot_sweep(&mut s, Sweep::Free, &mut [], || ());
         log(&s).writes.borrow().len() as u32
     };
     assert!(writes >= 3, "{writes} writes");
@@ -856,5 +871,55 @@ fn a_cut_giving_up_never_reads_clean() {
             }
             assert_eq!(mark_of(&disk), Mark::Clean, "{cut:?}");
         }
+    }
+}
+
+/// A read of the mark that fails once says nothing of the card: a clean one
+/// with no room for its bitmap stays clean, whichever read it is, and an
+/// asked one stays asked.
+#[test]
+fn one_failed_read_never_gives_a_card_up() {
+    use chimera_fat::mark::{CLEAN, asked};
+    for (block, mark) in [(CLEAN, Mark::Clean), (asked(0), Mark::Asked(0))] {
+        for read in 1..=40 {
+            let disk = Rc::new(clean_card());
+            set_mark(&disk, &block);
+            let mut store = probed(&disk);
+            log(&store).fail_once.set(Some(read));
+            let run = boot_sweep(&mut store, Sweep::Free, &mut [], || ());
+            let asked_for = matches!(
+                run,
+                SweepRun::Ran {
+                    why: Trigger::Asked,
+                    ..
+                }
+            );
+            if !asked_for {
+                assert_eq!(mark_of(&disk), mark, "read {read}: {run:?}");
+            }
+        }
+    }
+}
+
+/// The screen is told of a sweep before it starts, and of none at a boot
+/// the mark lets skip.
+#[test]
+fn a_boot_says_when_it_sweeps() {
+    for (block, sweeps) in [
+        (chimera_fat::mark::CLEAN, false),
+        (chimera_fat::mark::DIRTY, true),
+        (chimera_fat::mark::asked(0), true),
+        (chimera_fat::mark::unfinished(), false),
+    ] {
+        let disk = Rc::new(clean_card());
+        set_mark(&disk, &block);
+        let mut told = false;
+        boot_sweep(
+            &mut probed(&disk),
+            Sweep::Free,
+            &mut marks_for(&*disk),
+            || told = true,
+        );
+        assert_eq!(told, sweeps, "{:?}", mark_of(&disk));
     }
 }

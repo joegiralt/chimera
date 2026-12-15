@@ -1325,7 +1325,7 @@ chimera-engine/src/storage/source_file/layout.rs 32
 chimera-engine/src/storage/source_file/records.rs 16
 chimera-engine/src/storage/source_file/write.rs 27
 chimera-engine/src/storage/source_ref.rs 12
-chimera-engine/src/storage/sweep.rs 10
+chimera-engine/src/storage/sweep.rs 8
 chimera-engine/src/storage/system.rs 49
 chimera-engine/src/storage/twelve.rs 4
 chimera-engine/src/stream/admit.rs 13

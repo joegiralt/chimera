@@ -75,7 +75,7 @@ pub enum BusPhase {
 pub trait SdBus {
     /// ≥ 74 clocks with CS high, at the init clock.
     fn wake(&mut self);
-    /// `DRAIN_BYTES` (`sd`) of clocks with CS low.
+    /// `sd::drain`, with CS low, at the init clock.
     fn drain(&mut self);
     fn set_phase(&mut self, p: BusPhase);
     fn phase(&self) -> BusPhase;
@@ -110,7 +110,8 @@ impl<S: SpiDevice<u8> + SdBus, D: DelayNs> Medium for SdCard<S, D> {
             let was = s.phase();
             s.set_phase(BusPhase::Acquire);
             // Only a mounted card has a block to finish; an empty slot
-            // answers as fast as before (private #186).
+            // answers as fast as before (private #186), and one pulled out
+            // takes 0.1 s more, once.
             if was == BusPhase::Data {
                 s.drain();
             }

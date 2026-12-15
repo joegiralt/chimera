@@ -19,12 +19,27 @@ pub const NCR_BYTES: usize = 8;
 /// CMD0 tries before the slot counts as empty.
 pub const PRESENCE_TRIES: usize = 3;
 
-/// What `SdBus::drain` clocks. An operation that ran out of time may leave
-/// a block half sent: the card finishes it before it takes a command, and
+/// A block's first byte on the bus.
+const START_TOKEN: u8 = 0xFE;
+/// How long `drain` waits for it: 100 ms at 400 kHz, the spec's longest
+/// read access, in bytes.
+pub const DRAIN_WAIT: usize = 5_000;
+/// The block after it, and its CRC.
+pub const DRAIN_BLOCK: usize = 512 + 2;
+
+/// Clocks out the block an operation that ran out of time may have left
+/// the card to send: it finishes that before it takes a command, and
 /// answers CMD0 with the block's bytes, which reads as no card (ADR 0409).
-/// The token, 512 bytes and the CRC, after up to 1 ms (50 bytes at the init
-/// clock) for a card still fetching it.
-pub const DRAIN_BYTES: usize = 1 + 512 + 2 + 50;
+/// `clock` sends 0xFF with CS low, at the init clock, and returns the
+/// card's byte. A block past its token holds no other, or one whose own
+/// rest is shorter than what is clocked after it: done either way.
+pub fn drain(mut clock: impl FnMut() -> u8) {
+    if (0..DRAIN_WAIT).any(|_| clock() == START_TOKEN) {
+        for _ in 0..DRAIN_BLOCK {
+            clock();
+        }
+    }
+}
 
 /// R1, the first byte within NCR with bit 7 clear. None when nothing
 /// answered: MISO is pulled up, so an empty slot reads all 0xFF. A busy

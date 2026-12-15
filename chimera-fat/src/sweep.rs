@@ -119,9 +119,12 @@ impl Marks<'_> {
 }
 
 /// The most one `Sweep::Free` frees on `l`: two cuts' worth, each the
-/// longest chain Chimera writes and a directory cluster. Every unclean
-/// change is followed by a boot that sweeps, so one cut is the rule; the
-/// second covers a cut during that sweep's own boot. More is a doubt.
+/// longest chain Chimera writes and a directory cluster. On a card its
+/// boots sweep, one cut is the rule and the second covers a cut during that
+/// sweep's own boot. An `Unfinished` card gathers more, which no sweep
+/// frees, an asked one neither: a directory entry lost to damage leaves a
+/// whole tree unreached, and only this bound tells its files from what cuts
+/// left (ADR 0409). More is a doubt.
 pub fn max_lost(l: &Layout) -> u32 {
     2 * (MAX_CHAIN_BYTES.div_ceil(l.cluster_bytes()) + 1)
 }

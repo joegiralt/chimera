@@ -30,6 +30,7 @@ whatever the last frame left.
 | Screen | Where | What it shows |
 |---|---|---|
 | ![](boot_splash.png) | Boot › splash | The Yellow Sign on yellow, held 1 s at power-on |
+| ![](boot_splash_checking.png) | Boot › splash, card check | CHECKING CARD under the sign while the boot's sweep runs |
 | ![](busy.png) | Boot › BUSY | Shown while boot reads the card |
 | ![](toast_new_project.png) | Boot › toast | No last project: NEW PROJECT |
 | ![](toast_no_card.png) | Boot › toast | No card in the slot |

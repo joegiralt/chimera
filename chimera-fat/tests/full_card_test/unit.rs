@@ -7,11 +7,12 @@
 
 use super::card::SparseDisk;
 use chimera_fat::deadline::{Deadline, Over};
-use chimera_fat::sd::{DRAIN_BYTES, NCR_BYTES, Presence, presence, r1_within_ncr};
+use chimera_fat::sd::{NCR_BYTES, Presence, drain, presence, r1_within_ncr};
 use chimera_fat::sd_proto::crc16;
 use chimera_fat::{BusPhase, FatStore, SdBus};
 use chimera_hal::units::Millis;
 use core::cell::Cell;
+use core::time::Duration;
 use embedded_hal::delay::DelayNs;
 use embedded_hal::spi::{ErrorKind, ErrorType, Operation, SpiDevice};
 use embedded_sdmmc::SdCard;
@@ -33,7 +34,7 @@ const WAKE_BYTES: usize = 10;
 /// first byte: together with the bytes, 0.42 ms a block, the owner's unit's
 /// (7,594 blocks compared in 3.2 s, 3,797 counted in 1.6 s: ADR 0094).
 const TRANSACTION_NS: u64 = 1_500;
-const ACCESS_NS: u64 = 240_000;
+pub const ACCESS: Duration = Duration::from_micros(240);
 
 /// The unit's time and what the card was asked for.
 #[derive(Default)]
@@ -77,6 +78,7 @@ struct Card {
     disk: Rc<SparseDisk>,
     clock: Rc<Clock>,
     mid_block: MidBlock,
+    access: Duration,
     idle: bool,
     command: Vec<u8>,
     out: VecDeque<u8>,
@@ -154,7 +156,7 @@ impl Card {
                 bytes.extend(block);
                 bytes.extend(crc16(&block).to_be_bytes());
                 self.sending = Some(Sending {
-                    ready: self.clock.ns.get() + ACCESS_NS,
+                    ready: self.clock.ns.get() + self.access.as_nanos() as u64,
                     bytes,
                 });
                 vec![0x00]
@@ -255,9 +257,7 @@ impl SdBus for Bus {
     }
 
     fn drain(&mut self) {
-        for _ in 0..DRAIN_BYTES {
-            self.exchange(0xFF);
-        }
+        drain(|| self.exchange(0xFF));
     }
 
     fn set_phase(&mut self, phase: BusPhase) {
@@ -317,12 +317,22 @@ pub type UnitStore = FatStore<SdCard<Bus, Delay>>;
 
 /// The unit at power-on with `disk` in its slot.
 pub fn power_on(disk: &Rc<SparseDisk>, mid_block: MidBlock) -> (UnitStore, Rc<Clock>) {
+    power_on_slow(disk, mid_block, ACCESS)
+}
+
+/// `power_on`, the card taking `access` from a read's command to its block.
+pub fn power_on_slow(
+    disk: &Rc<SparseDisk>,
+    mid_block: MidBlock,
+    access: Duration,
+) -> (UnitStore, Rc<Clock>) {
     let clock = Rc::new(Clock::default());
     let bus = Bus {
         card: Card {
             disk: disk.clone(),
             clock: clock.clone(),
             mid_block,
+            access,
             idle: false,
             command: Vec::new(),
             out: VecDeque::new(),

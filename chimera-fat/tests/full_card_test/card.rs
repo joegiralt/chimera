@@ -15,6 +15,8 @@ use std::rc::Rc;
 
 /// The owner's 16 GB card: 485,936 clusters of 32 KB (ADR 0094).
 pub const GB16: u32 = 485_936;
+/// The same clusters on 8 GB.
+pub const GB8: u32 = GB16 / 2;
 /// A 32 GB one, the most FAT32 that a card is sold with.
 pub const GB32: u32 = 2 * GB16;
 pub const PER_CLUSTER: u8 = 64;

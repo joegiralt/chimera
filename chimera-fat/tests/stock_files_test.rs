@@ -212,10 +212,10 @@ const OPS: [Op; 9] = [
         }
     }),
     ("boot sweep, freeing", |s| {
-        let _ = boot_sweep(&mut probed(s), Sweep::Free, &mut marks_for(&**s));
+        let _ = boot_sweep(&mut probed(s), Sweep::Free, &mut marks_for(&**s), || ());
     }),
     ("boot sweep again", |s| {
-        let _ = boot_sweep(&mut probed(s), Sweep::Free, &mut marks_for(&**s));
+        let _ = boot_sweep(&mut probed(s), Sweep::Free, &mut marks_for(&**s), || ());
     }),
 ];
 
@@ -405,7 +405,7 @@ const LIB_OPS: [Op; 8] = [
         ask_op(s, "rm /CHIMERA/SOUNDS/S0000100\n", b"", "OK\n");
     }),
     ("sweep after the library", |s| {
-        let _ = boot_sweep(&mut probed(s), Sweep::Free, &mut marks_for(&**s));
+        let _ = boot_sweep(&mut probed(s), Sweep::Free, &mut marks_for(&**s), || ());
     }),
 ];
 

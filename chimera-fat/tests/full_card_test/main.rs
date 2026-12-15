@@ -15,7 +15,7 @@ mod probe;
 mod card;
 mod unit;
 
-use card::{Deepest, GB16, GB32, Plain, SparseDisk, empty_card, lose, stock_card};
+use card::{Deepest, GB8, GB16, GB32, Plain, SparseDisk, empty_card, lose, stock_card};
 use chimera_core::console::{SweepAsk, ask_sweep};
 use chimera_core::errand::Errand;
 use chimera_core::project::test_support::{full, save_at};
@@ -24,7 +24,8 @@ use chimera_core::storage::{Card, ProjectId, SystemSync, boot_sweep};
 use chimera_fat::FatStore;
 use chimera_hal::store::{Dir, FileName, Files, Mark, Store, StoreError, Sweep, SweepRun};
 use std::rc::Rc;
-use unit::{MidBlock, power_on};
+use std::time::Duration;
+use unit::{ACCESS, MidBlock, power_on, power_on_slow};
 
 /// The arena's gap at boot, which lends the sweep its bitmap.
 const GAP: usize = 153_600;
@@ -69,7 +70,7 @@ fn boot(disk: &Rc<SparseDisk>, mid_block: MidBlock, last: ProjectId) -> Boot {
     let (mut store, clock) = power_on(disk, mid_block);
     let mut card = Card::new();
     SystemSync::boot(&mut card, &mut store);
-    let sweep = boot_sweep(&mut store, Sweep::Free, &mut vec![0; GAP]);
+    let sweep = boot_sweep(&mut store, Sweep::Free, &mut vec![0; GAP], || ());
     let mut project = Project::boxed().0;
     let note = boot_project(&mut card, &mut store, Some(last), &mut project);
     let seen = Boot {
@@ -86,6 +87,8 @@ fn boot(disk: &Rc<SparseDisk>, mid_block: MidBlock, last: ProjectId) -> Boot {
 const CARDS: [MidBlock; 2] = [MidBlock::Finishes, MidBlock::TakesCommand];
 const TREES: [Deepest; 2] = [Deepest::First, Deepest::Last];
 
+const SIZES: [u32; 3] = [GB8, GB16, GB32];
+
 /// The clusters the mark takes.
 const MARK_CLUSTERS: u32 = 1;
 
@@ -94,7 +97,7 @@ const MARK_CLUSTERS: u32 = 1;
 /// spends time on a sweep.
 #[test]
 fn a_full_stock_card_boots() {
-    for clusters in [GB16, GB32] {
+    for clusters in SIZES {
         for deepest in TREES {
             for mid_block in CARDS {
                 let disk = stock_card(clusters, deepest);
@@ -105,7 +108,7 @@ fn a_full_stock_card_boots() {
                     let seen = boot(&disk, mid_block, last);
                     let what = format!("{clusters} clusters, {deepest:?}, boot {number}: {seen:?}");
                     assert_eq!(seen.note, None, "{what}");
-                    let most = if number == 1 { 6_500 } else { 500 };
+                    let most = if number == 1 { 11_500 } else { 500 };
                     assert!(seen.ms < most, "{what}");
                     assert!(number == 1 || seen.reads < 1_000, "{what}");
                 }
@@ -119,7 +122,7 @@ fn a_full_stock_card_boots() {
 /// was lost, changes no other block, and the mark is clean.
 #[test]
 fn an_asked_sweep_finishes_on_a_full_stock_card() {
-    for clusters in [GB16, GB32] {
+    for clusters in SIZES {
         let disk = stock_card(clusters, Deepest::Last);
         let last = save(&disk);
         boot(&disk, MidBlock::Finishes, last);
@@ -145,46 +148,59 @@ fn an_asked_sweep_finishes_on_a_full_stock_card() {
     }
 }
 
-/// The owner's card, nothing but Chimera's files on it, still sweeps by
-/// itself after a cut.
+/// A card with nothing but Chimera's files on it, up to 32 GB, sweeps by
+/// itself: after its first save, and after a cut.
 #[test]
 fn an_ordinary_card_is_swept_at_the_boot_after_a_cut() {
-    let disk = empty_card(GB16);
-    let last = save(&disk);
-    lose(&disk, 5);
-    let seen = boot(&disk, MidBlock::Finishes, last);
-    assert!(
-        matches!(seen.sweep, SweepRun::Ran { seen: Ok(swept), .. } if swept.freed == 5),
-        "{seen:?}"
-    );
-    assert_eq!(mark(&disk), Mark::Clean);
-    assert_eq!(seen.note, None);
-    assert!(seen.ms < 7_500, "{seen:?}");
+    for clusters in SIZES {
+        for lost in [0, 5] {
+            let disk = empty_card(clusters);
+            let last = save(&disk);
+            lose(&disk, lost);
+            let seen = boot(&disk, MidBlock::Finishes, last);
+            assert!(
+                matches!(seen.sweep, SweepRun::Ran { seen: Ok(swept), .. } if swept.freed == lost),
+                "{clusters} clusters: {seen:?}"
+            );
+            assert_eq!(mark(&disk), Mark::Clean, "{clusters} clusters");
+            assert_eq!(seen.note, None, "{clusters} clusters");
+        }
+    }
 }
 
-/// Any operation may run out of time with a block half out of the card.
-/// The card is there at the next mount, wherever the time ran out.
+/// Any operation may run out of time with a block half out of the card, or
+/// not yet begun. The card is there at the next mount, wherever the time
+/// ran out, however long the card takes to its first byte.
 #[test]
 fn a_read_cut_off_mid_block_is_not_no_card() {
     let disk = empty_card(GB16);
     save(&disk);
     let file = project_file(&disk);
+    let slow = [5, 20, 90].map(Duration::from_millis);
+    let mut missed = Vec::new();
     for mid_block in CARDS {
-        let mut cut_off = 0;
-        for cap in 1..60 {
-            let (mut store, _) = power_on(&disk, mid_block);
-            let vol = store.mount().unwrap();
-            store.cap(Some(cap));
-            let timed_out = (0..4).any(|_| {
-                let read = store.read(vol, file, &mut probe::Sink::default());
-                read == Err(StoreError::Timeout)
-            });
-            store.cap(None);
-            cut_off += u32::from(timed_out);
-            assert_eq!(store.mount(), Ok(vol), "{mid_block:?}, {cap} ms");
+        for access in [ACCESS].into_iter().chain(slow) {
+            let mut cut_off = 0;
+            let mut lost = 0;
+            for cap in 1..=100 {
+                let (mut store, _) = power_on_slow(&disk, mid_block, access);
+                let vol = store.mount().unwrap();
+                store.cap(Some(cap));
+                let timed_out = (0..4).any(|_| {
+                    let read = store.read(vol, file, &mut probe::Sink::default());
+                    read == Err(StoreError::Timeout)
+                });
+                store.cap(None);
+                cut_off += u32::from(timed_out);
+                lost += u32::from(store.mount() != Ok(vol));
+            }
+            assert!(cut_off > 20, "{access:?}: {cut_off} reads cut off");
+            if lost > 0 {
+                missed.push(format!("{mid_block:?} {access:?}: {lost} of 100"));
+            }
         }
-        assert!(cut_off > 20, "{cut_off} reads cut off");
     }
+    assert!(missed.is_empty(), "no card after a cut read: {missed:?}");
 }
 
 /// The simulated unit reads at the owner's unit's speed (ADR 0094).

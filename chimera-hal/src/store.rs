@@ -750,9 +750,10 @@ pub enum Trigger {
     Asked,
 }
 
-/// A boot's own sweep looks this long: the owner's 16 GB card takes 4.8 s.
-/// A bigger card has more room to spare for what a cut strands.
-const BOOT_PATIENCE: Millis = Millis::new(6_000);
+/// A boot's own sweep looks this long: a 32 GB card of 32 KB clusters,
+/// the most FAT32 a card is sold with, takes 9.6 s with no library on it,
+/// the owner's 16 GB one 4.8 s.
+const BOOT_PATIENCE: Millis = Millis::new(11_000);
 /// An asked one: 32 GB, the most a boot's bitmap holds, full of the stock
 /// libraries, takes under 30 s.
 const ASKED_PATIENCE: Millis = Millis::new(60_000);

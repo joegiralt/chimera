@@ -14,7 +14,7 @@ use core::sync::atomic::{AtomicBool, Ordering};
 
 use chimera_core::hw::STORE_RESERVE;
 use chimera_fat::deadline::{Deadline, Over};
-use chimera_fat::sd::{CMD0, DRAIN_BYTES, NCR_BYTES, Presence, presence, r1_within_ncr};
+use chimera_fat::sd::{CMD0, NCR_BYTES, Presence, drain, presence, r1_within_ncr};
 use chimera_fat::sd_addr::CardAddr;
 use chimera_fat::shared_card::{Hooks, SharedCard};
 use chimera_fat::{BusPhase, FatStore, SdBus};
@@ -144,11 +144,7 @@ impl SdSpi {
     /// Clocks with CS high, as the card needs before CMD0.
     pub fn wake(&mut self) {
         self.cs.set_high();
-        self.clocks();
-    }
-
-    /// `WAKE_BYTES` of clocks. A failure shows as a failed acquire.
-    fn clocks(&mut self) {
+        // Nothing listens yet: a failed wake shows as a failed acquire.
         let _ = self.spi.write(&[0xFF; WAKE_BYTES]);
     }
 
@@ -250,9 +246,14 @@ impl SdBus for SdSpi {
 
     fn drain(&mut self) {
         self.cs.set_low();
-        for _ in 0..DRAIN_BYTES.div_ceil(WAKE_BYTES) {
-            self.clocks();
-        }
+        drain(|| {
+            let mut byte = [0xFF];
+            // A bus that fails reads as a card with nothing to send.
+            match self.spi.transfer(&mut byte) {
+                Ok(_) => byte[0],
+                Err(_) => 0xFF,
+            }
+        });
         self.cs.set_high();
     }
 
