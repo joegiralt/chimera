@@ -23,7 +23,7 @@ use chimera_core::project::test_support::{full, full_dense_slots, save_at};
 use chimera_core::project::{PartId, Project, ProjectNote};
 use chimera_core::storage::Card;
 use chimera_fat::FatStore;
-use chimera_fat::sweep::{MAX_DEPTH, MAX_DIRS, max_lost};
+use chimera_fat::sweep::{MAX_DEPTH, max_lost};
 use chimera_fat::volume::{FsKind, Layout, Root};
 use chimera_hal::store::{
     Dir, Doubt, FileName, MAX_CHAIN_BYTES, Store, StoreError, Sweep, SweepSeen, Swept, VolumeId,
@@ -33,7 +33,7 @@ use embedded_sdmmc::{Block, BlockCount, BlockDevice, BlockIdx};
 use image::{
     Cut, CutDisk, DiskError, PART_LBA, RamDisk, fat_check, fat32, layout_of, with_clusters,
 };
-use probe::{XorShift, log, marks_for, probed, sweep_on, swept, swept_clean};
+use probe::{OWED, XorShift, log, marks_for, probed, sweep_on, swept, swept_clean};
 use std::rc::Rc;
 use tree::{DOT, Tree, lfn_run, raw, short_name};
 
@@ -245,7 +245,7 @@ fn refused(what: &str, disk: RamDisk, want: Doubt) {
     let disk = Rc::new(disk);
     let mut s = probed(&disk);
     let vol = s.mount().unwrap();
-    let got = s.sweep(vol, Sweep::Free, &mut marks_for(&*disk));
+    let got = s.sweep(vol, Sweep::Free, OWED, &mut marks_for(&*disk));
     assert_eq!(got.map_err(|(d, _)| d), Err(want), "{what}");
     assert!(log(&s).writes.borrow().is_empty(), "{what}: a write");
     assert_eq!(blocks(&disk), before, "{what}: the image");

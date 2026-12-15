@@ -294,6 +294,7 @@ pub fn write_sweep(run: &SweepRun, w: &mut impl Write) -> fmt::Result {
         Then::Kept => w.write_str("kept")?,
         Then::Failed => w.write_str("failed")?,
         Then::Doubted(n) => write!(w, "doubted {n}")?,
+        Then::GaveUp => write_mark(Mark::Unfinished, w)?,
     }
     w.write_char('\n')?;
     warn(run, w)
@@ -318,5 +319,6 @@ fn write_mark(m: Mark, w: &mut impl Write) -> fmt::Result {
         Mark::Unused => w.write_str("unused"),
         Mark::Doubted(n) => write!(w, "doubted {n}"),
         Mark::Asked(_) => w.write_str("asked"),
+        Mark::Unfinished => w.write_str("unfinished"),
     }
 }

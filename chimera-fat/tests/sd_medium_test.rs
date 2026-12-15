@@ -13,6 +13,7 @@ use std::rc::Rc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Call {
     Wake,
+    Drain,
     SetPhase(BusPhase),
     StartOp,
 }
@@ -75,6 +76,10 @@ impl SpiDevice<u8> for FakeBus {
 impl SdBus for FakeBus {
     fn wake(&mut self) {
         self.log.calls.borrow_mut().push(Call::Wake);
+    }
+
+    fn drain(&mut self) {
+        self.log.calls.borrow_mut().push(Call::Drain);
     }
 
     fn set_phase(&mut self, p: BusPhase) {
@@ -212,6 +217,13 @@ fn reinit_wakes_at_init_clock() {
     log.calls.borrow_mut().clear();
     assert_eq!(sd.mounted(), Ok(()));
     assert_eq!(*log.calls.borrow(), [Call::SetPhase(BusPhase::Data)]);
+    // A mounted card may have a block half out: it finishes first.
+    log.calls.borrow_mut().clear();
+    assert_eq!(sd.reinit(), Ok(()));
+    assert_eq!(
+        *log.calls.borrow(),
+        [Call::SetPhase(BusPhase::Acquire), Call::Drain, Call::Wake]
+    );
 }
 
 /// What a `CardBus` saw: the shell's presence CMD0 (`start_op` in the
@@ -273,6 +285,8 @@ impl SdBus for CardBus {
     fn set_phase(&mut self, p: BusPhase) {
         self.phase = p;
     }
+
+    fn drain(&mut self) {}
 
     fn phase(&self) -> BusPhase {
         self.phase

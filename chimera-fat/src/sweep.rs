@@ -25,10 +25,9 @@ use crate::fsinfo;
 use crate::volume::{FsKind, Layout, Link, Root};
 use chimera_hal::store::{Doubt, MAX_CHAIN_BYTES, SweepStats};
 
-/// Deeper than this aborts: the root is depth 0.
-pub const MAX_DEPTH: usize = 8;
-/// More directories than this, the root not counted, aborts.
-pub const MAX_DIRS: usize = 256;
+/// Deeper than this aborts: the root is depth 0. A frame of stack each;
+/// the stock libraries go down nine (chimera-releases#16).
+pub const MAX_DEPTH: usize = 16;
 
 const FIRST_CLUSTER: u32 = 2;
 const SLOTS: usize = BLOCK / ENTRY;
@@ -407,7 +406,6 @@ impl<B: Blocks> Walk<'_, '_, '_, B> {
         };
         let mut stack = [root; MAX_DEPTH + 1];
         let mut top = 0;
-        let mut dirs = 0;
         'frames: loop {
             let f = stack[top];
             let block = match f.at {
@@ -481,10 +479,9 @@ impl<B: Blocks> Walk<'_, '_, '_, B> {
                     if start == 0 {
                         return Err(Doubt::DirBroken.into());
                     }
-                    if f.depth + 1 > MAX_DEPTH || dirs + 1 > MAX_DIRS {
+                    if f.depth + 1 > MAX_DEPTH {
                         return Err(Doubt::TooDeep.into());
                     }
-                    dirs += 1;
                     self.mark_chain(start, Owner::Dir)?;
                     stack[top].slot = slot + 1;
                     top += 1;

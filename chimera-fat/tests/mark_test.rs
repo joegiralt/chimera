@@ -534,12 +534,23 @@ fn fix(disk: &RamDisk) {
 }
 
 #[test]
-fn every_doubt_pattern_differs_from_clean_in_every_byte() {
-    use chimera_fat::mark::{CLEAN, DIRTY, doubted};
-    for n in 1..=DOUBT_HALT {
-        let b = doubted(n);
-        assert!(b.iter().zip(&CLEAN).all(|(x, y)| x != y), "doubted {n}");
-        assert_ne!(b, DIRTY);
+fn every_pattern_reads_back_and_differs_from_clean_in_every_byte() {
+    use chimera_fat::mark::{CLEAN, DIRTY, asked, doubted, unfinished};
+    let disk = Rc::new(clean_card());
+    assert_eq!(mark_of(&disk), Mark::Clean);
+    let says = (1..=DOUBT_HALT)
+        .map(|n| (doubted(n), Mark::Doubted(n)))
+        .chain((0..=DOUBT_HALT).map(|n| (asked(n), Mark::Asked(n))))
+        .chain([(unfinished(), Mark::Unfinished), (DIRTY, Mark::Dirty)]);
+    for (block, mark) in says {
+        assert!(block.iter().zip(&CLEAN).all(|(x, y)| x != y), "{mark:?}");
+        set_mark(&disk, &block);
+        assert_eq!(mark_of(&disk), mark);
+        // One byte off, it says nothing but dirty.
+        let mut torn = block;
+        torn[511] ^= 1;
+        set_mark(&disk, &torn);
+        assert_eq!(mark_of(&disk), Mark::Dirty);
     }
 }
 
@@ -719,5 +730,96 @@ fn a_cut_count_write_never_reads_clean() {
             matches!(m, Mark::Doubted(2) | Mark::Dirty),
             "reset {cut:?}: {m:?}"
         );
+    }
+}
+
+// A card too big to walk (ADR 0409): here, more clusters than the bitmap's
+// bits; its time running out is `full_card_test`'s.
+
+/// A bitmap with no room for the card.
+fn boot_with_no_room<D: embedded_sdmmc::BlockDevice<Error = DiskError>>(disk: &Rc<D>) -> SweepRun {
+    boot_sweep(&mut probed(disk), Sweep::Free, &mut [])
+}
+
+/// `clean_card` with no mark, as Chimera's first save leaves it.
+fn unmarked_card() -> RamDisk {
+    let disk = Rc::new(with_clusters(CLUSTERS, 0x3A4F));
+    let mut s = probed(&disk);
+    let vol = s.mount().unwrap();
+    s.make_dir(vol, Dir::Chimera).unwrap();
+    copy(&disk)
+}
+
+/// One boot gives up, marked or not, and says nothing more: no toast, no
+/// sweep at the next, till one is asked for.
+#[test]
+fn a_card_too_big_to_walk_is_given_up_at_once() {
+    for disk in [unmarked_card(), clean_card()] {
+        let disk = Rc::new(disk);
+        if mark_of(&disk) == Mark::Clean {
+            set_mark(&disk, &chimera_fat::mark::DIRTY);
+        }
+        let run = boot_with_no_room(&disk);
+        assert!(
+            matches!(
+                run,
+                SweepRun::Ran {
+                    then: Then::GaveUp,
+                    ..
+                }
+            ),
+            "{run:?}"
+        );
+        assert!(!run.halted());
+        assert_eq!(boot(&disk), SweepRun::Skipped(Mark::Unfinished));
+        // Asked and still too big: given up again, not owed.
+        let ask = || {
+            ask_sweep(
+                chimera_core::errand::Errand::HOST,
+                false,
+                &mut probed(&disk),
+            )
+        };
+        assert_eq!(ask(), SweepAsk::Requested);
+        boot_with_no_room(&disk);
+        assert_eq!(mark_of(&disk), Mark::Unfinished);
+        // Asked with the room, it settles.
+        assert_eq!(ask(), SweepAsk::Requested);
+        boot(&disk);
+        assert_eq!(mark_of(&disk), Mark::Clean);
+    }
+}
+
+/// Giving up makes a missing mark. Cut anywhere, the mark owes a sweep or
+/// gave up, never clean, and an asked sweep finds nothing left behind.
+#[test]
+fn a_cut_giving_up_never_reads_clean() {
+    let writes = {
+        let disk = slot(unmarked_card());
+        let mut s = probed(&disk);
+        boot_sweep(&mut s, Sweep::Free, &mut []);
+        log(&s).writes.borrow().len() as u32
+    };
+    assert!(writes >= 3, "{writes} writes");
+    for kept in 0..writes {
+        for cut in [Cut::After(kept), Cut::TornAfter(kept, Tear::HalfOld)] {
+            let disk = Rc::new(CutDisk::new(unmarked_card(), cut));
+            boot_with_no_room(&disk);
+            disk.cut.set(Cut::Never);
+            let mark = mark_of(&disk);
+            assert!(
+                mark.owes_sweep() || mark == Mark::Unfinished,
+                "{cut:?}: {mark:?}"
+            );
+            for _ in 0..3 {
+                ask_sweep(
+                    chimera_core::errand::Errand::HOST,
+                    false,
+                    &mut probed(&disk),
+                );
+                boot(&disk);
+            }
+            assert_eq!(mark_of(&disk), Mark::Clean, "{cut:?}");
+        }
     }
 }

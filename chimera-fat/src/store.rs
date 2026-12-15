@@ -8,14 +8,14 @@
 use crate::blocks::{BLOCK, Blocks, FsError};
 use crate::fat::{FatCache, Orphan, Stale, Table};
 use crate::fs::{Fs, Place};
-use crate::mark::{self, CLEAN, DIRTY};
+use crate::mark::{self, CLEAN};
 use crate::sd_addr::AddrMode;
 use crate::sweep::{self, Fail};
 use crate::volume::{Layout, first_partition, layout};
 use chimera_hal::card_bus::CardFault;
 use chimera_hal::store::{
     BANK1_IMAGE, ByteSink, Dir, Doubt, FileName, FileRuns, Files, Mark, ReadSink, Runs, RunsError,
-    Seal, Store, StoreError, Sweep, SweepSeen, SweepStats, Swept, VolumeId,
+    Seal, Store, StoreError, Strike, Sweep, SweepSeen, SweepStats, Swept, Trigger, VolumeId,
 };
 use chimera_hal::units::{BlockCount, Bytes, Lba, Millis};
 use embedded_hal::delay::DelayNs;
@@ -74,6 +74,8 @@ pub enum BusPhase {
 pub trait SdBus {
     /// ≥ 74 clocks with CS high, at the init clock.
     fn wake(&mut self);
+    /// `DRAIN_BYTES` (`sd`) of clocks with CS low.
+    fn drain(&mut self);
     fn set_phase(&mut self, p: BusPhase);
     fn phase(&self) -> BusPhase;
     /// Arm the phase's deadline.
@@ -104,7 +106,13 @@ impl<S: SpiDevice<u8> + SdBus, D: DelayNs> Medium for SdCard<S, D> {
 
     fn reinit(&self) -> Result<(), StoreError> {
         self.spi(|s| {
+            let was = s.phase();
             s.set_phase(BusPhase::Acquire);
+            // Only a mounted card has a block to finish; an empty slot
+            // answers as fast as before (private #186).
+            if was == BusPhase::Data {
+                s.drain();
+            }
             s.wake();
         });
         self.mark_card_uninit();
@@ -150,6 +158,10 @@ const ROOM_SECTORS: u32 = 2_048;
 /// far under an operation's cap, so it never ends in a card fault.
 const ROOM_MS: Millis = Millis::new(2_000);
 
+/// What a sweep has to free what it found, after its patience: a FAT pass
+/// (3.2 s on a 32 GB card) and its writes.
+const FREE_MS: Millis = Millis::new(10_000);
+
 /// Why a partition block access failed.
 enum PartError<E> {
     Dev(E),
@@ -194,7 +206,12 @@ impl<D: BlockDevice> Blocks for Part<'_, D> {
         if let Some(mark) = self.dirty {
             let at = self.at(mark)?;
             self.dev
-                .write(&[Block { contents: DIRTY }], at)
+                .write(
+                    &[Block {
+                        contents: mark::dirty(),
+                    }],
+                    at,
+                )
                 .map_err(PartError::Dev)?;
             self.dirty = None;
         }
@@ -210,17 +227,27 @@ enum RoError<E> {
     Dev(E),
     /// A write: never sent.
     Refused,
+    /// The sweep's time to look is up: nothing sent.
+    Late,
 }
 
 /// The sweep's blocks while it only reads, and for all of a dry run:
-/// every write is refused before it reaches the card.
-struct ReadOnly<B>(B);
+/// every write is refused before it reaches the card, and every read once
+/// `late` says so. The sweep then ends between two blocks, the card idle;
+/// the medium's own deadline would end it inside one (ADR 0409).
+struct ReadOnly<B, L> {
+    blocks: B,
+    late: L,
+}
 
-impl<B: Blocks> Blocks for ReadOnly<B> {
+impl<B: Blocks, L: Fn() -> bool> Blocks for ReadOnly<B, L> {
     type Error = RoError<B::Error>;
 
     fn read(&mut self, lba: u32, buf: &mut [u8; BLOCK]) -> Result<(), Self::Error> {
-        self.0.read(lba, buf).map_err(RoError::Dev)
+        if (self.late)() {
+            return Err(RoError::Late);
+        }
+        self.blocks.read(lba, buf).map_err(RoError::Dev)
     }
 
     /// Never asked: the read phases don't write. A bug, if it is.
@@ -403,7 +430,28 @@ impl<D: Medium> FatStore<D> {
     /// The lost-cluster sweep (private #360): `Store::sweep`, one operation under
     /// the card's deadlines. `DryRun` reads through `ReadOnly` and never
     /// heals: no stale sector or orphan is touched, no FSInfo patched.
-    pub fn sweep(&mut self, vol: VolumeId, mode: Sweep, marks: &mut [u8]) -> SweepSeen {
+    /// Looking ends after `why`'s patience; freeing then has `FREE_MS`.
+    pub fn sweep(
+        &mut self,
+        vol: VolumeId,
+        mode: Sweep,
+        why: Trigger,
+        marks: &mut [u8],
+    ) -> SweepSeen {
+        let patience = why.patience();
+        self.dev.cap(Some(patience.saturating_add(FREE_MS).get()));
+        let seen = self.sweep_for(vol, mode, patience, marks);
+        self.dev.cap(None);
+        seen
+    }
+
+    fn sweep_for(
+        &mut self,
+        vol: VolumeId,
+        mode: Sweep,
+        patience: Millis,
+        marks: &mut [u8],
+    ) -> SweepSeen {
         let mut stats = SweepStats::default();
         self.dev.start_op();
         self.place = Keyed::new();
@@ -420,15 +468,18 @@ impl<D: Medium> FatStore<D> {
         if !sweep::has_room(&layout, marks) {
             return Err((Doubt::NoRoom, stats));
         }
-        let mut ro = ReadOnly(Part {
-            dev: &self.dev,
-            lba,
-            blocks: layout.blocks(),
-            dirty: None,
-        });
+        let dev = &self.dev;
+        let mut ro = ReadOnly {
+            blocks: Part {
+                dev,
+                lba,
+                blocks: layout.blocks(),
+                dirty: None,
+            },
+            late: || dev.elapsed_ms() >= patience.get(),
+        };
         // FAT 2's copy of the one sector it differs in.
         let mut d = [0; BLOCK];
-        let dev = &self.dev;
         let found = sweep::survey(
             &mut Table::new(&mut ro, &layout, &mut self.fat),
             &mut self.buf,
@@ -446,6 +497,7 @@ impl<D: Medium> FatStore<D> {
             Err(Fail::Dev(RoError::Dev(PartError::Outside))) => {
                 return Err((Doubt::Card(StoreError::Corrupt), stats));
             }
+            Err(Fail::Dev(RoError::Late)) => return Err((Doubt::TooLong, stats)),
             Err(Fail::Dev(RoError::Refused)) => {
                 return Err((Doubt::Card(StoreError::ReadOnly), stats));
             }
@@ -464,7 +516,7 @@ impl<D: Medium> FatStore<D> {
             return Err((Doubt::TooMany(found.lost), stats));
         }
         swept.healed = swept.stale;
-        let ReadOnly(mut part) = ro;
+        let mut part = ro.blocks;
         let freed = sweep::free(
             &mut part,
             &layout,
@@ -803,16 +855,16 @@ impl<D: Medium> Store for FatStore<D> {
         self.run(vol, |fs, _| mark::clear(fs))
     }
 
-    fn note_doubt(&mut self, vol: VolumeId, count: bool) -> Result<u8, StoreError> {
-        self.run(vol, |fs, _| mark::doubt(fs, count))
+    fn note_doubt(&mut self, vol: VolumeId, strike: Strike) -> Result<Mark, StoreError> {
+        self.run(vol, |fs, _| mark::doubt(fs, strike))
     }
 
     fn request_sweep(&mut self, vol: VolumeId) -> Result<Mark, StoreError> {
         self.run(vol, |fs, _| mark::request(fs))
     }
 
-    fn sweep(&mut self, vol: VolumeId, mode: Sweep, marks: &mut [u8]) -> SweepSeen {
-        FatStore::sweep(self, vol, mode, marks)
+    fn sweep(&mut self, vol: VolumeId, mode: Sweep, why: Trigger, marks: &mut [u8]) -> SweepSeen {
+        FatStore::sweep(self, vol, mode, why, marks)
     }
 }
 

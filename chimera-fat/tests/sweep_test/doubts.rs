@@ -207,20 +207,20 @@ fn sweep_aborts_on_doubt() {
         // Rule 6.
         let d = fresh().disk;
         nested(&d, MAX_DEPTH);
-        assert!(sweep_on(&Rc::new(d), Sweep::DryRun).is_ok(), "{k}: depth 8");
-        let d = fresh().disk;
-        nested(&d, MAX_DEPTH + 1);
-        refused(&format!("{k}: depth 9"), d, Doubt::TooDeep);
-        // `base` has 2 directories.
-        let d = fresh().disk;
-        wide(&d, MAX_DIRS - 2);
         assert!(
             sweep_on(&Rc::new(d), Sweep::DryRun).is_ok(),
-            "{k}: 256 directories"
+            "{k}: the deepest"
         );
         let d = fresh().disk;
-        wide(&d, MAX_DIRS - 1);
-        refused(&format!("{k}: 257 directories"), d, Doubt::TooDeep);
+        nested(&d, MAX_DEPTH + 1);
+        refused(&format!("{k}: one deeper"), d, Doubt::TooDeep);
+        // Any number side by side (chimera-releases#16).
+        let d = fresh().disk;
+        wide(&d, 510);
+        assert!(
+            sweep_on(&Rc::new(d), Sweep::DryRun).is_ok(),
+            "{k}: 510 directories"
+        );
 
         // Rule 7: decided from the layout, with no block read past the
         // boot sector.
@@ -230,7 +230,8 @@ fn sweep_aborts_on_doubt() {
         let reads = log(&s).reads.get();
         let mut marks = vec![0; (l.clusters() as usize).div_ceil(8) - 1];
         assert_eq!(
-            s.sweep(vol, Sweep::Free, &mut marks).map_err(|(d, _)| d),
+            s.sweep(vol, Sweep::Free, OWED, &mut marks)
+                .map_err(|(d, _)| d),
             Err(Doubt::NoRoom),
             "{k}"
         );
@@ -246,7 +247,7 @@ fn sweep_aborts_on_doubt() {
         let mut vol = s.mount().unwrap();
         vol.serial ^= 1;
         assert!(matches!(
-            s.sweep(vol, Sweep::Free, &mut marks_for(&*disk)),
+            s.sweep(vol, Sweep::Free, OWED, &mut marks_for(&*disk)),
             Err((Doubt::Card(StoreError::VolumeChanged(_)), _))
         ));
     }

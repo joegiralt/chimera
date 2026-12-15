@@ -1422,7 +1422,7 @@ chimera-fat/src/fat.rs 33
 chimera-fat/src/fs.rs 65
 chimera-fat/src/fsinfo.rs 6
 chimera-fat/src/h7_spi.rs 7
-chimera-fat/src/mark.rs 25
+chimera-fat/src/mark.rs 20
 chimera-fat/src/sd.rs 3
 chimera-fat/src/sd_addr.rs 3
 chimera-fat/src/sd_proto.rs 29
@@ -1468,7 +1468,7 @@ chimera-fat/tests/sd_proto_test.rs 33
 chimera-fat/tests/shared_card_test.rs 24
 chimera-fat/tests/source_card_test.rs 62
 chimera-fat/tests/stock_files_test.rs 63
-chimera-fat/tests/sweep_test/doubts.rs 63
+chimera-fat/tests/sweep_test/doubts.rs 62
 chimera-fat/tests/sweep_test/faults.rs 14
 chimera-fat/tests/sweep_test/foreign.rs 4
 chimera-fat/tests/sweep_test/leaks.rs 21

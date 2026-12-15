@@ -234,9 +234,9 @@ OK
 Asks for the lost-cluster sweep (ADR 0094): the card's mark is set to `Asked`, then, once `OK` is out, SYSTEM is synced and the unit restarts. The boot it restarts into sweeps in the firmware's mode (`dry-run` until `sweep-free`), halted for doubts or not, with the arena's gap free for the bitmap; nothing sweeps in the running synth, where a loaded project leaves too little gap. Read the result with `status`. Its `sweep` line names the mode, why the sweep ran, what it found and what became of the mark:
 
 - `why`: `asked` here. At other boots it is the mark that owed the sweep (`dirty`, `missing`, `doubted N`) or `unread`.
-- A boot the mark let skip prints `sweep skipped mark clean`, `unused` (a card with no `/CHIMERA`) or `doubted 3`.
+- A boot the mark let skip prints `sweep skipped mark clean`, `unused` (a card with no `/CHIMERA`), `doubted 3`, or `unfinished` (a card too big for a boot's sweep: only an asked one runs, ADR 0409).
 - A doubt replaces `lost … healed …` with `doubt <word>`; `too-many` adds `lost N`.
-- `then`: `cleared` after a settled sweep, `kept`, `failed`, or `doubted N`, the doubting boots in a row.
+- `then`: `cleared` after a settled sweep, `kept`, `failed`, `doubted N`, the doubting boots in a row, or `unfinished`.
 - After the third doubting boot in a row the boot stops sweeping. `status` then adds `warn sweep stopped: 3 doubting boots in a row; check the card on a computer, then run sweep`, and the boot toasts `CARD NEEDS A CHECK: SWEEP OFF`.
 
 Refusals, with nothing written:

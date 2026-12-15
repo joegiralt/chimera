@@ -4,11 +4,12 @@
 //! The lost-cluster sweep's trigger (ADR 0094): a boot sweeps only when
 //! the card's mark owes it (an unclean change, fewer than `DOUBT_HALT`
 //! doubting boots in a row, or a sweep asked for), and a sweep that
-//! settles clears the mark. Nothing sweeps in the running synth: the
+//! settles clears the mark. A card too big for a boot's sweep is swept
+//! only when asked (ADR 0409). Nothing sweeps in the running synth: the
 //! bitmap needs the arena's gap as it is before a project loads.
 
 use chimera_hal::store::{
-    Doubt, Mark, Store, StoreError, Sweep, SweepRun, SweepStats, Then, Trigger, VolumeId,
+    Doubt, Mark, Store, StoreError, Strike, Sweep, SweepRun, SweepStats, Then, Trigger, VolumeId,
 };
 
 /// The boot's sweep: the mark read, then the sweep if it owes one or
@@ -29,19 +30,18 @@ pub fn boot_sweep(s: &mut impl Store, mode: Sweep, marks: &mut [u8]) -> SweepRun
 
 #[optimize(size)]
 fn run(s: &mut impl Store, vol: VolumeId, mode: Sweep, why: Trigger, marks: &mut [u8]) -> SweepRun {
-    let seen = s.sweep(vol, mode, marks);
+    let seen = s.sweep(vol, mode, why, marks);
     let then = match &seen {
         Ok(swept) => match s.settle(vol, swept) {
             Ok(true) => Then::Cleared,
             Ok(false) => Then::Kept,
             Err(_) => Then::Failed,
         },
-        // A boot's doubt on a volume it read counts toward the halt, an
-        // asked sweep's puts back the count it carried; no card, a swap or
-        // an unmountable one has no mark to keep it.
-        Err((d, _)) if counts(*d) => match s.note_doubt(vol, why != Trigger::Asked) {
-            Ok(0) => Then::Kept,
-            Ok(n) => Then::Doubted(n),
+        // No card, a swap or an unmountable one has no mark to note it on.
+        Err((d, _)) if counts(*d) => match s.note_doubt(vol, strike(*d, why)) {
+            Ok(Mark::Doubted(n)) => Then::Doubted(n),
+            Ok(Mark::Unfinished) => Then::GaveUp,
+            Ok(_) => Then::Kept,
             Err(_) => Then::Failed,
         },
         Err(_) => Then::Kept,
@@ -51,6 +51,17 @@ fn run(s: &mut impl Store, vol: VolumeId, mode: Sweep, why: Trigger, marks: &mut
         why,
         seen,
         then,
+    }
+}
+
+/// A card too big to walk is given up at once, asked or not; any other
+/// doubt counts a boot toward the halt, an asked sweep's none.
+#[optimize(size)]
+fn strike(doubt: Doubt, why: Trigger) -> Strike {
+    match why {
+        _ if doubt.is_size() => Strike::GiveUp,
+        Trigger::Asked => Strike::PutBack,
+        Trigger::Owed(_) | Trigger::Unread => Strike::Count,
     }
 }
 

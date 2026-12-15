@@ -22,6 +22,7 @@ use chimera_fat::blocks::BLOCK;
 use chimera_fat::fat::FatCache;
 use chimera_fat::fat::Table;
 use chimera_fat::fs::Fs;
+use chimera_fat::sweep::MAX_DEPTH;
 use chimera_fat::volume::{FsKind, first_partition, layout};
 use chimera_hal::store::{Dir, Doubt, FileName, Store, StoreError, Sweep, VolumeId};
 use core::cell::RefCell;
@@ -563,7 +564,7 @@ fn fsck_seed(base: &RamDisk, seed: u64, fault: Fault, seen: &mut BTreeMap<String
     let mut t = tree::Tree::new(&disk);
     let long = rng.below(2) == 0;
     let (dirs, depth) = match fault {
-        Fault::Deep => (9 + rng.below(20), 9),
+        Fault::Deep => (MAX_DEPTH + 1 + rng.below(20), MAX_DEPTH + 1),
         Fault::Wide => (257 + rng.below(44), 8),
         _ => (1 + rng.below(256), 2 + rng.below(7)),
     };
@@ -601,7 +602,10 @@ fn fsck_seed(base: &RamDisk, seed: u64, fault: Fault, seen: &mut BTreeMap<String
         }
         _ => {}
     }
-    if !matches!(fault, Fault::None | Fault::Stale | Fault::StaleLoose) {
+    if !matches!(
+        fault,
+        Fault::None | Fault::Wide | Fault::Stale | Fault::StaleLoose
+    ) {
         let want = match fault {
             Fault::CrossLink | Fault::Loop => Doubt::CrossLinked,
             Fault::DirLink => Doubt::DirBroken,

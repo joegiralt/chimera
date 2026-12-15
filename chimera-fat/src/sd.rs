@@ -19,6 +19,13 @@ pub const NCR_BYTES: usize = 8;
 /// CMD0 tries before the slot counts as empty.
 pub const PRESENCE_TRIES: usize = 3;
 
+/// What `SdBus::drain` clocks. An operation that ran out of time may leave
+/// a block half sent: the card finishes it before it takes a command, and
+/// answers CMD0 with the block's bytes, which reads as no card (ADR 0409).
+/// The token, 512 bytes and the CRC, after up to 1 ms (50 bytes at the init
+/// clock) for a card still fetching it.
+pub const DRAIN_BYTES: usize = 1 + 512 + 2 + 50;
+
 /// R1, the first byte within NCR with bit 7 clear. None when nothing
 /// answered: MISO is pulled up, so an empty slot reads all 0xFF. A busy
 /// card holds DO low, which reads 0x00: an answer.

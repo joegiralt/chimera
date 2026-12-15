@@ -9,12 +9,15 @@
 use crate::image::{DiskError, PART_LBA, RamDisk, fat_check, layout_of};
 use chimera_fat::volume::Layout;
 use chimera_fat::{FatStore, Medium};
-use chimera_hal::store::{ReadSink, Store, StoreError, Sweep, SweepSeen, Swept};
+use chimera_hal::store::{Mark, ReadSink, Store, StoreError, Sweep, SweepSeen, Swept, Trigger};
 use chimera_hal::testkit::store_suite;
 use core::cell::{Cell, RefCell};
 use core::ops::ControlFlow;
 use embedded_sdmmc::{Block, BlockCount, BlockDevice, BlockIdx};
 use std::rc::Rc;
+
+/// A boot's own sweep.
+pub const OWED: Trigger = Trigger::Owed(Mark::Dirty);
 
 /// Device calls a `Probe` allows: more is a loop.
 pub const CALL_LIMIT: u32 = 1_000_000;
@@ -254,7 +257,7 @@ pub fn marks_for<D: BlockDevice<Error = DiskError>>(disk: &D) -> Vec<u8> {
 pub fn sweep_on<D: BlockDevice<Error = DiskError>>(disk: &Rc<D>, mode: Sweep) -> SweepSeen {
     let mut s = probed(disk);
     let vol = s.mount().expect("a card to sweep");
-    s.sweep(vol, mode, &mut marks_for(&**disk))
+    s.sweep(vol, mode, OWED, &mut marks_for(&**disk))
 }
 
 /// `Sweep::Free` at a boot, which must find no doubt.
