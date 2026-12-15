@@ -3,10 +3,10 @@
 
 # 0408. Fit VA_START to the 0.4.1 unit: 115
 
-- **Status:** Proposed (2026-12-15)
-- **Deciders:** firmware (the fit); owner (the later VA starts: owed)
+- **Status:** Accepted (2026-12-15)
+- **Deciders:** firmware (the fit); owner (the later VA starts)
 - **Applies to:** `chimera-engine/src/instrument/onsets.rs` (`VA_START`), `chimera-core/tests/strike_burst_test/main.rs`
-- **Would supersede in part:** [0366](0366-a-blocks-live-note-ons-start-as-its-room-allows.md) decision 2 (`VA_START` as fitted to the 2026-12-01 unit: 70)
+- **Supersedes in part:** [0366](0366-a-blocks-live-note-ons-start-as-its-room-allows.md) decision 2 (`VA_START` as fitted to the 2026-12-01 unit: 70)
 
 ## Context
 The onset model (ADR 0366) bills a VA voice's start `VA_START`, 70 cycles a sample, fitted to the unit's bursts of 2026-12-01 over the bills of that day. ADR 0404 and 0405 brought the VA bill down since; `Voice::start_slack` books the difference back with a start whose voice fits the budget, and not with one that steals.
