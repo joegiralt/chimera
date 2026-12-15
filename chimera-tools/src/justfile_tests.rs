@@ -301,7 +301,7 @@ fn release_ships_nrpn_json_fresh_and_current() {
     for want in [
         r#"{{utils}} nrpn-json > "$out/NRPN.json""#,
         r#"cmp -s "$out/NRPN.json" docs/guide/NRPN.json"#,
-        "sha256sum CHIMERA.BIN CHIMERA.BK2 NRPN.json factory-v1.zip",
+        "sha256sum CHIMERA.BIN CHIMERA.BK2 NRPN.json chimera-usb.py factory-v1.zip",
         // The version it names is the release's, and so is the workspace's.
         r#"{{tools}} release-version "$V" "$out/NRPN.json""#,
     ] {
@@ -338,7 +338,7 @@ fn flash_goes_through_update() {
 fn release_ships_the_orbit_bin_and_its_bk2() {
     let body = body("release");
     for want in [
-        "CHIMERA.BIN CHIMERA.BK2 NRPN.json SHA256SUMS factory-v1.zip ",
+        "CHIMERA.BIN CHIMERA.BK2 NRPN.json SHA256SUMS chimera-usb.py factory-v1.zip ",
         r#"cp target/release-bin/chimera-orbit.bin "$out/CHIMERA.BIN""#,
         r#"cp target/release-bin/chimera-orbit.bk2 "$out/CHIMERA.BK2""#,
         r#"bank2-seal --check "$out/CHIMERA.BIN" "$out/CHIMERA.BK2""#,
@@ -352,11 +352,9 @@ fn release_ships_the_orbit_bin_and_its_bk2() {
         read("docs/alpha/RELEASE-NOTES.md.tmpl").contains("`CHIMERA.BIN`"),
         "the notes"
     );
-    // No zips a variant, no console tool shipped.
-    assert!(
-        !body.contains("zip -qX") && !body.contains(r#""$out/chimera-usb.py""#),
-        "{body}"
-    );
+    // No zips a variant; the update tool ships as 0.4.0 shipped it.
+    assert!(!body.contains("zip -qX"), "{body}");
+    assert!(body.contains(r#""$out/chimera-usb.py""#), "{body}");
 }
 
 #[test]
