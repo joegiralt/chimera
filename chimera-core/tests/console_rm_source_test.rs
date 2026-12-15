@@ -335,6 +335,47 @@ fn a_source_a_recall_copy_plays_stays_until_the_copy_goes() {
     assert_eq!(rig.console(&rm_line(stem)), "OK\n");
 }
 
+/// The copy dropped by a load by hand stays dropped through the program
+/// changes after it: `rm` before or after a clean one says OK, and the
+/// first slot is its own Sound again, never an edit whose file is gone.
+#[cfg(feature = "midi-map")]
+#[test]
+fn a_dropped_recall_copy_never_holds_or_brings_back_a_source() {
+    for clean_first in [false, true] {
+        let src = source(8, 4_000);
+        let stem = src.0.sref.stem();
+        let mut rig = Rig::new(&[&src]);
+        let part = PartId::ALL[2];
+        for slot in [SlotId::ALL[0], SlotId::ALL[1]] {
+            let sound = tape_sound(None);
+            rig.ui.project_mut().pool_store(slot, &sound).unwrap();
+        }
+        rig.ui.project_mut().edit_part(part).mix.channel = MidiChannel::new(3).unwrap();
+        rig.ui.set_midi(MidiSettings::DEFAULT.with_program_in(true));
+        rig.program(3, 0);
+        rig.ui.project_mut().edit_part(part).sound.source = Some(src.0.sref.into());
+        rig.program(3, 1);
+        rig.ui.load_for_test(PartSource {
+            part,
+            from: PartFrom::Init(EngineType::Tape),
+        });
+        rig.ui.project_mut().purge_unused_sources(0);
+        if clean_first {
+            rig.program(3, 1);
+        }
+        assert_eq!(
+            rig.console(&rm_line(stem)),
+            "OK\n",
+            "clean first: {clean_first}"
+        );
+        if !clean_first {
+            rig.program(3, 1);
+        }
+        rig.program(3, 0);
+        assert_eq!(rig.ui.project().part(part).sound.source_ref(), None);
+    }
+}
+
 #[test]
 fn another_source_goes_while_one_plays() {
     let (kept, gone) = (source(4, 4_000), source(5, 4_000));

@@ -219,18 +219,22 @@ impl UiState {
         }
         let pool = self.project.pool();
         let r = &mut recalls(self.cc, &self.project.part(p).sound)[p.index()];
-        // The copy is `from`'s, nothing loaded the Part since, and the
-        // slot still holds what it was edited from.
-        let back = r.loads == loads
-            && r.from.is_some_and(|o| {
-                from_of(o) == from
-                    && match o {
-                        Origin::Slot { slot, crc, .. } => {
-                            pool.get(slot).is_some_and(|e| e.crc() == crc)
-                        }
-                        Origin::Init(_) => true,
+        // Loaded by anything else since: dropped for good, before `r.loads`
+        // below follows this change and would say the copy is current.
+        if r.loads != loads {
+            r.from = None;
+        }
+        // The copy is `from`'s, and the slot still holds what it was edited
+        // from.
+        let back = r.from.is_some_and(|o| {
+            from_of(o) == from
+                && match o {
+                    Origin::Slot { slot, crc, .. } => {
+                        pool.get(slot).is_some_and(|e| e.crc() == crc)
                     }
-            });
+                    Origin::Init(_) => true,
+                }
+        });
         let edited = status == SoundStatus::Edited;
         let src = PartSource { part: p, from };
         let loaded = if edited || back {
