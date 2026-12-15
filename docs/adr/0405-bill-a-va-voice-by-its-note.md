@@ -3,10 +3,10 @@
 
 # 0405. Bill a VA voice by its note
 
-- **Status:** Proposed (2026-12-14)
+- **Status:** Accepted (2026-12-15)
 - **Deciders:** owner (12 voices, phase 3, lever V3 and its bank 1 growth), firmware (the bands)
 - **Applies to:** `chimera-engine/src/dsp/va/climb.rs`, `chimera-engine/src/dsp/va/mod.rs` (`VaEngine::mode_cost`), `chimera-engine/src/dsp/voice/cost.rs` (`HighNote`), `chimera-engine/src/instrument/steal.rs`
-- **Would supersede in part:** [0218](0218-bills-follow-the-0-3-readings-both-ways.md) and [0343](0343-bills-from-the-0-4-unit-at-twelve-voices-each-part-billed-and-an-80-percent-share.md) (each VA MODE billed at its worst voice, whatever its note)
+- **Supersedes in part:** [0218](0218-bills-follow-the-0-3-readings-both-ways.md) and [0343](0343-bills-from-the-0-4-unit-at-twelve-voices-each-part-billed-and-an-80-percent-share.md) (each VA MODE billed at its worst voice, whatever its note)
 
 ## Context
 A VA oscillator's corrections come once a wrap, so a voice costs more the higher it plays. Each MODE was billed at its top voice (ADR 0218): every bass note paid for note 120. The 0.4.1 unit read each MODE off WAVE's anchors, twelve voices a semitone apart from notes 48, 72, 96, 108 and 116 (rev V at 480 MHz, 2026-12-14; ROUTING bench `VA MODE`). MIX reads 549, 568, 576, 610 and 625; SOFT SYNC 570 to 704. A formant Sound's spans are already billed by the note through `HighNote` (ADR 0131).
