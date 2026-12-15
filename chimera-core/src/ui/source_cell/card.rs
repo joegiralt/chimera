@@ -360,9 +360,9 @@ impl SourceCell {
     /// reading its way over the rows goes on over these. One that fails
     /// leaves no list, so the next turn lists again.
     #[inline(never)]
-    fn list(&mut self, s: &mut dyn Store, r: &Ready) -> Result<(), StoreError> {
+    fn list(&mut self, store: &mut dyn Store, ready: &Ready) -> Result<(), StoreError> {
         let chase = self.card.take().and_then(|listed| listed.chase);
-        self.card = Some(Listed::new(&TapeList::list(s, r)?));
+        self.card = Some(Listed::new(&TapeList::list(store, ready)?));
         if let Some((_, stem, _)) = self.at
             && self.size(stem).is_none()
         {
@@ -394,12 +394,14 @@ impl SourceCell {
     /// host's next `ls`. A card that won't list says nothing until the next
     /// turn.
     #[inline(never)]
-    pub(crate) fn relist(&mut self, card: &mut Card, s: &mut dyn Store) {
+    pub(crate) fn relist(&mut self, card: &mut Card, store: &mut dyn Store) {
         if self
             .card
             .as_ref()
             .is_some_and(|listed| listed.changes != source_changes())
-            && card.run(s, |s, r| self.list(s, r)).is_err()
+            && card
+                .run(store, |store, ready| self.list(store, ready))
+                .is_err()
         {
             self.card = None;
         }

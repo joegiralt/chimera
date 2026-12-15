@@ -61,6 +61,7 @@ use chimera_hal::{ButtonId, EncoderId};
 use screen::{Input, feed, load_init, tap};
 
 mod card_rows;
+#[cfg(all(feature = "card-put", feature = "tuning"))]
 mod changed;
 mod faults;
 mod offered;

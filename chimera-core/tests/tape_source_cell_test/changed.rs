@@ -30,7 +30,7 @@ impl Rig {
     fn console_rm(&mut self, file: &File) {
         let mut said = String::new();
         rm_source(stem(file), &self.ui, &mut self.s.inner, &mut said).unwrap();
-        assert_eq!(said, "OK\n");
+        assert_eq!(said, "OK\n", "deleted");
         self.changed();
     }
 
@@ -58,7 +58,10 @@ impl Rig {
         self.turn(-99);
         let mut met = Vec::new();
         loop {
-            assert!(![NOT_ON_CARD, READ_FAILED].contains(&self.band().as_str()));
+            assert!(
+                ![NOT_ON_CARD, READ_FAILED].contains(&self.band().as_str()),
+                "a row with no file"
+            );
             match card_row(self) {
                 Some(row) if met.last() == Some(&row) => return met,
                 Some(row) => met.push(row),
@@ -118,7 +121,10 @@ fn the_row_under_the_cursor_gone_is_the_parts_own_source() {
         assert_eq!((card_row(&rig), rig.band()), (None, own), "row {at}");
         rig.load();
         assert_eq!(rig.sound().source_ref(), Some(arp.0.sref));
-        assert!(!rig.offers().contains(&stem(&files[at])));
+        assert!(
+            !rig.offers().contains(&stem(&files[at])),
+            "row {at} still offered"
+        );
     }
 }
 
@@ -174,7 +180,7 @@ fn a_turn_still_reading_goes_on_over_the_new_list() {
                 rig.work();
             }
             let row = card_row(&rig);
-            assert!(row.is_none_or(|row| row == stem(&table)));
+            assert!(row.is_none_or(|row| row == stem(&table)), "on a plain file");
             assert!(row.is_some() || rig.band() == "NONE", "{}", rig.band());
             rig.turn(-1);
             assert_eq!(card_row(&rig), Some(stem(&table)), "{}", rig.band());
