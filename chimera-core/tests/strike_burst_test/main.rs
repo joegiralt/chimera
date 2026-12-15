@@ -242,18 +242,18 @@ impl Rig {
         }
         cost += (starts.iter().map(|&n| each(n)).sum::<f64>() as f32) * parts(0);
         // What the bills have come down since the starts were fitted,
-        // booked with each bill that fits, as `onset_in` books it.
+        // booked with each Part's bill that fits, as `onset_in` books it.
         let part = &self.shared.parts[0];
-        let bill = Voice::cost(&part.params, &part.mod_state).0 * parts(0) as u32;
+        let bill = Voice::cost(&part.params, &part.mod_state).0;
         let budget = self.inst.allocator().budget().as_cost().0;
         let mut booked = before;
         let slack = Voice::start_slack(&part.params, &part.mod_state).0;
-        for _ in &starts {
+        for _ in 0..starts.len() * parts(0) as usize {
             if booked + bill > budget {
                 continue;
             }
             booked += bill;
-            cost += slack as f32 * parts(0);
+            cost += slack as f32;
         }
         cost * 100.0 * 48_000.0 / self.hz as f32
     }

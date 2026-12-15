@@ -261,9 +261,24 @@ impl Instrument {
                 cost += f64::from(drum_start(hit.variety()).0);
                 (&mut hits, bill.hit(kernel))
             } else {
+                // A note is booked a Part at a time, as the allocator
+                // admits it: of a layered key the Parts with room get
+                // voices and the rest steal or are refused, their
+                // bookings standing.
                 notes = true;
-                slack = slack + Voice::start_slack(&part.params, &part.mod_state);
-                (&mut bills, bill.whole())
+                cost += start_cost(&part.params, ev.note);
+                let rest = if parts.contains(id) {
+                    Cost::ZERO
+                } else {
+                    PART_REST + *terms
+                };
+                parts = parts.with(id);
+                let voice = bill.whole() + rest;
+                if booked + bills + voice <= budget {
+                    bills = bills + voice;
+                    slack = slack + Voice::start_slack(&part.params, &part.mod_state);
+                }
+                continue;
             };
             *booking = *booking + voice;
             cost += start_cost(&part.params, ev.note);
@@ -272,15 +287,10 @@ impl Instrument {
                 parts = parts.with(id);
             }
         }
-        // A note past the budget steals or is refused: the bookings stand.
-        // A hit's never do: what it chokes, CUTs or steals fades beside it
-        // (ADR 0379).
-        let booked = if booked + bills <= budget {
-            cost += f64::from(slack.0);
-            booked + bills
-        } else {
-            booked
-        } + hits;
+        // A hit's bookings always stand: what it chokes, CUTs or steals
+        // fades beside it (ADR 0379).
+        cost += f64::from(slack.0);
+        let booked = booked + bills + hits;
         // A note no Part hears, or only NONE pads, starts nothing: only its
         // check and reads are billed.
         let heard_any = cost > CHECK;
