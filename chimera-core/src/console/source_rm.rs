@@ -1,0 +1,62 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! `rm /CHIMERA/TAPES/<CRC>.SRC`: a TAPE source off the card, sealed or
+//! not, unless the open project holds it in its pool or a Part or pool
+//! Sound plays it: its file gone would strand a source that plays or
+//! streams. Another project's or a library Sound's source is theirs to
+//! lose: they load it absent (`SOURCE MISSING`). Bank 2's on the unit
+//! (`BoardDoor::rm_source`, `bank2.x`'s `console9source_rm` glob); bank 1
+//! keeps the parse (`RmArg::Source`) and the answer's line.
+
+use core::fmt::{self, Write};
+
+use chimera_hal::store::{DeleteSource, StoreError};
+
+use crate::project::{PartId, Project, SlotId, SourceId};
+use crate::storage::{Stem, source_name};
+
+/// `ERR rm: <this>` for a source the open project uses.
+pub const IN_USE: &str = "the open project uses it";
+
+/// Whether `project` holds source `stem` in its pool (an absent one too), or a
+/// Part or a pool Sound plays it.
+pub fn source_used(project: &Project, stem: Stem) -> bool {
+    let pool = project.pool();
+    let held = SourceId::ALL
+        .into_iter()
+        .filter_map(|id| pool.source(id))
+        .any(|entry| entry.r.stem() == stem);
+    let plays = |sref: Option<crate::storage::SourceRef>| sref.is_some_and(|at| at.stem() == stem);
+    held || PartId::ALL
+        .into_iter()
+        .any(|part| plays(project.part(part).sound.source_ref()))
+        || SlotId::ALL
+            .into_iter()
+            .any(|slot| plays(pool.get(slot).and_then(|sound| sound.source_ref())))
+}
+
+/// Source `stem` deleted from `store`'s card, unless `project` uses it: `rm`'s whole
+/// answer to `out`, `OK` or `ERR rm: <why>`.
+pub fn rm_source<S: DeleteSource>(
+    stem: Stem,
+    project: &Project,
+    store: &mut S,
+    out: &mut dyn Write,
+) -> fmt::Result {
+    let gone = match source_used(project, stem) {
+        true => Err(IN_USE),
+        false => store
+            .mount()
+            .and_then(|vol| store.delete_source(vol, source_name(stem)))
+            // Every other refusal in the store's own words.
+            .map_err(|err| match matches!(err, StoreError::NotFound) {
+                true => "not found",
+                false => err.message(),
+            }),
+    };
+    match gone {
+        Ok(()) => out.write_str("OK\n"),
+        Err(why) => writeln!(out, "ERR rm: {why}"),
+    }
+}

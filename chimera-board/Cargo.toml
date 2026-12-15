@@ -30,7 +30,7 @@ usb-console = [
     "dep:usbd-serial",
     "dep:synopsys-usb-otg",
 ]
-card-put = ["usb-console", "chimera-core/card-put"]
+card-put = ["usb-console", "chimera-core/card-put", "chimera-core/source-writer"]
 # The console serviced from the OTG_FS interrupt, with its storm guard; USB
 # MIDI joins it there, its class behind the board's door.
 midi-usb = ["usb-console", "bank2"]

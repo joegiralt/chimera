@@ -197,6 +197,19 @@ impl Unit for DeskUnit<'_> {
     fn files(&mut self) -> Option<&mut Self::Files> {
         self.files.as_deref_mut()
     }
+    fn rm_source(
+        &mut self,
+        stem: chimera_core::storage::Stem,
+        out: &mut dyn std::fmt::Write,
+    ) -> Option<std::fmt::Result> {
+        let files = self.files.as_deref_mut()?;
+        Some(chimera_core::console::rm_source(
+            stem,
+            self.ui.project(),
+            files,
+            out,
+        ))
+    }
 }
 
 /// A non-blocking stream as `Out`, for one answer: `WouldBlock` retries

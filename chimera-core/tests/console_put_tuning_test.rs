@@ -8,7 +8,7 @@
 
 mod common;
 
-use chimera_core::console::{Console, Request, rm};
+use chimera_core::console::{Console, Request, RmArg, rm};
 use chimera_hal::store::{Dir, FileName, ReadSink, Store};
 use chimera_hal::testkit::MemStore;
 use common::put_host::{Host, ask_put};
@@ -129,7 +129,7 @@ fn ask_rm(s: &mut MemStore, path: &str) -> String {
     let mut c = Console::new();
     for &b in format!("rm {path}\n").as_bytes() {
         match c.push(b) {
-            Some(Ok(Request::Rm(arg))) => rm(arg, s, &mut host).unwrap(),
+            Some(Ok(Request::Rm(RmArg::File(arg)))) => rm(arg, s, &mut host).unwrap(),
             Some(other) => return format!("{other:?}"),
             None => {}
         }

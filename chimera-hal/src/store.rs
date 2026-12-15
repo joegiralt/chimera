@@ -768,6 +768,16 @@ impl SweepRun {
     }
 }
 
+/// A `Store` that deletes a TAPE source on its owner's word (the console's
+/// `rm /CHIMERA/TAPES/<CRC>.SRC`): the seal keeps a source from being
+/// written over, not from being deleted. Not `Store`'s: no `dyn Store`
+/// carries it, so bank 1 links none of it.
+pub trait DeleteSource: Store {
+    /// Deletes `file`, sealed or not. Any file outside `Dir::Tapes` is
+    /// `Io`, as `seal` says; a streamed one is `Streaming`.
+    fn delete_source(&mut self, vol: VolumeId, file: FileName) -> Result<(), StoreError>;
+}
+
 /// A `Store` whose operations' time can be capped: the console's `put`
 /// holds each to what is left of its own deadline.
 pub trait Files: Store {

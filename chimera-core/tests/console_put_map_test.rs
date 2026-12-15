@@ -9,7 +9,7 @@
 mod common;
 
 use chimera_core::addr::{BlockRef, ParamAddr};
-use chimera_core::console::{Console, LsArg, Refusal, Request, get, ls, rm};
+use chimera_core::console::{Console, LsArg, Refusal, Request, RmArg, get, ls, rm};
 use chimera_core::midi_map::ctl::{self, ControllerMap};
 use chimera_core::midi_map::{Input, Mappable, MidiMap, maps_put};
 use chimera_core::name::SoundName;
@@ -98,7 +98,7 @@ fn ask(s: &mut Mem, line: &str) -> String {
     let mut host = Host::new(Vec::new());
     match parse(line) {
         Ok(Request::Get(arg)) => get(arg, s, &mut host).unwrap(),
-        Ok(Request::Rm(arg)) => rm(arg, s, &mut host).unwrap(),
+        Ok(Request::Rm(RmArg::File(arg))) => rm(arg, s, &mut host).unwrap(),
         Ok(Request::Ls(arg)) => ls(arg, s, &mut host).unwrap(),
         other => return format!("{other:?}"),
     }

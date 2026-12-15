@@ -405,6 +405,28 @@ pub(crate) fn make_room(
     }
 }
 
+/// A TAPE source's `rm` (`rm_source`).
+#[cfg(all(feature = "bank2", feature = "card-put"))]
+pub(crate) type RmSource = fn(
+    &mut SdStore,
+    &chimera_core::ui::UiState,
+    chimera_core::storage::Stem,
+    &mut dyn core::fmt::Write,
+) -> core::fmt::Result;
+
+/// `rm /CHIMERA/TAPES/<CRC>.SRC` on the mounted card, refused while the
+/// open project uses it. Bank 2's (`BoardDoor::rm_source`).
+#[cfg(all(feature = "bank2", feature = "card-put"))]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_board.rm_source"))]
+pub(crate) fn rm_source(
+    store: &mut SdStore,
+    ui: &chimera_core::ui::UiState,
+    stem: chimera_core::storage::Stem,
+    out: &mut dyn core::fmt::Write,
+) -> core::fmt::Result {
+    chimera_core::console::rm_source(stem, ui.project(), store, out)
+}
+
 /// Wakes the card IRQ. It stays masked until the streaming DMA's init, so
 /// a pend before that only waits.
 fn pend() {

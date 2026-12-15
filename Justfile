@@ -50,7 +50,8 @@ editor-sim:
 # MAP and ORBIT; each engine's INIT panels; the engines; a Part refusal),
 # held current by chimera-core's fixture tests first (`BLESS=1` rewrites
 # them), screen.wasm (`editor-screen`), tape.wasm (`editor-tape`) and its
-# reference set (`editor-tape-refs`); KIT stamps the version and the commit.
+# reference set (`editor-tape-refs`), the factory sources' CRCs and names
+# (factory-tapes.txt); KIT stamps the version and the commit.
 # `just editor-kit 0.4`
 editor-kit version:
     #!/usr/bin/env bash
@@ -63,6 +64,10 @@ editor-kit version:
     just editor-screen "$out/screen.wasm"
     just editor-tape "$out/tape.wasm"
     just editor-tape-refs "$out/tape"
+    # The factory set's sources, `<CRC> <NAME>` a line: TAPE IMPORT shows
+    # them on the card by name and never offers to delete one.
+    sed -n 's/^{"name": "\([^"]*\)", "crc": "\([0-9A-F]\{8\}\)".*/\2 \1/p' tools/factory-tapes/manifest-v1.json > "$out/factory-tapes.txt"
+    [ "$(wc -l < "$out/factory-tapes.txt")" = "$(grep -c '"crc"' tools/factory-tapes/manifest-v1.json)" ] || { echo "factory-tapes.txt: not every source of manifest-v1.json" >&2; exit 1; }
     rev=$(git rev-parse --short=9 HEAD)
     if ! git diff --quiet HEAD; then rev="$rev-dirty"; fi
     printf 'chimera %s\nfirmware %s\n' "{{version}}" "$rev" > "$out/KIT"
