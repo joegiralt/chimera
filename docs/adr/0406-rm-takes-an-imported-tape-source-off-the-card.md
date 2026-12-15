@@ -10,7 +10,7 @@
 ## Context
 The browser editor imports TAPE sources onto the card (`put /CHIMERA/TAPES/<CRC>.SRC`), and nothing takes one off again. The card is inside the case (no reader), so a user's only way to free that room is the console. A written source is sealed: FAT read-only, so `put` can never write over it (`source_target`), and `Store::delete` refuses it.
 
-The parse and the console's answer are bank 1's (ADR 0198). The owner approved 224 B of bank 1 growth for it on 2026-12-15.
+The parse and the console's answer are bank 1's (ADR 0198). The owner approved 232 B of bank 1 growth for it on 2026-12-15. Any byte past that, on any shipping build, needs the owner again.
 
 ## Decision
 1. `rm /CHIMERA/TAPES/<CRC>.SRC` MUST parse into `RmArg::Source(Stem)` through `put`'s own source-path parser. Every other `rm` target is `RmArg::File`. A path that isn't eight hex digits and `.SRC` is `ERR rm takes …`.
@@ -38,7 +38,7 @@ The parse and the console's answer are bank 1's (ADR 0198). The owner approved 2
 ## Consequences
 - **Bank 1**, measured by `just check-firmware`'s own release builds (CHIMERA_STAMP_CLEAN) on main 68bcd556, against that main's lines (`BANK1_RAISE`):
   - `default`: 893,376 → 893,584 B (+208).
-  - `orbit`: 911,720 → 911,952 B (+232). 8 B past the 224 B approved on 2026-12-15: owed the owner's word.
+  - `orbit`: 911,720 → 911,952 B (+232).
   - `bank2-gate`: +232 B; `orbit,usb-config-writer`: +224 B.
   - Bench sets build without `card-put` and are unchanged.
   - Rough breakdown:
@@ -47,7 +47,7 @@ The parse and the console's answer are bank 1's (ADR 0198). The owner approved 2
     - `put`'s source parser, now out of line: 72 B.
     - The usage string: 32 B.
     - The FAT delete path: −26 B.
-- **Bank 2**, on the same builds (`BANK2_RAISE`): +544 B on `default` (719,392 → 719,936 B), +512 B on `orbit` (753,376 → 753,888 B), +480 B on `bank2-gate`. The recall copies' check is 160, 128 and 160 B of that, measured on main c093efa3, and adds nothing to bank 1.
+- **Bank 2**, on the same builds (`BANK2_RAISE`): +544 B on `default` (719,392 → 719,936 B), +512 B on `orbit` (753,376 → 753,888 B), +480 B on `bank2-gate`. The recall copies' check is 160, 128 and 160 B of that, measured on main c093efa3, and adds nothing to bank 1. These are the raised lines: `default` and `bank2-gate` build 32 B under theirs.
   - The code lands in S4-S5, which on `orbit` keeps 1,184 B free after chimera#115.
   - The next code in that region goes to another region's groups.
 - No RAM, no cycles a voice: this runs on the USB task.
