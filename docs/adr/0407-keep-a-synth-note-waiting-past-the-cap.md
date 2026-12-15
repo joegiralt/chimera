@@ -3,10 +3,10 @@
 
 # 0407. Keep a synth note waiting past the cap
 
-- **Status:** Proposed (2026-12-15)
-- **Deciders:** owner (the wait against the overrun: owed), firmware
+- **Status:** Accepted (2026-12-15)
+- **Deciders:** owner (the wait against the overrun), firmware
 - **Applies to:** `chimera-engine/src/instrument/onsets.rs` (`onset_in`, `WAIT_CAP`), `chimera-core/tests/strike_burst_test/main.rs`
-- **Would supersede in part:** [0366](0366-a-blocks-live-note-ons-start-as-its-room-allows.md) decision 2 (a note-on plays anyway once note-ons have waited `WAIT_CAP` blocks) and [0383](0383-bill-drum-hits-starts-and-the-bus-tails-from-the-0-4-1-unit.md) decision 7 (a synth note past the cap still starts)
+- **Supersedes in part:** [0366](0366-a-blocks-live-note-ons-start-as-its-room-allows.md) decision 2 (a note-on plays anyway once note-ons have waited `WAIT_CAP` blocks) and [0383](0383-bill-drum-hits-starts-and-the-bus-tails-from-the-0-4-1-unit.md) decision 7 (a synth note past the cap still starts)
 
 ## Context
 ADR 0366 paces a burst of live note-ons by the block's room and caps the wait: after four blocks of waiting, the fifth takes every synth note whatever its load. It called that the owner's trade: the block may shed or overrun, but no key starts more than about 5 ms late. Its table gave the block as modelled only (103 % to 191 %); nothing was read on the unit.
@@ -56,7 +56,7 @@ The model does not read that block. It bills a key that steals or is refused as 
 - **Sound:** which notes sound and what each renders are unchanged; only start times move, and the shed voice stays.
 - **Bank 1:** unchanged (`onset_in` is bank 2's; `check-bank1` and `check-bank2` hold their lines).
 - **Known limits that stay:** one key layered on six Parts is six starts in its block, which pacing cannot split (models 103.5 % MODAL, 88 % ALGO, 79 % VA on rev V; the unit reads 86 %, 72 % and 67 %, no overrun). Two layered VA Parts under fourteen keys read 98 % and shed once with no overrun, on main and with this decision (no cap's block in it): `VA_START` reads under the unit (0366's test says so); not filed.
-- **Owed:** the owner's word on the trade (a chord of ten keys and more smeared over up to 17 ms, against a click and a lost voice). Rev Y is modelled, not read.
+- **The trade:** the owner took a chord of ten keys and more smeared over up to 17 ms over a click and a lost voice (2026-12-15). Rev Y is modelled, not read.
 
 ## Sources
 ADR 0273, 0366, 0383. chimera#117. `chimera-core/tests/strike_burst_test/main.rs`.
