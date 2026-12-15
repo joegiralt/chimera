@@ -30,6 +30,7 @@ use crate::preset::Sound;
 use crate::project::{
     Loads, Origin, PartFrom, PartId, PartSource, SlotId, SoundStatus, sound_status,
 };
+use crate::storage::Stem;
 
 /// A Part's recall copy: the edited Sound it left, and where it left it.
 pub struct Recall {
@@ -98,6 +99,25 @@ fn from_of(o: Origin) -> PartFrom {
 }
 
 impl UiState {
+    /// Whether a Part's recall copy plays source `stem` and can still come
+    /// back: nothing else has loaded the Part since. A copy whose slot
+    /// holds another Sound now counts too, as that slot can be put back.
+    pub fn recalls_source(&self, stem: Stem) -> bool {
+        if !self.cc.built().is_some_and(|ui| ui.recall_ready) {
+            return false;
+        }
+        // SAFETY: `recall_ready` says `recalls` wrote every copy through
+        // this pointer, which is this slot's alone; `&self` borrows the
+        // slot, and only `recalls`, on `&mut`, writes them.
+        let copies = unsafe { &*self.cc.recall.cast::<[Recall; MAX_PARTS]>() };
+        PartId::ALL.into_iter().any(|part| {
+            let copy = &copies[part.index()];
+            copy.from.is_some()
+                && copy.loads == self.project.part(part).loads()
+                && copy.sound.source_ref().is_some_and(|at| at.stem() == stem)
+        })
+    }
+
     /// Before this pass's messages: the pipes learn PROGRAM IN.
     pub(super) fn programs_published(&mut self) {
         self.cc.heard = 0;

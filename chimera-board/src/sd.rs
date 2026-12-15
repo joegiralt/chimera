@@ -424,7 +424,7 @@ pub(crate) fn rm_source(
     stem: chimera_core::storage::Stem,
     out: &mut dyn core::fmt::Write,
 ) -> core::fmt::Result {
-    chimera_core::console::rm_source(stem, ui.project(), store, out)
+    chimera_core::console::rm_source(stem, ui, store, out)
 }
 
 /// Wakes the card IRQ. It stays masked until the streaming DMA's init, so

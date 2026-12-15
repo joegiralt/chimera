@@ -204,8 +204,8 @@ pub enum StoreError {
     VolumeChanged(VolumeId),
     /// The file's chain or length is inconsistent: a file error, not a card fault.
     Corrupt,
-    /// The file is marked read-only on the card: nothing rewrites or
-    /// deletes it. A file error, not a card fault.
+    /// The file is marked read-only on the card: nothing rewrites it, and
+    /// only `DeleteSource` deletes it. A file error, not a card fault.
     ReadOnly,
     Io,
     /// The streams held the card bus past the UI's wait: nothing was sent,

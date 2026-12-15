@@ -15,16 +15,28 @@ use chimera_core::console::{
 use chimera_core::dsp::tape_engine::read::Shape;
 use chimera_core::name::SoundName;
 use chimera_core::params::EngineType;
-use chimera_core::project::{PartFrom, PartId, PartSource, SourceRef};
+use chimera_core::preset::Sound;
+use chimera_core::project::{PartFrom, PartId, PartSource, SlotId, SourceId, SourceRef};
 use chimera_core::storage::{
     Card, SourceHead, SourceLayout, Stem, WholeShape, source_crc, source_name, write_descriptor,
     write_source,
 };
 use chimera_core::ui::UiState;
 use chimera_core::ui::theme_settings::{ThemeSettings, palette};
+#[cfg(feature = "midi-map")]
+use chimera_core::{
+    MidiChannel,
+    midi_in::{CtrlEvent, Port},
+    ui::midi_settings::MidiSettings,
+};
 use chimera_hal::FB_SIZE;
 use chimera_hal::store::{DeleteSource, Store, StoreError};
 use chimera_hal::testkit::MemStore;
+#[cfg(feature = "midi-map")]
+use chimera_midi::{
+    ctl::Ctl,
+    value::{Channel, U7},
+};
 
 /// The unit over a UI and a card, as the shells give `rm_source`.
 struct Unitish<'a> {
@@ -66,7 +78,7 @@ impl Unit for Unitish<'_> {
         Some(self.card)
     }
     fn rm_source(&mut self, stem: Stem, out: &mut dyn std::fmt::Write) -> Option<std::fmt::Result> {
-        Some(rm_source(stem, self.ui.project(), self.card, out))
+        Some(rm_source(stem, self.ui, self.card, out))
     }
 }
 
@@ -154,6 +166,21 @@ impl Rig {
         found
     }
 
+    /// Program `program` heard on channel `channel`, counted from 0.
+    #[cfg(feature = "midi-map")]
+    fn program(&mut self, channel: u8, program: u8) {
+        let change = Ctl::Program {
+            bank: None,
+            program: U7::new(program).unwrap(),
+        };
+        let heard = CtrlEvent::Ctl(Channel::new(channel).unwrap(), change);
+        self.ui.hear_ccs(
+            [(Port::Din, heard)].into_iter(),
+            chimera_hal::Ms(1_000),
+            true,
+        );
+    }
+
     /// Part `part` on TAPE's INIT, playing `head`'s source.
     fn plays(&mut self, part: PartId, head: &SourceHead) {
         self.ui.load_for_test(PartSource {
@@ -162,6 +189,13 @@ impl Rig {
         });
         self.ui.project_mut().edit_part(part).sound.source = Some(head.sref.into());
     }
+}
+
+/// TAPE's INIT, playing `head`'s source if given.
+fn tape_sound(head: Option<&SourceHead>) -> Sound {
+    let mut sound = Sound::init(EngineType::Tape);
+    sound.source = head.map(|head| head.sref.into());
+    sound
 }
 
 fn parse_line(line: &[u8]) -> Result<Request, Refusal> {
@@ -232,6 +266,73 @@ fn a_source_the_pool_holds_stays() {
         "ERR rm: the open project uses it\n"
     );
     assert!(rig.on_card(stem));
+}
+
+/// The slot's Sound alone keeps it: no Part plays it and the pool doesn't
+/// hold it.
+#[test]
+fn a_source_a_pool_sound_plays_stays() {
+    let src = source(6, 4_000);
+    let stem = src.0.sref.stem();
+    let mut rig = Rig::new(&[&src]);
+    let slot = SlotId::ALL[100];
+    let sound = tape_sound(Some(&src.0));
+    rig.ui.project_mut().pool_store(slot, &sound).unwrap();
+    assert!(
+        SourceId::ALL
+            .iter()
+            .all(|&id| rig.ui.project().pool().source(id).is_none())
+    );
+    assert_eq!(
+        rig.console(&rm_line(stem)),
+        "ERR rm: the open project uses it\n"
+    );
+    assert!(rig.on_card(stem));
+    rig.ui.project_mut().pool_clear(slot).unwrap();
+    assert_eq!(rig.console(&rm_line(stem)), "OK\n");
+}
+
+/// A program change keeps the edited Sound it leaves, to bring back
+/// (ADR 0224). PURGE doesn't count that copy; `rm` does, until another
+/// load of the Part drops it.
+#[cfg(feature = "midi-map")]
+#[test]
+fn a_source_a_recall_copy_plays_stays_until_the_copy_goes() {
+    let src = source(7, 4_000);
+    let stem = src.0.sref.stem();
+    let mut rig = Rig::new(&[&src]);
+    let part = PartId::ALL[2];
+    for slot in [SlotId::ALL[0], SlotId::ALL[1]] {
+        let sound = tape_sound(None);
+        rig.ui.project_mut().pool_store(slot, &sound).unwrap();
+    }
+    rig.ui.project_mut().edit_part(part).mix.channel = MidiChannel::new(3).unwrap();
+    rig.ui.set_midi(MidiSettings::DEFAULT.with_program_in(true));
+    rig.program(3, 0);
+    rig.ui.project_mut().edit_part(part).sound.source = Some(src.0.sref.into());
+    rig.program(3, 1);
+    rig.ui.project_mut().purge_unused_sources(0);
+    assert!(!source_used(rig.ui.project(), stem), "only the copy has it");
+    assert_eq!(
+        rig.console(&rm_line(stem)),
+        "ERR rm: the open project uses it\n"
+    );
+    assert!(rig.on_card(stem));
+    // Back, the Part plays it again; away, the copy holds it again.
+    rig.program(3, 0);
+    assert_eq!(
+        rig.ui.project().part(part).sound.source_ref(),
+        Some(src.0.sref)
+    );
+    rig.program(3, 1);
+    assert_ne!(rig.console(&rm_line(stem)), "OK\n");
+    // Any other load of the Part drops the copy.
+    rig.ui.load_for_test(PartSource {
+        part,
+        from: PartFrom::Init(EngineType::Tape),
+    });
+    rig.ui.project_mut().purge_unused_sources(0);
+    assert_eq!(rig.console(&rm_line(stem)), "OK\n");
 }
 
 #[test]

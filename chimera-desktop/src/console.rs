@@ -203,12 +203,7 @@ impl Unit for DeskUnit<'_> {
         out: &mut dyn std::fmt::Write,
     ) -> Option<std::fmt::Result> {
         let files = self.files.as_deref_mut()?;
-        Some(chimera_core::console::rm_source(
-            stem,
-            self.ui.project(),
-            files,
-            out,
-        ))
+        Some(chimera_core::console::rm_source(stem, self.ui, files, out))
     }
 }
 
