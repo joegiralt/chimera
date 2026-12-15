@@ -3,10 +3,10 @@
 
 # 0404. Credit a voice's bill for the stages its Sound skips
 
-- **Status:** Proposed (2026-12-14)
+- **Status:** Accepted (2026-12-15)
 - **Deciders:** owner (12 voices, phase 3: lower the bills to what the unit reads, sound-identical only), firmware (the terms)
 - **Applies to:** `chimera-engine/src/dsp/voice/gate/kern/credit.rs`, `chimera-engine/src/dsp/voice/gate.rs` (`GateCost`), `chimera-engine/src/dsp/voice/cost.rs` (`Voice::cost`, `Voice::start_slack`), `chimera-engine/src/instrument/onsets.rs`, `chimera-engine/src/instrument/sym_admit.rs` (`passing_in`), `chimera-desktop/tests/sound_bill_test.rs`
-- **Would supersede in part:** [0362](0362-sound-identical-loops-for-sines-envelope-b-and-the-open-filter.md) (its bills wait for rows), [0373](0373-run-no-env-or-lfo-that-no-route-reads.md) decision 3, [0374](0374-clean-lp4s-cascade-idles-while-fully-open.md) decision 4 (the figure)
+- **Supersedes in part:** [0362](0362-sound-identical-loops-for-sines-envelope-b-and-the-open-filter.md) (its bills wait for rows), [0373](0373-run-no-env-or-lfo-that-no-route-reads.md) decision 3, [0374](0374-clean-lp4s-cascade-idles-while-fully-open.md) decision 4 (the figure)
 
 ## Context
 ADR 0362, 0373, 0374 and 0375 made a voice run only what its Sound reads and left every bill where ADR 0343 put it, waiting for unit rows. The rows were read on the 0.4.1 unit (rev V at 480 MHz, 12 voices, 2026-12-14; ROUTING and ALGO benches). A bare 1 OP voice reads 333 against a bill of 513, but no constant can be dropped: with all six modulators read, CLEAN's cascade run and five silent operators prepared the same voice reads 563. Rows that skip nothing sit near their bills (SEM 449 of 523, LP24 HOT 468 of 548).
