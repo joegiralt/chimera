@@ -53,7 +53,10 @@ pub const VARIED_START: Cost = Cost(80);
 /// and NONE note, 77, in the cap's block; rounded up to 5. A started
 /// hit's is in `DRUM_START`.
 pub const PAD_READ: Cost = Cost(85);
-pub const VA_START: f64 = 70.0;
+/// A VA voice's start (ADR 0408): fitted to the unit's bursts of one to
+/// eight keys from silence at ADR 0404's and 0405's bills (rev V,
+/// 2026-12-15), which 70, fitted over the older bills, read up to 4 under.
+pub const VA_START: f64 = 115.0;
 pub const PLUCK_START: f64 = 165.0;
 pub const PLUCK_LINE: f64 = 0.76;
 /// The longest line a pluck fills, samples: `MAX_STRING_DELAY`.
