@@ -19,7 +19,8 @@ use ab::{copy, slot};
 use chimera_core::console::{SweepAsk, ask_sweep};
 use chimera_core::storage::boot_sweep;
 use chimera_hal::store::{
-    DOUBT_HALT, Dir, FileName, Mark, Store, StoreError, Sweep, SweepRun, Then, Trigger, VolumeId,
+    DOUBT_HALT, DeleteSource, Dir, FileName, Mark, Store, StoreError, Sweep, SweepRun, Then,
+    Trigger, VolumeId,
 };
 use image::{Cut, CutDisk, DiskError, RamDisk, Tear, fat_check, with_clusters};
 use probe::{log, marks_for, probed};
@@ -30,6 +31,11 @@ const CLUSTERS: u32 = 4_200;
 
 fn name(stem: &[u8]) -> FileName {
     FileName::new(Dir::Chimera, stem, b"BIN").unwrap()
+}
+
+/// A sealed TAPE source.
+fn source_file() -> FileName {
+    FileName::new(Dir::Tapes, b"00C0FFEE", b"SRC").unwrap()
 }
 
 fn mark_file() -> FileName {
@@ -47,7 +53,7 @@ fn boot<D: embedded_sdmmc::BlockDevice<Error = DiskError>>(disk: &Rc<D>) -> Swee
     boot_sweep(&mut probed(disk), Sweep::Free, &mut marks_for(&**disk))
 }
 
-/// `/CHIMERA` holding `OLD.BIN`, its mark made clean by a settled sweep.
+/// `/CHIMERA` holding `OLD.BIN` and a sealed source, its mark made clean by a settled sweep.
 fn clean_card() -> RamDisk {
     let disk = Rc::new(with_clusters(CLUSTERS, 0x3A7C));
     let mut s = probed(&disk);
@@ -55,6 +61,10 @@ fn clean_card() -> RamDisk {
     s.make_dir(vol, Dir::Chimera).unwrap();
     s.write(vol, name(b"OLD"), &mut |w| w.put(&[7; 3_000]))
         .unwrap();
+    s.make_dir(vol, Dir::Tapes).unwrap();
+    s.write(vol, source_file(), &mut |w| w.put(&[3; 3_000]))
+        .unwrap();
+    s.seal(vol, source_file()).unwrap();
     assert_eq!(s.mark(vol), Ok(Mark::Missing));
     let run = boot(&disk);
     assert!(
@@ -74,7 +84,7 @@ fn clean_card() -> RamDisk {
 /// The changes a save or a put makes, each on `vol`.
 type Change = fn(&mut probe::Probed<CutDisk>, VolumeId) -> Result<(), StoreError>;
 
-const CHANGES: [(&str, Change); 4] = [
+const CHANGES: [(&str, Change); 5] = [
     ("a new file", |s, v| {
         s.write(v, name(b"NEW"), &mut |w| w.put(&[1; 40 * 512]))
             .map(|_| ())
@@ -85,6 +95,9 @@ const CHANGES: [(&str, Change); 4] = [
     }),
     ("a delete", |s, v| s.delete(v, name(b"OLD"))),
     ("a directory", |s, v| s.make_dir(v, Dir::Projects)),
+    ("a sealed source's rm", |s, v| {
+        s.delete_source(v, source_file())
+    }),
 ];
 
 /// How many writes `change` makes on a clean card, the mark's two
@@ -290,6 +303,28 @@ fn a_dirty_mark_outlives_finished_changes() {
         }
     ));
     assert_eq!(mark_of(&disk), Mark::Clean);
+}
+
+/// A mark that stopped or owes a sweep says the same after any change, a
+/// source's `rm` too: only a sweep or an ask moves it.
+#[test]
+fn a_change_leaves_every_other_mark_as_it_is() {
+    use chimera_fat::mark::{asked, doubted, unfinished};
+    for (block, mark) in [
+        (unfinished(), Mark::Unfinished),
+        (doubted(DOUBT_HALT), Mark::Doubted(DOUBT_HALT)),
+        (asked(1), Mark::Asked(1)),
+    ] {
+        for (what, change) in CHANGES {
+            let disk = Rc::new(clean_card());
+            set_mark(&disk, &block);
+            let disk = slot(copy(&disk));
+            let mut store = probed(&disk);
+            let vol = store.mount().unwrap();
+            change(&mut store, vol).unwrap();
+            assert_eq!(mark_of(&disk), mark, "{what}");
+        }
+    }
 }
 
 #[test]
