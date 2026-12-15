@@ -36,7 +36,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         fs::write(&out, [])?;
         return Ok(());
     }
-    let target_dir = root.join("target").join("flasher");
+    // `release-bin`'s wrapper (ADR 0388) reaches this build, but Cargo can't
+    // see it: a directory of its own, so a blob built without it is never reused.
+    println!("cargo:rerun-if-env-changed=RUSTC_WRAPPER");
+    let dir = match env::var_os("RUSTC_WRAPPER") {
+        Some(_) => "flasher-wrapped",
+        None => "flasher",
+    };
+    let target_dir = root.join("target").join(dir);
     // A gate build's flasher carries the gate's card fault (G6).
     let features = if env::var_os("CARGO_FEATURE_BANK2_GATE").is_some() {
         "image,gate"
