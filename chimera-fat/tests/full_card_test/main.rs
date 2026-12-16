@@ -108,7 +108,7 @@ fn a_full_stock_card_boots() {
                     let seen = boot(&disk, mid_block, last);
                     let what = format!("{clusters} clusters, {deepest:?}, boot {number}: {seen:?}");
                     assert_eq!(seen.note, None, "{what}");
-                    let most = if number == 1 { 11_500 } else { 500 };
+                    let most = if number == 1 { 15_500 } else { 500 };
                     assert!(seen.ms < most, "{what}");
                     assert!(number == 1 || seen.reads < 1_000, "{what}");
                 }
@@ -203,7 +203,7 @@ fn a_read_cut_off_mid_block_is_not_no_card() {
     assert!(missed.is_empty(), "no card after a cut read: {missed:?}");
 }
 
-/// The simulated unit reads at the owner's unit's speed (ADR 0094).
+/// The simulated unit reads at the owner's unit's speed (ADR 0410).
 #[test]
 fn a_block_takes_what_the_unit_measured() {
     let disk = empty_card(GB16);
@@ -216,6 +216,6 @@ fn a_block_takes_what_the_unit_measured() {
         panic!("{seen:?}");
     };
     let (compare, count) = (swept.stats.compare_ms, swept.stats.count_ms);
-    assert!((3_100..3_300).contains(&compare), "compare {compare} ms");
-    assert!((1_500..1_700).contains(&count), "count {count} ms");
+    assert!((3_700..4_000).contains(&compare), "compare {compare} ms");
+    assert!((1_750..1_950).contains(&count), "count {count} ms");
 }
