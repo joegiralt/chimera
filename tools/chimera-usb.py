@@ -7,6 +7,9 @@
     python3 chimera-usb.py <cmd> [<arg>]     help, status, shot [raw], ls maps, rm|get /CHIMERA/MAPS/<stem>;
                                                    rm also /CHIMERA/TUNINGS/<NAME>.SCL|KBM and /CHIMERA/TAPES/<CRC>.SRC
                                                    (an imported source the open project does not use)
+    python3 chimera-usb.py sweep                   check the card for lost space: the unit restarts to do it
+                                                   (leave it on), and `status` then shows the result; refused
+                                                   over unsaved changes
     python3 chimera-usb.py get <remote> <local>    the file `get` reads, checked and written to <local>
     python3 chimera-usb.py put <local> <remote>
                                                    a controller map onto the card as /CHIMERA/MAPS/<stem>.A
@@ -404,6 +407,7 @@ def first_wait(line: str) -> float:
         "rm": LS_WAIT_S,
         "get": LS_WAIT_S,
         "bank1": BANK1_WAIT_S,
+        "sweep": LS_WAIT_S,
     }
     return waits.get((line.split() or [""])[0], SILENCE_S)
 
@@ -1359,7 +1363,7 @@ def on_players_card(remote: str) -> bool:
 def players(argv) -> bool:
     """A command this tool takes; the rest are `chimera-tools usb`'s."""
     word = argv[0].lower()
-    if word in ("help", "status", "shot", "update", "tuning", "put"):
+    if word in ("help", "status", "shot", "update", "tuning", "put", "sweep"):
         return True
     if word == "ls":
         return [arg.lower() for arg in argv[1:]] == ["maps"]

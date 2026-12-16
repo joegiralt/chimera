@@ -355,6 +355,7 @@ fn release_ships_the_orbit_bin_and_its_bk2() {
     // No zips a variant; the update tool ships as 0.4.0 shipped it.
     assert!(!body.contains("zip -qX"), "{body}");
     assert!(body.contains(r#""$out/chimera-usb.py""#), "{body}");
+    assert!(body.contains(r#"VERSION = \"$V\""#), "{body}");
 }
 
 #[test]
