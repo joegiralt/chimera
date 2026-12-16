@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- describe ----
+// describe
 
 #[test]
 fn describe_walks_every_engine() {

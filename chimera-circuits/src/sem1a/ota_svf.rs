@@ -31,7 +31,7 @@ use crate::FS;
 use crate::util::sig::resample_poly;
 use std::f64::consts::PI;
 
-// ------------------------------------------------------------ the circuit
+// the circuit
 
 /// Volts at one SEM input for digital 1.0 (a VCO saw at the mixer's top;
 /// our assumption, the schematic prints no saw level).
@@ -162,7 +162,7 @@ pub fn sem_k(res: f64, floor: f64) -> f64 {
     (clean_k(res as f32) as f64).max(floor)
 }
 
-// --------------------------------------------------------------- the case
+// the case
 
 /// A render's input and controls, per 48 kHz sample.
 #[derive(Clone)]
@@ -180,7 +180,7 @@ pub struct Case {
     pub floor: f64,
 }
 
-// ------------------------------------------------------------- reference
+// reference
 
 /// The equations solved well: ×`os`, trapezoidal, Newton on (bp, lp).
 pub struct Model {
@@ -265,7 +265,7 @@ impl Model {
     }
 }
 
-// ------------------------------------------------------------- candidate
+// candidate
 
 /// Where the diodes read BP from inside the linear solve.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -365,7 +365,7 @@ impl Sem {
     }
 }
 
-// ------------------------------------------------------------ the A/B set
+// the A/B set
 
 /// The lab's RES settings; RES 1 is where the floor shows.
 pub const RES: [f64; 4] = [0.0, 0.5, 0.85, 1.0];

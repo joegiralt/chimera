@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- part ----
+// part
 
 #[test]
 fn part_follows_as_its_key_does() {

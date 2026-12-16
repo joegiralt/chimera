@@ -71,7 +71,7 @@ fn listed(texts: &[String]) -> BTreeSet<String> {
         .collect()
 }
 
-// ---- addresses ----
+// addresses
 
 #[test]
 fn part_and_bus_addresses_parse_and_bad_ones_are_refused() {
@@ -103,7 +103,7 @@ fn part_and_bus_addresses_parse_and_bad_ones_are_refused() {
     }
 }
 
-// ---- describe ----
+// describe
 
 #[test]
 fn the_mixer_walks_its_shared_pages_then_each_parts() {
@@ -248,7 +248,7 @@ fn every_mixer_cell_in_every_reverb_type_is_described_and_reads_as_the_box() {
     assert!(n > 300, "{n}");
 }
 
-// ---- set and get ----
+// set and get
 
 #[test]
 fn a_parts_set_lands_on_its_part_and_leaves_the_box() {
@@ -281,7 +281,7 @@ fn reserves_past_the_pool_are_refused_as_the_box_refuses_them() {
     assert_eq!(get(&mut f, "PART3.RESERVE").0, 0.0);
 }
 
-// ---- since ----
+// since
 
 /// `ed since <n>`'s lines, its new number, whether more is owed, and its
 /// bytes.
@@ -408,7 +408,7 @@ fn the_mixer_copy_holds_its_slots() {
     assert_eq!(ed_slots_used(Schema::Mixer), ED_MIXER_SLOTS);
 }
 
-// ---- the schema hash ----
+// the schema hash
 
 /// A schema's token, as `ed describe` takes it.
 fn token(s: Schema) -> String {

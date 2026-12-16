@@ -6,7 +6,7 @@ use chimera_core::dsp::filter::FilterMode;
 use super::{Knobs, Machine};
 use crate::drums::parts::*;
 
-// ---------------------------------------------------------------- burst
+// burst
 
 /// Noise under a schedule of bursts or grains, through a band-pass:
 /// TONE CLAP and BODY SHAKER.

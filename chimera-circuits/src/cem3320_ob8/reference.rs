@@ -157,7 +157,7 @@ impl Reference {
         let (io, dio) = ota(p8, icr, ch);
         for k in 0..4 {
             let (n, v, y) = (z[n_(k)], z[v_(k)], z[y_(k)]);
-            // --- diode node
+            // diode node
             let mut fr = (y - n) / ch.rf;
             j[n_(k)][y_(k)] += 1.0 / ch.rf;
             j[n_(k)][n_(k)] -= 1.0 / ch.rf;
@@ -185,7 +185,7 @@ impl Reference {
             let dicn_dn = dicn * if id > 0.0 { did } else { 0.0 };
             f[n_(k)] = fr + nz.node[k] - id - icn / ch.beta;
             j[n_(k)][n_(k)] -= did + dicn_dn / ch.beta;
-            // --- cap node: the mirror sources G·I_REF, the antilog
+            // cap node: the mirror sources G·I_REF, the antilog
             // transistor sinks I_C, both with Early, both saturating.
             let vr = 6.9 + ch.vbe0;
             let ip = g * ch.i_ref * (1.0 + (vr - v) / ch.va_p);
@@ -203,7 +203,7 @@ impl Reference {
             f[v_(k)] = i_cap - ic_new;
             j[v_(k)][v_(k)] += di_dv - dic_dv;
             j[v_(k)][n_(k)] -= dicn_dn * early;
-            // --- buffer: y = v − V_BE(I0 + I_load)
+            // buffer: y = v − V_BE(I0 + I_load)
             let mut il = (y - n) / ch.rf;
             let mut dil = [(y_(k), 1.0 / ch.rf), (n_(k), -1.0 / ch.rf), (P8, 0.0)];
             if k < 3 {
@@ -223,7 +223,7 @@ impl Reference {
                 j[y_(k)][c] += VT / ie * d;
             }
         }
-        // --- pin 8
+        // pin 8
         let (i8n, di8) = if dc || ch.c8 == 0.0 {
             (0.0, 0.0)
         } else {

@@ -160,7 +160,7 @@ fn fm_at(fm: Option<&Blk>, i: usize) -> f32 {
     fm.map_or(1.0, |b| (1.0 + 4.0 * b[i]).max(0.0))
 }
 
-// ---------------------------------------------------------------- body
+// body
 
 /// A swept sine: TONE KICK's, TOM's and SNARE's body, PLAIN SINE.
 pub(super) struct Swept {

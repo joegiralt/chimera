@@ -148,9 +148,7 @@ fn fitted(n: DelayNote, bpm: f64) -> (f64, i8) {
     (ms * f64::from(FS) / 1000.0, halved)
 }
 
-// ---------------------------------------------------------------------------
 // FREE
-// ---------------------------------------------------------------------------
 
 /// The settings `delay_tape_hash_test` moves through, TIME twice.
 fn moving(b: usize) -> DelayParams {
@@ -202,9 +200,7 @@ fn free_plays_the_same_at_any_tempo_and_note() {
     }
 }
 
-// ---------------------------------------------------------------------------
 // The note's time
-// ---------------------------------------------------------------------------
 
 /// A click comes back a note later, at 60, 90, 120, 140 and 174 BPM, for
 /// every note in the list: on the sample where the note is whole samples,
@@ -322,9 +318,7 @@ fn eight_repeats_stay_on_the_grid() {
     }
 }
 
-// ---------------------------------------------------------------------------
 // The fold
-// ---------------------------------------------------------------------------
 
 /// 1/4 through a sweep from 123 BPM down to 118 and back, a grid step
 /// every 20 ms: it halves once, under 120 BPM, and comes back whole once,
@@ -397,9 +391,7 @@ fn a_note_plays_the_same_however_it_was_reached() {
     }
 }
 
-// ---------------------------------------------------------------------------
 // GRAIN
-// ---------------------------------------------------------------------------
 
 /// GRAIN's repeat follows the note: a click comes back from the grains a
 /// note later (within the read's four taps), at three tempos, halved
@@ -437,9 +429,7 @@ fn grain_repeats_on_the_note() {
     }
 }
 
-// ---------------------------------------------------------------------------
 // Tempo changes
-// ---------------------------------------------------------------------------
 
 const HZ: f32 = 440.0;
 
@@ -617,9 +607,7 @@ fn grain_takes_a_tempo_change_without_a_click() {
     }
 }
 
-// ---------------------------------------------------------------------------
 // What is stored
-// ---------------------------------------------------------------------------
 
 /// The FX's delay as a `Blocks`, for the codec.
 struct Fx<'a>(&'a mut FxParams);
@@ -716,9 +704,7 @@ fn an_old_project_loads_free() {
     );
 }
 
-// ---------------------------------------------------------------------------
 // Cost
-// ---------------------------------------------------------------------------
 
 /// The delay's host cost, ns a block, best of five runs of 20,000 blocks
 /// over the plucks: FREE and SYNC, steady and with the tempo always

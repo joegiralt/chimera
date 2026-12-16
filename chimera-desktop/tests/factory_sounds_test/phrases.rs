@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- Phrase auditions ----
+// Phrase auditions
 
 /// Every phrase lies within its bars (four; `sweep` 8 to 16), each note
 /// sounding, and stays inside MIDI from any plausible home note (C1 to C6).

@@ -10,7 +10,7 @@ use chimera_core::dsp::voice_fx::fold;
 use chimera_core::dsp::{fast_sin_turns, lpg};
 use chimera_core::{MidiNote, Velocity};
 
-// ------------------------------------------------------------ LPG BONGO
+// LPG BONGO
 
 /// FM's ratios, stepped.
 const BONGO_RATIOS: [f32; 8] = [0.5, 1.0, 1.5, 2.0, 2.76, 3.0, 3.5, 5.4];

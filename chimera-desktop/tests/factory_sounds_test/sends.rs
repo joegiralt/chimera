@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- Sends (ADR 0123) and ENV 1's attack ----
+// Sends (ADR 0123) and ENV 1's attack
 
 /// RMS of `x[a..b]`.
 fn rms(x: &[f32], a: usize, b: usize) -> f32 {

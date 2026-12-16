@@ -213,7 +213,7 @@ impl Ar {
     }
 }
 
-// ---------------------------------------------------------------- kick
+// kick
 
 /// VOX KICK, "b" / "bm": a lip pop, then a voiced "oo" at the pitch as it
 /// drops, over a swept sine for the weight.
@@ -270,7 +270,7 @@ fn soft(x: f32) -> f32 {
     x / (1.0 + x.abs() * 0.3)
 }
 
-// --------------------------------------------------------------- snare
+// snare
 
 /// VOX SNARE, "pf" / "k" / "psh": a plosive burst, then breath through
 /// three NOIS bands (F2, F3 and an "s" over them) as the vowel glides
@@ -339,7 +339,7 @@ impl Machine for Snare {
     }
 }
 
-// ----------------------------------------------------------------- hat
+// hat
 
 /// VOX HAT, "ts" / "t" / open "tsss": a "t" tick, then hiss through NOIS
 /// bands on F2 and F3 high up (the vowel tilts "tsh" to "tss") and an air
@@ -392,7 +392,7 @@ impl Machine for Hat {
     }
 }
 
-// --------------------------------------------------------------- click
+// click
 
 /// VOX CLICK, "ka" / a tongue click: the tongue's pop rings two modes of
 /// the mouth's cavity, a breath of "k" through a NOIS band, and a tiny
@@ -457,7 +457,7 @@ impl Machine for Click {
     }
 }
 
-// ------------------------------------------------------------ renders
+// renders
 
 use super::machines::{Id, spec};
 use super::{Out, Setting, add_at, knob_map, knobs, run_hit};

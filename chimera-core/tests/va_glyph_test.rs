@@ -404,7 +404,7 @@ fn va_gauges_are_still_and_keyed_on_what_they_read() {
     );
 }
 
-// --- The page, drawn ---
+// The page, drawn
 
 /// The test unit: TEAL, BLACK −2, dark or INVERT.
 fn shoot(ui: &UiState, name: &str) -> Fb {
@@ -515,7 +515,7 @@ fn every_mode_word_fits_beside_the_scope() {
     assert_eq!(components::layout("PHASE", &gauge), Layout::SmallBeside);
 }
 
-// --- SHAPE's picture (private #980) ---
+// SHAPE's picture (private #980)
 
 /// FNV-1a over the scope's own box: clear of the hint line under it,
 /// whose words follow the build's features.

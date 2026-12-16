@@ -7,7 +7,7 @@ use crate::util::measure::db;
 use crate::util::sig::fft;
 use rustfft::num_complex::Complex64;
 
-// ------------------------------------------------------------ responses
+// responses
 
 /// A held note's frames: (centre s, RMS, harmonic amplitudes k·f0 < fmax).
 pub fn frames(x: &[f64], f0: f64, len: usize, hop: usize, fmax: f64) -> Vec<(f64, f64, Vec<f64>)> {

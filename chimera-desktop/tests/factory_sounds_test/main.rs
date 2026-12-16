@@ -72,7 +72,7 @@ fn fails(text: &str, line: usize, what: &str) {
     );
 }
 
-// ---- QA before UAT (spec § 4) ----
+// QA before UAT (spec § 4)
 
 use chimera_core::part::PartMode;
 use chimera_desktop::factory_sounds::phrase::{self, Plan};

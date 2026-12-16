@@ -13,9 +13,7 @@ use crate::ui::block_def::{BlockDef, ChainBlock, ChainDef2, ParamSlot, VizType};
 use crate::ui::op_page::ALGO_OP_PAGES;
 use crate::ui::page::PageLayout;
 
-// ---------------------------------------------------------------------------
 // Algo engine: group pages, one parameter across operators 1–6 (spec § UI)
-// ---------------------------------------------------------------------------
 
 const fn op_row(id: ParamId) -> [ParamSlot; 6] {
     [

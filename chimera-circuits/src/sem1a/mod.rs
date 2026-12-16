@@ -138,7 +138,7 @@ pub fn models() -> Vec<Entry> {
     ]
 }
 
-// ------------------------------------------------------------- measures
+// measures
 
 /// Mean |Δ| of third-octave levels over bands within 50 dB of the loudest
 /// of `r`, after matching the two in RMS: the labs' LSD (the crate's

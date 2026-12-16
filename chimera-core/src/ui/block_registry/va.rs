@@ -11,9 +11,7 @@ use crate::dsp::va::VaParams;
 use crate::ui::block_def::{BlockDef, ChainBlock, ChainDef2, ParamSlot, VizType};
 use crate::ui::page::PageLayout;
 
-// ---------------------------------------------------------------------------
 // VA engine pages (spec § Pages): VA, then OSC 1, OSC 2 and NOISE beneath it
-// ---------------------------------------------------------------------------
 
 /// VA, the home. Ids 87-89: free, under the focus table's top. AMOUNT
 /// reads BLEND, STAB STABILITY on the page (ADR 0129); their idents stay.
