@@ -633,7 +633,8 @@ release version *flags:
     cmp -s "$out/NRPN.json" docs/guide/NRPN.json || { echo "docs/guide/NRPN.json is stale: run just nrpn-guide" >&2; exit 1; }
     # It names the firmware it lists: this release, which is the workspace's version too.
     {{tools}} release-version "$V" "$out/NRPN.json"
-    cp tools/chimera-usb.py "$out/"
+    sed "s/^VERSION = \"dev\"/VERSION = \"$V\"/" tools/chimera-usb.py > "$out/chimera-usb.py"
+    [ "$(python3 -I "$out/chimera-usb.py" --version)" = "$V" ] || { echo "chimera-usb.py is not stamped $V" >&2; exit 1; }
     (cd "$out" && sha256sum CHIMERA.BIN CHIMERA.BK2 NRPN.json chimera-usb.py factory-v1.zip > SHA256SUMS)
     # Nothing private ships: exactly these assets, and none is a private
     # file (the bootloader, a dev chimera.bin or .bk2).

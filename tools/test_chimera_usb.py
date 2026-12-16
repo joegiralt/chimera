@@ -281,6 +281,15 @@ class Tool(unittest.TestCase):
             self.assertIn(b"chimera-tools usb " + " ".join(args).encode(), r.stderr)
             self.assertEqual(u.requests, [], args)
 
+    def test_sweep_is_a_players_command(self):
+        # The toast CARD NEEDS A CHECK asks for it.
+        asked = b"sweep asked: the next boot sweeps, restarting\nOK\n"
+        with FakeUnit({b"sweep\n": asked}) as u:
+            r = run_tool(["sweep"], u.target)
+        self.assertEqual((r.returncode, u.requests), (0, [b"sweep\n"]), r.stderr)
+        self.assertIn(b"the next boot sweeps", r.stdout)
+        self.assertEqual(tool.first_wait("sweep"), tool.LS_WAIT_S)
+
     def tty_sysfs(self, root, ttys):
         r = pathlib.Path(root)
         for dev, vid, pid, tty_, *product in ttys:
