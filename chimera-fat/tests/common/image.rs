@@ -381,6 +381,23 @@ pub fn fat32_layout(clusters: u32, serial: u32) -> RamDisk {
     d
 }
 
+/// A FAT32 card (type 0x0C) of `clusters` clusters of `per` blocks each,
+/// up to its empty root's first block: the blocks after, up to the second
+/// value's total, are all zeros. A real card's size without its RAM.
+pub fn fat32_head(clusters: u32, per: u8, serial: u32) -> (Vec<[u8; 512]>, u32) {
+    let fat_sz = fat32_size(clusters);
+    let head = PART_LBA + RESERVED32 + 2 * fat_sz + 1;
+    let total = head - 1 + clusters * u32::from(per);
+    let mut disk = vec![[0; 512]; head as usize];
+    mbr(&mut disk, 0x0C);
+    put32(&mut disk[0], 446 + 12, total - PART_LBA);
+    fat32_volume(&mut disk[PART_LBA as usize..], PART_LBA, serial, fat_sz);
+    let boot = &mut disk[PART_LBA as usize];
+    boot[13] = per;
+    put32(boot, 32, total - PART_LBA);
+    (disk, total)
+}
+
 /// A FAT32 card of 66 000 clusters, over the 65 525 floor.
 pub fn fat32(serial: u32) -> RamDisk {
     with_clusters(66_000, serial)

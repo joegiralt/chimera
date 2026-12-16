@@ -83,7 +83,9 @@ fn one_stale_sector_is_fat1_first_or_doubt() {
         );
         let mut s = probed(&disk);
         let vol = s.mount().unwrap();
-        let got = s.sweep(vol, Sweep::Free, &mut marks_for(&*disk)).unwrap();
+        let got = s
+            .sweep(vol, Sweep::Free, OWED, &mut marks_for(&*disk))
+            .unwrap();
         assert_eq!((got.lost, got.freed, got.healed), (2, 2, true), "{kind:?}");
         assert!(!got.settled(), "{kind:?}: only1 waits");
         let writes: Vec<u32> = log(&s).writes.borrow().iter().map(|&(b, _)| b).collect();

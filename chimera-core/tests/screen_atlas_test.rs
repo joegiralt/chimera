@@ -745,6 +745,11 @@ fn every_screen_renders() {
     splash::draw(&mut fb).unwrap();
     assert_eq!(fb.oob, 0);
     fb.dump("boot_splash");
+    let mut checking = Fb::new();
+    splash::draw_checking(&mut checking).unwrap();
+    assert_eq!(checking.oob, 0, "CHECKING CARD draws off screen");
+    assert!(checking.px != fb.px, "the splash says nothing of the check");
+    checking.dump("boot_splash_checking");
 
     for (name, note) in notes() {
         let mut ui = crate::screen::stack_ui();

@@ -77,6 +77,19 @@ fn status_has_the_sweep_after_boot() {
             format!("sweep free why dirty lost 6 freed 6 stale no healed no {TAIL} then failed"),
         ),
         (
+            SweepRun::Ran {
+                mode: Sweep::Free,
+                why: Trigger::Owed(Mark::Missing),
+                seen: Err((Doubt::TooLong, STATS)),
+                then: Then::GaveUp,
+            },
+            format!("sweep free why missing doubt too-long {TAIL} then unfinished"),
+        ),
+        (
+            SweepRun::Skipped(Mark::Unfinished),
+            "sweep skipped mark unfinished".to_string(),
+        ),
+        (
             SweepRun::Skipped(Mark::Clean),
             "sweep skipped mark clean".to_string(),
         ),

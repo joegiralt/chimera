@@ -47,17 +47,29 @@ pub fn draw<D: DrawTarget<Color = Rgb565>>(d: &mut D) -> Result<(), D::Error> {
     // The build's version and hash under the sign (private #406).
     let mut rev = super::fmt::FmtBuf::new();
     let _ = super::about_page::write_build_rev(&mut rev);
-    let cx = d.bounding_box().center().x;
+    line(d, rev.as_str(), 24);
+    Ok(())
+}
+
+/// The splash while the boot's sweep runs, seconds on a big card (ADR 0409).
+pub fn draw_checking<D: DrawTarget<Color = Rgb565>>(target: &mut D) -> Result<(), D::Error> {
+    draw(target)?;
+    line(target, "CHECKING CARD", 44);
+    Ok(())
+}
+
+/// `text` centred, its baseline `below` the sign.
+fn line<D: DrawTarget<Color = Rgb565>>(target: &mut D, text: &str, below: i32) {
+    let center = target.bounding_box().center();
     super::draw::text_center(
-        d,
+        target,
         &theme::FONT_LABEL,
-        rev.as_str(),
-        cx,
-        origin.y + SIZE as i32 + 24,
+        text,
+        center.x,
+        center.y + SIZE as i32 / 2 + below,
         theme::BG,
         theme::LABEL_TRACKING,
     );
-    Ok(())
 }
 
 #[cfg(test)]

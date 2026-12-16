@@ -2,54 +2,283 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Chimera @VERSION@ (alpha)
 
-New firmware for the PreenFM3: four sound engines (ALGO, MODAL, VA and TAPE), six parts, and the ORBIT sequencer. This is an early test version.
+New firmware for the PreenFM3, Xavier Hosxe's (IXOX) instrument. Chimera 0.4.1 raises the voice pool from 8 to **12 voices**, and adds **12 factory DRUM kits**, seven light **NIMBLE** drum machines, **VARIETY** (each drum hit a little different), **RANDOMIZE** for a pad or a whole kit, your own WAVs as TAPE sources, and a one-button firmware update from the browser editor. It also fixes a long list of bugs. You can always go back to the stock PreenFM3 firmware: the bootloader and your stock patches are never touched.
+
+> Chimera is alpha: that's what the 0 in 0.4.1 means. Until 1.0, a new version can break things saved with an earlier one, and sometimes will. From 1.0 on, every change and fix will be backwards compatible with earlier 1.x.x versions.
+
+> **Known limits.**
+> - **Windows USB audio can glitch when Chimera is both the input and the output**, for example recording in FL Studio with ASIO4ALL. It is [reported](https://github.com/joegiralt/chimera-releases/issues/7) and not fixed yet.
+> - **USB MIDI is one port, not six.** Chimera shows up as one MIDI port, **Chimera**, carrying all 16 channels; each Part still plays from its own channel.
+> - **Computer sleep, and unplugging and replugging the USB cable, haven't been tried yet.** USB MIDI and USB audio work without a driver on Linux, macOS and Windows 11. Please report whether USB comes back after sleep or a replug.
+> - **A very big chord can spread.** When ten or more keys land at the same instant on a full pool, the last ones can start up to about 17 ms late (a calculated figure). When whole drum kits pile up in the same instant, the last hits can be late or missing.
+> - **0.4.0 can't open a 0.4.1 project with a DRUM Sound saved in its Sound slots.** See "Going back to 0.4.0".
+
+The manual, every page and cell with its screen: [Chimera 0.4 manual](https://joegiralt.github.io/chimera-releases/manual/preenfm3/0.4/).
 
 ## What to download
 
 - `CHIMERA.BIN`: the firmware.
-- `CHIMERA.BK2`: the rest of the firmware (step 2 below).
-- `factory-v1.zip`: @SOUNDS@ sounds, the TAPE sources they play, @PROJECTS@ demo songs and the SUGGEST controller map.
-- `NRPN.json`: the NRPN chart for scripts that build controller templates (you don't need it to play).
+- `CHIMERA.BK2`: the rest of the firmware. Chimera installs it itself. Only the one from this release works with this `CHIMERA.BIN`.
+- `factory-v1.zip`: @SOUNDS@ Sounds (12 of them DRUM kits), the TAPE sources they play, @PROJECTS@ demo songs and the five factory MIDI maps (ALGO, MODAL, VA, TAPE and DRUM). The name is the same as 0.4.0's but the contents are new: copy it again (see "Upgrading from 0.4.0").
+- `NRPN.json`: the NRPN chart as a file, for scripts and controller templates. You don't need it to play.
+- `chimera-usb.py`: the update tool (Mac or Linux, Python 3). Optional: the browser editor does the same job.
+- `SHA256SUMS`: checksums for the downloads.
 
-## 1. Install the firmware
+If you update from the browser editor, it fetches the firmware for you. You only need `factory-v1.zip`.
 
-1. Flash `CHIMERA.BIN`. Follow the short steps in the [README](https://github.com/joegiralt/chimera-releases#install).
-2. Copy `CHIMERA.BK2` to the top of the card, not into a folder. (To reach the card, do steps 2 and 3 of part 2 below.) If an older `CHIMERA.BK2` is there, replace it. Then eject it and turn the PreenFM3 off and on. It installs the file and shows **DON'T POWER OFF**. Wait until it is done.
+## Upgrading from 0.4.0
 
-If you skip step 2, TAPE and the reverb make no sound, and their screens say **UPDATE** or **NEEDS UPDATE**.
+Read this before you update. The update deletes nothing on the card. Your projects and Sounds load, but **DRUM Parts play louder**, and a few other things sound different. They are all in the table.
 
-## 2. Add the sounds
+Coming from 0.3 or earlier? Read "Upgrading from 0.3" in [0.4.0's notes](https://github.com/joegiralt/chimera-releases/releases/tag/v0.4.0) as well.
 
-1. Unzip `factory-v1.zip`.
-2. Turn the PreenFM3 off. Hold **MENU** and turn it on.
-3. Press **button 3** (SD card access). The PreenFM3 shows up on your computer like a USB stick.
-4. Copy the unzipped **CHIMERA** folder onto it. If the card already has one, copy folder by folder instead (on a Mac, replacing a whole folder throws away what was in it):
-   - **SOUNDS**, **PROJECTS** and **MAPS**: copy the files inside into the folders of the same name (or the whole folder, if the card has none), choosing **Replace**.
-   - **TAPES**: if the card has no TAPES folder, copy the whole folder across. If it has one, copy the files inside and choose **Skip** for any `.SRC` file already there: a source's name is its contents' checksum, so the one on the card is the same, and Chimera keeps it read-only.
-5. Eject it on your computer. Turn the PreenFM3 off and on again.
+### Before you update
 
-The demo songs replace any song saved in the first @PROJECTS@ slots.
+1. **Save your work.** Hold **MENU** on the unit to quick-save. The update restarts the unit. The update tool stops if the project has unsaved changes, and the browser editor asks what to do with them.
+2. **Copy the card's CHIMERA folder to your computer.** Turn the PreenFM3 off, hold **MENU** and turn it on, press **button 3** (SD card access), and copy the whole **CHIMERA** folder to your computer. Press **MENU** to leave SD card access. It is the only way back to exactly what you had: 0.4.1 can write projects that 0.4.0 can't open.
+3. **Check the bootloader.** It is unchanged: Chimera still needs the stock bootloader 1.09 (hold **MENU** at power-on: it reads `pfm3 BootLoader 1.09`) and never writes to it.
 
-To find the sounds: press **EDIT + B1**, then turn **knob 2** to the **FACTORY** tab.
+### What happens to what you made
+
+| What you have | What 0.4.1 does with it | What to do |
+|---|---|---|
+| **Projects** | Load. **VARIETY** is 0 on every pad, **KIT VARIETY** is 100%, and **VOICES** and **RESERVE** keep their values. | Copy the CHIMERA folder first. |
+| **DRUM Parts and saved kits** | Load with their machines and settings, and **play 9 dB louder**. DRUM was too quiet beside the other engines. | Turn down **LEVEL** on **MIXER › PRT** where a mix was already balanced. |
+| **TONE TOM pads** | **NOISE** is louder and brighter at the value you saved: its range has doubled and its tone is higher, so the stick can be heard. | Halve **NOISE** on a pad that has too much. The new default does that. |
+| **INIT DRUM** | Is a new kit, on the NIMBLE machines. Your saved kits keep their own machines. | Nothing. The old machines are all still on **MACHINE**. |
+| **DRUM Sounds in a project's slots** | Load. A slot from 0.4.0 holds no kit, so loading one leaves the Part's kit as it is. | To keep a kit in its slot, save the Sound again with **SAVE TO PROJ**. |
+| **Sounds and projects on the QUAD reverb** | Quiet sends now ring for the **TIME** you set. They used to stop early, so some tails are longer. The factory Sound TINZ changes very slightly. | Shorten **TIME** if a tail is now too long. |
+| **Projects on the ROOM reverb** | Tails now reach the **DECAY** you set when **DIFFUSE** and **LOOPS** are high: up to about a quarter longer. With **LOOPS** at 0 nothing changes. | Shorten **DECAY** if you need to. |
+| **CLASSIC LFOs with OFST** | **OFST** works again. It is not on the LFO page, so only a CC, an NRPN or a MIDI map can have set it. A Sound with a stored **OFST** now shifts whatever that LFO is routed to. | Set **OFST** back to 0 the same way if you don't want it. |
+| **Mapped knobs on MODAL and TAPE** | **BODY**, **COUPLE**, **HALO** and **DRAG** now move a held note. They used to wait for the next one. | Nothing. |
+| **Voice counts** | The pool is 12, not 8, and every cost was measured again. Light Sounds play more voices. Some heavy Sounds may play one fewer. A Part on **VOICES AUTO** can now take up to 12. | Set **VOICES** if a Part takes more than you like. |
+| **The 0.4.0 factory TAPE sources** | Stay on the card, and your Sounds keep playing them. Ten have been rebuilt for this release under new file names, so after you copy the new set, **SOURCE** lists both. The ten are SINE C4, BRASS C4, BELL C5, HARP C5, BOWED C3, METAL C4, TRON BOWED, WIND, VOICE AH and WAVE BOWED. The difference is far too small to hear. | Copy the new **TAPES** together with **SOUNDS**: the new factory Sounds need the new files. |
+| **Factory Sounds** | The zip replaces them. GLASS MALLET and MUSIC BOX have **CUTOFF** at 16.0 kHz instead of 20.0 kHz, which removes a click at the strike, and SITAR DRONE has a little more reverb. Copies in your own projects don't change. | Copy the zip's **SOUNDS** with **Replace**. |
+| **MIDI maps, tunings and NRPN addresses** | Unchanged. | Nothing. |
+| **SETTINGS** | Load. The new **CAMERA** setting starts at **OFF**. | Nothing. |
+
+### Going back to 0.4.0
+
+- **A project with a DRUM Sound in one of its Sound slots, saved by 0.4.1, can't be opened by 0.4.0.** Such a slot now holds its kit, and 0.4.0 refuses the whole project as damaged. A project whose DRUM Sounds are only on its Parts, not in its slots, is not affected by this.
+- A **NIMBLE** machine is unknown to 0.4.0. The pad plays 0.4.0's INIT machine for that pad instead.
+- **VARIETY** and **KIT VARIETY** are ignored: every hit plays as set.
+- **VOICES** or **RESERVE** above 8 is ignored: the Part gets **AUTO** or 0.
+- If you save the project in 0.4.0, those settings are lost.
+- DRUM plays 9 dB quieter again, and the other sound changes above are undone.
+- To go back, put your copy of the CHIMERA folder back on the card (copy off anything you made since, first), then install 0.4.0's own `CHIMERA.BIN` and `CHIMERA.BK2` together, by the SD card steps.
+
+## Install
+
+There are three ways. All of them leave your projects, your Sounds and the bootloader alone.
+
+### From the browser editor (a unit on 0.4.0)
+
+You need Chrome or Edge on Linux, macOS or Windows, and a USB data cable.
+
+1. Open the [browser editor](https://joegiralt.github.io/chimera-releases/editor/) and press **CONNECT UNIT**.
+2. The editor says that Chimera 0.4.1 is available. Press **UPDATE**. You can also press **UPDATE** in the top bar at any time.
+3. Press **UPDATE…**, read the page, and press **START UPDATE**. If the project has unsaved changes, choose **SAVE AND UPDATE**, **DISCARD AND UPDATE** or **CANCEL**.
+4. This one time, the browser asks which device to use: press **CHOOSE UPDATE DEVICE** and pick **STM32 BOOTLOADER**. On Windows this step needs a driver once, and the page shows you how to install it.
+5. Leave the cable and the power alone until the page says **UPDATED**.
+6. Copy the factory set onto the card: steps 1 to 3, 5 and 6 of the SD card steps below.
+
+From 0.4.1 on, the unit writes its own firmware from the card. The next update needs no device to pick and no Windows driver.
+
+### With the update tool (Mac or Linux)
+
+Save the project, connect the unit and run `python3 chimera-usb.py update CHIMERA.BIN CHIMERA.BK2`. Leave everything alone until it prints `OK updated`. [Chapter 19 of the manual](https://joegiralt.github.io/chimera-releases/manual/preenfm3/0.4/) has what to install first. Then copy the factory set as below.
+
+### With the SD card (a first install, or any computer)
+
+The [README](https://github.com/joegiralt/chimera-releases#installing-chimera) has these steps with pictures.
+
+1. Unzip `factory-v1.zip`. It unzips to one folder, **CHIMERA**.
+2. Turn the PreenFM3 off. Hold **MENU** and turn it on: the bootloader should read `pfm3 BootLoader 1.09`.
+3. Press **button 3** (SD card access). The card shows up on your computer like a USB stick. It stays inside the PreenFM3.
+4. Copy `CHIMERA.BIN` and `CHIMERA.BK2` to the top of the card, not into a folder. If older copies are there, choose **Replace**.
+5. Copy the factory set:
+   - If the card has no **CHIMERA** folder, copy the whole unzipped **CHIMERA** folder onto it.
+   - If it has one, copy folder by folder instead (on a Mac, replacing a whole folder throws away what was in it):
+     - **SOUNDS**, **PROJECTS** and **MAPS**: copy the files inside into the folders of the same name, choosing **Replace**.
+     - **TAPES**: copy the files inside and choose **Skip** for any `.SRC` file already there. A source's file name is its contents' checksum, so the one on the card is the same.
+   - The demo songs take the first 4 project slots. If you saved songs of your own there, copy them to your computer first.
+6. Eject the card on your computer and press **MENU** to leave SD card access.
+7. Step through the files with **−** and **+** until the bootloader shows `CHIMERA.BIN`, and press **button 1** (flash).
+8. Chimera starts, finds `CHIMERA.BK2` on the card and installs it. It shows **DON'T POWER OFF**, then carries on by itself. If the power goes off during this step, the next start installs it again.
+
+If `CHIMERA.BK2` is missing or from another version, the Parts, ORBIT and the effects make no sound, Chimera ignores MIDI in, and the screens say **UPDATE** or **NEEDS UPDATE**. Copy the `CHIMERA.BK2` from this release onto the card and restart.
+
+To find the sounds: press **EDIT + B1**, then turn **encoder 2** to the **FACTORY** tab. The DRUM kits are there too.
 
 ## Demo songs
 
+The same four as in 0.4.0:
+
 @DEMOS@
+
+## Voices
+
+Chimera now has 12 voices in all, shared by the six Parts. Each note costs a share of the processor that depends on its Sound, and a note gets a voice only if its cost fits in what is left. So a light Sound plays all 12 and a heavy one fewer.
+
+This is what one Part plays on its own, **measured on a rev V unit (480 MHz)** with 12 keys held and every send at 0:
+
+| Sound | Voices |
+|---|---|
+| INIT MODAL | 12 |
+| ALGO with one operator sounding | 12 |
+| INIT ALGO | 10 |
+| TX EPIANO (factory, six operators) | 10 |
+| INIT VA | 10 |
+| INIT VA with an LFO and an envelope on **CUTOFF** | 8 |
+| TAPE, one-shot | 8 |
+
+**A rev Y unit (400 MHz) plays fewer.** We have only calculated what it can play, never measured it, so there are no rev Y figures here. SETTINGS › SYSTEM › ABOUT shows which chip yours has.
+
+Effects take their share too. CHORUS, the TAPE delay and the QUAD reverb cost something only while a send feeds them or their tail rings. The GRAIN delay, the other reverb types and a reverb with **DUCK** above 0 cost something whenever they are selected. Turning a send up while every voice is playing may fade one out. On VA, high notes cost more than low ones.
+
+Two limits stay at 8: a TAPE source streamed from the card plays up to 8 notes at once, and a DRUM kit has up to 8 voice groups.
+
+## What's new in 0.4.1
+
+### Voices and CPU
+
+- The voice pool is 12 voices, up from 8.
+- **VOICES** on **MIXER › PRT › VOICES** goes from **AUTO** or 1 up to 12, and **RESERVE** from 0 to 12. All reserves together can't pass 12 (`RESERVES 13 · POOL HOLDS 12`).
+- A TAPE Part with a source and **VOICES** over 8 (or **AUTO**) reads `STREAMED NOTES MAX 8`.
+- Beside a streamed TAPE Part, the other Parts use the four new voices first, so they steal fewer of its notes.
+- Chimera gives audio 80 % of the processor, up from 75 %. The mark on **AUDIO LOAD** has moved to match.
+- The chorus, the TAPE delay and the QUAD reverb cost nothing while nothing feeds them and nothing rings.
+- Envelopes and LFOs that no route reads no longer run, and silent ALGO operators cost less. If you add a route while a note is held, its envelope or LFO starts or picks up from there.
+- Many keys or drum hits landing at once start as the processor has room, instead of all in one go with a click.
+- MIDI clock, Start and Stop don't wait behind a big chord.
+
+### DRUM
+
+- **12 factory kits** on the **FACTORY** tab: **BOOM BOX**, **TICK BOX**, **PUNCH BOX**, **HAND DRUMS**, **PATCH PERC**, **RUST GAMELAN**, **WOBBLE KIT**, **SUB KEYS**, **NIMBLE**, **6OH6**, **8OH8** and **9OH9**. The last three are inspired by the 606, 808 and 909: original kits, with no samples.
+- **RUST GAMELAN** and **SUB KEYS** are **TONAL** kits: one pad plays across the keys.
+- **NIMBLE**, a new family of seven light machines: **NIMBLE BD**, **NIMBLE TOM**, **NIMBLE RIM**, **NIMBLE SD**, **NIMBLE HAT**, **NIMBLE CLAP** and **NIMBLE BELL**. That makes 19 machines on **MACHINE**, plus **NONE**.
+- A NIMBLE machine's knobs move the hit that is already ringing: open a hat's **DECAY** while it sounds. On **NIMBLE CLAP**, **CLAPS** and **SPREAD** change the claps still to come.
+- **INIT DRUM** is now a NIMBLE kit: kick, snare, rim, clap, three toms, closed and open hats, a long hat for a cymbal, a cowbell and a shaker.
+- **VARIETY** on **KEYS** (0 to 127, for each pad) makes each hit a little different, as a drummer's strokes are. A harder hit is also brighter. At 0 the pad plays exactly as set. **TONAL** notes never change pitch. Suggested by rephazed on Elektronauts.
+- **KIT VARIETY** on **KIT** (0 to 200%, 100% by default) scales **VARIETY** on every pad at once.
+- **RANDOMIZE** now rolls drum pads. Its new **TARGET** cell picks **PAD** (the selected pad) or **KIT** (every pad). A roll never changes a pad's machine, its tuning, **LEVEL**, **PAN**, **CHOKE**, **RETRIG** or **VARIETY**. Turn all four amounts back to **OFF** and the pads are as they were. Suggested by rephazed on Elektronauts.
+- DRUM plays 9 dB louder, closer to the other engines. The factory kits are trimmed to suit.
+- **TONE TOM**'s **NOISE** can be heard: it is brighter and goes twice as far.
+- **A DRUM Sound saved in a project slot now keeps its kit.** **SAVE TO PROJ** saves it, and loading the slot, **RELOAD FROM PROJ** and a program change bring it back.
+- Loading a slot over a kit you edited, on a Part that has since moved to another engine, asks **KIT NOT IN LIBRARY**: **REPLACE** or **CANCEL**.
+- A program change never asks, and never replaces a kit you haven't saved.
+- Each drum hit costs what its own machine costs, so light pads no longer pay for the heaviest one.
+
+### TAPE
+
+- **Play your own recordings.** The browser editor turns a WAV into a TAPE source and copies it onto the card (see "Browser editor").
+- **SOURCE** stops only on sources the Part's machine can play. On **WAVE** that is wavetables. A file too big for a machine that needs it in memory is passed over.
+- **SOURCE** updates itself when the editor or the tool adds or removes a source. It stays on its row. If that file is gone, it goes back to what the Part plays.
+- A key on a TAPE Part that can't sound now says why: `NO SOURCE: PICK ONE, MIX + PLUS LOADS IT`, `NOT LOADED · MIX + PLUS LOADS IT` or `WON'T FIT`.
+- **DRAG** follows the knob on a held note, in **FADE**'s release and in **SCRUB**.
+- A source sent over USB looks for unbroken room on the card first, so on a crowded card it is more likely to stream.
+- A source copied by hand that turns out damaged reads `UNSEALED: RE-COPY`, and its cell `BAD FILE`, instead of a card error.
+
+### ALGO, MODAL and VA
+
+- ALGO's sub-page row names the operators **OP1** to **OP6**.
+- MODAL's **BODY**, **COUPLE** and **HALO** move a held note. **EXCITE**, **COLOR** and **BURST** still wait for the next one.
+- The formant picture shows the **SKIRT** you hear, not one that waits for the next note.
+
+### Reverb and LFO
+
+- **QUAD**: quiet sends ring for the whole **TIME**.
+- **ROOM**: **DECAY** holds at high **DIFFUSE** and **LOOPS**.
+- **OFST** on a CLASSIC LFO works again from a CC, an NRPN or a MIDI map, without clicks.
+
+### Screen and controls
+
+- **CAMERA** (**SETTINGS › PERSONALIZE › CAMERA**) changes how often the screen refreshes, to cut flicker when you film it. Use **60 HZ** with a 1/60 s shutter and **50 HZ** with 1/50 s. **OFF** is the default. We haven't measured it with a camera yet. Suggested by dspmax.
+- **PUSH** to default, on units with push encoders, lands where a fresh Sound is. For example, **MODE** goes to the right mode for the filter **TYPE**. Reported by dspmax.
+- A cell's bar shows the value you set, like its number. It no longer follows modulation.
+- **LEVEL** on **MIXER › PRT** reads `EXP 64`, and the focus band `EXPRESSION 64 (CC 11)`, while CC 11 is turning the Part down.
+- The picture for the CLEAN filter's **NOTCH2** mode is now the filter's real response.
+- A press during a card load says `CARD BUSY` instead of doing nothing.
+- An ALGO Part says **UPDATE** when the second half of the firmware is missing, as TAPE and MODAL Parts do.
+
+### MIDI
+
+- A SysEx row on **MIDI MAP** now ends in four characters of its own, such as `·3F2A`, after `SYSEX 9` and the cell. Two knobs of one controller used to read the same.
+- Several parameter dump requests in a row are all answered, one Part after another. Asking again for a Part that is already being sent doesn't start it over.
+
+### Browser editor
+
+- **UPDATE** in the top bar updates the unit's firmware over USB. When a newer version is out, the editor says so as you connect. It checks every file before it writes, and tells you how to finish if something stops it.
+- **CHOOSE FILES…** updates from files on your computer instead. The editor can also reinstall the same version or go back to an older one.
+- **UNIT STUCK IN UPDATE MODE? FINISH THE UPDATE**, on the connect page, rescues an update that was cut off.
+- **TAPE · IMPORT**, in the top bar, makes a TAPE source from a WAV (8 to 32-bit, or 32-bit float; stereo is folded to mono):
+  - **KIND** is **SAMPLE** or **WAVETABLE**. A sample has a **RATE** from 48 down to 8 kHz. A wavetable has **CYCLE**, **FRAMES** (1 to 32) and **TOP**.
+  - **START** and **END** pick the part to keep, and **NAME** takes up to 16 characters.
+  - **PLAY** lets you hear the finished source before you send it. The page says whether it fits in memory or streams from the card.
+  - **SEND TO THE UNIT** copies it, up to 1 MiB.
+- The import page lists the TAPE sources on the card, and **DELETE** removes one you imported. It asks first. Factory sources can't be deleted there, and the unit refuses to delete a source that the open project uses. This needs 0.4.1 on the unit.
+- The NIMBLE machines, **VARIETY**, **KIT VARIETY**, **TARGET**, **CAMERA** and 12 voices are all in the editor.
+- A choice the unit is refusing shows dimmed with an **H**, as the unit dims it.
+- **Double-click** sets a control to the same default as a push on the unit.
+
+### Update and recovery
+
+- From 0.4.1 on, the unit can write its own firmware from the card, with a progress bar. The editor and the update tool both use this.
+- If the write fails, the bar turns red and the **DON'T POWER OFF** lines go away. The bootloader is untouched: switch the unit off, hold **MENU** at power-on, step to `CHIMERA.BIN` and press **button 1**.
+- The splash says **CHECKING CARD** while Chimera checks the card for lost space, after a first save or a power cut during a save. It can take about 10 seconds on a 32 GB card: leave the power on.
+- If the screen and controls freeze for 15 seconds, the unit restarts itself.
+
+### Site and manual
+
+- The manual is on the site, chapter by chapter. It covers the new kits and machines, VARIETY, RANDOMIZE, CAMERA, TAPE IMPORT and updating from the editor.
+- The site has a place for the manuals of earlier versions.
+- The contributing guides say where to file an issue and how to build.
+
+## Fixes
+
+- **Notes and voices**: a big chord struck at once no longer overloads the processor and clicks. Notes no longer stick when a key is let go under a stream of pressure messages. A program change sent right after a chord no longer changes the end of that chord.
+- **DRUM**: an edit to the kit alone no longer still reads Edited after you save it to a slot. **SAVE PART FIRST** saves the kit.
+- **Program changes**: an edit you dropped on a Part no longer comes back with a later program change.
+- **TAPE**: a late note on **TRON** runs out on time. **TRON** refuses a source it can't play in every **DIRECTION**. Two hints no longer print over each other on **SOURCE**.
+- **Sound**: **FUZZ** can no longer get stuck silent or noisy until the note ends. Changing **MODE** on a held MODAL note counts its full cost.
+- **Screen**: pictures no longer run into the hint line. A formant picture no longer misses an update.
+- **Controls**: reading the buttons and encoders no longer holds up the audio.
+- **NO CARD at power-on**: a card holding a very large folder tree, such as the full stock DX7 library, could read as **NO CARD** at every power-on. Chimera's own check of the card was cut off in the middle of a read. It now stops cleanly after about 11 seconds, loads your project, and isn't repeated at later power-ons. Reported by dspmax. We reproduced and fixed it in simulation, not on a unit with that library.
+- **Card**: a file that claims to run past the end of the card is refused, and the card keeps working. A project deleted and made again under its old name can't be mistaken for the old one.
+- **USB and the editor**: the editor can open a project that was just made on the unit. The editor and the tool can be connected at the same time without missing each other's changes. A busy computer no longer reads as **THE UNIT STOPPED ANSWERING**. False **THE UNIT DID NOT TAKE** and **THE LINK DROPPED A LINE** messages are gone.
+- **The update tool**: on Linux it waits when another program briefly holds the unit in update mode.
+- **Editor looks**: pictures are centred on their panels, and **KIND** and **RATE** can be read on the **DAY** theme.
+- **Manual and site**: chapter titles match their pages. **TONE**, **SYMMETRY**, **DENSITY** and **MAKEUP** show the ranges the screen shows (reported by dspmax).
+
+## Open source
+
+Chimera is free software under the GNU General Public License, version 3 or later. The firmware is [joegiralt/chimera](https://github.com/joegiralt/chimera), tagged `preenfm3-v0.4.1`. The browser editor and the site, also GPLv3, are in [chimera-releases](https://github.com/joegiralt/chimera-releases).
+
+- The firmware and its tests now build on macOS, and the same source gives the same firmware files on Linux and macOS (reported by dspmax).
+- A WAV imported on any computer gives the same TAPE source, byte for byte.
 
 ## Something wrong?
 
 - Check the [known issues](https://github.com/joegiralt/chimera-releases/blob/main/KNOWN-ISSUES.md).
 - [Report a bug](https://github.com/joegiralt/chimera-releases/issues/new/choose).
-- To go back to the stock firmware, see the [README](https://github.com/joegiralt/chimera-releases#go-back-to-the-stock-firmware).
+- To go back to the stock PreenFM3 firmware, see the [README](https://github.com/joegiralt/chimera-releases#switching-back-to-the-original-preenfm3-firmware).
+
+## Thanks
+
+To **dspmax** (rephazed on Elektronauts), for the ideas behind **VARIETY** and the drum **RANDOMIZE**; for asking for **CAMERA**; for the careful report that led to the **NO CARD** fix; for the report on push-to-default; for the manual's wrong ranges; and for two careful reviews of the source. Those led to the macOS builds, a load test on the real unit, and some of the savings in this release.
+
+Chimera runs on Xavier Hosxe's PreenFM3 and its stock bootloader.
+
+Every engine (ALGO, MODAL, VA, TAPE and DRUM), the effects, the mixer, ORBIT and the editor were written for Chimera by Joe Giralt with Claude. Some designs are inspired by instruments we love, with no code taken from them. The few pieces of other people's code Chimera does use are credited below and in `THIRD_PARTY.md`.
 
 ---
 
-Built from `@COMMIT@` on @DATE@. Chimera is free software under the GNU General Public License, version 3 or later. Its source is [joegiralt/chimera at tag preenfm3-v@VERSION@](https://github.com/joegiralt/chimera/tree/preenfm3-v@VERSION@), with the licence in [`LICENSE`](https://github.com/joegiralt/chimera/blob/preenfm3-v@VERSION@/LICENSE) and every third-party notice in [`THIRD_PARTY.md`](https://github.com/joegiralt/chimera/blob/preenfm3-v@VERSION@/THIRD_PARTY.md).
+Built from `@COMMIT@` on @DATE@. Chimera is free software under the GNU General Public License, version 3 or later. Its source is [joegiralt/chimera at tag preenfm3-v0.4.1](https://github.com/joegiralt/chimera/tree/preenfm3-v0.4.1).
 
 <details>
 <summary>Third-party notices</summary>
 
-Chimera contains no port of Mutable Instruments' Rings, Elements, Beads or any other module. Parts of MODAL's resonator, one soft-clipper and the grain engine under the delay's GRAIN and TAPE's STRETCH are built on DSP code from Emilie Gillet's open-source Mutable Instruments firmware (Rings, stmlib and Beads):
+Parts of MODAL's resonator, one soft-clipper, the low-pass gate and the grain engine under the delay's GRAIN and TAPE's STRETCH use code adapted from Émilie Gillet's open-source Mutable Instruments firmware (Rings, Plaits, Beads and stmlib), under the MIT licence:
 
     Copyright 2012-2017 Emilie Gillet.
 
@@ -71,10 +300,13 @@ Chimera contains no port of Mutable Instruments' Rings, Elements, Beads or any o
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
-ROOM, BLOOM and LOOP start from delay and coefficient values derived from thement/midiverb_emulator (GPL-3.0). The parameterizable engine built around them is original to Chimera.
+ROOM, BLOOM and LOOP start from delay and coefficient values derived from thement's open-source midiverb_emulator (GPL-3.0). The engine built around them is Chimera's own.
+
+The boot splash is the Yellow Sign, designed by Christian Knutsson for Pelgrane Press, which released it into the public domain in 2020. The screen's fonts are U8g2's, each under its own licence. The full list of third-party code, with each upstream notice, is `THIRD_PARTY.md` in the source repository.
 
 The firmware also uses these open-source Rust crates, each under the licence shown (full texts: https://opensource.org/license/mit and https://www.apache.org/licenses/LICENSE-2.0):
 
 @CRATES@
+
 
 </details>

@@ -350,12 +350,10 @@ pub trait Store {
     fn settle(&mut self, _vol: VolumeId, _swept: &Swept) -> Result<bool, StoreError> {
         Ok(false)
     }
-    /// After a boot's sweep that doubted. With `count`, one more doubting
-    /// boot on the mark, in place (a card in doubt allocates nothing);
-    /// without (an asked sweep), the count the mark carried put back. Returns the count now,
-    /// 0 where there is no mark to keep it.
-    fn note_doubt(&mut self, _vol: VolumeId, _count: bool) -> Result<u8, StoreError> {
-        Ok(0)
+    /// After a sweep that doubted: the mark as `strike` says. Returns the
+    /// mark now; `Missing` or `Dirty` where there was none to write.
+    fn note_doubt(&mut self, _vol: VolumeId, _strike: Strike) -> Result<Mark, StoreError> {
+        Ok(Mark::Unused)
     }
     /// Asks the next boot to sweep: the mark to `Asked`, made if it is
     /// `Missing`. Returns the mark now: `Unused` (no `/CHIMERA`, nothing
@@ -368,11 +366,13 @@ pub trait Store {
     /// FAT holds that no directory on the volume reaches. `marks` lends
     /// the reachability bitmap, one bit a cluster; the sweep zeroes it.
     /// Any doubt is an `Err` before the first write, with the stats so far.
-    /// A store with no FAT sweeps nothing.
+    /// `why` sets how long it may look (`Trigger::patience`). A store with
+    /// no FAT sweeps nothing.
     fn sweep(
         &mut self,
         _vol: VolumeId,
         _mode: Sweep,
+        _why: Trigger,
         _marks: &mut [u8],
     ) -> Result<Swept, (Doubt, SweepStats)> {
         Ok(Swept::default())
@@ -597,6 +597,20 @@ pub enum Mark {
     /// next boot sweeps, halted or not, then puts back the doubt count it
     /// carries (0..=`DOUBT_HALT`) if it doubts too.
     Asked(u8),
+    /// Dirty, and the card is more than a boot's sweep can walk: no fault,
+    /// so the boot says nothing, and only an asked sweep runs (ADR 0409).
+    Unfinished,
+}
+
+/// What a doubt does to the mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Strike {
+    /// One more doubting boot, in place: a card in doubt allocates nothing.
+    Count,
+    /// An asked sweep's: the count the mark carried, put back.
+    PutBack,
+    /// The card is too much to walk: `Unfinished`, made if it is missing.
+    GiveUp,
 }
 
 /// Doubting boots in a row after which the boot stops sweeping and warns
@@ -610,7 +624,7 @@ impl Mark {
         match self {
             Mark::Dirty | Mark::Missing | Mark::Asked(_) => true,
             Mark::Doubted(n) => n < DOUBT_HALT,
-            Mark::Clean | Mark::Unused => false,
+            Mark::Clean | Mark::Unused | Mark::Unfinished => false,
         }
     }
 
@@ -678,8 +692,10 @@ pub enum Doubt {
     FileShort,
     /// A cluster reached twice.
     CrossLinked,
-    /// Deeper than `MAX_DEPTH`, or more than `MAX_DIRS` directories.
+    /// Deeper than `MAX_DEPTH`.
     TooDeep,
+    /// Not done looking within `Trigger::patience`.
+    TooLong,
     /// More clusters than the bitmap's bits.
     NoRoom,
     /// `Free` found more lost clusters, carried, than two cuts of the
@@ -690,6 +706,12 @@ pub enum Doubt {
 }
 
 impl Doubt {
+    /// The card is more than the sweep can walk, not at fault: the next
+    /// boot's would end the same way.
+    pub fn is_size(self) -> bool {
+        matches!(self, Doubt::TooDeep | Doubt::TooLong | Doubt::NoRoom)
+    }
+
     /// The word `status` prints.
     pub fn word(self) -> &'static str {
         match self {
@@ -699,6 +721,7 @@ impl Doubt {
             Doubt::FileShort => "file-short",
             Doubt::CrossLinked => "cross-linked",
             Doubt::TooDeep => "too-deep",
+            Doubt::TooLong => "too-long",
             Doubt::NoRoom => "no-room",
             Doubt::TooMany(_) => "too-many",
             Doubt::Card(StoreError::NoCard) => "no-card",
@@ -727,6 +750,24 @@ pub enum Trigger {
     Asked,
 }
 
+/// A boot's own sweep looks this long: a 32 GB card of 32 KB clusters,
+/// the most FAT32 a card is sold with, takes 9.6 s with no library on it,
+/// the owner's 16 GB one 4.8 s.
+const BOOT_PATIENCE: Millis = Millis::new(11_000);
+/// An asked one: 32 GB, the most a boot's bitmap holds, full of the stock
+/// libraries, takes under 30 s.
+const ASKED_PATIENCE: Millis = Millis::new(60_000);
+
+impl Trigger {
+    /// How long a sweep may look before it gives up.
+    pub const fn patience(self) -> Millis {
+        match self {
+            Trigger::Owed(_) | Trigger::Unread => BOOT_PATIENCE,
+            Trigger::Asked => ASKED_PATIENCE,
+        }
+    }
+}
+
 /// A sweep, run or skipped, as `status` and `sweep` report it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SweepRun {
@@ -751,6 +792,8 @@ pub enum Then {
     Failed,
     /// A boot's doubt, counted: this many in a row.
     Doubted(u8),
+    /// The card is too much to walk: no boot sweeps until asked.
+    GaveUp,
 }
 
 impl SweepRun {

@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-board"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-core",
  "chimera-fat",
@@ -281,7 +281,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-circuits"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-core",
  "chimera-hal",
@@ -290,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-core",
  "chimera-engine",
@@ -307,7 +307,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-desktop"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-core",
  "chimera-hal",
@@ -325,7 +325,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-engine"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-engine",
  "chimera-hal",
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-fat"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-core",
  "chimera-hal",
@@ -351,7 +351,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-flasher"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-fat",
  "chimera-hal",
@@ -362,7 +362,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-hal"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-midi",
  "embedded-graphics-core",
@@ -371,14 +371,14 @@ dependencies = [
 
 [[package]]
 name = "chimera-image"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-hal",
 ]
 
 [[package]]
 name = "chimera-midi"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "proptest",
  "usb-device",
@@ -387,7 +387,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-screen"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-core",
  "chimera-hal",
@@ -396,7 +396,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-stm32"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-board",
  "chimera-core",
@@ -413,7 +413,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-tape-wasm"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-core",
  "chimera-hal",
@@ -425,7 +425,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-theory"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "libm",
  "proptest",
@@ -433,7 +433,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-tools"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "crc32fast",
  "libc",
@@ -445,7 +445,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-utils"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-circuits",
  "chimera-core",
@@ -467,7 +467,7 @@ dependencies = [
 
 [[package]]
 name = "chimera-waves"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chimera-waves",
  "libm",

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "firmware": "0.4.0",
+  "firmware": "0.4.1",
   "cells": [
     {
       "section": "ALGO",

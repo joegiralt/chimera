@@ -25,10 +25,9 @@ use crate::fsinfo;
 use crate::volume::{FsKind, Layout, Link, Root};
 use chimera_hal::store::{Doubt, MAX_CHAIN_BYTES, SweepStats};
 
-/// Deeper than this aborts: the root is depth 0.
-pub const MAX_DEPTH: usize = 8;
-/// More directories than this, the root not counted, aborts.
-pub const MAX_DIRS: usize = 256;
+/// Deeper than this aborts: the root is depth 0. A frame of stack each;
+/// the stock libraries go down nine (chimera-releases#16).
+pub const MAX_DEPTH: usize = 16;
 
 const FIRST_CLUSTER: u32 = 2;
 const SLOTS: usize = BLOCK / ENTRY;
@@ -120,9 +119,12 @@ impl Marks<'_> {
 }
 
 /// The most one `Sweep::Free` frees on `l`: two cuts' worth, each the
-/// longest chain Chimera writes and a directory cluster. Every unclean
-/// change is followed by a boot that sweeps, so one cut is the rule; the
-/// second covers a cut during that sweep's own boot. More is a doubt.
+/// longest chain Chimera writes and a directory cluster. On a card its
+/// boots sweep, one cut is the rule and the second covers a cut during that
+/// sweep's own boot. An `Unfinished` card gathers more, which no sweep
+/// frees, an asked one neither: a directory entry lost to damage leaves a
+/// whole tree unreached, and only this bound tells its files from what cuts
+/// left (ADR 0409). More is a doubt.
 pub fn max_lost(l: &Layout) -> u32 {
     2 * (MAX_CHAIN_BYTES.div_ceil(l.cluster_bytes()) + 1)
 }
@@ -407,7 +409,6 @@ impl<B: Blocks> Walk<'_, '_, '_, B> {
         };
         let mut stack = [root; MAX_DEPTH + 1];
         let mut top = 0;
-        let mut dirs = 0;
         'frames: loop {
             let f = stack[top];
             let block = match f.at {
@@ -481,10 +482,9 @@ impl<B: Blocks> Walk<'_, '_, '_, B> {
                     if start == 0 {
                         return Err(Doubt::DirBroken.into());
                     }
-                    if f.depth + 1 > MAX_DEPTH || dirs + 1 > MAX_DIRS {
+                    if f.depth + 1 > MAX_DEPTH {
                         return Err(Doubt::TooDeep.into());
                     }
-                    dirs += 1;
                     self.mark_chain(start, Owner::Dir)?;
                     stack[top].slot = slot + 1;
                     top += 1;

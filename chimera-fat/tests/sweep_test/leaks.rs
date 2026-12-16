@@ -149,7 +149,7 @@ fn dry_run_writes_nothing() {
         );
         let writes = log(&s).writes.borrow().len();
         let got = s
-            .sweep(vol, Sweep::DryRun, &mut marks_for(&**cut))
+            .sweep(vol, Sweep::DryRun, OWED, &mut marks_for(&**cut))
             .unwrap_or_else(|e| panic!("{what}: {e:?}"));
         assert_eq!(got.lost as usize, lost_in_both(&armed).len(), "{what}");
         assert_eq!(got.freed, 0, "{what}");
@@ -165,7 +165,7 @@ fn sweep_is_idempotent() {
         let mut s = probed(cut);
         let vol = s.mount().unwrap();
         let again = s
-            .sweep(vol, Sweep::Free, &mut marks_for(&**cut))
+            .sweep(vol, Sweep::Free, OWED, &mut marks_for(&**cut))
             .unwrap_or_else(|e| panic!("{what}: {e:?}"));
         assert_eq!(
             (again.lost, again.freed, again.healed),
