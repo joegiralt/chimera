@@ -57,7 +57,6 @@ VERSION = "dev"  # `just release` stamps the release version here
 import base64
 import datetime
 import enum
-import errno
 import glob
 import hashlib
 import os
