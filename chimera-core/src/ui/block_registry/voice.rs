@@ -11,9 +11,7 @@ use crate::params::{EnvParams, FilterParams, OutParams, PitchParams};
 use crate::ui::block_def::{BlockDef, ParamSlot, VizType};
 use crate::ui::page::PageLayout;
 
-// ---------------------------------------------------------------------------
 // Voice pitch (ADR 0042): a sub-page of every engine's node
-// ---------------------------------------------------------------------------
 
 /// PIT: the voice's PITCH and FINE, a steal's STEAL and GLIDE TIME
 /// (private #254), and PITCH's SNAP (TAPE Task 12b); F is free. The scope reads
@@ -34,9 +32,7 @@ pub static PITCH: BlockDef = BlockDef {
     ],
 };
 
-// ---------------------------------------------------------------------------
 // Amp
-// ---------------------------------------------------------------------------
 
 /// AMP: the VCA's VEL and its low-pass gate, LPG · DECAY · STRIKE (ADR
 /// 0195), then BASE, where the VCA's routes start (ADR 0292); last before
@@ -82,9 +78,7 @@ pub static STEREO: BlockDef = BlockDef {
 /// GATE, then SENDS, in the same order: the voice's page, then the mix's.
 pub(super) static AMP_SUB_PAGES: [&BlockDef; 2] = [&STEREO, &SENDS];
 
-// ---------------------------------------------------------------------------
 // Filter
-// ---------------------------------------------------------------------------
 
 /// FLT's front (ADR 0167): KIND · FX · Q or RES · MODE or VOICE · FX PLACE ·
 /// FREQ or CUTOFF, the kind's words.
@@ -164,9 +158,7 @@ pub static FILTER_FX: BlockDef = BlockDef {
 
 pub(super) static FILTER_SUB_PAGES: [&BlockDef; 3] = [&FILTER_MOD, &FILTER_FX, &FILTER_JACKS];
 
-// ---------------------------------------------------------------------------
 // Modulators — envelopes, LFOs, etc.
-// ---------------------------------------------------------------------------
 
 const fn env_page(id: u16, name: &'static str, short: &'static str, s: EnvSlot) -> BlockDef {
     BlockDef {
@@ -233,9 +225,7 @@ pub static ENV_SPEED: BlockDef = BlockDef {
     ],
 };
 
-// ---------------------------------------------------------------------------
 // Mod Matrix (new placeholder)
-// ---------------------------------------------------------------------------
 
 pub static MOD_MATRIX: BlockDef = BlockDef {
     id: 22,
@@ -246,9 +236,7 @@ pub static MOD_MATRIX: BlockDef = BlockDef {
     params: [EMPTY; 6],
 };
 
-// ---------------------------------------------------------------------------
 // Chain templates
-// ---------------------------------------------------------------------------
 
 /// Mod sources every Part voice produces, in `ModSource` order (spec § 2).
 pub static PART_MOD_SOURCES: [&str; MAX_MOD_SOURCES] = {

@@ -4,7 +4,7 @@
 use super::{PHRASES_MD, Wave, ltrack, phrase_err};
 use crate::FS;
 
-// ------------------------------------------------------------ phrases
+// phrases
 
 /// A gate: (on, off) s.
 pub type Gate = (f64, f64);

@@ -30,7 +30,7 @@ fn close(what: &str, got: f64, want: f64, tol: f64) {
     );
 }
 
-// ------------------------------------------------------------ renderers
+// renderers
 
 const OB8: Chip = Chip::OB8;
 const DS: Chip = Chip::DATASHEET;
@@ -108,7 +108,7 @@ fn rf_raw(c: &Case) -> Vec<f64> {
     pad_run(c, |c| Ok(render_ref(&OB8, c, OS_REF, 1.0))).unwrap()
 }
 
-// ------------------------------------------------- the chip (fast)
+// the chip (fast)
 
 #[test]
 fn cem3320_chip_maps_match_the_ledger() {
@@ -257,7 +257,7 @@ fn cem3320_quiescent_points() {
     assert_eq!(ob.fails, 0);
 }
 
-// ------------------------------------------------- the fw model (fast)
+// the fw model (fast)
 
 #[test]
 fn cem3320_fw_is_finite_and_unity_at_dc() {
@@ -340,7 +340,7 @@ fn cem3320_fw_onset_brackets_the_ledger() {
     assert!(growth(&r, 1000.0, 3.96, 1e-2) > 0.0);
 }
 
-// ------------------------------------------- the reference (slow)
+// the reference (slow)
 
 /// A sine through the reference at fixed controls, decimated: the lab's
 /// `ref_sine`.

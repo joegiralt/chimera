@@ -48,11 +48,9 @@ fn noisy_line() -> Box<[i16; N]> {
     line
 }
 
-// ---------------------------------------------------------------------------
 // The f64 reference: the port's maths without its fixed point or its f32.
 // The clock is the engine's own (its starts have their own test below), so
 // both play the same grains.
-// ---------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Default)]
 struct RGrain {
@@ -275,9 +273,7 @@ fn the_ported_pieces_match_beads() {
     }
 }
 
-// ---------------------------------------------------------------------------
 // The clock
-// ---------------------------------------------------------------------------
 
 fn starts_over(density: f32, texture: f32, secs: f32) -> (usize, Vec<usize>) {
     let p = grain_params()
@@ -366,9 +362,7 @@ fn the_pool_holds_the_cloud() {
     assert!(most <= GRAINS);
 }
 
-// ---------------------------------------------------------------------------
 // Through the delay
-// ---------------------------------------------------------------------------
 
 /// `blocks` of `p` over `input`'s blocks, the send's return.
 fn play(

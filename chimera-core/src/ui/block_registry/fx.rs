@@ -13,9 +13,7 @@ use crate::ui::block_def::{BlockDef, FxFlow, FxNode, ParamSlot, SmartScope, VizT
 use crate::ui::page::PageLayout;
 use crate::ui::reverb_panel::RevPage;
 
-// ---------------------------------------------------------------------------
 // FX / Mix chain
-// ---------------------------------------------------------------------------
 
 pub static EFX: BlockDef = BlockDef {
     id: 16,

@@ -255,9 +255,7 @@ fn amp_gated_short_gate_plays_attack_hold() {
     assert!(!sounding(&r), "still sounding at 500 ms");
 }
 
-// ---------------------------------------------------------------------------
 // VEL: the pad's own amp (ADR 0269, design ruling 2026-11-14)
-// ---------------------------------------------------------------------------
 
 /// DRUM INIT's kit with pad 1 (TONE KICK) on VEL `vel`, its CLICK (E)
 /// at 0: no click or blip, so nothing reads the hit's seed and two rigs
@@ -335,11 +333,9 @@ fn a_soft_hit_drives_the_ladder_less() {
     );
 }
 
-// ---------------------------------------------------------------------------
 // private #963 (decided 2026-11-22): DRUM plays the pad's VEL alone. The Sound's
 // AMP VEL (hidden on DRUM) no longer scales a hit under a Part VCA route,
 // and a pad's STRIKE hits as hard as its level, not its raw velocity.
-// ---------------------------------------------------------------------------
 
 /// Part 1's bus over 100 ms after a hit on pad 1 at `vel`, its routes
 /// `mods`.

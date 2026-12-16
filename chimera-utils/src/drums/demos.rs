@@ -30,7 +30,7 @@ fn hit_k(id: Id, k: Knobs, vel: f32, seed: u32) -> Vec<f32> {
     run_hit(build(id, k, vel, seed), 5.0)
 }
 
-// -------------------------------------------------------------- accent
+// accent
 
 /// ACCENT: velocity moves DECAY, TONE (or HARDNESS) and PITCH by up to
 /// these at 127, from 80 (the routes' centre, so a middling hit is the
@@ -85,7 +85,7 @@ fn accent(out: &mut Out) -> Result<(), String> {
     Ok(())
 }
 
-// -------------------------------------------------------------- retrig
+// retrig
 
 /// RETRIG from one note: hits every `rate` s for `length` s, velocity
 /// ramped from `1 − ramp` (ramp > 0, up) or to it (ramp < 0, down). CUT
@@ -187,7 +187,7 @@ fn retrig(out: &mut Out) -> Result<(), String> {
     Ok(())
 }
 
-// --------------------------------------------------------------- macros
+// macros
 
 /// PITCH's span in octaves on each kit machine, for TUNE's semitones.
 fn octaves(id: Id) -> Option<f32> {
@@ -279,7 +279,7 @@ fn macros(out: &mut Out) -> Result<(), String> {
     Ok(())
 }
 
-// ------------------------------------------------------------- pad mod
+// pad mod
 
 /// A lane's hits: every hit's start and velocity.
 fn hits(steps: &str) -> Vec<(usize, f32)> {

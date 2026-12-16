@@ -14,9 +14,7 @@ use crate::ui::block_def::{BlockDef, ChainBlock, ParamSlot, VizType};
 use crate::ui::page::{PageLayout, ValFmt};
 use crate::ui::theme_settings::ThemeSettings;
 
-// ---------------------------------------------------------------------------
 // DEMO pages (UI component storyboard)
-// ---------------------------------------------------------------------------
 
 pub static DEMO_WAVES: BlockDef = BlockDef {
     id: 36,

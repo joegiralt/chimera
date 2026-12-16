@@ -14,10 +14,8 @@ use crate::params::{FilterParams, OutParams};
 use crate::ui::block_def::{BlockDef, ChainBlock, ChainDef2, ParamSlot, VizType};
 use crate::ui::page::PageLayout;
 
-// ---------------------------------------------------------------------------
 // DRUM pages (ADR 0265): every one edits the Part's selected pad. Ids 4-7,
 // 13-15, 17, 21 and 23: free, under the focus table's top.
-// ---------------------------------------------------------------------------
 
 /// KIT, the home: which pad, its machine, level and pan, and the kit's
 /// TONAL (ADR 0270) and KIT VARIETY (ADR 0372); the band the twelve pads.

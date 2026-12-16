@@ -370,7 +370,7 @@ fn exp_c_and_shipped_exp_meet_on_the_drive_series() {
     }
 }
 
-// ------------------------------------------------------------ ngspice
+// ngspice
 
 #[test]
 #[ignore = "needs ngspice: NGSPICE=/path/to/ngspice cargo test -p chimera-circuits --release -- --ignored"]
@@ -522,7 +522,7 @@ fn exp_c_swing_fits_the_cell_s_dc_curve() {
     }
 }
 
-// ------------------------------------------------------------ the takes
+// the takes
 
 #[test]
 #[ignore = "needs the recorded takes: KOBOL_DIR=<takes dir> cargo test -p chimera-circuits --release -- --ignored"]

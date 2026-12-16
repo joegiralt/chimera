@@ -121,7 +121,7 @@ const OTHERS: [EngineType; 4] = [
     EngineType::Drum,
 ];
 
-// ---- addresses ----
+// addresses
 
 /// The block a box's block is, named by its own token: `None` for the
 /// active Part's (`PART`, reserved), the mirror and a pad's.
@@ -145,7 +145,7 @@ fn named(b: BlockRef) -> Option<EdBlock> {
     })
 }
 
-// ---- since ----
+// since
 
 /// `ed since <n>` as a client asks it: each answer's lines but for its
 /// `OK`, the last answer's number and the largest answer's bytes. An
@@ -219,7 +219,7 @@ fn longest(f: &mut Fake, addr: &str, candidates: &[String]) {
     }
 }
 
-// ---- refusals: what the box's turn refuses, `ed set` writes nothing of ----
+// refusals: what the box's turn refuses, `ed set` writes nothing of
 
 use chimera_core::dsp::algo::algorithms::AlgoId;
 use chimera_core::dsp::algo::kinds::OpKind;
@@ -231,7 +231,7 @@ fn ed(a: ParamAddr) -> String {
     EdAddr::sound(a).unwrap().to_string()
 }
 
-// ---- the box's cue for an ed set: a held choice ends, a refusal says why ----
+// the box's cue for an ed set: a held choice ends, a refusal says why
 
 use chimera_core::ui::busy::ToastStep;
 

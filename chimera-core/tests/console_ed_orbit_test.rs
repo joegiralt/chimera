@@ -89,7 +89,7 @@ fn rev(f: &Fake, n: SceneIdx) -> u32 {
     f.ui.project().orbit().slot_rev(n).get()
 }
 
-// ---- describe ----
+// describe
 
 /// ORB, CUSTOM, CHRD and SCN shared, then each ring's RHYTHM, VOICE and
 /// NOTES, `RING2_RHYTHM`: 19 pages, every one a page of the chain.
@@ -206,7 +206,7 @@ fn orbit_fixture() {
     );
 }
 
-// ---- sets ----
+// sets
 
 /// A set on RING3 lands on ring 3 while the box shows ring 1, on `live`
 /// and the playing slot alike (ADR 0083); `get` reads it back.
@@ -274,7 +274,7 @@ fn bpm_under_a_midi_clock_is_refused() {
     ok(&mut f, "ed set RING1.CHANCE 50");
 }
 
-// ---- transport ----
+// transport
 
 /// SYNC EXT, the default: `play` and `stop` are B6's press, which is
 /// never refused (ADR 0080: the last word wins), so the editor starts
@@ -353,7 +353,7 @@ fn play_twice_before_the_runner_answers_is_one_press() {
     assert_ne!(head, one);
 }
 
-// ---- scenes ----
+// scenes
 
 /// `ed scene queue <n>` queues as SCENE's turn does; back to the playing
 /// one cancels it.
@@ -474,7 +474,7 @@ fn move_swaps_with_both_revs_and_refuses_a_stale_one() {
     );
 }
 
-// ---- notes and chords ----
+// notes and chords
 
 /// `chord`, `scale`, `step` and `pool` round-trip through since.
 #[test]
@@ -528,7 +528,7 @@ fn a_pool_marks_the_ring_touched() {
     assert_ne!(f.ui.orbit().log().head(), head, "the notes are in the log");
 }
 
-// ---- since ----
+// since
 
 /// Whole: the header, the song line, eight slots, every value; then a
 /// diff of what moved. A SCENE queued moves the song line alone.

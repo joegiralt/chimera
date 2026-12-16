@@ -307,9 +307,7 @@ fn tonal_on_an_unpitched_pad_notes_it() {
     assert!(view::tonal_note(other, &ui.slot_ctx_for_test()).is_none());
 }
 
-// ---------------------------------------------------------------------------
 // The pad's sound (ADR 0269)
-// ---------------------------------------------------------------------------
 
 use chimera_core::dsp::drum::params::{PadAmpParams, PadRouteParams};
 use chimera_core::dsp::drum::sound::{

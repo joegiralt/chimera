@@ -7,7 +7,7 @@ use chimera_core::dsp::filter::FilterMode;
 use super::{Hand, Knobs, Machine, NoiseLayer, Stroke};
 use crate::drums::parts::*;
 
-// ------------------------------------------------------------- membrane
+// membrane
 
 /// Modes a BODY hit rings (the design note's membrane state: 8 modes).
 const MODES: usize = 8;
@@ -417,7 +417,7 @@ impl Machine for Membrane {
     }
 }
 
-// ------------------------------------------------- membrane (first prototypes)
+// membrane (first prototypes)
 
 /// The first prototypes' BODY (2cacaeae): MODAL's BANK struck by its
 /// burst, TENSION a falling pitch, plus a wire noise for the snare. Its

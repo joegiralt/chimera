@@ -61,7 +61,7 @@ fn none_on(n: u8) -> Kit {
     k
 }
 
-// ---- codes and values ----
+// codes and values
 
 /// NONE's code is the next free one, 13; every machine keeps its code and
 /// its MACHINE value, NONE's value past slice 1's, and NIMBLE's (ADR
@@ -161,7 +161,7 @@ fn machine_has_no_nrpn_or_map_address() {
     assert!(!BlockRef::ALL.contains(&BlockRef::Pad));
 }
 
-// ---- the bill ----
+// the bill
 
 /// A kit on TOM everywhere, CLEAN, no routes, no gate: the cheap kit.
 fn cheap() -> Kit {
@@ -212,7 +212,7 @@ fn an_all_none_kit_bills_as_the_empty_bill() {
     assert_eq!(kit_bill(&k), KitBill::NONE);
 }
 
-// ---- strikes ----
+// strikes
 
 fn rig(kit: &Kit) -> (MutexGuard<'static, KitWriter>, InstRig) {
     let mut w = common::drum::locked(&WRITER);
@@ -346,7 +346,7 @@ fn a_live_none_strike_selects_its_pad() {
     assert_eq!(part_1_slots(&r), 0);
 }
 
-// ---- the UI ----
+// the UI
 
 fn drum_on(n: u8) -> UiState {
     let mut ui = UiState::new();
@@ -450,7 +450,7 @@ fn tonal_on_a_none_pad_says_it_plays_nothing() {
     assert_eq!(note.unwrap().as_str(), "NONE PLAYS NOTHING");
 }
 
-// ---- the glyph ----
+// the glyph
 
 /// Every MACHINE value has its own glyph: its mark and family badge (a
 /// NIMBLE machine wears its instrument's mark under N, ADR 0381); NONE's

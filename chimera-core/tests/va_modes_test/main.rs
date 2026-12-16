@@ -105,7 +105,7 @@ fn click(swept: &[f32], held: &[Vec<f32>]) -> (f64, f64) {
     (d2(swept), 1.5 * h + 1e-6)
 }
 
-// ---- LOOPFM (private #613) ----
+// LOOPFM (private #613)
 
 use chimera_core::dsp::va::lbfm::{LEAN, PEAK, b0_cap, lbfm, render_loop, scale_of, target_b0};
 use chimera_core::dsp::va::stability::WrapJitter;

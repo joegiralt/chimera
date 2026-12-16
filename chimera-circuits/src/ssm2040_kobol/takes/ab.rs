@@ -7,7 +7,7 @@ use super::{
 };
 use crate::FS;
 
-// ------------------------------------------------------------ the A/B
+// the A/B
 
 /// One take's A/B job: the input (full scale 1), FREQ per sample, the
 /// loop gain for the circuit and EXP-C, RES for the firmware's EXP and
