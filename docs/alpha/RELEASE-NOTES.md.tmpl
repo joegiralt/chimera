@@ -225,7 +225,7 @@ Two limits stay at 8: a TAPE source streamed from the card plays up to 8 notes a
 
 - From 0.4.1 on, the unit can write its own firmware from the card, with a progress bar. The editor and the update tool both use this.
 - If the write fails, the bar turns red and the **DON'T POWER OFF** lines go away. The bootloader is untouched: switch the unit off, hold **MENU** at power-on, step to `CHIMERA.BIN` and press **button 1**.
-- The splash says **CHECKING CARD** while Chimera checks the card for lost space, after a first save or a power cut during a save. It can take about 10 seconds on a 32 GB card: leave the power on.
+- The splash says **CHECKING CARD** while Chimera checks the card for lost space, after a first save or a power cut during a save. It can take about 6 seconds on a 16 GB card and 12 on a 32 GB one: leave the power on.
 - If the screen and controls freeze for 15 seconds, the unit restarts itself.
 
 ### Site and manual
@@ -243,7 +243,7 @@ Two limits stay at 8: a TAPE source streamed from the card plays up to 8 notes a
 - **Sound**: **FUZZ** can no longer get stuck silent or noisy until the note ends. Changing **MODE** on a held MODAL note counts its full cost.
 - **Screen**: pictures no longer run into the hint line. A formant picture no longer misses an update.
 - **Controls**: reading the buttons and encoders no longer holds up the audio.
-- **NO CARD at power-on**: a card holding a very large folder tree, such as the full stock DX7 library, could read as **NO CARD** at every power-on. Chimera's own check of the card was cut off in the middle of a read. It now stops cleanly after about 11 seconds, loads your project, and isn't repeated at later power-ons. Reported by dspmax. We reproduced and fixed it in simulation, not on a unit with that library.
+- **NO CARD at power-on**: a card holding a very large folder tree, such as the full stock DX7 library, could read as **NO CARD** at every power-on. Chimera's own check of the card was cut off in the middle of a read. It now stops cleanly after about 15 seconds, loads your project, and isn't repeated at later power-ons. Reported by dspmax. We reproduced and fixed it in simulation, not on a unit with that library.
 - **Card**: a file that claims to run past the end of the card is refused, and the card keeps working. A project deleted and made again under its old name can't be mistaken for the old one.
 - **USB and the editor**: the editor can open a project that was just made on the unit. The editor and the tool can be connected at the same time without missing each other's changes. A busy computer no longer reads as **THE UNIT STOPPED ANSWERING**. False **THE UNIT DID NOT TAKE** and **THE LINK DROPPED A LINE** messages are gone.
 - **The update tool**: on Linux it waits when another program briefly holds the unit in update mode.

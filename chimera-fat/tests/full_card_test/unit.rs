@@ -31,10 +31,10 @@ const BLOCK: usize = 512;
 const WAKE_BYTES: usize = 10;
 
 /// A transaction's own time, and the card's from a read's command to its
-/// first byte: together with the bytes, 0.42 ms a block, the owner's unit's
-/// (7,594 blocks compared in 3.2 s, 3,797 counted in 1.6 s: ADR 0094).
+/// first byte: together with the bytes, 0.5 ms a block, the owner's unit's
+/// on 0.4.1 (7,594 blocks compared in 3.9 s, 3,797 counted in 1.8 s: ADR 0410).
 const TRANSACTION_NS: u64 = 1_500;
-pub const ACCESS: Duration = Duration::from_micros(240);
+pub const ACCESS: Duration = Duration::from_micros(320);
 
 /// The unit's time and what the card was asked for.
 #[derive(Default)]
