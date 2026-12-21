@@ -13,3 +13,8 @@ pub mod recipe;
 
 #[cfg(test)]
 mod recipe_test;
+pub mod patch;
+pub mod sounds;
+
+#[cfg(test)]
+mod patch_test;

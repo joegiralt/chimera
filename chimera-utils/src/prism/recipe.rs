@@ -155,10 +155,11 @@ pub fn render_vowel(formants: &[Formant], note_hz: f32) -> Vec<f32> {
     render_harmonics(&levels, note_hz)
 }
 
-/// Two seconds of white noise; the tone's band-pass shapes it into breath.
+/// Six seconds of white noise (a one-shot resampled per note: long enough
+/// for a held chord at any key); the tone's band-pass shapes it into breath.
 pub fn render_breath(seed: u32) -> Arc<[f32]> {
     let mut rng = Rng::new(seed);
-    let mut noise: Vec<f32> = (0..2 * RATE as usize).map(|_| rng.uniform() as f32 * 2.0 - 1.0).collect();
+    let mut noise: Vec<f32> = (0..6 * RATE as usize).map(|_| rng.uniform() as f32 * 2.0 - 1.0).collect();
     scale_to_peak(&mut noise);
     noise.into()
 }

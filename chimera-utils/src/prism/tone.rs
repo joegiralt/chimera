@@ -21,6 +21,9 @@ pub enum Wave {
     Table(usize),
     /// One band-limited period of `WAVE_LEN` samples.
     Cycle(Vec<f32>),
+    /// Periods rendered for several root notes (vowels keep their
+    /// formants in place); a note plays the one with the nearest root.
+    Cycles(Arc<[(u8, Vec<f32>)]>),
     /// Played once, rendered for `ONE_SHOT_ROOT`.
     OneShot(Arc<[f32]>),
 }
@@ -225,15 +228,21 @@ pub struct Tone {
 
 impl Tone {
     pub fn start(params: &ToneParams, note: u8, vel: f32) -> Tone {
+        let mut params = params.clone();
+        if let Wave::Cycles(cycles) = &params.wave {
+            let nearest = cycles.iter().min_by_key(|(root, _)| root.abs_diff(note)).map(|(_, cycle)| cycle.clone());
+            params.wave = Wave::Cycle(nearest.unwrap_or_else(|| vec![0.0; WAVE_LEN]));
+        }
+        let (amp_env, pitch_env, filter_env) = (params.amp_env, params.pitch_env, params.filter_env);
         Tone {
-            params: params.clone(),
+            params,
             note,
             vel,
             phase: 0.0,
             elapsed_s: 0.0,
-            amp: EnvRun::start(params.amp_env),
-            pitch: EnvRun::start(params.pitch_env),
-            cutoff: EnvRun::start(params.filter_env),
+            amp: EnvRun::start(amp_env),
+            pitch: EnvRun::start(pitch_env),
+            cutoff: EnvRun::start(filter_env),
             svf: Svf::default(),
             shot_done: false,
         }
@@ -286,6 +295,7 @@ impl Tone {
                 self.phase = (self.phase + freq_hz / RATE).fract();
                 sample
             }
+            Wave::Cycles(_) => unreachable!("resolved in Tone::start"),
             Wave::OneShot(shot) => {
                 let at = self.phase as usize;
                 if at + 1 >= shot.len() {
