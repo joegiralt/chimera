@@ -169,13 +169,13 @@ impl EnvRun {
 
 /// Zavalishin's topology-preserving SVF, 2 poles.
 #[derive(Clone, Copy, Default)]
-struct Svf {
+pub(super) struct Svf {
     ic1: f32,
     ic2: f32,
 }
 
 impl Svf {
-    fn process(&mut self, input: f32, cutoff_hz: f32, reso: f32, mode: FilterMode) -> f32 {
+    pub(super) fn process(&mut self, input: f32, cutoff_hz: f32, reso: f32, mode: FilterMode) -> f32 {
         let gain = (PI * cutoff_hz.clamp(10.0, RATE * 0.45) / RATE).tan();
         let damping = 2.0 - 2.0 * reso.clamp(0.0, 1.0) * 0.98;
         let a1 = 1.0 / (1.0 + gain * (gain + damping));

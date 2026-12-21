@@ -9,3 +9,7 @@ pub mod tone;
 
 #[cfg(test)]
 mod tone_test;
+pub mod recipe;
+
+#[cfg(test)]
+mod recipe_test;
