@@ -453,6 +453,7 @@ dependencies = [
  "chimera-hal",
  "chimera-image",
  "chimera-midi",
+ "chimera-waves",
  "hound",
  "libm",
  "object",

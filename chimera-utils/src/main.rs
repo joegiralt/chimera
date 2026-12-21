@@ -34,6 +34,7 @@ mod models_burst;
 mod mv;
 mod nrpn_guide;
 mod plot;
+mod prism;
 mod reference;
 mod reverb_clips;
 mod shots;
