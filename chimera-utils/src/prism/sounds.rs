@@ -46,15 +46,14 @@ fn tone(wave: Wave, level: f32) -> ToneParams {
     }
 }
 
-/// One period per C from C2 to C7, so formants and band limits hold.
-fn per_octave(render: impl Fn(f32) -> Vec<f32>) -> Wave {
-    let cycles: Vec<(u8, Vec<f32>)> = (36..=96).step_by(12).map(|root| (root, render(note_hz(root)))).collect();
-    Wave::Cycles(Arc::from(cycles))
+/// A period rendered for each note's own pitch.
+fn per_note(render: impl Fn(f32) -> Vec<f32> + Send + Sync + 'static) -> Wave {
+    Wave::PerNote(Arc::new(render))
 }
 
 pub fn bell_pad() -> Patch {
     let strike = tone(Wave::OneShot(render_attack(&GLASS, note_hz(ONE_SHOT_ROOT))), 0.22);
-    let mut ring = tone(per_octave(|hz| render_harmonics(&[(1, 1.0), (3, 0.5), (4, 0.35), (7, 0.2)], hz)), 0.10);
+    let mut ring = tone(per_note(|hz| render_harmonics(&[(1, 1.0), (3, 0.5), (4, 0.35), (7, 0.2)], hz)), 0.10);
     ring.coarse_st = 12.0;
     ring.amp_env = Env { times_s: [0.005, 1.2, 0.0, 0.3], levels: [1.0, 0.0, 0.0, 0.0] };
     let pad = |table: usize, cents: f32, pan: f32| {
@@ -92,7 +91,7 @@ pub fn brass() -> Patch {
 
 pub fn choir() -> Patch {
     let vowel = |formants: &'static [super::recipe::Formant], cents: f32, pan: f32| {
-        let mut voice = tone(per_octave(|hz| render_vowel(formants, hz)), 0.09);
+        let mut voice = tone(per_note(|hz| render_vowel(formants, hz)), 0.09);
         voice.fine_cents = cents;
         voice.pan = pan;
         voice.amp_env = adsr(0.6, 0.0, 1.0, 1.0);

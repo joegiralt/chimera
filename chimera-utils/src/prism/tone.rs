@@ -21,9 +21,9 @@ pub enum Wave {
     Table(usize),
     /// One band-limited period of `WAVE_LEN` samples.
     Cycle(Vec<f32>),
-    /// Periods rendered for several root notes (vowels keep their
-    /// formants in place); a note plays the one with the nearest root.
-    Cycles(Arc<[(u8, Vec<f32>)]>),
+    /// A period rendered at note start for the exact sounding pitch, so
+    /// formants stay in place and every partial stays under `TOP_HZ`.
+    PerNote(Arc<dyn Fn(f32) -> Vec<f32> + Send + Sync>),
     /// Played once, rendered for `ONE_SHOT_ROOT`.
     OneShot(Arc<[f32]>),
 }
@@ -213,6 +213,18 @@ fn note_hz(note: f32) -> f32 {
     440.0 * 2f32.powf((note - 69.0) / 12.0)
 }
 
+/// The wave a note plays: a `PerNote` wave rendered for the note with
+/// its coarse and fine tuning; any other wave as it is.
+pub fn resolve(params: &ToneParams, note: u8) -> Wave {
+    match &params.wave {
+        Wave::PerNote(render_at) => {
+            let sounding = f32::from(note) + params.coarse_st + params.fine_cents / 100.0;
+            Wave::Cycle(render_at(note_hz(sounding)))
+        }
+        other => other.clone(),
+    }
+}
+
 pub struct Tone {
     params: ToneParams,
     note: u8,
@@ -228,11 +240,7 @@ pub struct Tone {
 
 impl Tone {
     pub fn start(params: &ToneParams, note: u8, vel: f32) -> Tone {
-        let mut params = params.clone();
-        if let Wave::Cycles(cycles) = &params.wave {
-            let nearest = cycles.iter().min_by_key(|(root, _)| root.abs_diff(note)).map(|(_, cycle)| cycle.clone());
-            params.wave = Wave::Cycle(nearest.unwrap_or_else(|| vec![0.0; WAVE_LEN]));
-        }
+        let params = ToneParams { wave: resolve(params, note), ..params.clone() };
         let (amp_env, pitch_env, filter_env) = (params.amp_env, params.pitch_env, params.filter_env);
         Tone {
             params,
@@ -295,7 +303,7 @@ impl Tone {
                 self.phase = (self.phase + freq_hz / RATE).fract();
                 sample
             }
-            Wave::Cycles(_) => unreachable!("resolved in Tone::start"),
+            Wave::PerNote(_) => unreachable!("resolved in Tone::start"),
             Wave::OneShot(shot) => {
                 let at = self.phase as usize;
                 if at + 1 >= shot.len() {

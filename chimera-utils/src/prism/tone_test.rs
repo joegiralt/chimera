@@ -135,3 +135,45 @@ fn early_release_has_no_jump() {
     let around = &out_l[held - 8..held + 8];
     assert!(largest_step(around) < 0.01, "step {}", largest_step(around));
 }
+
+/// The amplitude of harmonic `harmonic` in one period.
+fn harmonic_level(cycle: &[f32], harmonic: usize) -> f32 {
+    let len = cycle.len() as f32;
+    let (re, im) = cycle.iter().enumerate().fold((0.0f32, 0.0f32), |(re, im), (idx, sample)| {
+        let angle = core::f32::consts::TAU * harmonic as f32 * idx as f32 / len;
+        (re + sample * angle.cos(), im + sample * angle.sin())
+    });
+    2.0 * (re * re + im * im).sqrt() / len
+}
+
+fn resolved_cycle(params: &ToneParams, note: u8) -> Vec<f32> {
+    match super::tone::resolve(params, note) {
+        Wave::Cycle(cycle) => cycle,
+        _ => panic!("not a cycle"),
+    }
+}
+
+#[test]
+fn vowel_keeps_its_formant_on_every_note() {
+    use super::recipe::{VOWEL_AH, render_vowel};
+    let params = plain(Wave::PerNote(Arc::new(|hz| render_vowel(&VOWEL_AH, hz))));
+    for note in 53..=64u8 {
+        let f0 = 440.0 * 2f32.powf((f32::from(note) - 69.0) / 12.0);
+        let cycle = resolved_cycle(&params, note);
+let envelope = |hz: f32| VOWEL_AH.iter().map(|formant| formant.gain * (-((hz - formant.hz) / formant.width_hz).powi(2)).exp()).sum::<f32>();
+let by = |level: &dyn Fn(usize) -> f32| (1..=12).max_by(|&one, &other| level(one).total_cmp(&level(other))).unwrap();
+let strongest = by(&|harmonic| harmonic_level(&cycle, harmonic));
+let expected = by(&|harmonic| envelope(harmonic as f32 * f0));
+assert_eq!(strongest, expected, "note {note}: the vowel was rendered for another pitch");
+    }
+}
+
+#[test]
+fn per_note_wave_follows_coarse_tuning() {
+    use super::recipe::render_harmonics;
+    let mut params = plain(Wave::PerNote(Arc::new(|hz| render_harmonics(&[(1, 1.0), (7, 0.2)], hz))));
+    params.coarse_st = 12.0;
+    let cycle = resolved_cycle(&params, 96); // sounds at C8, 4,186 Hz
+    let db = 20.0 * (harmonic_level(&cycle, 7) / harmonic_level(&cycle, 1)).log10();
+    assert!(db < -90.0, "harmonic 7 at {db:.1} dB would alias");
+}
