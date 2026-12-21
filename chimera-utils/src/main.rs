@@ -315,6 +315,7 @@ fn run() -> Result<bool, String> {
         "unitab" => unitab::run(rest).map(|_| true),
         "grain-listen" => grain_listen::run(rest).map(|_| true),
         "chorus-listen" => chorus_listen::run(rest).map(|_| true),
+        "prism-listen" => prism::run(rest).map(|_| true),
         "reverb-clips" => reverb_clips::run(rest).map(|_| true),
         "circuit" => circuit::run(rest).map(|_| true),
         "vanoise" => vanoise::run(rest).map(|_| true),

@@ -132,3 +132,12 @@ pub fn phrases() -> Vec<(Patch, Phrase)> {
         (choir(), Phrase { name: "choir", notes: choir_notes, len_s: 7.5 }),
     ]
 }
+
+/// A sound by its name, for its sends when a tone is soloed.
+pub fn by_name(name: &str) -> Patch {
+    match name {
+        "brass" => brass(),
+        "choir" => choir(),
+        _ => bell_pad(),
+    }
+}
