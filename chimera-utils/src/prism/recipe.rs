@@ -163,3 +163,29 @@ pub fn render_breath(seed: u32) -> Arc<[f32]> {
     scale_to_peak(&mut noise);
     noise.into()
 }
+
+/// A flute's breathy chiff: mostly noise, a faint fundamental.
+pub const CHIFF: AttackRecipe = AttackRecipe {
+    name: "CHIFF",
+    partials: &[Partial { ratio: 1.0, level: 0.3, decay_s: 0.08 }, Partial { ratio: 2.0, level: 0.15, decay_s: 0.04 }],
+    noise_level: 1.0,
+    noise_bp_hz: 2_500.0,
+    noise_q: 0.8,
+    noise_decay_s: 0.06,
+    len_s: 0.12,
+};
+
+/// A struck wooden bar: the inharmonic partials of a free bar, damped fast.
+pub const WOOD: AttackRecipe = AttackRecipe {
+    name: "WOOD",
+    partials: &[
+        Partial { ratio: 1.0, level: 1.0, decay_s: 0.12 },
+        Partial { ratio: 3.93, level: 0.5, decay_s: 0.04 },
+        Partial { ratio: 9.0, level: 0.25, decay_s: 0.015 },
+    ],
+    noise_level: 0.2,
+    noise_bp_hz: 1_200.0,
+    noise_q: 0.7,
+    noise_decay_s: 0.004,
+    len_s: 0.15,
+};

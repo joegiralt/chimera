@@ -12,20 +12,20 @@ use std::sync::Arc;
 const SAW: usize = 9;
 const SSAW: usize = 15;
 
-fn note_hz(note: u8) -> f32 {
+pub(super) fn note_hz(note: u8) -> f32 {
     440.0 * 2f32.powf((f32::from(note) - 69.0) / 12.0)
 }
 
 /// An envelope from 0: attack, decay to `sustain`, release.
-fn adsr(attack_s: f32, decay_s: f32, sustain: f32, release_s: f32) -> Env {
+pub(super) fn adsr(attack_s: f32, decay_s: f32, sustain: f32, release_s: f32) -> Env {
     Env { times_s: [attack_s, decay_s, 0.0, release_s], levels: [1.0, sustain, sustain, 0.0] }
 }
 
-fn still() -> Env {
+pub(super) fn still() -> Env {
     Env { times_s: [0.0; 4], levels: [0.0; 4] }
 }
 
-fn tone(wave: Wave, level: f32) -> ToneParams {
+pub(super) fn tone(wave: Wave, level: f32) -> ToneParams {
     ToneParams {
         wave,
         coarse_st: 0.0,
@@ -47,7 +47,7 @@ fn tone(wave: Wave, level: f32) -> ToneParams {
 }
 
 /// A period rendered for each note's own pitch.
-fn per_note(render: impl Fn(f32) -> Vec<f32> + Send + Sync + 'static) -> Wave {
+pub(super) fn per_note(render: impl Fn(f32) -> Vec<f32> + Send + Sync + 'static) -> Wave {
     Wave::PerNote(Arc::new(render))
 }
 
@@ -106,7 +106,7 @@ pub fn choir() -> Patch {
     Patch { name: "choir", tones: vec![vowel(&VOWEL_AH, 0.0, -0.4), vowel(&VOWEL_OO, -5.0, 0.4), breath], chorus: 0.5, reverb: 0.45 }
 }
 
-fn chord(at_s: f64, notes: &[u8], vel: f32, len_s: f64) -> Vec<(f64, u8, f32, f64)> {
+pub(super) fn chord(at_s: f64, notes: &[u8], vel: f32, len_s: f64) -> Vec<(f64, u8, f32, f64)> {
     notes.iter().map(|&note| (at_s, note, vel, len_s)).collect()
 }
 
@@ -132,11 +132,3 @@ pub fn phrases() -> Vec<(Patch, Phrase)> {
     ]
 }
 
-/// A sound by its name, for its sends when a tone is soloed.
-pub fn by_name(name: &str) -> Patch {
-    match name {
-        "brass" => brass(),
-        "choir" => choir(),
-        _ => bell_pad(),
-    }
-}

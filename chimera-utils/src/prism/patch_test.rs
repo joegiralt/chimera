@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::patch::{Phrase, play};
+use super::classics;
 use super::sounds::{bell_pad, phrases};
 
 fn energy(signal: &[f32]) -> f32 {
@@ -34,7 +35,7 @@ fn same_key_twice_keeps_both() {
 
 #[test]
 fn takes_stay_under_full_scale() {
-    for (patch, phrase) in phrases() {
+    for (patch, phrase) in phrases().into_iter().chain(classics::phrases()) {
         let take = play(&patch, &phrase);
         let peak = take.left.iter().chain(&take.right).fold(0.0f32, |most, sample| most.max(sample.abs()));
         assert!(peak < 1.0, "{} peaks at {peak}", patch.name);

@@ -15,6 +15,7 @@ pub mod recipe;
 mod recipe_test;
 pub mod patch;
 pub mod sounds;
+pub mod classics;
 
 #[cfg(test)]
 mod patch_test;
@@ -64,7 +65,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     let dir = Path::new(dir);
     std::fs::create_dir_all(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
-    for (patch, phrase) in sounds::phrases() {
+    for (patch, phrase) in sounds::phrases().into_iter().chain(classics::phrases()) {
         let take = play(&patch, &phrase);
         let loudest = peak(&take);
         if loudest >= 1.0 {
@@ -73,7 +74,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         write(&dir.join(format!("{}.wav", patch.name)), &take)?;
         println!("{} peak {:.1} dBFS most tones {}", patch.name, 20.0 * loudest.log10(), take.most_tones);
         for (idx, solo_tone) in patch.tones.iter().enumerate() {
-            let solo = Patch { tones: vec![solo_tone.clone()], ..sounds::by_name(patch.name) };
+            let solo = Patch { tones: vec![solo_tone.clone()], name: patch.name, chorus: patch.chorus, reverb: patch.reverb };
             write(&dir.join(format!("{}_{}.wav", patch.name, LETTERS[idx])), &play(&solo, &phrase))?;
         }
     }
