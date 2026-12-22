@@ -284,7 +284,7 @@ impl ParamSnapshot {
     #[inline(never)]
     pub fn algo(&self) -> &AlgoParams {
         match &self.engine_params {
-            EngineParams::Algo(p) => p,
+            EngineParams::Algo(algo) => algo,
             EngineParams::Modal(_)
             | EngineParams::Tape(_)
             | EngineParams::Va(_)
@@ -295,7 +295,7 @@ impl ParamSnapshot {
     /// ALGO's settings to write; `None` on another engine's Sound.
     pub fn algo_mut(&mut self) -> Option<&mut AlgoParams> {
         match &mut self.engine_params {
-            EngineParams::Algo(p) => Some(p),
+            EngineParams::Algo(algo) => Some(algo),
             EngineParams::Modal(_)
             | EngineParams::Tape(_)
             | EngineParams::Va(_)
@@ -307,7 +307,7 @@ impl ParamSnapshot {
     #[inline(never)]
     pub fn modal(&self) -> &ModalParams {
         match &self.engine_params {
-            EngineParams::Modal(p) => p,
+            EngineParams::Modal(modal) => modal,
             EngineParams::Algo(_)
             | EngineParams::Tape(_)
             | EngineParams::Va(_)
@@ -318,7 +318,7 @@ impl ParamSnapshot {
     /// MODAL's settings to write; `None` on another engine's Sound.
     pub fn modal_mut(&mut self) -> Option<&mut ModalParams> {
         match &mut self.engine_params {
-            EngineParams::Modal(p) => Some(p),
+            EngineParams::Modal(modal) => Some(modal),
             EngineParams::Algo(_)
             | EngineParams::Tape(_)
             | EngineParams::Va(_)
@@ -330,7 +330,7 @@ impl ParamSnapshot {
     #[inline(never)]
     pub fn tape(&self) -> &TapeEngineParams {
         match &self.engine_params {
-            EngineParams::Tape(p) => p,
+            EngineParams::Tape(tape) => tape,
             EngineParams::Algo(_)
             | EngineParams::Modal(_)
             | EngineParams::Va(_)
@@ -341,7 +341,7 @@ impl ParamSnapshot {
     /// TAPE's settings to write; `None` on another engine's Sound.
     pub fn tape_mut(&mut self) -> Option<&mut TapeEngineParams> {
         match &mut self.engine_params {
-            EngineParams::Tape(p) => Some(p),
+            EngineParams::Tape(tape) => Some(tape),
             EngineParams::Algo(_)
             | EngineParams::Modal(_)
             | EngineParams::Va(_)
@@ -353,7 +353,7 @@ impl ParamSnapshot {
     #[inline(never)]
     pub fn va(&self) -> &VaParams {
         match &self.engine_params {
-            EngineParams::Va(p) => p,
+            EngineParams::Va(va) => va,
             EngineParams::Algo(_)
             | EngineParams::Modal(_)
             | EngineParams::Tape(_)
@@ -364,7 +364,7 @@ impl ParamSnapshot {
     /// VA's settings to write; `None` on another engine's Sound.
     pub fn va_mut(&mut self) -> Option<&mut VaParams> {
         match &mut self.engine_params {
-            EngineParams::Va(p) => Some(p),
+            EngineParams::Va(va) => Some(va),
             EngineParams::Algo(_)
             | EngineParams::Modal(_)
             | EngineParams::Tape(_)
@@ -381,17 +381,17 @@ impl BlockRead for ParamSnapshot {
     #[inline(never)]
     fn block(&self, b: BlockRef) -> Option<BlockView<'_>> {
         Some(BlockView::Plain(match (b, &self.engine_params) {
-            (BlockRef::Modal, EngineParams::Modal(p)) => p,
-            (BlockRef::TapeEngine, EngineParams::Tape(p)) => p,
-            (BlockRef::Va, EngineParams::Va(p)) => p,
-            (BlockRef::Algo, EngineParams::Algo(p)) => p,
-            (BlockRef::AlgoOp(op), EngineParams::Algo(p)) => {
-                return Some(BlockView::Op(p.op(op)));
+            (BlockRef::Modal, EngineParams::Modal(modal)) => modal,
+            (BlockRef::TapeEngine, EngineParams::Tape(tape)) => tape,
+            (BlockRef::Va, EngineParams::Va(va)) => va,
+            (BlockRef::Algo, EngineParams::Algo(algo)) => algo,
+            (BlockRef::AlgoOp(op), EngineParams::Algo(algo)) => {
+                return Some(BlockView::Op(algo.op(op)));
             }
             (BlockRef::Filter, _) => &self.filter,
             (BlockRef::VoiceFx, _) => &self.fx,
-            (BlockRef::Env(s), _) => &self.envelopes[s.index()],
-            (BlockRef::Lfo(s), _) => &self.lfos[s.index()],
+            (BlockRef::Env(slot), _) => &self.envelopes[slot.index()],
+            (BlockRef::Lfo(slot), _) => &self.lfos[slot.index()],
             (BlockRef::Out, _) => &self.out,
             (BlockRef::Pitch, _) => &self.pitch,
             // Another engine's settings, or not a Sound's block.
@@ -431,17 +431,17 @@ impl Blocks for ParamSnapshot {
     #[inline(never)]
     fn block_mut(&mut self, b: BlockRef) -> Option<BlockViewMut<'_>> {
         Some(BlockViewMut::Plain(match (b, &mut self.engine_params) {
-            (BlockRef::Modal, EngineParams::Modal(p)) => p,
-            (BlockRef::TapeEngine, EngineParams::Tape(p)) => p,
-            (BlockRef::Va, EngineParams::Va(p)) => p,
-            (BlockRef::Algo, EngineParams::Algo(p)) => p,
-            (BlockRef::AlgoOp(op), EngineParams::Algo(p)) => {
-                return Some(BlockViewMut::Op(p.op_mut(op)));
+            (BlockRef::Modal, EngineParams::Modal(modal)) => modal,
+            (BlockRef::TapeEngine, EngineParams::Tape(tape)) => tape,
+            (BlockRef::Va, EngineParams::Va(va)) => va,
+            (BlockRef::Algo, EngineParams::Algo(algo)) => algo,
+            (BlockRef::AlgoOp(op), EngineParams::Algo(algo)) => {
+                return Some(BlockViewMut::Op(algo.op_mut(op)));
             }
             (BlockRef::Filter, _) => &mut self.filter,
             (BlockRef::VoiceFx, _) => &mut self.fx,
-            (BlockRef::Env(s), _) => &mut self.envelopes[s.index()],
-            (BlockRef::Lfo(s), _) => &mut self.lfos[s.index()],
+            (BlockRef::Env(slot), _) => &mut self.envelopes[slot.index()],
+            (BlockRef::Lfo(slot), _) => &mut self.lfos[slot.index()],
             (BlockRef::Out, _) => &mut self.out,
             (BlockRef::Pitch, _) => &mut self.pitch,
             // Another engine's settings, or not a Sound's block.

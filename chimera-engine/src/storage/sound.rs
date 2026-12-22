@@ -83,8 +83,8 @@ fn neutral_params(engine: EngineType) -> ParamSnapshot {
     params.out.volume = 0.8;
     params.legacy_rr = crate::params::LegacyRr::NONE;
     if let Some(algo) = params.algo_mut() {
-        for o in &mut algo.ops {
-            o.rr = 8;
+        for op_params in &mut algo.ops {
+            op_params.rr = 8;
         }
     }
     params
@@ -94,18 +94,18 @@ fn neutral_params(engine: EngineType) -> ParamSnapshot {
 /// INIT's RR 5 (ADR 0063: the neutral's stayed 8), if `legacy_rr` holds
 /// it (ADR 0413): its files and the factory blob re-encode byte for byte.
 #[optimize(size)]
-fn legacy_rr_record(p: &ParamSnapshot, b: BlockRef) -> Option<[u8; 6]> {
-    let BlockRef::AlgoOp(op) = b else {
+fn legacy_rr_record(params: &ParamSnapshot, block: BlockRef) -> Option<[u8; 6]> {
+    let BlockRef::AlgoOp(op) = block else {
         return None;
     };
-    match p.engine() {
+    match params.engine() {
         EngineType::Algo => None,
         EngineType::Modal | EngineType::Tape | EngineType::Va | EngineType::Drum => {
-            if !p.legacy_rr.has(op) {
+            if !params.legacy_rr.has(op) {
                 return None;
             }
             let [rr0, rr1, rr2, rr3] = f32::from(AlgoOpParams::DEFAULT.rr).to_le_bytes();
-            Some([b.disk_code()?, AlgoOpParams::RR.0, rr0, rr1, rr2, rr3])
+            Some([block.disk_code()?, AlgoOpParams::RR.0, rr0, rr1, rr2, rr3])
         }
     }
 }

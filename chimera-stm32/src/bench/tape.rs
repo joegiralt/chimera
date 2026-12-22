@@ -181,8 +181,8 @@ pub(super) static TAPE_ROWS: [TapeRow; 21] = [
     (
         "LOOP 40",
         Tapes::Long,
-        |p| {
-            let tape = p.tape_mut().expect("a TAPE Sound");
+        |params| {
+            let tape = params.tape_mut().expect("a TAPE Sound");
             (tape.size, tape.xfade) = (0.55, 0.5);
         },
         HOLD,

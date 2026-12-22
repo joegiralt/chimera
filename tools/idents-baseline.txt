@@ -1255,7 +1255,7 @@ chimera-engine/src/orbit/scene/blocks.rs 34
 chimera-engine/src/orbit/scene/specs.rs 3
 chimera-engine/src/orbit/walk.rs 7
 chimera-engine/src/out_ring.rs 8
-chimera-engine/src/params.rs 7
+chimera-engine/src/params.rs 3
 chimera-engine/src/params/filter.rs 8
 chimera-engine/src/params/out.rs 4
 chimera-engine/src/params/pitch.rs 1

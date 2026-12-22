@@ -31,16 +31,16 @@ pub(super) static STREAM_ROWS: [StreamRow; 2] = [
     // onto the loop head.
     (
         "LOOP",
-        |p| {
-            let tape = p.tape_mut().expect("a TAPE Sound");
+        |params| {
+            let tape = params.tape_mut().expect("a TAPE Sound");
             (tape.direction, tape.size, tape.xfade) = (Direction::Loop, 1.0, 0.5);
         },
         HOLD,
     ),
     (
         "HIT",
-        |p| {
-            let tape = p.tape_mut().expect("a TAPE Sound");
+        |params| {
+            let tape = params.tape_mut().expect("a TAPE Sound");
             (tape.direction, tape.size) = (Direction::Forward, 1.0);
         },
         |_, _| Hit::Again,
