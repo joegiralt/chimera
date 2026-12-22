@@ -7,6 +7,7 @@
 
 use super::svf::{FilterMode, Svf, reso_for_q};
 use crate::dsp::algo::kernel::sine;
+use crate::dsp::algo::math::clampf;
 use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 
 /// A partial at `ratio` × the note, starting at `level`, falling by 1/e
@@ -37,7 +38,7 @@ const FADE_S: f32 = 0.01;
 const MAX_PARTIALS: usize = 4;
 /// Partials at or above this are left out: they would alias.
 const TOP_HZ: f32 = 20_000.0;
-const PHASE_PER_HZ: f32 = 4_294_967_296.0 / SAMPLE_RATE as f32;
+const PHASE_PER_HZ: f32 = (1u64 << 32) as f32 / SAMPLE_RATE as f32;
 
 pub const GLASS: StrikeRecipe = StrikeRecipe {
     partials: &[
@@ -191,7 +192,7 @@ impl Strike {
         }
         let mut svf = Svf::new();
         svf.snap(recipe.noise_hz, reso_for_q(recipe.noise_q));
-        let len = (recipe.len_s.clamp(FADE_S, MAX_LEN_S) * SAMPLE_RATE as f32) as u32;
+        let len = (clampf(recipe.len_s, FADE_S, MAX_LEN_S) * SAMPLE_RATE as f32) as u32;
         Strike {
             partials,
             count: count as u8,
@@ -226,7 +227,7 @@ impl Strike {
             self.seed ^= self.seed << 13;
             self.seed ^= self.seed >> 17;
             self.seed ^= self.seed << 5;
-            let white = (self.seed as i32) as f32 * (1.0 / 2_147_483_648.0);
+            let white = (self.seed as i32) as f32 * (1.0 / (1u32 << 31) as f32);
             sum += self.svf.tick(white, FilterMode::Bp) * self.noise;
             self.noise *= self.noise_fall;
             let left = self.len - self.at;

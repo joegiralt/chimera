@@ -146,7 +146,8 @@ impl EnvRun {
                 Stage::Segment(idx) if idx < 2 => Stage::Segment(idx + 1),
                 Stage::Segment(_) => Stage::Sustain,
                 Stage::Release => Stage::Done,
-                held => held,
+                Stage::Sustain => Stage::Sustain,
+                Stage::Done => Stage::Done,
             };
         }
     }
@@ -235,7 +236,7 @@ pub fn resolve(params: &ToneParams, note: u8) -> Wave {
             let sounding = f32::from(note) + params.coarse_st + params.fine_cents / 100.0;
             Wave::Cycle(render_at(note_hz(sounding)))
         }
-        other => other.clone(),
+        wave @ (Wave::Table(_) | Wave::Cycle(_) | Wave::OneShot(_)) => wave.clone(),
     }
 }
 

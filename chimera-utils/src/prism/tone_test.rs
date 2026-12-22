@@ -173,7 +173,7 @@ fn harmonic_level(cycle: &[f32], harmonic: usize) -> f32 {
 fn resolved_cycle(params: &ToneParams, note: u8) -> Vec<f32> {
     match super::tone::resolve(params, note) {
         Wave::Cycle(cycle) => cycle,
-        _ => panic!("not a cycle"),
+        Wave::Table(_) | Wave::PerNote(_) | Wave::OneShot(_) => panic!("not a cycle"),
     }
 }
 

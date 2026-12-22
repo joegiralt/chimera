@@ -4,6 +4,7 @@
 //! A 2-pole state-variable filter, trapezoidal (topology-preserving)
 //! integration after V. Zavalishin, "The Art of VA Filter Design" (2012).
 
+use crate::dsp::algo::math::clampf;
 use chimera_hal::SAMPLE_RATE;
 use core::f32::consts::PI;
 
@@ -21,18 +22,18 @@ const HIGHEST_HZ: f32 = SAMPLE_RATE as f32 * 0.45;
 
 /// The integrator gain for `cutoff_hz`.
 pub fn gain_of(cutoff_hz: f32) -> f32 {
-    libm::tanf(PI * cutoff_hz.clamp(LOWEST_HZ, HIGHEST_HZ) / SAMPLE_RATE as f32)
+    libm::tanf(PI * clampf(cutoff_hz, LOWEST_HZ, HIGHEST_HZ) / SAMPLE_RATE as f32)
 }
 
 /// Damping for `reso` 0 … 1: 2 (no peak) down to 0.04 (never 0, so it
 /// cannot run away).
 pub fn damping_of(reso: f32) -> f32 {
-    2.0 - 2.0 * reso.clamp(0.0, 1.0) * 0.98
+    2.0 - 2.0 * clampf(reso, 0.0, 1.0) * 0.98
 }
 
 /// The resonance a band-pass of quality `q` needs.
 pub fn reso_for_q(q: f32) -> f32 {
-    (1.0 - 0.5 / q.max(0.5)).clamp(0.0, 1.0)
+    clampf(1.0 - 0.5 / q.max(0.5), 0.0, 1.0)
 }
 
 #[derive(Clone, Copy, Debug, Default)]

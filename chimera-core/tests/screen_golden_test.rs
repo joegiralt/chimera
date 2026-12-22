@@ -62,6 +62,8 @@ use screen::*;
 // `MAKE_UP` 0.483 and 0.684 (flt_fx_soft, flt_fx_fold, _soft_pre, _fold_post).
 // Again for the TAPE merge: every TAPE map drops DRV (private #614), and
 // sound_browser_pool_full counts main's factory bytes.
+// ADR 0413: a Sound holds one engine's settings, so the dense ALGO Sound is
+// smaller and the full pool holds more (sound_browser_pool_full).
 // private #698: WOW dims at TAPE 0 and LOOP's and PING's FADE under an AMP route
 // (tape_page_*); START and END read time (tape_strip_oneshot*,
 // tape_strip_loop_reversed, tape_src_pool, tape_src_loaded).
@@ -456,7 +458,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // Then the VCA's gate (ADR 0195): 15 B more. STRETCH GRAIN's four params
     // (ADR 0204): MAX_SOUND_COST 2720.
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("sound_browser_pool_full", 0xf940c832fc84e8ac),
+    ("sound_browser_pool_full", 0xfcae49b7235572ed),
     // The browser's title is its tabs and the Part (library plan Task 7); then
     // the LIBRARY tab: each Sound's build, its pages, what won't fit.
     // Merged: FACTORY in the title (showcase) beside the formant cost.

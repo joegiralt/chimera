@@ -308,7 +308,7 @@ mod streamed {
             let r = bed.0.sref;
             assert!(q.pool().streamed(r), "Part {} streams", k + 1);
             let st = SourceState::of(
-                &q.part(PartId::ALL[k]).sound.params.tape(),
+                q.part(PartId::ALL[k]).sound.params.tape(),
                 Some(r),
                 q.pool(),
             );
@@ -410,7 +410,7 @@ mod streamed {
         let id = q.pool().find_source(b.0.sref).expect("the ref kept");
         assert_eq!(q.pool().absence(id), Some(Absence::NoRoom));
         let st = SourceState::of(
-            &q.part(PartId::ALL[1]).sound.params.tape(),
+            q.part(PartId::ALL[1]).sound.params.tape(),
             Some(b.0.sref),
             q.pool(),
         );
@@ -550,7 +550,7 @@ mod streamed {
     fn why(project: &Project, sref: SourceRef) -> String {
         use chimera_core::ui::view::SourceState;
         let st = SourceState::of(
-            &project.part(PartId::ALL[0]).sound.params.tape(),
+            project.part(PartId::ALL[0]).sound.params.tape(),
             Some(sref),
             project.pool(),
         );
@@ -660,7 +660,7 @@ mod streamed {
             "no stream row"
         );
         let st = SourceState::of(
-            &q.part(PartId::ALL[0]).sound.params.tape(),
+            q.part(PartId::ALL[0]).sound.params.tape(),
             Some(r),
             q.pool(),
         );
@@ -791,7 +791,7 @@ mod streamed {
             Some(Absence::NeedsRam(Refusal::NeedsRam(NeedsRam::Ping)))
         );
         let st = SourceState::of(
-            &q.part(PartId::ALL[0]).sound.params.tape(),
+            q.part(PartId::ALL[0]).sound.params.tape(),
             Some(bed.0.sref),
             q.pool(),
         );
@@ -837,7 +837,7 @@ mod streamed {
         let id = q.pool().find_source(wave.0.sref).unwrap();
         assert_eq!(q.pool().absence(id), Some(Absence::NeedsRam(shape)));
         let st = SourceState::of(
-            &q.part(PartId::ALL[0]).sound.params.tape(),
+            q.part(PartId::ALL[0]).sound.params.tape(),
             Some(wave.0.sref),
             q.pool(),
         );

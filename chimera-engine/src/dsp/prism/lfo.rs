@@ -57,7 +57,7 @@ fn random(seed: &mut u32) -> f32 {
     *seed ^= *seed << 13;
     *seed ^= *seed >> 17;
     *seed ^= *seed << 5;
-    (*seed as i32) as f32 * (1.0 / 2_147_483_648.0)
+    (*seed as i32) as f32 * (1.0 / (1u32 << 31) as f32)
 }
 
 impl LfoRun {

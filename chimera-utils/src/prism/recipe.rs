@@ -18,6 +18,10 @@ pub struct Partial {
 }
 
 pub struct AttackRecipe {
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "read by the firmware comparison only")
+    )]
     pub name: &'static str,
     pub partials: &'static [Partial],
     pub noise_level: f32,

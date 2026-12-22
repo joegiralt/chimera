@@ -12,7 +12,6 @@ fn energy(signal: &[f32]) -> f32 {
 #[test]
 fn bell_hands_back_its_strike() {
     let phrase = Phrase {
-        name: "one",
         notes: vec![(0.0, 60, 0.8, 2.0)],
         len_s: 2.0,
     };
@@ -30,7 +29,6 @@ fn same_key_twice_keeps_both() {
     let once = play(
         &patch,
         &Phrase {
-            name: "once",
             notes: vec![(0.0, 60, 0.8, 0.2)],
             len_s: 0.2,
         },
@@ -38,7 +36,6 @@ fn same_key_twice_keeps_both() {
     let twice = play(
         &patch,
         &Phrase {
-            name: "twice",
             notes: vec![(0.0, 60, 0.8, 0.2), (0.05, 60, 0.8, 0.2)],
             len_s: 0.2,
         },

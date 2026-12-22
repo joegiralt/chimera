@@ -11,13 +11,14 @@ use super::period::{LoopRecipe, PERIOD_LEN, Period, build};
 use super::strike::{Strike, StrikeRecipe};
 use super::svf::{FilterMode, Svf};
 use crate::dsp::algo::kernel::read;
+use crate::dsp::algo::math::clampf;
 use crate::dsp::algo::waves::{WaveId, mip_position};
 use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 use core::f32::consts::FRAC_PI_2;
 
 const DT_S: f32 = BLOCK_SIZE as f32 / SAMPLE_RATE as f32;
 const PER_SAMPLE: f32 = 1.0 / BLOCK_SIZE as f32;
-const PHASE_PER_HZ: f32 = 4_294_967_296.0 / SAMPLE_RATE as f32;
+const PHASE_PER_HZ: f32 = (1u64 << 32) as f32 / SAMPLE_RATE as f32;
 const SAMPLE_SCALE: f32 = 1.0 / 32_768.0;
 const TOP_MIP: f32 = 7.0;
 /// Key follow, filter key follow and key bias pivot on middle C.
@@ -106,6 +107,10 @@ impl ToneSettings {
 
 /// What the tone reads, made at note-on.
 #[derive(Clone, Copy)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one source per tone, built in place: boxing needs a heap"
+)]
 enum Source {
     Table(WaveId),
     Loop(Period),
@@ -119,7 +124,7 @@ fn exp2(octaves: f32) -> f32 {
 
 /// Equal-power pan gains.
 fn pan_gains(pan: f32) -> (f32, f32) {
-    let angle = (pan.clamp(-1.0, 1.0) + 1.0) * 0.5 * FRAC_PI_2;
+    let angle = (clampf(pan, -1.0, 1.0) + 1.0) * 0.5 * FRAC_PI_2;
     (libm::cosf(angle), libm::sinf(angle))
 }
 
@@ -187,9 +192,9 @@ impl Tone {
             seed ^= seed << 5;
             seed
         };
-        let detune = (draw() as i32) as f32 * (1.0 / 2_147_483_648.0);
+        let detune = (draw() as i32) as f32 * (1.0 / (1u32 << 31) as f32);
         self.note = note;
-        self.vel = vel.clamp(0.0, 1.0);
+        self.vel = clampf(vel, 0.0, 1.0);
         self.detune_cents = detune * settings.random_cents;
         let hz = self.base_hz(settings);
         self.source = match settings.wave {
@@ -277,7 +282,7 @@ impl Tone {
                     *seed ^= *seed << 13;
                     *seed ^= *seed >> 17;
                     *seed ^= *seed << 5;
-                    *sample = (*seed as i32) as f32 * (1.0 / 2_147_483_648.0);
+                    *sample = (*seed as i32) as f32 * (1.0 / (1u32 << 31) as f32);
                 }
             }
         }
@@ -308,7 +313,7 @@ impl Tone {
         let amp_env = self.amp.advance(&settings.amp_env, DT_S);
         let hz = self.base_hz(settings)
             * exp2((pitch_env * settings.pitch_env_cents + lfo_cents) / 1_200.0);
-        let step_to = (hz.clamp(0.0, SAMPLE_RATE as f32 * 0.5) * PHASE_PER_HZ) as u32;
+        let step_to = (clampf(hz, 0.0, SAMPLE_RATE as f32 * 0.5) * PHASE_PER_HZ) as u32;
 
         let mut buf = [0.0f32; BLOCK_SIZE];
         self.read(&mut buf, step_to, hz);
@@ -316,7 +321,7 @@ impl Tone {
         self.svf
             .run(&mut buf, settings.filter, cutoff, settings.reso);
 
-        let vel_gain = 1.0 - settings.vel_to_amp.clamp(0.0, 1.0) * (1.0 - self.vel);
+        let vel_gain = 1.0 - clampf(settings.vel_to_amp, 0.0, 1.0) * (1.0 - self.vel);
         let bias = libm::powf(
             10.0,
             settings.key_bias_db * (f32::from(self.note) - PIVOT_NOTE) / 12.0 / 20.0,

@@ -106,7 +106,7 @@ pub fn brass() -> Patch {
         saw.reso = 0.15;
         saw.filter_env = Env {
             times_s: [0.04, 0.3, 0.0, 0.15],
-            levels: [3.5 / 3.5, 1.5 / 3.5, 1.5 / 3.5, 0.0],
+            levels: [1.0, 1.5 / 3.5, 1.5 / 3.5, 0.0],
         };
         saw.filter_env_oct = 3.5;
         saw.vel_to_cutoff_oct = 1.5;
@@ -191,7 +191,6 @@ pub fn phrases() -> Vec<(Patch, Phrase)> {
         (
             bell_pad(),
             Phrase {
-                name: "bell-pad",
                 notes: bell_notes,
                 len_s: 6.0,
             },
@@ -199,7 +198,6 @@ pub fn phrases() -> Vec<(Patch, Phrase)> {
         (
             brass(),
             Phrase {
-                name: "brass",
                 notes: stab_notes,
                 len_s: 8.0 * beat * 0.75,
             },
@@ -207,7 +205,6 @@ pub fn phrases() -> Vec<(Patch, Phrase)> {
         (
             choir(),
             Phrase {
-                name: "choir",
                 notes: choir_notes,
                 len_s: 7.5,
             },

@@ -22,7 +22,6 @@ pub struct Patch {
 }
 
 pub struct Phrase {
-    pub name: &'static str,
     /// (start s, note, velocity 0 … 1, length s).
     pub notes: Vec<(f64, u8, f32, f64)>,
     pub len_s: f64,
@@ -37,6 +36,7 @@ pub struct Take {
 }
 
 impl Take {
+    #[cfg(test)]
     pub fn tones_at(&self, at_s: f64) -> usize {
         let block = (at_s * f64::from(RATE)) as usize / BLOCK_SIZE;
         self.tones_per_block.get(block).copied().unwrap_or(0)

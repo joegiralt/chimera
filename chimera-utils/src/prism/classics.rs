@@ -177,14 +177,13 @@ fn pluck_bass() -> Patch {
 }
 
 /// (start beat, note, velocity, length in beats) at `bpm`, as a phrase.
-fn line(name: &'static str, bpm: f64, beats: f64, steps: &[(f64, u8, f32, f64)]) -> Phrase {
+fn line(bpm: f64, beats: f64, steps: &[(f64, u8, f32, f64)]) -> Phrase {
     let beat = 60.0 / bpm;
     let notes = steps
         .iter()
         .map(|&(at, note, vel, len)| (at * beat, note, vel, len * beat))
         .collect();
     Phrase {
-        name,
         notes,
         len_s: beats * beat,
     }
@@ -289,21 +288,17 @@ pub fn phrases() -> Vec<(Patch, Phrase)> {
         })
         .collect();
     vec![
-        (digi_piano(), line("digi-piano", 84.0, 8.0, &comp)),
-        (pan_flute(), line("pan-flute", 76.0, 11.0, &flute)),
-        (
-            voice_staccato(),
-            line("voice-staccato", 112.0, 16.0, &stabs),
-        ),
+        (digi_piano(), line(84.0, 8.0, &comp)),
+        (pan_flute(), line(76.0, 11.0, &flute)),
+        (voice_staccato(), line(112.0, 16.0, &stabs)),
         (
             soundtrack(),
             Phrase {
-                name: "soundtrack",
                 notes: pads,
                 len_s: 9.5,
             },
         ),
-        (mallet(), line("mallet", 100.0, 8.0, &figure)),
-        (pluck_bass(), line("pluck-bass", 104.0, 8.0, &bass_line)),
+        (mallet(), line(100.0, 8.0, &figure)),
+        (pluck_bass(), line(104.0, 8.0, &bass_line)),
     ]
 }
