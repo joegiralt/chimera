@@ -5,6 +5,7 @@
 //! pitch, filter and amp envelopes and two LFOs. Control runs once a block;
 //! pitch, cutoff, level and pan ramp per sample, so nothing steps.
 
+use super::convert::{BLOCK_F32, PHASE_PER_HZ, f32_of, trunc_u32, trunc_usize};
 use super::env::{EnvRun, EnvSettings};
 use super::lfo::{LfoRun, LfoSettings};
 use super::period::{LoopRecipe, PERIOD_LEN, Period, build};
@@ -13,12 +14,12 @@ use super::svf::{FilterMode, Svf};
 use crate::dsp::algo::kernel::read;
 use crate::dsp::algo::math::clampf;
 use crate::dsp::algo::waves::{WaveId, mip_position};
-use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
+use crate::dsp::{xorshift_noise, xorshift32};
+use crate::hw::{BLOCK_SIZE, SAMPLE_RATE_HZ};
 use core::f32::consts::FRAC_PI_2;
 
-const DT_S: f32 = BLOCK_SIZE as f32 / SAMPLE_RATE as f32;
-const PER_SAMPLE: f32 = 1.0 / BLOCK_SIZE as f32;
-const PHASE_PER_HZ: f32 = (1u64 << 32) as f32 / SAMPLE_RATE as f32;
+const DT_S: f32 = BLOCK_F32 / SAMPLE_RATE_HZ;
+const PER_SAMPLE: f32 = 1.0 / BLOCK_F32;
 const SAMPLE_SCALE: f32 = 1.0 / 32_768.0;
 const TOP_MIP: f32 = 7.0;
 /// Key follow, filter key follow and key bias pivot on middle C.
@@ -186,13 +187,8 @@ impl Tone {
 
     pub fn start(&mut self, settings: &ToneSettings, note: u8, vel: f32, seed: u32) {
         let mut seed = seed | 1;
-        let mut draw = || {
-            seed ^= seed << 13;
-            seed ^= seed >> 17;
-            seed ^= seed << 5;
-            seed
-        };
-        let detune = (draw() as i32) as f32 * (1.0 / (1u32 << 31) as f32);
+        let detune = xorshift_noise(&mut seed);
+        let mut draw = || xorshift32(&mut seed);
         self.note = note;
         self.vel = clampf(vel, 0.0, 1.0);
         self.detune_cents = detune * settings.random_cents;
@@ -208,14 +204,12 @@ impl Tone {
             WaveSource::Noise => Source::Noise(draw() | 1),
         };
         self.phase = 0;
-        self.step = (hz * PHASE_PER_HZ) as u32;
+        self.step = trunc_u32(hz * PHASE_PER_HZ);
         self.amp = EnvRun::start(&settings.amp_env);
         self.pitch = EnvRun::start(&settings.pitch_env);
         self.cutoff = EnvRun::start(&settings.filter_env);
-        self.lfos = [
-            LfoRun::start(&settings.lfos[0], draw()),
-            LfoRun::start(&settings.lfos[1], draw()),
-        ];
+        let [first, second] = &settings.lfos;
+        self.lfos = [LfoRun::start(first, draw()), LfoRun::start(second, draw())];
         self.svf = Svf::new();
         self.svf.snap(
             self.cutoff_hz(settings, 0.0, self.cutoff.level()),
@@ -247,30 +241,30 @@ impl Tone {
 
     /// Fills `buf` with the source, the phase step ramping to `step_to`.
     fn read(&mut self, buf: &mut [f32; BLOCK_SIZE], step_to: u32, hz: f32) {
-        let step_from = self.step as f32;
-        let step_slope = (step_to as f32 - step_from) * PER_SAMPLE;
+        let step_from = f32_of(self.step);
+        let step_slope = (f32_of(step_to) - step_from) * PER_SAMPLE;
         match &mut self.source {
             Source::Table(id) => {
                 let mip = mip_position(hz).min(TOP_MIP);
                 let lower = libm::floorf(mip);
                 let (lo, hi) = (
-                    id.table(lower as usize),
-                    id.table((lower + 1.0).min(TOP_MIP) as usize),
+                    id.table(trunc_usize(lower)),
+                    id.table(trunc_usize((lower + 1.0).min(TOP_MIP))),
                 );
                 let xfade = mip - lower;
-                for (idx, sample) in buf.iter_mut().enumerate() {
+                for (sample, idx) in buf.iter_mut().zip(0_u16..) {
                     *sample = read(lo, hi, xfade, self.phase) * SAMPLE_SCALE;
                     self.phase = self
                         .phase
-                        .wrapping_add((step_from + step_slope * idx as f32) as u32);
+                        .wrapping_add(trunc_u32(step_from + step_slope * f32::from(idx)));
                 }
             }
             Source::Loop(period) => {
-                for (idx, sample) in buf.iter_mut().enumerate() {
+                for (sample, idx) in buf.iter_mut().zip(0_u16..) {
                     *sample = read(period, period, 0.0, self.phase) * SAMPLE_SCALE;
                     self.phase = self
                         .phase
-                        .wrapping_add((step_from + step_slope * idx as f32) as u32);
+                        .wrapping_add(trunc_u32(step_from + step_slope * f32::from(idx)));
                 }
             }
             Source::Strike(strike) => {
@@ -279,10 +273,7 @@ impl Tone {
             }
             Source::Noise(seed) => {
                 for sample in buf.iter_mut() {
-                    *seed ^= *seed << 13;
-                    *seed ^= *seed >> 17;
-                    *seed ^= *seed << 5;
-                    *sample = (*seed as i32) as f32 * (1.0 / (1u32 << 31) as f32);
+                    *sample = xorshift_noise(seed);
                 }
             }
         }
@@ -313,7 +304,7 @@ impl Tone {
         let amp_env = self.amp.advance(&settings.amp_env, DT_S);
         let hz = self.base_hz(settings)
             * exp2((pitch_env * settings.pitch_env_cents + lfo_cents) / 1_200.0);
-        let step_to = (clampf(hz, 0.0, SAMPLE_RATE as f32 * 0.5) * PHASE_PER_HZ) as u32;
+        let step_to = trunc_u32(clampf(hz, 0.0, SAMPLE_RATE_HZ * 0.5) * PHASE_PER_HZ);
 
         let mut buf = [0.0f32; BLOCK_SIZE];
         self.read(&mut buf, step_to, hz);
@@ -331,11 +322,15 @@ impl Tone {
         let gain_slope = (gain_to - self.gain) * PER_SAMPLE;
         let left_slope = (gains_to.0 - self.gains.0) * PER_SAMPLE;
         let right_slope = (gains_to.1 - self.gains.1) * PER_SAMPLE;
-        for (idx, sample) in buf.iter().enumerate() {
-            let step = (idx + 1) as f32;
+        for ((sample, step), (left, right)) in buf
+            .iter()
+            .zip(1_u16..)
+            .zip(left.iter_mut().zip(right.iter_mut()))
+        {
+            let step = f32::from(step);
             let out = sample * (self.gain + gain_slope * step);
-            left[idx] += out * (self.gains.0 + left_slope * step);
-            right[idx] += out * (self.gains.1 + right_slope * step);
+            *left += out * (self.gains.0 + left_slope * step);
+            *right += out * (self.gains.1 + right_slope * step);
         }
         self.gain = gain_to;
         self.gains = gains_to;

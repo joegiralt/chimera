@@ -6,6 +6,7 @@
 //! ramped per sample. Attacks play live from recipes; loops are built for
 //! each note's own pitch. Nothing is stored or reserved.
 
+mod convert;
 pub mod env;
 pub mod ifft;
 pub mod lfo;

@@ -77,7 +77,11 @@ impl EnvRun {
 
     fn target(&self, settings: &EnvSettings) -> f32 {
         match self.stage {
-            Stage::Segment(idx) => settings.levels[usize::from(idx)],
+            Stage::Segment(idx) => settings
+                .levels
+                .get(usize::from(idx))
+                .copied()
+                .unwrap_or(0.0),
             Stage::Sustain => settings.levels[2],
             Stage::Release | Stage::Done => 0.0,
         }
@@ -85,7 +89,12 @@ impl EnvRun {
 
     fn length_s(&self, settings: &EnvSettings) -> f32 {
         match self.stage {
-            Stage::Segment(idx) => settings.times_s[usize::from(idx)].max(0.0),
+            Stage::Segment(idx) => settings
+                .times_s
+                .get(usize::from(idx))
+                .copied()
+                .unwrap_or(0.0)
+                .max(0.0),
             Stage::Release => settings.times_s[3].max(0.0),
             Stage::Sustain | Stage::Done => f32::INFINITY,
         }
@@ -99,10 +108,8 @@ impl EnvRun {
             self.from = self.level;
             self.stage = match self.stage {
                 Stage::Segment(idx) if idx < 2 => Stage::Segment(idx + 1),
-                Stage::Segment(_) => Stage::Sustain,
-                Stage::Release => Stage::Done,
-                Stage::Sustain => Stage::Sustain,
-                Stage::Done => Stage::Done,
+                Stage::Segment(_) | Stage::Sustain => Stage::Sustain,
+                Stage::Release | Stage::Done => Stage::Done,
             };
         }
     }

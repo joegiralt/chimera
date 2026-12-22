@@ -5,10 +5,12 @@
 //! few exponentially decaying partials and a band-passed noise burst
 //! (ADR 0412). Nothing is stored: a recipe is about 30 B of flash.
 
+use super::convert::{PHASE_PER_HZ, trunc_u32};
 use super::svf::{FilterMode, Svf, reso_for_q};
 use crate::dsp::algo::kernel::sine;
 use crate::dsp::algo::math::clampf;
-use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
+use crate::dsp::xorshift_noise;
+use crate::hw::{BLOCK_SIZE, SAMPLE_RATE_HZ};
 
 /// A partial at `ratio` × the note, starting at `level`, falling by 1/e
 /// every `decay_s`.
@@ -38,7 +40,6 @@ const FADE_S: f32 = 0.01;
 const MAX_PARTIALS: usize = 4;
 /// Partials at or above this are left out: they would alias.
 const TOP_HZ: f32 = 20_000.0;
-const PHASE_PER_HZ: f32 = (1u64 << 32) as f32 / SAMPLE_RATE as f32;
 
 pub const GLASS: StrikeRecipe = StrikeRecipe {
     partials: &[
@@ -156,7 +157,7 @@ struct Voice {
 
 /// The per-sample multiplier that falls by 1/e every `decay_s`.
 fn fall_for(decay_s: f32) -> f32 {
-    libm::expf(-1.0 / (decay_s.max(1e-4) * SAMPLE_RATE as f32))
+    libm::expf(-1.0 / (decay_s.max(1e-4) * SAMPLE_RATE_HZ))
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -176,33 +177,37 @@ pub struct Strike {
 impl Strike {
     pub fn start(recipe: &'static StrikeRecipe, note_hz: f32, seed: u32) -> Strike {
         let mut partials = [Voice::default(); MAX_PARTIALS];
-        let mut count = 0;
-        for partial in recipe.partials.iter().take(MAX_PARTIALS) {
-            let hz = partial.ratio * note_hz;
-            if hz >= TOP_HZ || hz <= 0.0 {
-                continue;
-            }
-            partials[count] = Voice {
-                phase: 0,
-                step: (hz * PHASE_PER_HZ) as u32,
-                level: partial.level,
-                fall: fall_for(partial.decay_s),
-            };
+        let mut count = 0_u8;
+        let heard = recipe
+            .partials
+            .iter()
+            .take(MAX_PARTIALS)
+            .filter_map(|partial| {
+                let hz = partial.ratio * note_hz;
+                (hz < TOP_HZ && hz > 0.0).then(|| Voice {
+                    phase: 0,
+                    step: trunc_u32(hz * PHASE_PER_HZ),
+                    level: partial.level,
+                    fall: fall_for(partial.decay_s),
+                })
+            });
+        for (slot, voice) in partials.iter_mut().zip(heard) {
+            *slot = voice;
             count += 1;
         }
         let mut svf = Svf::new();
         svf.snap(recipe.noise_hz, reso_for_q(recipe.noise_q));
-        let len = (clampf(recipe.len_s, FADE_S, MAX_LEN_S) * SAMPLE_RATE as f32) as u32;
+        let len = trunc_u32(clampf(recipe.len_s, FADE_S, MAX_LEN_S) * SAMPLE_RATE_HZ);
         Strike {
             partials,
-            count: count as u8,
+            count,
             noise: recipe.noise_level,
             noise_fall: fall_for(recipe.noise_decay_s),
             svf,
             seed: seed | 1,
             at: 0,
             len,
-            fade: (FADE_S * SAMPLE_RATE as f32) as u32,
+            fade: trunc_u32(FADE_S * SAMPLE_RATE_HZ),
             gain: recipe.gain,
         }
     }
@@ -218,22 +223,19 @@ impl Strike {
                 return;
             }
             let mut sum = 0.0;
-            for partial in &mut self.partials[..usize::from(self.count)] {
+            for partial in self.partials.iter_mut().take(usize::from(self.count)) {
                 sum += sine(partial.phase) * partial.level;
                 partial.phase = partial.phase.wrapping_add(partial.step);
                 partial.level *= partial.fall;
             }
-            // xorshift32 (Marsaglia 2003)
-            self.seed ^= self.seed << 13;
-            self.seed ^= self.seed >> 17;
-            self.seed ^= self.seed << 5;
-            let white = (self.seed as i32) as f32 * (1.0 / (1u32 << 31) as f32);
+            let white = xorshift_noise(&mut self.seed);
             sum += self.svf.tick(white, FilterMode::Bp) * self.noise;
             self.noise *= self.noise_fall;
             let left = self.len - self.at;
             let shape = if left < self.fade {
                 // sin²(π/2 · left/fade): the raised-cosine fade
-                let turn = sine(((left as u64) << 30).wrapping_div(u64::from(self.fade)) as u32);
+                let ratio = (u64::from(left) << 30_u32).wrapping_div(u64::from(self.fade));
+                let turn = sine(u32::try_from(ratio).unwrap_or(0));
                 turn * turn
             } else {
                 1.0

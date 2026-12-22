@@ -4,8 +4,9 @@
 //! A 2-pole state-variable filter, trapezoidal (topology-preserving)
 //! integration after V. Zavalishin, "The Art of VA Filter Design" (2012).
 
+use super::convert::BLOCK_F32;
 use crate::dsp::algo::math::clampf;
-use chimera_hal::SAMPLE_RATE;
+use crate::hw::SAMPLE_RATE_HZ;
 use core::f32::consts::PI;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,11 +19,11 @@ pub enum FilterMode {
 
 /// Lowest and highest cutoff: under 0.45 fs `tan` stays well behaved.
 const LOWEST_HZ: f32 = 10.0;
-const HIGHEST_HZ: f32 = SAMPLE_RATE as f32 * 0.45;
+const HIGHEST_HZ: f32 = SAMPLE_RATE_HZ * 0.45;
 
 /// The integrator gain for `cutoff_hz`.
 pub fn gain_of(cutoff_hz: f32) -> f32 {
-    libm::tanf(PI * clampf(cutoff_hz, LOWEST_HZ, HIGHEST_HZ) / SAMPLE_RATE as f32)
+    libm::tanf(PI * clampf(cutoff_hz, LOWEST_HZ, HIGHEST_HZ) / SAMPLE_RATE_HZ)
 }
 
 /// Damping for `reso` 0 … 1: 2 (no peak) down to 0.04 (never 0, so it
@@ -97,7 +98,7 @@ impl Svf {
             self.damping = damping_to;
             return;
         }
-        let per = 1.0 / chimera_hal::BLOCK_SIZE as f32;
+        let per = 1.0 / BLOCK_F32;
         let gain_step = (gain_to - self.gain) * per;
         let damping_step = (damping_to - self.damping) * per;
         for sample in buf.iter_mut() {

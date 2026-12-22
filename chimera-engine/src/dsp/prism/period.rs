@@ -5,6 +5,7 @@
 //! pitch (ADR 0412): a vowel keeps its formants in place at every note and
 //! no harmonic passes `TOP_HZ`. One inverse FFT per build.
 
+use super::convert::trunc_i16;
 use super::ifft::{self, inverse};
 
 pub const PERIOD_LEN: usize = ifft::LEN;
@@ -12,7 +13,8 @@ pub const PERIOD_LEN: usize = ifft::LEN;
 pub type Period = [i16; PERIOD_LEN + 1];
 
 const TOP_HZ: f32 = 20_000.0;
-const MOST_HARMONICS: usize = PERIOD_LEN / 2 - 1;
+/// `PERIOD_LEN / 2 - 1`: every bin below Nyquist.
+const MOST_HARMONICS: u16 = 127;
 
 /// A formant: a Gaussian bump in the spectrum.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -95,14 +97,18 @@ pub fn build(recipe: &LoopRecipe, sounding_hz: f32, out: &mut Period) {
     let mut re = [0.0f32; PERIOD_LEN];
     let mut im = [0.0f32; PERIOD_LEN];
     for harmonic in 1..=MOST_HARMONICS {
-        let hz = harmonic as f32 * sounding_hz;
+        let hz = f32::from(harmonic) * sounding_hz;
         if hz >= TOP_HZ || !hz.is_finite() {
             break;
         }
         // −i·a/2 at k and +i·a/2 at N − k sum to a·sin(2πkn/N).
-        let half = 0.5 * level_at(recipe, harmonic, hz);
-        im[harmonic] = -half;
-        im[PERIOD_LEN - harmonic] = half;
+        let half = 0.5 * level_at(recipe, usize::from(harmonic), hz);
+        let (above, below) = (usize::from(harmonic), PERIOD_LEN - usize::from(harmonic));
+        for (bin, value) in [(above, -half), (below, half)] {
+            if let Some(slot) = im.get_mut(bin) {
+                *slot = value;
+            }
+        }
     }
     inverse(&mut re, &mut im);
     let peak = re
@@ -110,7 +116,8 @@ pub fn build(recipe: &LoopRecipe, sounding_hz: f32, out: &mut Period) {
         .fold(0.0f32, |most, sample| most.max(sample.abs()));
     let scale = if peak > 0.0 { 32_767.0 / peak } else { 0.0 };
     for (slot, sample) in out.iter_mut().zip(re.iter()) {
-        *slot = libm::roundf(sample * scale) as i16;
+        *slot = trunc_i16(libm::roundf(sample * scale));
     }
-    out[PERIOD_LEN] = out[0];
+    let [first, .., guard] = out;
+    *guard = *first;
 }
