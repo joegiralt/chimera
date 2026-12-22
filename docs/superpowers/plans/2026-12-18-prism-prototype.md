@@ -20,7 +20,7 @@
 - 48 kHz, f32. Never normalise a take; print each take's peak instead.
 - Every run under `systemd-run --user --scope -p MemoryMax=4G`, cargo at `-j10` or less.
 - No single-letter names except `x`/`y` for samples; files under 1,000 lines.
-- Commits: terse, no type prefix, no attribution lines, author `4196348+joegiralt@users.noreply.github.com`.
+- Commits: terse, no type prefix, no attribution lines, author `the GitHub noreply identity`.
 - One-shot attacks at most 150 ms (7,200 samples).
 
 ## Review Focus
@@ -117,7 +117,7 @@
 - Produces: `chimera-utils prism-listen OUTDIR` writes, per sound, `<sound>.wav` (stereo, 16-bit, 48 kHz) and `<sound>_<tone letter>.wav` for each tone soloed, then prints `<sound> peak <dBFS> most tones <n>` and one line `tone ns/sample <ns>` (host cost, best of five, informative only).
 
 - [ ] **Step 1: Implement `run`** with `hound` as `beds.rs` does; fail with `Err` if any take's peak ≥ 1.0.
-- [ ] **Step 2: Run** `systemd-run --user --scope -p MemoryMax=4G cargo run -j10 --release -p chimera-utils -- prism-listen ~/dev/reviews/prism-listen` — Expected: 3 full takes and their solo tones written; three peak lines below 0 dBFS; bell pad shows `most tones 4`.
+- [ ] **Step 2: Run** `systemd-run --user --scope -p MemoryMax=4G cargo run -j10 --release -p chimera-utils -- prism-listen target/prism-listen` — Expected: 3 full takes and their solo tones written; three peak lines below 0 dBFS; bell pad shows `most tones 4`.
 - [ ] **Step 3: Listen** to the three takes and fix anything plainly broken (clicks, silence, aliasing) before the owner hears them.
 - [ ] **Step 4: Commit** `"PRISM prototype: prism-listen"`.
 - [ ] **Step 5: Publish a Listening Room artifact** (not code): one player per sound, and under each its solo tones, with one line per sound on what to listen for (thin sustains, the strike-to-ring seam, whether detune, LFOs and layering carry it). Ask the owner for go or no-go.

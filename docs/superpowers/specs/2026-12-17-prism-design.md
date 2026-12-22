@@ -8,7 +8,7 @@ Decided with the owner on 2026-12-10 and 2026-12-17.
 
 ## Intent
 
-PRISM gives Chimera the early-90s layered digital sound of the Roland JD-800: glassy, bright, stacked. No Chimera engine makes it today. A PRISM Sound stacks up to four cheap **tones**, layered or split across the keyboard, so a sound is built the way it was on those synths: a struck attack over a swelling loop, a breath over a vowel.
+PRISM gives Chimera the layered tones of the early-90s digital synths of the Roland JD-800: glassy, bright, stacked. No Chimera engine makes it today. A PRISM Sound stacks up to four cheap **tones**, layered or split across the keyboard, so a sound is built the way it was on those synths: a struck attack over a swelling loop, a breath over a vowel.
 
 The first three sounds it must make, and the measure of success (owner's choice):
 
@@ -61,7 +61,7 @@ The first three sounds it must make, and the measure of success (owner's choice)
 
 Attacks, separately:
 
-1. **Generated from recipes (chosen for factory attacks).** An attack is a recipe of about 30 B (partials with ratios, levels and decays; a noise burst with its filter and decay; a click). It is rendered into RAM when a Sound that uses it loads, as ALGO's waves are rendered at boot (ADRs 0122, 0025). Flash: the generator plus the recipes, a few KB. Works with no card.
+1. **Generated from recipes (chosen for factory attacks).** An attack is a recipe of about 30 B (partials with ratios, levels and decays; a noise burst with its filter and decay), played live as the note sounds (owner, 2026-12-22; first chosen as rendered into RAM at load, which had no room). Flash: the player plus the recipes, a few KB. Works with no card.
 2. **From the card (later, for recordings).** Loaded into the 160 KiB arena as TAPE sources are.
 3. **In flash.** About 5 KB per 100 ms attack, about 30 would fit. Rejected by the owner: flash is for features.
 
@@ -82,11 +82,11 @@ Attacks, separately:
 
 ### Waves
 - One library, about 60 waves, in families: BASIC (SAW, SQR, P25, P12, TRI…), ALGO (W1–W8, TSAW, RSQR, SSAW), VOX (vowel loops), BELL, KEYS, PLUCK, HIT (one-shot attacks), NOISE.
-- Loops: ALGO's 16 single cycles, read where they are (DTCM), plus new loops made from recipes. DTCM has room for only about 7 more waves (4,112 B each, ADR 0025), so new loops are rendered when a Sound that uses them loads, into a fixed cache of about 8 waves per project in AXI SRAM (about 5 % more read cost). A project uses at most that many non-ALGO waves at once (owner, 2026-12-17).
+- Loops: ALGO's 16 single cycles, read where they are (DTCM), plus loops made from recipes (harmonic sets, vowels). A recipe loop is built at note-on for the note's own sounding pitch into the tone's period buffer in the voice, so its formants stay put and no partial passes 20 kHz (the host prototype found that a period built for another pitch moves its formants and can alias). Nothing is cached or reserved (owner, 2026-12-22).
 - ALGO is not changed: it keeps its 16 waves and does not get PRISM's new ones. Sharing back is its own ticket, if bank 1 ever has room (owner, 2026-12-17).
 - Vowels: recipes tuned by ear against ALGO's formant operators, rendered into the cache like any new loop.
-- Factory attacks: generated from recipes (above), each a short one-shot of at most 150 ms. A long ring is built the JD-800 way: a short strike tone plus a looping wave on a fading amp envelope, so the glassy bell pad uses two tones for its bell (owner, 2026-12-17).
-- Rendered strikes and cached waves live in a fixed reservation of about 48 KB of their own, never in the 160 KiB arena, so they take no room from Sounds or TAPE sources (owner, 2026-12-17). The first set is what the three sounds need: 8–10 bells and tines, a breath, a click. Recipes are tuned by ear against MODAL and ALGO renders.
+- Factory attacks: played live from their recipes (partials and a filtered noise burst, synthesized as the note plays), each a short one-shot of at most 150 ms. A long ring is built the JD-800 way: a short strike tone plus a looping wave on a fading amp envelope, so the glassy bell pad uses two tones for its bell (owner, 2026-12-17).
+- No attack audio is stored: no sample data in flash and no reserved RAM (owner, 2026-12-22; the 48 KB reservation decided on 2026-12-17 had no room: ADR 0341 leaves the ORBIT build 2,400 B of AXI above its margin, SRAM4 holds the stream rings). The first set is what the sounds need: GLASS, TINE, CHIFF, WOOD; recipes are tuned by ear.
 - Owner recordings: from the card, later.
 
 ### UI (owner picks from the mockups, 2026-12-17)
@@ -110,7 +110,6 @@ Attacks, separately:
 ## Left to the builder
 
 - The tone's exact cycle cost, measured on the unit, and from it the tone pool size and the per-tone bill (as DRUM bills per hit, ADR 0274).
-- The exact size and place of the 48 KB reservation (about 140 KB of AXI is free on the ORBIT build), and what a project that asks for more than the cache holds does (refuse the wave with a hint, or fall back to a BASIC wave).
 - The attack recipe format and generator, within a few KB of bank 2.
 - Whether PRISM's per-voice state fits the 4.3 KB `EngineSlot`; if not, stop and ask.
 - The bank-1 bytes PRISM needs (stub, params, codes), against 6.2 KB free; the owner approves the growth.

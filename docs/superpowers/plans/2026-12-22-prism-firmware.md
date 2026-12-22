@@ -26,7 +26,7 @@
 - Disk codes and NRPN addresses are append-only and frozen once shipped (ADR 0216); goldens `disk_codes_v1.txt` and `nrpn_v1.txt` only grow.
 - Files ≤ 1,000 lines (soft) / 2,000 (hard); no single-letter names except `x`/`y`; GPL SPDX header on every new file.
 - Builds: `systemd-run --user --scope -q -p MemoryMax=4G … -j10`; at most four heavy builds at once.
-- Commits: terse, no type prefixes, no Claude attribution, identity `4196348+joegiralt@users.noreply.github.com`.
+- Commits: terse, no type prefixes, no Claude attribution, the GitHub noreply identity.
 
 ## Review Focus
 
