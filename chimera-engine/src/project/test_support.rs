@@ -149,13 +149,16 @@ pub fn full() -> (Box<Project>, TemplateCrc) {
 pub fn dense(s: &mut Sound, seed: u64) {
     let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
     for b in BlockRef::ALL {
-        let Some(mut blk) = s.params.block_mut(b) else {
-            continue;
-        };
-        for sp in blk.specs().iter().filter(|sp| sp.stored) {
+        let mut blk = s.params.block_mut(b);
+        for sp in b.specs().iter().filter(|sp| sp.stored) {
             x ^= x << 13;
             x ^= x >> 7;
             x ^= x << 17;
+            // Another engine's block is not the Sound's (ADR 0413): its
+            // draws are taken all the same, so the rest land as they did.
+            let Some(blk) = blk.as_mut() else {
+                continue;
+            };
             if sp.kind == ParamKind::Enum {
                 // A code this param takes now; a refused one writes nothing.
                 let _ = blk.set_enum_code(sp.id, (x >> 56) as u8 % 8);

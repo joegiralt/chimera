@@ -444,33 +444,36 @@ impl core::fmt::Debug for TapeEngineParams {
 /// looped with a folded 10 % crossfade.
 impl Default for TapeEngineParams {
     fn default() -> Self {
-        Self {
-            machine: TapeMachine::Walk,
-            direction: Direction::Loop,
-            tron: Tron::Off,
-            start: 0.0,
-            end: 1.0,
-            position: 0.0,
-            motion: 0.0,
-            tape: 0.0,
-            age: 0.0,
-            size: 1.0,
-            xfade: 0.1,
-            drag: 0.3,
-            kind: StretchType::Mono,
-            root: 6_000.0,
-            period: 0.0,
-            slice: SliceCode::OFF,
-            wow: Wow::Capstan,
-            retrig: Retrig::Stack,
-            drift: Drift::OFF,
-            key: KeyMode::Position,
-            stretch: STRETCH_DEFAULTS,
-        }
+        Self::DEFAULT
     }
 }
 
 impl TapeEngineParams {
+    /// The default; another engine's Sound reads it (ADR 0413).
+    pub const DEFAULT: Self = Self {
+        machine: TapeMachine::Walk,
+        direction: Direction::Loop,
+        tron: Tron::Off,
+        start: 0.0,
+        end: 1.0,
+        position: 0.0,
+        motion: 0.0,
+        tape: 0.0,
+        age: 0.0,
+        size: 1.0,
+        xfade: 0.1,
+        drag: 0.3,
+        kind: StretchType::Mono,
+        root: 6_000.0,
+        period: 0.0,
+        slice: SliceCode::OFF,
+        wow: Wow::Capstan,
+        retrig: Retrig::Stack,
+        drift: Drift::OFF,
+        key: KeyMode::Position,
+        stretch: STRETCH_DEFAULTS,
+    };
+
     pub const fn machine(&self) -> TapeMachine {
         self.machine
     }

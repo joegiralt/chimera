@@ -132,6 +132,9 @@ fn storm(budget: SampleBudget) -> usize {
     let mut s = Stage::with_budget(&vec![(sym(), PartMode::Poly); 3], budget);
     let mut held: Vec<(usize, u8)> = Vec::new();
     let mut most = 0;
+    // Each Part's MODEL, kept while it plays ALGO, which holds none (ADR 0413).
+    let mut kept: [ResonatorMode; 3] =
+        core::array::from_fn(|part| s.shared.parts[part].params.modal().mode);
     for _ in 0..2_000 {
         if next(4) == 0 {
             let (part, n) = (next(3) as usize, 36 + next(49) as u8);
@@ -144,19 +147,24 @@ fn storm(budget: SampleBudget) -> usize {
         }
         if next(4) == 0 {
             let part = next(3) as usize;
-            s.shared.parts[part].params.modal.mode = MODES[next(4) as usize];
+            kept[part] = MODES[next(4) as usize];
+            if let Some(modal) = s.shared.parts[part].params.modal_mut() {
+                modal.mode = kept[part];
+            }
         }
         if next(4) == 0 {
-            let p = &mut s.shared.parts[next(3) as usize].params;
+            let part = next(3) as usize;
+            let p = &mut s.shared.parts[part].params;
             let engine = match p.engine() {
                 EngineType::Algo => EngineType::Modal,
                 EngineType::Modal | EngineType::Tape | EngineType::Va | EngineType::Drum => {
                     EngineType::Algo
                 }
             };
-            let mode = p.modal.mode;
             **p = ParamSnapshot::for_engine(engine);
-            p.modal.mode = mode;
+            if let Some(modal) = p.modal_mut() {
+                modal.mode = kept[part];
+            }
         }
         s.block();
         most = most.max(s.inst.sym().lent());

@@ -72,9 +72,9 @@ fn tape(way: Way, root: f32, period: f32) -> Sound {
         },
         tune: None,
     });
-    s.params.tape.set_way(way);
-    s.params.tape.root = root;
-    s.params.tape.period = period;
+    s.params.tape_mut().expect("a TAPE Sound").set_way(way);
+    s.params.tape_mut().expect("a TAPE Sound").root = root;
+    s.params.tape_mut().expect("a TAPE Sound").period = period;
     s
 }
 
@@ -110,14 +110,14 @@ fn every_engines_offsets_sum() {
     let mut a = Sound::init(EngineType::Algo);
     a.params.pitch.pitch = 7.0;
     a.params.pitch.fine = -25.0;
-    a.params.algo.transpose = -12;
+    a.params.algo_mut().expect("an ALGO Sound").transpose = -12;
     assert_eq!(
         pitch(key(60), &a, 10.0),
         at(6_000.0 + 700.0 - 25.0 - 1_200.0 + 10.0)
     );
     let mut v = Sound::init(EngineType::Va);
-    v.params.va.coarse = [12, -7];
-    v.params.va.fine = [3.0, 6.0];
+    v.params.va_mut().expect("a VA Sound").coarse = [12, -7];
+    v.params.va_mut().expect("a VA Sound").fine = [3.0, 6.0];
     assert_eq!(pitch(key(69), &v, 0.0), at(6_900.0 + 1_200.0 + 3.0));
     let m = Sound::init(EngineType::Modal);
     assert_eq!(pitch(key(69), &m, -3.0), at(6_897.0));
@@ -135,7 +135,7 @@ fn tape_plays_the_key_over_its_root() {
         s.params.pitch.pitch = 7.0;
         assert_eq!(pitch(key(48), &s, 0.0), at(5_500.0), "{m:?}");
         assert_eq!(shown_lit(pitch(key(48), &s, 0.0)).0, "G3 +0ct");
-        s.params.tape.root = 4_930.0;
+        s.params.tape_mut().expect("a TAPE Sound").root = 4_930.0;
         assert_eq!(pitch(key(48), &s, 0.0), at(5_500.0), "{m:?} any root");
     }
     // TRANSWAVE's cycle plays the note itself.
@@ -160,15 +160,15 @@ fn an_unknown_root_reads_root_unknown_and_the_shift() {
 #[test]
 fn scrub_follows_motion() {
     let mut s = tape(Way::Scrub, 6_000.0, 100.0);
-    s.params.tape.motion = 0.0;
+    s.params.tape_mut().expect("a TAPE Sound").motion = 0.0;
     assert_eq!(pitch(key(60), &s, 0.0), Some(Reading::Known(Known::Still)));
     assert_eq!(
         read(Readout::Lit(Known::Still)),
         ("STILL".into(), String::new())
     );
-    s.params.tape.motion = -0.5;
+    s.params.tape_mut().expect("a TAPE Sound").motion = -0.5;
     assert_eq!(pitch(key(60), &s, 0.0), at(6_000.0));
-    s.params.tape.motion = 1.0;
+    s.params.tape_mut().expect("a TAPE Sound").motion = 1.0;
     assert_eq!(pitch(key(60), &s, 0.0), at(7_200.0));
 }
 
@@ -177,11 +177,11 @@ fn scrub_follows_motion() {
 #[test]
 fn scrub_key_position_reads_root() {
     let mut s = tape(Way::Scrub, 6_000.0, 100.0);
-    s.params.tape.motion = 0.5;
-    assert_eq!(s.params.tape.key, KeyMode::Position);
+    s.params.tape_mut().expect("a TAPE Sound").motion = 0.5;
+    assert_eq!(s.params.tape().key, KeyMode::Position);
     assert_eq!(pitch(key(72), &s, 0.0), at(6_000.0));
     assert_eq!(pitch(key(48), &s, 0.0), at(6_000.0));
-    s.params.tape.key = KeyMode::Pitch;
+    s.params.tape_mut().expect("a TAPE Sound").key = KeyMode::Pitch;
     assert_eq!(pitch(key(72), &s, 0.0), at(7_200.0));
 }
 
@@ -190,7 +190,7 @@ fn scrub_key_position_reads_root() {
 fn every_stretch_type_plays_the_key() {
     for k in [StretchType::Mono, StretchType::Poly, StretchType::Grain] {
         let mut s = tape(Way::Stretch, 4_800.0, 183.4);
-        s.params.tape.kind = k;
+        s.params.tape_mut().expect("a TAPE Sound").kind = k;
         assert_eq!(pitch(key(55), &s, 0.0), at(5_500.0), "{k:?}");
     }
 }
@@ -316,13 +316,19 @@ fn tape_on_pit_reads_root_and_transposition() {
     let s = tape(Way::Loop, 4_800.0, 183.4);
     let edit = &mut ui.project_mut().edit_part(P1).sound;
     edit.source = s.source;
-    edit.params.tape.root = 4_800.0;
-    edit.params.tape.period = 183.4;
+    edit.params.tape_mut().expect("a TAPE Sound").root = 4_800.0;
+    edit.params.tape_mut().expect("a TAPE Sound").period = 183.4;
     ui.hear_note(P1, MidiNote::new(48), true);
     feed(&mut ui, Input::turn(EncoderId::A, 7));
     tick(&mut ui);
     assert_eq!(texts(ui.tuner()), ["G3 +0ct", "196.0 Hz"]);
-    ui.project_mut().edit_part(P1).sound.params.tape.period = 0.0;
+    ui.project_mut()
+        .edit_part(P1)
+        .sound
+        .params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .period = 0.0;
     tick(&mut ui);
     assert_eq!(texts(ui.tuner()), ["ROOT ?", "+7st +0ct"]);
 }

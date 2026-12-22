@@ -148,7 +148,9 @@ mod authored {
         let mut s = Sound::plain_init(EngineType::Algo);
         s.map = crate::midi_map::default_for(EngineType::Algo);
         s.name = SoundName::new(name).expect("a valid factory name");
-        s.params.algo = algo;
+        if let Some(p) = s.params.algo_mut() {
+            *p = algo;
+        }
         s
     }
 

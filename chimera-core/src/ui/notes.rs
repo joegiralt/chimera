@@ -908,7 +908,7 @@ pub fn cell(addr: ParamAddr, s: &Sound) -> Option<&'static str> {
         (BlockRef::AlgoOp(_), AlgoOpParams::RATE_SCALE) => Some(RATE_SCALE),
         // D1L 15 meets D1 at once and D2 runs (`OpEnv`).
         (BlockRef::AlgoOp(op), AlgoOpParams::D1L) => {
-            let o = &s.params.algo.ops[op.index()];
+            let o = &s.params.algo().ops[op.index()];
             (o.d1r == 0 && o.d1l < 15).then_some(D1_HOLDS)
         }
         (BlockRef::Delay, id) => crate::ui::delay_sync::word(id),

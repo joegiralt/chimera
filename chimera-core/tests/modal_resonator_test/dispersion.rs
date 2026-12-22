@@ -97,17 +97,17 @@ fn a_structure_step_at_g1_does_not_click() {
     let addr = ParamAddr::new(BlockRef::Modal, ModalParams::STRUCTURE);
     for bright in [1.0, 0.0] {
         let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-        p.modal.mode = ResonatorMode::String;
-        p.modal.structure = 0.5;
-        p.modal.bright = bright;
-        p.modal.damp = 1.0;
+        p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+        p.modal_mut().expect("a MODAL Sound").structure = 0.5;
+        p.modal_mut().expect("a MODAL Sound").bright = bright;
+        p.modal_mut().expect("a MODAL Sound").damp = 1.0;
         p.filter.cutoff = 15_000.0;
         p.lfos[0].rate = 2.0;
         p.lfos[0].shape = chimera_core::dsp::lfo::LfoShape::Square as u8;
         let routed = play_voice_at(31, &p, &routes(addr, 127), 2 * second, &[]);
         let held = [0.0, 1.0].map(|s| {
             let mut h = p.clone();
-            h.modal.structure = s;
+            h.modal_mut().expect("a MODAL Sound").structure = s;
             play_voice_at(31, &h, &ModState::new(), 2 * second, &[])
         });
         assert!(

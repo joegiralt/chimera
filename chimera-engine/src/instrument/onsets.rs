@@ -165,7 +165,7 @@ fn start_cost(params: &ParamSnapshot, note: MidiNote) -> f64 {
         EngineType::Va => VA_START,
         EngineType::Modal
             if matches!(
-                params.modal.mode,
+                params.modal().mode,
                 ResonatorMode::String | ResonatorMode::Sympathetic
             ) =>
         {

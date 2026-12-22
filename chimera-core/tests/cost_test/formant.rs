@@ -211,7 +211,7 @@ fn a_formant_bills_its_lanes_and_its_moving_law() {
             );
             // Unrouted, the slot bills just that.
             let mut s = ParamSnapshot::for_engine(EngineType::Algo);
-            s.algo = p;
+            *s.algo_mut().expect("an ALGO Sound") = p;
             assert_eq!(
                 EngineSlot::cost(&s, &ModState::new()),
                 AlgoEngine::cost(&p, &UNROUTED)
@@ -254,9 +254,15 @@ fn a_formant_voice_past_c8_pays_its_extra_spans() {
     use chimera_core::dsp::algo::params::AlgoOpParams;
     let note = |n| MidiNote::new(n).unwrap();
     let mut s = ParamSnapshot::for_engine(EngineType::Algo);
-    s.algo = AlgoParams::single(WaveId::W1);
-    s.algo.try_set_algs(AlgoId::A1, AlgoId::A1).unwrap();
-    s.algo.try_set_kind(0, OpKind::Formant).unwrap();
+    *s.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1);
+    s.algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_algs(AlgoId::A1, AlgoId::A1)
+        .unwrap();
+    s.algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(0, OpKind::Formant)
+        .unwrap();
     let m = ModState::new();
     let x = |s: &ParamSnapshot, m: &ModState, bend, tune, n, slide| {
         Voice::high_note_extra(s, m, bend, tune, note(n), slide).0
@@ -281,10 +287,10 @@ fn a_formant_voice_past_c8_pays_its_extra_spans() {
         "a glide from an octave up"
     );
     let mut t = s.clone();
-    t.algo.transpose = 12;
+    t.algo_mut().expect("an ALGO Sound").transpose = 12;
     assert!(x(&t, &m, 0, 0, 111, 1.0) > base, "TRNSP");
     let mut c = s.clone();
-    c.algo.ops[0].coarse = 8;
+    c.algo_mut().expect("an ALGO Sound").ops[0].coarse = 8;
     assert!(x(&c, &m, 0, 0, 111, 1.0) > base, "COARSE");
     let mut routed = ModState::from_registry(&chimera_core::mod_path::ModDestRegistry::new(), 8);
     let fine = ParamAddr::new(BlockRef::AlgoOp(Op::A), AlgoOpParams::FINE);
@@ -294,7 +300,10 @@ fn a_formant_voice_past_c8_pays_its_extra_spans() {
     }
     // Linked (T1 links 2 → 1): the fires, 47 instructions each.
     let mut l = s.clone();
-    l.algo.try_set_algs(AlgoId::T1, AlgoId::T1).unwrap();
+    l.algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_algs(AlgoId::T1, AlgoId::T1)
+        .unwrap();
     assert_eq!(
         x(&l, &m, 0, 0, 127, 1.0),
         (11 * 47 * 1606u32).div_ceil(64_000)
@@ -359,14 +368,20 @@ fn a_part_s_high_note_reach_bills_each_voice_as_alone() {
     use chimera_core::dsp::voice::HighNote;
     use chimera_core::factory::{Demo, demo_sound};
     let mut linked = demo_sound(Demo::Choir);
-    linked.params.algo = AlgoParams::single(WaveId::W1);
+    *linked.params.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1);
     linked
         .params
-        .algo
+        .algo_mut()
+        .expect("an ALGO Sound")
         .try_set_algs(AlgoId::T1, AlgoId::T1)
         .unwrap();
-    linked.params.algo.try_set_kind(0, OpKind::Formant).unwrap();
-    linked.params.algo.ops[0].coarse = 3;
+    linked
+        .params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(0, OpKind::Formant)
+        .unwrap();
+    linked.params.algo_mut().expect("an ALGO Sound").ops[0].coarse = 3;
     let table = chimera_core::preset::Sound::plain_init(EngineType::Algo);
     for s in [demo_sound(Demo::Choir), linked, table] {
         for (bend, tune) in [(0, 0), (12, 100), (2, -100)] {
@@ -393,13 +408,19 @@ fn a_formant_part_bills_its_reach_once_and_each_voice() {
     use chimera_core::dsp::voice::HighNote;
     use chimera_core::factory::{Demo, demo_sound};
     let mut linked = demo_sound(Demo::Choir);
-    linked.params.algo = AlgoParams::single(WaveId::W1);
+    *linked.params.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1);
     linked
         .params
-        .algo
+        .algo_mut()
+        .expect("an ALGO Sound")
         .try_set_algs(AlgoId::T1, AlgoId::T1)
         .unwrap();
-    linked.params.algo.try_set_kind(0, OpKind::Formant).unwrap();
+    linked
+        .params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(0, OpKind::Formant)
+        .unwrap();
     let table = chimera_core::preset::Sound::plain_init(EngineType::Algo);
     for (s, frmt) in [
         (demo_sound(Demo::Choir), true),
@@ -469,7 +490,7 @@ fn voices_with(p: &AlgoParams, bus: Cost, extra: u32) -> u32 {
 #[test]
 fn formant_costs_bill_by_kind() {
     use chimera_core::factory::{Demo, demo_sound};
-    let d = |x: Demo| demo_sound(x).params.algo;
+    let d = |x: Demo| *demo_sound(x).params.algo();
     // BREATH: three unlinked FRMT (SKIRT 2, 1, 1) and a noise band.
     assert_eq!(
         cost(&d(Demo::Breath)),

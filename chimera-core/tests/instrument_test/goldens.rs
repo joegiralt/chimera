@@ -59,7 +59,12 @@ fn two_parts_perf() -> Performance {
 /// voicing (INIT through this reverb peaks at 1.55: private #193).
 fn sine_perf() -> Performance {
     let mut perf = Performance::new();
-    perf.edit(PartId::ALL[0]).sound.params.algo = AlgoParams::single(WaveId::W1);
+    *perf
+        .edit(PartId::ALL[0])
+        .sound
+        .params
+        .algo_mut()
+        .expect("an ALGO Sound") = AlgoParams::single(WaveId::W1);
     perf
 }
 
@@ -199,7 +204,7 @@ fn twelve_voices_play_and_a_thirteenth_steals_the_oldest() {
 fn the_costliest_patch_plays_six_voices_on_rev_v() {
     use chimera_core::dsp::algo::algorithms::AlgoId;
     let mut shared = AudioShared::default();
-    let a = &mut shared.parts[0].params.algo;
+    let a = shared.parts[0].params.algo_mut().expect("an ALGO Sound");
     a.try_set_algs(AlgoId::A16, AlgoId::A17).unwrap();
     a.morph = 64;
     for op in a.ops.iter_mut() {

@@ -28,9 +28,10 @@ use chimera_core::ui::midi_settings::MidiSettings;
 use chimera_core::ui::theme_settings::ThemeSettings;
 use chimera_theory::Degree;
 
-/// One of each block's owner, so any stored `BlockRef` resolves.
+/// One of each block's owner, so any stored `BlockRef` resolves: a
+/// snapshot per engine, each holding its own engine's settings.
 struct Bank {
-    snap: ParamSnapshot,
+    snaps: [ParamSnapshot; EngineType::ALL.len()],
     fx: FxParams,
     part: PartParams,
     theme: ThemeSettings,
@@ -41,7 +42,7 @@ struct Bank {
 impl Bank {
     fn new() -> Self {
         Self {
-            snap: ParamSnapshot::default(),
+            snaps: EngineType::ALL.map(ParamSnapshot::for_engine),
             fx: FxParams::default(),
             part: PartParams::default(),
             theme: ThemeSettings::DEFAULT,
@@ -62,7 +63,13 @@ impl Bank {
             BlockRef::Midi => &mut self.midi,
             BlockRef::OrbitChords => &mut self.scene.chords,
             BlockRef::OrbitRing(r) => &mut self.scene.rings[r.get() as usize],
-            b => return self.snap.block_mut(b).expect("a Sound block"),
+            b => {
+                return self
+                    .snaps
+                    .iter_mut()
+                    .find_map(|s| s.block_mut(b))
+                    .expect("a Sound block");
+            }
         })
     }
 }

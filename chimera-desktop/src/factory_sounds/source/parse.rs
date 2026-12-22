@@ -347,12 +347,16 @@ pub(crate) fn valid_addr(block: &str, param: &str) -> Option<ValidAddr> {
     let b = BlockRef::ALL
         .into_iter()
         .find(|b| b.disk_ident() == Some(block))?;
-    Sound::neutral(EngineType::Algo).params.block(b)?;
+    // A Sound's block: some engine's Sound holds it (ADR 0413).
+    EngineType::ALL
+        .into_iter()
+        .any(|e| Sound::neutral(e).params.block(b).is_some())
+        .then_some(())?;
     ValidAddr::of_block(b).find(|a| a.spec().ident == param)
 }
 
-/// `a` is `engine`'s to set: every Sound holds each engine's block, but
-/// only its own engine reads it.
+/// `a` is `engine`'s to set: a Sound holds only its own engine's block
+/// (ADR 0413).
 pub(crate) fn other_engine(a: ParamAddr, engine: EngineType) -> Result<(), String> {
     let owner = match a.block {
         BlockRef::Va => Some(EngineType::Va),

@@ -118,9 +118,17 @@ fn dirty_redraw_follows_a_held_refused_algorithm() {
     use chimera_core::params::EngineType;
     use chimera_core::preset::Sound;
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo.try_set_algs(AlgoId::A1, AlgoId::A1).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_algs(AlgoId::A1, AlgoId::A1)
+        .unwrap();
     for i in 0..3 {
-        s.params.algo.try_set_kind(i, OpKind::Formant).unwrap();
+        s.params
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(i, OpKind::Formant)
+            .unwrap();
     }
     let mut ui = init_ui();
     let was = chimera_core::ui::nav::PartChain::of(&ui.project().part(PartId::ALL[0]).sound);

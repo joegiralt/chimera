@@ -55,7 +55,13 @@ fn first_note_stealing_a_costlier_voice_stays_in_budget() {
     };
     // A heavier Part 1: every operator at full level.
     let mut heavy_rig = rig_with_room(0);
-    for op in heavy_rig.shared.parts[0].params.algo.ops.iter_mut() {
+    for op in heavy_rig.shared.parts[0]
+        .params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .ops
+        .iter_mut()
+    {
         op.level = 99;
     }
     let heavy = {
@@ -118,7 +124,7 @@ fn stealing_a_res_parts_first_slot_credits_terms_it_still_owes() {
     use chimera_core::dsp::modal::ResonatorMode;
     use chimera_core::params::{EngineType, ParamSnapshot};
     let mut res = ParamSnapshot::for_engine(EngineType::Modal);
-    res.modal.mode = ResonatorMode::Modal;
+    res.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
     let res_cost = Voice::cost(&res, &chimera_core::modulation::ModState::new()).0;
     let probe = rig_with_room(0);
     let cheap = {

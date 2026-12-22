@@ -128,9 +128,10 @@ fn admission_books_the_loop_and_holds_it() {
         let mut src = OneSource::new(held);
         let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
         let mut p: ParamSnapshot = common::init_params(EngineType::Tape);
-        p.tape.machine = TapeMachine::Walk;
-        p.tape.set_way(Way::Loop);
-        (p.tape.size, p.tape.xfade) = (0.5, 0.5);
+        p.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Walk;
+        p.tape_mut().expect("a TAPE Sound").set_way(Way::Loop);
+        let settings = p.tape_mut().expect("a TAPE Sound");
+        (settings.size, settings.xfade) = (0.5, 0.5);
         *rig.shared.parts[0].params = p.clone();
         rig.shared.parts[0].source = Some(src.id);
         let ch = rig.shared.parts[0].mix.channel;
@@ -172,12 +173,13 @@ fn admission_books_the_loop_and_holds_it() {
 fn the_0bb80398_rows_book_over_their_readings() {
     // bench-tape's `tiny`: SIZE 0, XFADE ½, ROOT 0, `inc` at the clamp.
     fn tiny(sound: &mut ParamSnapshot, way: Direction) {
-        let tape = &mut sound.tape;
+        let tape = sound.tape_mut().expect("a TAPE Sound");
         (tape.machine, tape.direction) = (TapeMachine::of(TapeModel::Walk), way);
         (tape.size, tape.xfade, tape.root) = (0.0, 0.5, 0.0);
     }
     fn reverse(sound: &mut ParamSnapshot) {
-        (sound.tape.start, sound.tape.end) = (1.0, 0.0);
+        let settings = sound.tape_mut().expect("a TAPE Sound");
+        (settings.start, settings.end) = (1.0, 0.0);
     }
     let least = held_plain(&sine(24_000, 16.0, 64), 24_000);
     let short = held_plain(&sine(8_000, 16.0, 1_024), 8_000);
@@ -221,14 +223,17 @@ fn the_0bb80398_rows_book_over_their_readings() {
             &least,
             |sound| {
                 tiny(sound, Direction::Forward);
-                sound.tape.tron = Tron::On;
+                sound.tape_mut().expect("a TAPE Sound").tron = Tron::On;
             },
             779,
         ),
         (
             "LOOP 40",
             &long,
-            |sound| (sound.tape.size, sound.tape.xfade) = (0.55, 0.5),
+            |sound| {
+                let settings = sound.tape_mut().expect("a TAPE Sound");
+                (settings.size, settings.xfade) = (0.55, 0.5);
+            },
             621,
         ),
     ];
@@ -236,7 +241,8 @@ fn the_0bb80398_rows_book_over_their_readings() {
         let mut src = OneSource::new(held);
         let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
         let mut sound = ParamSnapshot::for_engine(EngineType::Tape);
-        (sound.tape.tape, sound.tape.age) = (0.5, 0.5);
+        let settings = sound.tape_mut().expect("a TAPE Sound");
+        (settings.tape, settings.age) = (0.5, 0.5);
         setup(&mut sound);
         *rig.shared.parts[0].params = sound;
         rig.shared.parts[0].source = Some(src.id);

@@ -41,6 +41,7 @@ impl Param {
             BlockRef::Algo | BlockRef::AlgoOp(_) => patch.engine() == EngineType::Algo,
             BlockRef::Modal => patch.mode().is_some_and(|m| reads(m, self.spec.id)),
             BlockRef::Va => patch.engine() == EngineType::Va,
+            BlockRef::TapeEngine => patch.engine() == EngineType::Tape,
             _ => true,
         }
     }

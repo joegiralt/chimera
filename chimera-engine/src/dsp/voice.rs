@@ -446,7 +446,7 @@ impl Voice {
         if self.fade == 0 {
             let (m, live) = (&mut self.played, &mut self.played_live);
             m.clone_from(params);
-            *live = AlgoLive::from_params(&params.algo);
+            *live = AlgoLive::from_params(params.algo());
             knobs.apply(m, live);
             // A hit's pad FILTER and AMP over the Part's (ADR 0269),
             // following the pad's live edits, glided.

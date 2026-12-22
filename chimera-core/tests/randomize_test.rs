@@ -111,7 +111,7 @@ fn one_amount_never_moves_anothers_values() {
             ..r
         };
         let (a, b) = (rolled(EngineType::Va, &r), rolled(EngineType::Va, &wilder));
-        assert_eq!(a.params.va, b.params.va, "case {k}");
+        assert_eq!(a.params.va(), b.params.va(), "case {k}");
         let calmer = Randomize {
             osc: Amount::new(1),
             ..r
@@ -154,15 +154,15 @@ fn algo_amounts_draw_apart() {
             ..r
         };
         let b = rolled(EngineType::Algo, &other);
-        assert_eq!(osc(&a.params.algo), osc(&b.params.algo), "case {k}");
+        assert_eq!(osc(a.params.algo()), osc(b.params.algo()), "case {k}");
         let calmer = Randomize {
             osc: Amount::new(r.osc.get() % 3 + 1),
             ..r
         };
         let c = rolled(EngineType::Algo, &calmer);
-        let (ra, rc) = (roles(&a.params.algo), roles(&c.params.algo));
+        let (ra, rc) = (roles(a.params.algo()), roles(c.params.algo()));
         for i in 0..6 {
-            let (x, y) = (&a.params.algo.ops[i], &c.params.algo.ops[i]);
+            let (x, y) = (&a.params.algo().ops[i], &c.params.algo().ops[i]);
             assert_eq!(
                 (x.ar, x.d1l, x.rr, x.rate_scale),
                 (y.ar, y.d1l, y.rr, y.rate_scale),
@@ -215,7 +215,7 @@ fn every_roll_stays_inside_its_musical_ranges() {
                 match e {
                     EngineType::Algo => algo_bounds(&s, &at),
                     EngineType::Va => {
-                        let v = &p.va;
+                        let v = p.va();
                         assert!(
                             [0, 12, -12, 7, 19, 24, 5, -5].contains(&v.coarse[1]),
                             "{at}"
@@ -224,12 +224,12 @@ fn every_roll_stays_inside_its_musical_ranges() {
                         assert!(v.fine[1].abs() <= 25.0 && v.noise <= 0.25, "{at}");
                     }
                     EngineType::Modal => {
-                        let m = &p.modal;
+                        let m = p.modal();
                         assert!(m.excite >= 0.6, "{at}: the exciter always strikes");
                         assert!(m.damp >= 0.25, "{at}");
                     }
                     EngineType::Tape => {
-                        assert_eq!(p.tape.machine, init.params.tape.machine, "{at}");
+                        assert_eq!(p.tape().machine, init.params.tape().machine, "{at}");
                     }
                     // No engine section to roll: its knobs are its pads'.
                     EngineType::Drum => {
@@ -249,7 +249,7 @@ fn every_roll_stays_inside_its_musical_ranges() {
 }
 
 fn algo_bounds(s: &Sound, at: &str) {
-    let a = &s.params.algo;
+    let a = s.params.algo();
     let (x, y) = a.algs();
     let mut carriers = x.algorithm().carriers;
     if a.morph > 0 {

@@ -50,7 +50,7 @@ fn a_tape_load_too_big_whole_streams_its_source() {
         .unwrap();
     let mut s = Sound::init(EngineType::Tape);
     s.pick_source(&h, None);
-    s.params.tape.set_way(Way::One);
+    s.params.tape_mut().expect("a TAPE Sound").set_way(Way::One);
     s.name = SoundName::new("BIG").unwrap();
     r.library_with(&s);
     r.start_load();

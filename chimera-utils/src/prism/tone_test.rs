@@ -7,11 +7,17 @@ use std::sync::Arc;
 const RATE: usize = 48_000;
 
 fn flat() -> Env {
-    Env { times_s: [0.0, 0.0, 0.0, 0.0], levels: [1.0, 1.0, 1.0, 0.0] }
+    Env {
+        times_s: [0.0, 0.0, 0.0, 0.0],
+        levels: [1.0, 1.0, 1.0, 0.0],
+    }
 }
 
 fn still() -> Env {
-    Env { times_s: [0.0; 4], levels: [0.0; 4] }
+    Env {
+        times_s: [0.0; 4],
+        levels: [0.0; 4],
+    }
 }
 
 fn plain(wave: Wave) -> ToneParams {
@@ -45,7 +51,10 @@ fn left(params: &ToneParams, note: u8, len: usize) -> Vec<f32> {
 }
 
 fn largest_step(signal: &[f32]) -> f32 {
-    signal.windows(2).map(|pair| (pair[1] - pair[0]).abs()).fold(0.0, f32::max)
+    signal
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0]).abs())
+        .fold(0.0, f32::max)
 }
 
 /// Three one-pole highpasses at 2 kHz, then RMS: the energy above 2 kHz.
@@ -67,7 +76,10 @@ fn rms_above_2k(signal: &[f32]) -> f32 {
 #[test]
 fn table_sine_plays_at_pitch() {
     let out = left(&plain(Wave::Table(0)), 69, RATE);
-    let rising = out.windows(2).filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0).count();
+    let rising = out
+        .windows(2)
+        .filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0)
+        .count();
     assert!((439..=441).contains(&rising), "{rising} rising crossings");
 }
 
@@ -98,7 +110,10 @@ fn cutoff_sweep_is_smooth() {
     let mut params = plain(Wave::Table(0));
     params.filter = FilterMode::Lp;
     params.cutoff_hz = 100.0;
-    params.filter_env = Env { times_s: [0.01, 0.0, 0.0, 0.0], levels: [1.0, 1.0, 1.0, 0.0] };
+    params.filter_env = Env {
+        times_s: [0.01, 0.0, 0.0, 0.0],
+        levels: [1.0, 1.0, 1.0, 0.0],
+    };
     params.filter_env_oct = 6.0;
     let out = left(&params, 45, RATE / 10);
     assert!(largest_step(&out) < 0.05, "step {}", largest_step(&out));
@@ -118,13 +133,19 @@ fn extremes_stay_finite() {
     params.cutoff_hz = 23_000.0;
     params.reso = 1.0;
     let out = left(&params, 60, 2 * RATE);
-    assert!(out.iter().all(|sample| sample.is_finite() && sample.abs() < 8.0));
+    assert!(
+        out.iter()
+            .all(|sample| sample.is_finite() && sample.abs() < 8.0)
+    );
 }
 
 #[test]
 fn early_release_has_no_jump() {
     let mut params = plain(Wave::Table(0));
-    params.amp_env = Env { times_s: [0.05, 0.0, 0.0, 0.2], levels: [1.0, 1.0, 1.0, 0.0] };
+    params.amp_env = Env {
+        times_s: [0.05, 0.0, 0.0, 0.2],
+        levels: [1.0, 1.0, 1.0, 0.0],
+    };
     let mut tone = Tone::start(&params, 33, 1.0);
     let held = RATE / 200; // 5 ms
     let mut out_l = vec![0.0; held + 480];
@@ -139,10 +160,13 @@ fn early_release_has_no_jump() {
 /// The amplitude of harmonic `harmonic` in one period.
 fn harmonic_level(cycle: &[f32], harmonic: usize) -> f32 {
     let len = cycle.len() as f32;
-    let (re, im) = cycle.iter().enumerate().fold((0.0f32, 0.0f32), |(re, im), (idx, sample)| {
-        let angle = core::f32::consts::TAU * harmonic as f32 * idx as f32 / len;
-        (re + sample * angle.cos(), im + sample * angle.sin())
-    });
+    let (re, im) = cycle
+        .iter()
+        .enumerate()
+        .fold((0.0f32, 0.0f32), |(re, im), (idx, sample)| {
+            let angle = core::f32::consts::TAU * harmonic as f32 * idx as f32 / len;
+            (re + sample * angle.cos(), im + sample * angle.sin())
+        });
     2.0 * (re * re + im * im).sqrt() / len
 }
 
@@ -160,18 +184,34 @@ fn vowel_keeps_its_formant_on_every_note() {
     for note in 53..=64u8 {
         let f0 = 440.0 * 2f32.powf((f32::from(note) - 69.0) / 12.0);
         let cycle = resolved_cycle(&params, note);
-let envelope = |hz: f32| VOWEL_AH.iter().map(|formant| formant.gain * (-((hz - formant.hz) / formant.width_hz).powi(2)).exp()).sum::<f32>();
-let by = |level: &dyn Fn(usize) -> f32| (1..=12).max_by(|&one, &other| level(one).total_cmp(&level(other))).unwrap();
-let strongest = by(&|harmonic| harmonic_level(&cycle, harmonic));
-let expected = by(&|harmonic| envelope(harmonic as f32 * f0));
-assert_eq!(strongest, expected, "note {note}: the vowel was rendered for another pitch");
+        let envelope = |hz: f32| {
+            VOWEL_AH
+                .iter()
+                .map(|formant| {
+                    formant.gain * (-((hz - formant.hz) / formant.width_hz).powi(2)).exp()
+                })
+                .sum::<f32>()
+        };
+        let by = |level: &dyn Fn(usize) -> f32| {
+            (1..=12)
+                .max_by(|&one, &other| level(one).total_cmp(&level(other)))
+                .unwrap()
+        };
+        let strongest = by(&|harmonic| harmonic_level(&cycle, harmonic));
+        let expected = by(&|harmonic| envelope(harmonic as f32 * f0));
+        assert_eq!(
+            strongest, expected,
+            "note {note}: the vowel was rendered for another pitch"
+        );
     }
 }
 
 #[test]
 fn per_note_wave_follows_coarse_tuning() {
     use super::recipe::render_harmonics;
-    let mut params = plain(Wave::PerNote(Arc::new(|hz| render_harmonics(&[(1, 1.0), (7, 0.2)], hz))));
+    let mut params = plain(Wave::PerNote(Arc::new(|hz| {
+        render_harmonics(&[(1, 1.0), (7, 0.2)], hz)
+    })));
     params.coarse_st = 12.0;
     let cycle = resolved_cycle(&params, 96); // sounds at C8, 4,186 Hz
     let db = 20.0 * (harmonic_level(&cycle, 7) / harmonic_level(&cycle, 1)).log10();

@@ -16,13 +16,22 @@ pub struct EnvSettings {
 
 impl EnvSettings {
     /// Up at once, held, cut at release: no envelope.
-    pub const GATE: EnvSettings = EnvSettings { times_s: [0.0; 4], levels: [1.0, 1.0, 1.0, 0.0] };
+    pub const GATE: EnvSettings = EnvSettings {
+        times_s: [0.0; 4],
+        levels: [1.0, 1.0, 1.0, 0.0],
+    };
     /// Always 0: an unused modulation envelope.
-    pub const ZERO: EnvSettings = EnvSettings { times_s: [0.0; 4], levels: [0.0; 4] };
+    pub const ZERO: EnvSettings = EnvSettings {
+        times_s: [0.0; 4],
+        levels: [0.0; 4],
+    };
 
     /// Attack from 0 to 1, decay to `sustain`, release to 0.
     pub const fn adsr(attack_s: f32, decay_s: f32, sustain: f32, release_s: f32) -> EnvSettings {
-        EnvSettings { times_s: [attack_s, decay_s, 0.0, release_s], levels: [1.0, sustain, sustain, 0.0] }
+        EnvSettings {
+            times_s: [attack_s, decay_s, 0.0, release_s],
+            levels: [1.0, sustain, sustain, 0.0],
+        }
     }
 }
 
@@ -43,11 +52,21 @@ pub struct EnvRun {
 }
 
 impl EnvRun {
-    pub const IDLE: EnvRun = EnvRun { stage: Stage::Done, level: 0.0, from: 0.0, elapsed_s: 0.0 };
+    pub const IDLE: EnvRun = EnvRun {
+        stage: Stage::Done,
+        level: 0.0,
+        from: 0.0,
+        elapsed_s: 0.0,
+    };
 
     pub fn start(settings: &EnvSettings) -> EnvRun {
         let start = settings.levels[3];
-        let mut run = EnvRun { stage: Stage::Segment(0), level: start, from: start, elapsed_s: 0.0 };
+        let mut run = EnvRun {
+            stage: Stage::Segment(0),
+            level: start,
+            from: start,
+            elapsed_s: 0.0,
+        };
         run.settle(settings);
         run
     }
@@ -102,7 +121,8 @@ impl EnvRun {
         self.settle(settings);
         let length = self.length_s(settings);
         if length.is_finite() && length > 0.0 {
-            self.level = self.from + (self.target(settings) - self.from) * (self.elapsed_s / length);
+            self.level =
+                self.from + (self.target(settings) - self.from) * (self.elapsed_s / length);
         }
         self.level
     }

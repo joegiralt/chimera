@@ -36,7 +36,7 @@ impl UiState {
         let Some(cell) = held::applies(a, shift) else {
             return;
         };
-        let p = &self.project.part(at).sound.params.algo;
+        let p = self.project.part(at).sound.params.algo();
         let refused = match cell {
             held::Cell::Wave(op) => {
                 let d = if shift {
@@ -89,7 +89,7 @@ impl UiState {
         let Some(cell) = held::applies(a, shift) else {
             return false;
         };
-        let p = &self.project.part(at).sound.params.algo;
+        let p = self.project.part(at).sound.params.algo();
         let held = self.held.filter(|&(h, c)| h == at && c.addr() == a);
         let (pick, refused) = match cell {
             held::Cell::Wave(op) => {
@@ -138,7 +138,7 @@ impl UiState {
         }
         let sound = &self.project.part(at).sound;
         let Some(now) =
-            held::TapeTurn::of(a, crate::block::Block::get(&sound.params.tape, a.param))
+            held::TapeTurn::of(a, crate::block::Block::get(sound.params.tape(), a.param))
         else {
             return false;
         };
@@ -172,7 +172,7 @@ impl UiState {
             return false;
         };
         let sound = &self.project.part(at).sound;
-        let now = crate::block::Block::get(&sound.params.tape, a.param);
+        let now = crate::block::Block::get(sound.params.tape(), a.param);
         let to = if shift {
             let r = sound.source_ref();
             let held = r.and_then(|r| self.project.pool().held(r));

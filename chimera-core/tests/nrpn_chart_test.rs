@@ -13,7 +13,7 @@ use chimera_core::midi_map::Mappable;
 use chimera_core::nrpn::{self, ChartLine, NrpnAddr};
 use chimera_core::orbit::scene::Scene;
 use chimera_core::params::FilterParams;
-use chimera_core::params::ParamSnapshot;
+use chimera_core::params::{EngineType, ParamSnapshot};
 use chimera_core::part::PartParams;
 use chimera_core::storage::{RETIRED, ValidAddr};
 use chimera_core::ui::midi_settings::MidiSettings;
@@ -243,7 +243,7 @@ fn code7_lookup_follows_the_live_block() {
 /// One of each block's owner, so any stored `BlockRef` resolves (as
 /// `disk_codes_test`'s).
 struct Bank {
-    snap: ParamSnapshot,
+    snaps: [ParamSnapshot; EngineType::ALL.len()],
     fx: FxParams,
     part: PartParams,
     theme: ThemeSettings,
@@ -254,7 +254,7 @@ struct Bank {
 impl Bank {
     fn new() -> Self {
         Self {
-            snap: ParamSnapshot::default(),
+            snaps: EngineType::ALL.map(ParamSnapshot::for_engine),
             fx: FxParams::default(),
             part: PartParams::default(),
             theme: ThemeSettings::DEFAULT,
@@ -275,7 +275,13 @@ impl Bank {
             BlockRef::Midi => &mut self.midi,
             BlockRef::OrbitChords => &mut self.scene.chords,
             BlockRef::OrbitRing(r) => &mut self.scene.rings[r.get() as usize],
-            b => return self.snap.block_mut(b).expect("a Sound block"),
+            b => {
+                return self
+                    .snaps
+                    .iter_mut()
+                    .find_map(|s| s.block_mut(b))
+                    .expect("a Sound block");
+            }
         })
     }
 }

@@ -428,7 +428,7 @@ impl SourceMemo {
         let Some(crc) = sound.source_ref().and_then(|r| NonZeroU32::new(r.crc)) else {
             return;
         };
-        let (t, p) = (&sound.params.tape, &sound.params.pitch);
+        let (t, p) = (sound.params.tape(), &sound.params.pitch);
         let m = Memo {
             crc,
             start: t.start,
@@ -450,13 +450,13 @@ impl SourceMemo {
             Some(h) if h.sref == to => sound.pick_source(h, None),
             _ => sound.source = Some(TapeSource::from(to)),
         }
-        let (t, p) = (&mut sound.params.tape, &mut sound.params.pitch);
-        match self.get(to.stem()) {
-            Some(m) => {
-                (t.start, t.end) = (m.start, m.end);
-                (p.pitch, p.fine) = (f32::from(m.pitch), f32::from(m.fine));
-            }
-            None => (t.start, t.end) = (0.0, 1.0),
+        let memo = self.get(to.stem());
+        if let Some(t) = sound.params.tape_mut() {
+            (t.start, t.end) = memo.map_or((0.0, 1.0), |m| (m.start, m.end));
+        }
+        if let Some(m) = memo {
+            let p = &mut sound.params.pitch;
+            (p.pitch, p.fine) = (f32::from(m.pitch), f32::from(m.fine));
         }
     }
 }

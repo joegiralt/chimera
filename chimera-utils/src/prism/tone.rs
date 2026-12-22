@@ -109,7 +109,13 @@ struct EnvRun {
 
 impl EnvRun {
     fn start(env: Env) -> EnvRun {
-        let mut run = EnvRun { env, stage: Stage::Segment(0), level: env.levels[3], from: env.levels[3], elapsed_s: 0.0 };
+        let mut run = EnvRun {
+            env,
+            stage: Stage::Segment(0),
+            level: env.levels[3],
+            from: env.levels[3],
+            elapsed_s: 0.0,
+        };
         run.settle();
         run
     }
@@ -178,7 +184,13 @@ pub(super) struct Svf {
 }
 
 impl Svf {
-    pub(super) fn process(&mut self, input: f32, cutoff_hz: f32, reso: f32, mode: FilterMode) -> f32 {
+    pub(super) fn process(
+        &mut self,
+        input: f32,
+        cutoff_hz: f32,
+        reso: f32,
+        mode: FilterMode,
+    ) -> f32 {
         let gain = (PI * cutoff_hz.clamp(10.0, RATE * 0.45) / RATE).tan();
         let damping = 2.0 - 2.0 * reso.clamp(0.0, 1.0) * 0.98;
         let a1 = 1.0 / (1.0 + gain * (gain + damping));
@@ -206,7 +218,9 @@ fn tables() -> &'static Vec<[Table; MIPS]> {
 /// The mip with the most harmonics that all stay under `TOP_HZ`.
 fn mip_for(freq_hz: f32) -> usize {
     let allowed = (TOP_HZ / freq_hz.max(1.0)) as usize;
-    (0..MIPS).find(|&mip| mip_harmonics(mip) <= allowed).unwrap_or(MIPS - 1)
+    (0..MIPS)
+        .find(|&mip| mip_harmonics(mip) <= allowed)
+        .unwrap_or(MIPS - 1)
 }
 
 fn note_hz(note: f32) -> f32 {
@@ -240,8 +254,12 @@ pub struct Tone {
 
 impl Tone {
     pub fn start(params: &ToneParams, note: u8, vel: f32) -> Tone {
-        let params = ToneParams { wave: resolve(params, note), ..params.clone() };
-        let (amp_env, pitch_env, filter_env) = (params.amp_env, params.pitch_env, params.filter_env);
+        let params = ToneParams {
+            wave: resolve(params, note),
+            ..params.clone()
+        };
+        let (amp_env, pitch_env, filter_env) =
+            (params.amp_env, params.pitch_env, params.filter_env);
         Tone {
             params,
             note,
@@ -273,7 +291,11 @@ impl Tone {
             if past <= 0.0 {
                 continue;
             }
-            let fade = if lfo.fade_s > 0.0 { (past / lfo.fade_s).min(1.0) } else { 1.0 };
+            let fade = if lfo.fade_s > 0.0 {
+                (past / lfo.fade_s).min(1.0)
+            } else {
+                1.0
+            };
             let turn = (past * lfo.rate_hz).fract();
             let tri = fade * (4.0 * (turn - 0.5).abs() - 1.0);
             sums.0 += tri * lfo.to_pitch_cents;
@@ -291,7 +313,8 @@ impl Tone {
                 let pos = self.phase * WAVE_LEN as f32;
                 let at = pos as usize;
                 let frac = pos - at as f32;
-                let sample = f32::from(table[at]) + frac * (f32::from(table[at + 1]) - f32::from(table[at]));
+                let sample =
+                    f32::from(table[at]) + frac * (f32::from(table[at + 1]) - f32::from(table[at]));
                 self.phase = (self.phase + freq_hz / RATE).fract();
                 sample / 32_767.0
             }

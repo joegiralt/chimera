@@ -191,8 +191,16 @@ fn describe_is_static() {
     let mut s = Sound::init(EngineType::Algo);
     s.params.filter.set_kind(FilterKind::Sem);
     s.params.fx.set_type(FxType::Fold);
-    s.params.algo.try_set_kind(0, OpKind::Formant).unwrap();
-    s.params.algo.try_set_kind(1, OpKind::Noise).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(0, OpKind::Formant)
+        .unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(1, OpKind::Noise)
+        .unwrap();
     s.params.envelopes[0].set(EnvParams::TYPE, 1.0);
     let was = chimera_core::ui::nav::PartChain::of(&f.ui.project().part(PartId::ALL[0]).sound);
     **f.ui.project_mut().edit_part(PartId::ALL[0]).sound = s;

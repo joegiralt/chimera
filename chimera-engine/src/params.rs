@@ -3,8 +3,12 @@
 
 use crate::addr::{BlockRead, BlockRef, BlockView, BlockViewMut, Blocks, ParamAddr};
 use crate::block::DiskCode;
+use crate::dsp::algo::params::AlgoParams;
 use crate::dsp::filter::{FilterKind, FilterMode, K2040Voice};
+use crate::dsp::modal::ModalParams;
 use crate::dsp::modulator::EnvType;
+use crate::dsp::tape_engine::TapeEngineParams;
+use crate::dsp::va::VaParams;
 use crate::taps::JackPair;
 
 mod env;
@@ -149,18 +153,76 @@ impl EngineType {
     }
 }
 
-#[derive(Clone, Debug)]
+/// One engine's settings: a Sound plays one engine, so the engines share
+/// their bytes (ADR 0413). DRUM's live in its kit.
+#[derive(Clone, Copy, Debug)]
+pub enum EngineParams {
+    Algo(AlgoParams),
+    Modal(ModalParams),
+    Tape(TapeEngineParams),
+    Va(VaParams),
+    Drum,
+}
+
+impl EngineParams {
+    /// `engine`'s defaults.
+    pub const fn of(engine: EngineType) -> Self {
+        match engine {
+            EngineType::Algo => Self::Algo(AlgoParams::DEFAULT),
+            EngineType::Modal => Self::Modal(ModalParams::DEFAULT),
+            EngineType::Tape => Self::Tape(TapeEngineParams::DEFAULT),
+            EngineType::Va => Self::Va(VaParams::DEFAULT),
+            EngineType::Drum => Self::Drum,
+        }
+    }
+
+    pub const fn engine(&self) -> EngineType {
+        match self {
+            Self::Algo(_) => EngineType::Algo,
+            Self::Modal(_) => EngineType::Modal,
+            Self::Tape(_) => EngineType::Tape,
+            Self::Va(_) => EngineType::Va,
+            Self::Drum => EngineType::Drum,
+        }
+    }
+}
+
+/// What another engine's Sound reads for these settings (ADR 0413).
+pub(crate) static NEUTRAL_ALGO: AlgoParams = AlgoParams::DEFAULT;
+static NEUTRAL_MODAL: ModalParams = ModalParams::DEFAULT;
+static NEUTRAL_TAPE: TapeEngineParams = TapeEngineParams::DEFAULT;
+static NEUTRAL_VA: VaParams = VaParams::DEFAULT;
+
+/// The ALGO operators another engine's Sound writes INIT's RR record for
+/// (ADR 0063, 0413): each from `for_engine`, none from the neutral, those
+/// a decode reads. Its file re-encodes byte for byte; an ALGO Sound's own
+/// RR lives in its settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LegacyRr(u8);
+
+impl LegacyRr {
+    pub(crate) const ALL: Self = Self(0b11_1111);
+    pub(crate) const NONE: Self = Self(0);
+
+    pub(crate) fn has(self, op: crate::addr::Op) -> bool {
+        self.0 & (1 << op.index()) != 0
+    }
+
+    pub(crate) fn insert(&mut self, op: crate::addr::Op) {
+        self.0 |= 1 << op.index();
+    }
+}
+
+#[derive(Clone)]
 pub struct ParamSnapshot {
-    /// Private: set only through `for_engine` (and so `Sound::init`) — one
-    /// source of truth for engine choice (spec §6).
-    engine: EngineType,
+    /// Private: the engine and its settings, set only through `for_engine`
+    /// (and so `Sound::init`): one source of truth for engine choice (spec
+    /// §6). Another engine's settings read neutral and refuse writes.
+    engine_params: EngineParams,
+    pub(crate) legacy_rr: LegacyRr,
     pub filter: FilterParams,
     pub fx: crate::dsp::voice_fx::params::VoiceFxParams,
     pub envelopes: [EnvParams; 3],
-    pub algo: crate::dsp::algo::params::AlgoParams,
-    pub modal: crate::dsp::modal::ModalParams,
-    pub tape: crate::dsp::tape_engine::TapeEngineParams,
-    pub va: crate::dsp::va::VaParams,
     pub lfos: [crate::dsp::lfo::LfoParams; 3],
     pub out: OutParams,
     pub pitch: PitchParams,
@@ -169,17 +231,39 @@ pub struct ParamSnapshot {
     pub taps: crate::taps::TapRoutes,
 }
 
+/// The printed form `neutral_v1.txt` pins (ADR 0087): every engine's
+/// settings as they read, in the order the fields once had.
+impl core::fmt::Debug for ParamSnapshot {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ParamSnapshot")
+            .field("engine", &self.engine())
+            .field("filter", &self.filter)
+            .field("fx", &self.fx)
+            .field("envelopes", &self.envelopes)
+            .field("algo", self.algo())
+            .field("modal", self.modal())
+            .field("tape", self.tape())
+            .field("va", self.va())
+            .field("lfos", &self.lfos)
+            .field("out", &self.out)
+            .field("pitch", &self.pitch)
+            .field("taps", &self.taps)
+            .finish()
+    }
+}
+
 impl ParamSnapshot {
     /// Whether this Sound moves `a` by its own motion, so the Part's knobs
     /// hand it on at once (ADR 0112): SCRUB's jog.
     pub fn moves_itself(&self, a: ParamAddr) -> bool {
-        a.block == BlockRef::TapeEngine && crate::dsp::tape_engine::jogs(self.tape.machine, a.param)
+        a.block == BlockRef::TapeEngine
+            && crate::dsp::tape_engine::jogs(self.tape().machine, a.param)
     }
 
     /// Default params for `engine`.
     pub fn for_engine(engine: EngineType) -> Self {
         let mut p = Self {
-            engine,
+            engine_params: EngineParams::of(engine),
             ..Self::default()
         };
         let k = FilterKind::default_for(engine);
@@ -189,48 +273,156 @@ impl ParamSnapshot {
     }
 
     pub fn engine(&self) -> EngineType {
-        self.engine
+        self.engine_params.engine()
+    }
+
+    pub fn engine_params(&self) -> &EngineParams {
+        &self.engine_params
+    }
+
+    /// ALGO's settings; another engine's Sound reads the defaults.
+    #[inline(never)]
+    pub fn algo(&self) -> &AlgoParams {
+        match &self.engine_params {
+            EngineParams::Algo(p) => p,
+            EngineParams::Modal(_)
+            | EngineParams::Tape(_)
+            | EngineParams::Va(_)
+            | EngineParams::Drum => &NEUTRAL_ALGO,
+        }
+    }
+
+    /// ALGO's settings to write; `None` on another engine's Sound.
+    pub fn algo_mut(&mut self) -> Option<&mut AlgoParams> {
+        match &mut self.engine_params {
+            EngineParams::Algo(p) => Some(p),
+            EngineParams::Modal(_)
+            | EngineParams::Tape(_)
+            | EngineParams::Va(_)
+            | EngineParams::Drum => None,
+        }
+    }
+
+    /// MODAL's settings; another engine's Sound reads the defaults.
+    #[inline(never)]
+    pub fn modal(&self) -> &ModalParams {
+        match &self.engine_params {
+            EngineParams::Modal(p) => p,
+            EngineParams::Algo(_)
+            | EngineParams::Tape(_)
+            | EngineParams::Va(_)
+            | EngineParams::Drum => &NEUTRAL_MODAL,
+        }
+    }
+
+    /// MODAL's settings to write; `None` on another engine's Sound.
+    pub fn modal_mut(&mut self) -> Option<&mut ModalParams> {
+        match &mut self.engine_params {
+            EngineParams::Modal(p) => Some(p),
+            EngineParams::Algo(_)
+            | EngineParams::Tape(_)
+            | EngineParams::Va(_)
+            | EngineParams::Drum => None,
+        }
+    }
+
+    /// TAPE's settings; another engine's Sound reads the defaults.
+    #[inline(never)]
+    pub fn tape(&self) -> &TapeEngineParams {
+        match &self.engine_params {
+            EngineParams::Tape(p) => p,
+            EngineParams::Algo(_)
+            | EngineParams::Modal(_)
+            | EngineParams::Va(_)
+            | EngineParams::Drum => &NEUTRAL_TAPE,
+        }
+    }
+
+    /// TAPE's settings to write; `None` on another engine's Sound.
+    pub fn tape_mut(&mut self) -> Option<&mut TapeEngineParams> {
+        match &mut self.engine_params {
+            EngineParams::Tape(p) => Some(p),
+            EngineParams::Algo(_)
+            | EngineParams::Modal(_)
+            | EngineParams::Va(_)
+            | EngineParams::Drum => None,
+        }
+    }
+
+    /// VA's settings; another engine's Sound reads the defaults.
+    #[inline(never)]
+    pub fn va(&self) -> &VaParams {
+        match &self.engine_params {
+            EngineParams::Va(p) => p,
+            EngineParams::Algo(_)
+            | EngineParams::Modal(_)
+            | EngineParams::Tape(_)
+            | EngineParams::Drum => &NEUTRAL_VA,
+        }
+    }
+
+    /// VA's settings to write; `None` on another engine's Sound.
+    pub fn va_mut(&mut self) -> Option<&mut VaParams> {
+        match &mut self.engine_params {
+            EngineParams::Va(p) => Some(p),
+            EngineParams::Algo(_)
+            | EngineParams::Modal(_)
+            | EngineParams::Tape(_)
+            | EngineParams::Drum => None,
+        }
     }
 }
 
 /// The one exhaustive dispatch from a block address to a Sound's values
 /// (spec §2). UI and modulation go through this; DSP reads fields. The FX
 /// and the mix settings belong to the Performance and Part, not the Sound.
+/// Another engine's blocks are not this Sound's: `None` (ADR 0413).
 impl BlockRead for ParamSnapshot {
     #[inline(never)]
     fn block(&self, b: BlockRef) -> Option<BlockView<'_>> {
-        Some(BlockView::Plain(match b {
-            BlockRef::Modal => &self.modal,
-            BlockRef::TapeEngine => &self.tape,
-            BlockRef::Va => &self.va,
-            BlockRef::Algo => &self.algo,
-            BlockRef::AlgoOp(op) => return Some(BlockView::Op(self.algo.op(op))),
-            BlockRef::Filter => &self.filter,
-            BlockRef::VoiceFx => &self.fx,
-            BlockRef::Env(s) => &self.envelopes[s.index()],
-            BlockRef::Lfo(s) => &self.lfos[s.index()],
-            BlockRef::Out => &self.out,
-            BlockRef::Pitch => &self.pitch,
-            BlockRef::Chorus
-            | BlockRef::Delay
-            | BlockRef::Reverb
-            | BlockRef::Tape
-            | BlockRef::Comp
-            | BlockRef::Part
-            | BlockRef::PartMix(_)
-            | BlockRef::Theme
-            | BlockRef::Midi
-            | BlockRef::OrbitChords
-            | BlockRef::OrbitRing(_)
-            | BlockRef::Tempo
-            | BlockRef::Random
-            | BlockRef::Pad
-            | BlockRef::Kit
-            | BlockRef::PadFilter
-            | BlockRef::PadAmp
-            | BlockRef::PadEnv
-            | BlockRef::PadLfo
-            | BlockRef::PadRoute(_) => return None,
+        Some(BlockView::Plain(match (b, &self.engine_params) {
+            (BlockRef::Modal, EngineParams::Modal(p)) => p,
+            (BlockRef::TapeEngine, EngineParams::Tape(p)) => p,
+            (BlockRef::Va, EngineParams::Va(p)) => p,
+            (BlockRef::Algo, EngineParams::Algo(p)) => p,
+            (BlockRef::AlgoOp(op), EngineParams::Algo(p)) => {
+                return Some(BlockView::Op(p.op(op)));
+            }
+            (BlockRef::Filter, _) => &self.filter,
+            (BlockRef::VoiceFx, _) => &self.fx,
+            (BlockRef::Env(s), _) => &self.envelopes[s.index()],
+            (BlockRef::Lfo(s), _) => &self.lfos[s.index()],
+            (BlockRef::Out, _) => &self.out,
+            (BlockRef::Pitch, _) => &self.pitch,
+            // Another engine's settings, or not a Sound's block.
+            (
+                BlockRef::Modal
+                | BlockRef::TapeEngine
+                | BlockRef::Va
+                | BlockRef::Algo
+                | BlockRef::AlgoOp(_)
+                | BlockRef::Chorus
+                | BlockRef::Delay
+                | BlockRef::Reverb
+                | BlockRef::Tape
+                | BlockRef::Comp
+                | BlockRef::Part
+                | BlockRef::PartMix(_)
+                | BlockRef::Theme
+                | BlockRef::Midi
+                | BlockRef::OrbitChords
+                | BlockRef::OrbitRing(_)
+                | BlockRef::Tempo
+                | BlockRef::Random
+                | BlockRef::Pad
+                | BlockRef::Kit
+                | BlockRef::PadFilter
+                | BlockRef::PadAmp
+                | BlockRef::PadEnv
+                | BlockRef::PadLfo
+                | BlockRef::PadRoute(_),
+                _,
+            ) => return None,
         }))
     }
 }
@@ -238,38 +430,49 @@ impl BlockRead for ParamSnapshot {
 impl Blocks for ParamSnapshot {
     #[inline(never)]
     fn block_mut(&mut self, b: BlockRef) -> Option<BlockViewMut<'_>> {
-        Some(BlockViewMut::Plain(match b {
-            BlockRef::Modal => &mut self.modal,
-            BlockRef::TapeEngine => &mut self.tape,
-            BlockRef::Va => &mut self.va,
-            BlockRef::Algo => &mut self.algo,
-            BlockRef::AlgoOp(op) => return Some(BlockViewMut::Op(self.algo.op_mut(op))),
-            BlockRef::Filter => &mut self.filter,
-            BlockRef::VoiceFx => &mut self.fx,
-            BlockRef::Env(s) => &mut self.envelopes[s.index()],
-            BlockRef::Lfo(s) => &mut self.lfos[s.index()],
-            BlockRef::Out => &mut self.out,
-            BlockRef::Pitch => &mut self.pitch,
-            BlockRef::Chorus
-            | BlockRef::Delay
-            | BlockRef::Reverb
-            | BlockRef::Tape
-            | BlockRef::Comp
-            | BlockRef::Part
-            | BlockRef::PartMix(_)
-            | BlockRef::Theme
-            | BlockRef::Midi
-            | BlockRef::OrbitChords
-            | BlockRef::OrbitRing(_)
-            | BlockRef::Tempo
-            | BlockRef::Random
-            | BlockRef::Pad
-            | BlockRef::Kit
-            | BlockRef::PadFilter
-            | BlockRef::PadAmp
-            | BlockRef::PadEnv
-            | BlockRef::PadLfo
-            | BlockRef::PadRoute(_) => return None,
+        Some(BlockViewMut::Plain(match (b, &mut self.engine_params) {
+            (BlockRef::Modal, EngineParams::Modal(p)) => p,
+            (BlockRef::TapeEngine, EngineParams::Tape(p)) => p,
+            (BlockRef::Va, EngineParams::Va(p)) => p,
+            (BlockRef::Algo, EngineParams::Algo(p)) => p,
+            (BlockRef::AlgoOp(op), EngineParams::Algo(p)) => {
+                return Some(BlockViewMut::Op(p.op_mut(op)));
+            }
+            (BlockRef::Filter, _) => &mut self.filter,
+            (BlockRef::VoiceFx, _) => &mut self.fx,
+            (BlockRef::Env(s), _) => &mut self.envelopes[s.index()],
+            (BlockRef::Lfo(s), _) => &mut self.lfos[s.index()],
+            (BlockRef::Out, _) => &mut self.out,
+            (BlockRef::Pitch, _) => &mut self.pitch,
+            // Another engine's settings, or not a Sound's block.
+            (
+                BlockRef::Modal
+                | BlockRef::TapeEngine
+                | BlockRef::Va
+                | BlockRef::Algo
+                | BlockRef::AlgoOp(_)
+                | BlockRef::Chorus
+                | BlockRef::Delay
+                | BlockRef::Reverb
+                | BlockRef::Tape
+                | BlockRef::Comp
+                | BlockRef::Part
+                | BlockRef::PartMix(_)
+                | BlockRef::Theme
+                | BlockRef::Midi
+                | BlockRef::OrbitChords
+                | BlockRef::OrbitRing(_)
+                | BlockRef::Tempo
+                | BlockRef::Random
+                | BlockRef::Pad
+                | BlockRef::Kit
+                | BlockRef::PadFilter
+                | BlockRef::PadAmp
+                | BlockRef::PadEnv
+                | BlockRef::PadLfo
+                | BlockRef::PadRoute(_),
+                _,
+            ) => return None,
         }))
     }
 }
@@ -277,7 +480,8 @@ impl Blocks for ParamSnapshot {
 impl Default for ParamSnapshot {
     fn default() -> Self {
         Self {
-            engine: EngineType::default(),
+            engine_params: EngineParams::of(EngineType::default()),
+            legacy_rr: LegacyRr::ALL,
             filter: FilterParams {
                 cutoff: 20000.0, // fully open
                 ..Default::default()
@@ -291,10 +495,6 @@ impl Default for ParamSnapshot {
                     ..EnvParams::default()
                 },
             ],
-            algo: crate::dsp::algo::params::AlgoParams::default(),
-            modal: crate::dsp::modal::ModalParams::default(),
-            tape: crate::dsp::tape_engine::TapeEngineParams::default(),
-            va: crate::dsp::va::VaParams::default(),
             lfos: [crate::dsp::lfo::LfoParams::default(); 3],
             out: OutParams::default(),
             pitch: PitchParams::default(),

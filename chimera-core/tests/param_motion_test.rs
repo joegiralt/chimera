@@ -36,15 +36,18 @@ use common::turn::{fast_turn, slow_turn};
 const START: f32 = 0.25;
 
 /// The held Sound a knob is turned on: MODAL's on a BOWED note (it sustains
-/// under the bow), the rest on ALGO INIT, sustained.
+/// under the bow), TAPE's and VA's on their INIT (a Sound holds one
+/// engine's settings, ADR 0413), the rest on ALGO INIT, sustained.
 fn sound(k: &Knob) -> Sound {
-    let mut s = if k.addr.block == BlockRef::Modal {
-        let mut s = Sound::init(EngineType::Modal);
-        s.params.modal.mode = ResonatorMode::Bowed;
-        s
-    } else {
-        Sound::init(EngineType::Algo)
-    };
+    // ALGO first: a shared block plays on ALGO INIT.
+    let engine = EngineType::ALL
+        .into_iter()
+        .find(|&e| Sound::init(e).params.block(k.addr.block).is_some())
+        .expect("a Sound's block");
+    let mut s = Sound::init(engine);
+    if let Some(modal) = s.params.modal_mut() {
+        modal.mode = ResonatorMode::Bowed;
+    }
     s.params.envelopes[0].sustain = 1.0;
     let v = k.spec.quantize(k.spec.denormalize(START));
     s.params
@@ -54,12 +57,23 @@ fn sound(k: &Knob) -> Sound {
     s
 }
 
+/// Part 1 on `s`; a TAPE Sound plays a held saw as its source.
+fn rig(s: Sound) -> Rig {
+    let other = Sound::init(EngineType::Algo);
+    if s.engine() == EngineType::Tape {
+        let saw = common::tape::held_plain(&common::tape::saw_with_burst(24_000, 1.0), 24_000);
+        Rig::with_source([s, other], &saw)
+    } else {
+        Rig::new([s, other])
+    }
+}
+
 /// One knob turned by `ticks`, a block each: per block, the place the
 /// voice played and the place stored. The Project is edited only on a
 /// tick, so between them the Part glides on an unmoved stamp, as on the
 /// unit (the shell publishes every pass; the stamp moves on an edit).
 fn turn(k: &Knob, ticks: &[i8]) -> Vec<(f32, f32)> {
-    let mut r = Rig::new([sound(k), Sound::init(EngineType::Algo)]);
+    let mut r = rig(sound(k));
     r.note(0, true);
     for _ in 0..200 {
         r.render();
@@ -170,7 +184,7 @@ fn a_slow_turn_of_every_knob_glides() {
 fn every_knob_lands_on_the_stored_value() {
     let ticks = fast_turn();
     for k in &KNOBS {
-        let mut r = Rig::new([sound(k), Sound::init(EngineType::Algo)]);
+        let mut r = rig(sound(k));
         r.note(0, true);
         for &d in &ticks {
             if d != 0 {
@@ -259,7 +273,7 @@ fn a_level_gliding_to_zero_is_billed_until_it_lands() {
     for op in Op::ALL {
         let mut s = Sound::init(EngineType::Algo);
         s.params.envelopes[0].sustain = 1.0;
-        for o in &mut s.params.algo.ops {
+        for o in &mut s.params.algo_mut().expect("an ALGO Sound").ops {
             o.level = 99;
         }
         let mut r = Rig::new([s, Sound::init(EngineType::Algo)]);
@@ -268,7 +282,7 @@ fn a_level_gliding_to_zero_is_billed_until_it_lands() {
             r.render();
         }
         let full = r.inst.allocator().sounding_cost();
-        r.sound(0).params.algo.ops[op.index()].level = 0;
+        r.sound(0).params.algo_mut().expect("an ALGO Sound").ops[op.index()].level = 0;
         let a = ParamAddr::new(BlockRef::AlgoOp(op), AlgoOpParams::LEVEL);
         let mut blocks = 0;
         while r.inst.knob(0, a).is_none_or(|k| k.1) || blocks == 0 {
@@ -304,11 +318,16 @@ fn a_saw_gliding_out_from_among_sines_keeps_its_bill_until_it_lands() {
     use chimera_core::dsp::algo::waves::WaveId;
     let mut sound = Sound::init(EngineType::Algo);
     sound.params.envelopes[0].sustain = 1.0;
-    for op in &mut sound.params.algo.ops {
+    for op in &mut sound.params.algo_mut().expect("an ALGO Sound").ops {
         op.level = 99;
     }
     let saw = OpKind::Table(WaveId::W2);
-    sound.params.algo.try_set_kind(0, saw).unwrap();
+    sound
+        .params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(0, saw)
+        .unwrap();
     let mut rig = Rig::new([sound, Sound::init(EngineType::Algo)]);
     rig.note(0, true);
     for _ in 0..50 {
@@ -320,7 +339,7 @@ fn a_saw_gliding_out_from_among_sines_keeps_its_bill_until_it_lands() {
         Voice::cost(&sound.params, &sound.mod_state)
     };
     let whole = bill(&mut rig);
-    rig.sound(0).params.algo.ops[0].level = 0;
+    rig.sound(0).params.algo_mut().expect("an ALGO Sound").ops[0].level = 0;
     let credited = bill(&mut rig);
     assert!(credited < whole, "the sines' credit, once it lands");
     let level = ParamAddr::new(BlockRef::AlgoOp(Op::ALL[0]), AlgoOpParams::LEVEL);
@@ -345,16 +364,16 @@ fn scrub_position_follows_the_jog_directly() {
     use chimera_core::dsp::tape_engine::{TapeEngineParams, TapeModel};
     let a = ParamAddr::new(BlockRef::TapeEngine, TapeEngineParams::POSITION);
     for (model, direct) in [(TapeModel::Scrub, true), (TapeModel::Walk, false)] {
-        let mut s = Sound::init(EngineType::Algo);
+        let mut s = Sound::init(EngineType::Tape);
         s.params.envelopes[0].sustain = 1.0;
-        s.params.tape.machine = TapeMachine::of(model);
-        let mut r = Rig::new([s, Sound::init(EngineType::Algo)]);
+        s.params.tape_mut().expect("a TAPE Sound").machine = TapeMachine::of(model);
+        let mut r = rig(s);
         r.note(0, true);
         for _ in 0..50 {
             r.render();
         }
         for x in [0.6, 0.62, 0.9, 0.1] {
-            r.sound(0).params.tape.position = x;
+            r.sound(0).params.tape_mut().expect("a TAPE Sound").position = x;
             r.render();
             assert_eq!(played(&r, a) == x, direct, "{model:?} at {x}");
         }

@@ -99,7 +99,11 @@ impl Context {
                 if let Context::Formant = self {
                     // The last page's encoders may have turned every FRM away.
                     let sound = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound;
-                    let _ = sound.params.algo.try_set_kind(0, OpKind::Formant);
+                    let _ = sound
+                        .params
+                        .algo_mut()
+                        .expect("an ALGO Sound")
+                        .try_set_kind(0, OpKind::Formant);
                 }
                 feed(ui, Input::press(ButtonId::B2));
                 feed(ui, Input::press(ButtonId::B1));
@@ -145,7 +149,12 @@ impl Context {
             Context::Formant => {
                 load_init(&mut ui, EngineType::Algo);
                 let sound = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound;
-                sound.params.algo.try_set_kind(0, OpKind::Formant).unwrap();
+                sound
+                    .params
+                    .algo_mut()
+                    .expect("an ALGO Sound")
+                    .try_set_kind(0, OpKind::Formant)
+                    .unwrap();
             }
             _ => {}
         }

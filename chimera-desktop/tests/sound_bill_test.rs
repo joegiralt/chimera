@@ -386,24 +386,24 @@ fn model(s: &Sound) -> u32 {
     let (p, m) = (&s.params, &s.mod_state);
     let core = match p.engine() {
         EngineType::Algo => {
-            let (tables, frmt, nois) = algo_shape(&p.algo, &m.algo_levels_routed());
+            let (tables, frmt, nois) = algo_shape(p.algo(), &m.algo_levels_routed());
             let over = f64::from(tables) - f64::from(ONE_OP_TABLES);
             let scaled =
                 over * ALGO_SCALE + f64::from(frmt) * FRMT_SCALE + f64::from(nois) * NOIS_SCALE;
             BARE + scaled.ceil() as u32
         }
         EngineType::Va => {
-            let nz = p.va.noise > 0.0 || moves(m, BlockRef::Va, VaParams::NOISE);
+            let nz = p.va().noise > 0.0 || moves(m, BlockRef::Va, VaParams::NOISE);
             let wave = [VaParams::WAVE1, VaParams::WAVE2]
                 .iter()
                 .any(|&q| moves(m, BlockRef::Va, q));
-            va_core(p.va.mode)
-                + if nz { noise(p.va.noise_kind) } else { 0 }
+            va_core(p.va().mode)
+                + if nz { noise(p.va().noise_kind) } else { 0 }
                 + if wave { VA_WAVE } else { 0 }
         }
         EngineType::Modal => {
             EngineSlot::cost(p, m).0 + Voice::CHAIN_COST.0 + ModRouting::BASE.0
-                - modal_slack(p.modal.mode)
+                - modal_slack(p.modal().mode)
         }
         // DRUM's bill is a placeholder until the unit bench (slice 4).
         EngineType::Tape | EngineType::Drum => {
@@ -462,8 +462,8 @@ fn saved(sound: &Sound) -> u32 {
         .count() as u32;
     let routed = mods.algo_levels_routed();
     let sounding: Vec<OpKind> = (0..OPS)
-        .filter(|&op| params.algo.ops[op].level > 0 || routed[op])
-        .map(|op| params.algo.kinds().get(op))
+        .filter(|&op| params.algo().ops[op].level > 0 || routed[op])
+        .map(|op| params.algo().kinds().get(op))
         .collect();
     let sine = OpKind::Table(chimera_core::dsp::algo::waves::WaveId::W1);
     // The one-table loop never runs under a fast pitch route's ramps.
@@ -597,7 +597,7 @@ fn first_read(params: &ParamSnapshot) -> Option<u32> {
     Some(match params.engine() {
         EngineType::Algo => 277,
         EngineType::Va => 221,
-        EngineType::Modal => match params.modal.mode {
+        EngineType::Modal => match params.modal().mode {
             ResonatorMode::String => 191,
             ResonatorMode::Bowed => 241,
             ResonatorMode::Sympathetic => 166,
@@ -628,7 +628,13 @@ fn every_factory_sounds_first_voice_is_billed_at_or_over_its_reading() {
 /// 1 OP (A1, OP1 a table at LEVEL 99) as the bench's routing rows play it.
 fn one_op() -> ParamSnapshot {
     let mut params = ParamSnapshot::for_engine(EngineType::Algo);
-    for (idx, op) in params.algo.ops.iter_mut().enumerate() {
+    for (idx, op) in params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .ops
+        .iter_mut()
+        .enumerate()
+    {
         op.level = if idx == 0 { 99 } else { 0 };
     }
     params
@@ -776,9 +782,10 @@ fn va_rows_are_billed_at_or_over_their_readings_by_note() {
     for (mode, reads) in rows {
         // The bench's row: the slave a fifth up in the SYNCs.
         let mut params = ParamSnapshot::for_engine(EngineType::Va);
-        (params.va.mode, params.va.amount) = (mode, 1.0);
+        let settings = params.va_mut().expect("a VA Sound");
+        (settings.mode, settings.amount) = (mode, 1.0);
         if matches!(mode, Sync | SoftSync) {
-            params.va.coarse[1] = 7;
+            params.va_mut().expect("a VA Sound").coarse[1] = 7;
         }
         for (low, read) in LOWS.into_iter().zip(reads) {
             let top = chimera_core::MidiNote::new(low + 11).unwrap();

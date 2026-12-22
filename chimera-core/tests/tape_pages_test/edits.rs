@@ -13,51 +13,54 @@ fn model_edit_writes_play_and_its_mode() {
     use chimera_core::dsp::tape_engine::FADE_HOLD;
     use chimera_core::ui::part_page::{Edit, edit};
     let mut s = Sound::init(EngineType::Tape);
-    assert_eq!(s.params.tape.way(), Way::Loop);
+    assert_eq!(s.params.tape().way(), Way::Loop);
     let (model, dir) = (tape(P::MODEL), tape(P::MODE));
     assert!(edit(
         &mut s.params,
         dir,
         Edit::To(Direction::Forward as u8 as f32)
     ));
-    let t = s.params.tape;
+    let t = *s.params.tape();
     assert_eq!((t.way(), t.drag, t.size), (Way::One, FADE_HOLD, 1.0));
     assert_eq!(s.params.envelopes[0].sustain, 1.0, "ONE's hit");
-    s.params.tape.drag = 0.7;
+    s.params.tape_mut().expect("a TAPE Sound").drag = 0.7;
     assert!(edit(
         &mut s.params,
         dir,
         Edit::To(Direction::Reverse as u8 as f32)
     ));
-    assert_eq!(s.params.tape.drag, 0.7, "within once through, nothing");
+    assert_eq!(s.params.tape().drag, 0.7, "within once through, nothing");
     assert!(edit(
         &mut s.params,
         dir,
         Edit::To(Direction::Ping as u8 as f32)
     ));
-    let t = s.params.tape;
+    let t = *s.params.tape();
     assert_eq!((t.way(), t.drag, t.size), (Way::Ping, 0.3, 0.8));
-    s.params.tape.tron = Tron::On;
+    s.params.tape_mut().expect("a TAPE Sound").tron = Tron::On;
     assert!(edit(
         &mut s.params,
         model,
         Edit::To(TapeMachine::Scrub.index() as f32)
     ));
-    let t = s.params.tape;
+    let t = *s.params.tape();
     assert_eq!(
         t.enum_code(P::MODE),
         Some(Direction::Ping.disk_code()),
         "kept"
     );
     assert!(edit(&mut s.params, model, Edit::To(0.0)));
-    let t = s.params.tape;
+    let t = *s.params.tape();
     assert_eq!((t.way(), t.tron, t.drag), (Way::Ping, Tron::Off, 0.3));
     let mut one = Sound::init(EngineType::Tape);
-    one.params.tape.set_way(Way::One);
+    one.params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .set_way(Way::One);
     assert_eq!(
         (
-            one.params.tape.enum_code(P::MODEL),
-            one.params.tape.enum_code(P::MODE)
+            one.params.tape().enum_code(P::MODEL),
+            one.params.tape().enum_code(P::MODE)
         ),
         (Some(0), Some(Direction::Forward.disk_code())),
         "PLAY's code and FORWARD's"
@@ -136,22 +139,22 @@ fn direction_edit_writes_walks_defaults_only() {
     use chimera_core::ui::part_page::{Edit, edit};
     let dir = tape(P::MODE);
     let mut s = Sound::init(EngineType::Tape);
-    s.params.tape.machine = TapeMachine::Scrub;
-    let (size, drag) = (s.params.tape.size, s.params.tape.drag);
+    s.params.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Scrub;
+    let (size, drag) = (s.params.tape().size, s.params.tape().drag);
     assert!(edit(
         &mut s.params,
         dir,
         Edit::To(Direction::Forward as u8 as f32)
     ));
-    assert_eq!((s.params.tape.size, s.params.tape.drag), (size, drag));
+    assert_eq!((s.params.tape().size, s.params.tape().drag), (size, drag));
     let mut w = Sound::init(EngineType::Tape);
-    w.params.tape.tron = Tron::On;
+    w.params.tape_mut().expect("a TAPE Sound").tron = Tron::On;
     assert!(edit(
         &mut w.params,
         dir,
         Edit::To(Direction::Forward as u8 as f32)
     ));
-    assert!(w.params.tape.drag < FADE_HOLD, "{}", w.params.tape.drag);
+    assert!(w.params.tape().drag < FADE_HOLD, "{}", w.params.tape().drag);
 }
 
 /// The focus readout says MODEL and DIRECTION in full words where the

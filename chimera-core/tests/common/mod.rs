@@ -188,8 +188,11 @@ pub const MORPH: ParamAddr = ParamAddr::new(BlockRef::Algo, AlgoParams::MORPH);
 /// Four TX-style operators on T1–T8 (`t` 0–7); operators 5 and 6 silent.
 pub fn tx_patch(alg: AlgoId) -> ParamSnapshot {
     let mut p = init_params(EngineType::Algo);
-    p.algo = AlgoParams::single(WaveId::W1);
-    p.algo.try_set_algs(alg, alg).unwrap();
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1);
+    p.algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_algs(alg, alg)
+        .unwrap();
     let ops = [
         (WaveId::W1, 4, 99, 0),
         (WaveId::W1, 8, 70, 0),
@@ -197,14 +200,17 @@ pub fn tx_patch(alg: AlgoId) -> ParamSnapshot {
         (WaveId::W1, 13, 60, 4),
     ];
     for (i, (wave, coarse, level, feedback)) in ops.into_iter().enumerate() {
-        let o = &mut p.algo.ops[i];
+        let o = &mut p.algo_mut().expect("an ALGO Sound").ops[i];
         (o.coarse, o.level, o.feedback) = (
             coarse,
             level,
             chimera_core::dsp::algo::params::Fdbk::tx(feedback),
         );
         (o.d1r, o.d1l, o.d2r) = (6, 10, 2);
-        p.algo.try_set_kind(i, OpKind::Table(wave)).unwrap();
+        p.algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(i, OpKind::Table(wave))
+            .unwrap();
     }
     p
 }
@@ -212,9 +218,18 @@ pub fn tx_patch(alg: AlgoId) -> ParamSnapshot {
 /// Six sines at ratios 1–6 between A1 and A17, MORPH halfway.
 pub fn morph_patch() -> ParamSnapshot {
     let mut p = init_params(EngineType::Algo);
-    p.algo.try_set_algs(AlgoId::A1, AlgoId::A17).unwrap();
-    p.algo.morph = 64;
-    for (i, o) in p.algo.ops.iter_mut().enumerate() {
+    p.algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_algs(AlgoId::A1, AlgoId::A17)
+        .unwrap();
+    p.algo_mut().expect("an ALGO Sound").morph = 64;
+    for (i, o) in p
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .ops
+        .iter_mut()
+        .enumerate()
+    {
         (o.coarse, o.level) = ([4, 8, 10, 13, 16, 19][i], 80);
     }
     p
@@ -274,7 +289,7 @@ pub fn setup(case: Case) -> (ParamSnapshot, ModState) {
         Case::ModalLfoCutoff => with_lfo(EngineType::Modal, CUTOFF),
         Case::ModalSympathetic => {
             let mut p = init_params(EngineType::Modal);
-            p.modal.mode = ResonatorMode::Sympathetic;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Sympathetic;
             (p, ModState::new())
         }
         Case::AlgoInit => (init_params(EngineType::Algo), ModState::new()),
@@ -411,7 +426,7 @@ pub fn expects_sound(e: EngineType) -> bool {
 /// Operator 1 alone on the triangle.
 pub fn tri() -> ParamSnapshot {
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    p.algo = AlgoParams::single(WaveId::TRI);
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::TRI);
     // Parts carry INIT's wheel route: LFO 1 at its rest.
     p.lfos[0].depth = 0.0;
     p

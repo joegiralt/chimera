@@ -588,7 +588,7 @@ fn a_sound_that_fits_whole_reads_whole() {
         }
     );
     assert_eq!(
-        scratch_of(&p).params.algo.kinds().all(),
+        scratch_of(&p).params.algo().kinds().all(),
         common::formant::FRMT_LAST
     );
 }

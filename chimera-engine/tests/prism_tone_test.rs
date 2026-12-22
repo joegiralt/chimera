@@ -28,7 +28,10 @@ fn play(tone: &mut Tone, settings: &ToneSettings, len: usize) -> Vec<f32> {
 }
 
 fn largest_step(signal: &[f32]) -> f32 {
-    signal.windows(2).map(|pair| (pair[1] - pair[0]).abs()).fold(0.0, f32::max)
+    signal
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0]).abs())
+        .fold(0.0, f32::max)
 }
 
 /// RMS after three one-pole high-passes at 2 kHz.
@@ -53,15 +56,30 @@ fn rms(signal: &[f32]) -> f32 {
 
 #[test]
 fn table_sine_plays_at_pitch() {
-    let out = hold(&ToneSettings::plain(WaveSource::Table(WaveId::W1)), 69, RATE);
-    let rising = out.windows(2).filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0).count();
+    let out = hold(
+        &ToneSettings::plain(WaveSource::Table(WaveId::W1)),
+        69,
+        RATE,
+    );
+    let rising = out
+        .windows(2)
+        .filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0)
+        .count();
     assert!((439..=441).contains(&rising), "{rising} rising crossings");
 }
 
 #[test]
 fn low_lp_cuts_harmonics() {
-    let open = rms_above_2k(&hold(&ToneSettings::plain(WaveSource::Table(WaveId::SAW)), 45, RATE));
-    let closed = ToneSettings { filter: FilterMode::Lp, cutoff_hz: 200.0, ..ToneSettings::plain(WaveSource::Table(WaveId::SAW)) };
+    let open = rms_above_2k(&hold(
+        &ToneSettings::plain(WaveSource::Table(WaveId::SAW)),
+        45,
+        RATE,
+    ));
+    let closed = ToneSettings {
+        filter: FilterMode::Lp,
+        cutoff_hz: 200.0,
+        ..ToneSettings::plain(WaveSource::Table(WaveId::SAW))
+    };
     let shut = rms_above_2k(&hold(&closed, 45, RATE));
     let drop_db = 20.0 * (open / shut).log10();
     assert!(drop_db >= 24.0, "only {drop_db:.1} dB");
@@ -74,7 +92,10 @@ fn strike_gives_tone_back() {
     tone.start(&settings, 60, 1.0, 1);
     assert!(tone.sounding());
     play(&mut tone, &settings, RATE / 5);
-    assert!(!tone.sounding(), "a held strike is still billed after 200 ms");
+    assert!(
+        !tone.sounding(),
+        "a held strike is still billed after 200 ms"
+    );
 }
 
 #[test]
@@ -82,7 +103,10 @@ fn cutoff_sweep_is_smooth() {
     let settings = ToneSettings {
         filter: FilterMode::Lp,
         cutoff_hz: 100.0,
-        filter_env: EnvSettings { times_s: [0.01, 0.0, 0.0, 0.0], levels: [1.0, 1.0, 1.0, 0.0] },
+        filter_env: EnvSettings {
+            times_s: [0.01, 0.0, 0.0, 0.0],
+            levels: [1.0, 1.0, 1.0, 0.0],
+        },
         filter_env_oct: 6.0,
         ..ToneSettings::plain(WaveSource::Table(WaveId::W1))
     };
@@ -94,10 +118,18 @@ fn cutoff_sweep_is_smooth() {
 fn extremes_stay_finite() {
     for mode in [FilterMode::Lp, FilterMode::Bp, FilterMode::Hp] {
         for note in [0u8, 127] {
-            let settings =
-                ToneSettings { filter: mode, cutoff_hz: 20_000.0, reso: 1.0, ..ToneSettings::plain(WaveSource::Table(WaveId::SAW)) };
+            let settings = ToneSettings {
+                filter: mode,
+                cutoff_hz: 20_000.0,
+                reso: 1.0,
+                ..ToneSettings::plain(WaveSource::Table(WaveId::SAW))
+            };
             let out = hold(&settings, note, 2 * RATE);
-            assert!(out.iter().all(|sample| sample.is_finite() && sample.abs() < 8.0), "{mode:?} note {note}");
+            assert!(
+                out.iter()
+                    .all(|sample| sample.is_finite() && sample.abs() < 8.0),
+                "{mode:?} note {note}"
+            );
         }
     }
 }
@@ -105,7 +137,10 @@ fn extremes_stay_finite() {
 #[test]
 fn early_release_has_no_jump() {
     let settings = ToneSettings {
-        amp_env: EnvSettings { times_s: [0.05, 0.0, 0.0, 0.2], levels: [1.0, 1.0, 1.0, 0.0] },
+        amp_env: EnvSettings {
+            times_s: [0.05, 0.0, 0.0, 0.2],
+            levels: [1.0, 1.0, 1.0, 0.0],
+        },
         ..ToneSettings::plain(WaveSource::Table(WaveId::W1))
     };
     let mut tone = Tone::new();
@@ -120,7 +155,12 @@ fn early_release_has_no_jump() {
 
 #[test]
 fn noise_tone_is_band_limited_by_its_filter() {
-    let settings = ToneSettings { filter: FilterMode::Bp, cutoff_hz: 1_800.0, reso: 0.2, ..ToneSettings::plain(WaveSource::Noise) };
+    let settings = ToneSettings {
+        filter: FilterMode::Bp,
+        cutoff_hz: 1_800.0,
+        reso: 0.2,
+        ..ToneSettings::plain(WaveSource::Noise)
+    };
     let out = hold(&settings, 60, RATE);
     let total = rms(&out);
     assert!(total > 0.01, "silent");
@@ -140,7 +180,11 @@ fn noise_tone_is_band_limited_by_its_filter() {
         }
         rms(&stage)
     };
-    assert!(20.0 * (far / total).log10() < -20.0, "above 10 kHz {:.1} dB", 20.0 * (far / total).log10());
+    assert!(
+        20.0 * (far / total).log10() < -20.0,
+        "above 10 kHz {:.1} dB",
+        20.0 * (far / total).log10()
+    );
     assert!(high < total);
 }
 

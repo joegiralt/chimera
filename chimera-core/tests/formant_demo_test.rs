@@ -149,8 +149,8 @@ fn render_notes(
     events.dedup();
     let mut tape = Tape::default();
     for b in 0..end {
-        if let Some(v) = vowel(b).filter(|&v| v != bench.sound().params.algo.vowel) {
-            bench.turn_sound(|s| s.params.algo.vowel = v);
+        if let Some(v) = vowel(b).filter(|&v| v != bench.sound().params.algo().vowel) {
+            bench.turn_sound(|s| s.params.algo_mut().expect("an ALGO Sound").vowel = v);
         }
         for &(n, _, off) in notes {
             if b == off {
@@ -225,7 +225,7 @@ fn demo_vowels_move() {
 /// own grid; the NOIS operators are muted, as noise is on no grid.
 #[test]
 fn demo_clips_do_not_alias() {
-    let mut p = demo_sound(Demo::Choir).params.algo;
+    let mut p = *demo_sound(Demo::Choir).params.algo();
     let mut grid = Vec::new();
     for i in 0..OPS {
         let kind = p.kinds().get(i);
@@ -368,8 +368,8 @@ fn alias_db(c: &Clip, at: usize) -> f32 {
     }
     let mut ratios = Vec::new();
     for i in 0..OPS {
-        let kind = s.params.algo.kinds().get(i);
-        let o = &mut s.params.algo.ops[i];
+        let kind = s.params.algo().kinds().get(i);
+        let o = &mut s.params.algo_mut().expect("an ALGO Sound").ops[i];
         if kind == OpKind::Noise {
             o.level = 0;
         } else if o.level > 0 {

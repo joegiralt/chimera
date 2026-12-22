@@ -60,7 +60,9 @@ pub fn chimera_source(slot: usize, note: u8, secs: f32) -> Mono {
 /// `chimera_source` renders it.
 pub fn chimera_morph_sweep(note: u8, secs: f32) -> Mono {
     chimera_render(6, note, secs, &|t, p| {
-        p.algo.morph = (127.0 * t.min(1.0)) as u8
+        if let Some(algo) = p.algo_mut() {
+            algo.morph = (127.0 * t.min(1.0)) as u8;
+        }
     })
 }
 

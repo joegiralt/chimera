@@ -226,7 +226,7 @@ fn skirt_0_bills_the_one_lane_term() {
 #[test]
 fn the_demo_sounds_fit_the_budget() {
     for d in [Demo::Choir, Demo::TalkBass, Demo::Breath] {
-        let p = demo_sound(d).params.algo;
+        let p = *demo_sound(d).params.algo();
         assert!(fits(&p.kinds().all(), p.linked()));
     }
 }

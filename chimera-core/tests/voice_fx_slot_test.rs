@@ -42,7 +42,7 @@ fn engine_blocks(
         .map(|&n| {
             let mut pool = SymPool::boxed();
             let mut e = EngineSlot::new(SlotKind::of(&p));
-            let live = AlgoLive::from_params(&p.algo);
+            let live = AlgoLive::from_params(p.algo());
             (0..blocks)
                 .map(|b| {
                     let view = src.view();

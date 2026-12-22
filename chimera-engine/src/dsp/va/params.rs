@@ -145,22 +145,25 @@ pub struct VaParams {
 /// The format's neutral (ADR 0087): a saved Sound omits what is neutral.
 impl Default for VaParams {
     fn default() -> Self {
-        Self {
-            wave: [osc::SAW_ANCHOR.get(); 2],
-            shape: [0.0; 2],
-            coarse: [0; 2],
-            fine: [0.0; 2],
-            mode: VaMode::Mix,
-            amount: 0.5,
-            sub: 0.0,
-            stability: 1.0,
-            noise_kind: NoiseKind::White,
-            noise: 0.0,
-        }
+        Self::DEFAULT
     }
 }
 
 impl VaParams {
+    /// The default; another engine's Sound reads it (ADR 0413).
+    pub const DEFAULT: Self = Self {
+        wave: [osc::SAW_ANCHOR.get(); 2],
+        shape: [0.0; 2],
+        coarse: [0; 2],
+        fine: [0.0; 2],
+        mode: VaMode::Mix,
+        amount: 0.5,
+        sub: 0.0,
+        stability: 1.0,
+        noise_kind: NoiseKind::White,
+        noise: 0.0,
+    };
+
     pub const WAVE1: ParamId = ParamId(0);
     pub const WAVE2: ParamId = ParamId(1);
     pub const MODE: ParamId = ParamId(2);

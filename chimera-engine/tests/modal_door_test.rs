@@ -90,8 +90,9 @@ fn render(s: &Sound, notes: &[u8]) -> (u64, u64, usize) {
 
 fn modal(mode: ResonatorMode, f: impl FnOnce(&mut ModalParams)) -> ParamSnapshot {
     let mut p = Sound::init(EngineType::Modal).params;
-    p.modal.mode = mode;
-    f(&mut p.modal);
+    let m = p.modal_mut().expect("a MODAL Sound");
+    m.mode = mode;
+    f(m);
     p
 }
 

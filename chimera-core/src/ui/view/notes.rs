@@ -168,7 +168,7 @@ pub fn ratio_note(addr: ParamAddr, sound: &Sound) -> Option<crate::project::Line
     let mut out = None;
     crate::bank2::ui_door(|u| {
         u.notes(crate::ui::notes::Ask::Ratio {
-            algo: &sound.params.algo,
+            algo: sound.params.algo(),
             op,
             param: addr.param,
             out: &mut out,
@@ -217,19 +217,22 @@ pub fn dimmed(addr: ParamAddr, sound: &Sound) -> bool {
         (BlockRef::Filter, FilterParams::MODE) => sound.params.filter.kind().modes().len() == 1,
         // MORPH blends ALG A into ALG B: one algorithm, nothing to blend (private #188).
         (BlockRef::Algo, AlgoParams::MORPH) => {
-            let (a, b) = sound.params.algo.algs();
+            let (a, b) = sound.params.algo().algs();
             a == b
         }
         // VOWEL moves formants and noise bands only.
-        (BlockRef::Algo, AlgoParams::VOWEL) => !sound.params.algo.kinds().any_formant(),
+        (BlockRef::Algo, AlgoParams::VOWEL) => !sound.params.algo().kinds().any_formant(),
         // What the operator's kind ignores (formant spec § 6).
-        (BlockRef::AlgoOp(op), id) => !kinds::reads(sound.params.algo.kinds().get(op.index()), id),
+        (BlockRef::AlgoOp(op), id) => {
+            !kinds::reads(sound.params.algo().kinds().get(op.index()), id)
+        }
         // What MODEL ignores (spec § 1 Dimming).
-        (BlockRef::Modal, id) => !modal::reads(sound.params.modal.mode, id),
+        (BlockRef::Modal, id) => !modal::reads(sound.params.modal().mode, id),
         // What the machine ignores (spec § 3), and what can't be heard:
         // WOW with TAPE at rest, WALK's FADE under an AMP route (`fade_aside`).
         (BlockRef::TapeEngine, id) => {
-            !tape_engine::reads(sound.params.tape.machine(), id) || tape_note(addr, sound).is_some()
+            !tape_engine::reads(sound.params.tape().machine(), id)
+                || tape_note(addr, sound).is_some()
         }
         // CLASSIC FREE plays the Part's clock: PHASE is RETRIG's start
         // alone (ADR 0177).

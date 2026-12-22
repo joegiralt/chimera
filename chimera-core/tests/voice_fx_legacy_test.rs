@@ -220,7 +220,13 @@ fn an_old_midi_map_cc_on_drive_drives_p1() {
     assert_eq!(e.target, Mappable::new(P1).unwrap());
     // A held sine: any step is the sweep's, not the wave's own edge.
     let mut p = s.params.clone();
-    for (i, op) in p.algo.ops.iter_mut().enumerate() {
+    for (i, op) in p
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .ops
+        .iter_mut()
+        .enumerate()
+    {
         op.level = if i == 0 { 99 } else { 0 };
     }
     (p.filter.cutoff, p.filter.resonance) = (20_000.0, 0.0);

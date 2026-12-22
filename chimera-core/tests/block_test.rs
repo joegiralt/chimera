@@ -307,5 +307,5 @@ fn snap_walks_bipolar_points_both_ways() {
 fn snapshot_is_small() {
     let size = core::mem::size_of::<chimera_core::params::ParamSnapshot>();
     eprintln!("ParamSnapshot = {size} B");
-    assert!(size <= 688, "ParamSnapshot is {size} B");
+    assert!(size <= 512, "ParamSnapshot is {size} B");
 }

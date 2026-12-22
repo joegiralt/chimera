@@ -27,7 +27,7 @@ use common::sweep::{BPS, Bench, Patch, Tape, db, within_ceiling};
 
 fn saw() -> Sound {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo = AlgoParams::single(WaveId::SAW);
+    *s.params.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::SAW);
     s
 }
 
@@ -213,8 +213,8 @@ fn op(wave: WaveId, coarse: u8, env: [u8; 5], feedback: u8) -> (WaveId, AlgoOpPa
 
 fn voice_of((wave, o): (WaveId, AlgoOpParams)) -> Sound {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo = AlgoParams::single(wave);
-    s.params.algo.ops[0] = o;
+    *s.params.algo_mut().expect("an ALGO Sound") = AlgoParams::single(wave);
+    s.params.algo_mut().expect("an ALGO Sound").ops[0] = o;
     s
 }
 

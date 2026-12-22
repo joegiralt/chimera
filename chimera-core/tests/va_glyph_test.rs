@@ -431,7 +431,7 @@ fn set(ui: &mut UiState, e: EncoderId, ticks: i8) {
 }
 
 fn va(ui: &UiState) -> VaParams {
-    ui.params().va
+    *ui.params().va()
 }
 
 /// The focus band's gauge box: what the glyph drew.
@@ -493,7 +493,8 @@ fn the_scope_reads_shape() {
         .edit_part(chimera_core::project::PartId::ALL[0])
         .sound
         .params
-        .va
+        .va_mut()
+        .expect("a VA Sound")
         .shape[0] = 0.8;
     settle(&mut ui);
     assert_ne!(band(&render_ui(&ui), theme::WAVE_W), before);

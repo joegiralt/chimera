@@ -199,7 +199,7 @@ pub(crate) fn offered(
     card: &Listed,
 ) -> Offered {
     let sound = &project.part(part).sound;
-    let tape = &sound.params.tape;
+    let tape = sound.params.tape();
     let pool = project.pool();
     let mut out = Offered {
         kept: 0,

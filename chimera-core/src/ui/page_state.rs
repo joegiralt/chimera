@@ -35,7 +35,7 @@ impl UiState {
         }
         .on_kit(self.project.kit(self.active_part), pad);
         let base =
-            view::SourceState::of(&sound.params.tape, sound.source_ref(), self.project.pool())
+            view::SourceState::of(sound.params.tape(), sound.source_ref(), self.project.pool())
                 .tape_routed(view::tape_routed(sound));
         let ctx = SlotCtx {
             heads: view::heads_hint(&self.project, self.active_part),

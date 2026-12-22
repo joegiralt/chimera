@@ -20,7 +20,7 @@ use chimera_hal::BLOCK_SIZE;
 /// LFO 1 at 8 Hz and `depth`.
 fn play(mods: &ModState, depth: f32, blocks: usize) -> Vec<f32> {
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    p.algo = AlgoParams::single(WaveId::W1);
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1);
     (p.lfos[0].rate, p.lfos[0].depth) = (8.0, depth);
     let mut v = Rig::new(SR);
     v.note_on(MidiNote::new(84).unwrap(), Velocity::DEFAULT, &p);
@@ -134,9 +134,9 @@ fn a_fast_pitch_route_bills_its_ramp() {
     assert_eq!(AlgoEngine::COST_RAMP, Cost(2));
     // Six table operators, ALGO INIT's and a lone sine's alike.
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    assert_eq!(AlgoEngine::ramp_cost(&p.algo), Cost(12));
-    p.algo = AlgoParams::single(WaveId::W1);
-    assert_eq!(AlgoEngine::ramp_cost(&p.algo), Cost(12));
+    assert_eq!(AlgoEngine::ramp_cost(p.algo()), Cost(12));
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1);
+    assert_eq!(AlgoEngine::ramp_cost(p.algo()), Cost(12));
     // A fast route past a semitone ramps; the Instrument adds the bill,
     // so the engine's own stays as it was.
     assert!(pitch_ramps(&lfo_on_pitch(127)));

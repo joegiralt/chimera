@@ -219,7 +219,7 @@ fn factory_sounds_sit_at_the_median() {
         let id = p.source_store(b.head.sref, &held(b)).unwrap();
         let tok = p.pool().table().reader().unwrap();
         let mut rig = Rig::new(&snd, Some(tok), Some(id));
-        let t = snd.params.tape;
+        let t = *snd.params.tape();
         let note = if t.slice == chimera_core::dsp::tape_engine::SliceCode::NOTE {
             60
         } else {

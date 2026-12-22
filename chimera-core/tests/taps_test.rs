@@ -318,11 +318,16 @@ fn sine(hz: f32, n: usize) -> f32 {
 /// for each `(i, c, l)`; the filter wide open.
 fn algo(alg: u8, ops: &[(usize, u8, u8)]) -> Sound {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo = AlgoParams::single(WaveId::W1);
+    *s.params.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1);
     let alg = chimera_core::dsp::algo::algorithms::AlgoId::clamped(alg);
-    s.params.algo.try_set_algs(alg, alg).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_algs(alg, alg)
+        .unwrap();
     for &(i, c, l) in ops {
-        (s.params.algo.ops[i].coarse, s.params.algo.ops[i].level) = (c, l);
+        let settings = s.params.algo_mut().expect("an ALGO Sound");
+        (settings.ops[i].coarse, settings.ops[i].level) = (c, l);
     }
     (s.params.filter.cutoff, s.params.filter.resonance) = (20_000.0, 0.0);
     s.mod_state = ModState::new();

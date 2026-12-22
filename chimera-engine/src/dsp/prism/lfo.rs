@@ -61,14 +61,30 @@ fn random(seed: &mut u32) -> f32 {
 }
 
 impl LfoRun {
-    pub const IDLE: LfoRun = LfoRun { turn: 0.0, elapsed_s: 0.0, held: 0.0, next: 0.0, seed: 1 };
+    pub const IDLE: LfoRun = LfoRun {
+        turn: 0.0,
+        elapsed_s: 0.0,
+        held: 0.0,
+        next: 0.0,
+        seed: 1,
+    };
 
     pub fn start(settings: &LfoSettings, seed: u32) -> LfoRun {
         let mut seed = seed | 1;
-        let turn = if settings.key_trigger { 0.0 } else { 0.5 + 0.5 * random(&mut seed) };
+        let turn = if settings.key_trigger {
+            0.0
+        } else {
+            0.5 + 0.5 * random(&mut seed)
+        };
         let held = random(&mut seed);
         let next = random(&mut seed);
-        LfoRun { turn, elapsed_s: 0.0, held, next, seed }
+        LfoRun {
+            turn,
+            elapsed_s: 0.0,
+            held,
+            next,
+            seed,
+        }
     }
 
     /// The value `dt_s` later, −1 … 1, scaled by the fade-in.
@@ -78,7 +94,11 @@ impl LfoRun {
         if past <= 0.0 {
             return 0.0;
         }
-        let fade = if settings.fade_s > 0.0 { (past / settings.fade_s).min(1.0) } else { 1.0 };
+        let fade = if settings.fade_s > 0.0 {
+            (past / settings.fade_s).min(1.0)
+        } else {
+            1.0
+        };
         self.turn += settings.rate_hz.max(0.0) * dt_s;
         if self.turn >= 1.0 {
             self.turn -= libm::floorf(self.turn);

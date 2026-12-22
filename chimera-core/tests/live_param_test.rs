@@ -205,11 +205,16 @@ fn test_folder_mid_note() {
 fn test_string_body_mid_note() {
     let setup = |p: &mut ParamSnapshot| {
         *p = ParamSnapshot::for_engine(EngineType::Modal);
-        p.modal.mode = ResonatorMode::String;
-        p.modal.body = 0.0;
+        p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+        p.modal_mut().expect("a MODAL Sound").body = 0.0;
     };
     let (_, _, _, kept) = render_with_param_change(setup, |_| {}, 8, 8);
-    let (_, _, _, turned) = render_with_param_change(setup, |p| p.modal.body = 0.8, 8, 8);
+    let (_, _, _, turned) = render_with_param_change(
+        setup,
+        |p| p.modal_mut().expect("a MODAL Sound").body = 0.8,
+        8,
+        8,
+    );
     assert!(
         kept.iter()
             .zip(&turned)
@@ -223,13 +228,17 @@ fn test_string_body_mid_note() {
 fn test_string_ens_latched_at_note_on() {
     let setup = |p: &mut ParamSnapshot| {
         *p = ParamSnapshot::for_engine(EngineType::Modal);
-        p.modal.mode = ResonatorMode::String;
-        (p.modal.ens_depth, p.modal.ens_rate, p.modal.ens_mix) = (0.5, 0.5, 0.5);
+        p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+        let settings = p.modal_mut().expect("a MODAL Sound");
+        (settings.ens_depth, settings.ens_rate, settings.ens_mix) = (0.5, 0.5, 0.5);
     };
     let (_, _, _, kept) = render_with_param_change(setup, |_| {}, 8, 8);
     let (_, _, _, turned) = render_with_param_change(
         setup,
-        |p| (p.modal.ens_depth, p.modal.ens_rate, p.modal.ens_mix) = (1.0, 1.0, 0.0),
+        |p| {
+            let settings = p.modal_mut().expect("a MODAL Sound");
+            (settings.ens_depth, settings.ens_rate, settings.ens_mix) = (1.0, 1.0, 0.0);
+        },
         8,
         8,
     );
@@ -246,11 +255,11 @@ fn test_string_structure_mid_note() {
     let (_, _, before, after) = render_with_param_change(
         |p| {
             *p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal.mode = ResonatorMode::String;
-            p.modal.structure = 0.0;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+            p.modal_mut().expect("a MODAL Sound").structure = 0.0;
         },
         |p| {
-            p.modal.structure = 0.7;
+            p.modal_mut().expect("a MODAL Sound").structure = 0.7;
         },
         8,
         8,
@@ -269,11 +278,11 @@ fn test_string_bright_mid_note() {
     let (_, _, before, after) = render_with_param_change(
         |p| {
             *p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal.mode = ResonatorMode::String;
-            p.modal.bright = 1.0 - 0.1;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+            p.modal_mut().expect("a MODAL Sound").bright = 1.0 - 0.1;
         },
         |p| {
-            p.modal.bright = 1.0 - 0.9;
+            p.modal_mut().expect("a MODAL Sound").bright = 1.0 - 0.9;
         },
         4,
         8,
@@ -296,11 +305,11 @@ fn test_bank_damp_mid_note() {
     let (before_rms, after_rms, _, _) = render_with_param_change(
         |p| {
             *p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal.mode = ResonatorMode::Modal;
-            p.modal.damp = 0.8;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
+            p.modal_mut().expect("a MODAL Sound").damp = 0.8;
         },
         |p| {
-            p.modal.damp = 0.1;
+            p.modal_mut().expect("a MODAL Sound").damp = 0.1;
         }, // shorten the ring dramatically
         8,
         16,
@@ -319,11 +328,11 @@ fn test_bank_bright_mid_note() {
     let (_, _, before, after) = render_with_param_change(
         |p| {
             *p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal.mode = ResonatorMode::Modal;
-            p.modal.bright = 0.1;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
+            p.modal_mut().expect("a MODAL Sound").bright = 0.1;
         },
         |p| {
-            p.modal.bright = 1.0;
+            p.modal_mut().expect("a MODAL Sound").bright = 1.0;
         },
         4,
         8,
@@ -369,7 +378,7 @@ fn test_volume_mid_note() {
 /// Operator 1 alone, a sine: INIT is routed FM (ADR 0049).
 fn sine(p: &mut ParamSnapshot) {
     *p = ParamSnapshot::for_engine(EngineType::Algo);
-    p.algo = AlgoParams::single(WaveId::W1);
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1);
 }
 
 #[test]
@@ -378,7 +387,10 @@ fn test_algo_wave_change_mid_note() {
         sine,
         |p| {
             let saw = chimera_core::dsp::algo::kinds::OpKind::Table(WaveId::SAW);
-            p.algo.try_set_kind(0, saw).unwrap()
+            p.algo_mut()
+                .expect("an ALGO Sound")
+                .try_set_kind(0, saw)
+                .unwrap()
         },
         8,
         8,
@@ -394,7 +406,11 @@ fn test_algo_wave_change_mid_note() {
 
 #[test]
 fn test_algo_level_change_mid_note() {
-    let (before_rms, after_rms, _, _) =
-        render_with_param_change(sine, |p| p.algo.ops[0].level = 60, 8, 64);
+    let (before_rms, after_rms, _, _) = render_with_param_change(
+        sine,
+        |p| p.algo_mut().expect("an ALGO Sound").ops[0].level = 60,
+        8,
+        64,
+    );
     assert!(after_rms < before_rms * 0.1, "{before_rms} → {after_rms}");
 }

@@ -118,8 +118,11 @@ fn route(s: &mut Sound, src: ModSource, a: ParamAddr, amt: i8) {
 fn rubber_bass() -> Sound {
     let mut s = Sound::neutral(EngineType::Algo);
     let p = &mut s.params;
-    p.algo.try_set_algs(AlgoId::T5, AlgoId::T5).unwrap();
-    let o = &mut p.algo.ops;
+    p.algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_algs(AlgoId::T5, AlgoId::T5)
+        .unwrap();
+    let o = &mut p.algo_mut().expect("an ALGO Sound").ops;
     (o[0].level, o[0].velocity, o[0].d1r, o[0].d1l, o[0].d2r) = (99, 3, 4, 14, 2);
     (o[1].level, o[1].velocity, o[1].d1r, o[1].d1l, o[1].d2r) = (82, 6, 16, 6, 2);
     (o[2].coarse, o[2].level, o[2].d1r, o[2].d1l) = (0, 99, 4, 12);
@@ -162,7 +165,7 @@ fn algo_short_release_does_not_click() {
     assert!(r <= CLICK_RATIO, "RUBBER BASS: {r:.2}×");
     for rr in [8, 10, 11] {
         let mut s = Sound::init(EngineType::Algo);
-        for o in &mut s.params.algo.ops {
+        for o in &mut s.params.algo_mut().expect("an ALGO Sound").ops {
             o.rr = rr;
         }
         let r = ratio(&s, PartMode::Poly, &BASS, 1.8);
@@ -211,7 +214,8 @@ fn faded_hymn(release: f32) -> Sound {
     p.out.volume = 0.25;
     let e1 = &mut p.envelopes[0];
     (e1.attack, e1.sustain, e1.release) = (0.65, 1.0, release);
-    (p.va.wave, p.va.stability) = ([0.0; 2], 0.5);
+    let settings = p.va_mut().expect("a VA Sound");
+    (settings.wave, settings.stability) = ([0.0; 2], 0.5);
     p.filter.set_kind(FilterKind::K2040);
     p.filter.cutoff = 2400.0;
     let e2 = &mut p.envelopes[1];
@@ -248,7 +252,8 @@ fn glide_bass(shape: f32, sub: f32) -> Sound {
     p.out.volume = 0.25;
     let e1 = &mut p.envelopes[0];
     (e1.attack, e1.decay, e1.sustain, e1.release) = (0.1, 0.42, 0.7, 0.3);
-    (p.va.shape[0], p.va.sub, p.va.stability) = (shape, sub, 0.2);
+    let settings = p.va_mut().expect("a VA Sound");
+    (settings.shape[0], settings.sub, settings.stability) = (shape, sub, 0.2);
     (p.pitch.steal, p.pitch.glide_time) = (Steal::Glide, 0.5765);
     p.filter.set_kind(FilterKind::K2040);
     p.filter.cutoff = 1000.0;
@@ -284,7 +289,7 @@ fn va_shaped_glide_with_sub_does_not_click() {
     }
     for amount in [0.0, 0.45, 0.55, 1.0] {
         let mut s = glide_bass(0.3, 0.2);
-        let va = &mut s.params.va;
+        let va = s.params.va_mut().expect("a VA Sound");
         (va.mode, va.amount, va.coarse[1]) = (VaMode::Sync, amount, 7);
         let r = ratio(&s, PartMode::Mono, &GLIDE, 2.0);
         assert!(r <= CLICK_RATIO, "SYNC AMOUNT {amount}: {r:.2}×");
@@ -294,7 +299,8 @@ fn va_shaped_glide_with_sub_does_not_click() {
 /// INIT VA (two saws, FINE2 +6, the 2040) in `mode`, AMOUNT full.
 fn ring_saws(mode: VaMode) -> Sound {
     let mut s = Sound::init(EngineType::Va);
-    (s.params.va.mode, s.params.va.amount) = (mode, 1.0);
+    let settings = s.params.va_mut().expect("a VA Sound");
+    (settings.mode, settings.amount) = (mode, 1.0);
     s
 }
 

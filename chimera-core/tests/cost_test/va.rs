@@ -9,7 +9,7 @@ const MIX_LOW: Cost = Cost(510 - 75);
 
 fn va_sound(mode: chimera_core::dsp::va::VaMode) -> ParamSnapshot {
     let mut p = ParamSnapshot::for_engine(EngineType::Va);
-    p.va.mode = mode;
+    p.va_mut().expect("a VA Sound").mode = mode;
     p
 }
 
@@ -84,7 +84,7 @@ fn va_noise_bills_only_when_it_plays() {
     let none = ModState::new();
     for kind in NoiseKind::ALL {
         let mut p = va_sound(VaMode::Mix);
-        p.va.noise_kind = kind;
+        p.va_mut().expect("a VA Sound").noise_kind = kind;
         assert_eq!(EngineSlot::cost(&p, &none), MIX_LOW, "{kind:?} at 0");
         let mut ms = chimera_core::preset::Sound::plain_init(EngineType::Va).mod_state;
         let lvl = ms
@@ -95,7 +95,7 @@ fn va_noise_bills_only_when_it_plays() {
         let with = MIX_LOW + VaEngine::noise_cost(kind);
         ms.set_route(ModSource::Lfo1.index(), lvl, 64);
         assert_eq!(EngineSlot::cost(&p, &ms), with, "{kind:?} routed");
-        p.va.noise = 0.01;
+        p.va_mut().expect("a VA Sound").noise = 0.01;
         assert_eq!(EngineSlot::cost(&p, &none), with, "{kind:?} up");
     }
     let bills = NoiseKind::ALL.map(|k| VaEngine::noise_cost(k).0);
@@ -256,9 +256,9 @@ fn a_va_voice_is_billed_by_its_note() {
         "a glide from an octave up"
     );
     assert_eq!(extra(&mix, &none, 0, 48, 0.5), 0, "a glide from below");
-    mix.va.coarse = [-12, 12];
+    mix.va_mut().expect("a VA Sound").coarse = [-12, 12];
     assert_eq!(extra(&mix, &none, 0, 48, 1.0), 15, "the higher oscillator");
-    mix.va.coarse = [0, 0];
+    mix.va_mut().expect("a VA Sound").coarse = [0, 0];
     let mut routed = chimera_core::preset::Sound::plain_init(EngineType::Va).mod_state;
     let fine = ParamAddr::new(BlockRef::Va, VaParams::FINE2);
     assert!(routed.set_route_addr(ModSource::Lfo1.index(), fine, 1));

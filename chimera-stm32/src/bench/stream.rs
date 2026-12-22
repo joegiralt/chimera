@@ -31,12 +31,18 @@ pub(super) static STREAM_ROWS: [StreamRow; 2] = [
     // onto the loop head.
     (
         "LOOP",
-        |p| (p.tape.direction, p.tape.size, p.tape.xfade) = (Direction::Loop, 1.0, 0.5),
+        |p| {
+            let tape = p.tape_mut().expect("a TAPE Sound");
+            (tape.direction, tape.size, tape.xfade) = (Direction::Loop, 1.0, 0.5);
+        },
         HOLD,
     ),
     (
         "HIT",
-        |p| (p.tape.direction, p.tape.size) = (Direction::Forward, 1.0),
+        |p| {
+            let tape = p.tape_mut().expect("a TAPE Sound");
+            (tape.direction, tape.size) = (Direction::Forward, 1.0);
+        },
         |_, _| Hit::Again,
     ),
 ];
@@ -44,8 +50,14 @@ pub(super) static STREAM_ROWS: [StreamRow; 2] = [
 /// The Sound a row sets: WALK at ROOT C4, TAPE and AGE at 0.5.
 pub(super) fn stream_sound(row: &StreamRow) -> ParamSnapshot {
     let mut p = snapshot(EngineType::Tape);
-    (p.tape.tape, p.tape.age) = (0.5, 0.5);
-    (p.tape.machine, p.tape.direction, p.tape.root) = (TapeMachine::Walk, Direction::Loop, 6_000.0);
+    {
+        let tape = p.tape_mut().expect("a TAPE Sound");
+        (tape.tape, tape.age) = (0.5, 0.5);
+    }
+    {
+        let tape = p.tape_mut().expect("a TAPE Sound");
+        (tape.machine, tape.direction, tape.root) = (TapeMachine::Walk, Direction::Loop, 6_000.0);
+    }
     (row.1)(&mut p);
     p
 }
@@ -66,7 +78,7 @@ pub(super) fn stream_sources(
             frames: STREAM_FRAMES,
             rate: STREAM_RATE,
         };
-        let heads = chimera_engine::stream::stage::heads_for(r, &p.tape).ok()?;
+        let heads = chimera_engine::stream::stage::heads_for(r, p.tape()).ok()?;
         let rate = SourceRate::new(STREAM_RATE)?;
         let reach = Frames::new(chimera_engine::stream::admit::head_frames(rate));
         *id = project.source_write(r, heads.held_len(), |b| {

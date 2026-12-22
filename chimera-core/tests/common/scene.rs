@@ -171,8 +171,12 @@ pub fn chimera_source(slot: usize) -> Vec<u8> {
 }
 
 pub fn tape_model(perf: &mut Performance, part: usize, m: TapeModel) {
-    perf.edit(PartId::ALL[part]).sound.params.tape.machine =
-        chimera_core::dsp::tape_engine::TapeMachine::of(m);
+    perf.edit(PartId::ALL[part])
+        .sound
+        .params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .machine = chimera_core::dsp::tape_engine::TapeMachine::of(m);
 }
 
 pub fn init_perf(engine: EngineType) -> Performance {

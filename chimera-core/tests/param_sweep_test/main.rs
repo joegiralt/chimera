@@ -135,6 +135,7 @@ fn patches(p: &Param, quick: bool) -> Vec<(Patch, bool)> {
     }
     let v: Vec<Patch> = match (p.block, quick) {
         (BlockRef::Va, _) => vec![Patch::VaInit],
+        (BlockRef::TapeEngine, _) => vec![Patch::TapeInit],
         (BlockRef::Modal, true) => SOUNDS
             .into_iter()
             .filter(|s| matches!(s, Patch::ModalInit(_)) || *s == Patch::BusyModal)
@@ -240,6 +241,9 @@ fn run_all(cases: &[Case], t: Timing) -> Vec<Run> {
 
 /// Why `c` may leave Part 1 silent. Each is the parameter doing its job.
 fn silences(c: &Case) -> Option<&'static str> {
+    if c.patch == Patch::TapeInit {
+        return Some("TAPE INIT plays no source here: its params are heard in `tape_params_sweep`");
+    }
     if c.is(BlockRef::Part, PartParams::LEVEL) && c.any(|v| v == 0.0) {
         return Some("Part LEVEL 0 mutes the Part");
     }

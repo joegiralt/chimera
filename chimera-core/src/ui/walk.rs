@@ -127,7 +127,7 @@ pub(crate) fn tape_note_in(addr: ParamAddr, sound: &Sound) -> Option<&'static st
     if addr.block != BlockRef::TapeEngine {
         return None;
     }
-    let t = &sound.params.tape;
+    let t = sound.params.tape();
     match addr.param {
         T::WOW if !tape_engine::tape_runs(t.tape, tape_routed(sound)) => Some(WOW_AT_REST),
         id if t.machine == TapeMachine::Stretch => {
@@ -350,7 +350,7 @@ pub(crate) fn band_note_in(
         return Some(n);
     }
     // ONE's FADE stays live, its HOLD the gate; below HOLD AMP releases.
-    let t = &sound.params.tape;
+    let t = sound.params.tape();
     if addr == ParamAddr::new(BlockRef::TapeEngine, T::DRAG)
         && t.way() == Way::One
         && t.drag < crate::dsp::tape_engine::FADE_HOLD
@@ -410,7 +410,7 @@ mod tests {
         for from_m in TapeMachine::ALL {
             for from_d in Direction::ALL {
                 for tron in Tron::ALL {
-                    let mut t = Sound::init(crate::params::EngineType::Tape).params.tape;
+                    let mut t = *Sound::init(crate::params::EngineType::Tape).params.tape();
                     t.set_machine(from_m);
                     (t.direction, t.tron) = (from_d, tron);
                     for m in TapeMachine::ALL {
@@ -464,18 +464,19 @@ mod tests {
         for was in Direction::ALL {
             for now in Direction::ALL {
                 let mut s = Sound::init(crate::params::EngineType::Tape);
-                s.params.tape.direction = was;
+                let t = s.params.tape_mut().expect("a TAPE Sound");
+                t.direction = was;
                 // Unlike every default, so each write moves its knob.
-                (s.params.tape.size, s.params.tape.drag) = (0.123, 0.456);
-                let before = s.params.tape;
+                (t.size, t.drag) = (0.123, 0.456);
+                let before = *t;
                 let want = tape_writes_in(TapeTurn::Direction(now), &before);
-                s.params.tape.set(T::MODE, now as u8 as f32);
+                t.set(T::MODE, now as u8 as f32);
                 let addr = ParamAddr::new(BlockRef::TapeEngine, T::MODE);
-                let envs = machine_edit_in(addr, f32::from(was as u8), &mut s.params.tape);
+                let envs = machine_edit_in(addr, f32::from(was as u8), t);
                 let tape = crate::dsp::tape_engine::TAPE_ENGINE_SPECS
                     .iter()
                     .filter(|sp| sp.id != T::MODE)
-                    .filter(|sp| s.params.tape.get(sp.id) != before.get(sp.id))
+                    .filter(|sp| s.params.tape().get(sp.id) != before.get(sp.id))
                     .filter(|sp| knob(ParamAddr::new(BlockRef::TapeEngine, sp.id)))
                     .count();
                 let env = envs

@@ -41,20 +41,33 @@ pub struct Knob {
     pub addr: ParamAddr,
     pub spec: &'static ParamSpec,
     pub tau: GlideMs,
-    /// Its field's offset in `ParamSnapshot`, and its type.
+    /// Its field's offset in `base`'s settings, and its type.
+    base: Base,
     at: u16,
     kind: Kind,
-    /// Its place is `(v − lo) × k` (`k` = 1 / span); in octaves (CUTOFF,
-    /// the one), its spec's `normalize`.
+    /// Its place is `(v − lo) × k` (`k` = 1 / span); in octaves
+    /// (`Kind::Octaves`), its spec's `normalize`.
     lo: f32,
     k: f32,
-    octaves: bool,
+}
+
+/// Whose bytes a knob's offset is in: the snapshot's, or one engine's
+/// settings (ADR 0413), whose neutral another engine's Sound reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Base {
+    Snapshot,
+    Algo,
+    Modal,
+    Tape,
+    Va,
 }
 
 /// How a knob's value is stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     F32,
+    /// An `f32` placed in octaves (CUTOFF, the one): its spec's `normalize`.
+    Octaves,
     U8,
     I8,
     /// An ALGO operator's FDBK: a byte of tenths, read in steps (`Fdbk`).
@@ -73,14 +86,21 @@ impl Knob {
     /// `place` takes): straight from its field.
     #[inline]
     pub fn value(&self, p: &ParamSnapshot) -> f32 {
-        let base = core::ptr::from_ref(p).cast::<u8>();
+        let base = match self.base {
+            Base::Snapshot => core::ptr::from_ref(p).cast::<u8>(),
+            Base::Algo => core::ptr::from_ref(p.algo()).cast::<u8>(),
+            Base::Modal => core::ptr::from_ref(p.modal()).cast::<u8>(),
+            Base::Tape => core::ptr::from_ref(p.tape()).cast::<u8>(),
+            Base::Va => core::ptr::from_ref(p.va()).cast::<u8>(),
+        };
         // SAFETY: `at` is `offset_of!` a field of `kind`'s type in
-        // `ParamSnapshot` (`plan`), so the read is in bounds, aligned for
-        // that type (the field's own offset) and of an initialised value.
+        // `base`'s struct (`plan`), and `base` points at one of that type,
+        // so the read is in bounds, aligned for that type (the field's own
+        // offset) and of an initialised value.
         unsafe {
             let f = base.add(self.at as usize);
             match self.kind {
-                Kind::F32 => f.cast::<f32>().read(),
+                Kind::F32 | Kind::Octaves => f.cast::<f32>().read(),
                 Kind::U8 => f32::from(f.read()),
                 Kind::I8 => f32::from(f.cast::<i8>().read()),
                 // `Fdbk` is its byte (`repr(transparent)`), read as stored:
@@ -93,7 +113,7 @@ impl Knob {
     /// Value `v`'s 0..1 place, as `spec.normalize` places it.
     #[inline]
     pub fn place(&self, v: f32) -> f32 {
-        if self.octaves {
+        if self.kind == Kind::Octaves {
             self.spec.normalize(v)
         } else {
             (v - self.lo) * self.k
@@ -101,11 +121,11 @@ impl Knob {
     }
 }
 
-/// Knob `a`'s field: its offset in `ParamSnapshot` and its type. A knob
+/// Knob `a`'s field: whose it is, its offset there and its type. A knob
 /// param it doesn't know fails to compile (`KNOBS` is built with it), and
 /// `the_read_plan_reads_what_get_does` holds each against its block's
 /// `get`.
-const fn plan(a: ParamAddr) -> (usize, Kind) {
+const fn plan(a: ParamAddr) -> (Base, usize, Kind) {
     use crate::dsp::algo::params::{AlgoOpParams, AlgoParams};
     use crate::dsp::lfo::LfoParams;
     use crate::dsp::modal::ModalParams;
@@ -116,7 +136,7 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
     use core::mem::{offset_of, size_of};
     type P = ParamSnapshot;
     let id = a.param.0;
-    let (at, kind) = match a.block {
+    let (base, at, kind) = match a.block {
         BlockRef::Modal => {
             let f = if id == ModalParams::STRUCTURE.0 {
                 offset_of!(ModalParams, structure)
@@ -133,10 +153,14 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
             } else {
                 panic!("a MODAL knob without a field")
             };
-            (offset_of!(P, modal) + f, Kind::F32)
+            (Base::Modal, f, Kind::F32)
         }
-        BlockRef::Algo if id == AlgoParams::MORPH.0 => (offset_of!(P, algo.morph), Kind::U8),
-        BlockRef::Algo if id == AlgoParams::VOWEL.0 => (offset_of!(P, algo.vowel), Kind::U8),
+        BlockRef::Algo if id == AlgoParams::MORPH.0 => {
+            (Base::Algo, offset_of!(AlgoParams, morph), Kind::U8)
+        }
+        BlockRef::Algo if id == AlgoParams::VOWEL.0 => {
+            (Base::Algo, offset_of!(AlgoParams, vowel), Kind::U8)
+        }
         BlockRef::AlgoOp(op) => {
             let (f, kind) = if id == AlgoOpParams::FINE.0 {
                 (offset_of!(AlgoOpParams, fine), Kind::U8)
@@ -155,8 +179,8 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
             } else {
                 panic!("an ALGO op knob without a field")
             };
-            let op = offset_of!(P, algo.ops) + op.index() * size_of::<AlgoOpParams>();
-            (op + f, kind)
+            let op = offset_of!(AlgoParams, ops) + op.index() * size_of::<AlgoOpParams>();
+            (Base::Algo, op + f, kind)
         }
         BlockRef::Filter => {
             let f = if id == FilterParams::CUTOFF.0 {
@@ -174,7 +198,7 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
             } else {
                 panic!("a filter knob without a field")
             };
-            (offset_of!(P, filter) + f, Kind::F32)
+            (Base::Snapshot, offset_of!(P, filter) + f, Kind::F32)
         }
         BlockRef::VoiceFx => {
             let f = if id == X::P1.0 {
@@ -188,7 +212,7 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
             } else {
                 panic!("an FX knob without a field")
             };
-            (offset_of!(P, fx) + f, Kind::F32)
+            (Base::Snapshot, offset_of!(P, fx) + f, Kind::F32)
         }
         BlockRef::Env(s) => {
             let f = if id == EnvParams::SUSTAIN.0 {
@@ -199,7 +223,7 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
                 panic!("an ENV knob without a field")
             };
             let e = offset_of!(P, envelopes) + s.index() * size_of::<EnvParams>();
-            (e + f, Kind::F32)
+            (Base::Snapshot, e + f, Kind::F32)
         }
         BlockRef::Lfo(s) => {
             let f = if id == LfoParams::DEPTH.0 {
@@ -212,7 +236,7 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
                 panic!("an LFO knob without a field")
             };
             let l = offset_of!(P, lfos) + s.index() * size_of::<LfoParams>();
-            (l + f, Kind::F32)
+            (Base::Snapshot, l + f, Kind::F32)
         }
         BlockRef::Out => {
             let f = if id == OutParams::VOLUME.0 {
@@ -228,9 +252,11 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
             } else {
                 panic!("an OUT knob without a field")
             };
-            (offset_of!(P, out) + f, Kind::F32)
+            (Base::Snapshot, offset_of!(P, out) + f, Kind::F32)
         }
-        BlockRef::Pitch if id == PitchParams::FINE.0 => (offset_of!(P, pitch.fine), Kind::F32),
+        BlockRef::Pitch if id == PitchParams::FINE.0 => {
+            (Base::Snapshot, offset_of!(P, pitch.fine), Kind::F32)
+        }
         BlockRef::TapeEngine => {
             let f = if id == T::POSITION.0 {
                 offset_of!(T, position)
@@ -245,7 +271,7 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
             } else {
                 panic!("a TAPE knob without a field")
             };
-            (offset_of!(P, tape) + f, Kind::F32)
+            (Base::Tape, f, Kind::F32)
         }
         BlockRef::Va => {
             let f = if id == V::WAVE1.0 {
@@ -271,11 +297,11 @@ const fn plan(a: ParamAddr) -> (usize, Kind) {
             } else {
                 panic!("a VA knob without a field")
             };
-            (offset_of!(P, va) + f, Kind::F32)
+            (Base::Va, f, Kind::F32)
         }
         _ => panic!("a knob on a block without a read plan"),
     };
-    (at, kind)
+    (base, at, kind)
 }
 
 /// Every param a Sound declares `Smoothing::Knobs`, in `BlockRef::ALL`'s
@@ -306,11 +332,11 @@ const fn knobs() -> [Knob; KNOB_COUNT] {
         addr: ParamAddr::new(BlockRef::Filter, first.id),
         spec: first,
         tau: GlideMs::KNOB,
+        base: Base::Snapshot,
         at: 0,
         kind: Kind::F32,
         lo: 0.0,
         k: 0.0,
-        octaves: false,
     }; KNOB_COUNT];
     let (mut n, mut b) = (0, 0);
     while b < BlockRef::ALL.len() {
@@ -322,23 +348,28 @@ const fn knobs() -> [Knob; KNOB_COUNT] {
                 // `Knobs` keeps a coefficient for each of these two.
                 assert!(tau.ms() == GlideMs::KNOB.ms() || tau.ms() == GlideMs::STAGE.ms());
                 let (addr, spec) = (ParamAddr::new(r, specs[i].id), &specs[i]);
-                let (at, kind) = plan(addr);
+                let (base, at, kind) = match plan(addr) {
+                    (base, at, Kind::F32) if matches!(spec.scale, crate::block::Scale::Octaves) => {
+                        (base, at, Kind::Octaves)
+                    }
+                    planned => planned,
+                };
                 assert!(at <= u16::MAX as usize);
                 // The field's units to the spec's: FDBK's byte is tenths.
                 let per = match kind {
                     Kind::Tenths => crate::dsp::algo::params::Fdbk::PER_STEP as f32,
-                    Kind::F32 | Kind::U8 | Kind::I8 => 1.0,
+                    Kind::F32 | Kind::Octaves | Kind::U8 | Kind::I8 => 1.0,
                 };
                 let span = (spec.max - spec.min) * per;
                 t[n] = Knob {
                     addr,
                     spec,
                     tau,
+                    base,
                     at: at as u16,
                     kind,
                     lo: spec.min * per,
                     k: if span == 0.0 { 0.0 } else { 1.0 / span },
-                    octaves: matches!(spec.scale, crate::block::Scale::Octaves),
                 };
                 n += 1;
             }

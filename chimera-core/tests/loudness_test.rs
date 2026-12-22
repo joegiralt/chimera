@@ -115,7 +115,13 @@ fn issue_193_scenes_stay_under_full_scale() {
     rev.fx.reverb.time = 0.7;
     rev.edit(PartId::ALL[0]).sound.params.out.sends[2] = SendLevel::new(0.5);
     let mut morph = init_perf(EngineType::Algo);
-    morph.edit(PartId::ALL[0]).sound.params.algo.morph = 127;
+    morph
+        .edit(PartId::ALL[0])
+        .sound
+        .params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .morph = 127;
     for (what, perf) in [("REV 0.5", rev), ("MORPH B", morph)] {
         for notes in [vec![(0, C4)], CHORD.iter().map(|&n| (0, n)).collect()] {
             let p = peak_of(&perf, &notes, 127, None);

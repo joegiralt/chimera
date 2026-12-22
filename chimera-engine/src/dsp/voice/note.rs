@@ -245,7 +245,7 @@ impl Voice {
         if let EngineSlot::Drum(d) = &self.slot {
             d.overlay(&mut self.played);
         }
-        self.played_live = AlgoLive::from_params(&params.algo);
+        self.played_live = AlgoLive::from_params(params.algo());
         #[cfg(feature = "probe")]
         crate::probe::acc(7, crate::probe::now().wrapping_sub(t1));
     }

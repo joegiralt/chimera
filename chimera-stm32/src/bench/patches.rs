@@ -89,7 +89,7 @@ pub(super) const VA_MODE_LOWS: [u8; 5] = [48, 72, 96, 108, 116];
 
 fn va_off_mode(mode: VaMode) -> ParamSnapshot {
     let mut patch = va(mode);
-    patch.va.wave = [VA_OFF_WAVE; 2];
+    patch.va_mut().expect("a VA Sound").wave = [VA_OFF_WAVE; 2];
     patch
 }
 
@@ -162,18 +162,18 @@ pub(super) static VA_MODE_116: [Row; VA_MODE_ROWS] = [
 /// MIX off WAVE's anchors: both oscillators run their pair.
 fn va_off() -> ParamSnapshot {
     let mut patch = va(VaMode::Mix);
-    patch.va.wave = [VA_OFF_WAVE; 2];
+    patch.va_mut().expect("a VA Sound").wave = [VA_OFF_WAVE; 2];
     patch
 }
 
 #[inline(never)]
 pub(super) fn va(mode: VaMode) -> ParamSnapshot {
     let mut p = snapshot(EngineType::Va);
-    p.va.mode = mode;
-    p.va.amount = 1.0;
+    p.va_mut().expect("a VA Sound").mode = mode;
+    p.va_mut().expect("a VA Sound").amount = 1.0;
     match mode {
-        VaMode::Sync | VaMode::SoftSync => p.va.coarse[1] = 7,
-        VaMode::Fm | VaMode::Phase => p.va.coarse[1] = 0,
+        VaMode::Sync | VaMode::SoftSync => p.va_mut().expect("a VA Sound").coarse[1] = 7,
+        VaMode::Fm | VaMode::Phase => p.va_mut().expect("a VA Sound").coarse[1] = 0,
         _ => {}
     }
     p
@@ -225,27 +225,33 @@ pub(super) fn kinds(
     feedback: u8,
 ) -> ParamSnapshot {
     let mut p = algo(a, lit, feedback);
-    for (o, k) in p.algo.ops.iter_mut().zip(k) {
+    for (o, k) in p.algo_mut().expect("an ALGO Sound").ops.iter_mut().zip(k) {
         if k.is_formant() {
             o.coarse = AlgoOpParams::DEFAULT.coarse;
         }
     }
-    p.algo = AlgoParams::new(a, b, 64, Kinds::new(k), p.algo.ops);
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::new(a, b, 64, Kinds::new(k), p.algo().ops);
     p
 }
 
 /// One FRMT on A1 at SKIRT `skirt`, BW 0.
 pub(super) fn frmt(skirt: u8) -> ParamSnapshot {
     let mut p = kinds(AlgoId::A1, AlgoId::A1, [F, T, T, T, T, T], 0b1, 0);
-    (p.algo.ops[0].skirt, p.algo.ops[0].bw) = (skirt, 0);
+    (
+        p.algo_mut().expect("an ALGO Sound").ops[0].skirt,
+        p.algo_mut().expect("an ALGO Sound").ops[0].bw,
+    ) = (skirt, 0);
     p
 }
 
 /// FRMT3 on T1, operator 2 a sine at ratio 1 and LEVEL 99 into it.
 pub(super) fn frmt_pm() -> ParamSnapshot {
     let mut p = kinds(AlgoId::T1, AlgoId::T1, [F, T, T, T, T, T], 0b11, 0);
-    (p.algo.ops[0].skirt, p.algo.ops[0].bw) = (3, 0);
-    p.algo.ops[1].coarse = AlgoOpParams::DEFAULT.coarse;
+    (
+        p.algo_mut().expect("an ALGO Sound").ops[0].skirt,
+        p.algo_mut().expect("an ALGO Sound").ops[0].bw,
+    ) = (3, 0);
+    p.algo_mut().expect("an ALGO Sound").ops[1].coarse = AlgoOpParams::DEFAULT.coarse;
     p
 }
 

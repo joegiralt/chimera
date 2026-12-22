@@ -45,7 +45,12 @@ pub struct Svf {
 
 impl Svf {
     pub const fn new() -> Svf {
-        Svf { ic1: 0.0, ic2: 0.0, gain: 0.0, damping: 2.0 }
+        Svf {
+            ic1: 0.0,
+            ic2: 0.0,
+            gain: 0.0,
+            damping: 2.0,
+        }
     }
 
     /// Sets the coefficients at once: for a note's start, before any sound.
@@ -78,7 +83,13 @@ impl Svf {
 impl Svf {
     /// Filters `buf` in place, gliding the coefficients from where they
     /// are to `cutoff_hz` and `reso` across the block: a sweep never steps.
-    pub fn run(&mut self, buf: &mut [f32; chimera_hal::BLOCK_SIZE], mode: FilterMode, cutoff_hz: f32, reso: f32) {
+    pub fn run(
+        &mut self,
+        buf: &mut [f32; chimera_hal::BLOCK_SIZE],
+        mode: FilterMode,
+        cutoff_hz: f32,
+        reso: f32,
+    ) {
         let (gain_to, damping_to) = (gain_of(cutoff_hz), damping_of(reso));
         if mode == FilterMode::Off {
             self.gain = gain_to;

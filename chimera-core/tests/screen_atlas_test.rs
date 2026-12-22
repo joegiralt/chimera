@@ -71,7 +71,7 @@ struct Choice {
 const MODEL: Choice = Choice {
     addr: ParamAddr::new(BlockRef::Modal, ModalParams::MODE),
     names: &MODEL_NAMES,
-    now: |p| p.modal.mode as usize,
+    now: |p| p.modal().mode as usize,
 };
 
 /// Shown on their page at every value.

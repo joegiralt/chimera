@@ -214,7 +214,13 @@ const HELD: usize = 150;
 /// block `b`'s params.
 fn sine_voice(blocks: usize, mods: &ModState, at: impl Fn(usize, &mut ParamSnapshot)) -> Vec<f32> {
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    for (i, op) in p.algo.ops.iter_mut().enumerate() {
+    for (i, op) in p
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .ops
+        .iter_mut()
+        .enumerate()
+    {
         op.level = if i == 0 { 99 } else { 0 };
     }
     (p.filter.cutoff, p.filter.resonance) = (20_000.0, 0.0);
@@ -396,7 +402,8 @@ fn bench(wave: WaveId, drive: f32, tone: f32) -> (Bench, Param) {
 #[test]
 fn a_voice_reports_its_clipper_running() {
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    p.algo = chimera_core::dsp::algo::params::AlgoParams::single(WaveId::SAW);
+    *p.algo_mut().expect("an ALGO Sound") =
+        chimera_core::dsp::algo::params::AlgoParams::single(WaveId::SAW);
     p.filter.level = 0.75;
     let mut rig = Rig::new(SAMPLE_RATE);
     rig.note_on(MidiNote::new(45).unwrap(), Velocity::new(127).unwrap(), &p);
@@ -550,8 +557,9 @@ fn gate_run(gain: impl Fn(usize) -> f32) -> f32 {
 /// A held saw through a voice at `level` and `amp`: the voice's last clip.
 fn voice_clip(level: f32, amp: f32) -> f32 {
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    p.algo = chimera_core::dsp::algo::params::AlgoParams::single(WaveId::SAW);
-    p.algo.ops[0].level = (99.0 * amp) as u8;
+    *p.algo_mut().expect("an ALGO Sound") =
+        chimera_core::dsp::algo::params::AlgoParams::single(WaveId::SAW);
+    p.algo_mut().expect("an ALGO Sound").ops[0].level = (99.0 * amp) as u8;
     (p.filter.cutoff, p.filter.level) = (20_000.0, level);
     let mut rig = Rig::new(SAMPLE_RATE);
     rig.note_on(MidiNote::new(45).unwrap(), Velocity::new(127).unwrap(), &p);

@@ -7,7 +7,7 @@ use super::*;
 fn model_change_applies_machine_defaults() {
     let mut ui = ui_at_deck();
     {
-        let t = &mut ui.params_mut().tape;
+        let t = ui.params_mut().tape_mut().expect("a TAPE Sound");
         (t.start, t.end, t.tape, t.age) = (0.2, 0.7, 0.4, 0.3);
         t.wow = chimera_core::dsp::tape_engine::Wow::Warble;
         (t.motion, t.size) = (-0.4, 0.9);
@@ -24,7 +24,7 @@ fn model_change_applies_machine_defaults() {
     settle(&mut ui);
     let settled = render_ui(&ui).hash();
     feed(&mut ui, Input::turn(EncoderId::A, 1)); // PLAY → STRETCH
-    let t = ui.params().tape;
+    let t = *ui.params().tape();
     assert_eq!(t.model(), TapeModel::Stretch);
     assert_eq!(t.motion, 0.5);
     assert_eq!(t.stretch, chimera_core::dsp::tape_engine::STRETCH_DEFAULTS);
@@ -51,9 +51,9 @@ fn model_change_applies_machine_defaults() {
     // Back onto WALK, still LOOP, then DIRECTION onto FORWARD: its FADE
     // holding, LENGTH the whole window.
     feed(&mut ui, Input::turn(EncoderId::A, -1)); // PLAY
-    assert_eq!(ui.params().tape.way(), Way::Loop);
+    assert_eq!(ui.params().tape().way(), Way::Loop);
     feed(&mut ui, Input::turn(EncoderId::D, -2)); // FORWARD
-    let t = ui.params().tape;
+    let t = *ui.params().tape();
     assert_eq!((t.way(), t.size), (Way::One, 1.0));
     assert_eq!(t.drag, chimera_core::dsp::tape_engine::FADE_HOLD);
     assert_eq!((t.start, t.end), (0.2, 0.7), "the window is the source's");
@@ -65,43 +65,44 @@ fn model_change_applies_machine_defaults() {
     );
 
     // MODEL turned past its end changes nothing, so writes nothing.
-    ui.params_mut().tape.slice = chimera_core::dsp::tape_engine::SliceCode::new(5);
-    ui.params_mut().tape.drag = 0.5;
+    ui.params_mut().tape_mut().expect("a TAPE Sound").slice =
+        chimera_core::dsp::tape_engine::SliceCode::new(5);
+    ui.params_mut().tape_mut().expect("a TAPE Sound").drag = 0.5;
     feed(&mut ui, Input::turn(EncoderId::A, -1));
-    assert_eq!(ui.params().tape.way(), Way::One);
-    assert_eq!(ui.params().tape.slice.code(), 5);
-    assert_eq!(ui.params().tape.drag, 0.5);
+    assert_eq!(ui.params().tape().way(), Way::One);
+    assert_eq!(ui.params().tape().slice.code(), 5);
+    assert_eq!(ui.params().tape().drag, 0.5);
 
     // A Sound loaded on a machine keeps what it stored.
     {
-        let t = &mut ui.params_mut().tape;
+        let t = ui.params_mut().tape_mut().expect("a TAPE Sound");
         t.machine = TapeMachine::Scrub;
         t.motion = 0.2;
     }
     feed(&mut ui, Input::default());
     settle(&mut ui);
-    assert_eq!(ui.params().tape.motion, 0.2);
+    assert_eq!(ui.params().tape().motion, 0.2);
 }
 
 #[test]
 fn scrub_finger_jogs() {
     let mut ui = ui_at_deck();
     feed(&mut ui, Input::turn(EncoderId::A, 2)); // PLAY → SCRUB
-    assert_eq!(ui.params().tape.model(), TapeModel::Scrub);
-    let drag = ui.params().tape.drag;
-    assert_eq!(ui.params().tape.position, 0.0);
+    assert_eq!(ui.params().tape().model(), TapeModel::Scrub);
+    let drag = ui.params().tape().drag;
+    assert_eq!(ui.params().tape().position, 0.0);
     // 8 detents in 125 ms.
     for k in 0..8u32 {
         feed(&mut ui, Input::turn(EncoderId::B, 1).at(1_000 + k * 16));
     }
-    let turned = ui.params().tape.position;
+    let turned = ui.params().tape().position;
     assert!(turned > 0.0, "the finger moved nothing");
     // The last turn's pass ran at 0.5 of the window a second.
     let mut last = turned;
     let mut prev_step = f32::MAX;
     for k in 1..=200u32 {
         feed(&mut ui, Input::default().at(1_112 + k * 16));
-        let p = ui.params().tape.position;
+        let p = ui.params().tape().position;
         let step = p - last;
         assert!(
             (0.0..=0.5 * 0.016 + 1e-6).contains(&step),
@@ -119,20 +120,20 @@ fn scrub_finger_jogs() {
     );
 
     // The reel stops at the tape's end.
-    ui.params_mut().tape.position = 0.99;
+    ui.params_mut().tape_mut().expect("a TAPE Sound").position = 0.99;
     for k in 0..8u32 {
         feed(&mut ui, Input::turn(EncoderId::B, 8).at(5_000 + k * 16));
     }
     for k in 1..=30u32 {
         feed(&mut ui, Input::default().at(5_112 + k * 16));
     }
-    assert_eq!(ui.params().tape.position, 1.0);
+    assert_eq!(ui.params().tape().position, 1.0);
 
     // WALK's POSITION steps 1/128 a detent.
     let mut ui = ui_at_deck();
     feed(&mut ui, Input::turn(EncoderId::E, 1).at(1_000));
     feed(&mut ui, Input::default().at(1_016));
-    assert_eq!(ui.params().tape.position, 1.0 / 128.0);
+    assert_eq!(ui.params().tape().position, 1.0 / 128.0);
 }
 
 /// The model page: TAPE, AGE and WOW in the same cells on every machine,
@@ -164,7 +165,7 @@ fn model_page_cells() {
             if way == Way::Stretch {
                 // STRETCH dims the other TYPE's (ADR 0204).
                 let live = live_on(way);
-                let other = TapeEngine::stretch_only(live.params.tape.kind, cell.id).is_some();
+                let other = TapeEngine::stretch_only(live.params.tape().kind, cell.id).is_some();
                 assert_eq!(
                     view::dimmed(tape(cell.id), &live),
                     other,

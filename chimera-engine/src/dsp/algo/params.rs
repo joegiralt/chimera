@@ -629,7 +629,6 @@ pub struct AlgoParams {
 /// but cancel it and INIT reads an octave up.
 const INIT_LEVEL: u8 = 72;
 /// Operators routed on INIT: four, so eight INIT voices fit rev V (ADR 0040).
-const INIT_OPS: usize = 4;
 /// INIT's formants, the grid points nearest A's F1–F3 and a steady fourth
 /// (spec § 2): part of the frozen decode base (ADR 0087).
 pub const INIT_FRMT: [u8; OPS] = [69, 83, 111, 123, 123, 123];
@@ -639,20 +638,24 @@ const INIT_A: AlgoId = AlgoId::T1;
 const INIT_B: AlgoId = AlgoId::A1;
 
 impl Default for AlgoParams {
-    /// INIT (ADR 0049): operators 1–4 sounding at ratio 1, so each
-    /// algorithm is its own timbre, and ALG B is A1, so MORPH is live: from
-    /// T1's four-deep stack down to its clean additive twin.
     fn default() -> Self {
-        let mut p = Self::single(WaveId::W1);
-        for o in &mut p.ops[1..INIT_OPS] {
-            o.level = INIT_LEVEL;
-        }
-        (p.alg_a, p.alg_b) = (INIT_A.get(), INIT_B.get());
-        p
+        Self::DEFAULT
     }
 }
 
 impl AlgoParams {
+    /// INIT (ADR 0049): operators 1–4 sounding at ratio 1, so each
+    /// algorithm is its own timbre, and ALG B is A1, so MORPH is live: from
+    /// T1's four-deep stack down to its clean additive twin. Another
+    /// engine's Sound reads it (ADR 0413).
+    pub const DEFAULT: Self = {
+        let mut p = Self::single(WaveId::W1);
+        let [_, two, three, four, _, _] = &mut p.ops;
+        (two.level, three.level, four.level) = (INIT_LEVEL, INIT_LEVEL, INIT_LEVEL);
+        (p.alg_a, p.alg_b) = (INIT_A.get(), INIT_B.get());
+        p
+    };
+
     pub const ALG_A: ParamId = ParamId(0);
     pub const ALG_B: ParamId = ParamId(1);
     pub const MORPH: ParamId = ParamId(2);

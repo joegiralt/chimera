@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use chimera_engine::dsp::prism::ifft;
-use chimera_engine::dsp::prism::period::{KEYS, LoopRecipe, PERIOD_LEN, Period, RING, RING_HIGH, VOWEL_AH, VOWEL_OO, build};
+use chimera_engine::dsp::prism::period::{
+    KEYS, LoopRecipe, PERIOD_LEN, Period, RING, RING_HIGH, VOWEL_AH, VOWEL_OO, build,
+};
 use core::f32::consts::TAU;
 
 const ALL: [LoopRecipe; 5] = [RING, KEYS, RING_HIGH, VOWEL_AH, VOWEL_OO];
@@ -13,10 +15,16 @@ fn note_hz(note: f32) -> f32 {
 
 /// The amplitude of harmonic `harmonic` in one period.
 fn harmonic_level(period: &Period, harmonic: usize) -> f32 {
-    let (re, im) = period[..PERIOD_LEN].iter().enumerate().fold((0.0f32, 0.0f32), |(re, im), (idx, &sample)| {
-        let angle = TAU * (harmonic * idx) as f32 / PERIOD_LEN as f32;
-        (re + f32::from(sample) * angle.cos(), im + f32::from(sample) * angle.sin())
-    });
+    let (re, im) = period[..PERIOD_LEN].iter().enumerate().fold(
+        (0.0f32, 0.0f32),
+        |(re, im), (idx, &sample)| {
+            let angle = TAU * (harmonic * idx) as f32 / PERIOD_LEN as f32;
+            (
+                re + f32::from(sample) * angle.cos(),
+                im + f32::from(sample) * angle.sin(),
+            )
+        },
+    );
     2.0 * (re * re + im * im).sqrt() / PERIOD_LEN as f32
 }
 
@@ -36,13 +44,24 @@ fn ifft_inverts_a_single_harmonic() {
 
 #[test]
 fn vowel_follows_its_envelope_at_every_note() {
-    let LoopRecipe::Vowel(formants) = VOWEL_AH else { panic!() };
-    let envelope = |hz: f32| formants.iter().map(|formant| formant.gain * (-((hz - formant.hz) / formant.width_hz).powi(2)).exp()).sum::<f32>();
+    let LoopRecipe::Vowel(formants) = VOWEL_AH else {
+        panic!()
+    };
+    let envelope = |hz: f32| {
+        formants
+            .iter()
+            .map(|formant| formant.gain * (-((hz - formant.hz) / formant.width_hz).powi(2)).exp())
+            .sum::<f32>()
+    };
     let mut period: Period = [0; PERIOD_LEN + 1];
     for note in 36..=84u8 {
         let f0 = note_hz(f32::from(note));
         build(&VOWEL_AH, f0, &mut period);
-        let by = |level: &dyn Fn(usize) -> f32| (1..=12).max_by(|&one, &other| level(one).total_cmp(&level(other))).unwrap();
+        let by = |level: &dyn Fn(usize) -> f32| {
+            (1..=12)
+                .max_by(|&one, &other| level(one).total_cmp(&level(other)))
+                .unwrap()
+        };
         let strongest = by(&|harmonic| harmonic_level(&period, harmonic));
         let expected = by(&|harmonic| envelope(harmonic as f32 * f0));
         assert_eq!(strongest, expected, "note {note}");
@@ -59,7 +78,10 @@ fn nothing_above_top() {
         for harmonic in 2..PERIOD_LEN / 2 {
             if harmonic as f32 * f0 >= 20_000.0 {
                 let db = 20.0 * (harmonic_level(&period, harmonic) / 32_767.0 + 1e-9).log10();
-                assert!(db < -90.0, "harmonic {harmonic} at {db:.1} dB (fundamental {fundamental})");
+                assert!(
+                    db < -90.0,
+                    "harmonic {harmonic} at {db:.1} dB (fundamental {fundamental})"
+                );
             }
         }
     }
@@ -74,7 +96,11 @@ fn extremes_are_finite() {
     for recipe in ALL {
         for note in [0.0, 127.0] {
             build(&recipe, note_hz(note), &mut period);
-            let peak = period.iter().map(|sample| sample.unsigned_abs()).max().unwrap();
+            let peak = period
+                .iter()
+                .map(|sample| sample.unsigned_abs())
+                .max()
+                .unwrap();
             assert!(peak == 32_767 || peak == 0, "{peak}");
             assert_eq!(period[PERIOD_LEN], period[0], "guard sample");
         }
@@ -90,5 +116,8 @@ fn period_build_cost() {
     for note in 0..1_000 {
         build(&VOWEL_AH, note_hz(36.0 + (note % 48) as f32), &mut period);
     }
-    println!("period build {:.1} µs", started.elapsed().as_secs_f64() * 1e3);
+    println!(
+        "period build {:.1} µs",
+        started.elapsed().as_secs_f64() * 1e3
+    );
 }

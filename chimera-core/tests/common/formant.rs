@@ -334,7 +334,7 @@ pub fn synth_level(f0: f32, fc: f32, bw: f32, s: Skirt) -> (f32, f32) {
 pub fn frmt_last() -> chimera_core::preset::Sound {
     use chimera_core::params::EngineType;
     let mut s = chimera_core::preset::Sound::neutral(EngineType::Algo);
-    let p = &mut s.params.algo;
+    let p = s.params.algo_mut().expect("an ALGO Sound");
     p.try_set_algs(AlgoId::A17, AlgoId::A17).unwrap();
     p.try_set_kind(OPS - 1, OpKind::Formant).unwrap();
     for i in 0..OPS - 1 {

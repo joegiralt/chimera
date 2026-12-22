@@ -110,7 +110,7 @@ fn va_with_no_vca_route_ends_at_key_up() {
 /// idle: their outputs and each one's phases at note-on.
 fn two_takes(stability: f32) -> [(Vec<f32>, [f32; 2]); 2] {
     let mut s = Sound::init(EngineType::Va);
-    s.params.va.stability = stability;
+    s.params.va_mut().expect("a VA Sound").stability = stability;
     let (p, m) = (&s.params, &s.mod_state);
     let mut v = Rig::new(SR);
     let mut take = || {
@@ -166,16 +166,16 @@ fn stab_glided_to_one_is_a_fresh_stab_one() {
     let bits = |y: &[f32]| y.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
     let take = |idle_blocks: usize| {
         let mut s = Sound::init(EngineType::Va);
-        s.params.va.stability = 0.5;
+        s.params.va_mut().expect("a VA Sound").stability = 0.5;
         let mut v = Rig::new(SR);
         play_glided(&mut v, &s, 1); // primed at 0.5
-        s.params.va.stability = 1.0;
+        s.params.va_mut().expect("a VA Sound").stability = 1.0;
         play_glided(&mut v, &s, idle_blocks);
         v.note_on(c4(), Velocity::DEFAULT, &s.params);
         play_glided(&mut v, &s, 200)
     };
     let mut s = Sound::init(EngineType::Va);
-    s.params.va.stability = 1.0;
+    s.params.va_mut().expect("a VA Sound").stability = 1.0;
     let mut fresh = Rig::new(SR);
     fresh.note_on(c4(), Velocity::DEFAULT, &s.params);
     let want = bits(&play_glided(&mut fresh, &s, 200));
@@ -199,9 +199,10 @@ fn idle_note(v: &mut Rig, s: &Sound, part: usize) {
 fn a_voice_moving_parts_takes_the_parts_character() {
     const SLOT: usize = 3;
     let mut vs = Sound::init(EngineType::Va);
-    vs.params.va.stability = 0.5;
+    vs.params.va_mut().expect("a VA Sound").stability = 0.5;
     let mut modal = Sound::init(EngineType::Modal);
-    (modal.params.modal.mode, modal.params.modal.damp) = (ResonatorMode::String, 0.0);
+    let settings = modal.params.modal_mut().expect("a MODAL Sound");
+    (settings.mode, settings.damp) = (ResonatorMode::String, 0.0);
     let mut v = Rig::at(SR, VoiceIdx::ALL[SLOT], Src::Saw);
     idle_note(&mut v, &vs, 0);
     assert_eq!(
@@ -248,11 +249,11 @@ fn init_is_neutral_plus_three() {
             .fixed_amount(ModSource::Env1.index(), FixedCol::Vca),
         127
     );
-    assert_eq!(s.params.va.fine, [0.0, 6.0]);
-    assert_eq!(s.params.va.stability, 0.7);
+    assert_eq!(s.params.va().fine, [0.0, 6.0]);
+    assert_eq!(s.params.va().stability, 0.7);
     let n = Sound::neutral(EngineType::Va);
-    assert_eq!(n.params.va.fine, [0.0, 0.0]);
-    assert_eq!(n.params.va.stability, 1.0);
+    assert_eq!(n.params.va().fine, [0.0, 0.0]);
+    assert_eq!(n.params.va().stability, 1.0);
     for p in [&s.params, &n.params] {
         assert_eq!(p.filter.kind(), FilterKind::K2040);
         assert_eq!(p.filter.mode(), FilterMode::Lp24);

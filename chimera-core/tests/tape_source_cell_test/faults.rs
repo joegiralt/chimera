@@ -163,7 +163,7 @@ fn a_shared_stream_names_whose_heads_it_keeps() {
     });
     {
         let s = rig.ui.project_mut().edit_part(p2).sound;
-        s.params.tape.set_way(Way::One);
+        s.params.tape_mut().expect("a TAPE Sound").set_way(Way::One);
         s.source = Some(b.0.sref.into());
     }
     assert_eq!(heads_of(rig.ui.project(), P1), None, "Part 1's own");
@@ -218,7 +218,11 @@ fn a_card_row_owns_the_hint_line_over_the_heads_hint() {
     });
     {
         let sound = rig.ui.project_mut().edit_part(p2).sound;
-        sound.params.tape.set_way(Way::One);
+        sound
+            .params
+            .tape_mut()
+            .expect("a TAPE Sound")
+            .set_way(Way::One);
         sound.source = Some(streamed.0.sref.into());
     }
     assert_eq!(heads_of(rig.ui.project(), p2), Some(P1));

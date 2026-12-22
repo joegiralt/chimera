@@ -41,10 +41,26 @@ const PHASE_PER_HZ: f32 = 4_294_967_296.0 / SAMPLE_RATE as f32;
 
 pub const GLASS: StrikeRecipe = StrikeRecipe {
     partials: &[
-        Partial { ratio: 1.0, level: 1.0, decay_s: 0.5 },
-        Partial { ratio: 2.76, level: 0.6, decay_s: 0.25 },
-        Partial { ratio: 5.40, level: 0.35, decay_s: 0.12 },
-        Partial { ratio: 8.93, level: 0.2, decay_s: 0.06 },
+        Partial {
+            ratio: 1.0,
+            level: 1.0,
+            decay_s: 0.5,
+        },
+        Partial {
+            ratio: 2.76,
+            level: 0.6,
+            decay_s: 0.25,
+        },
+        Partial {
+            ratio: 5.40,
+            level: 0.35,
+            decay_s: 0.12,
+        },
+        Partial {
+            ratio: 8.93,
+            level: 0.2,
+            decay_s: 0.06,
+        },
     ],
     noise_level: 0.15,
     noise_hz: 6_000.0,
@@ -56,9 +72,21 @@ pub const GLASS: StrikeRecipe = StrikeRecipe {
 
 pub const TINE: StrikeRecipe = StrikeRecipe {
     partials: &[
-        Partial { ratio: 1.0, level: 1.0, decay_s: 0.6 },
-        Partial { ratio: 7.0, level: 0.4, decay_s: 0.05 },
-        Partial { ratio: 15.6, level: 0.15, decay_s: 0.02 },
+        Partial {
+            ratio: 1.0,
+            level: 1.0,
+            decay_s: 0.6,
+        },
+        Partial {
+            ratio: 7.0,
+            level: 0.4,
+            decay_s: 0.05,
+        },
+        Partial {
+            ratio: 15.6,
+            level: 0.15,
+            decay_s: 0.02,
+        },
     ],
     noise_level: 0.08,
     noise_hz: 3_000.0,
@@ -70,7 +98,18 @@ pub const TINE: StrikeRecipe = StrikeRecipe {
 
 /// A flute's breathy chiff: mostly noise, a faint fundamental.
 pub const CHIFF: StrikeRecipe = StrikeRecipe {
-    partials: &[Partial { ratio: 1.0, level: 0.3, decay_s: 0.08 }, Partial { ratio: 2.0, level: 0.15, decay_s: 0.04 }],
+    partials: &[
+        Partial {
+            ratio: 1.0,
+            level: 0.3,
+            decay_s: 0.08,
+        },
+        Partial {
+            ratio: 2.0,
+            level: 0.15,
+            decay_s: 0.04,
+        },
+    ],
     noise_level: 1.0,
     noise_hz: 2_500.0,
     noise_q: 0.8,
@@ -82,9 +121,21 @@ pub const CHIFF: StrikeRecipe = StrikeRecipe {
 /// A struck wooden bar: the inharmonic partials of a free bar, damped fast.
 pub const WOOD: StrikeRecipe = StrikeRecipe {
     partials: &[
-        Partial { ratio: 1.0, level: 1.0, decay_s: 0.12 },
-        Partial { ratio: 3.93, level: 0.5, decay_s: 0.04 },
-        Partial { ratio: 9.0, level: 0.25, decay_s: 0.015 },
+        Partial {
+            ratio: 1.0,
+            level: 1.0,
+            decay_s: 0.12,
+        },
+        Partial {
+            ratio: 3.93,
+            level: 0.5,
+            decay_s: 0.04,
+        },
+        Partial {
+            ratio: 9.0,
+            level: 0.25,
+            decay_s: 0.015,
+        },
     ],
     noise_level: 0.2,
     noise_hz: 1_200.0,
@@ -130,7 +181,12 @@ impl Strike {
             if hz >= TOP_HZ || hz <= 0.0 {
                 continue;
             }
-            partials[count] = Voice { phase: 0, step: (hz * PHASE_PER_HZ) as u32, level: partial.level, fall: fall_for(partial.decay_s) };
+            partials[count] = Voice {
+                phase: 0,
+                step: (hz * PHASE_PER_HZ) as u32,
+                level: partial.level,
+                fall: fall_for(partial.decay_s),
+            };
             count += 1;
         }
         let mut svf = Svf::new();

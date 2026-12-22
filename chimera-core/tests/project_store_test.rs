@@ -714,7 +714,12 @@ fn an_over_budget_part_loads_its_excess_as_w1_and_says_so() {
         "the file below is 3 FRMT + 2 NOIS on A1"
     );
     let (mut src, _) = Project::boxed();
-    let algo = &mut src.edit_part(PartId::ALL[0]).sound.params.algo;
+    let algo = src
+        .edit_part(PartId::ALL[0])
+        .sound
+        .params
+        .algo_mut()
+        .expect("an ALGO Sound");
     algo.try_set_algs(AlgoId::A1, AlgoId::A1).unwrap();
     for (i, k) in [Formant, Formant, Formant, Noise, Noise, Table(WaveId::W1)]
         .into_iter()
@@ -746,7 +751,7 @@ fn an_over_budget_part_loads_its_excess_as_w1_and_says_so() {
         "FORMANT BUDGET FULL"
     );
     assert_eq!(
-        q.part(PartId::ALL[0]).sound.params.algo.kinds().all(),
+        q.part(PartId::ALL[0]).sound.params.algo().kinds().all(),
         [
             Formant,
             Formant,
@@ -776,7 +781,7 @@ fn a_part_that_fits_whole_loads_as_saved() {
     let out = load_file(&mut Card::new(), &mut s, &mut q, t, id(1), &LoadLink::new());
     assert_eq!(out.note, None);
     assert_eq!(
-        q.part(PartId::ALL[0]).sound.params.algo.kinds().all(),
+        q.part(PartId::ALL[0]).sound.params.algo().kinds().all(),
         common::formant::FRMT_LAST
     );
     assert_eq!(project_status(&q, t), ProjectStatus::Saved);

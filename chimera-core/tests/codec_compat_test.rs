@@ -94,8 +94,10 @@ fn written(name: &str, s: &Sound) -> Vec<u8> {
 fn v1_init(engine: EngineType) -> Sound {
     let mut s = Sound::plain_init(engine);
     s.params.out.volume = 0.8;
-    for o in &mut s.params.algo.ops {
-        o.rr = 8;
+    if let Some(algo) = s.params.algo_mut() {
+        for o in &mut algo.ops {
+            o.rr = 8;
+        }
     }
     s
 }
@@ -104,7 +106,7 @@ fn v1_init(engine: EngineType) -> Sound {
 /// took 0.8 (private #698).
 fn v1_init_tape() -> Sound {
     let mut s = Sound::plain_init(EngineType::Tape);
-    s.params.tape.size = 1.0;
+    s.params.tape_mut().expect("a TAPE Sound").size = 1.0;
     s
 }
 
@@ -306,8 +308,10 @@ fn sends_fixture_is_frozen() {
 fn prj_init(engine: EngineType) -> Sound {
     let mut s = Sound::plain_init(engine);
     s.params.out.volume = 45.0 / 128.0;
-    for o in &mut s.params.algo.ops {
-        o.rr = 5;
+    if let Some(algo) = s.params.algo_mut() {
+        for o in &mut algo.ops {
+            o.rr = 5;
+        }
     }
     s
 }
@@ -614,7 +618,7 @@ fn old_patches_load_unchanged() {
     for (i, &(name, want)) in FIXTURE_RENDERS.iter().take(V1_FACTORY).enumerate() {
         assert_eq!(name, format!("factory_{i}.snd"));
         let d = decode(&fixture(name)).unwrap();
-        let a = &d.params.algo;
+        let a = d.params.algo();
         assert_eq!(a.ops.map(|o| o.frmt), [69, 83, 111, 123, 123, 123]);
         assert!(
             a.ops
@@ -830,7 +834,7 @@ fn old_modal_patches_translate() {
     assert!(init.bits_eq(&v1_init(EngineType::Modal)));
     for mode in [String, Modal, Bowed, Sympathetic] {
         let snap = decode_modal(&v1_modal(mode, 0.2));
-        let m = &snap.modal;
+        let m = snap.modal();
         let (damp, structure) = match mode {
             Modal => (0.2, 0.7),
             String | Bowed => (damp_from_v1_decay(0.2), 0.35),
@@ -869,14 +873,14 @@ const BOWED_V1_RELEASED: u64 = 0xbe49_7c66_9987_19cf;
 fn a_v1_bowed_patch_bows_in_tune() {
     let snap = decode_modal(&v1_modal(ResonatorMode::Bowed, 0.2));
     let second = SR as usize / BLOCK_SIZE;
-    let held = play_modal_at(&snap.modal, 48, 127, second, 0);
+    let held = play_modal_at(snap.modal(), 48, 127, second, 0);
     let f0 = note_to_freq(48);
     let s = &held[SR as usize / 2..];
     let cents = 1200.0 * (fundamental_hz(s, f0 as f64) / f0 as f64).log2();
     // Bowed's gate (spec § 2 BOWED): a bow moves its pitch a few cents.
     assert!(cents.abs() < 5.0, "{cents:+.2} cents");
     assert!(octave_clear(s, f0), "an octave low");
-    let released = play_modal_at(&snap.modal, 48, 127, second, second / 2);
+    let released = play_modal_at(snap.modal(), 48, 127, second, second / 2);
     assert_eq!(fnv1a(&held), BOWED_V1_HELD);
     assert_eq!(fnv1a(&released), BOWED_V1_RELEASED);
 }
@@ -886,6 +890,6 @@ fn a_v1_bowed_patch_bows_in_tune() {
 #[test]
 fn an_old_fdbk_1_patch_loads_stable() {
     let snap = decode_modal(&v1_modal(ResonatorMode::String, 0.0));
-    let out = play_modal(&snap.modal, 36, 30 * SR as usize / BLOCK_SIZE, 0);
+    let out = play_modal(snap.modal(), 36, 30 * SR as usize / BLOCK_SIZE, 0);
     assert_stable(&out, 1.0, 1.0, "STRING, FDBK 1");
 }

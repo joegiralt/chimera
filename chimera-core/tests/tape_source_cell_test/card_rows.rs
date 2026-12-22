@@ -109,8 +109,8 @@ fn loaded_row_moves_above_divider() {
     assert_eq!(rows(pool, &card).collect::<Vec<_>>(), [SourceRow::Pool(id)]);
     let s = rig.sound();
     assert_eq!(s.source_ref(), Some(h.sref), "the Part plays it");
-    assert_eq!(s.params.tape.root, f32::from(h.root));
-    assert_eq!(s.params.tape.period, 91.0);
+    assert_eq!(s.params.tape().root, f32::from(h.root));
+    assert_eq!(s.params.tape().period, 91.0);
     assert!(pool.source_view(h.sref).is_some());
 }
 
@@ -236,13 +236,14 @@ fn source_memory_recalls() {
         assert_eq!(rig.sound().source_ref(), Some(a.0.sref));
         {
             let p = rig.ui.project_mut().edit_part(P1);
-            (p.sound.params.tape.start, p.sound.params.tape.end) = (start, end);
+            let settings = p.sound.params.tape_mut().expect("a TAPE Sound");
+            (settings.start, settings.end) = (start, end);
             (p.sound.params.pitch.pitch, p.sound.params.pitch.fine) = (7.0, -3.0);
         }
         rig.turn(1); // B, unseen
         let s = rig.sound();
         assert_eq!(s.source_ref(), Some(b.0.sref));
-        assert_eq!((s.params.tape.start, s.params.tape.end), (0.0, 1.0));
+        assert_eq!((s.params.tape().start, s.params.tape().end), (0.0, 1.0));
         assert_eq!(
             (s.params.pitch.pitch, s.params.pitch.fine),
             (7.0, -3.0),
@@ -252,10 +253,10 @@ fn source_memory_recalls() {
         rig.turn(-1); // A again
         let s = rig.sound();
         assert_eq!(s.source_ref(), Some(a.0.sref));
-        assert_eq!((s.params.tape.start, s.params.tape.end), (start, end));
+        assert_eq!((s.params.tape().start, s.params.tape().end), (start, end));
         assert_eq!((s.params.pitch.pitch, s.params.pitch.fine), (7.0, -3.0));
         // A known head's ROOT comes with it.
-        assert_eq!(s.params.tape.root, f32::from(a.0.root));
+        assert_eq!(s.params.tape().root, f32::from(a.0.root));
     }
 }
 
@@ -271,7 +272,7 @@ fn source_memory_is_ram_only() {
             rate: 24_000,
         };
         m.turn(&mut s, r, None);
-        s.params.tape.start = crc as f32 / 100.0;
+        s.params.tape_mut().expect("a TAPE Sound").start = crc as f32 / 100.0;
     }
     m.keep(&s);
     assert_eq!(
@@ -301,24 +302,49 @@ fn source_memory_is_ram_only() {
     };
     let plain = at_a();
     let mut kept = at_a();
-    kept.ui.project_mut().edit_part(P1).sound.params.tape.start = 0.5;
+    kept.ui
+        .project_mut()
+        .edit_part(P1)
+        .sound
+        .params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .start = 0.5;
     kept.turn(1);
     kept.turn(-1);
-    assert_eq!(kept.sound().params.tape.start, 0.5, "remembered");
-    kept.ui.project_mut().edit_part(P1).sound.params.tape.start = 0.0;
+    assert_eq!(kept.sound().params.tape().start, 0.5, "remembered");
+    kept.ui
+        .project_mut()
+        .edit_part(P1)
+        .sound
+        .params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .start = 0.0;
     assert_eq!(
         project_crc(plain.ui.project()),
         project_crc(kept.ui.project()),
         "no new record"
     );
     // NEW loaded: A → B → A on Part 1 finds no memory of A.
-    kept.ui.project_mut().edit_part(P1).sound.params.tape.start = 0.5;
+    kept.ui
+        .project_mut()
+        .edit_part(P1)
+        .sound
+        .params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .start = 0.5;
     kept.turn(1);
     kept.load_new();
     load_init(&mut kept.ui, EngineType::Tape);
     kept.pool(&[&a, &b]);
     kept.turn(1);
-    assert_eq!(kept.sound().params.tape.start, 0.0, "the memo starts empty");
+    assert_eq!(
+        kept.sound().params.tape().start,
+        0.0,
+        "the memo starts empty"
+    );
 }
 
 /// A card row that takes the gap exactly fits: MIX + PLUS loads it.

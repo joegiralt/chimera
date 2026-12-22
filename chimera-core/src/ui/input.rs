@@ -51,7 +51,7 @@ impl UiState {
         self.mix_held = controls.edges(ButtonId::Mix).down;
         let rev = self.project.rev();
         let model = |ui: &Self| {
-            let t = &ui.project.part(ui.active_part).sound.params.tape;
+            let t = ui.project.part(ui.active_part).sound.params.tape();
             (t.machine(), t.direction)
         };
         let was = model(self);
@@ -67,7 +67,7 @@ impl UiState {
                 .filter(|&&e| controls.encoder_delta(e) != 0);
             let now = model(self);
             // At most a MODEL turn's writes (`walk::tape_writes_in`).
-            let t = &self.project.part(self.active_part).sound.params.tape;
+            let t = self.project.part(self.active_part).sound.params.tape();
             let defaults = if now != was {
                 let turn = held::TapeTurn::Model(now.0);
                 crate::bank2::ui_door(|u| u.tape_writes(turn, t)).unwrap_or(0)

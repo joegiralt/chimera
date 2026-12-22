@@ -406,7 +406,7 @@ fn every_write_path_checks_the_budget() {
         rng ^= rng << 13;
         rng ^= rng >> 17;
         rng ^= rng << 5;
-        let before = s.params.algo.kinds();
+        let before = s.params.algo().kinds();
         let op = Op::ALL[(rng % 6) as usize];
         let code = ((rng >> 8) % 18) as u8;
         let a = BlockRef::AlgoOp(op);
@@ -436,13 +436,13 @@ fn every_write_path_checks_the_budget() {
             }
             _ => sweep_set(&mut bench, &mut s, op, code),
         }
-        assert!(fits_all(&s.params.algo), "step {i}");
-        changed[i % 6] += usize::from(s.params.algo.kinds() != before);
+        assert!(fits_all(s.params.algo()), "step {i}");
+        changed[i % 6] += usize::from(s.params.algo().kinds() != before);
         full += usize::from(
             !s.params
-                .algo
+                .algo()
                 .kinds()
-                .with(op.index(), OpKind::Formant, s.params.algo.linked())
+                .with(op.index(), OpKind::Formant, s.params.algo().linked())
                 .is_ok(),
         );
     }
@@ -461,16 +461,20 @@ fn shift_turn_on_wave_runs_to_the_ends() {
     let mut s = Sound::init(EngineType::Algo);
     let n = FORMANT_N as usize;
     for i in 0..n {
-        s.params.algo.try_set_kind(i, OpKind::Formant).unwrap();
+        s.params
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(i, OpKind::Formant)
+            .unwrap();
     }
     let mut ui = test_ui_with(&s);
     let op = Op::ALL[n];
     ui.snap_wave(op, 1);
-    assert_eq!(ui.sound().params.algo.kinds().get(n), OpKind::Noise);
-    assert!(fits_all(&ui.sound().params.algo));
+    assert_eq!(ui.sound().params.algo().kinds().get(n), OpKind::Noise);
+    assert!(fits_all(ui.sound().params.algo()));
     ui.snap_wave(op, -1);
     assert_eq!(
-        ui.sound().params.algo.kinds().get(n),
+        ui.sound().params.algo().kinds().get(n),
         OpKind::Table(WaveId::W1)
     );
 }
@@ -504,12 +508,17 @@ fn a_modulated_operator_shows_frmt_dimmed_with_the_reason() {
     let mut s = Sound::init(EngineType::Algo);
     let n = FORMANT_N as usize;
     for i in 0..n {
-        s.params.algo.try_set_kind(i, OpKind::Formant).unwrap();
+        s.params
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(i, OpKind::Formant)
+            .unwrap();
     }
     // Op n+1 is modulated (INIT links into it); FRMT is two steps from W1
     // only by the list, so land on it from NOIS' neighbour, SSAW.
     s.params
-        .algo
+        .algo_mut()
+        .expect("an ALGO Sound")
         .try_set_kind(n, OpKind::Table(WaveId::SSAW))
         .unwrap();
     let mut ui = test_ui_with(&s);
@@ -519,41 +528,51 @@ fn a_modulated_operator_shows_frmt_dimmed_with_the_reason() {
     assert_eq!(code, 16);
     assert_eq!(why, format!("OP {} MODULATED · OVER BUDGET", n + 1));
     assert_eq!(
-        ui.sound().params.algo.kinds().get(n),
+        ui.sound().params.algo().kinds().get(n),
         OpKind::Table(WaveId::SSAW),
         "the kind doesn't change"
     );
     // The next turn goes on from the dimmed kind: NOIS fits and lands.
     ui.again(1);
     assert_eq!(ui.refusal(), None);
-    assert_eq!(ui.sound().params.algo.kinds().get(n), OpKind::Noise);
+    assert_eq!(ui.sound().params.algo().kinds().get(n), OpKind::Noise);
 }
 
 #[test]
 fn an_unmodulated_operator_takes_frmt_normally() {
     let mut s = Sound::init(EngineType::Algo);
     s.params
-        .algo
+        .algo_mut()
+        .expect("an ALGO Sound")
         .try_set_kind(5, OpKind::Table(WaveId::SSAW))
         .unwrap();
-    let l = s.params.algo.linked();
+    let l = s.params.algo().linked();
     assert!(!l.has(5), "INIT leaves operator 6 unmodulated");
     let mut ui = test_ui_with(&s);
     ui.turn_wave(Op::ALL[5], 1);
     assert_eq!(ui.refusal(), None);
-    assert_eq!(ui.sound().params.algo.kinds().get(5), OpKind::Formant);
+    assert_eq!(ui.sound().params.algo().kinds().get(5), OpKind::Formant);
 }
 
 #[test]
 fn a_full_budget_says_so() {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo.try_set_algs(AlgoId::A1, AlgoId::A1).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_algs(AlgoId::A1, AlgoId::A1)
+        .unwrap();
     for i in 0..FORMANT_N_UNLINKED as usize {
-        s.params.algo.try_set_kind(i, OpKind::Formant).unwrap();
+        s.params
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(i, OpKind::Formant)
+            .unwrap();
     }
     let n = FORMANT_N_UNLINKED as usize;
     s.params
-        .algo
+        .algo_mut()
+        .expect("an ALGO Sound")
         .try_set_kind(n, OpKind::Table(WaveId::SSAW))
         .unwrap();
     let mut ui = test_ui_with(&s);
@@ -570,10 +589,15 @@ fn the_band_draws_the_reason_while_the_kind_is_held() {
     let mut s = Sound::init(EngineType::Algo);
     let n = FORMANT_N as usize;
     for i in 0..n {
-        s.params.algo.try_set_kind(i, OpKind::Formant).unwrap();
+        s.params
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(i, OpKind::Formant)
+            .unwrap();
     }
     s.params
-        .algo
+        .algo_mut()
+        .expect("an ALGO Sound")
         .try_set_kind(n, OpKind::Table(WaveId::SSAW))
         .unwrap();
     let mut ui = test_ui_with(&s);
@@ -626,7 +650,7 @@ fn greedy(want: [OpKind; OPS], l: Linked) -> [OpKind; OPS] {
 fn an_over_budget_file_decodes_its_excess_as_w1() {
     let file = sound_file_with_kinds(&[16; 6]);
     let (s, over) = decode_sound(&file).unwrap();
-    let p = &s.params.algo;
+    let p = s.params.algo();
     // The neutral base's T1 ∪ A1: operators 1 and 4 hold a FRMT (390 +
     // 200), the rest load W1.
     let k = p.kinds().all();
@@ -671,7 +695,7 @@ fn a_file_s_algorithm_degrades_the_formants_it_cannot_hold() {
         false,
     ))
     .unwrap();
-    let p = &s.params.algo;
+    let p = s.params.algo();
     assert_eq!(p.algs(), (AlgoId::A1, AlgoId::A1));
     assert_eq!(
         p.kinds().all(),
@@ -687,7 +711,7 @@ fn a_file_s_algorithm_degrades_the_formants_it_cannot_hold() {
         false,
     ))
     .unwrap();
-    let p = &s.params.algo;
+    let p = s.params.algo();
     assert_eq!(p.algs(), (AlgoId::A11, AlgoId::A11));
     assert_eq!(p.kinds().all(), greedy([OpKind::Formant; OPS], p.linked()));
     assert!(fits_all(p) && over);
@@ -702,10 +726,10 @@ fn a_file_s_algorithm_degrades_the_formants_it_cannot_hold() {
         true,
     ))
     .unwrap();
-    let p = &s.params.algo;
+    let p = s.params.algo();
     assert_eq!(
         p.algs(),
-        Sound::neutral(EngineType::Algo).params.algo.algs()
+        Sound::neutral(EngineType::Algo).params.algo().algs()
     );
     assert_eq!(p.kinds().get(0), OpKind::Formant);
     assert_eq!(p.kinds().get(3), OpKind::Formant);
@@ -719,7 +743,7 @@ fn a_file_s_algorithm_degrades_the_formants_it_cannot_hold() {
     ))
     .unwrap();
     assert!(!over);
-    assert_eq!(s.params.algo.kinds().get(3), OpKind::Formant);
+    assert_eq!(s.params.algo().kinds().get(3), OpKind::Formant);
 }
 
 #[test]
@@ -772,9 +796,17 @@ fn the_alg_encoder_steps_over_refused_algorithms() {
 #[test]
 fn an_alg_edit_adding_a_link_to_a_full_patch_is_refused() {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo.try_set_algs(AlgoId::A1, AlgoId::A1).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_algs(AlgoId::A1, AlgoId::A1)
+        .unwrap();
     for i in 0..3 {
-        s.params.algo.try_set_kind(i, OpKind::Formant).unwrap();
+        s.params
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(i, OpKind::Formant)
+            .unwrap();
     }
     let mut ui = test_ui_with(&s);
     for side in 0..2 {
@@ -782,17 +814,25 @@ fn an_alg_edit_adding_a_link_to_a_full_patch_is_refused() {
         let (code, why) = ui.refusal().expect("A2 is shown dimmed");
         assert_eq!(code, AlgoId::A2.get());
         assert_eq!(why, "LINKS A FORMANT · OVER BUDGET");
-        assert_eq!(ui.sound().params.algo.algs(), (AlgoId::A1, AlgoId::A1));
-        assert_eq!(ui.sound().params.algo.kinds(), s.params.algo.kinds());
+        assert_eq!(ui.sound().params.algo().algs(), (AlgoId::A1, AlgoId::A1));
+        assert_eq!(ui.sound().params.algo().kinds(), s.params.algo().kinds());
     }
     // Room for the link: no toast, and the algorithm moves.
     let mut s2 = Sound::init(EngineType::Algo);
-    s2.params.algo.try_set_algs(AlgoId::A1, AlgoId::A1).unwrap();
-    s2.params.algo.try_set_kind(5, OpKind::Formant).unwrap();
+    s2.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_algs(AlgoId::A1, AlgoId::A1)
+        .unwrap();
+    s2.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(5, OpKind::Formant)
+        .unwrap();
     ui.load(&s2);
     ui.turn_alg(0, 1);
     assert_eq!(ui.refusal(), None);
-    assert_eq!(ui.sound().params.algo.algs().0, AlgoId::A2);
+    assert_eq!(ui.sound().params.algo().algs().0, AlgoId::A2);
 }
 
 /// Every ALG write path checks the budget, as WAVE's do.
@@ -819,8 +859,12 @@ fn every_alg_write_path_checks_the_budget() {
             OpKind::Noise,
             OpKind::Table(WaveId::W1),
         ][((rng >> 4) % 4) as usize];
-        let _ = s.params.algo.try_set_kind(op, kind);
-        let before = s.params.algo.algs();
+        let _ = s
+            .params
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(op, kind);
+        let before = s.params.algo().algs();
         let side = [AlgoParams::ALG_A, AlgoParams::ALG_B][((rng >> 7) & 1) as usize];
         let code = ((rng >> 8) % ALGO_COUNT as u32) as u8;
         let a = BlockRef::Algo;
@@ -830,7 +874,7 @@ fn every_alg_write_path_checks_the_budget() {
         } else {
             Linked::of(before.0, want)
         };
-        refused += usize::from(!fits(&s.params.algo.kinds().all(), l));
+        refused += usize::from(!fits(&s.params.algo().kinds().all(), l));
         match i % 6 {
             0 => s.params.block_mut(a).unwrap().set(side, f32::from(code)),
             1 => {
@@ -870,8 +914,8 @@ fn every_alg_write_path_checks_the_budget() {
                 s = (**bench.perf.edit(PartId::ALL[0]).sound).clone();
             }
         }
-        assert!(fits_all(&s.params.algo), "step {i}");
-        changed[i % 6] += usize::from(s.params.algo.algs() != before);
+        assert!(fits_all(s.params.algo()), "step {i}");
+        changed[i % 6] += usize::from(s.params.algo().algs() != before);
     }
     assert!(
         changed.iter().all(|&n| n > 100),
@@ -897,7 +941,7 @@ fn the_wave_cell_reads_and_writes_the_kind() {
         assert_eq!(b.enum_ident(AlgoOpParams::WAVE), Some("NOIS"));
         assert!(!b.set_enum_code(AlgoOpParams::WAVE, 18));
     }
-    assert_eq!(s.params.algo.kinds().get(2), OpKind::Noise);
+    assert_eq!(s.params.algo().kinds().get(2), OpKind::Noise);
     assert_eq!(chimera_core::dsp::algo::kinds::OP_KIND_NAMES[17], "NOISE");
 }
 
@@ -907,14 +951,14 @@ fn the_wave_cell_reads_and_writes_the_kind() {
 fn a_patch_that_fits_whole_round_trips_whatever_its_order() {
     use common::formant::{FRMT_LAST, frmt_last};
     let s = frmt_last();
-    let l = s.params.algo.linked();
+    let l = s.params.algo().linked();
     assert!((0..OPS - 1).all(|i| l.has(i)) && !l.has(OPS - 1));
     let mut no_frmt = FRMT_LAST;
     no_frmt[OPS - 1] = OpKind::Table(WaveId::W1);
     assert!(fits(&FRMT_LAST, l) && !fits(&no_frmt, l));
     let (d, over) = decode_sound(&common::codec_util::encode(&s)).unwrap();
     assert!(!over, "nothing refused");
-    assert_eq!(d.params.algo.kinds().all(), FRMT_LAST);
+    assert_eq!(d.params.algo().kinds().all(), FRMT_LAST);
     assert!(d.bits_eq(&s));
 }
 
@@ -923,7 +967,7 @@ fn a_patch_that_fits_whole_round_trips_whatever_its_order() {
 #[test]
 fn a_frmt_steps_to_every_kind_the_whole_patch_fits() {
     let s = common::formant::frmt_last();
-    let p = &s.params.algo;
+    let p = s.params.algo();
     let (k, l, op) = (p.kinds(), p.linked(), OPS - 1);
     for c in 0..=17u8 {
         let to = OpKind::from_code(c).unwrap();

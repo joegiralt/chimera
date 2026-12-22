@@ -305,7 +305,7 @@ impl Renderer {
             VizType::OrbitChords => orbit::chords(display, &f.orbit),
             VizType::OrbitScenes => orbit::scenes(display, &f.orbit),
             VizType::AlgoDiagram => {
-                let algo = &f.parts[f.active_part.index()].sound.params.algo;
+                let algo = f.parts[f.active_part.index()].sound.params.algo();
                 let morph = crate::addr::ParamAddr::new(
                     crate::addr::BlockRef::Algo,
                     crate::dsp::algo::params::AlgoParams::MORPH,
@@ -386,14 +386,14 @@ impl Renderer {
     /// An OP page's operator: its stored envelope, its kind's inset and
     /// their key.
     fn op_band(frame: &Frame, op: Op) -> Option<(EnvRates, crate::ui::op_page::Inset, u32)> {
-        let algo = &frame.parts[frame.active_part.index()].sound.params.algo;
+        let algo = frame.parts[frame.active_part.index()].sound.params.algo();
         crate::ui::op_page::Inset::look(algo, frame.formant, op)
     }
 
     /// The active Part's machine and its TAPE params, this page's as its
     /// slots glide: the strip never snaps. The machine is the Part's.
     fn strip_params(&self, f: &Frame) -> (TapeMachine, TapeEngineParams) {
-        let t = f.parts[f.active_part.index()].sound.params.tape;
+        let t = *f.parts[f.active_part.index()].sound.params.tape();
         let mut p = t;
         for (i, anim) in self.anim.iter().enumerate().take(f.def.params.len()) {
             let Some(a) = slot_addr(f.def, i, &f.ctx).filter(|a| a.block == BlockRef::TapeEngine)
@@ -420,7 +420,7 @@ impl Renderer {
         let spec = find_spec(addr.block.specs(), addr.param)?;
         let v =
             spec.quantize(spec.min + self.anim[f.focus].current() * (spec.max - spec.min)) as u8;
-        let mut r = f.parts[f.active_part.index()].sound.params.algo.ops[op.index()].rates();
+        let mut r = f.parts[f.active_part.index()].sound.params.algo().ops[op.index()].rates();
         let (field, lit) = match addr.param {
             P::AR => (&mut r.ar, 0),
             P::D1R => (&mut r.d1r, 1),
@@ -528,7 +528,7 @@ impl Renderer {
                     }
                 }
                 VizType::AlgoDiagram => {
-                    let algo = &f.parts[f.active_part.index()].sound.params.algo;
+                    let algo = f.parts[f.active_part.index()].sound.params.algo();
                     let q = region::quantize_values(&self.anim);
                     // The picked cell and its held code move the band too.
                     let pick = alg_pick(f).map_or(0, |(is_b, held)| {

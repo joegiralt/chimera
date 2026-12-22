@@ -30,7 +30,7 @@ fn locked() -> MutexGuard<'static, ()> {
 /// ALGO's operator 1 alone on a saw, CUTOFF 2 kHz.
 fn saw() -> ParamSnapshot {
     let mut params = ParamSnapshot::for_engine(EngineType::Algo);
-    params.algo = AlgoParams::single(WaveId::SAW);
+    *params.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::SAW);
     params.filter.cutoff = 2_000.0;
     params
 }
@@ -153,7 +153,7 @@ fn fb_at_the_open_top_runs_the_cascade() {
 fn a_tap_at_the_open_top_runs_the_cascade() {
     let mut params = saw();
     params.filter.cutoff = 20_000.0;
-    params.algo.ops[4].level = 99;
+    params.algo_mut().expect("an ALGO Sound").ops[4].level = 99;
     params.taps.set(TapOp::Op5, FixedCol::Freq, 64);
     same(Skip::OpenTop, &params, &matrix(), |rig, _| rig.render(1));
 }

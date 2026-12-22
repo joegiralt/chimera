@@ -24,21 +24,22 @@ fn a_pitch_route_on_modal_bills_the_retune() {
     // The pitch wheel (private #437) may retune any Modal voice, so every one bills
     // the retune whether or not a route does.
     let bare = EngineSlot::cost(&modal, &ModState::new());
-    assert_eq!(bare, ModalEngine::cost(&modal.modal) + ModalEngine::PITCH);
+    assert_eq!(bare, ModalEngine::cost(modal.modal()) + ModalEngine::PITCH);
     for q in [PitchParams::PITCH, PitchParams::FINE] {
         for amount in [127, 0] {
             assert_eq!(EngineSlot::cost(&modal, &routed(q, amount)), bare);
         }
     }
     let mut symp = modal.clone();
-    symp.modal.mode = chimera_core::dsp::modal::ResonatorMode::Sympathetic;
+    symp.modal_mut().expect("a MODAL Sound").mode =
+        chimera_core::dsp::modal::ResonatorMode::Sympathetic;
     assert_eq!(
         EngineSlot::cost(&symp, &routed(PitchParams::PITCH, 127)),
         EngineSlot::cost(&symp, &ModState::new())
     );
     assert_eq!(
         EngineSlot::cost(&symp, &ModState::new()),
-        ModalEngine::cost(&symp.modal) + ModalEngine::PITCH + ModalEngine::HALO_PITCH
+        ModalEngine::cost(symp.modal()) + ModalEngine::PITCH + ModalEngine::HALO_PITCH
     );
     // ALGO steps its pitch a block; an LFO that can move it past a
     // semitone ramps it, billed by the Instrument once a publish (private #164),
@@ -78,7 +79,7 @@ fn a_structure_route_on_symp_bills_the_chord_glide() {
         ResonatorMode::Sympathetic,
     ] {
         let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-        p.modal.mode = mode;
+        p.modal_mut().expect("a MODAL Sound").mode = mode;
         let bare = EngineSlot::cost(&p, &ModState::new());
         let extra = if mode == ResonatorMode::Sympathetic {
             ModalEngine::CHORD
@@ -109,7 +110,8 @@ fn modal_bills_each_model() {
     use chimera_core::dsp::modal::{BankModes, ModalEngine, ResonatorMode};
     let sound = |mode, body, ens_mix| {
         let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-        (p.modal.mode, p.modal.body, p.modal.ens_mix) = (mode, body, ens_mix);
+        let settings = p.modal_mut().expect("a MODAL Sound");
+        (settings.mode, settings.body, settings.ens_mix) = (mode, body, ens_mix);
         p
     };
     use ResonatorMode::{Bowed, Modal, String, Sympathetic};
@@ -129,15 +131,15 @@ fn modal_bills_each_model() {
         } else {
             voices
         };
-        let m = (p.modal.mode, p.modal.body, p.modal.ens_mix);
+        let m = (p.modal().mode, p.modal().body, p.modal().ens_mix);
         let engine = EngineSlot::cost(&p, &ModState::new());
         // The model's own bill, then the wheel's retune (private #437).
-        let halo = if p.modal.mode == Sympathetic {
+        let halo = if p.modal().mode == Sympathetic {
             ModalEngine::HALO_PITCH
         } else {
             Cost(0)
         };
-        assert_eq!(ModalEngine::cost(&p.modal), Cost(billed), "{m:?}");
+        assert_eq!(ModalEngine::cost(p.modal()), Cost(billed), "{m:?}");
         assert_eq!(engine, Cost(billed) + ModalEngine::PITCH + halo, "{m:?}");
         let voice = Voice::cost(&p, &ModState::new()).0;
         let at = |hz| {
@@ -152,8 +154,8 @@ fn modal_bills_each_model() {
     }
     // The bank scales with its modes: 48, the most, is 16 more than 32.
     let mut bank = sound(Modal, 0.0, 0.0);
-    bank.modal.modes = BankModes::M48;
-    assert_eq!(ModalEngine::cost(&bank.modal), Cost(1_840 + 16 * 45));
+    bank.modal_mut().expect("a MODAL Sound").modes = BankModes::M48;
+    assert_eq!(ModalEngine::cost(bank.modal()), Cost(1_840 + 16 * 45));
 }
 
 /// A bow from C6 up re-takes its lock correction each block while FORCE
@@ -196,7 +198,7 @@ fn a_glide_steal_bills_the_retune() {
         ResonatorMode::Sympathetic,
     ] {
         let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-        p.modal.mode = mode;
+        p.modal_mut().expect("a MODAL Sound").mode = mode;
         let cut = EngineSlot::cost(&p, &ModState::new());
         p.pitch.steal = Steal::Glide;
         let glide = EngineSlot::cost(&p, &ModState::new());
@@ -208,7 +210,7 @@ fn a_glide_steal_bills_the_retune() {
         assert_eq!(glide, cut, "{mode:?}");
         assert_eq!(
             cut,
-            ModalEngine::cost(&p.modal) + ModalEngine::PITCH + halo,
+            ModalEngine::cost(p.modal()) + ModalEngine::PITCH + halo,
             "{mode:?}"
         );
         assert_eq!(EngineSlot::cost(&p, &pitch_route()), glide, "{mode:?}");

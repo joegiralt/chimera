@@ -57,32 +57,34 @@ fn random_params(rng: &mut Rng) -> ParamSnapshot {
         .collect();
     let mut p = ParamSnapshot::for_engine(engines[rng.u8(engines.len() as u8 - 1) as usize]);
 
-    // Modal params
-    p.modal.mode = ResonatorMode::from_u8(rng.u8(3)); // all four models
-    p.modal.excite = rng.f32();
-    p.modal.structure = rng.f32();
-    p.modal.bright = rng.f32();
-    p.modal.damp = rng.f32();
-    p.modal.pos = rng.f32();
-    p.modal.body = rng.f32();
-    p.modal.ens_depth = rng.f32();
-    p.modal.ens_rate = rng.f32();
-    p.modal.ens_mix = rng.f32();
-    p.modal.couple = rng.f32();
-    p.modal.halo = rng.f32();
-    p.modal.modes = BankModes::from_index(rng.u8(3));
+    // Modal params, drawn on every engine so the draws line up; only a
+    // MODAL Sound holds them (ADR 0413).
+    let mut modal = chimera_core::dsp::modal::ModalParams::DEFAULT;
+    modal.mode = ResonatorMode::from_u8(rng.u8(3)); // all four models
+    modal.excite = rng.f32();
+    modal.structure = rng.f32();
+    modal.bright = rng.f32();
+    modal.damp = rng.f32();
+    modal.pos = rng.f32();
+    modal.body = rng.f32();
+    modal.ens_depth = rng.f32();
+    modal.ens_rate = rng.f32();
+    modal.ens_mix = rng.f32();
+    modal.couple = rng.f32();
+    modal.halo = rng.f32();
+    modal.modes = BankModes::from_index(rng.u8(3));
 
     // Algo params (release 8–15 so a note ends inside the note-off property's window)
     use chimera_core::dsp::algo::algorithms::AlgoId;
+    let mut algo = chimera_core::dsp::algo::params::AlgoParams::DEFAULT;
     let a = AlgoId::clamped(rng.u8(31));
-    p.algo.try_set_algs(a, AlgoId::clamped(rng.u8(31))).unwrap();
-    p.algo.morph = rng.u8(127);
+    algo.try_set_algs(a, AlgoId::clamped(rng.u8(31))).unwrap();
+    algo.morph = rng.u8(127);
     for i in 0..6 {
         let w = chimera_core::dsp::algo::waves::WaveId::from_index(rng.u8(15)).unwrap();
-        p.algo
-            .try_set_kind(i, chimera_core::dsp::algo::kinds::OpKind::Table(w))
+        algo.try_set_kind(i, chimera_core::dsp::algo::kinds::OpKind::Table(w))
             .unwrap();
-        let op = &mut p.algo.ops[i];
+        let op = &mut algo.ops[i];
         op.coarse = rng.u8(63);
         op.fine = rng.u8(15);
         op.level = rng.u8(99);
@@ -92,6 +94,13 @@ fn random_params(rng: &mut Rng) -> ParamSnapshot {
         op.d1l = rng.u8(15);
         op.d2r = rng.u8(31);
         op.rr = 8 + rng.u8(7);
+    }
+
+    if let Some(own) = p.modal_mut() {
+        *own = modal;
+    }
+    if let Some(own) = p.algo_mut() {
+        *own = algo;
     }
 
     // Filter
@@ -227,7 +236,7 @@ fn prop_note_on_produces_sound() {
             trial,
             total_max,
             params.engine(),
-            params.modal.mode,
+            params.modal().mode,
             note
         );
     }
@@ -256,16 +265,23 @@ fn prop_param_change_changes_output() {
             3 => params_b.out.volume = params_a.out.volume * 0.2,
             // The engine's own parameter, where it has one.
             _ => match params_a.engine() {
-                EngineType::Algo => params_b.algo.ops[0].level = 99 - params_a.algo.ops[0].level,
+                EngineType::Algo => {
+                    params_b.algo_mut().expect("an ALGO Sound").ops[0].level =
+                        99 - params_a.algo().ops[0].level
+                }
                 // DRUM's own params are its pads': none in the Sound.
                 EngineType::Modal | EngineType::Drum => {
                     params_b.out.volume = params_a.out.volume * 0.2
                 }
                 // ROOT an octave up: the note reads the rig's saw an octave
                 // down (START barely moves a loop of a periodic saw).
-                EngineType::Tape => params_b.tape.root = params_a.tape.root + 1_200.0,
+                EngineType::Tape => {
+                    params_b.tape_mut().expect("a TAPE Sound").root = params_a.tape().root + 1_200.0
+                }
                 // OSC 1 an octave up.
-                EngineType::Va => params_b.va.coarse[0] = params_a.va.coarse[0] + 12,
+                EngineType::Va => {
+                    params_b.va_mut().expect("a VA Sound").coarse[0] = params_a.va().coarse[0] + 12
+                }
             },
         }
 
@@ -330,10 +346,12 @@ fn prop_note_off_eventually_silences() {
     for trial in 0..50 {
         let mut params = random_params(&mut rng);
         // Tame params so note actually decays
-        params.modal.damp *= 0.2;
-        // Force bowed mode (2) to not self-sustain
-        if params.modal.mode == ResonatorMode::Bowed {
-            params.modal.mode = ResonatorMode::Modal; // use resonator instead
+        if let Some(modal) = params.modal_mut() {
+            modal.damp *= 0.2;
+            // Force bowed mode (2) to not self-sustain
+            if modal.mode == ResonatorMode::Bowed {
+                modal.mode = ResonatorMode::Modal; // use resonator instead
+            }
         }
         params.filter.resonance *= 0.5; // prevent self-oscillation
         params.fx.set_type(FxType::Off); // disable the fold's feedback path
@@ -370,7 +388,7 @@ fn prop_note_off_eventually_silences() {
             "trial {}: note_off should eventually silence, engine={:?} mode={:?}",
             trial,
             params.engine(),
-            params.modal.mode
+            params.modal().mode
         );
     }
 }
@@ -434,7 +452,7 @@ fn prop_algo_level_full_sweep() {
     verify_full_sweep(
         "Algo operator 1 LEVEL",
         |p| *p = ParamSnapshot::for_engine(EngineType::Algo),
-        |p, v| p.algo.ops[0].level = (v * 99.0) as u8,
+        |p, v| p.algo_mut().expect("an ALGO Sound").ops[0].level = (v * 99.0) as u8,
         16,
     );
 }
@@ -520,10 +538,10 @@ fn prop_string_body_full_sweep() {
         "STRING BODY",
         |p| {
             *p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal.mode = ResonatorMode::String;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
         },
         |p, v| {
-            p.modal.body = v;
+            p.modal_mut().expect("a MODAL Sound").body = v;
         },
         16,
     );
@@ -535,10 +553,10 @@ fn prop_string_structure_full_sweep() {
         "STRING STRUCTURE",
         |p| {
             *p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal.mode = ResonatorMode::String;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
         },
         |p, v| {
-            p.modal.structure = v;
+            p.modal_mut().expect("a MODAL Sound").structure = v;
         },
         16,
     );
@@ -550,10 +568,10 @@ fn prop_string_bright_full_sweep() {
         "STRING BRIGHT",
         |p| {
             *p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal.mode = ResonatorMode::String;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
         },
         |p, v| {
-            p.modal.bright = v;
+            p.modal_mut().expect("a MODAL Sound").bright = v;
         },
         16,
     );
@@ -565,10 +583,10 @@ fn prop_bank_damp_full_sweep() {
         "BANK DAMP",
         |p| {
             *p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal.mode = ResonatorMode::Modal;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
         },
         |p, v| {
-            p.modal.damp = v;
+            p.modal_mut().expect("a MODAL Sound").damp = v;
         },
         16,
     );
@@ -580,10 +598,10 @@ fn prop_bank_bright_full_sweep() {
         "BANK BRIGHT",
         |p| {
             *p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal.mode = ResonatorMode::Modal;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
         },
         |p, v| {
-            p.modal.bright = v;
+            p.modal_mut().expect("a MODAL Sound").bright = v;
         },
         16,
     );

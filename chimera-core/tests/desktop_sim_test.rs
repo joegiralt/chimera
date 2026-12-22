@@ -73,7 +73,7 @@ fn test_desktop_algo_modulation_works() {
     let modulated = sim_render(
         |ui| {
             *ui.params_mut() = tri();
-            ui.params_mut().algo.ops[1].level = 70;
+            ui.params_mut().algo_mut().expect("an ALGO Sound").ops[1].level = 70;
         },
         60,
         16,
@@ -100,7 +100,7 @@ fn test_desktop_string_produces_sound() {
     let buf = sim_render(
         |ui| {
             *ui.params_mut() = ParamSnapshot::for_engine(EngineType::Modal);
-            ui.params_mut().modal.mode = ResonatorMode::String;
+            ui.params_mut().modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
         },
         60,
         16,
@@ -117,8 +117,8 @@ fn test_desktop_string_body_changes_sound() {
     let no_body = sim_render(
         |ui| {
             *ui.params_mut() = ParamSnapshot::for_engine(EngineType::Modal);
-            ui.params_mut().modal.mode = ResonatorMode::String;
-            ui.params_mut().modal.body = 0.0;
+            ui.params_mut().modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+            ui.params_mut().modal_mut().expect("a MODAL Sound").body = 0.0;
         },
         60,
         16,
@@ -127,8 +127,8 @@ fn test_desktop_string_body_changes_sound() {
     let with_body = sim_render(
         |ui| {
             *ui.params_mut() = ParamSnapshot::for_engine(EngineType::Modal);
-            ui.params_mut().modal.mode = ResonatorMode::String;
-            ui.params_mut().modal.body = 0.8;
+            ui.params_mut().modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+            ui.params_mut().modal_mut().expect("a MODAL Sound").body = 0.8;
         },
         60,
         16,
@@ -152,8 +152,11 @@ fn test_desktop_string_structure_changes_sound() {
     let no_stiff = sim_render(
         |ui| {
             *ui.params_mut() = ParamSnapshot::for_engine(EngineType::Modal);
-            ui.params_mut().modal.mode = ResonatorMode::String;
-            ui.params_mut().modal.structure = 0.0;
+            ui.params_mut().modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+            ui.params_mut()
+                .modal_mut()
+                .expect("a MODAL Sound")
+                .structure = 0.0;
         },
         60,
         16,
@@ -162,8 +165,11 @@ fn test_desktop_string_structure_changes_sound() {
     let with_stiff = sim_render(
         |ui| {
             *ui.params_mut() = ParamSnapshot::for_engine(EngineType::Modal);
-            ui.params_mut().modal.mode = ResonatorMode::String;
-            ui.params_mut().modal.structure = 0.7;
+            ui.params_mut().modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+            ui.params_mut()
+                .modal_mut()
+                .expect("a MODAL Sound")
+                .structure = 0.7;
         },
         60,
         16,
@@ -185,7 +191,7 @@ fn test_desktop_modal_produces_sound() {
     let buf = sim_render(
         |ui| {
             *ui.params_mut() = ParamSnapshot::for_engine(EngineType::Modal);
-            ui.params_mut().modal.mode = ResonatorMode::Modal;
+            ui.params_mut().modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
         },
         60,
         16,
@@ -275,7 +281,7 @@ fn test_desktop_engine_switch() {
     let modal = sim_render(
         |ui| {
             *ui.params_mut() = ParamSnapshot::for_engine(EngineType::Modal);
-            ui.params_mut().modal.mode = ResonatorMode::Modal;
+            ui.params_mut().modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
         },
         60,
         16,
@@ -284,7 +290,7 @@ fn test_desktop_engine_switch() {
     let ks = sim_render(
         |ui| {
             *ui.params_mut() = ParamSnapshot::for_engine(EngineType::Modal);
-            ui.params_mut().modal.mode = ResonatorMode::String;
+            ui.params_mut().modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
         },
         60,
         16,

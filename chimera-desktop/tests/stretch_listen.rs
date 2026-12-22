@@ -35,11 +35,17 @@ const SR: f32 = SAMPLE_RATE as f32;
 /// `spray` (None: the default).
 fn stretch_to(s: &Sound, _len: f32, secs: f32, stop: bool, spray: Option<f32>) -> Sound {
     let mut s = s.clone();
-    s.params.tape.kind = StretchType::Grain;
-    s.params.tape.set(P::LENGTH, (secs / 0.25).log2() / 5.0);
-    s.params.tape.set(P::FINISH, if stop { 1.0 } else { 0.0 });
+    s.params.tape_mut().expect("a TAPE Sound").kind = StretchType::Grain;
+    s.params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .set(P::LENGTH, (secs / 0.25).log2() / 5.0);
+    s.params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .set(P::FINISH, if stop { 1.0 } else { 0.0 });
     if let Some(x) = spray {
-        s.params.tape.set(P::SPRAY, x);
+        s.params.tape_mut().expect("a TAPE Sound").set(P::SPRAY, x);
     }
     s
 }
@@ -48,9 +54,12 @@ fn stretch_to(s: &Sound, _len: f32, secs: f32, stop: bool, spray: Option<f32>) -
 /// (`slow(2m) = s` under 1×), MONO, as today's STRETCH was set by hand.
 fn classic_to(s: &Sound, len: f32, secs: f32) -> Sound {
     let mut s = s.clone();
-    s.params.tape.kind = StretchType::Mono;
+    s.params.tape_mut().expect("a TAPE Sound").kind = StretchType::Mono;
     let sp = (len / secs).min(1.0);
-    s.params.tape.set(P::MOTION, (15.0 * sp + 1.0).log2() / 8.0);
+    s.params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .set(P::MOTION, (15.0 * sp + 1.0).log2() / 8.0);
     s
 }
 
@@ -99,10 +108,10 @@ trim = "0"
 /// What the UI writes on a MODEL turn (`part_page::machine_edit`).
 fn turn(s: &Sound, w: Way) -> Sound {
     let mut s = s.clone();
-    s.params.tape.set_way(w);
-    let (m, d) = (s.params.tape.machine, s.params.tape.direction);
+    s.params.tape_mut().expect("a TAPE Sound").set_way(w);
+    let (m, d) = (s.params.tape().machine, s.params.tape().direction);
     for (id, v) in defaults(m, d) {
-        s.params.tape.set(id, v);
+        s.params.tape_mut().expect("a TAPE Sound").set(id, v);
     }
     for &(id, v) in env_defaults(m, d) {
         s.params.envelopes[0].set(id, v);

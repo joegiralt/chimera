@@ -66,7 +66,7 @@ fn play_voice_at(
         rig.render(&mut block, p, mods);
         out.extend_from_slice(&block);
     }
-    at_model_level(out, p.modal.mode)
+    at_model_level(out, p.modal().mode)
 }
 
 /// `p` through a voice: `note` at `vel`, held `on` blocks, then released
@@ -90,7 +90,7 @@ fn play_released(
         rig.render(&mut block, if b < on { p } else { off_params }, &mods);
         out.extend_from_slice(&block);
     }
-    (at_model_level(out, p.modal.mode), rig)
+    (at_model_level(out, p.modal().mode), rig)
 }
 
 /// Samples each side of a note-off that `release_does_not_click` weighs.

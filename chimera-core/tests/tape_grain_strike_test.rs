@@ -28,8 +28,9 @@ fn eight_windows_struck_in_one_block_stay_inside_it() {
     let mut src = OneSource::new(&held_plain(&sine(24_000, 109.0, 24_000), 24_000));
     let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
     let mut p = common::init_params(EngineType::Tape);
-    p.tape.machine = TapeMachine::Stretch;
-    (p.tape.kind, p.tape.period) = (StretchType::Grain, 0.0);
+    p.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Stretch;
+    let settings = p.tape_mut().expect("a TAPE Sound");
+    (settings.kind, settings.period) = (StretchType::Grain, 0.0);
     *rig.shared.parts[0].params = p;
     rig.shared.parts[0].source = Some(src.id);
     let ch = rig.shared.parts[0].mix.channel;
@@ -37,7 +38,11 @@ fn eight_windows_struck_in_one_block_stay_inside_it() {
     // Eight notes, each on its own window (START moved between them), in
     // the block before one render.
     for k in 0..8u8 {
-        rig.shared.parts[0].params.tape.start = 0.05 * f32::from(k);
+        rig.shared.parts[0]
+            .params
+            .tape_mut()
+            .expect("a TAPE Sound")
+            .start = 0.05 * f32::from(k);
         let ev = NoteEvent {
             channel: ch,
             note: MidiNote::new(60 + k).unwrap(),

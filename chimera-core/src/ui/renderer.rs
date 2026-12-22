@@ -423,7 +423,7 @@ impl Renderer {
                 let [blend] = self.eased_set(f, [VA_MIX_PARAMS[1]]);
                 // MODE is a choice: read as stored, never through the
                 // modes between on its way.
-                let mode = f.parts[f.active_part.index()].sound.params.va.mode;
+                let mode = f.parts[f.active_part.index()].sound.params.va().mode;
                 if mode == crate::dsp::va::VaMode::LoopFm {
                     Gauge::VaLoop(super::glyph::LoopB0::new(crate::dsp::va::lbfm::target_b0(
                         blend, wave,
@@ -471,7 +471,7 @@ impl Renderer {
                 let [amount] = self.eased_set(f, [VA_MIX_PARAMS[1]]);
                 Gauge::Blend {
                     value: amount,
-                    mode: f.parts[f.active_part.index()].sound.params.va.mode,
+                    mode: f.parts[f.active_part.index()].sound.params.va().mode,
                 }
             }
         });

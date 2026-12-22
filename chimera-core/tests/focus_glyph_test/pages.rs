@@ -52,6 +52,8 @@ fn glyph_arc_page_drives_the_arc() {
 #[test]
 fn glyph_none_page_steps_words_across_the_whole_band() {
     let mut ui = UiState::new();
+    // MODEL is MODAL's: only a MODAL Sound holds it (ADR 0413).
+    load_init(&mut ui, chimera_core::params::EngineType::Modal);
     to_demo(&mut ui, &reg::DEMO_GLYPH_NONE);
     // MODEL's own spec carries NONE.
     let model = ParamAddr::new(BlockRef::Modal, ModalParams::MODE);
@@ -62,7 +64,7 @@ fn glyph_none_page_steps_words_across_the_whole_band() {
             feed(&mut ui, Input::turn(EncoderId::A, 1));
         }
         settle(&mut ui);
-        assert_eq!(ui.params().modal.mode as usize, i, "{word}");
+        assert_eq!(ui.params().modal().mode as usize, i, "{word}");
         let fb = render_ui(&ui);
         assert_eq!(fb.oob, 0, "{word}");
         assert_eq!(arc_top(&fb), theme::BG, "{word}: no gauge");
@@ -232,7 +234,7 @@ fn glyph_staff_page_moves_the_note() {
         feed(&mut ui, Input::turn(EncoderId::A, -127));
         feed(&mut ui, Input::turn(EncoderId::A, 24 + semis));
         settle(&mut ui);
-        assert_eq!(ui.params().algo.transpose, semis, "{semis}");
+        assert_eq!(ui.params().algo().transpose, semis, "{semis}");
         let fb = render_ui(&ui);
         fb.dump(&format!("glyph_staff_{semis}"));
         assert_eq!(fb.oob, 0);

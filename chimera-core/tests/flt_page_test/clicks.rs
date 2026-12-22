@@ -9,7 +9,8 @@ fn saw_bench() -> common::sweep::Bench {
     use common::sweep::{Bench, Patch};
     let mut b = Bench::new(Patch::Probe, PartParams::default(), FxParams::OFF);
     b.edit_sound(|s| {
-        s.params.algo = chimera_core::dsp::algo::params::AlgoParams::single(WaveId::SAW);
+        *s.params.algo_mut().expect("an ALGO Sound") =
+            chimera_core::dsp::algo::params::AlgoParams::single(WaveId::SAW);
         s.params.filter.cutoff = 900.0;
         s.params.filter.resonance = 0.2;
     });

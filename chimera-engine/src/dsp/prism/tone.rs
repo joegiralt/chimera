@@ -207,9 +207,15 @@ impl Tone {
         self.amp = EnvRun::start(&settings.amp_env);
         self.pitch = EnvRun::start(&settings.pitch_env);
         self.cutoff = EnvRun::start(&settings.filter_env);
-        self.lfos = [LfoRun::start(&settings.lfos[0], draw()), LfoRun::start(&settings.lfos[1], draw())];
+        self.lfos = [
+            LfoRun::start(&settings.lfos[0], draw()),
+            LfoRun::start(&settings.lfos[1], draw()),
+        ];
         self.svf = Svf::new();
-        self.svf.snap(self.cutoff_hz(settings, 0.0, self.cutoff.level()), settings.reso);
+        self.svf.snap(
+            self.cutoff_hz(settings, 0.0, self.cutoff.level()),
+            settings.reso,
+        );
         self.gain = 0.0;
         self.gains = pan_gains(settings.pan);
         self.sounding = true;
@@ -242,17 +248,24 @@ impl Tone {
             Source::Table(id) => {
                 let mip = mip_position(hz).min(TOP_MIP);
                 let lower = libm::floorf(mip);
-                let (lo, hi) = (id.table(lower as usize), id.table((lower + 1.0).min(TOP_MIP) as usize));
+                let (lo, hi) = (
+                    id.table(lower as usize),
+                    id.table((lower + 1.0).min(TOP_MIP) as usize),
+                );
                 let xfade = mip - lower;
                 for (idx, sample) in buf.iter_mut().enumerate() {
                     *sample = read(lo, hi, xfade, self.phase) * SAMPLE_SCALE;
-                    self.phase = self.phase.wrapping_add((step_from + step_slope * idx as f32) as u32);
+                    self.phase = self
+                        .phase
+                        .wrapping_add((step_from + step_slope * idx as f32) as u32);
                 }
             }
             Source::Loop(period) => {
                 for (idx, sample) in buf.iter_mut().enumerate() {
                     *sample = read(period, period, 0.0, self.phase) * SAMPLE_SCALE;
-                    self.phase = self.phase.wrapping_add((step_from + step_slope * idx as f32) as u32);
+                    self.phase = self
+                        .phase
+                        .wrapping_add((step_from + step_slope * idx as f32) as u32);
                 }
             }
             Source::Strike(strike) => {
@@ -272,7 +285,12 @@ impl Tone {
     }
 
     /// Adds the next block into `left` and `right`.
-    pub fn render(&mut self, settings: &ToneSettings, left: &mut [f32; BLOCK_SIZE], right: &mut [f32; BLOCK_SIZE]) {
+    pub fn render(
+        &mut self,
+        settings: &ToneSettings,
+        left: &mut [f32; BLOCK_SIZE],
+        right: &mut [f32; BLOCK_SIZE],
+    ) {
         if !self.sounding {
             return;
         }
@@ -288,16 +306,21 @@ impl Tone {
         let pitch_env = self.pitch.advance(&settings.pitch_env, DT_S);
         let filter_env = self.cutoff.advance(&settings.filter_env, DT_S);
         let amp_env = self.amp.advance(&settings.amp_env, DT_S);
-        let hz = self.base_hz(settings) * exp2((pitch_env * settings.pitch_env_cents + lfo_cents) / 1_200.0);
+        let hz = self.base_hz(settings)
+            * exp2((pitch_env * settings.pitch_env_cents + lfo_cents) / 1_200.0);
         let step_to = (hz.clamp(0.0, SAMPLE_RATE as f32 * 0.5) * PHASE_PER_HZ) as u32;
 
         let mut buf = [0.0f32; BLOCK_SIZE];
         self.read(&mut buf, step_to, hz);
         let cutoff = self.cutoff_hz(settings, lfo_oct, filter_env);
-        self.svf.run(&mut buf, settings.filter, cutoff, settings.reso);
+        self.svf
+            .run(&mut buf, settings.filter, cutoff, settings.reso);
 
         let vel_gain = 1.0 - settings.vel_to_amp.clamp(0.0, 1.0) * (1.0 - self.vel);
-        let bias = libm::powf(10.0, settings.key_bias_db * (f32::from(self.note) - PIVOT_NOTE) / 12.0 / 20.0);
+        let bias = libm::powf(
+            10.0,
+            settings.key_bias_db * (f32::from(self.note) - PIVOT_NOTE) / 12.0 / 20.0,
+        );
         let gain_to = (amp_env * settings.level * vel_gain * bias * (1.0 + lfo_amp)).max(0.0);
         let gains_to = pan_gains(settings.pan);
         let gain_slope = (gain_to - self.gain) * PER_SAMPLE;

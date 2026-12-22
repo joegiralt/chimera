@@ -48,7 +48,7 @@ impl Voice {
     #[inline(always)]
     pub fn start_slack(params: &ParamSnapshot, mods: &ModState) -> Cost {
         let climb = match params.engine() {
-            EngineType::Va => VaEngine::climb_top(params.va.mode),
+            EngineType::Va => VaEngine::climb_top(params.va().mode),
             EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Drum => {
                 Cost::ZERO
             }
@@ -225,15 +225,15 @@ impl Voice {
             return Cost::ZERO;
         };
         let routed = mods.algo_levels_routed();
-        let billed: [bool; OPS] = core::array::from_fn(|i| routed[i] || p.algo.ops[i].level > 0);
+        let billed: [bool; OPS] = core::array::from_fn(|i| routed[i] || p.algo().ops[i].level > 0);
         if (0..OPS).all(|i| !run[i] || billed[i]) {
             return Cost::ZERO;
         }
         let live = core::array::from_fn(|i| routed[i] || run[i]);
         Cost(
-            AlgoEngine::cost(&p.algo, &live)
+            AlgoEngine::cost(p.algo(), &live)
                 .0
-                .saturating_sub(AlgoEngine::cost(&p.algo, &routed).0),
+                .saturating_sub(AlgoEngine::cost(p.algo(), &routed).0),
         )
     }
 
@@ -274,12 +274,12 @@ impl Voice {
     /// two; so is an ALGO operator's SKIRT (`held_skirt_extra`).
     pub fn held_model_extra(&self, p: &ParamSnapshot) -> Cost {
         if let EngineSlot::Algo(a) = &self.slot {
-            return a.held_skirt_extra(&p.algo);
+            return a.held_skirt_extra(p.algo());
         }
         // VA's reach is billed on the stored MODE (`HighNote`): a note
         // still playing another MODE is billed that one's top voice.
         if let EngineSlot::Va(va) = &self.slot
-            && va.mode() != p.va.mode
+            && va.mode() != p.va().mode
         {
             return va.playing_cost().map_or(Cost::ZERO, |_| {
                 Cost(
@@ -403,7 +403,7 @@ impl HighNote {
     #[inline(never)]
     pub fn of(p: &ParamSnapshot, mods: &ModState, bend: u8, tune_cents: i8) -> Option<HighNote> {
         let formant =
-            p.engine() == EngineType::Algo && p.algo.kinds().all().contains(&OpKind::Formant);
+            p.engine() == EngineType::Algo && p.algo().kinds().all().contains(&OpKind::Formant);
         if !formant && p.engine() != EngineType::Va {
             return None;
         }
@@ -413,8 +413,8 @@ impl HighNote {
             + crate::dsp::engines::pitch_reach(mods) / 100.0
             - 69.0;
         if !formant {
-            let mode = p.va.mode;
-            return Some(match VaEngine::tuned_up(&p.va, mods) {
+            let mode = p.va().mode;
+            return Some(match VaEngine::tuned_up(p.va(), mods) {
                 Some(up) => HighNote {
                     st: st + up,
                     reach: Reach::Va(mode),
@@ -427,9 +427,9 @@ impl HighNote {
         }
         let fine_top = mods.algo_routed(&[AlgoOpParams::FINE]);
         Some(HighNote {
-            st: st + f32::from(p.algo.transpose),
+            st: st + f32::from(p.algo().transpose),
             reach: Reach::Formant(SpanReach::of(
-                &p.algo,
+                p.algo(),
                 &mods.algo_levels_routed(),
                 &fine_top,
             )),

@@ -63,7 +63,7 @@ impl SlotKind {
     pub fn of(p: &ParamSnapshot) -> Self {
         match p.engine() {
             EngineType::Algo => Self::Algo,
-            EngineType::Modal => Self::Modal(p.modal.mode),
+            EngineType::Modal => Self::Modal(p.modal().mode),
             EngineType::Tape => Self::Tape,
             EngineType::Va => Self::Va,
             EngineType::Drum => Self::Drum,
@@ -352,11 +352,13 @@ impl EngineSlot {
         self.set_pitch(p, ctx.tune);
         let pool = &mut *ctx.sym;
         match (self, p.pitch.steal_glide()) {
-            (Self::Algo(a), None) => a.note_on(note, vel, &p.algo, sample_rate),
-            (Self::Algo(a), Some(tau)) => a.glide_on(note, vel, &p.algo, sample_rate, tau),
-            (Self::Modal(m), None) => m.note_on(note.get(), vel.get(), &p.modal, sample_rate, pool),
+            (Self::Algo(a), None) => a.note_on(note, vel, p.algo(), sample_rate),
+            (Self::Algo(a), Some(tau)) => a.glide_on(note, vel, p.algo(), sample_rate, tau),
+            (Self::Modal(m), None) => {
+                m.note_on(note.get(), vel.get(), p.modal(), sample_rate, pool)
+            }
             (Self::Modal(m), Some(tau)) => {
-                m.glide_on(note.get(), vel.get(), &p.modal, (sample_rate, tau), pool)
+                m.glide_on(note.get(), vel.get(), p.modal(), (sample_rate, tau), pool)
             }
             // A glide on a sounding engine plays on its own source (ADR
             // 0087: a ringing note keeps what it latched).
@@ -370,14 +372,16 @@ impl EngineSlot {
                 }
                 t.start(
                     note.get(),
-                    &p.tape,
+                    p.tape(),
                     ctx.src,
                     sample_rate,
                     ctx.streams.as_deref_mut(),
                 );
             }
-            (Self::Va(v), None) => v.note_on(note.get(), &p.va, ctx.part, sample_rate),
-            (Self::Va(v), Some(tau)) => v.glide_on(note.get(), &p.va, ctx.part, (sample_rate, tau)),
+            (Self::Va(v), None) => v.note_on(note.get(), p.va(), ctx.part, sample_rate),
+            (Self::Va(v), Some(tau)) => {
+                v.glide_on(note.get(), p.va(), ctx.part, (sample_rate, tau))
+            }
             // A hit starts only from its pad (`DrumEngine::strike`): a note
             // alone names no machine, so it starts nothing.
             (Self::Drum(_), _) => {}
@@ -515,16 +519,16 @@ impl EngineSlot {
         debug_assert_eq!(p.engine(), self.kind().engine());
         self.set_pitch(p, ctx.tune);
         match self {
-            Self::Algo(a) => a.render(out, &p.algo, live, sample_rate, taps),
-            Self::Modal(m) => m.render(out, &p.modal, sample_rate, ctx.sym),
+            Self::Algo(a) => a.render(out, p.algo(), live, sample_rate, taps),
+            Self::Modal(m) => m.render(out, p.modal(), sample_rate, ctx.sym),
             Self::Tape(t) => t.play(
                 out,
-                &p.tape,
+                p.tape(),
                 ctx.src,
                 sample_rate,
                 ctx.streams.as_deref_mut(),
             ),
-            Self::Va(v) => v.render(out, &p.va, sample_rate),
+            Self::Va(v) => v.render(out, p.va(), sample_rate),
             Self::Drum(d) => d.render(out),
         }
     }
@@ -589,9 +593,9 @@ impl EngineSlot {
     pub fn model_cost(&self, p: &ParamSnapshot) -> Cost {
         match self {
             Self::Algo(_) | Self::Drum(_) => Cost::ZERO,
-            Self::Modal(_) => ModalEngine::cost(&p.modal),
-            Self::Tape(_) => TapeEngine::model_cost(&p.tape),
-            Self::Va(_) => VaEngine::cost(&p.va),
+            Self::Modal(_) => ModalEngine::cost(p.modal()),
+            Self::Tape(_) => TapeEngine::model_cost(p.tape()),
+            Self::Va(_) => VaEngine::cost(p.va()),
         }
     }
 
@@ -601,7 +605,7 @@ impl EngineSlot {
     /// 0.4 unit, ADR 0343); nothing for the rest.
     pub fn first_voice(params: &ParamSnapshot) -> Cost {
         match params.engine() {
-            EngineType::Modal if params.modal.mode == ResonatorMode::Modal => BANK_FIRST,
+            EngineType::Modal if params.modal().mode == ResonatorMode::Modal => BANK_FIRST,
             _ => Cost::ZERO,
         }
     }
@@ -611,25 +615,28 @@ impl EngineSlot {
         match p.engine() {
             // A fast pitch route's ramp is the Instrument's to bill, once a
             // publish (private #164, `part_sound::ramps_in`).
-            EngineType::Algo => AlgoEngine::cost(&p.algo, &mods.algo_levels_routed()),
+            EngineType::Algo => AlgoEngine::cost(p.algo(), &mods.algo_levels_routed()),
             EngineType::Modal => {
-                let mut c = ModalEngine::cost(&p.modal);
+                let mut c = ModalEngine::cost(p.modal());
                 // A route, a steal's glide or the pitch wheel (private #437) retunes
                 // each block: any Modal voice may be bent, so all are billed.
                 c = c + pitch_cost(p);
-                if p.modal.mode == ResonatorMode::Sympathetic && chord_routed(mods) {
+                if p.modal().mode == ResonatorMode::Sympathetic && chord_routed(mods) {
                     c = c + ModalEngine::CHORD;
                 }
                 c
             }
             EngineType::Tape if wave_levels(p) && level_billed(p, mods) => {
-                TapeEngine::cost(&p.tape, mods) + COST_WAVE_LEVEL
+                TapeEngine::cost(p.tape(), mods) + COST_WAVE_LEVEL
             }
-            EngineType::Tape => TapeEngine::cost(&p.tape, mods),
+            EngineType::Tape => TapeEngine::cost(p.tape(), mods),
             EngineType::Va => {
                 let when = |on: bool, c: Cost| if on { c } else { Cost::ZERO };
-                VaEngine::cost(&p.va)
-                    + when(noise_billed(p, mods), VaEngine::noise_cost(p.va.noise_kind))
+                VaEngine::cost(p.va())
+                    + when(
+                        noise_billed(p, mods),
+                        VaEngine::noise_cost(p.va().noise_kind),
+                    )
                     + when(wave_routed(mods), COST_WAVE_MOVE)
             }
             // With no kit to read (`Voice::drum_cost` reads one).
@@ -659,13 +666,13 @@ fn wave_routed(mods: &ModState) -> bool {
 
 /// VA's NOISE plays: LEVEL above 0, or a route moves it (ADR 0197).
 fn noise_billed(p: &ParamSnapshot, mods: &ModState) -> bool {
-    p.va.noise > 0.0 || mods.moves_addr(ParamAddr::new(BlockRef::Va, VaParams::NOISE))
+    p.va().noise > 0.0 || mods.moves_addr(ParamAddr::new(BlockRef::Va, VaParams::NOISE))
 }
 
 /// TRANSWAVE: a pitch that moves far enough changes level, a block of four
 /// heads (`COST_WAVE_LEVEL`).
 fn wave_levels(p: &ParamSnapshot) -> bool {
-    p.tape.machine == TapeMachine::Wave
+    p.tape().machine == TapeMachine::Wave
 }
 
 /// Pitch can move past `LEVEL_CENTS` in a note: a glide steal, or PITCH
@@ -719,7 +726,7 @@ fn chord_routed(mods: &ModState) -> bool {
 /// A Modal voice that retunes each block (a PITCH route, a glide):
 /// `ModalEngine::PITCH`, and on SYMP `HALO_PITCH` for its halo's targets.
 fn pitch_cost(p: &ParamSnapshot) -> Cost {
-    if p.modal.mode == ResonatorMode::Sympathetic {
+    if p.modal().mode == ResonatorMode::Sympathetic {
         ModalEngine::PITCH + ModalEngine::HALO_PITCH
     } else {
         ModalEngine::PITCH
@@ -745,11 +752,11 @@ mod tests {
     #[test]
     fn slot_kind_reads_engine_then_mode() {
         for mode in MODES {
-            let mut algo = ParamSnapshot::for_engine(EngineType::Algo);
-            algo.modal.mode = mode;
+            // ALGO holds no MODE: it reads MODAL's neutral STRING.
+            let algo = ParamSnapshot::for_engine(EngineType::Algo);
             assert_eq!(SlotKind::of(&algo), SlotKind::Algo);
             let mut modal = ParamSnapshot::for_engine(EngineType::Modal);
-            modal.modal.mode = mode;
+            modal.modal_mut().expect("a MODAL Sound").mode = mode;
             assert_eq!(SlotKind::of(&modal), SlotKind::Modal(mode));
             assert_eq!(SlotKind::Modal(mode).engine(), EngineType::Modal);
         }

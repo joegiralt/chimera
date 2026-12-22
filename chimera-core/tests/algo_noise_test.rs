@@ -355,7 +355,7 @@ fn a_latched_skirt_bills_over_a_stored_zero() {
 #[test]
 fn boot_built_voices_play_their_own_noise() {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo = nois(104, 111, 0);
+    *s.params.algo_mut().expect("an ALGO Sound") = nois(104, 111, 0);
     let play = |v: usize| {
         let mut r = Rig::at(SR, VoiceIdx::ALL[v], Src::None);
         r.note_on(

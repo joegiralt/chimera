@@ -38,21 +38,47 @@ pub const KEYS: LoopRecipe = LoopRecipe::Harmonics(&[(1, 1.0), (2, 0.25), (3, 0.
 pub const RING_HIGH: LoopRecipe = LoopRecipe::Harmonics(&[(1, 1.0), (3, 0.3)]);
 /// Textbook averages for an adult voice, retuned by ear.
 pub const VOWEL_AH: LoopRecipe = LoopRecipe::Vowel(&[
-    Formant { hz: 730.0, width_hz: 80.0, gain: 1.0 },
-    Formant { hz: 1_090.0, width_hz: 90.0, gain: 0.5 },
-    Formant { hz: 2_440.0, width_hz: 120.0, gain: 0.25 },
+    Formant {
+        hz: 730.0,
+        width_hz: 80.0,
+        gain: 1.0,
+    },
+    Formant {
+        hz: 1_090.0,
+        width_hz: 90.0,
+        gain: 0.5,
+    },
+    Formant {
+        hz: 2_440.0,
+        width_hz: 120.0,
+        gain: 0.25,
+    },
 ]);
 pub const VOWEL_OO: LoopRecipe = LoopRecipe::Vowel(&[
-    Formant { hz: 300.0, width_hz: 60.0, gain: 1.0 },
-    Formant { hz: 870.0, width_hz: 80.0, gain: 0.4 },
-    Formant { hz: 2_240.0, width_hz: 120.0, gain: 0.15 },
+    Formant {
+        hz: 300.0,
+        width_hz: 60.0,
+        gain: 1.0,
+    },
+    Formant {
+        hz: 870.0,
+        width_hz: 80.0,
+        gain: 0.4,
+    },
+    Formant {
+        hz: 2_240.0,
+        width_hz: 120.0,
+        gain: 0.15,
+    },
 ]);
 
 fn level_at(recipe: &LoopRecipe, harmonic: usize, hz: f32) -> f32 {
     match recipe {
-        LoopRecipe::Harmonics(pairs) => {
-            pairs.iter().filter(|(number, _)| usize::from(*number) == harmonic).map(|(_, level)| level).sum()
-        }
+        LoopRecipe::Harmonics(pairs) => pairs
+            .iter()
+            .filter(|(number, _)| usize::from(*number) == harmonic)
+            .map(|(_, level)| level)
+            .sum(),
         LoopRecipe::Vowel(formants) => formants
             .iter()
             .map(|formant| {
@@ -79,7 +105,9 @@ pub fn build(recipe: &LoopRecipe, sounding_hz: f32, out: &mut Period) {
         im[PERIOD_LEN - harmonic] = half;
     }
     inverse(&mut re, &mut im);
-    let peak = re.iter().fold(0.0f32, |most, sample| most.max(sample.abs()));
+    let peak = re
+        .iter()
+        .fold(0.0f32, |most, sample| most.max(sample.abs()));
     let scale = if peak > 0.0 { 32_767.0 / peak } else { 0.0 };
     for (slot, sample) in out.iter_mut().zip(re.iter()) {
         *slot = libm::roundf(sample * scale) as i16;

@@ -244,7 +244,11 @@ fn the_formant_page_joins_either_order() {
     plus(&mut ui, osc_node());
     let was = PartChain::of(&ui.project().part(P0).sound).ordered(AlgoFirst::Operator);
     let mut s = Sound::clone(&ui.project().part(P0).sound);
-    s.params.algo.try_set_kind(1, OpKind::Formant).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(1, OpKind::Formant)
+        .unwrap();
     **ui.project_mut().edit_part(P0).sound = s;
     ui.replaced_for_test(was);
     assert_eq!(ui.page_def().id, ALGO_OP_PAGES[0].id);

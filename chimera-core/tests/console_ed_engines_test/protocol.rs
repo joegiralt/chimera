@@ -230,7 +230,8 @@ fn a_refused_set_to_the_value_it_has_changes_nothing() {
         .edit_part(P1)
         .sound
         .params
-        .tape
+        .tape_mut()
+        .expect("a TAPE Sound")
         .set(TapeEngineParams::MODE, 3.0);
     screen::feed(&mut f.ui, screen::Input::turn(EncoderId::D, -2));
     let held = f.ui.held_choice().map(|s| s.held);

@@ -881,7 +881,7 @@ fn a_voice_through_the_reverb_leaves_a_tail() {
     use chimera_core::params::{EngineType, ParamSnapshot};
     use chimera_core::{MidiNote, Velocity};
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    p.algo = AlgoParams::single(WaveId::TRI);
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::TRI);
     let m = ModState::new();
     let mut voice = Rig::new(SR);
     let mut rv = Box::new(Reverb::new());

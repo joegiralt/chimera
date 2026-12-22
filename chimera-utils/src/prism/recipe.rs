@@ -43,10 +43,26 @@ const PEAK: f32 = 0.9;
 pub const GLASS: AttackRecipe = AttackRecipe {
     name: "GLASS",
     partials: &[
-        Partial { ratio: 1.0, level: 1.0, decay_s: 0.5 },
-        Partial { ratio: 2.76, level: 0.6, decay_s: 0.25 },
-        Partial { ratio: 5.40, level: 0.35, decay_s: 0.12 },
-        Partial { ratio: 8.93, level: 0.2, decay_s: 0.06 },
+        Partial {
+            ratio: 1.0,
+            level: 1.0,
+            decay_s: 0.5,
+        },
+        Partial {
+            ratio: 2.76,
+            level: 0.6,
+            decay_s: 0.25,
+        },
+        Partial {
+            ratio: 5.40,
+            level: 0.35,
+            decay_s: 0.12,
+        },
+        Partial {
+            ratio: 8.93,
+            level: 0.2,
+            decay_s: 0.06,
+        },
     ],
     noise_level: 0.15,
     noise_bp_hz: 6_000.0,
@@ -58,9 +74,21 @@ pub const GLASS: AttackRecipe = AttackRecipe {
 pub const TINE: AttackRecipe = AttackRecipe {
     name: "TINE",
     partials: &[
-        Partial { ratio: 1.0, level: 1.0, decay_s: 0.6 },
-        Partial { ratio: 7.0, level: 0.4, decay_s: 0.05 },
-        Partial { ratio: 15.6, level: 0.15, decay_s: 0.02 },
+        Partial {
+            ratio: 1.0,
+            level: 1.0,
+            decay_s: 0.6,
+        },
+        Partial {
+            ratio: 7.0,
+            level: 0.4,
+            decay_s: 0.05,
+        },
+        Partial {
+            ratio: 15.6,
+            level: 0.15,
+            decay_s: 0.02,
+        },
     ],
     noise_level: 0.08,
     noise_bp_hz: 3_000.0,
@@ -71,19 +99,45 @@ pub const TINE: AttackRecipe = AttackRecipe {
 
 /// Textbook averages for an adult voice, retuned by ear.
 pub const VOWEL_AH: [Formant; 3] = [
-    Formant { hz: 730.0, width_hz: 80.0, gain: 1.0 },
-    Formant { hz: 1_090.0, width_hz: 90.0, gain: 0.5 },
-    Formant { hz: 2_440.0, width_hz: 120.0, gain: 0.25 },
+    Formant {
+        hz: 730.0,
+        width_hz: 80.0,
+        gain: 1.0,
+    },
+    Formant {
+        hz: 1_090.0,
+        width_hz: 90.0,
+        gain: 0.5,
+    },
+    Formant {
+        hz: 2_440.0,
+        width_hz: 120.0,
+        gain: 0.25,
+    },
 ];
 
 pub const VOWEL_OO: [Formant; 3] = [
-    Formant { hz: 300.0, width_hz: 60.0, gain: 1.0 },
-    Formant { hz: 870.0, width_hz: 80.0, gain: 0.4 },
-    Formant { hz: 2_240.0, width_hz: 120.0, gain: 0.15 },
+    Formant {
+        hz: 300.0,
+        width_hz: 60.0,
+        gain: 1.0,
+    },
+    Formant {
+        hz: 870.0,
+        width_hz: 80.0,
+        gain: 0.4,
+    },
+    Formant {
+        hz: 2_240.0,
+        width_hz: 120.0,
+        gain: 0.15,
+    },
 ];
 
 fn scale_to_peak(samples: &mut [f32]) {
-    let peak = samples.iter().fold(0.0f32, |most, sample| most.max(sample.abs()));
+    let peak = samples
+        .iter()
+        .fold(0.0f32, |most, sample| most.max(sample.abs()));
     if peak > 0.0 {
         samples.iter_mut().for_each(|sample| *sample *= PEAK / peak);
     }
@@ -104,7 +158,9 @@ pub fn render_attack(recipe: &AttackRecipe, root_hz: f32) -> Arc<[f32]> {
                 .iter()
                 .filter(|partial| root_hz * partial.ratio < TOP_HZ)
                 .map(|partial| {
-                    partial.level * (TAU * root_hz * partial.ratio * at_s).sin() * (-at_s / partial.decay_s).exp()
+                    partial.level
+                        * (TAU * root_hz * partial.ratio * at_s).sin()
+                        * (-at_s / partial.decay_s).exp()
                 })
                 .sum();
             let white = rng.uniform() as f32 * 2.0 - 1.0;
@@ -130,7 +186,9 @@ pub fn render_harmonics(levels: &[(usize, f32)], note_hz: f32) -> Vec<f32> {
             let turn = idx as f32 / WAVE_LEN as f32;
             levels
                 .iter()
-                .filter(|(harmonic, _)| (*harmonic as f32) * note_hz < TOP_HZ && *harmonic < WAVE_LEN / 2)
+                .filter(|(harmonic, _)| {
+                    (*harmonic as f32) * note_hz < TOP_HZ && *harmonic < WAVE_LEN / 2
+                })
                 .map(|(harmonic, level)| level * (TAU * *harmonic as f32 * turn).sin())
                 .sum()
         })
@@ -147,7 +205,9 @@ pub fn render_vowel(formants: &[Formant], note_hz: f32) -> Vec<f32> {
             let at_hz = harmonic as f32 * note_hz;
             let level = formants
                 .iter()
-                .map(|formant| formant.gain * (-((at_hz - formant.hz) / formant.width_hz).powi(2)).exp())
+                .map(|formant| {
+                    formant.gain * (-((at_hz - formant.hz) / formant.width_hz).powi(2)).exp()
+                })
                 .sum();
             (harmonic, level)
         })
@@ -159,7 +219,9 @@ pub fn render_vowel(formants: &[Formant], note_hz: f32) -> Vec<f32> {
 /// for a held chord at any key); the tone's band-pass shapes it into breath.
 pub fn render_breath(seed: u32) -> Arc<[f32]> {
     let mut rng = Rng::new(seed);
-    let mut noise: Vec<f32> = (0..6 * RATE as usize).map(|_| rng.uniform() as f32 * 2.0 - 1.0).collect();
+    let mut noise: Vec<f32> = (0..6 * RATE as usize)
+        .map(|_| rng.uniform() as f32 * 2.0 - 1.0)
+        .collect();
     scale_to_peak(&mut noise);
     noise.into()
 }
@@ -167,7 +229,18 @@ pub fn render_breath(seed: u32) -> Arc<[f32]> {
 /// A flute's breathy chiff: mostly noise, a faint fundamental.
 pub const CHIFF: AttackRecipe = AttackRecipe {
     name: "CHIFF",
-    partials: &[Partial { ratio: 1.0, level: 0.3, decay_s: 0.08 }, Partial { ratio: 2.0, level: 0.15, decay_s: 0.04 }],
+    partials: &[
+        Partial {
+            ratio: 1.0,
+            level: 0.3,
+            decay_s: 0.08,
+        },
+        Partial {
+            ratio: 2.0,
+            level: 0.15,
+            decay_s: 0.04,
+        },
+    ],
     noise_level: 1.0,
     noise_bp_hz: 2_500.0,
     noise_q: 0.8,
@@ -179,9 +252,21 @@ pub const CHIFF: AttackRecipe = AttackRecipe {
 pub const WOOD: AttackRecipe = AttackRecipe {
     name: "WOOD",
     partials: &[
-        Partial { ratio: 1.0, level: 1.0, decay_s: 0.12 },
-        Partial { ratio: 3.93, level: 0.5, decay_s: 0.04 },
-        Partial { ratio: 9.0, level: 0.25, decay_s: 0.015 },
+        Partial {
+            ratio: 1.0,
+            level: 1.0,
+            decay_s: 0.12,
+        },
+        Partial {
+            ratio: 3.93,
+            level: 0.5,
+            decay_s: 0.04,
+        },
+        Partial {
+            ratio: 9.0,
+            level: 0.25,
+            decay_s: 0.015,
+        },
     ],
     noise_level: 0.2,
     noise_bp_hz: 1_200.0,

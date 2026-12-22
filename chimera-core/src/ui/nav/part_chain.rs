@@ -26,7 +26,7 @@ fn ops_chain(formant: bool) -> Option<&'static ChainDef2> {
 impl PartChain {
     pub fn of(sound: &Sound) -> PartChain {
         match Self::base(sound.engine()) {
-            PartChain::Algo if sound.params.algo.kinds().any_formant() => PartChain::AlgoFormant,
+            PartChain::Algo if sound.params.algo().kinds().any_formant() => PartChain::AlgoFormant,
             c => c,
         }
     }

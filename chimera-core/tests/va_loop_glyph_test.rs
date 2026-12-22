@@ -23,7 +23,13 @@ fn va_ui(mode: VaMode, blend: f32, wave: f32, shape: f32) -> chimera_core::ui::U
     let mut ui = stack_ui();
     load_init(&mut ui, EngineType::Va);
     {
-        let va = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound.params.va;
+        let va = ui
+            .project_mut()
+            .edit_part(PartId::ALL[0])
+            .sound
+            .params
+            .va_mut()
+            .expect("a VA Sound");
         va.mode = mode;
         va.amount = blend;
         va.wave[0] = wave;
@@ -88,7 +94,8 @@ fn modes_glyph_switches_with_mode_not_through_the_ones_between() {
         .edit_part(PartId::ALL[0])
         .sound
         .params
-        .va
+        .va_mut()
+        .expect("a VA Sound")
         .mode = VaMode::LoopFm;
     ui.update(UiTick::for_test());
     assert!(
@@ -113,7 +120,8 @@ fn blends_ends_follow_mode_as_stored() {
         .edit_part(PartId::ALL[0])
         .sound
         .params
-        .va
+        .va_mut()
+        .expect("a VA Sound")
         .mode = VaMode::LoopFm;
     ui.update(UiTick::for_test());
     match ui.shown_gauge() {

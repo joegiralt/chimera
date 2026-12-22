@@ -24,8 +24,8 @@ use blocks::{is_table, reads_one, silent, tables};
 use formant::formant_tick_ref;
 use formant::{FormantRamps, run_formant, run_moving};
 use noise::run_noise;
-pub use run::sine;
 pub(crate) use run::read;
+pub use run::sine;
 use run::{from_fn, pick2, run_one, run_pair};
 
 /// Phase swing, in cycles, of a full-scale modulator at weight 1.

@@ -116,7 +116,7 @@ chimera-core/tests/midi_ui_door_test.rs 1
 chimera-core/tests/mixer_page_test.rs 3
 chimera-core/tests/modal_resonator_test/damp.rs 3
 chimera-core/tests/modal_resonator_test/tuning.rs 2
-chimera-core/tests/modulatable_test.rs 3
+chimera-core/tests/modulatable_test.rs 2
 chimera-core/tests/nav_test.rs 2
 chimera-core/tests/nrpn_chart_test.rs 1
 chimera-core/tests/orbit_capture_test.rs 1

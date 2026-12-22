@@ -552,15 +552,15 @@ fn tron_pad_stops_at_key_up() {
 
 fn decoded(entries: &[(u8, u32)]) -> P {
     let mut s = Sound::init(EngineType::Tape);
-    s.params.tape.position = 0.4;
-    s.params.tape.size = 0.5;
+    s.params.tape_mut().expect("a TAPE Sound").position = 0.4;
+    s.params.tape_mut().expect("a TAPE Sound").size = 0.5;
     let mut payload = vec![34u8];
     for &(id, code) in entries {
         payload.push(id);
         payload.extend_from_slice(&code.to_le_bytes());
     }
     decode_block(&payload, MIGRATIONS, TRANSLATIONS, Some(&mut s.params)).unwrap();
-    s.params.tape
+    *s.params.tape()
 }
 
 #[test]

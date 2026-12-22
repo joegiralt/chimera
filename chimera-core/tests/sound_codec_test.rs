@@ -515,12 +515,15 @@ fn a_block_record_twice_is_corrupt() {
 
 /// The frozen base, pinned per engine. A sparse file omits every param at
 /// neutral, so a change here moves every saved Sound: it needs a migration.
+/// Another engine's Sound reads ALGO's INIT RR 5 (ADR 0413).
 #[test]
 fn neutral_is_a_contract() {
     let golden = include_str!("fixtures/neutral_v1.txt");
     for e in EngineType::ALL {
+        let rr = ["rr: 5,", "rr: 8,"][usize::from(e == EngineType::Algo)];
         let want = golden
             .replace("engine: ENGINE,", &format!("engine: {e:?},"))
+            .replace("rr: 8,", rr)
             .replace(
                 "kind: Svf,",
                 &format!(
@@ -791,15 +794,12 @@ fn worst(e: EngineType) -> (Sound, usize) {
     (s, stuck)
 }
 
-/// 16 + 5 (`Engine`) + 20 × 5 (block heads) + 293 × 5 (params, OUT WIDTH among them, ADR 0294) + 164
-/// (`Registry`) + 37 (`ModDests`) + 644 (`Routes`, the fixed columns'
-/// among them) + 36 (`TapRoutes`) + 14 (`SourceRef`) + 148 (`ZoneTune`,
-/// 24 zones) + 133 (`Bindings`, 16 entries) + 244 (`PerfRoutes`, private #514
-/// and SLIDE's, ADR 0252) = 3 006 B, less 5 B for each param that has nowhere to move.
-/// TAPE's SLICE is on hold (`slice_in_play`): every code loads OFF, so a
-/// Sound never stores one, 5 B under it.
-/// A new param moves it: raise
-/// `MAX_SOUND_COST` with it.
+/// ALGO's, the largest (a Sound holds one engine's settings, ADR 0413): 16 + 5 (`Engine`) +
+/// 17 × 5 (block heads) + 239 × 5 (params, OUT WIDTH among them, ADR 0294) + 164 (`Registry`) +
+/// 37 (`ModDests`) + 644 (`Routes`, the fixed columns' among them) + 36 (`TapRoutes`) + 14
+/// (`SourceRef`) + 148 (`ZoneTune`, 24 zones) + 133 (`Bindings`, 16 entries) + 244 (`PerfRoutes`,
+/// private #514 and SLIDE's, ADR 0252) = 2 721 B, less 5 B for each param that has nowhere to
+/// move. A new param moves it: raise `MAX_SOUND_COST` with it.
 #[test]
 fn sparse_bound() {
     let mut most = 0;
@@ -810,7 +810,7 @@ fn sparse_bound() {
         assert!(c <= MAX_SOUND_COST, "{e:?} {c}");
         most = most.max(c + 5 * stuck);
     }
-    assert_eq!(most, 3006);
+    assert_eq!(most, 2721);
     assert_eq!(MAX_SOUND_COST, most.next_multiple_of(16));
 }
 

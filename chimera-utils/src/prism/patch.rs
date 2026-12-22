@@ -73,7 +73,10 @@ pub fn play(patch: &Patch, phrase: &Phrase) -> Take {
         for &(start_s, note, vel, len_s) in &phrase.notes {
             if block_of(start_s) == block {
                 let release_block = block_of(start_s + len_s);
-                sounding.extend(patch.tones.iter().map(|params| Sounding { tone: Tone::start(params, note, vel), release_block }));
+                sounding.extend(patch.tones.iter().map(|params| Sounding {
+                    tone: Tone::start(params, note, vel),
+                    release_block,
+                }));
             }
         }
         for held in &mut sounding {
@@ -97,8 +100,10 @@ pub fn play(patch: &Patch, phrase: &Phrase) -> Take {
         }
         let mut ret = Stereo::SILENT;
         bus.process(&mut sends, &fx, Tempo::DEFAULT, SAMPLE_RATE, &mut ret);
-        take.left.extend((0..BLOCK_SIZE).map(|idx| dry_l[idx] + ret.l[idx]));
-        take.right.extend((0..BLOCK_SIZE).map(|idx| dry_r[idx] + ret.r[idx]));
+        take.left
+            .extend((0..BLOCK_SIZE).map(|idx| dry_l[idx] + ret.l[idx]));
+        take.right
+            .extend((0..BLOCK_SIZE).map(|idx| dry_r[idx] + ret.r[idx]));
     }
     take
 }

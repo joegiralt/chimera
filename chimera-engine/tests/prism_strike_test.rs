@@ -20,7 +20,11 @@ fn play(recipe: &'static StrikeRecipe, note_hz: f32, blocks: usize) -> (Vec<f32>
 
 fn pure(ratio: f32) -> &'static StrikeRecipe {
     Box::leak(Box::new(StrikeRecipe {
-        partials: Box::leak(Box::new([Partial { ratio, level: 1.0, decay_s: 1.0 }])),
+        partials: Box::leak(Box::new([Partial {
+            ratio,
+            level: 1.0,
+            decay_s: 1.0,
+        }])),
         noise_level: 0.0,
         noise_hz: 1_000.0,
         noise_q: 1.0,
@@ -31,7 +35,10 @@ fn pure(ratio: f32) -> &'static StrikeRecipe {
 }
 
 fn crossings(signal: &[f32]) -> usize {
-    signal.windows(2).filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0).count()
+    signal
+        .windows(2)
+        .filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0)
+        .count()
 }
 
 /// Power at `hz` by Goertzel, Hann-windowed so strong partials do not
@@ -55,7 +62,11 @@ fn strike_is_finished_by_its_length() {
     let (out, done) = play(&GLASS, C4, blocks);
     assert!(done, "not done after {blocks} blocks");
     let end = (0.15 * 48_000.0) as usize;
-    assert!(out[end - 8..end].iter().all(|sample| sample.abs() < 1e-3), "{:?}", &out[end - 8..end]);
+    assert!(
+        out[end - 8..end].iter().all(|sample| sample.abs() < 1e-3),
+        "{:?}",
+        &out[end - 8..end]
+    );
     assert!(out[end..].iter().all(|&sample| sample == 0.0));
 }
 
@@ -73,11 +84,15 @@ fn strike_tracks_pitch() {
 fn no_partial_above_top() {
     let c8 = 4_186.0;
     // GLASS with its noise silenced: the burst is broadband by design.
-    let tonal: &'static StrikeRecipe = Box::leak(Box::new(StrikeRecipe { noise_level: 0.0, ..GLASS }));
+    let tonal: &'static StrikeRecipe = Box::leak(Box::new(StrikeRecipe {
+        noise_level: 0.0,
+        ..GLASS
+    }));
     let (out, _) = play(tonal, c8, 64);
     // GLASS's 5.40 partial would sit at 22.6 kHz, its 8.93 one alias down.
     let folded = 48_000.0 - 8.93 * c8;
-    let total: f32 = out.iter().map(|sample| sample * sample).sum::<f32>() * out.len() as f32 / 2.0 * 0.375;
+    let total: f32 =
+        out.iter().map(|sample| sample * sample).sum::<f32>() * out.len() as f32 / 2.0 * 0.375;
     for hz in [5.40 * c8, folded] {
         let db = 10.0 * (power_at(&out, hz) / total).log10();
         assert!(db < -80.0, "{hz:.0} Hz at {db:.1} dB");

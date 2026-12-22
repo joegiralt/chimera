@@ -397,11 +397,15 @@ pub fn audio(r: &SourceRecipe, dir: &Path) -> Result<Option<Mono>, String> {
             morph,
         }) => {
             let mut s = chimera_sound(sound)?;
-            if let Some(m) = modal {
-                s.params.modal.mode = *m;
+            if let (Some(m), Some(own)) = (modal, s.params.modal_mut()) {
+                own.mode = *m;
             }
             let sweep: &dyn Fn(f32, &mut chimera_core::params::ParamSnapshot) = if *morph {
-                &|t, p| p.algo.morph = (127.0 * t.min(1.0)) as u8
+                &|t, p| {
+                    if let Some(algo) = p.algo_mut() {
+                        algo.morph = (127.0 * t.min(1.0)) as u8;
+                    }
+                }
             } else {
                 &|_, _| {}
             };
@@ -642,7 +646,7 @@ pub fn tape_sound(s: &SoundRecipe, head: &SourceHead) -> Sound {
     snd.params.filter.stability = 1.0;
     snd.name = s.name;
     snd.pick_source(head, None);
-    let t = &mut snd.params.tape;
+    let t = snd.params.tape_mut().expect("a TAPE Sound");
     t.machine = s.machine;
     t.direction = s.direction;
     // The machine's own, FORWARD's FADE holding, then TRON.

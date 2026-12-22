@@ -49,7 +49,7 @@ fn every_engine_and_every_effect() -> AudioShared {
     let mut s = AudioShared::default();
     *s.parts[0].params = tri();
     *s.parts[1].params = ParamSnapshot::for_engine(EngineType::Algo);
-    let a = &mut s.parts[1].params.algo;
+    let a = s.parts[1].params.algo_mut().expect("an ALGO Sound");
     a.try_set_algs(AlgoId::A14, AlgoId::A22).unwrap();
     a.morph = 64;
     for i in 0..6 {
@@ -64,9 +64,9 @@ fn every_engine_and_every_effect() -> AudioShared {
             .unwrap();
     }
     *s.parts[2].params = ParamSnapshot::for_engine(EngineType::Modal);
-    s.parts[2].params.modal.mode = ResonatorMode::String;
+    s.parts[2].params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
     *s.parts[3].params = ParamSnapshot::for_engine(EngineType::Modal);
-    s.parts[3].params.modal.mode = ResonatorMode::Sympathetic;
+    s.parts[3].params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Sympathetic;
     for part in &mut s.parts[..4] {
         part.params.out.sends = [SendLevel::new(0.3); FX_SENDS];
     }
@@ -160,7 +160,9 @@ fn voice_built_in_place_renders_like_new_for_every_engine() {
     for engine in EngineType::ALL {
         for mode in modes {
             let mut params = ParamSnapshot::for_engine(engine);
-            params.modal.mode = mode;
+            if let Some(modal) = params.modal_mut() {
+                modal.mode = mode;
+            }
             let (mut pa, mut pb) = (SymPool::boxed(), SymPool::boxed());
             let mut a = Box::new(Voice::new(SR));
             let mut slot = poisoned::<Voice>();

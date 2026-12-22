@@ -449,7 +449,7 @@ fn nan_is_safe_and_the_note_ends() {
     }
     // The voice: its VCA lets SCRUB go (`release_by`), and it ends.
     let mut s = chimera_core::preset::Sound::init(chimera_core::params::EngineType::Tape);
-    s.params.tape = scrub();
+    *s.params.tape_mut().expect("a TAPE Sound") = scrub();
     let mut r = common::rig::Rig::with_source(SR, &held);
     let on = chimera_core::MidiNote::new(64).unwrap();
     r.note_on(on, chimera_core::Velocity::new(100).unwrap(), &s.params);

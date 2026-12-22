@@ -169,10 +169,10 @@ impl Credit {
             return Credit::NONE;
         }
         let routed = mods.algo_levels_routed();
-        let kinds = params.algo.kinds();
+        let kinds = params.algo().kinds();
         let sounding = || {
             params
-                .algo
+                .algo()
                 .ops
                 .iter()
                 .zip(routed)

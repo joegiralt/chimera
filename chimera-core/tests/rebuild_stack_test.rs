@@ -16,7 +16,7 @@ use chimera_hal::BLOCK_SIZE;
 
 fn modal(mode: ResonatorMode) -> ParamSnapshot {
     let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-    p.modal.mode = mode;
+    p.modal_mut().expect("a MODAL Sound").mode = mode;
     p
 }
 

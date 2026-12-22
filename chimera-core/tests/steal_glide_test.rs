@@ -82,7 +82,7 @@ fn part(engine: EngineType, mode: Option<ResonatorMode>, steal: Steal) -> AudioS
     let mut shared = AudioShared::default();
     let mut p = ParamSnapshot::for_engine(engine);
     if let Some(m) = mode {
-        p.modal.mode = m;
+        p.modal_mut().expect("a MODAL Sound").mode = m;
     }
     p.pitch.steal = steal;
     // The Parts carry INIT's wheel route: LFO 1 at its rest.
@@ -368,7 +368,11 @@ fn a_fast_glide_down_carries_the_old_ring() {
             rig.run(&shared, 40, &mut out, &mut ratios);
             rig.inst.handle(off(0, 72), &shared);
             rig.run(&shared, 4, &mut out, &mut ratios);
-            shared.parts[0].params.modal.excite = 0.0;
+            shared.parts[0]
+                .params
+                .modal_mut()
+                .expect("a MODAL Sound")
+                .excite = 0.0;
             rig.inst.handle(on(0, 36), &shared);
             let before = common::rms(&out[out.len() - BLOCK_SIZE..]);
             out.clear();

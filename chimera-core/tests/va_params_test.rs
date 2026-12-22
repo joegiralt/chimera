@@ -60,8 +60,8 @@ fn every_param_declares_its_motion() {
 
 #[test]
 fn all_fourteen_round_trip_on_disk() {
-    let mut s = Sound::init(EngineType::Algo);
-    s.params.va = VaParams {
+    let mut s = Sound::init(EngineType::Va);
+    *s.params.va_mut().expect("a VA Sound") = VaParams {
         wave: [0.1, 0.9],
         shape: [0.3, 0.7],
         coarse: [-24, 24],
@@ -91,7 +91,7 @@ fn all_fourteen_round_trip_on_disk() {
         if apply { d.commit() } else { d.end() }.unwrap();
     }
     assert!(got.bits_eq(&s));
-    assert_eq!(got.params.va, s.params.va);
+    assert_eq!(got.params.va(), s.params.va());
 }
 
 #[test]

@@ -242,7 +242,7 @@ fn max_has_no_dc_at_the_voice() {
     use chimera_core::{MidiNote, Velocity};
     for (w1, w2) in [(SAW, SAW), (0.0, SAW), (1.0, 0.0)] {
         let mut s = Sound::init(EngineType::Va);
-        s.params.va = VaParams {
+        *s.params.va_mut().expect("a VA Sound") = VaParams {
             wave: [w1, w2],
             ..max(1.0)
         };

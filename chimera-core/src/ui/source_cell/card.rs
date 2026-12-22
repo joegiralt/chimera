@@ -45,7 +45,7 @@ fn moved_heads(p: &Project, ready: impl Fn(SourceId, &Heads) -> bool) -> Option<
         let first = !seen.contains(id);
         seen = seen.with(id);
         let staged = head_table(pool.held(r)?)?;
-        let want = heads_for(r, &sound.params.tape).ok()?;
+        let want = heads_for(r, sound.params.tape()).ok()?;
         let moved =
             first && !staged.is_empty() && !staged.iter().eq(want.as_slice().iter().copied());
         (moved && ready(id, &want)).then_some((id, want))
@@ -139,7 +139,7 @@ impl SourceCell {
             _ => None,
         };
         let Offered { kept, stands } = silent::offered(steps, p, part, at, &self.heads, card);
-        let picky = p.part(part).sound.params.tape.takes().picky();
+        let picky = p.part(part).sound.params.tape().takes().picky();
         let on = detents > 0;
         let mut next = match (on, stands) {
             (true, None) => Some(0),
@@ -231,7 +231,7 @@ impl SourceCell {
     /// `part`'s machine plays card file `head` of `size` B.
     #[inline(always)]
     fn offers(&self, project: &Project, part: PartId, head: &SourceHead, size: u32) -> bool {
-        let tape = &project.part(part).sound.params.tape;
+        let tape = project.part(part).sound.params.tape();
         let cost = card_cost(size).unwrap_or_default();
         silent::offers_card(tape, cost, Some(head))
     }
@@ -245,7 +245,7 @@ impl SourceCell {
             return;
         };
         let stem = head.sref.stem();
-        let takes = p.part(part).sound.params.tape.takes();
+        let takes = p.part(part).sound.params.tape().takes();
         let (detents, last, now) = match plays {
             true => (
                 detents - detents.signum(),
@@ -317,7 +317,7 @@ impl SourceCell {
         }
         let head = self.heads.get(stem)?;
         let sound = &p.part(part).sound;
-        let mut t: TapeEngineParams = sound.params.tape;
+        let mut t: TapeEngineParams = *sound.params.tape();
         if sound.source_ref() != Some(head.sref) {
             (t.start, t.end) = self.memo.get(stem).map_or((0.0, 1.0), |m| (m.start, m.end));
         }

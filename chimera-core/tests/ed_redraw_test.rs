@@ -71,7 +71,12 @@ fn an_ed_set_on_morph_moves_its_glyph_and_the_diagram() {
         frame(&mut f.ui, &mut fb);
     }
     assert_eq!(
-        f.ui.project().part(PartId::ALL[0]).sound.params.algo.morph,
+        f.ui.project()
+            .part(PartId::ALL[0])
+            .sound
+            .params
+            .algo()
+            .morph,
         100
     );
     assert_eq!(f.ui.focused_slot(), 2, "MORPH's cell takes the focus");
@@ -107,7 +112,12 @@ fn another_parts_set_leaves_the_focus() {
         chimera_core::ui::block_registry::ALGO_ALG.id
     );
     assert_eq!(
-        f.ui.project().part(PartId::ALL[0]).sound.params.algo.morph,
+        f.ui.project()
+            .part(PartId::ALL[0])
+            .sound
+            .params
+            .algo()
+            .morph,
         100
     );
     assert_eq!(f.ui.focused_slot(), 0);

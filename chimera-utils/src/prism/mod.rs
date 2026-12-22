@@ -7,15 +7,15 @@
 
 pub mod tone;
 
+pub mod recipe;
 #[cfg(test)]
 mod tone_test;
-pub mod recipe;
 
+pub mod classics;
+pub mod patch;
 #[cfg(test)]
 mod recipe_test;
-pub mod patch;
 pub mod sounds;
-pub mod classics;
 
 #[cfg(test)]
 mod patch_test;
@@ -28,18 +28,29 @@ use tone::Tone;
 const LETTERS: [char; 4] = ['a', 'b', 'c', 'd'];
 
 fn write(path: &Path, take: &Take) -> Result<(), String> {
-    let spec = hound::WavSpec { channels: 2, sample_rate: 48_000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
-    let mut writer = hound::WavWriter::create(path, spec).map_err(|err| format!("{}: {err}", path.display()))?;
+    let spec = hound::WavSpec {
+        channels: 2,
+        sample_rate: 48_000,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut writer =
+        hound::WavWriter::create(path, spec).map_err(|err| format!("{}: {err}", path.display()))?;
     for (left, right) in take.left.iter().zip(&take.right) {
         for sample in [left, right] {
-            writer.write_sample((sample * 32_767.0).round() as i16).map_err(|err| err.to_string())?;
+            writer
+                .write_sample((sample * 32_767.0).round() as i16)
+                .map_err(|err| err.to_string())?;
         }
     }
     writer.finalize().map_err(|err| err.to_string())
 }
 
 fn peak(take: &Take) -> f32 {
-    take.left.iter().chain(&take.right).fold(0.0f32, |most, sample| most.max(sample.abs()))
+    take.left
+        .iter()
+        .chain(&take.right)
+        .fold(0.0f32, |most, sample| most.max(sample.abs()))
 }
 
 /// Host ns a tone-sample for one table tone with its filter on, best of five.
@@ -72,10 +83,23 @@ pub fn run(args: &[String]) -> Result<(), String> {
             return Err(format!("{} clips at {loudest}", patch.name));
         }
         write(&dir.join(format!("{}.wav", patch.name)), &take)?;
-        println!("{} peak {:.1} dBFS most tones {}", patch.name, 20.0 * loudest.log10(), take.most_tones);
+        println!(
+            "{} peak {:.1} dBFS most tones {}",
+            patch.name,
+            20.0 * loudest.log10(),
+            take.most_tones
+        );
         for (idx, solo_tone) in patch.tones.iter().enumerate() {
-            let solo = Patch { tones: vec![solo_tone.clone()], name: patch.name, chorus: patch.chorus, reverb: patch.reverb };
-            write(&dir.join(format!("{}_{}.wav", patch.name, LETTERS[idx])), &play(&solo, &phrase))?;
+            let solo = Patch {
+                tones: vec![solo_tone.clone()],
+                name: patch.name,
+                chorus: patch.chorus,
+                reverb: patch.reverb,
+            };
+            write(
+                &dir.join(format!("{}_{}.wav", patch.name, LETTERS[idx])),
+                &play(&solo, &phrase),
+            )?;
         }
     }
     println!("tone ns/sample {:.1}", tone_ns(&sounds::brass()));

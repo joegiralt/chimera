@@ -297,7 +297,7 @@ pub(super) fn stream_sources(
             .into_iter()
             .map(|q| &p.part(q).sound)
             .find(|x| x.engine() == crate::params::EngineType::Tape && x.source_ref() == Some(e.r))
-            .map(|x| x.params.tape);
+            .map(|x| x.params.tape());
         let Some(tape) = tape else { continue };
         let runs = match s.runs(r.volume(), crate::storage::source_file(e.r)) {
             Ok(runs) => runs,
@@ -328,7 +328,7 @@ pub(super) fn stream_sources(
                 continue;
             }
         };
-        let heads = match load_kind(&head, p.pool.free(), &tape) {
+        let heads = match load_kind(&head, p.pool.free(), tape) {
             LoadKind::Streamed(heads) => heads,
             LoadKind::Refused(why) => {
                 p.pool.mark_absent(id, Absence::NeedsRam(why));
@@ -432,7 +432,7 @@ fn part_heads(
         return;
     };
     if heads[k].is_none() {
-        heads[k] = crate::stream::stage::heads_in(r, &stage.params.tape)
+        heads[k] = crate::stream::stage::heads_in(r, stage.params.tape())
             .ok()
             .and_then(|h| {
                 super::HeadsCost::of(Cost::of(super::super::sources::SOURCE_HEAD + h.held_len()))

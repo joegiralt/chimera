@@ -513,7 +513,7 @@ impl UiState {
             }
             // Its machine's or DIRECTION's knob writes too (bank 2's,
             // `walk::tape_writes_in`).
-            cost += crate::bank2::ui_door(|u| u.tape_writes(turn, &s.params.tape)).unwrap_or(0);
+            cost += crate::bank2::ui_door(|u| u.tape_writes(turn, s.params.tape())).unwrap_or(0);
         }
         Some(cost)
     }

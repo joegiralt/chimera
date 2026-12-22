@@ -43,7 +43,7 @@ fn render(e: &mut EngineSlot, p: &ParamSnapshot, pool: &mut SymPool, blocks: usi
     let mut peak = 0.0f32;
     let none = GateView::empty();
     for _ in 0..blocks {
-        let live = AlgoLive::from_params(&p.algo);
+        let live = AlgoLive::from_params(p.algo());
         e.render(
             &mut out,
             p,
@@ -85,7 +85,7 @@ fn every_engine_renders_per_its_expectation() {
             e.render(
                 &mut out,
                 &p,
-                &AlgoLive::from_params(&p.algo),
+                &AlgoLive::from_params(p.algo()),
                 SR,
                 &mut c,
                 &mut TapRows::new([false; 2]),
@@ -101,8 +101,8 @@ fn every_engine_renders_per_its_expectation() {
 fn modal_row_no_amp_env_and_lives_until_modes_decay() {
     let kind = EngineType::Modal;
     let mut p = params(kind);
-    p.modal.mode = ResonatorMode::Modal;
-    p.modal.damp = 0.0;
+    p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
+    p.modal_mut().expect("a MODAL Sound").damp = 0.0;
     let mut pool = SymPool::boxed();
     let mut e = EngineSlot::new(SlotKind::of(&p));
     assert!(!e.is_active());
