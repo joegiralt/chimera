@@ -18,7 +18,7 @@
 - Bank 1 is frozen: only the engine/block variants, disk codes, param specs and the door stub; its growth is measured and approved by the owner before merge (ADR 0198). `just check-bank1` must pass.
 - Bank 2 keeps 8 KB free (`tools/bank2-budget.txt`); every PRISM function carries its own `.bank2_prism.*` link section, as NIMBLE's do.
 - No sample data in flash and no reserved RAM: strikes play live from recipes; recipe loops are built per note into the voice (owner, 2026-12-22, replacing the 48 KB reservation).
-- `Voice` stays 6,760 B: `PrismEngine` must not be larger than the largest engine today (`memory_budget_test.rs`).
+- `Voice` does not grow: `PrismEngine` must not be larger than the largest engine today, and PRISM's settings live in the shared engine settings of Task 4b (`memory_budget_test.rs`, `snapshot_is_small`).
 - No heap, no blocking, no allocation in the audio path; no `unsafe` without `// SAFETY:`.
 - Every cutoff and level glides: coefficients and levels move per sample, never per block (owner rule, "filter never steppy").
 - Clean room: no ported code; credit a known technique to its paper in a comment.
@@ -112,6 +112,24 @@
 - [ ] **Step 3:** Implement the four files.
 - [ ] **Step 4:** Run → PASS. Record host ns per tone-sample (ignored `tone_cost` test, `--release`) in the ledger.
 - [ ] **Step 5:** Commit `PRISM: the tone`.
+
+### Task 4b: Engine settings share their bytes (chimera#133)
+
+Owner, 2026-12-22: PRISM's tone settings do not fit beside the other engines' in every `ParamSnapshot` copy (at its 688 B guard, ~20 copies); a Sound uses one engine, so the engines' settings become one enum. Sound-identical refactor, before Task 5.
+
+**Files:**
+- Modify: `chimera-engine/src/params.rs` (`pub enum EngineParams { Algo(AlgoParams), Modal(ModalParams), Tape(TapeEngineParams), Va(VaParams), Drum }`; `ParamSnapshot` loses `engine`, `algo`, `modal`, `tape`, `va` and gains `engine_params: EngineParams`; `engine()` derives from the variant; `for_engine` builds the variant), each engine params file (a `pub const DEFAULT` replacing its non-const `Default` body, so neutral statics exist), every reader and writer the compiler names
+- Create: `docs/adr/0413-engine-settings-share-their-bytes.md`
+- Test: `chimera-core/tests/block_test.rs` (`snapshot_is_small` bound lowered), `chimera-core/tests/engine_params_test.rs`
+
+**Interfaces:**
+- Produces: `ParamSnapshot::algo(&self) -> &AlgoParams` (another engine's Sound reads `&AlgoParams::DEFAULT`), `algo_mut(&mut self) -> Option<&mut AlgoParams>` (`None` for another engine), the same for `modal`, `tape`, `va`; `block`/`block_mut` return `None` for another engine's blocks, so a Sound that stores a foreign block loads it as lossy and skips it.
+
+- [ ] **Step 1:** ADR 0413, `Accepted (2026-12-22)` (owner), applies to `params.rs` and the engine params; MUST: one engine's settings per snapshot; foreign reads neutral, foreign writes refused.
+- [ ] **Step 2: Failing tests:** `engine_params_test.rs`: `foreign_block_is_refused` (`block_mut(BlockRef::TapeEngine)` on an ALGO snapshot is `None`), `foreign_read_is_neutral` (`for_engine(Va).algo() == &AlgoParams::DEFAULT`), `engine_follows_its_params` (every `EngineType::ALL`); `snapshot_is_small` bound `<= 512`. Run → FAIL.
+- [ ] **Step 3:** Implement; replace every field access with the accessors, deciding each foreign access by what it does today (a read of another engine's defaults stays a read; a write outside a decode is a bug to report in the ledger).
+- [ ] **Step 4:** `just test` (full: goldens, factory blob, codecs) → green with no golden re-recorded; `just check` → green; record bank-1/bank-2 deltas and the new `ParamSnapshot`, `Voice`, D2 and AXI figures in the ledger.
+- [ ] **Step 5:** Commit `Engine settings share their bytes (#133)`.
 
 ### Task 5: Params, blocks and storage
 
