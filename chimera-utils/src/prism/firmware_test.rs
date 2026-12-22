@@ -78,3 +78,25 @@ fn strike_matches_prototype() {
     assert!(misses.is_empty(), "{misses:#?}");
 }
 
+
+#[test]
+fn period_matches_prototype() {
+    use chimera_engine::dsp::prism::period::{self, PERIOD_LEN, Period};
+    let mut ours: Period = [0; PERIOD_LEN + 1];
+    for note in [48u8, 60, 72] {
+        let hz = 440.0 * 2f32.powf((f32::from(note) - 69.0) / 12.0);
+        let pairs: [(Vec<f32>, period::LoopRecipe); 5] = [
+            (recipe::render_harmonics(&[(1, 1.0), (3, 0.5), (4, 0.35), (7, 0.2)], hz), period::RING),
+            (recipe::render_harmonics(&[(1, 1.0), (2, 0.25), (3, 0.06)], hz), period::KEYS),
+            (recipe::render_harmonics(&[(1, 1.0), (3, 0.3)], hz), period::RING_HIGH),
+            (recipe::render_vowel(&recipe::VOWEL_AH, hz), period::VOWEL_AH),
+            (recipe::render_vowel(&recipe::VOWEL_OO, hz), period::VOWEL_OO),
+        ];
+        for (idx, (reference, loop_recipe)) in pairs.iter().enumerate() {
+            period::build(loop_recipe, hz, &mut ours);
+            let ours_f: Vec<f32> = ours[..PERIOD_LEN].iter().map(|&sample| f32::from(sample)).collect();
+            let corr = correlation(reference, &ours_f);
+            assert!(corr >= 0.999, "recipe {idx} note {note}: {corr:.5}");
+        }
+    }
+}

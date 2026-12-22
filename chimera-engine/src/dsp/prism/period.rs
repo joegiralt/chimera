@@ -1,0 +1,88 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A recipe loop's period, built at note-on for the note's own sounding
+//! pitch (ADR 0412): a vowel keeps its formants in place at every note and
+//! no harmonic passes `TOP_HZ`. One inverse FFT per build.
+
+use super::ifft::{self, inverse};
+
+pub const PERIOD_LEN: usize = ifft::LEN;
+/// One period and a guard sample (`period[0]` again), as ALGO's tables.
+pub type Period = [i16; PERIOD_LEN + 1];
+
+const TOP_HZ: f32 = 20_000.0;
+const MOST_HARMONICS: usize = PERIOD_LEN / 2 - 1;
+
+/// A formant: a Gaussian bump in the spectrum.
+#[derive(Clone, Copy, Debug)]
+pub struct Formant {
+    pub hz: f32,
+    pub width_hz: f32,
+    pub gain: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum LoopRecipe {
+    /// (harmonic, level) pairs.
+    Harmonics(&'static [(u8, f32)]),
+    /// Every harmonic weighted by the formants at its frequency.
+    Vowel(&'static [Formant]),
+}
+
+/// A bell's ring: odd-leaning partials that read as glass over a strike.
+pub const RING: LoopRecipe = LoopRecipe::Harmonics(&[(1, 1.0), (3, 0.5), (4, 0.35), (7, 0.2)]);
+/// An electric piano's soft body.
+pub const KEYS: LoopRecipe = LoopRecipe::Harmonics(&[(1, 1.0), (2, 0.25), (3, 0.06)]);
+/// A thin high shimmer.
+pub const RING_HIGH: LoopRecipe = LoopRecipe::Harmonics(&[(1, 1.0), (3, 0.3)]);
+/// Textbook averages for an adult voice, retuned by ear.
+pub const VOWEL_AH: LoopRecipe = LoopRecipe::Vowel(&[
+    Formant { hz: 730.0, width_hz: 80.0, gain: 1.0 },
+    Formant { hz: 1_090.0, width_hz: 90.0, gain: 0.5 },
+    Formant { hz: 2_440.0, width_hz: 120.0, gain: 0.25 },
+]);
+pub const VOWEL_OO: LoopRecipe = LoopRecipe::Vowel(&[
+    Formant { hz: 300.0, width_hz: 60.0, gain: 1.0 },
+    Formant { hz: 870.0, width_hz: 80.0, gain: 0.4 },
+    Formant { hz: 2_240.0, width_hz: 120.0, gain: 0.15 },
+]);
+
+fn level_at(recipe: &LoopRecipe, harmonic: usize, hz: f32) -> f32 {
+    match recipe {
+        LoopRecipe::Harmonics(pairs) => {
+            pairs.iter().filter(|(number, _)| usize::from(*number) == harmonic).map(|(_, level)| level).sum()
+        }
+        LoopRecipe::Vowel(formants) => formants
+            .iter()
+            .map(|formant| {
+                let away = (hz - formant.hz) / formant.width_hz;
+                formant.gain * libm::expf(-(away * away))
+            })
+            .sum(),
+    }
+}
+
+/// Builds `recipe`'s period for a note sounding at `sounding_hz` into `out`,
+/// scaled to a peak of 32,767 (silence if no harmonic fits).
+pub fn build(recipe: &LoopRecipe, sounding_hz: f32, out: &mut Period) {
+    let mut re = [0.0f32; PERIOD_LEN];
+    let mut im = [0.0f32; PERIOD_LEN];
+    for harmonic in 1..=MOST_HARMONICS {
+        let hz = harmonic as f32 * sounding_hz;
+        if hz >= TOP_HZ || !hz.is_finite() {
+            break;
+        }
+        // −i·a/2 at k and +i·a/2 at N − k sum to a·sin(2πkn/N).
+        let half = 0.5 * level_at(recipe, harmonic, hz);
+        im[harmonic] = -half;
+        im[PERIOD_LEN - harmonic] = half;
+    }
+    inverse(&mut re, &mut im);
+    let peak = re.iter().fold(0.0f32, |most, sample| most.max(sample.abs()));
+    let scale = if peak > 0.0 { 32_767.0 / peak } else { 0.0 };
+    for (slot, sample) in out.iter_mut().zip(re.iter()) {
+        *slot = libm::roundf(sample * scale) as i16;
+    }
+    out[PERIOD_LEN] = out[0];
+}
