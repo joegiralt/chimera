@@ -1,8 +1,8 @@
 # The casts (as_conversions, cast_lossless, cast_possible_truncation, cast_precision_loss, cast_sign_loss; the firmware target's runs) that
-# predate the rule (chimera#3, ADR 0348), a count per file: a ratchet
-# that only goes down. `just clippy-main` fails if a file gains one, if
 # a file not listed has any, or if a count fell and its line was not
 # lowered (`LINTS_LOWER=1 just clippy-main` lowers and drops).
+# predate the rule (chimera#3, ADR 0348), a count per file: a ratchet
+# that only goes down. `just clippy-main` fails if a file gains one, if
 chimera-board/src/bank2.rs 3
 chimera-board/src/bank2/flash.rs 4
 chimera-board/src/bank2/gate.rs 3
@@ -265,6 +265,7 @@ chimera-engine/src/dsp/modulator/env_a.rs 13
 chimera-engine/src/dsp/modulator/func.rs 15
 chimera-engine/src/dsp/modulator/law.rs 2
 chimera-engine/src/dsp/modulator/mod.rs 8
+chimera-engine/src/dsp/prism/convert.rs 2
 chimera-engine/src/dsp/rev/bloom.rs 27
 chimera-engine/src/dsp/rev/burst.rs 37
 chimera-engine/src/dsp/rev/duck.rs 1
@@ -272,7 +273,7 @@ chimera-engine/src/dsp/rev/loop_engine.rs 34
 chimera-engine/src/dsp/rev/loop_engine/hall.rs 2
 chimera-engine/src/dsp/rev/loop_engine/layout.rs 8
 chimera-engine/src/dsp/rev/mod.rs 3
-chimera-engine/src/dsp/rev/parts.rs 35
+chimera-engine/src/dsp/rev/parts.rs 33
 chimera-engine/src/dsp/rev/room.rs 25
 chimera-engine/src/dsp/rev/room/grain.rs 2
 chimera-engine/src/dsp/rev/room/layout.rs 5

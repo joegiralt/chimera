@@ -1024,7 +1024,7 @@ chimera-engine/src/dsp/algo/kinds.rs 35
 chimera-engine/src/dsp/algo/math.rs 5
 chimera-engine/src/dsp/algo/morph.rs 6
 chimera-engine/src/dsp/algo/noise.rs 4
-chimera-engine/src/dsp/algo/params.rs 36
+chimera-engine/src/dsp/algo/params.rs 35
 chimera-engine/src/dsp/algo/plan.rs 12
 chimera-engine/src/dsp/algo/tx.rs 13
 chimera-engine/src/dsp/algo/vowel.rs 6

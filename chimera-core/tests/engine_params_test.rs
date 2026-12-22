@@ -10,23 +10,23 @@ use chimera_core::params::{EngineType, ParamSnapshot};
 
 #[test]
 fn foreign_block_is_refused() {
-    let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    assert!(p.block_mut(BlockRef::TapeEngine).is_none());
-    assert!(p.block(BlockRef::TapeEngine).is_none());
-    assert!(p.block_mut(BlockRef::Algo).is_some());
+    let mut params = ParamSnapshot::for_engine(EngineType::Algo);
+    assert!(params.block_mut(BlockRef::TapeEngine).is_none());
+    assert!(params.block(BlockRef::TapeEngine).is_none());
+    assert!(params.block_mut(BlockRef::Algo).is_some());
 }
 
 #[test]
 fn foreign_read_is_neutral() {
-    let mut p = ParamSnapshot::for_engine(EngineType::Va);
-    assert_eq!(p.algo(), &AlgoParams::DEFAULT);
-    assert!(p.algo_mut().is_none());
+    let mut params = ParamSnapshot::for_engine(EngineType::Va);
+    assert_eq!(params.algo(), &AlgoParams::DEFAULT);
+    assert!(params.algo_mut().is_none());
 }
 
 #[test]
 fn engine_follows_its_params() {
-    for e in EngineType::ALL {
-        assert_eq!(ParamSnapshot::for_engine(e).engine(), e);
+    for engine in EngineType::ALL {
+        assert_eq!(ParamSnapshot::for_engine(engine).engine(), engine);
     }
 }
 

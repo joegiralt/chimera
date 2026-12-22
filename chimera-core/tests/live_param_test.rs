@@ -211,7 +211,7 @@ fn test_string_body_mid_note() {
     let (_, _, _, kept) = render_with_param_change(setup, |_| {}, 8, 8);
     let (_, _, _, turned) = render_with_param_change(
         setup,
-        |p| p.modal_mut().expect("a MODAL Sound").body = 0.8,
+        |params| params.modal_mut().expect("a MODAL Sound").body = 0.8,
         8,
         8,
     );
@@ -235,8 +235,8 @@ fn test_string_ens_latched_at_note_on() {
     let (_, _, _, kept) = render_with_param_change(setup, |_| {}, 8, 8);
     let (_, _, _, turned) = render_with_param_change(
         setup,
-        |p| {
-            let settings = p.modal_mut().expect("a MODAL Sound");
+        |params| {
+            let settings = params.modal_mut().expect("a MODAL Sound");
             (settings.ens_depth, settings.ens_rate, settings.ens_mix) = (1.0, 1.0, 0.0);
         },
         8,

@@ -5,7 +5,7 @@
 //! pitch, filter and amp envelopes and two LFOs. Control runs once a block;
 //! pitch, cutoff, level and pan ramp per sample, so nothing steps.
 
-use super::convert::{BLOCK_F32, PHASE_PER_HZ, f32_of, trunc_u32, trunc_usize};
+use super::convert::{BLOCK_F32, PHASE_PER_HZ, trunc_u32, trunc_usize};
 use super::env::{EnvRun, EnvSettings};
 use super::lfo::{LfoRun, LfoSettings};
 use super::period::{LoopRecipe, PERIOD_LEN, Period, build};
@@ -137,7 +137,7 @@ pub struct Tone {
     vel: f32,
     detune_cents: f32,
     phase: u32,
-    step: u32,
+    step: f32,
     amp: EnvRun,
     pitch: EnvRun,
     cutoff: EnvRun,
@@ -162,7 +162,7 @@ impl Tone {
             vel: 0.0,
             detune_cents: 0.0,
             phase: 0,
-            step: 0,
+            step: 0.0,
             amp: EnvRun::IDLE,
             pitch: EnvRun::IDLE,
             cutoff: EnvRun::IDLE,
@@ -204,7 +204,7 @@ impl Tone {
             WaveSource::Noise => Source::Noise(draw() | 1),
         };
         self.phase = 0;
-        self.step = trunc_u32(hz * PHASE_PER_HZ);
+        self.step = hz * PHASE_PER_HZ;
         self.amp = EnvRun::start(&settings.amp_env);
         self.pitch = EnvRun::start(&settings.pitch_env);
         self.cutoff = EnvRun::start(&settings.filter_env);
@@ -240,9 +240,9 @@ impl Tone {
     }
 
     /// Fills `buf` with the source, the phase step ramping to `step_to`.
-    fn read(&mut self, buf: &mut [f32; BLOCK_SIZE], step_to: u32, hz: f32) {
-        let step_from = f32_of(self.step);
-        let step_slope = (f32_of(step_to) - step_from) * PER_SAMPLE;
+    fn read(&mut self, buf: &mut [f32; BLOCK_SIZE], step_to: f32, hz: f32) {
+        let step_from = self.step;
+        let step_slope = (step_to - step_from) * PER_SAMPLE;
         match &mut self.source {
             Source::Table(id) => {
                 let mip = mip_position(hz).min(TOP_MIP);
@@ -304,7 +304,7 @@ impl Tone {
         let amp_env = self.amp.advance(&settings.amp_env, DT_S);
         let hz = self.base_hz(settings)
             * exp2((pitch_env * settings.pitch_env_cents + lfo_cents) / 1_200.0);
-        let step_to = trunc_u32(clampf(hz, 0.0, SAMPLE_RATE_HZ * 0.5) * PHASE_PER_HZ);
+        let step_to = clampf(hz, 0.0, SAMPLE_RATE_HZ * 0.5) * PHASE_PER_HZ;
 
         let mut buf = [0.0f32; BLOCK_SIZE];
         self.read(&mut buf, step_to, hz);

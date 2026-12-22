@@ -146,8 +146,7 @@ impl EnvRun {
                 Stage::Segment(idx) if idx < 2 => Stage::Segment(idx + 1),
                 Stage::Segment(_) => Stage::Sustain,
                 Stage::Release => Stage::Done,
-                Stage::Sustain => Stage::Sustain,
-                Stage::Done => Stage::Done,
+                stage @ (Stage::Sustain | Stage::Done) => stage,
             };
         }
     }

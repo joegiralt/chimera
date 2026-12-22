@@ -32,9 +32,9 @@ pub fn damping_of(reso: f32) -> f32 {
     2.0 - 2.0 * clampf(reso, 0.0, 1.0) * 0.98
 }
 
-/// The resonance a band-pass of quality `q` needs.
-pub fn reso_for_q(q: f32) -> f32 {
-    clampf(1.0 - 0.5 / q.max(0.5), 0.0, 1.0)
+/// The resonance a band-pass of quality `quality` needs.
+pub fn reso_for_q(quality: f32) -> f32 {
+    clampf(1.0 - 0.5 / quality.max(0.5), 0.0, 1.0)
 }
 
 #[derive(Clone, Copy, Debug, Default)]

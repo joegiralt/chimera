@@ -464,15 +464,15 @@ mod tests {
         for was in Direction::ALL {
             for now in Direction::ALL {
                 let mut s = Sound::init(crate::params::EngineType::Tape);
-                let t = s.params.tape_mut().expect("a TAPE Sound");
-                t.direction = was;
+                let params = s.params.tape_mut().expect("a TAPE Sound");
+                params.direction = was;
                 // Unlike every default, so each write moves its knob.
-                (t.size, t.drag) = (0.123, 0.456);
-                let before = *t;
+                (params.size, params.drag) = (0.123, 0.456);
+                let before = *params;
                 let want = tape_writes_in(TapeTurn::Direction(now), &before);
-                t.set(T::MODE, now as u8 as f32);
+                params.set(T::MODE, now as u8 as f32);
                 let addr = ParamAddr::new(BlockRef::TapeEngine, T::MODE);
-                let envs = machine_edit_in(addr, f32::from(was as u8), t);
+                let envs = machine_edit_in(addr, f32::from(was as u8), params);
                 let tape = crate::dsp::tape_engine::TAPE_ENGINE_SPECS
                     .iter()
                     .filter(|sp| sp.id != T::MODE)
