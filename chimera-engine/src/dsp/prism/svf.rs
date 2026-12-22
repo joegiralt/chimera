@@ -74,3 +74,26 @@ impl Svf {
         }
     }
 }
+
+impl Svf {
+    /// Filters `buf` in place, gliding the coefficients from where they
+    /// are to `cutoff_hz` and `reso` across the block: a sweep never steps.
+    pub fn run(&mut self, buf: &mut [f32; chimera_hal::BLOCK_SIZE], mode: FilterMode, cutoff_hz: f32, reso: f32) {
+        let (gain_to, damping_to) = (gain_of(cutoff_hz), damping_of(reso));
+        if mode == FilterMode::Off {
+            self.gain = gain_to;
+            self.damping = damping_to;
+            return;
+        }
+        let per = 1.0 / chimera_hal::BLOCK_SIZE as f32;
+        let gain_step = (gain_to - self.gain) * per;
+        let damping_step = (damping_to - self.damping) * per;
+        for sample in buf.iter_mut() {
+            self.gain += gain_step;
+            self.damping += damping_step;
+            *sample = self.tick(*sample, mode);
+        }
+        self.gain = gain_to;
+        self.damping = damping_to;
+    }
+}

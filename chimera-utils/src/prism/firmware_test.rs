@@ -100,3 +100,80 @@ fn period_matches_prototype() {
         }
     }
 }
+
+/// A prototype table tone in the firmware's settings.
+fn table_settings(params: &super::tone::ToneParams) -> Option<chimera_engine::dsp::prism::tone::ToneSettings> {
+    use super::tone::{FilterMode as ProtoMode, Wave};
+    use chimera_engine::dsp::algo::waves::WaveId;
+    use chimera_engine::dsp::prism::env::EnvSettings;
+    use chimera_engine::dsp::prism::lfo::{LfoSettings, LfoShape};
+    use chimera_engine::dsp::prism::svf::FilterMode;
+    use chimera_engine::dsp::prism::tone::{ToneSettings, WaveSource};
+    let Wave::Table(idx) = params.wave else { return None };
+    let env = |proto: super::tone::Env| EnvSettings { times_s: proto.times_s, levels: proto.levels };
+    let lfo = |proto: super::tone::Lfo| LfoSettings {
+        shape: LfoShape::Tri,
+        rate_hz: proto.rate_hz,
+        delay_s: proto.delay_s,
+        fade_s: proto.fade_s,
+        key_trigger: true,
+        to_pitch_cents: proto.to_pitch_cents,
+        to_cutoff_oct: proto.to_cutoff_oct,
+        to_amp: proto.to_amp,
+    };
+    Some(ToneSettings {
+        coarse_st: params.coarse_st,
+        fine_cents: params.fine_cents,
+        level: params.level,
+        pan: params.pan,
+        pitch_env: env(params.pitch_env),
+        pitch_env_cents: params.pitch_env_cents,
+        filter: match params.filter {
+            ProtoMode::Off => FilterMode::Off,
+            ProtoMode::Lp => FilterMode::Lp,
+            ProtoMode::Bp => FilterMode::Bp,
+            ProtoMode::Hp => FilterMode::Hp,
+        },
+        cutoff_hz: params.cutoff_hz,
+        reso: params.reso,
+        filter_env: env(params.filter_env),
+        filter_env_oct: params.filter_env_oct,
+        vel_to_cutoff_oct: params.vel_to_cutoff_oct,
+        amp_env: env(params.amp_env),
+        vel_to_amp: params.vel_to_amp,
+        lfos: [lfo(params.lfos[0]), lfo(params.lfos[1])],
+        ..ToneSettings::plain(WaveSource::Table(WaveId::from_index(idx as u8)?))
+    })
+}
+
+#[test]
+fn table_tones_match_prototype() {
+    use chimera_engine::dsp::prism::tone::Tone;
+    let len = 48_000;
+    let mut misses = Vec::new();
+    for (patch, _) in super::sounds::phrases().into_iter().chain(super::classics::phrases()) {
+        for (letter, params) in ['A', 'B', 'C', 'D'].iter().zip(&patch.tones) {
+            let Some(settings) = table_settings(params) else { continue };
+            let mut proto = super::tone::Tone::start(params, 60, 1.0);
+            let (mut proto_l, mut proto_r) = (vec![0.0; len], vec![0.0; len]);
+            proto.render(&mut proto_l, &mut proto_r);
+            let mut tone = Tone::new();
+            tone.start(&settings, 60, 1.0, 1);
+            let mut ours = Vec::with_capacity(len);
+            while ours.len() < len {
+                let (mut left, mut right) = ([0.0; BLOCK_SIZE], [0.0; BLOCK_SIZE]);
+                tone.render(&settings, &mut left, &mut right);
+                ours.extend_from_slice(&left);
+            }
+            ours.truncate(len);
+            let level_db = 20.0 * (rms(&ours) / rms(&proto_l)).log10();
+            let moving = params.lfos.iter().any(|lfo| lfo.to_pitch_cents != 0.0 || lfo.to_cutoff_oct != 0.0 || lfo.to_amp != 0.0);
+            let corr = correlation(&proto_l, &ours);
+            println!("{} {letter}: level {level_db:+.2} dB, correlation {corr:.4}{}", patch.name, if moving { " (LFO: level only)" } else { "" });
+            if level_db.abs() > 1.0 || (!moving && corr < 0.98) {
+                misses.push(format!("{} {letter}: {level_db:+.2} dB, {corr:.4}", patch.name));
+            }
+        }
+    }
+    assert!(misses.is_empty(), "{misses:#?}");
+}

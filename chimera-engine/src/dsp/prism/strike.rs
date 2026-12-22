@@ -11,14 +11,14 @@ use chimera_hal::{BLOCK_SIZE, SAMPLE_RATE};
 
 /// A partial at `ratio` × the note, starting at `level`, falling by 1/e
 /// every `decay_s`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Partial {
     pub ratio: f32,
     pub level: f32,
     pub decay_s: f32,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StrikeRecipe {
     pub partials: &'static [Partial],
     pub noise_level: f32,

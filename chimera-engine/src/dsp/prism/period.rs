@@ -15,14 +15,14 @@ const TOP_HZ: f32 = 20_000.0;
 const MOST_HARMONICS: usize = PERIOD_LEN / 2 - 1;
 
 /// A formant: a Gaussian bump in the spectrum.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Formant {
     pub hz: f32,
     pub width_hz: f32,
     pub gain: f32,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LoopRecipe {
     /// (harmonic, level) pairs.
     Harmonics(&'static [(u8, f32)]),
