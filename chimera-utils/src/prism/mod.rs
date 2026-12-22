@@ -81,3 +81,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
     println!("tone ns/sample {:.1}", tone_ns(&sounds::brass()));
     Ok(())
 }
+
+#[cfg(test)]
+mod firmware_test;
