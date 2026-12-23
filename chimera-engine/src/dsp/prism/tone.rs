@@ -198,8 +198,7 @@ impl Tone {
         self.build(settings);
     }
 
-    /// `start` with a loop's period left to `build`: a note's builds can
-    /// wait for a later block (`engine::kern`'s allowance).
+    /// `start` with a loop's period left to `build`, in the voice's render.
     pub fn begin(&mut self, settings: &ToneSettings, note: u8, vel: f32, seed: u32) {
         let mut seed = seed | 1;
         let detune = xorshift_noise(&mut seed);
@@ -231,12 +230,6 @@ impl Tone {
         self.gain = 0.0;
         self.gains = pan_gains(settings.pan);
         self.sounding = true;
-    }
-
-    /// Whether a loop's period waits to be built.
-    #[inline(always)]
-    pub fn unbuilt(&self) -> bool {
-        matches!(self.source, Source::Unbuilt(_))
     }
 
     /// Whether the tone plays a strike.

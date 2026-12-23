@@ -403,20 +403,6 @@ fn noise_tones(sound: &chimera_core::preset::Sound) -> Vec<usize> {
         .collect()
 }
 
-/// A Sound the bars miss, held where it measures so it can't drift
-/// further: (name, correlation floor, balance dB). One cause, in the
-/// firmware: a chord's loop tones start one build a block
-/// (`BUILDS_PER_BLOCK`), so its phases part. With every build in one
-/// block all nine pass: BELL PAD 0.97, CHOIR 1.00, DIGI PIANO 0.97, VOICE
-/// STAC 0.99, SOUNDTRACK 1.00.
-const GAPS: [(&str, f32, f32); 5] = [
-    ("bell-pad", 0.64, 0.33),
-    ("choir", 0.10, 1.00),
-    ("digi-piano", 0.51, -0.59),
-    ("voice-staccato", 0.69, 0.06),
-    ("soundtrack", 0.58, 0.27),
-];
-
 /// The gain, in dB, a factory Sound plays its tones at over the
 /// prototype's: each tone's LEVEL over the prototype tone's, averaged.
 /// The factory Sounds raise every tone by one gain to the factory
@@ -438,8 +424,7 @@ fn common_gain_db(sound: &chimera_core::preset::Sound, patch: &super::patch::Pat
 /// correlate ≥ 0.9 with NOISE tones silenced on both sides (correlation
 /// ignores level), and the balance, the RMS (NOISE in) less the Sound's
 /// `common_gain_db`, is within ±1.5 dB: its tones against each other and
-/// its sends against its dry, as the prototype's. A Sound in `GAPS` holds
-/// its own floor and its balance within ±0.25 dB.
+/// its sends against its dry, as the prototype's.
 #[test]
 fn factory_matches_prototype() {
     use chimera_core::addr::{BlockRef, Blocks, Tone};
@@ -491,11 +476,7 @@ fn factory_matches_prototype() {
             patch.name,
             if noise.is_empty() { "" } else { " (NOISE out)" }
         );
-        let (floor, level_ok) = match GAPS.iter().find(|gap| gap.0 == patch.name) {
-            Some(&(_, floor, held_db)) => (floor, (balance_db - held_db).abs() <= 0.25),
-            None => (0.9, balance_db.abs() <= 1.5),
-        };
-        if !(corr >= floor && level_ok) {
+        if !(corr >= 0.9 && balance_db.abs() <= 1.5) {
             misses.push(format!("{}: {corr:.4}, {balance_db:+.2} dB", patch.name));
         }
     }

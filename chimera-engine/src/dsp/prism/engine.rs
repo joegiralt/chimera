@@ -28,8 +28,6 @@ pub struct PrismEngine {
     pub(super) pitch_st: f32,
     /// Each note's random draws start here.
     pub(super) seed: u32,
-    /// The block count it last rendered in (`kern::rendering`).
-    pub(super) seen: u32,
 }
 
 impl PrismEngine {
@@ -39,7 +37,6 @@ impl PrismEngine {
             tones: [IDLE; TONES],
             pitch_st: 0.0,
             seed: SEED,
-            seen: 0,
         })
     }
 

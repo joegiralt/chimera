@@ -22,8 +22,9 @@ const WOOD: u8 = 24;
 const NOISE: u8 = 25;
 
 /// A PRISM row: label, patch and its warm blocks. A loop row warms past
-/// its voices' builds (one a block, `kern::BUILDS_PER_BLOCK`); a strike row
-/// keeps the short warm, so its 120–150 ms strike rings to the window's end.
+/// its voices' builds (each in its note's first block, the starts paced by
+/// them, `budget::LOOP_BUILD`); a strike row keeps the short warm, so its
+/// 120–150 ms strike rings to the window's end.
 type PrismRow = (&'static str, fn() -> ParamSnapshot, u32);
 
 const PRISM_ROWS: usize = 10;
@@ -35,7 +36,9 @@ fn tones(waves: &[u8]) -> ParamSnapshot {
     let mut sound = snapshot(EngineType::Prism);
     let prism = sound.prism_mut().expect("a PRISM Sound");
     for tone in Tone::ALL {
-        let wave = waves.get(tone.index()).and_then(|&code| Wave::from_code(code));
+        let wave = waves
+            .get(tone.index())
+            .and_then(|&code| Wave::from_code(code));
         *prism.tone_mut(tone) = match wave {
             Some(wave) => ToneParams {
                 on: true,
@@ -77,7 +80,10 @@ pub(super) fn prism_pages(rig: &mut Rig<'_>, rec: &mut Recorder<'_>, clocks: Clo
         let mut counts = Counts::default();
         for voices in 0..=MAX_VOICES {
             let setup = |shared: &mut AudioShared| *shared.parts[0].params = black_box(patch());
-            counts.add(voices, rig.time_warm(&setup, &|_, _| {}, voices, (36, 12), warm));
+            counts.add(
+                voices,
+                rig.time_warm(&setup, &|_, _| {}, voices, (36, 12), warm),
+            );
         }
         voice_row(rec, &mut line, 46 + idx as i32 * ROW_H, label, &counts);
     }

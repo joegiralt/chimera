@@ -215,6 +215,11 @@ fn wave_list_is_the_table() {
             (wave.code(), wave.source(), wave.ident()),
             (code, source, ident)
         );
+        assert_eq!(
+            wave.is_loop(),
+            matches!(source, WaveSource::Loop(_)),
+            "{ident}"
+        );
         if let Some(table) = WaveId::from_index(code).filter(|_| code < 16) {
             assert_eq!(source, WaveSource::Table(table));
         }

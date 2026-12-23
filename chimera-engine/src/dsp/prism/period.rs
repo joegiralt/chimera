@@ -94,6 +94,8 @@ fn level_at(recipe: &LoopRecipe, harmonic: usize, hz: f32) -> f32 {
 /// Builds `recipe`'s period for a note sounding at `sounding_hz` into `out`,
 /// scaled to a peak of 32,767 (silence if no harmonic fits).
 pub fn build(recipe: &LoopRecipe, sounding_hz: f32, out: &mut Period) {
+    #[cfg(any(test, feature = "test-support"))]
+    counted::add();
     let mut re = [0.0f32; PERIOD_LEN];
     let mut im = [0.0f32; PERIOD_LEN];
     for harmonic in 1..=MOST_HARMONICS {
@@ -120,4 +122,20 @@ pub fn build(recipe: &LoopRecipe, sounding_hz: f32, out: &mut Period) {
     }
     let [first, .., guard] = out;
     *guard = *first;
+}
+
+/// The builds this thread has run: the tests' block model counts each.
+#[cfg(any(test, feature = "test-support"))]
+pub mod counted {
+    extern crate std;
+    use core::cell::Cell;
+    std::thread_local!(static BUILDS: Cell<u32> = const { Cell::new(0) });
+
+    pub(super) fn add() {
+        BUILDS.with(|builds| builds.set(builds.get().wrapping_add(1)));
+    }
+
+    pub fn builds() -> u32 {
+        BUILDS.with(Cell::get)
+    }
 }

@@ -76,11 +76,11 @@ fn open_door_plays_a_note() {
     }
     assert!(!engine.is_active(), "the release ends the note");
 }
-/// A four-note chord of a RING loop tone builds one period a block
-/// (`kern::BUILDS_PER_BLOCK`): a note's loop is silent until its build,
-/// and the last note sounds by its fourth block.
+/// A four-note chord of a RING loop tone: each note builds its period in
+/// its first block, so the whole chord sounds there (its start bills the
+/// build, `instrument::onsets`).
 #[test]
-fn a_chord_builds_one_loop_a_block() {
+fn a_chord_builds_its_loops_in_its_first_block() {
     use chimera_engine::dsp::prism::params::Wave;
     let _door = DOOR.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     DOOR_CELL.open_host();
@@ -92,14 +92,12 @@ fn a_chord_builds_one_loop_a_block() {
     for (engine, note) in chord.iter_mut().zip([60, 64, 67, 71]) {
         engine.note_on(note, 1.0, &params);
     }
-    for blocks in 1..=4 {
-        let sounding = chord
-            .iter_mut()
-            .map(|engine| peak(&block(engine, &params)))
-            .filter(|&loudest| loudest > 0.0)
-            .count();
-        assert_eq!(sounding, blocks, "block {blocks}");
-    }
+    let sounding = chord
+        .iter_mut()
+        .map(|engine| peak(&block(engine, &params)))
+        .filter(|&loudest| loudest > 0.0)
+        .count();
+    assert_eq!(sounding, 4, "the chord's first block");
 }
 
 /// Host time of a voice of each PRISM shape against ALGO INIT's, for the

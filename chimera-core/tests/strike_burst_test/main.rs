@@ -7,6 +7,9 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod kits;
+// Fitted on the shipping bus: the master tape's leaves less room.
+#[cfg(not(feature = "master-tape"))]
+mod prism;
 use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
 use std::sync::{Mutex, MutexGuard};

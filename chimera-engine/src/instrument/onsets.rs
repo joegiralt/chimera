@@ -9,7 +9,7 @@ use core::sync::atomic::Ordering;
 use chimera_hal::SAMPLE_RATE;
 
 use super::{AudioShared, BLOCK_OVERHEAD, Instrument};
-use crate::budget::{CONTROL_RESERVE, PART_REST};
+use crate::budget::{CONTROL_RESERVE, LOOP_BUILD, PART_REST};
 use crate::dsp::drum::sound::HitKernel;
 use crate::dsp::drum::types::HitVariety;
 use crate::dsp::drum::view::KIT_VIEW;
@@ -176,8 +176,21 @@ fn start_cost(params: &ParamSnapshot, note: MidiNote) -> f64 {
         }
         // A hit's start is its own (`drum_start`), billed where its pad is read.
         EngineType::Drum => 0.0,
-        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Prism => START,
+        // Each loop tone builds its period as it starts (ADR 0412).
+        EngineType::Prism => START + f64::from(LOOP_BUILD.0 * loops(params)),
+        EngineType::Algo | EngineType::Modal | EngineType::Tape => START,
     }
+}
+
+/// The loops a PRISM note of `params` builds as it starts: each loop tone
+/// that is on, as `PrismEngine::sound_cost` bills its tones. Out of line
+/// and for size: bank 2's room.
+#[inline(never)]
+#[optimize(size)]
+fn loops(params: &ParamSnapshot) -> u32 {
+    let tones = params.prism().tones.iter();
+    let loops = tones.filter(|tone| tone.on && tone.wave.is_loop());
+    u32::try_from(loops.count()).unwrap_or(0)
 }
 
 /// What a DRUM hit's start costs its block, cycles a sample: `DRUM_START`,

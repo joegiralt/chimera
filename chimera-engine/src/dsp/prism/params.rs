@@ -73,6 +73,8 @@ impl Wave {
     pub const SAW: Wave = Wave(9);
     /// The highest code.
     const LAST: u8 = 25;
+    /// The loop recipes' codes, RING to OO.
+    const LOOPS: core::ops::RangeInclusive<u8> = 16..=20;
 
     pub fn from_code(code: u8) -> Option<Wave> {
         (usize::from(code) < WAVE_COUNT).then_some(Wave(code))
@@ -80,6 +82,13 @@ impl Wave {
 
     pub const fn code(self) -> u8 {
         self.0
+    }
+
+    /// A loop recipe, built at its note's start (`budget::LOOP_BUILD`): a
+    /// code compare, for the onsets' check.
+    #[inline(always)]
+    pub fn is_loop(self) -> bool {
+        Self::LOOPS.contains(&self.0)
     }
 
     /// A strike: a one-shot that hands its tone back.

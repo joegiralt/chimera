@@ -110,3 +110,10 @@ pub const FORMANT_N_UNLINKED: u32 = FORMANT_BUDGET_FRMT.0 / OpKind::Formant.char
 pub const TONE_COST: Cost = Cost(176); // ceil(1.1 × 159.3)
 pub const PRISM_BASE: Cost = Cost(110); // ceil(1.1 × 335) − 83 − 176
 pub const STRIKE_COST: Cost = Cost(181); // ceil(1.1 × 500) − 83 − 110 − 176
+
+/// What building a PRISM loop's period costs the block its note starts
+/// in, cycles a sample, as ADR 0274 bills: ceil(1.1 × reading / 64). The
+/// reading is the costliest build, VOWEL AH at N36: 116,548 cycles
+/// (`Tone::build`, mean of 16; rev V at 480 MHz, 2026-12-23, bench-prism
+/// on 6c93b695), a fifth of the block.
+pub const LOOP_BUILD: Cost = Cost(2004); // ceil(1.1 × 116,548 / 64)
