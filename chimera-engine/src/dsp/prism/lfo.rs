@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A tone's LFO: five shapes, a delay, a fade-in and key trigger. Advanced
-//! once a block; the tone ramps what it moves per sample.
+//! once a block; the tone ramps what it moves per sample. Its phase counts
+//! from the delay's end and every shape with a fixed start starts at +1,
+//! as the prototype's triangle does (`chimera-utils` `prism::tone`).
 
 use crate::dsp::xorshift_noise;
 
@@ -98,7 +100,8 @@ impl LfoRun {
         } else {
             1.0
         };
-        self.turn += settings.rate_hz.max(0.0) * dt_s;
+        // From the delay's end, not the block's start.
+        self.turn += settings.rate_hz.max(0.0) * past.min(dt_s);
         if self.turn >= 1.0 {
             self.turn -= libm::floorf(self.turn);
             self.held = self.next;
@@ -106,14 +109,9 @@ impl LfoRun {
         }
         let turn = self.turn;
         let shape = match settings.shape {
-            // from 0, up first
-            // `turn` is in [0, 1): less its floor is fmodf by 1, exactly,
-            // and keeps libm's fmodf out of bank 1.
-            LfoShape::Tri => {
-                let shifted = turn + 0.75;
-                4.0 * (shifted - libm::floorf(shifted) - 0.5).abs() - 1.0
-            }
-            LfoShape::Saw => 2.0 * turn - 1.0,
+            // from its peak, down first
+            LfoShape::Tri => 4.0 * (turn - 0.5).abs() - 1.0,
+            LfoShape::Saw => 1.0 - 2.0 * turn,
             LfoShape::Sqr => {
                 if turn < 0.5 {
                     1.0

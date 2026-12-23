@@ -490,3 +490,70 @@ fn factory_matches_prototype() {
     }
     assert!(misses.is_empty(), "{misses:#?}");
 }
+
+/// The prototype's LFO `elapsed_s` into the note (`tone.rs`'s
+/// `lfo_amounts`): 0 before its delay, then a triangle from its peak,
+/// faded in.
+fn proto_lfo(lfo: &super::tone::Lfo, elapsed_s: f32) -> f32 {
+    let past = elapsed_s - lfo.delay_s;
+    if past <= 0.0 {
+        return 0.0;
+    }
+    let fade = if lfo.fade_s > 0.0 {
+        (past / lfo.fade_s).min(1.0)
+    } else {
+        1.0
+    };
+    let turn = (past * lfo.rate_hz).fract();
+    fade * (4.0 * (turn - 0.5).abs() - 1.0)
+}
+
+/// The firmware's key-triggered TRI, a block at a time, reads the
+/// prototype's triangle at each block's end, with and without a delay and
+/// fade; every shape with a fixed start starts where it does, at +1.
+#[test]
+fn lfo_starts_where_the_prototype_does() {
+    use chimera_engine::dsp::prism::lfo::{LfoRun, LfoSettings, LfoShape};
+    use chimera_hal::SAMPLE_RATE;
+    let dt_s = BLOCK_SIZE as f32 / SAMPLE_RATE as f32;
+    let mut misses = Vec::new();
+    for (rate_hz, delay_s, fade_s) in [(5.0, 0.0, 0.0), (5.5, 0.3, 0.5), (0.4, 0.05, 0.0)] {
+        let proto = super::tone::Lfo {
+            rate_hz,
+            delay_s,
+            fade_s,
+            to_pitch_cents: 1.0,
+            ..super::tone::Lfo::OFF
+        };
+        let settings = LfoSettings {
+            rate_hz,
+            delay_s,
+            fade_s,
+            to_pitch_cents: 1.0,
+            ..LfoSettings::OFF
+        };
+        let mut run = LfoRun::start(&settings, 1);
+        for block in 1..=1_500 {
+            let ours = run.advance(&settings, dt_s);
+            let want = proto_lfo(&proto, block as f32 * dt_s);
+            if (ours - want).abs() > 2e-3 {
+                misses.push(format!(
+                    "{rate_hz} Hz, delay {delay_s}: block {block} {ours:.4} vs {want:.4}"
+                ));
+                break;
+            }
+        }
+    }
+    for shape in [LfoShape::Tri, LfoShape::Saw, LfoShape::Sqr] {
+        let settings = LfoSettings {
+            shape,
+            to_pitch_cents: 1.0,
+            ..LfoSettings::OFF
+        };
+        let first = LfoRun::start(&settings, 1).advance(&settings, 1e-5);
+        if first < 0.999 {
+            misses.push(format!("{shape:?} starts at {first:.4}"));
+        }
+    }
+    assert!(misses.is_empty(), "{misses:#?}");
+}
