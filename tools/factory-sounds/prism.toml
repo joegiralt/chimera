@@ -7,7 +7,12 @@
 # F.ENV and F.VEL twentieths of an octave, PAN v/64, sustains v/127; each
 # byte the nearest to the prototype's value. The sends are the
 # prototype's chorus and reverb, the 1/128 grid level nearest its gain
-# (level^2). A breath is a NOISE tone through its filter.
+# (level^2) less 4.95 dB: a Sound's send taps the voice before the Part's
+# LEVEL 0.8 and centre pan, the prototype's after its stereo mix, so this
+# keeps its wet against its dry. Each Sound's tone LEVELs are then raised
+# by one common gain to the factory loudness (-11 LUFS, or as loud as the
+# limiter gates allow), the ratios between its tones kept within 0.3 dB.
+# A breath is a NOISE tone through its filter.
 
 [[sound]]
 id = "S9100301"
@@ -19,11 +24,11 @@ plays = "long stab"
 home = "C4"
 # A: the glass strike.
 TONE_A.T_WAVE = "GLASS"
-TONE_A.T_LEVEL = "60"
+TONE_A.T_LEVEL = "92"
 # B: a bright ring an octave up that dies over 1.2 s.
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "RING"
-TONE_B.T_LEVEL = "40"
+TONE_B.T_LEVEL = "61"
 TONE_B.T_COARSE = "12"  # +12
 TONE_B.T_AATK = "19"
 TONE_B.T_ADEC = "82"
@@ -31,7 +36,7 @@ TONE_B.T_ASUS = "0"
 # C and D: detuned saw pads that swell in under an opening filter.
 TONE_C.T_ON = "ON"
 TONE_C.T_WAVE = "SAW"
-TONE_C.T_LEVEL = "34"
+TONE_C.T_LEVEL = "52"
 TONE_C.T_FINE = "7"  # +7
 TONE_C.T_PAN = "-32"  # L32
 TONE_C.T_AATK = "84"
@@ -45,7 +50,7 @@ TMOD_C.F_SUS = "127"
 TMOD_C.F_REL = "80"
 TONE_D.T_ON = "ON"
 TONE_D.T_WAVE = "SSAW"
-TONE_D.T_LEVEL = "34"
+TONE_D.T_LEVEL = "52"
 TONE_D.T_FINE = "-7"
 TONE_D.T_PAN = "32"  # R32
 TONE_D.T_AATK = "84"
@@ -57,8 +62,8 @@ TMOD_D.F_ATK = "92"
 TMOD_D.F_DEC = "0"
 TMOD_D.F_SUS = "127"
 TMOD_D.F_REL = "80"
-OUT.SEND1 = "0.7734375"  # 98
-OUT.SEND3 = "0.59375"  # 75
+OUT.SEND1 = "0.578125"  # 73
+OUT.SEND3 = "0.4453125"  # 57
 
 [[sound]]
 id = "S9100302"
@@ -72,7 +77,7 @@ harmonic = "yes"
 # A and B: two detuned saws, each with a fast filter envelope, velocity
 # to the filter and a small upward pitch blip.
 TONE_A.T_WAVE = "SAW"
-TONE_A.T_LEVEL = "42"
+TONE_A.T_LEVEL = "65"
 TONE_A.T_FINE = "6"  # +6
 TONE_A.T_PAN = "-19"  # L19
 TONE_A.T_AATK = "27"
@@ -93,7 +98,7 @@ TMOD_A.P_T1 = "47"
 TMOD_A.P_DEPTH = "16"  # +16
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "SAW"
-TONE_B.T_LEVEL = "42"
+TONE_B.T_LEVEL = "65"
 TONE_B.T_FINE = "-6"
 TONE_B.T_PAN = "19"  # R19
 TONE_B.T_AATK = "27"
@@ -112,8 +117,8 @@ TMOD_B.F_REL = "58"
 TMOD_B.P_START = "-100"
 TMOD_B.P_T1 = "47"
 TMOD_B.P_DEPTH = "16"  # +16
-OUT.SEND1 = "0.546875"  # 69
-OUT.SEND3 = "0.4453125"  # 57
+OUT.SEND1 = "0.4140625"  # 53
+OUT.SEND3 = "0.3359375"  # 43
 
 [[sound]]
 id = "S9100303"
@@ -125,7 +130,7 @@ plays = "long stab"
 home = "C4"
 # A and B: vowel loops with a slow vibrato that fades in.
 TONE_A.T_WAVE = "AH"
-TONE_A.T_LEVEL = "38"
+TONE_A.T_LEVEL = "80"
 TONE_A.T_PAN = "-26"  # L26
 TONE_A.T_AATK = "74"
 TONE_A.T_AREL = "80"
@@ -135,7 +140,7 @@ TMOD_A.L1_FADE = "77"
 TMOD_A.L1_PITCH = "12"  # +12
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "OO"
-TONE_B.T_LEVEL = "38"
+TONE_B.T_LEVEL = "80"
 TONE_B.T_FINE = "-5"
 TONE_B.T_PAN = "26"  # R26
 TONE_B.T_AATK = "74"
@@ -147,14 +152,14 @@ TMOD_B.L1_PITCH = "12"  # +12
 # C: breath, noise through a band-pass with a soft attack.
 TONE_C.T_ON = "ON"
 TONE_C.T_WAVE = "NOISE"
-TONE_C.T_LEVEL = "28"
+TONE_C.T_LEVEL = "59"
 TONE_C.T_FMODE = "BP"
 TONE_C.T_CUTOFF = "1800"  # 1.80 kHz
 TONE_C.T_RESO = "20"
 TONE_C.T_AATK = "66"
 TONE_C.T_AREL = "77"
-OUT.SEND1 = "0.7109375"  # 90
-OUT.SEND3 = "0.671875"  # 85
+OUT.SEND1 = "0.53125"  # 67
+OUT.SEND3 = "0.5078125"  # 64
 
 [[sound]]
 id = "S9100304"
@@ -166,18 +171,18 @@ plays = "stab short"
 home = "C4"
 # A: the tine strike.
 TONE_A.T_WAVE = "TINE"
-TONE_A.T_LEVEL = "54"
+TONE_A.T_LEVEL = "78"
 # B: a soft two-harmonic loop that dies like a piano.
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "KEYS"
-TONE_B.T_LEVEL = "40"
+TONE_B.T_LEVEL = "58"
 TONE_B.T_AATK = "16"
 TONE_B.T_ADEC = "90"
 TONE_B.T_ASUS = "19"
 TONE_B.T_AREL = "68"
 TONE_B.T_AVEL = "80"
-OUT.SEND1 = "0.890625"  # 113
-OUT.SEND3 = "0.5"  # 64
+OUT.SEND1 = "0.671875"  # 85
+OUT.SEND3 = "0.375"  # 48
 
 [[sound]]
 id = "S9100305"
@@ -189,11 +194,11 @@ plays = "short long"
 home = "C5"
 # A: the chiff.
 TONE_A.T_WAVE = "CHIFF"
-TONE_A.T_LEVEL = "75"
+TONE_A.T_LEVEL = "118"
 # B: a triangle pipe that scoops up and grows vibrato.
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "TRI"
-TONE_B.T_LEVEL = "57"
+TONE_B.T_LEVEL = "89"
 TONE_B.T_FMODE = "LP"
 TONE_B.T_CUTOFF = "2200"  # 2.20 kHz
 TONE_B.T_AATK = "47"
@@ -209,13 +214,13 @@ TMOD_B.L1_AMP = "8"  # +8
 # C: air, noise through a band-pass.
 TONE_C.T_ON = "ON"
 TONE_C.T_WAVE = "NOISE"
-TONE_C.T_LEVEL = "24"
+TONE_C.T_LEVEL = "38"
 TONE_C.T_FMODE = "BP"
 TONE_C.T_CUTOFF = "3000"  # 3.00 kHz
 TONE_C.T_AATK = "45"
 TONE_C.T_AREL = "64"
-OUT.SEND1 = "0.4453125"  # 57
-OUT.SEND3 = "0.7421875"  # 94
+OUT.SEND1 = "0.3359375"  # 43
+OUT.SEND3 = "0.5546875"  # 70
 
 [[sound]]
 id = "S9100306"
@@ -227,18 +232,18 @@ plays = "stab short"
 home = "C4"
 # A: a quiet glass tick.
 TONE_A.T_WAVE = "GLASS"
-TONE_A.T_LEVEL = "36"
+TONE_A.T_LEVEL = "68"
 # B: a short sung aah.
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "AH"
-TONE_B.T_LEVEL = "40"
+TONE_B.T_LEVEL = "76"
 TONE_B.T_AATK = "27"
 TONE_B.T_ADEC = "58"
 TONE_B.T_ASUS = "76"
 TONE_B.T_AREL = "55"
 TONE_B.T_AVEL = "70"
-OUT.SEND1 = "0.7109375"  # 90
-OUT.SEND3 = "0.6328125"  # 80
+OUT.SEND1 = "0.53125"  # 67
+OUT.SEND3 = "0.4765625"  # 61
 
 [[sound]]
 id = "S9100307"
@@ -250,7 +255,7 @@ plays = "long texture"
 home = "C3"
 # A and B: saw layers whose filters breathe out of step.
 TONE_A.T_WAVE = "SAW"
-TONE_A.T_LEVEL = "31"
+TONE_A.T_LEVEL = "94"
 TONE_A.T_FINE = "8"  # +8
 TONE_A.T_PAN = "-38"  # L38
 TONE_A.T_AATK = "88"
@@ -262,7 +267,7 @@ TMOD_A.L1_RATE = "16"
 TMOD_A.L1_FILTER = "26"  # +26
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "SSAW"
-TONE_B.T_LEVEL = "31"
+TONE_B.T_LEVEL = "94"
 TONE_B.T_FINE = "-8"
 TONE_B.T_PAN = "38"  # R38
 TONE_B.T_AATK = "88"
@@ -275,7 +280,7 @@ TMOD_B.L1_FILTER = "26"  # +26
 # C: a high glass ring on each new chord.
 TONE_C.T_ON = "ON"
 TONE_C.T_WAVE = "RINGHI"
-TONE_C.T_LEVEL = "22"
+TONE_C.T_LEVEL = "67"
 TONE_C.T_COARSE = "24"  # +24
 TONE_C.T_AATK = "13"
 TONE_C.T_ADEC = "90"
@@ -284,13 +289,13 @@ TONE_C.T_AREL = "61"
 # D: air on top, noise through a high-pass.
 TONE_D.T_ON = "ON"
 TONE_D.T_WAVE = "NOISE"
-TONE_D.T_LEVEL = "18"
+TONE_D.T_LEVEL = "55"
 TONE_D.T_FMODE = "HP"
 TONE_D.T_CUTOFF = "5000"  # 5.00 kHz
 TONE_D.T_AATK = "90"
 TONE_D.T_AREL = "90"
-OUT.SEND1 = "0.7734375"  # 98
-OUT.SEND3 = "0.7734375"  # 98
+OUT.SEND1 = "0.578125"  # 73
+OUT.SEND3 = "0.578125"  # 73
 
 [[sound]]
 id = "S9100308"
@@ -302,17 +307,17 @@ plays = "short"
 home = "C5"
 # A: the wooden strike.
 TONE_A.T_WAVE = "WOOD"
-TONE_A.T_LEVEL = "57"
+TONE_A.T_LEVEL = "92"
 # B: a sine bar that dies within half a second.
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "W1"
-TONE_B.T_LEVEL = "51"
+TONE_B.T_LEVEL = "82"
 TONE_B.T_AATK = "13"
 TONE_B.T_ADEC = "71"
 TONE_B.T_ASUS = "0"
 TONE_B.T_AREL = "61"
 TONE_B.T_AVEL = "80"
-OUT.SEND3 = "0.59375"  # 75
+OUT.SEND3 = "0.4453125"  # 57
 
 [[sound]]
 id = "S9100309"
@@ -324,11 +329,11 @@ plays = "bass short"
 home = "C2"
 # A: a wooden thump.
 TONE_A.T_WAVE = "WOOD"
-TONE_A.T_LEVEL = "57"
+TONE_A.T_LEVEL = "88"
 # B: a pulse with a snapping filter, velocity to the filter.
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "P25"
-TONE_B.T_LEVEL = "51"
+TONE_B.T_LEVEL = "79"
 TONE_B.T_AATK = "8"
 TONE_B.T_ADEC = "69"
 TONE_B.T_ASUS = "64"
@@ -345,8 +350,8 @@ TMOD_B.F_REL = "51"
 # C: a sine sub an octave down.
 TONE_C.T_ON = "ON"
 TONE_C.T_WAVE = "W1"
-TONE_C.T_LEVEL = "54"
+TONE_C.T_LEVEL = "84"
 TONE_C.T_COARSE = "-12"
 TONE_C.T_AATK = "8"
 TONE_C.T_AREL = "51"
-OUT.SEND3 = "0.3125"  # 40
+OUT.SEND3 = "0.234375"  # 30

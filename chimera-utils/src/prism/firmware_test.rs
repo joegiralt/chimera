@@ -404,30 +404,42 @@ fn noise_tones(sound: &chimera_core::preset::Sound) -> Vec<usize> {
 }
 
 /// A Sound the bars miss, held where it measures so it can't drift
-/// further: (name, correlation floor, RMS dB). Three causes, none a
-/// tone's. A Sound's sends take the voice before the Part's LEVEL 0.8
-/// and centre pan, 4.95 dB hotter beside the dry than the prototype's
-/// (whose feed is (L + R) · 0.5): with the sends off every Sound reads
-/// −1.08 to +1.03 dB. A chord's loop tones start one build a block
-/// (`BUILDS_PER_BLOCK`), so its phases part: with every build in one
-/// block BELL PAD reads 0.92, CHOIR 0.94, DIGI PIANO 0.92, VOICE STAC
-/// 0.96, SOUNDTRACK 0.96. PAN FLUTE's chiff is noise the firmware draws
-/// its own way: 0.90 with every build in a block, 0.97 dry.
-const GAPS: [(&str, f32, f32); 7] = [
-    ("bell-pad", 0.60, 3.27),
-    ("choir", 0.04, 4.28),
-    ("digi-piano", 0.52, 2.07),
-    ("pan-flute", 0.89, 3.57),
-    ("voice-staccato", 0.66, 2.91),
-    ("soundtrack", 0.53, 4.05),
-    ("mallet", 0.94, 2.43),
+/// further: (name, correlation floor, balance dB). One cause, in the
+/// firmware: a chord's loop tones start one build a block
+/// (`BUILDS_PER_BLOCK`), so its phases part. With every build in one
+/// block all nine pass: BELL PAD 0.97, CHOIR 1.00, DIGI PIANO 0.97, VOICE
+/// STAC 0.99, SOUNDTRACK 1.00.
+const GAPS: [(&str, f32, f32); 5] = [
+    ("bell-pad", 0.64, 0.33),
+    ("choir", 0.10, 1.00),
+    ("digi-piano", 0.51, -0.59),
+    ("voice-staccato", 0.69, 0.06),
+    ("soundtrack", 0.58, 0.27),
 ];
+
+/// The gain, in dB, a factory Sound plays its tones at over the
+/// prototype's: each tone's LEVEL over the prototype tone's, averaged.
+/// The factory Sounds raise every tone by one gain to the factory
+/// loudness; the prototype set its levels for headroom.
+fn common_gain_db(sound: &chimera_core::preset::Sound, patch: &super::patch::Patch) -> f32 {
+    use chimera_core::addr::Tone;
+    use chimera_core::dsp::prism::params::settings;
+    let ratios: Vec<f32> = patch
+        .tones
+        .iter()
+        .zip(Tone::ALL)
+        .map(|(proto, tone)| 20.0 * (settings(&sound.params, tone).level / proto.level).log10())
+        .collect();
+    ratios.iter().sum::<f32>() / ratios.len() as f32
+}
 
 /// Each factory Sound through the full instrument against the take the
 /// owner approved (`prism-listen`): over the first 2 s, the mono sums
-/// correlate ≥ 0.9 with NOISE tones silenced on both sides, and the RMS
-/// (NOISE in) is within ±1.5 dB; a Sound in `GAPS` holds its own floor
-/// and its RMS within ±0.25 dB. Never normalised.
+/// correlate ≥ 0.9 with NOISE tones silenced on both sides (correlation
+/// ignores level), and the balance, the RMS (NOISE in) less the Sound's
+/// `common_gain_db`, is within ±1.5 dB: its tones against each other and
+/// its sends against its dry, as the prototype's. A Sound in `GAPS` holds
+/// its own floor and its balance within ±0.25 dB.
 #[test]
 fn factory_matches_prototype() {
     use chimera_core::addr::{BlockRef, Blocks, Tone};
@@ -445,7 +457,8 @@ fn factory_matches_prototype() {
         let (left, right) = firmware_take(sound, phrase);
         let proto_all = mono_sum(&take.left, &take.right, len);
         let ours_all = mono_sum(&left, &right, len);
-        let level_db = 20.0 * (rms(&ours_all) / rms(&proto_all)).log10();
+        let gain_db = common_gain_db(sound, patch);
+        let balance_db = 20.0 * (rms(&ours_all) / rms(&proto_all)).log10() - gain_db;
         let noise = noise_tones(sound);
         let tonal_patch = super::patch::Patch {
             name: patch.name,
@@ -474,16 +487,16 @@ fn factory_matches_prototype() {
             &mono_sum(&tonal_l, &tonal_r, len),
         );
         println!(
-            "{}: correlation {corr:.4}{}, RMS {level_db:+.2} dB",
+            "{}: correlation {corr:.4}{}, common gain {gain_db:+.2} dB, balance {balance_db:+.2} dB",
             patch.name,
             if noise.is_empty() { "" } else { " (NOISE out)" }
         );
         let (floor, level_ok) = match GAPS.iter().find(|gap| gap.0 == patch.name) {
-            Some(&(_, floor, held_db)) => (floor, (level_db - held_db).abs() <= 0.25),
-            None => (0.9, level_db.abs() <= 1.5),
+            Some(&(_, floor, held_db)) => (floor, (balance_db - held_db).abs() <= 0.25),
+            None => (0.9, balance_db.abs() <= 1.5),
         };
         if !(corr >= floor && level_ok) {
-            misses.push(format!("{}: {corr:.4}, {level_db:+.2} dB", patch.name));
+            misses.push(format!("{}: {corr:.4}, {balance_db:+.2} dB", patch.name));
         }
     }
     assert!(misses.is_empty(), "{misses:#?}");

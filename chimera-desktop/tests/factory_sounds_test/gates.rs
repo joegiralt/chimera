@@ -433,10 +433,21 @@ fn the_page_never_outlives_its_run() {
     assert!(e.contains("no Sounds"), "{e}");
 }
 
-/// PRISM's nine factory Sounds, as the prototype the owner approved,
-/// through every gate (limiter, DC, click, aliasing, tail). Loudness is
-/// printed, not held: the prototype's levels read 15-28 LU under the
-/// reference, and a level is the owner's to set, not this test's.
+/// PRISM's nine factory Sounds, as the prototype the owner approved, each
+/// Sound's tones raised by one common gain, through every gate (loudness,
+/// limiter, DC, click, aliasing, tail). `QUIET` Sounds are held under the
+/// reference by the limiter: at −11 LUFS their stab or single note takes
+/// more than its 3 or 1 dB, so their common gain stops where it passes;
+/// their loudness is printed, not held.
+const QUIET: [&str; 6] = [
+    "BELL PAD",
+    "BRASS",
+    "DIGI PIANO",
+    "VOICE STAC",
+    "WOOD MALLET",
+    "PLUCK BASS",
+];
+
 #[test]
 fn prism_sounds_pass_their_gates() {
     let text = std::fs::read_to_string(format!("{SOURCES}/prism.toml")).unwrap();
@@ -450,7 +461,8 @@ fn prism_sounds_pass_their_gates() {
                 "{} {:?}: {:.2} {:?}",
                 report.name, gate.check, gate.value, gate.verdict
             );
-            if gate.verdict == Verdict::Fail && gate.check != Check::Loudness {
+            let quiet = gate.check == Check::Loudness && QUIET.contains(&report.name.as_str());
+            if gate.verdict == Verdict::Fail && !quiet {
                 failed.push(format!(
                     "{} {:?} {:.2}",
                     report.name, gate.check, gate.value
