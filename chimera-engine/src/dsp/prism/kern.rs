@@ -4,7 +4,8 @@
 //! What a PRISM note plays: bank 2's (`bank2.x` globs this module and the
 //! tones' own), reached from bank 1 only through `PrismDoor`. Each tone
 //! reads its settings a block from the Sound; the voice's mono `out` is
-//! the tones' left and right mixed at half (the chain is mono per voice).
+//! the tones' left and right summed at `MIX_GAIN` (the chain is mono per
+//! voice).
 //!
 //! A loop's period is built for the note's own pitch, one inverse FFT a
 //! build (ADR 0412). A chord of vowel tones would build them all in one
@@ -27,6 +28,13 @@ use crate::params::ParamSnapshot;
 /// starts its last loop four blocks (5 ms) late, behind its other tones;
 /// the unit's reading may allow two (PRISM plan Task 9).
 pub const BUILDS_PER_BLOCK: u32 = 1;
+
+/// The tones' L + R into the voice's mono: a centred tone plays each
+/// channel at the prototype's level (its `cos(π/4)` a side), through
+/// the Part's centre pan (`sin(π/4)`, so 1/√2 undoes the sum's √2) and
+/// the neutral OUT LEVEL 0.8 and Part LEVEL 0.8 (÷ 0.64): the prototype's
+/// levels were set by ear at unity.
+const MIX_GAIN: f32 = core::f32::consts::FRAC_1_SQRT_2 / (0.8 * 0.8);
 
 /// Each tone's draws apart from the others'.
 const TONE_SEEDS: [u32; 4] = [0, 0x9E37_79B9, 0x3C6E_F372, 0xDAA6_6D2B];
@@ -162,6 +170,6 @@ pub fn render(engine: &mut PrismEngine, out: &mut [f32; BLOCK_SIZE], params: &Pa
         state.render(&plays, &mut left, &mut right);
     }
     for (sample, (left, right)) in out.iter_mut().zip(left.iter().zip(right.iter())) {
-        *sample = (left + right) * 0.5;
+        *sample = (left + right) * MIX_GAIN;
     }
 }

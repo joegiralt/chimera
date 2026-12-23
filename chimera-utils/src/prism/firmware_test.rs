@@ -404,25 +404,23 @@ fn noise_tones(sound: &chimera_core::preset::Sound) -> Vec<usize> {
 }
 
 /// A Sound the bars miss, held where it measures so it can't drift
-/// further: (name, correlation floor, RMS dB). Two causes, both in the
-/// firmware, neither in the Sound. The voice takes its tones as
-/// (L + R) · 0.5 (mono until stereo out), about 6 dB under the
-/// prototype's stereo dry (its sends' returns close some of it). A
-/// chord's loop tones start one build a block, so a loop starts up to
-/// seven blocks late and the chord's phases part (with every build in
-/// one block: BELL PAD 0.92, CHOIR 0.70, DIGI PIANO 0.92, VOICE STAC
-/// 0.96, SOUNDTRACK 0.94). CHOIR's vibrato starts at 0, not its peak;
-/// PAN FLUTE's chiff is noise the firmware draws its own way.
-const GAPS: [(&str, f32, f32); 9] = [
-    ("bell-pad", 0.60, -3.63),
-    ("brass", 0.94, -5.95),
-    ("choir", 0.01, -2.54),
-    ("digi-piano", 0.52, -4.81),
-    ("pan-flute", 0.80, -3.27),
-    ("voice-staccato", 0.66, -4.03),
-    ("soundtrack", 0.51, -2.93),
-    ("mallet", 0.94, -4.46),
-    ("pluck-bass", 0.94, -7.61),
+/// further: (name, correlation floor, RMS dB). Three causes, none a
+/// tone's. A Sound's sends take the voice before the Part's LEVEL 0.8
+/// and centre pan, 4.95 dB hotter beside the dry than the prototype's
+/// (whose feed is (L + R) · 0.5): with the sends off every Sound reads
+/// −1.08 to +1.03 dB. A chord's loop tones start one build a block
+/// (`BUILDS_PER_BLOCK`), so its phases part: with every build in one
+/// block BELL PAD reads 0.92, CHOIR 0.94, DIGI PIANO 0.92, VOICE STAC
+/// 0.96, SOUNDTRACK 0.96. PAN FLUTE's chiff is noise the firmware draws
+/// its own way: 0.90 with every build in a block, 0.97 dry.
+const GAPS: [(&str, f32, f32); 7] = [
+    ("bell-pad", 0.60, 3.27),
+    ("choir", 0.04, 4.28),
+    ("digi-piano", 0.52, 2.07),
+    ("pan-flute", 0.89, 3.57),
+    ("voice-staccato", 0.66, 2.91),
+    ("soundtrack", 0.53, 4.05),
+    ("mallet", 0.94, 2.43),
 ];
 
 /// Each factory Sound through the full instrument against the take the
@@ -553,6 +551,44 @@ fn lfo_starts_where_the_prototype_does() {
         let first = LfoRun::start(&settings, 1).advance(&settings, 1e-5);
         if first < 0.999 {
             misses.push(format!("{shape:?} starts at {first:.4}"));
+        }
+    }
+    assert!(misses.is_empty(), "{misses:#?}");
+}
+
+/// One centred SAW tone held at C3, velocity 127, no sends: through the
+/// whole instrument (the voice's mono mix, the chain, the Part's centre
+/// pan) each channel reads the prototype's per channel within ±0.5 dB,
+/// correlated ≥ 0.99: level, not timbre.
+#[test]
+fn centred_tone_at_prototype_level() {
+    use chimera_core::addr::Tone;
+    use chimera_core::dsp::prism::params::settings;
+    use chimera_core::params::EngineType;
+    use chimera_core::preset::Sound;
+    let mut sound = Sound::neutral(EngineType::Prism);
+    sound.params.out.sends = Default::default();
+    let tone = settings(&sound.params, Tone::A);
+    let patch = super::patch::Patch {
+        name: "saw",
+        tones: vec![super::sounds::tone(super::tone::Wave::Table(9), tone.level)],
+        chorus: 0.0,
+        reverb: 0.0,
+    };
+    let phrase = super::patch::Phrase {
+        notes: vec![(0.0, 48, 1.0, 1.5)],
+        len_s: 1.5,
+    };
+    let take = super::patch::play(&patch, &phrase);
+    let (left, right) = firmware_take(&sound, &phrase);
+    let steady = 24_000..72_000;
+    let mut misses = Vec::new();
+    for (side, proto, ours) in [("L", &take.left, &left), ("R", &take.right, &right)] {
+        let db = 20.0 * (rms(&ours[steady.clone()]) / rms(&proto[steady.clone()])).log10();
+        let corr = correlation(&proto[steady.clone()], &ours[steady.clone()]);
+        println!("{side}: {db:+.2} dB, correlation {corr:.5}");
+        if db.abs() > 0.5 || corr < 0.99 {
+            misses.push(format!("{side} {db:+.2} dB, {corr:.5}"));
         }
     }
     assert!(misses.is_empty(), "{misses:#?}");

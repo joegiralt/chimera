@@ -143,13 +143,14 @@ impl EngineType {
     /// - VA 1.0: peak 0.989, the reference the others are set to.
     /// - DRUM 1.0: its kernels are set near full scale (unmeasured until
     ///   its pads play, slice 1 Task 5).
-    /// - PRISM 1/0.56: peak 0.562, INIT's SAW at full LEVEL through half
-    ///   its VEL (0.89 at 100) and the tones' L+R mixed at half (0.71).
+    /// - PRISM 1/1.24: peak 1.241, INIT's SAW at full LEVEL through half
+    ///   its VEL (0.89 at 100) and the tones' L+R at the kernel's mix
+    ///   gain (1.56 for a centred tone).
     pub const fn fx_scale(self) -> f32 {
         match self {
             EngineType::Algo | EngineType::Tape | EngineType::Va | EngineType::Drum => 1.0,
             EngineType::Modal => 1.0 / 0.29,
-            EngineType::Prism => 1.0 / 0.56,
+            EngineType::Prism => 1.0 / 1.24,
         }
     }
 
