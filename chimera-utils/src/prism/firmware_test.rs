@@ -142,7 +142,7 @@ fn period_matches_prototype() {
             ),
         ];
         for (idx, (reference, loop_recipe)) in pairs.iter().enumerate() {
-            period::build(loop_recipe, hz, &mut ours);
+            period::build(loop_recipe, hz, period::Headroom::NONE, &mut ours);
             let ours_f: Vec<f32> = ours[..PERIOD_LEN]
                 .iter()
                 .map(|&sample| f32::from(sample))

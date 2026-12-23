@@ -58,6 +58,11 @@ impl Svf {
         }
     }
 
+    /// The integrator gain now: the cutoff the last sample ran at.
+    pub fn gain(&self) -> f32 {
+        self.gain
+    }
+
     /// Sets the coefficients at once: for a note's start, before any sound.
     pub fn snap(&mut self, cutoff_hz: f32, reso: f32) {
         self.gain = gain_of(cutoff_hz);

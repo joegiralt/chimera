@@ -91,16 +91,34 @@ fn level_at(recipe: &LoopRecipe, harmonic: usize, hz: f32) -> f32 {
     }
 }
 
+/// How far over its built pitch a note may climb, a ratio of at least 1:
+/// a period built with it holds no harmonic that would pass `TOP_HZ` at
+/// the top.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Headroom(f32);
+
+impl Headroom {
+    /// The note plays at the pitch it was built for.
+    pub const NONE: Headroom = Headroom(1.0);
+
+    /// `cents` over the built pitch; none below it.
+    pub fn cents(cents: f32) -> Headroom {
+        Headroom(libm::exp2f(cents.max(0.0) / 1_200.0))
+    }
+}
+
 /// Builds `recipe`'s period for a note sounding at `sounding_hz` into `out`,
-/// scaled to a peak of 32,767 (silence if no harmonic fits).
-pub fn build(recipe: &LoopRecipe, sounding_hz: f32, out: &mut Period) {
+/// its harmonics weighted there and kept only if they stay under `TOP_HZ`
+/// with `headroom` over it; scaled to a peak of 32,767 (silence if no
+/// harmonic fits).
+pub fn build(recipe: &LoopRecipe, sounding_hz: f32, headroom: Headroom, out: &mut Period) {
     #[cfg(any(test, feature = "test-support"))]
     counted::add();
     let mut re = [0.0f32; PERIOD_LEN];
     let mut im = [0.0f32; PERIOD_LEN];
     for harmonic in 1..=MOST_HARMONICS {
         let hz = f32::from(harmonic) * sounding_hz;
-        if hz >= TOP_HZ || !hz.is_finite() {
+        if hz * headroom.0 >= TOP_HZ || !hz.is_finite() {
             break;
         }
         // −i·a/2 at k and +i·a/2 at N − k sum to a·sin(2πkn/N).

@@ -8,7 +8,7 @@
 use super::convert::{BLOCK_F32, PHASE_PER_HZ, trunc_u32, trunc_usize};
 use super::env::{EnvRun, EnvSettings};
 use super::lfo::{LfoRun, LfoSettings};
-use super::period::{LoopRecipe, PERIOD_LEN, Period, build};
+use super::period::{Headroom, LoopRecipe, PERIOD_LEN, Period, build};
 use super::strike::{Strike, StrikeRecipe};
 use super::svf::{FilterMode, Svf};
 use crate::dsp::algo::kernel::read;
@@ -24,6 +24,15 @@ const SAMPLE_SCALE: f32 = 1.0 / 32_768.0;
 const TOP_MIP: f32 = 7.0;
 /// Key follow, filter key follow and key bias pivot on middle C.
 const PIVOT_NOTE: f32 = 60.0;
+/// A.KEYB boosts no more than this; its cut is free, as a JD's.
+const KEY_BIAS_CEILING_DB: f32 = 12.0;
+/// The bend a loop is built to climb: `part::INIT_BEND`'s two semitones.
+/// A wider wheel, a matrix PITCH route or an MPE bend past it may fold
+/// its top partials back.
+const BEND_REACH_CENTS: f32 = 200.0;
+/// What a CUTOFF turn or CC keeps of its way each block: a knob's glide
+/// (`knobs::coeff(GlideMs::KNOB, 48 kHz)`), in octaves.
+pub const CUTOFF_GLIDE_KEEP: f32 = 0.956_528_8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum WaveSource {
@@ -121,6 +130,22 @@ enum Source {
     Unbuilt(&'static LoopRecipe),
 }
 
+/// The most a note climbs over its pitch at note-on, in cents: its pitch
+/// envelope's peak, its LFOs' pitch depths and `BEND_REACH_CENTS`.
+fn reach_cents(settings: &ToneSettings) -> f32 {
+    let envelope = settings
+        .pitch_env
+        .levels
+        .iter()
+        .fold(0.0f32, |most, level| most.max(level * settings.pitch_env_cents));
+    let lfos: f32 = settings
+        .lfos
+        .iter()
+        .map(|lfo| libm::fabsf(lfo.to_pitch_cents))
+        .sum();
+    envelope + lfos + BEND_REACH_CENTS
+}
+
 fn exp2(octaves: f32) -> f32 {
     libm::exp2f(octaves)
 }
@@ -141,6 +166,8 @@ pub struct Tone {
     /// KEYF and F.VEL as the note struck them: note-on params.
     key_follow: f32,
     vel_to_cutoff_oct: f32,
+    /// CUTOFF as it glides toward the Sound's.
+    cutoff_base_hz: f32,
     phase: u32,
     step: f32,
     amp: EnvRun,
@@ -168,6 +195,7 @@ impl Tone {
             detune_cents: 0.0,
             key_follow: 1.0,
             vel_to_cutoff_oct: 0.0,
+            cutoff_base_hz: 20_000.0,
             phase: 0,
             step: 0.0,
             amp: EnvRun::IDLE,
@@ -223,6 +251,7 @@ impl Tone {
         let [first, second] = &settings.lfos;
         self.lfos = [LfoRun::start(first, draw()), LfoRun::start(second, draw())];
         self.svf = Svf::new();
+        self.cutoff_base_hz = settings.cutoff_hz;
         self.svf.snap(
             self.cutoff_hz(settings, 0.0, self.cutoff.level()),
             settings.reso,
@@ -238,14 +267,20 @@ impl Tone {
         matches!(self.source, Source::Strike(_))
     }
 
-    /// Builds a waiting loop's period for the note's pitch now; nothing
-    /// for any other source.
+    /// Builds a waiting loop's period for the note's pitch now, with room
+    /// for the most it climbs (`reach_cents`); nothing for any other source.
     pub fn build(&mut self, settings: &ToneSettings) {
         if let Source::Unbuilt(recipe) = self.source {
             let mut period: Period = [0; PERIOD_LEN + 1];
-            build(recipe, self.base_hz(settings), &mut period);
+            let headroom = Headroom::cents(reach_cents(settings));
+            build(recipe, self.base_hz(settings), headroom, &mut period);
             self.source = Source::Loop(period);
         }
+    }
+
+    /// The filter's integrator gain at the end of the last block.
+    pub fn filter_gain(&self) -> f32 {
+        self.svf.gain()
     }
 
     pub fn release(&mut self) {
@@ -265,7 +300,15 @@ impl Tone {
             + self.vel * self.vel_to_cutoff_oct
             + settings.filter_key_follow * (f32::from(self.note) - PIVOT_NOTE) / 12.0
             + lfo_oct;
-        settings.cutoff_hz * exp2(octaves)
+        self.cutoff_base_hz * exp2(octaves)
+    }
+
+    /// One block of CUTOFF's glide toward the Sound's, a knob's.
+    fn glide_cutoff(&mut self, to_hz: f32) {
+        if self.cutoff_base_hz != to_hz {
+            let ratio = to_hz / self.cutoff_base_hz;
+            self.cutoff_base_hz *= libm::powf(ratio, 1.0 - CUTOFF_GLIDE_KEEP);
+        }
     }
 
     /// Fills `buf` with the source, the phase step ramping to `step_to`.
@@ -340,15 +383,15 @@ impl Tone {
 
         let mut buf = [0.0f32; BLOCK_SIZE];
         self.read(&mut buf, step_to, hz);
+        self.glide_cutoff(settings.cutoff_hz);
         let cutoff = self.cutoff_hz(settings, lfo_oct, filter_env);
         self.svf
             .run(&mut buf, settings.filter, cutoff, settings.reso);
 
         let vel_gain = 1.0 - clampf(settings.vel_to_amp, 0.0, 1.0) * (1.0 - self.vel);
-        let bias = libm::powf(
-            10.0,
-            settings.key_bias_db * (f32::from(self.note) - PIVOT_NOTE) / 12.0 / 20.0,
-        );
+        let bias_db = (settings.key_bias_db * (f32::from(self.note) - PIVOT_NOTE) / 12.0)
+            .min(KEY_BIAS_CEILING_DB);
+        let bias = libm::powf(10.0, bias_db / 20.0);
         let gain_to = (amp_env * settings.level * vel_gain * bias * (1.0 + lfo_amp)).max(0.0);
         let gains_to = pan_gains(settings.pan);
         let gain_slope = (gain_to - self.gain) * PER_SAMPLE;

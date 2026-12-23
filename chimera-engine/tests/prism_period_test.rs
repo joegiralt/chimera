@@ -3,7 +3,7 @@
 
 use chimera_engine::dsp::prism::ifft;
 use chimera_engine::dsp::prism::period::{
-    KEYS, LoopRecipe, PERIOD_LEN, Period, RING, RING_HIGH, VOWEL_AH, VOWEL_OO, build,
+    Headroom, KEYS, LoopRecipe, PERIOD_LEN, Period, RING, RING_HIGH, VOWEL_AH, VOWEL_OO, build,
 };
 use core::f32::consts::TAU;
 
@@ -56,7 +56,7 @@ fn vowel_follows_its_envelope_at_every_note() {
     let mut period: Period = [0; PERIOD_LEN + 1];
     for note in 36..=84u8 {
         let f0 = note_hz(f32::from(note));
-        build(&VOWEL_AH, f0, &mut period);
+        build(&VOWEL_AH, f0, Headroom::NONE, &mut period);
         let by = |level: &dyn Fn(usize) -> f32| {
             (1..=12)
                 .max_by(|&one, &other| level(one).total_cmp(&level(other)))
@@ -73,7 +73,7 @@ fn nothing_above_top() {
     let mut period: Period = [0; PERIOD_LEN + 1];
     let f0 = note_hz(127.0 + 48.0).min(24_000.0);
     for recipe in ALL {
-        build(&recipe, f0, &mut period);
+        build(&recipe, f0, Headroom::NONE, &mut period);
         let fundamental = harmonic_level(&period, 1).max(1.0);
         for harmonic in 2..PERIOD_LEN / 2 {
             if harmonic as f32 * f0 >= 20_000.0 {
@@ -86,7 +86,7 @@ fn nothing_above_top() {
         }
     }
     // A loop at a note whose RING's 3rd harmonic passes 20 kHz keeps only the fundamental.
-    build(&RING, 8_000.0, &mut period);
+    build(&RING, 8_000.0, Headroom::NONE, &mut period);
     assert!(harmonic_level(&period, 3) / harmonic_level(&period, 1) < 1e-3);
 }
 
@@ -95,7 +95,7 @@ fn extremes_are_finite() {
     let mut period: Period = [0; PERIOD_LEN + 1];
     for recipe in ALL {
         for note in [0.0, 127.0] {
-            build(&recipe, note_hz(note), &mut period);
+            build(&recipe, note_hz(note), Headroom::NONE, &mut period);
             let peak = period
                 .iter()
                 .map(|sample| sample.unsigned_abs())
@@ -114,7 +114,7 @@ fn period_build_cost() {
     let mut period: Period = [0; PERIOD_LEN + 1];
     let started = std::time::Instant::now();
     for note in 0..1_000 {
-        build(&VOWEL_AH, note_hz(36.0 + (note % 48) as f32), &mut period);
+        build(&VOWEL_AH, note_hz(36.0 + (note % 48) as f32), Headroom::NONE, &mut period);
     }
     println!(
         "period build {:.1} µs",
