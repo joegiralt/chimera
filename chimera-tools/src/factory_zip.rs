@@ -34,7 +34,9 @@ static MAP: LazyLock<Regex> = LazyLock::new(|| pattern(r"^CHIMERA/MAPS/[0-9A-Z]{
 
 /// The factory maps' files, one an engine (ADR 0323), by their stems
 /// (`midi_map::stem`); SUGGEST's (ADR 0264) is no longer shipped.
-pub const ENGINE_MAPS: [&str; 5] = ["ALGODE32", "MODA3D52", "VA2B02", "TAPE2C4E", "DRUME1A7"];
+pub const ENGINE_MAPS: [&str; 6] = [
+    "ALGODE32", "MODA3D52", "VA2B02", "TAPE2C4E", "DRUME1A7", "PRISA695",
+];
 const SUGGEST: &str = "SUGG05F6";
 /// Every entry's time: 2026-01-01 00:00, DOS-packed.
 const DOS_DATE: u16 = ((2026 - 1980) << 9) | (1 << 5) | 1;

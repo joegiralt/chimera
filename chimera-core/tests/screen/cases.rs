@@ -13,6 +13,7 @@ mod midi_map;
 mod mixer;
 mod modal;
 mod orbit;
+mod prism;
 mod rows;
 mod settings;
 mod tape;
@@ -35,6 +36,7 @@ const AREAS: &[&[ScreenCase]] = &[
     large::CASES,
     midi_map::CASES,
     drum::CASES,
+    prism::CASES,
 ];
 
 /// Every screen case, area by area.

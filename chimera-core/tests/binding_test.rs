@@ -34,6 +34,7 @@ fn every_part_slot_resolves_to_a_spec() {
                 | SlotBinding::SelectOp
                 | SlotBinding::SelectPad
                 | SlotBinding::SelectRoute
+                | SlotBinding::SelectTone
                 | SlotBinding::FilterPanel(_)
                 | SlotBinding::PadFilterPanel(_)
                 | SlotBinding::FxPanel(_)
@@ -47,6 +48,7 @@ fn every_part_slot_resolves_to_a_spec() {
                 SlotBinding::Param(_)
                 | SlotBinding::SelectedOp(_)
                 | SlotBinding::SelectedRoute(_)
+                | SlotBinding::SelectedTone(..)
                 | SlotBinding::OpPanel(..) => {
                     assert!(slot.spec().is_some(), "{} slot {i}: no spec", def.name)
                 }

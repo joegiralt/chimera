@@ -31,6 +31,7 @@ pub fn values_under(def: &BlockDef, params: &impl BlockRead, ctx: &SlotCtx) -> [
             use crate::dsp::drum::sound::RouteId;
             ctx.route.index() as f32 / (RouteId::ALL.len() - 1) as f32
         }
+        View::SelectTone => ctx.tone.normalized(),
         v => v
             .addr()
             .and_then(|a| Some(params.block(a.block)?.normalized(a.param)))

@@ -162,8 +162,9 @@ fn every_node_fits_the_row() {
 }
 
 /// Every page on a node with sub-pages has a row word, picked once
-/// (MDL2 and TAPE's model page are named by their model); and every word,
-/// bold under any model, fits the row alone.
+/// (MDL2 and TAPE's model page are named by their model; PRISM's TONES
+/// pages, bank 2's, by their short, which `ROW_WORDS`, bank 1's, can't
+/// point at); and every word, bold under any model, fits the row alone.
 #[test]
 fn every_row_page_has_a_word_that_fits() {
     use chimera_core::dsp::tape_engine::TapeMachine;
@@ -180,7 +181,7 @@ fn every_row_page_has_a_word_that_fits() {
     for chain in ALL_CHAINS.iter() {
         for b in chain.blocks.iter().filter(|b| b.sub_page_count() > 0) {
             for def in core::iter::once(b.def).chain(b.sub_pages.iter().copied()) {
-                let named = def.id == MODAL_2.id || def.id == TAPE_MODEL.id;
+                let named = def.id == MODAL_2.id || def.id == TAPE_MODEL.id || def.edits_tone();
                 assert!(
                     named || ROW_WORDS.iter().any(|w| w.0.id == def.id),
                     "{} {}: no row word",

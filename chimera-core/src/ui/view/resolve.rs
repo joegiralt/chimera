@@ -61,6 +61,7 @@ pub fn view(def: &BlockDef, i: usize, ctx: &SlotCtx) -> View {
         SlotBinding::SelectOp => View::SelectOp,
         SlotBinding::SelectPad => View::SelectPad,
         SlotBinding::SelectRoute => View::SelectRoute,
+        SlotBinding::SelectTone => View::SelectTone,
         SlotBinding::Legacy(fmt) => View::Legacy {
             label: slot.label(),
             fmt: *fmt,
@@ -87,6 +88,11 @@ pub fn view(def: &BlockDef, i: usize, ctx: &SlotCtx) -> View {
         ),
         SlotBinding::SelectedRoute(id) => param(
             ParamAddr::new(BlockRef::PadRoute(ctx.route), id),
+            slot.label(),
+            slot.format(),
+        ),
+        SlotBinding::SelectedTone(id, half) => param(
+            ParamAddr::new(half.block(ctx.tone), id),
             slot.label(),
             slot.format(),
         ),

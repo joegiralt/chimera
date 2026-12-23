@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use crate::ui::block_def::{ChainDef2, ParamSlot};
+use crate::ui::block_def::{ChainBlock, ChainDef2, ParamSlot};
 use crate::ui::settings::leaves::{
     ABOUT_LEAF, AUDIO_LOAD_LEAF, CHANNELS_LEAF, ECHO_LEAF, FOLLOW_LEAF, LIVE_SNAP_LEAF, MAP_LEAF,
     MPE_LEAF, OUTPUTS_LEAF, OnePage, POOL_LEAF, PUSH_LEAF, RANDOM_LEAF, SAVER_LEAF, SYNC_LEAF,
@@ -37,6 +37,22 @@ pub use voice::*;
 const EMPTY: ParamSlot = ParamSlot::EMPTY;
 
 pub use crate::ui::op_page::ALGO_OP_PAGES;
+
+/// PRISM's chain while bank 2 is closed: FLT · AMP · MOD, the Sound's
+/// pages, its TONES pages being bank 2's (`prism::PRISM_CHAIN`); the
+/// header says UPDATE (`bank2::closed_part`). Bank 1's, outside `prism`.
+static PRISM_CLOSED_BLOCKS: [ChainBlock; 3] = [
+    ChainBlock::with_subs(&FILTER, &voice::FILTER_SUB_PAGES),
+    ChainBlock::with_subs(&AMP, &voice::AMP_SUB_PAGES),
+    ChainBlock {
+        def: &MOD_MATRIX,
+        sub_pages: &voice::MOD_SUB_PAGES,
+        map: Some("MOD"),
+    },
+];
+
+pub static PRISM_CLOSED_CHAIN: ChainDef2 =
+    ChainDef2::new("PRISM", &PRISM_CLOSED_BLOCKS, &PART_MOD_SOURCES).with_home_def(&FILTER);
 
 /// The chains besides DEMO's leaves.
 const FIXED: [&ChainDef2; 29 + cfg!(feature = "usb-audio") as usize] = [

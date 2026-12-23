@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use crate::addr::{BlockRef, Op, ParamAddr};
+use crate::addr::{BlockRef, Op, ParamAddr, Tone};
 use crate::block::{ParamId, ParamSpec, find_spec};
 use crate::orbit::RingIdx;
 use crate::ui::page::{PageLayout, ValFmt};
@@ -193,6 +193,28 @@ pub enum SlotBinding {
     SelectRoute,
     /// A param of the selected pad's selected route (`BlockRef::PadRoute`).
     SelectedRoute(ParamId),
+    /// A param of PRISM's selected tone, in its `Half`'s block.
+    SelectedTone(ParamId, Half),
+    /// PRISM's TONE: the selected tone itself.
+    SelectTone,
+}
+
+/// Which of a PRISM tone's two blocks a cell edits: its sound (TONE) or
+/// its envelopes and LFOs (TMOD).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Half {
+    Tone,
+    Mod,
+}
+
+impl Half {
+    /// Tone `tone`'s block of this half.
+    pub const fn block(self, tone: Tone) -> BlockRef {
+        match self {
+            Half::Tone => BlockRef::PrismTone(tone),
+            Half::Mod => BlockRef::PrismMod(tone),
+        }
+    }
 }
 
 /// Where a TAPE cell sits: cell `k` of DECK after MODEL (the glyph's
@@ -264,6 +286,20 @@ impl ParamSlot {
     pub const fn selected_route(param: ParamId) -> Self {
         Self {
             binding: SlotBinding::SelectedRoute(param),
+            label_override: None,
+        }
+    }
+
+    pub const fn selected_tone(param: ParamId, half: Half) -> Self {
+        Self {
+            binding: SlotBinding::SelectedTone(param, half),
+            label_override: None,
+        }
+    }
+
+    pub const fn select_tone() -> Self {
+        Self {
+            binding: SlotBinding::SelectTone,
             label_override: None,
         }
     }
@@ -378,6 +414,8 @@ impl ParamSlot {
             SlotBinding::SelectedRoute(id) => {
                 find_spec(&crate::dsp::drum::params::PAD_ROUTE_SPECS, id)
             }
+            // Every tone shares its half's table: tone A stands in.
+            SlotBinding::SelectedTone(id, half) => find_spec(half.block(Tone::A).specs(), id),
             // Out of context: a table operator's cell (views resolve the kind).
             SlotBinding::OpPanel(op, k) => {
                 let (id, _) = crate::ui::op_page::table_cell(k)?;
@@ -388,6 +426,7 @@ impl ParamSlot {
             | SlotBinding::SelectOp
             | SlotBinding::SelectPad
             | SlotBinding::SelectRoute
+            | SlotBinding::SelectTone
             | SlotBinding::PadFilterPanel(_)
             | SlotBinding::Legacy(_)
             | SlotBinding::FilterPanel(_)
@@ -424,11 +463,13 @@ impl ParamSlot {
             SlotBinding::SelectOp => "OP",
             SlotBinding::SelectPad => "PAD",
             SlotBinding::SelectRoute => "ROUTE",
+            SlotBinding::SelectTone => "TONE",
             SlotBinding::OpPanel(_, k) => crate::ui::op_page::table_cell(k).map_or("--", |c| c.1),
             SlotBinding::Param(_)
             | SlotBinding::SelectedOp(_)
             | SlotBinding::SelectedRing(_)
-            | SlotBinding::SelectedRoute(_) => self.spec().map_or("??", |s| s.label),
+            | SlotBinding::SelectedRoute(_)
+            | SlotBinding::SelectedTone(..) => self.spec().map_or("??", |s| s.label),
         }
     }
 
@@ -449,11 +490,13 @@ impl ParamSlot {
             SlotBinding::SelectOp => ValFmt::OneBased(Op::ALL.len() as u8 - 1),
             SlotBinding::SelectRoute => crate::ui::view::ROUTE_FMT,
             SlotBinding::SelectPad => ValFmt::Names(&crate::ui::view::PAD_NUMBERS),
+            SlotBinding::SelectTone => ValFmt::Names(&crate::ui::view::TONE_NAMES),
             SlotBinding::Legacy(fmt) => *fmt,
             SlotBinding::Param(_)
             | SlotBinding::SelectedOp(_)
             | SlotBinding::SelectedRing(_)
             | SlotBinding::SelectedRoute(_)
+            | SlotBinding::SelectedTone(..)
             | SlotBinding::OpPanel(..) => self.spec().map_or(ValFmt::Uni, |s| s.fmt),
         }
     }
@@ -489,6 +532,17 @@ impl BlockDef {
             | SlotBinding::SelectedRoute(_) => true,
             SlotBinding::Param(a) => a.block.is_pad(),
             _ => false,
+        })
+    }
+
+    /// A PRISM tone's page: its cells edit the selected tone, and MIX +
+    /// MINUS / PLUS steps it.
+    pub fn edits_tone(&self) -> bool {
+        self.params.iter().any(|slot| {
+            matches!(
+                slot.binding,
+                SlotBinding::SelectTone | SlotBinding::SelectedTone(..)
+            )
         })
     }
 }

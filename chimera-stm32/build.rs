@@ -541,6 +541,10 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
       .text.*14chimera_engine3dsp5prism6period* .text.*14chimera_engine3dsp5prism4ifft*
       .bank2_prism .bank2_prism.*);
     *(.text.*4libm4math4tanf4tanf*);\n";
+    // PRISM's pages (PRISM plan Task 7, `notes::Ask::Chain`):
+    // `ui::block_registry::prism`, the TONES pages and the chain, rodata;
+    // bank 1 keeps the closed chain (`PRISM_CLOSED_CHAIN`). An S6 group.
+    let prism_pages = "    *(.text.*12chimera_core2ui14block_registry5prism* .rodata.*12chimera_core2ui14block_registry5prism*);\n";
     // VA's block (ADR 0414, `VaDoor::render`): `va::render::kern`, the
     // render the door calls with `VaEngine::block` inlined, and the MODEs'
     // renders only it calls, text and rodata; an S6 group (S0-S3 is full,
@@ -557,7 +561,7 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
       .text.*8VaEngine10render_max* .rodata.*8VaEngine10render_max*
       .text.*8VaEngine9render_fm* .rodata.*8VaEngine9render_fm*
       .text.*8VaEngine12render_phase* .rodata.*8VaEngine12render_phase*);\n";
-    let s6 = format!("{nimble}{prism}{va_block}");
+    let s6 = format!("{nimble}{prism}{prism_pages}{va_block}");
     let s4 = format!(
         "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}{self_update}"
     );

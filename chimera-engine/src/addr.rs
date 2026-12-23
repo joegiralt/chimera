@@ -76,6 +76,36 @@ impl Tone {
         let at = usize::try_from(at.max(0)).unwrap_or(0);
         Tone::ALL.get(at).copied().unwrap_or(Tone::D)
     }
+
+    /// Its place as the TONE knob draws it: A 0, D 1.
+    pub const fn normalized(self) -> f32 {
+        match self {
+            Tone::A => 0.0,
+            Tone::B => 1.0 / 3.0,
+            Tone::C => 2.0 / 3.0,
+            Tone::D => 1.0,
+        }
+    }
+
+    /// The next tone, D wrapping to A (MIX + PLUS).
+    pub const fn next(self) -> Tone {
+        match self {
+            Tone::A => Tone::B,
+            Tone::B => Tone::C,
+            Tone::C => Tone::D,
+            Tone::D => Tone::A,
+        }
+    }
+
+    /// The tone before, A wrapping to D (MIX + MINUS).
+    pub const fn prev(self) -> Tone {
+        match self {
+            Tone::A => Tone::D,
+            Tone::B => Tone::A,
+            Tone::C => Tone::B,
+            Tone::D => Tone::C,
+        }
+    }
 }
 
 /// One block instance of a Part voice. Multiple instances of one kind (two
@@ -237,6 +267,11 @@ impl BlockRef {
     }
 
     /// The selected pad's: its own params or its sound's (ADR 0265, 0269).
+    /// One of a PRISM tone's two blocks.
+    pub const fn is_tone(self) -> bool {
+        matches!(self, BlockRef::PrismTone(_) | BlockRef::PrismMod(_))
+    }
+
     pub const fn is_pad(self) -> bool {
         matches!(
             self,

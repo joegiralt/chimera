@@ -702,6 +702,8 @@ const GOLDENS: &[(&str, u64)] = &[
     ("drum_penv", 0xe4bb0864e3d62285),
     ("drum_plfo", 0xa6fcb88f71721ed4),
     ("drum_route", 0xf64831c15ebfa721),
+    // PRISM's TONES HOME (PRISM plan Task 7).
+    ("prism_home", 0xa31300da2d6357ed),
 ];
 
 #[test]

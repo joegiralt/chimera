@@ -27,8 +27,8 @@ pub(crate) use hints::heads_hint;
 use hints::{CHORUS_HINTS, MUTE_HINT, REV_HINTS};
 pub use hints::{
     KEY_HINT, KIT_VARIETY, KIT_VARIETY_HINT, LEARN, LEARN_HINT, LEARN_SHORT, ONSET_HINT, PAD_HINT,
-    PAD_NUMBERS, RANDOM_TARGET, ROLL_HINT, ROLL_KIT_HINT, ROUTE_FMT, TARGET_HINT, VARIETY,
-    VARIETY_HINT, Words, cell_words, closed_words, mixer_hint,
+    PAD_NUMBERS, RANDOM_TARGET, ROLL_HINT, ROLL_KIT_HINT, ROUTE_FMT, TARGET_HINT, TONE_HINT,
+    TONE_NAMES, VARIETY, VARIETY_HINT, Words, cell_words, closed_words, mixer_hint,
 };
 pub use notes::{
     DELAY_GRAIN_ONLY, DELAY_NOTE, DELAY_TAPE_ONLY, DELAY_TIME, FADE_ASIDE, FADE_HOLD_ONLY,
@@ -49,6 +49,8 @@ pub enum View {
     SelectPad,
     /// DRUM's ROUTE: the selected pad's route.
     SelectRoute,
+    /// PRISM's TONE: the selected tone.
+    SelectTone,
     Legacy {
         label: &'static str,
         fmt: ValFmt,
@@ -85,6 +87,7 @@ impl View {
             View::SelectOp => "OP",
             View::SelectPad => "PAD",
             View::SelectRoute => "ROUTE",
+            View::SelectTone => "TONE",
             View::Orbit(c) => c.label(),
             View::Source(_) => "SOURCE",
             View::Legacy { label, .. }
@@ -111,6 +114,7 @@ impl View {
             View::SelectOp => ValFmt::OneBased(Op::ALL.len() as u8 - 1),
             View::SelectPad => ValFmt::Names(&PAD_NUMBERS),
             View::SelectRoute => ROUTE_FMT,
+            View::SelectTone => ValFmt::Names(&TONE_NAMES),
             View::Legacy { fmt, .. } | View::Param { fmt, .. } => fmt,
             View::Route { route, .. } => route.fmt(),
             View::Orbit(c) => c.fmt(),
@@ -157,6 +161,7 @@ impl View {
         match self {
             View::Route { .. } => return Words::Own(crate::ui::mod_grid::DELETE),
             View::SelectPad | View::SelectRoute => return Words::Pad,
+            View::SelectTone => return Words::Own(TONE_HINT),
             View::Source(_) => return ctx.heads.map_or(Words::Plain, Words::Own),
             _ => {}
         }
@@ -165,6 +170,8 @@ impl View {
             Some(hints::KIT_VARIETY) => Words::Own(KIT_VARIETY_HINT),
             // Every cell of a pad's pages steps the pad.
             Some(a) if a.block.is_pad() => Words::Pad,
+            // Every cell of a tone's pages steps the tone.
+            Some(addr) if addr.block.is_tone() => Words::Own(TONE_HINT),
             Some(ParamAddr {
                 block: BlockRef::Out,
                 param,

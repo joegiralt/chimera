@@ -210,8 +210,8 @@ pub fn closed_text(
 }
 
 /// What the header of a Part playing `engine` warns under `bank2`: an
-/// ALGO, TAPE or MODAL Part is silent while its engine can't play (ADR
-/// 0141, 0212, 0215).
+/// ALGO, TAPE, MODAL or PRISM Part is silent while its engine can't play (ADR
+/// 0141, 0212, 0215; PRISM plan Task 6).
 /// Beside the context and the page, the header has room for the last word
 /// only.
 pub fn closed_part(
@@ -222,7 +222,7 @@ pub fn closed_part(
     (closed(bank2)
         && matches!(
             engine,
-            EngineType::Algo | EngineType::Tape | EngineType::Modal
+            EngineType::Algo | EngineType::Tape | EngineType::Modal | EngineType::Prism
         ))
     .then_some(NEEDS_UPDATE_CELL)
 }

@@ -21,6 +21,7 @@ pub use crate::ui::browser::Browse;
 mod location;
 mod orbit_at;
 mod part_chain;
+pub use part_chain::Bank2Chain;
 mod settings_at;
 mod steps;
 

@@ -238,7 +238,7 @@ python3 chimera-usb.py put faderfox.map /CHIMERA/MAPS/
 
 ### The factory maps
 
-The factory set's `CHIMERA/MAPS` holds one map an engine, named after it: **ALGO**, **MODAL**, **VA**, **TAPE** and **DRUM**. Each is a starting point for a box of knobs or faders: set them to send these CCs on the Part's channel and pick the map on MIDI MAP. The cells every engine has (both ENV TYPEs' cells, the LFOs, the filter, the FX slot) sit on the same CCs in every map, then the engine's own cells follow. The CCs avoid the [built-in CCs](#the-built-in-ccs), the wheel, breath, foot and pedals, and CC 16 to 19, which a factory Sound's own rows use; CUTOFF, RESONANCE and the sends are left to the built-in CCs. Every row is absolute, `JUMP`; change one to PICKUP with **E**. DRUM's pads have no mappable cells: its map's own rows are the master FX.
+The factory set's `CHIMERA/MAPS` holds one map an engine, named after it: **ALGO**, **MODAL**, **VA**, **TAPE**, **DRUM** and **PRISM**. Each is a starting point for a box of knobs or faders: set them to send these CCs on the Part's channel and pick the map on MIDI MAP. The cells every engine has (both ENV TYPEs' cells, the LFOs, the filter, the FX slot) sit on the same CCs in every map, then the engine's own cells follow. The CCs avoid the [built-in CCs](#the-built-in-ccs), the wheel, breath, foot and pedals, and CC 16 to 19, which a factory Sound's own rows use; CUTOFF, RESONANCE and the sends are left to the built-in CCs. Every row is absolute, `JUMP`; change one to PICKUP with **E**. DRUM's pads have no mappable cells: its map's own rows are the master FX. PRISM's rows are eight cells of each of its layered tones, A to D: WAVE, LEVEL, COARSE, CUTOFF, RESO, F.ENV, A.ATK and A.REL; a tone's other cells are reached by NRPN.
 
 To change a factory map, save it under a new name first (**EDIT** on `CONTROLLER`), then edit that copy: copying the factory set onto the card again puts the factory maps back over any edit.
 
@@ -474,6 +474,46 @@ DRUM (`DRUME1A7.A`, 86 rows), after those:
 | 83 | COMP MIX |
 | 92 | COMP VOL |
 | 95 | COMP PAN |
+
+PRISM (`PRISA695.A`, 86 rows), after those:
+
+| CC | Cell |
+|---|---|
+| 41 | TONE A WAVE |
+| 42 | TONE A LEVEL |
+| 43 | TONE A COARSE |
+| 44 | TONE A CUTOFF |
+| 45 | TONE A RESO |
+| 46 | TONE A F.ENV |
+| 47 | TONE A A.ATK |
+| 48 | TONE A A.REL |
+| 49 | TONE B WAVE |
+| 50 | TONE B LEVEL |
+| 51 | TONE B COARSE |
+| 52 | TONE B CUTOFF |
+| 53 | TONE B RESO |
+| 54 | TONE B F.ENV |
+| 55 | TONE B A.ATK |
+| 56 | TONE B A.REL |
+| 57 | TONE C WAVE |
+| 58 | TONE C LEVEL |
+| 59 | TONE C COARSE |
+| 60 | TONE C CUTOFF |
+| 61 | TONE C RESO |
+| 62 | TONE C F.ENV |
+| 63 | TONE C A.ATK |
+| 70 | TONE C A.REL |
+| 75 | TONE D WAVE |
+| 76 | TONE D LEVEL |
+| 77 | TONE D COARSE |
+| 78 | TONE D CUTOFF |
+| 79 | TONE D RESO |
+| 80 | TONE D F.ENV |
+| 81 | TONE D A.ATK |
+| 82 | TONE D A.REL |
+| 83 | ENV 3 ATK |
+| 92 | ENV 3 DEC |
+| 95 | ENV 3 SUS |
 
 ### Pickup
 

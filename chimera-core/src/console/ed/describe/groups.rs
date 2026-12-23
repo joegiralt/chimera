@@ -5,7 +5,7 @@ use core::fmt::{self, Write};
 
 use super::super::EdAddr;
 use super::super::schema::Round;
-use crate::addr::Op;
+use crate::addr::{Op, Tone};
 use crate::dsp::algo::kinds::OpKind;
 use crate::dsp::delay::DelaySync;
 use crate::dsp::drum::sound::RouteId;
@@ -41,6 +41,7 @@ pub(super) enum Group {
     Route(RouteId),
     Reverb(ReverbType),
     Delay(DelaySync),
+    Tone(Tone),
 }
 
 impl Group {
@@ -59,6 +60,7 @@ impl Group {
             Group::Route(_) => Axis::Route,
             Group::Reverb(_) => Axis::Reverb,
             Group::Delay(_) => Axis::Delay,
+            Group::Tone(_) => Axis::Tone,
         }
     }
 
@@ -90,6 +92,7 @@ impl Group {
             (Group::Machine(_) | Group::Route(_), None) => return None,
             (Group::Reverb(_), _) => PanelName::Reverb,
             (Group::Delay(_), _) => PanelName::Delay,
+            (Group::Tone(tone), _) => PanelName::Tone(tone),
         })
     }
 
@@ -99,7 +102,7 @@ impl Group {
     )]
     fn variant(self) -> &'static str {
         match self {
-            Group::Fixed | Group::Route(_) => "-",
+            Group::Fixed | Group::Route(_) | Group::Tone(_) => "-",
             Group::Filter(k) => filter_variant(k),
             Group::Fx(t) => fx_variant(t),
             Group::Env(_, k) => env_variant(k),
@@ -133,6 +136,7 @@ impl Group {
             Group::Route(r) => c.route = r,
             Group::Reverb(t) => c.rev = t,
             Group::Delay(s) => c.delay_sync = s.played(),
+            Group::Tone(tone) => c.tone = tone,
         }
         c
     }
@@ -159,6 +163,7 @@ impl Group {
             | View::SelectOp
             | View::SelectPad
             | View::SelectRoute
+            | View::SelectTone
             | View::Legacy { .. }
             | View::Text { .. } => None,
         }
@@ -219,5 +224,9 @@ pub(super) fn group_at(mut i: usize) -> Option<Group> {
         return Some(Group::Reverb(t));
     }
     i -= revs.len();
-    DELAY_SYNCS.get(i).map(|&s| Group::Delay(s))
+    if let Some(&sync) = DELAY_SYNCS.get(i) {
+        return Some(Group::Delay(sync));
+    }
+    i -= DELAY_SYNCS.len();
+    Tone::ALL.get(i).map(|&tone| Group::Tone(tone))
 }

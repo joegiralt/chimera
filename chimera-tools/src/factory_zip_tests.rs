@@ -83,7 +83,7 @@ fn one_chimera_root_with_every_sound_source_and_project() {
             "CHIMERA/SOUNDS: 20",
             "CHIMERA/TAPES: 2",
             "CHIMERA/PROJECTS: 2",
-            "CHIMERA/MAPS: 5"
+            "CHIMERA/MAPS: 6"
         ],
         "counts"
     );
