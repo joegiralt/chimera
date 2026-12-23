@@ -1409,7 +1409,7 @@ chimera-engine/tests/stream_units_test.rs 6
 chimera-engine/tests/tape_proxy_test.rs 25
 chimera-engine/tests/tx81z_parse_test.rs 20
 chimera-engine/tests/va_fuzz/mod.rs 13
-chimera-engine/tests/va_proxy_test.rs 10
+chimera-engine/tests/va_proxy_test.rs 9
 chimera-engine/tests/va_scenes/mod.rs 24
 chimera-engine/tests/va_solo_door_test.rs 30
 chimera-engine/tests/va_solo_fuzz_test.rs 2

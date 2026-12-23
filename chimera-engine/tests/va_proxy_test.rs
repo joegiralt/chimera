@@ -3,9 +3,9 @@
 
 //! VA FM's OSC 1, LOOPFM's render and SOFT SYNC's OSC 2 through the door
 //! (ADR 0163): with no door (a build without `bank2`) or open, they play
-//! every bit they played in bank 1; closed, such a voice is silent and the
-//! other MODEs play on. NOISE's pass (ADR 0197) likewise: open, as called
-//! directly; closed, it adds nothing.
+//! every bit they played in bank 1. NOISE's pass (ADR 0197) likewise, as
+//! called directly. Closed, the whole block is bank 2's (ADR 0414): every
+//! MODE is silent and the voice ends.
 
 use core::mem::MaybeUninit;
 
@@ -114,41 +114,27 @@ fn the_door_modes_play_as_before_with_no_door() {
 fn the_door_modes_play_through_the_door_and_are_silent_closed() {
     use chimera_engine::bank2::DOOR_CELL;
     assert!(!DOOR_CELL.is_open());
-    let silent = |b: &[f32; BLOCK_SIZE]| b.iter().all(|&v| v == 0.0);
-    // Closed: FM is silent from the duck's swap, and only there; MIX plays
-    // into it and out of it (no panic, the duck runs on).
-    for mode in [VaMode::Fm, VaMode::LoopFm, VaMode::SoftSync] {
+    // Closed, the whole block is bank 2's (ADR 0414): every MODE, NOISE
+    // with it, is silent from the first block, and the voice ends there.
+    let silent =
+        |blocks: &[[f32; BLOCK_SIZE]]| blocks.iter().flatten().all(|&sample| sample == 0.0);
+    for mode in VaMode::ALL {
         for note in [48, 84] {
-            let y = take(note, |b| scene(note, b, mode));
-            for (b, blk) in y.iter().enumerate() {
-                // the duck swaps after two blocks down, both ways
-                let door = (62..142).contains(&b);
-                assert_eq!(silent(blk), door, "{mode:?} note {note} block {b}");
-            }
+            assert!(
+                silent(&take(note, |b| scene(note, b, mode))),
+                "{mode:?} note {note}"
+            );
         }
     }
-    // Every other MODE plays as with the door open.
-    let other = |m: VaMode| {
-        move |b: usize| VaParams {
-            mode: m,
-            ..scene(48, b, VaMode::Fm)
-        }
-    };
-    // AM plays its corrected product open, bank 1's closed (private #660)
-    let modes = VaMode::ALL
-        .into_iter()
-        .filter(|m| !m.in_bank2() && *m != VaMode::Am);
-    let closed: Vec<_> = modes.clone().map(|m| print(&take(48, other(m)))).collect();
-    // Closed, NOISE adds nothing: the oscillators play on, ducked by its
-    // norm, never silent
-    let quiet = take(48, noisy);
-    assert!(quiet.iter().flatten().all(|v| v.is_finite()));
-    assert!(quiet.iter().skip(1).all(|b| !silent(b)), "NOISE closed");
-    assert_ne!(print(&quiet), NOISY, "NOISE played closed");
-    DOOR_CELL.open_host();
-    let open: Vec<_> = modes.map(|m| print(&take(48, other(m)))).collect();
-    assert_eq!(closed, open, "a bank-1 MODE changed closed");
+    assert!(silent(&take(48, noisy)), "NOISE closed");
+    let mut slot = Box::new(MaybeUninit::<VaEngine>::uninit());
+    let e = VaEngine::init_in_place(&mut slot);
+    let p = scene(48, 0, VaMode::Mix);
+    e.note_on(48, &p, PartId::new(0).unwrap(), SR);
+    e.render(&mut [0.0; BLOCK_SIZE], &p, SR);
+    assert!(!e.is_active(), "a closed block ends the voice");
     // Open: bit for bit as before.
+    DOOR_CELL.open_host();
     plays_as_before();
     assert_eq!(print(&take(48, noisy)), NOISY, "NOISE through the door");
     DOOR_CELL.close();

@@ -541,7 +541,23 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
       .text.*14chimera_engine3dsp5prism6period* .text.*14chimera_engine3dsp5prism4ifft*
       .bank2_prism .bank2_prism.*);
     *(.text.*4libm4math4tanf4tanf*);\n";
-    let s6 = format!("{nimble}{prism}");
+    // VA's block (ADR 0414, `VaDoor::render`): `va::render::kern`, the
+    // render the door calls with `VaEngine::block` inlined, and the MODEs'
+    // renders only it calls, text and rodata; an S6 group (S0-S3 is full,
+    // S4-S5 has under 8 KB). The oscillators' runs stay in bank 1, shared
+    // with the solos and the MOD renders.
+    let va_block = "    *(.text.*2va6render4kern* .rodata.*2va6render4kern*
+      .text.*8VaEngine10render_mix* .rodata.*8VaEngine10render_mix*
+      .text.*8VaEngine11render_sync* .rodata.*8VaEngine11render_sync*
+      .text.*8VaEngine16render_soft_sync* .rodata.*8VaEngine16render_soft_sync*
+      .text.*8VaEngine11render_ring* .rodata.*8VaEngine11render_ring*
+      .text.*8VaEngine10render_xor* .rodata.*8VaEngine10render_xor*
+      .text.*8VaEngine11render_bits* .rodata.*8VaEngine11render_bits*
+      .text.*8VaEngine9render_am* .rodata.*8VaEngine9render_am*
+      .text.*8VaEngine10render_max* .rodata.*8VaEngine10render_max*
+      .text.*8VaEngine9render_fm* .rodata.*8VaEngine9render_fm*
+      .text.*8VaEngine12render_phase* .rodata.*8VaEngine12render_phase*);\n";
+    let s6 = format!("{nimble}{prism}{va_block}");
     let s4 = format!(
         "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}{self_update}"
     );
