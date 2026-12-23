@@ -10,7 +10,7 @@
 //! | Tape   | no (INIT: ENV 1) | its source reads (a loop has no end) |
 //! | Va     | no (INIT: ENV 1) | from its first note on (`va_voice_test`) |
 //! | Drum   | no             | its hit sounds (`drum_engine_test`) |
-//! | Prism  | no             | silent until its engine (PRISM Task 6) |
+//! | Prism  | no             | a tone sounds (`prism_door_test`) |
 
 mod common;
 

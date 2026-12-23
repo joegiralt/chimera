@@ -185,6 +185,10 @@ pub struct Bank2Door {
     /// `laws::spec` are bank 1's side).
     #[cfg(feature = "bank2")]
     pub nimble: crate::dsp::drum::nimble::NimbleDoor,
+    /// PRISM's tones (chimera#76; `PrismEngine`'s note and block are
+    /// bank 1's side).
+    #[cfg(feature = "bank2")]
+    pub prism: crate::dsp::prism::engine::PrismDoor,
 }
 
 // The table fits before the board's slot (the link would fail later, and
@@ -243,6 +247,7 @@ static DOOR: Bank2Door = Bank2Door {
     depth: crate::dsp::voice::depth::DepthDoor::DOOR,
     fill: crate::dsp::modulator::func::FillDoor::DOOR,
     nimble: crate::dsp::drum::nimble::NimbleDoor::DOOR,
+    prism: crate::dsp::prism::engine::PrismDoor::DOOR,
 };
 
 #[cfg(feature = "bank2")]

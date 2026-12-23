@@ -18,9 +18,9 @@ use crate::dsp::algo::plan::OPS;
 use crate::dsp::drum::engine::DrumEngine;
 use crate::dsp::drum::types::KernelBill;
 use crate::dsp::modal::{Halo, ModalEngine, ModalParams, Model, ResonatorMode, SymPool};
+use crate::dsp::prism::engine::PrismEngine;
 use crate::dsp::tape_engine::{COST_WAVE_LEVEL, LEVEL_CENTS, TapeEngine, TapeMachine};
 use crate::dsp::va::{VA_OUT_GAIN, VaEngine, VaParams};
-use crate::dsp::prism::engine::PrismEngine;
 use crate::hw::Cost;
 use crate::in_place::{in_place_enum, move_out};
 use crate::modulation::{ModSource, ModState, amount_scale};
@@ -303,8 +303,13 @@ impl EngineSlot {
             }
             // SAFETY: `DrumEngine::init_in_place` writes every field.
             SlotKind::Drum => unsafe { self.rebuild_drum(DrumEngine::init_in_place) },
-            // SAFETY: `PrismEngine::init_in_place` writes every field.
-            SlotKind::Prism => unsafe { self.rebuild_prism(PrismEngine::init_in_place) },
+            SlotKind::Prism => {
+                // SAFETY: `PrismEngine::init_in_place` writes every field.
+                unsafe { self.rebuild_prism(PrismEngine::init_in_place) };
+                if let Self::Prism(prism) = self {
+                    prism.seed(voice);
+                }
+            }
         }
     }
 
@@ -392,10 +397,12 @@ impl EngineSlot {
             (Self::Va(v), Some(tau)) => {
                 v.glide_on(note.get(), p.va(), ctx.part, (sample_rate, tau))
             }
+            // A glide steal restarts PRISM's tones: each tone's start is
+            // its own (PRISM plan Task 6).
+            (Self::Prism(prism), _) => prism.note_on(note.get(), vel.unit(), p),
             // A hit starts only from its pad (`DrumEngine::strike`): a note
-            // alone names no machine, so it starts nothing. PRISM's tones
-            // start from its next step (PRISM plan Task 6).
-            (Self::Drum(_) | Self::Prism(_), _) => {}
+            // alone names no machine, so it starts nothing.
+            (Self::Drum(_), _) => {}
         }
     }
 
@@ -412,7 +419,8 @@ impl EngineSlot {
             Self::Modal(m) => m.glide_to(note.get(), (sample_rate, tau), ctx.sym),
             Self::Tape(t) => t.glide_to(note.get(), (sample_rate, tau)),
             Self::Va(v) => v.glide_to(note.get(), (sample_rate, tau)),
-            // A hit keeps the pitch it was struck at; PRISM plays nothing yet.
+            // A hit keeps the pitch it was struck at; a PRISM note keeps
+            // its key (its loops are built for it).
             Self::Drum(_) | Self::Prism(_) => {}
         }
     }
@@ -462,7 +470,7 @@ impl EngineSlot {
             // A hit rings out but for a GATED pad AMP (ADR 0269); a
             // Part VCA route ends it too.
             Self::Drum(d) => d.note_off(),
-            Self::Prism(_) => {}
+            Self::Prism(prism) => prism.note_off(),
         }
     }
 
@@ -542,7 +550,7 @@ impl EngineSlot {
             ),
             Self::Va(v) => v.render(out, p.va(), sample_rate),
             Self::Drum(d) => d.render(out),
-            Self::Prism(prism) => prism.render(out),
+            Self::Prism(prism) => prism.render(out, p),
         }
     }
 
@@ -556,9 +564,10 @@ impl EngineSlot {
             Self::Modal(m) => m.set_pitch(crate::params::PitchParams::ratio_of(st)),
             Self::Tape(t) => t.set_pitch(st * 100.0),
             Self::Va(v) => v.set_pitch(st * 100.0),
+            Self::Prism(prism) => prism.set_pitch(st),
             // A hit's pitch is its pad's, fixed at the strike: slice 1 has
-            // no pitch offset on DRUM. PRISM plays nothing yet.
-            Self::Drum(_) | Self::Prism(_) => {}
+            // no pitch offset on DRUM.
+            Self::Drum(_) => {}
         }
     }
 
@@ -655,8 +664,9 @@ impl EngineSlot {
             }
             // With no kit to read (`Voice::drum_cost` reads one).
             EngineType::Drum => KernelBill::MAX_COST,
-            // Silent until its tones play (PRISM plan Task 6 bills them).
-            EngineType::Prism => Cost::ZERO,
+            // Every tone that is on: a voice bills its sounding ones
+            // (`Instrument::recost`).
+            EngineType::Prism => PrismEngine::sound_cost(p),
         }
     }
 }

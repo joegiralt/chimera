@@ -117,6 +117,8 @@ enum Source {
     Loop(Period),
     Strike(Strike),
     Noise(u32),
+    /// A loop whose period is still to be built: silence until `build`.
+    Unbuilt(&'static LoopRecipe),
 }
 
 fn exp2(octaves: f32) -> f32 {
@@ -136,6 +138,9 @@ pub struct Tone {
     note: u8,
     vel: f32,
     detune_cents: f32,
+    /// KEYF and F.VEL as the note struck them: note-on params.
+    key_follow: f32,
+    vel_to_cutoff_oct: f32,
     phase: u32,
     step: f32,
     amp: EnvRun,
@@ -161,6 +166,8 @@ impl Tone {
             note: 60,
             vel: 0.0,
             detune_cents: 0.0,
+            key_follow: 1.0,
+            vel_to_cutoff_oct: 0.0,
             phase: 0,
             step: 0.0,
             amp: EnvRun::IDLE,
@@ -174,32 +181,38 @@ impl Tone {
     }
 
     /// Whether the tone is on the bill: started, not played out.
+    #[inline(always)]
     pub fn sounding(&self) -> bool {
         self.sounding
     }
 
     /// The note's pitch before envelopes and LFOs, in Hz.
     fn base_hz(&self, settings: &ToneSettings) -> f32 {
-        let keyed = PIVOT_NOTE + settings.key_follow * (f32::from(self.note) - PIVOT_NOTE);
+        let keyed = PIVOT_NOTE + self.key_follow * (f32::from(self.note) - PIVOT_NOTE);
         let cents = settings.coarse_st * 100.0 + settings.fine_cents + self.detune_cents;
         440.0 * exp2((keyed - 69.0) / 12.0 + cents / 1_200.0)
     }
 
     pub fn start(&mut self, settings: &ToneSettings, note: u8, vel: f32, seed: u32) {
+        self.begin(settings, note, vel, seed);
+        self.build(settings);
+    }
+
+    /// `start` with a loop's period left to `build`: a note's builds can
+    /// wait for a later block (`engine::kern`'s allowance).
+    pub fn begin(&mut self, settings: &ToneSettings, note: u8, vel: f32, seed: u32) {
         let mut seed = seed | 1;
         let detune = xorshift_noise(&mut seed);
         let mut draw = || xorshift32(&mut seed);
         self.note = note;
         self.vel = clampf(vel, 0.0, 1.0);
         self.detune_cents = detune * settings.random_cents;
+        self.key_follow = settings.key_follow;
+        self.vel_to_cutoff_oct = settings.vel_to_cutoff_oct;
         let hz = self.base_hz(settings);
         self.source = match settings.wave {
             WaveSource::Table(id) => Source::Table(id),
-            WaveSource::Loop(recipe) => {
-                let mut period: Period = [0; PERIOD_LEN + 1];
-                build(recipe, hz, &mut period);
-                Source::Loop(period)
-            }
+            WaveSource::Loop(recipe) => Source::Unbuilt(recipe),
             WaveSource::Strike(recipe) => Source::Strike(Strike::start(recipe, hz, draw())),
             WaveSource::Noise => Source::Noise(draw() | 1),
         };
@@ -220,6 +233,28 @@ impl Tone {
         self.sounding = true;
     }
 
+    /// Whether a loop's period waits to be built.
+    #[inline(always)]
+    pub fn unbuilt(&self) -> bool {
+        matches!(self.source, Source::Unbuilt(_))
+    }
+
+    /// Whether the tone plays a strike.
+    #[inline(always)]
+    pub fn strikes(&self) -> bool {
+        matches!(self.source, Source::Strike(_))
+    }
+
+    /// Builds a waiting loop's period for the note's pitch now; nothing
+    /// for any other source.
+    pub fn build(&mut self, settings: &ToneSettings) {
+        if let Source::Unbuilt(recipe) = self.source {
+            let mut period: Period = [0; PERIOD_LEN + 1];
+            build(recipe, self.base_hz(settings), &mut period);
+            self.source = Source::Loop(period);
+        }
+    }
+
     pub fn release(&mut self) {
         self.amp.release();
         self.pitch.release();
@@ -227,13 +262,14 @@ impl Tone {
     }
 
     /// Lets the tone go at once (its voice was taken).
+    #[inline(always)]
     pub fn stop(&mut self) {
         self.sounding = false;
     }
 
     fn cutoff_hz(&self, settings: &ToneSettings, lfo_oct: f32, env: f32) -> f32 {
         let octaves = env * settings.filter_env_oct
-            + self.vel * settings.vel_to_cutoff_oct
+            + self.vel * self.vel_to_cutoff_oct
             + settings.filter_key_follow * (f32::from(self.note) - PIVOT_NOTE) / 12.0
             + lfo_oct;
         settings.cutoff_hz * exp2(octaves)
@@ -276,11 +312,14 @@ impl Tone {
                     *sample = xorshift_noise(seed);
                 }
             }
+            Source::Unbuilt(_) => buf.fill(0.0),
         }
         self.step = step_to;
     }
 
-    /// Adds the next block into `left` and `right`.
+    /// Adds the next block into `left` and `right`. Out of line: one copy
+    /// for the four tones, not one each.
+    #[inline(never)]
     pub fn render(
         &mut self,
         settings: &ToneSettings,

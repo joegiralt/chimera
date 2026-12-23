@@ -152,7 +152,10 @@ pub fn block_name(b: BlockRef) -> &'static str {
         ][op.index()],
         BlockRef::Algo => "ALGO",
         BlockRef::PrismTone(tone) => tone_tag(tone, ["TONE A", "TONE B", "TONE C", "TONE D"]),
-        BlockRef::PrismMod(tone) => tone_tag(tone, ["TONE A MOD", "TONE B MOD", "TONE C MOD", "TONE D MOD"]),
+        BlockRef::PrismMod(tone) => tone_tag(
+            tone,
+            ["TONE A MOD", "TONE B MOD", "TONE C MOD", "TONE D MOD"],
+        ),
         BlockRef::Filter => "FILTER",
         BlockRef::VoiceFx => "FX",
         BlockRef::Env(s) => ["ENV 1", "ENV 2", "ENV 3"][s.index()],

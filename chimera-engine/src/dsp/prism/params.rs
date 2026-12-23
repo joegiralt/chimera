@@ -82,6 +82,11 @@ impl Wave {
         self.0
     }
 
+    /// A strike: a one-shot that hands its tone back.
+    pub fn is_strike(self) -> bool {
+        matches!(self.source(), WaveSource::Strike(_))
+    }
+
     pub fn source(self) -> WaveSource {
         PRISM_WAVES
             .get(usize::from(self.0))
@@ -216,6 +221,7 @@ pub struct Adsr {
 }
 
 impl Adsr {
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_prism.params.adsr"))]
     fn settings(self) -> EnvSettings {
         EnvSettings::adsr(
             time_s(self.attack),
@@ -318,6 +324,7 @@ impl ToneParams {
     pub const A_KEYB: ParamId = ParamId(21);
 
     /// This tone as it plays, with its envelopes and LFOs from `mods`.
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_prism.params.tone"))]
     pub fn settings(&self, mods: &ModParams) -> ToneSettings {
         ToneSettings {
             on: self.on,
@@ -468,6 +475,7 @@ impl ToneLfo {
         amp: 0,
     };
 
+    #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_prism.params.lfo"))]
     fn settings(&self) -> LfoSettings {
         LfoSettings {
             shape: self.shape,
@@ -601,6 +609,10 @@ impl ModParams {
 
     /// The pitch envelope: start → middle over T1, → 0 over T2, held at 0,
     /// released over T3.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.params.pitch_env")
+    )]
     fn pitch_env(&self) -> EnvSettings {
         EnvSettings {
             times_s: [
@@ -657,9 +669,7 @@ impl Block for ModParams {
             Self::F_DEC => f32::from(self.filter_env.decay),
             Self::F_SUS => f32::from(self.filter_env.sustain),
             Self::F_REL => f32::from(self.filter_env.release),
-            _ => self
-                .lfo_ref(id)
-                .map_or(0.0, |(lfo, field)| lfo.get(field)),
+            _ => self.lfo_ref(id).map_or(0.0, |(lfo, field)| lfo.get(field)),
         }
     }
 
@@ -800,7 +810,12 @@ impl Default for PrismParams {
 }
 
 /// Tone `tone` of `params`' Sound as it plays; another engine's Sound
-/// reads PRISM's neutral (ADR 0413).
+/// reads PRISM's neutral (ADR 0413). Bank 2's: only the tones read it.
+#[inline(never)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.params.settings")
+)]
 pub fn settings(params: &ParamSnapshot, tone: Tone) -> ToneSettings {
     let prism = params.prism();
     prism.tone(tone).settings(prism.mods(tone))

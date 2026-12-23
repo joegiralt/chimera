@@ -18,8 +18,8 @@ use crate::params::EngineType;
 use crate::project::PartId;
 use crate::ui::block_def::{BlockDef, ChainDef2, SlotBinding};
 use crate::ui::block_registry::{
-    ALGO_FORMANT_CHAIN, DRUM_CHAIN, MIXER_CHANNEL_CHAIN, MODAL_PLUCK_CHAIN, PRISM_CHAIN, TAPE_CHAIN,
-    VA_CHAIN,
+    ALGO_FORMANT_CHAIN, DRUM_CHAIN, MIXER_CHANNEL_CHAIN, MODAL_PLUCK_CHAIN, PRISM_CHAIN,
+    TAPE_CHAIN, VA_CHAIN,
 };
 use crate::ui::orbit::ORBIT_CHAIN;
 use chimera_engine::addr::BlockRef;

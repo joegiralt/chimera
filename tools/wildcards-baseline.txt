@@ -193,7 +193,6 @@ chimera-engine/src/dsp/voice/cost.rs 2
 chimera-engine/src/dsp/voice/gate.rs 2
 chimera-engine/src/dsp/voice/note.rs 6
 chimera-engine/src/dsp/voice_fx/mod.rs 1
-chimera-engine/src/instrument/steal.rs 1
 chimera-engine/src/lfo_glyph/draw.rs 2
 chimera-engine/src/lfo_glyph/mod.rs 2
 chimera-engine/src/midi_in.rs 1

@@ -18,6 +18,9 @@ pub enum Patch {
     /// TAPE's INIT, no source: where its own params are swept (a Sound
     /// holds one engine's settings, ADR 0413).
     TapeInit,
+    /// PRISM's INIT with its four tones on: where every tone's params are
+    /// swept.
+    PrismTones,
     /// Operator 1 alone on the triangle: smooth, so any step in it stands out.
     Probe,
     /// Formant and noise operators on A1, at LEVEL 99: three FRMT and a
@@ -36,6 +39,7 @@ impl Patch {
             Patch::Formant => "FORMANT".into(),
             Patch::VaInit => "VA INIT".into(),
             Patch::TapeInit => "TAPE INIT".into(),
+            Patch::PrismTones => "PRISM TONES".into(),
             Patch::Factory(i) => format!(
                 "F{i} {}",
                 chimera_core::factory::factory_sound(i as usize)
@@ -88,6 +92,14 @@ impl Patch {
             Patch::Factory(i) => chimera_core::factory::factory_sound(i as usize).expect("factory"),
             Patch::VaInit => Sound::init(EngineType::Va),
             Patch::TapeInit => Sound::init(EngineType::Tape),
+            Patch::PrismTones => {
+                let mut sound = Sound::init(EngineType::Prism);
+                let prism = sound.params.prism_mut().expect("a PRISM Sound");
+                for tone in &mut prism.tones {
+                    tone.on = true;
+                }
+                sound
+            }
             Patch::Probe => {
                 let mut s = Sound::init(EngineType::Algo);
                 *s.params.algo_mut().expect("an ALGO Sound") =

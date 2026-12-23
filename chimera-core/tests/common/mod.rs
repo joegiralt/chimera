@@ -417,10 +417,14 @@ pub fn spots(samples: &[f32]) -> [u32; 8] {
 pub fn expects_sound(e: EngineType) -> bool {
     match e {
         // TAPE on a source; with none it plays nothing.
-        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => true,
+        EngineType::Algo
+        | EngineType::Modal
+        | EngineType::Tape
+        | EngineType::Va
+        | EngineType::Prism => true,
         // DRUM: a note alone names no pad, a hit starts from its kit
-        // (`strike`). PRISM: silent until its engine (PRISM plan Task 6).
-        EngineType::Drum | EngineType::Prism => false,
+        // (`strike`).
+        EngineType::Drum => false,
     }
 }
 

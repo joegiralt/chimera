@@ -7,9 +7,9 @@
 
 use super::{FILTER_MODE_NAMES, LFO_SHAPE_NAMES, WAVE_IDENTS};
 use crate::block::{Change, Motion, OFF_ON, ParamSpec, Smoothing, ValFmt};
-use crate::glyph::FocusGlyph;
 use crate::dsp::filter::CUTOFF_OCTAVES;
 use crate::dsp::modulator::law::{CUTOFF_HZ, Law};
+use crate::glyph::FocusGlyph;
 
 /// Moved by the tone's own ramps or envelopes.
 const OWN: Motion = Motion::Continuous(Smoothing::Own);
@@ -37,14 +37,30 @@ const fn signed(
     span: f32,
     motion: Motion,
 ) -> ParamSpec {
-    ParamSpec::stepped(id, label, ValFmt::Signed(lim), -span, span, 0.0, false, motion)
-        .ident(ident)
+    ParamSpec::stepped(
+        id,
+        label,
+        ValFmt::Signed(lim),
+        -span,
+        span,
+        0.0,
+        false,
+        motion,
+    )
+    .ident(ident)
 }
 
 const fn switch(id: u8, label: &'static str, ident: &'static str, default: f32) -> ParamSpec {
-    ParamSpec::choice(id, label, ValFmt::Names(&OFF_ON), 1.0, default, Change::NoteOn)
-        .ident(ident)
-        .glyph(FocusGlyph::Switch)
+    ParamSpec::choice(
+        id,
+        label,
+        ValFmt::Names(&OFF_ON),
+        1.0,
+        default,
+        Change::NoteOn,
+    )
+    .ident(ident)
+    .glyph(FocusGlyph::Switch)
 }
 
 pub static PRISM_TONE_SPECS: [ParamSpec; 22] = [
@@ -60,8 +76,7 @@ pub static PRISM_TONE_SPECS: [ParamSpec; 22] = [
     .ident("T_WAVE")
     .glyph(FocusGlyph::Wave),
     ParamSpec::stepped(2, "LOW", ValFmt::Int(127), 0.0, 127.0, 0.0, false, NOTE).ident("T_LOW"),
-    ParamSpec::stepped(3, "HIGH", ValFmt::Int(127), 0.0, 127.0, 127.0, false, NOTE)
-        .ident("T_HIGH"),
+    ParamSpec::stepped(3, "HIGH", ValFmt::Int(127), 0.0, 127.0, 127.0, false, NOTE).ident("T_HIGH"),
     ParamSpec::stepped(4, "LEVEL", ValFmt::Int(127), 0.0, 127.0, 127.0, true, OWN)
         .ident("T_LEVEL")
         .glyph(FocusGlyph::LevelBar),
@@ -74,12 +89,19 @@ pub static PRISM_TONE_SPECS: [ParamSpec; 22] = [
         48.0,
         Motion::Stepped(Change::Snap),
     ),
-    ParamSpec::stepped(7, "FINE", ValFmt::Signed(50), -50.0, 50.0, 0.0, true, OWN)
-        .ident("T_FINE"),
-    ParamSpec::stepped(8, "KEYF", ValFmt::Int(200), 0.0, 200.0, 100.0, false, NOTE_WIDE)
-        .ident("T_KEYF"),
-    ParamSpec::stepped(9, "RAND", ValFmt::Int(100), 0.0, 100.0, 0.0, false, NOTE)
-        .ident("T_RAND"),
+    ParamSpec::stepped(7, "FINE", ValFmt::Signed(50), -50.0, 50.0, 0.0, true, OWN).ident("T_FINE"),
+    ParamSpec::stepped(
+        8,
+        "KEYF",
+        ValFmt::Int(200),
+        0.0,
+        200.0,
+        100.0,
+        false,
+        NOTE_WIDE,
+    )
+    .ident("T_KEYF"),
+    ParamSpec::stepped(9, "RAND", ValFmt::Int(100), 0.0, 100.0, 0.0, false, NOTE).ident("T_RAND"),
     ParamSpec::choice(
         10,
         "F.MODE",
@@ -143,8 +165,18 @@ macro_rules! lfo_specs {
                 OWN,
             )
             .ident(concat!($lfo, "_RATE")),
-            time($first + 2, concat!($lfo, " DELAY"), concat!($lfo, "_DELAY"), 0.0),
-            time($first + 3, concat!($lfo, " FADE"), concat!($lfo, "_FADE"), 0.0),
+            time(
+                $first + 2,
+                concat!($lfo, " DELAY"),
+                concat!($lfo, "_DELAY"),
+                0.0,
+            ),
+            time(
+                $first + 3,
+                concat!($lfo, " FADE"),
+                concat!($lfo, "_FADE"),
+                0.0,
+            ),
             switch(
                 $first + 4,
                 concat!($lfo, " KEYTRIG"),
@@ -193,6 +225,20 @@ pub static PRISM_MOD_SPECS: [ParamSpec; 26] = [
     time(7, "F.DEC", "F_DEC", 72.0),
     level(8, "F.SUS", "F_SUS", 0.0),
     time(9, "F.REL", "F_REL", 66.0),
-    LFO1[0], LFO1[1], LFO1[2], LFO1[3], LFO1[4], LFO1[5], LFO1[6], LFO1[7],
-    LFO2[0], LFO2[1], LFO2[2], LFO2[3], LFO2[4], LFO2[5], LFO2[6], LFO2[7],
+    LFO1[0],
+    LFO1[1],
+    LFO1[2],
+    LFO1[3],
+    LFO1[4],
+    LFO1[5],
+    LFO1[6],
+    LFO1[7],
+    LFO2[0],
+    LFO2[1],
+    LFO2[2],
+    LFO2[3],
+    LFO2[4],
+    LFO2[5],
+    LFO2[6],
+    LFO2[7],
 ];

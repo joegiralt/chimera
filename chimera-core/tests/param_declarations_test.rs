@@ -87,6 +87,15 @@ fn sound(a: ParamAddr) -> (Sound, Option<Vec<u8>>) {
             // TRON's fade heard past ENV 1's release on the VCA.
             s.params.envelopes[0].release = 1.0;
         }
+        // Every tone on through its LP: each tone's KEYF and F.VEL heard.
+        BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => {
+            let prism = s.params.prism_mut().expect("a PRISM Sound");
+            for tone in &mut prism.tones {
+                tone.on = true;
+                tone.filter = chimera_core::dsp::prism::svf::FilterMode::Lp;
+                tone.cutoff = 1_000.0;
+            }
+        }
         BlockRef::Lfo(l) => {
             let i = l as usize;
             s.params.lfos[i].sync = 1;
@@ -240,15 +249,6 @@ const NOT_HEARD_HERE: &[&str] = &[
     "AlgoOp(F) RES",
     // At a steal under STEAL GLIDE: steal_glide_test.
     "Pitch TIME",
-    // PRISM is silent until its engine (PRISM Task 6).
-    "PrismTone(A) KEYF",
-    "PrismTone(A) F.VEL",
-    "PrismTone(B) KEYF",
-    "PrismTone(B) F.VEL",
-    "PrismTone(C) KEYF",
-    "PrismTone(C) F.VEL",
-    "PrismTone(D) KEYF",
-    "PrismTone(D) F.VEL",
 ];
 
 /// Every Sound param its own DSP smooths: reviewed (ADR 0112 point 1). An
@@ -292,9 +292,28 @@ const PRISM_TONE_OWN: &[&str] = &[
 
 /// A PRISM tone's pitch and filter envelopes and its two LFOs.
 const PRISM_MOD_OWN: &[&str] = &[
-    "P.START", "P.T1", "P.MID", "P.T2", "P.T3", "P.DEPTH", "F.ATK", "F.DEC", "F.SUS", "F.REL",
-    "L1 RATE", "L1 DELAY", "L1 FADE", "L1 PITCH", "L1 FILTER", "L1 AMP", "L2 RATE", "L2 DELAY",
-    "L2 FADE", "L2 PITCH", "L2 FILTER", "L2 AMP",
+    "P.START",
+    "P.T1",
+    "P.MID",
+    "P.T2",
+    "P.T3",
+    "P.DEPTH",
+    "F.ATK",
+    "F.DEC",
+    "F.SUS",
+    "F.REL",
+    "L1 RATE",
+    "L1 DELAY",
+    "L1 FADE",
+    "L1 PITCH",
+    "L1 FILTER",
+    "L1 AMP",
+    "L2 RATE",
+    "L2 DELAY",
+    "L2 FADE",
+    "L2 PITCH",
+    "L2 FILTER",
+    "L2 AMP",
 ];
 
 const OWN_IN_SOUND: &[&str] = &[

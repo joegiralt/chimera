@@ -10,6 +10,7 @@ mod convert;
 pub mod engine;
 pub mod env;
 pub mod ifft;
+mod kern;
 pub mod lfo;
 pub mod params;
 pub mod period;

@@ -107,7 +107,12 @@ impl LfoRun {
         let turn = self.turn;
         let shape = match settings.shape {
             // from 0, up first
-            LfoShape::Tri => 4.0 * (libm::fmodf(turn + 0.75, 1.0) - 0.5).abs() - 1.0,
+            // `turn` is in [0, 1): less its floor is fmodf by 1, exactly,
+            // and keeps libm's fmodf out of bank 1.
+            LfoShape::Tri => {
+                let shifted = turn + 0.75;
+                4.0 * (shifted - libm::floorf(shifted) - 0.5).abs() - 1.0
+            }
             LfoShape::Saw => 2.0 * turn - 1.0,
             LfoShape::Sqr => {
                 if turn < 0.5 {

@@ -528,6 +528,20 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
       .bank2_nimble .bank2_nimble.*);
     *(.text.*12chimera_core2ui11source_cell4card*10SourceCell4list .text.*12chimera_core2ui11source_cell4card*10SourceCell6relist
       .text.*12chimera_core2ui11source_cell4card*10SourceCell9turn_pool);\n";
+    // PRISM's tones (chimera#76, `PrismDoor`): the note and block
+    // (`dsp::prism::kern`) and the tones' own modules, text only, and the
+    // settings' reads, each in a `.bank2_prism.*` section, and `libm`'s
+    // `tanf`, which only the tones' filters call; an S6 group
+    // (S4-S5 has under 8 KB). The recipes and WAVE list stay in bank 1,
+    // whose WAVE table points at them.
+    let prism =
+        "    *(.text.*14chimera_engine3dsp5prism4kern* .text.*14chimera_engine3dsp5prism4tone*
+      .text.*14chimera_engine3dsp5prism3env* .text.*14chimera_engine3dsp5prism3lfo*
+      .text.*14chimera_engine3dsp5prism3svf* .text.*14chimera_engine3dsp5prism6strike*
+      .text.*14chimera_engine3dsp5prism6period* .text.*14chimera_engine3dsp5prism4ifft*
+      .bank2_prism .bank2_prism.*);
+    *(.text.*4libm4math4tanf4tanf*);\n";
+    let s6 = format!("{nimble}{prism}");
     let s4 = format!(
         "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}{self_update}"
     );
@@ -659,7 +673,7 @@ ASSERT(__bank2_door == 0x08100100, "the door follows the 256-byte header");
         .replace("    /* MIDI UI SLOT */\n", midi_ui_slot)
         .replace("/* MIDI UI ASSERT */", midi_ui_assert)
         .replace("    /* S4 GROUPS */\n", &s4)
-        .replace("    /* S6 GROUPS */\n", nimble)
+        .replace("    /* S6 GROUPS */\n", &s6)
         .replace("    /* ED SLOT */\n", ed_slot)
         .replace("/* ED ASSERT */", ed_assert),
     )

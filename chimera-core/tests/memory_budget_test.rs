@@ -11,6 +11,7 @@ use chimera_core::dsp::algo::engine::AlgoEngine;
 use chimera_core::dsp::engines::EngineSlot;
 use chimera_core::dsp::modal::{MAX_STRING_DELAY, ModalEngine};
 use chimera_core::dsp::note_to_freq;
+use chimera_core::dsp::prism::engine::PrismEngine;
 use chimera_core::dsp::tape_engine::TapeEngine;
 use chimera_core::dsp::voice::Voice;
 use chimera_core::hw;
@@ -102,6 +103,27 @@ const VOICE_SIZE_BEFORE: usize = 6_672;
 fn the_algo_engine_still_fits_its_slot() {
     assert!(size_of::<AlgoEngine>() <= size_of::<ModalEngine>());
     assert_eq!(size_of::<Voice>(), VOICE_SIZE_BEFORE);
+}
+
+/// PRISM's four tones, each with a loop period built per note, fit the
+/// slot the largest engine already sizes: the voice does not grow.
+#[test]
+fn prism_engine_fits_the_largest_engine() {
+    let prism = size_of::<PrismEngine>();
+    let largest = size_of::<AlgoEngine>()
+        .max(size_of::<ModalEngine>())
+        .max(size_of::<TapeEngine>());
+    eprintln!("PrismEngine {prism} B, the largest engine {largest} B");
+    assert!(prism <= size_of::<ModalEngine>(), "PrismEngine = {prism} B");
+    assert!(
+        prism <= largest,
+        "PrismEngine = {prism} B, largest {largest} B"
+    );
+    assert_eq!(
+        size_of::<Voice>(),
+        VOICE_SIZE_BEFORE,
+        "the voice does not grow"
+    );
 }
 
 /// ADR 0040, 0056: Modal's string lines hold G1 (MIDI 31, 49.0 Hz) at

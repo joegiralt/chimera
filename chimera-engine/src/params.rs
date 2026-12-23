@@ -117,15 +117,15 @@ impl EngineType {
     ];
 
     /// The engines a player picks: the browser's INIT rows and NEW's INIT
-    /// Sounds (TAPE since ADR 0187, DRUM since ADR 0265). PRISM joins when
-    /// its engine sounds (PRISM Task 6): its INIT row moves the browser's
-    /// and the pool's goldens.
-    pub const PLAYABLE: [EngineType; 5] = [
+    /// Sounds (TAPE since ADR 0187, DRUM since ADR 0265, PRISM since its
+    /// engine sounds, PRISM plan Task 6).
+    pub const PLAYABLE: [EngineType; 6] = [
         EngineType::Algo,
         EngineType::Modal,
         EngineType::Va,
         EngineType::Tape,
         EngineType::Drum,
+        EngineType::Prism,
     ];
 
     /// The FX slot's reference: the engine's signal is multiplied by it
@@ -143,16 +143,13 @@ impl EngineType {
     /// - VA 1.0: peak 0.989, the reference the others are set to.
     /// - DRUM 1.0: its kernels are set near full scale (unmeasured until
     ///   its pads play, slice 1 Task 5).
-    /// - PRISM 1.0: a tone at full LEVEL is a full-scale wave (unmeasured
-    ///   until its engine plays, PRISM Task 6).
+    /// - PRISM 1/0.56: peak 0.562, INIT's SAW at full LEVEL through half
+    ///   its VEL (0.89 at 100) and the tones' L+R mixed at half (0.71).
     pub const fn fx_scale(self) -> f32 {
         match self {
-            EngineType::Algo
-            | EngineType::Tape
-            | EngineType::Va
-            | EngineType::Drum
-            | EngineType::Prism => 1.0,
+            EngineType::Algo | EngineType::Tape | EngineType::Va | EngineType::Drum => 1.0,
             EngineType::Modal => 1.0 / 0.29,
+            EngineType::Prism => 1.0 / 0.56,
         }
     }
 
@@ -400,30 +397,30 @@ impl ParamSnapshot {
         }
     }
 
-/// PRISM's settings; another engine's Sound reads the defaults.
-#[inline(never)]
-pub fn prism(&self) -> &PrismParams {
-    match &self.engine_params {
-        EngineParams::Prism(prism) => prism,
-        EngineParams::Algo(_)
-        | EngineParams::Modal(_)
-        | EngineParams::Tape(_)
-        | EngineParams::Va(_)
-        | EngineParams::Drum => &NEUTRAL_PRISM,
+    /// PRISM's settings; another engine's Sound reads the defaults.
+    #[inline(never)]
+    pub fn prism(&self) -> &PrismParams {
+        match &self.engine_params {
+            EngineParams::Prism(prism) => prism,
+            EngineParams::Algo(_)
+            | EngineParams::Modal(_)
+            | EngineParams::Tape(_)
+            | EngineParams::Va(_)
+            | EngineParams::Drum => &NEUTRAL_PRISM,
+        }
     }
-}
 
-/// PRISM's settings to write; `None` on another engine's Sound.
-pub fn prism_mut(&mut self) -> Option<&mut PrismParams> {
-    match &mut self.engine_params {
-        EngineParams::Prism(prism) => Some(prism),
-        EngineParams::Algo(_)
-        | EngineParams::Modal(_)
-        | EngineParams::Tape(_)
-        | EngineParams::Va(_)
-        | EngineParams::Drum => None,
+    /// PRISM's settings to write; `None` on another engine's Sound.
+    pub fn prism_mut(&mut self) -> Option<&mut PrismParams> {
+        match &mut self.engine_params {
+            EngineParams::Prism(prism) => Some(prism),
+            EngineParams::Algo(_)
+            | EngineParams::Modal(_)
+            | EngineParams::Tape(_)
+            | EngineParams::Va(_)
+            | EngineParams::Drum => None,
+        }
     }
-}
 }
 
 /// The one exhaustive dispatch from a block address to a Sound's values

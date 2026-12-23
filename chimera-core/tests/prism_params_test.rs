@@ -157,7 +157,11 @@ fn tone_blocks_load_safely() {
         neutral.params.block(tone_a).unwrap(),
     );
     assert_eq!(got.get(ToneParams::LEVEL), 10.0);
-    for spec in tone_a.specs().iter().filter(|spec| spec.id != ToneParams::LEVEL) {
+    for spec in tone_a
+        .specs()
+        .iter()
+        .filter(|spec| spec.id != ToneParams::LEVEL)
+    {
         assert_eq!(got.get(spec.id).to_bits(), base.get(spec.id).to_bits());
     }
     // A PRISM Sound names its engine first: a build without PRISM, whose
@@ -207,7 +211,10 @@ fn wave_list_is_the_table() {
     assert_eq!(PRISM_WAVES.len(), 26);
     for (code, (&source, &ident)) in (0_u8..).zip(PRISM_WAVES.iter().zip(&WAVE_IDENTS)) {
         let wave = Wave::from_code(code).unwrap();
-        assert_eq!((wave.code(), wave.source(), wave.ident()), (code, source, ident));
+        assert_eq!(
+            (wave.code(), wave.source(), wave.ident()),
+            (code, source, ident)
+        );
         if let Some(table) = WaveId::from_index(code).filter(|_| code < 16) {
             assert_eq!(source, WaveSource::Table(table));
         }
@@ -242,10 +249,7 @@ fn settings_read_the_stored_values() {
     ] {
         tone.set(id, value);
     }
-    let mut mods = sound
-        .params
-        .block_mut(BlockRef::PrismMod(Tone::C))
-        .unwrap();
+    let mut mods = sound.params.block_mut(BlockRef::PrismMod(Tone::C)).unwrap();
     mods.set(ModParams::L1_RATE, 93.0);
     mods.set(ModParams::L1_FILTER, 26.0);
     let read = settings(&sound.params, Tone::C);
@@ -260,7 +264,11 @@ fn settings_read_the_stored_values() {
     assert_eq!(read.vel_to_amp, 0.8);
     let lfo = read.lfos[0];
     assert!((lfo.rate_hz - 5.0).abs() < 0.05, "{}", lfo.rate_hz);
-    assert!((lfo.to_cutoff_oct - 1.3).abs() < 1e-6, "{}", lfo.to_cutoff_oct);
+    assert!(
+        (lfo.to_cutoff_oct - 1.3).abs() < 1e-6,
+        "{}",
+        lfo.to_cutoff_oct
+    );
 }
 
 /// Another engine's Sound has no tones: they read neutral and refuse
@@ -274,4 +282,3 @@ fn another_engines_sound_has_no_tones() {
         assert!(sound.params.block_mut(blk_ref).is_none(), "{blk_ref:?}");
     }
 }
-

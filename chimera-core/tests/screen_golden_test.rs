@@ -448,7 +448,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // Then, with the library_* screens: FACTORY joins the title and B ◂▸
     // moves to hint line 1 (showcase Task 4).
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("sound_browser", 0x7c4d06ea19550ebc),
+    ("sound_browser", 0x3edd10c40a4951bb),
     // pool_full, library_sounds/this_build/newer re-recorded: MAX_SOUND_COST 2288 → 2352 (VA).
     // Then pool_full: 2352 → 2544 (the formant fields).
     // Re-recorded at the merge: MAX_SOUND_COST 2688 (VOICEFX and PLAY's MODE).
@@ -458,7 +458,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // Then the VCA's gate (ADR 0195): 15 B more. STRETCH GRAIN's four params
     // (ADR 0204): MAX_SOUND_COST 2720.
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("sound_browser_pool_full", 0xfcae49b7235572ed),
+    ("sound_browser_pool_full", 0x4f2115395a858143),
     // The browser's title is its tabs and the Part (library plan Task 7); then
     // the LIBRARY tab: each Sound's build, its pages, what won't fit.
     // Merged: FACTORY in the title (showcase) beside the formant cost.
@@ -499,7 +499,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("settings_personal_chain_map", 0x7aa40f30346b46bd),
     // Long user names, LARGE's pair (ADR 0154).
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("sound_browser_long", 0xbd6328afdea88420),
+    ("sound_browser_long", 0x10e0bc2a1b2fa60b),
     // PERSONALIZE › TEXT SIZE at NORMAL (ADR 0154).
     ("settings_personal_text_size", 0x771bfc59119e85d2),
     // PERSONALIZE › PAD FOLLOW at IDLE (ADR 0268).
@@ -516,7 +516,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // Re-recorded: NEW holds TAPE's INIT too (TAPE Task 12), each Sound
     // sparser with the fixed columns, then VA's INIT: `12 · 2.2K`, 157K free.
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("settings_project_pool", 0x7eb144cdb6e752ad),
+    ("settings_project_pool", 0x960a342509ea0c21),
     // ORBIT's row opens its list (plan Task 17).
     ("settings_top", 0x08d6ee26dad9fb97),
     // Part 3's LIVE SNAP leaf (plan Task 15).
@@ -580,9 +580,9 @@ const GOLDENS: &[(&str, u64)] = &[
     // Re-recorded: PAD FOLLOW, a fifth row (ADR 0268).
     ("large_settings_personal", 0x7fb08f6d79eec40f),
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("large_sound_browser", 0xde16e904ab9edf11),
+    ("large_sound_browser", 0x6f98f58698dc1255),
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("large_sound_browser_long", 0xfeebada31b8df297),
+    ("large_sound_browser_long", 0xa3f9ba036e5e694b),
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
     ("large_library_sounds", 0xf91bc5ae364fc05e),
     ("large_settings_text_size", 0xe57ffb4a4502d385),
