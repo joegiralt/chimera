@@ -309,7 +309,8 @@ impl Tone {
 
     /// One block of CUTOFF's glide toward the Sound's, a knob's.
     fn glide_cutoff(&mut self, to_hz: f32) {
-        if self.cutoff_base_hz != to_hz {
+        // The bits: a held CUTOFF leaves the coefficient as it was.
+        if self.cutoff_base_hz.to_bits() != to_hz.to_bits() {
             let ratio = to_hz / self.cutoff_base_hz;
             self.cutoff_base_hz *= libm::powf(ratio, 1.0 - CUTOFF_GLIDE_KEEP);
         }
