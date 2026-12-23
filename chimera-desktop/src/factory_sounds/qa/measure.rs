@@ -6,6 +6,7 @@
 
 use chimera_core::dsp::modulator::law::{B_TIME, speed_ranges};
 use chimera_core::dsp::modulator::{EnvSlot, EnvType};
+use chimera_core::dsp::prism::params::time_s;
 use chimera_core::modulation::{FixedCol, ModSource};
 use chimera_core::params::EngineType;
 use chimera_core::preset::Sound;
@@ -263,7 +264,8 @@ pub fn tail(x: &[f32], off: usize, within_s: f32) -> (f32, Verdict) {
 /// How long after note-off the Sound must fall silent: MODAL 10 s; any
 /// other the longest release (A: its SPEED's range; B: FALL) among the
 /// ENVs routed into the VCA (any slot may be, as the voice reads it),
-/// ENV 1's when none is, plus 2 s.
+/// ENV 1's when none is, plus 2 s. PRISM's tones shape their own level:
+/// the longest A.REL among its tones that are on counts too.
 pub fn tail_within(s: &Source, snd: &Sound) -> f32 {
     if s.engine == EngineType::Modal {
         return MODAL_TAIL_S;
@@ -286,7 +288,18 @@ pub fn tail_within(s: &Source, snd: &Sound) -> f32 {
         .map(release)
         .reduce(f32::max)
         .unwrap_or_else(|| release(EnvSlot::Env1));
-    longest + TAIL_GRACE_S
+    let tones = if s.engine == EngineType::Prism {
+        snd.params
+            .prism()
+            .tones
+            .iter()
+            .filter(|tone| tone.on)
+            .map(|tone| time_s(tone.amp.release))
+            .fold(0.0, f32::max)
+    } else {
+        0.0
+    };
+    longest.max(tones) + TAIL_GRACE_S
 }
 
 /// ERB-rate (Glasberg and Moore): `21.4 · log10(1 + 0.00437 f)`.

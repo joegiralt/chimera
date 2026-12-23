@@ -102,10 +102,11 @@ pub(super) fn sound(
         EngineType::Algo,
         EngineType::Modal,
         EngineType::Drum,
+        EngineType::Prism,
     ]
     .into_iter()
     .find(|e| e.disk_ident() == v)
-    .ok_or_else(|| at(l, format!("engine {v}: VA, ALGO, MODAL or DRUM")))?;
+    .ok_or_else(|| at(l, format!("engine {v}: VA, ALGO, MODAL, DRUM or PRISM")))?;
     let (l, v) = need("note")?;
     let note = description(v).map_err(|m| at(l, m))?;
     let (l, v) = need("demo")?;

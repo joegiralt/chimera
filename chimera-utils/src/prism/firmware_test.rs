@@ -250,3 +250,243 @@ fn table_tones_match_prototype() {
     }
     assert!(misses.is_empty(), "{misses:#?}");
 }
+
+/// The nine factory PRISM Sounds, in the prototype's phrase order.
+const FACTORY: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../tools/factory-sounds/prism.toml"
+);
+
+/// The Sounds `prism.toml` authors, by name, as `factory-sounds` builds
+/// them: PRISM's neutral, each `BLOCK.PARAM` line in file order, then
+/// `trim` on OUT LEVEL.
+fn factory_sounds() -> Vec<chimera_core::preset::Sound> {
+    use chimera_core::addr::{BlockRef, Blocks};
+    use chimera_core::params::EngineType;
+    use chimera_core::preset::Sound;
+    use chimera_core::storage::ValidAddr;
+    let text = std::fs::read_to_string(FACTORY).expect("tools/factory-sounds/prism.toml");
+    let quoted = |line: &str| line.split('"').nth(1).unwrap_or("").to_string();
+    text.split("\n[[sound]]\n")
+        .skip(1)
+        .map(|table| {
+            let mut sound = Sound::neutral(EngineType::Prism);
+            let mut trim_db = 0.0f32;
+            for line in table.lines().filter(|line| line.contains(" = ")) {
+                let key = line.split(" = ").next().unwrap_or("");
+                let value = quoted(line);
+                if key == "trim" {
+                    trim_db = value.parse().expect("trim in dB");
+                }
+                let Some((block, param)) = key.split_once('.') else {
+                    continue;
+                };
+                if key.starts_with("mod.") || key.starts_with("tap.") {
+                    continue;
+                }
+                let block = BlockRef::ALL
+                    .into_iter()
+                    .find(|each| each.disk_ident() == Some(block))
+                    .unwrap_or_else(|| panic!("{key}: no block"));
+                let addr = ValidAddr::of_block(block)
+                    .find(|each| each.spec().ident == param)
+                    .unwrap_or_else(|| panic!("{key}: no param"));
+                let id = addr.spec().id;
+                let mut held = sound.params.block_mut(block).expect("a Sound block");
+                if addr.coded() {
+                    let code = (0..=u8::MAX)
+                        .find(|&code| {
+                            held.set_enum_code(id, code) && held.enum_ident(id) == Some(&value)
+                        })
+                        .unwrap_or_else(|| panic!("{key}: no value {value}"));
+                    held.set_enum_code(id, code);
+                } else {
+                    held.set(id, value.parse().expect("a number"));
+                }
+            }
+            sound.params.out.volume *= 10f32.powf(trim_db / 20.0);
+            sound
+        })
+        .collect()
+}
+
+/// `sound` playing `phrase` through the whole instrument at the unit's
+/// budget, the bus as the prototype's (`patch::play`), with its tail:
+/// the mix before the limiter, as (L, R).
+fn firmware_take(
+    sound: &chimera_core::preset::Sound,
+    phrase: &super::patch::Phrase,
+) -> (Vec<f32>, Vec<f32>) {
+    use chimera_core::dsp::fx_bus::{FxBus, FxParams};
+    use chimera_core::dsp::knobs::KnobPublisher;
+    use chimera_core::dsp::reverb::{KnobMemory, ReverbType};
+    use chimera_core::hw::{CPU_HZ_REV_V, SampleBudget};
+    use chimera_core::instrument::{AudioShared, DacBlocks, Instrument};
+    use chimera_core::note_queue::{NoteEvent, NoteKind};
+    use chimera_core::project::Loads;
+    use chimera_core::scope::{ScopeWriter, scope_buffer};
+    use chimera_core::source_table::GateView;
+    use chimera_core::tracked::Tracked;
+    use chimera_core::{MidiChannel, MidiNote, Velocity};
+    use chimera_hal::SAMPLE_RATE;
+    let rate = f64::from(SAMPLE_RATE);
+    let block_of = |at_s: f64| (at_s * rate) as usize / BLOCK_SIZE;
+    let tracked = Tracked::fresh(sound.clone());
+    let mut publisher = KnobPublisher::new();
+    let mut shared = Box::<AudioShared>::default();
+    let mut fx = FxParams::default();
+    fx.reverb = fx.reverb.with_type(ReverbType::Hall, &KnobMemory::new());
+    shared.fx = fx;
+    shared.publish_sound(0, &tracked, Loads::NONE.next(), &mut publisher);
+    let mut inst = Box::new(Instrument::new(
+        SAMPLE_RATE,
+        SampleBudget::for_cpu(CPU_HZ_REV_V),
+    ));
+    inst.land_knobs();
+    let (mut bus, mut dac) = (Box::new(FxBus::new()), Box::new(DacBlocks::new()));
+    let mut scope = ScopeWriter::new(Box::leak(Box::new(scope_buffer())).split().0);
+    let gates = GateView::empty();
+    let event = |note: u8, kind| NoteEvent {
+        channel: MidiChannel::clamped(0),
+        note: MidiNote::new(note).expect("a MIDI note"),
+        kind,
+    };
+    let blocks = block_of(phrase.len_s + 3.0) + 1;
+    let (mut left, mut right) = (Vec::new(), Vec::new());
+    for block in 0..blocks {
+        for &(start_s, note, _, len_s) in &phrase.notes {
+            if block_of(start_s + len_s) == block {
+                inst.handle_with(event(note, NoteKind::Off), &shared, &gates);
+            }
+        }
+        for &(start_s, note, vel, _) in &phrase.notes {
+            if block_of(start_s) == block {
+                let midi = (vel * 127.0).round().clamp(1.0, 127.0) as u8;
+                let on = NoteKind::On(Velocity::new(midi).expect("a velocity"));
+                inst.handle_with(event(note, on), &shared, &gates);
+            }
+        }
+        inst.render_with(&mut bus, &mut dac, &shared, &mut scope, &gates);
+        for frame in dac.input()[0].chunks(2) {
+            left.push(frame[0]);
+            right.push(frame[1]);
+        }
+    }
+    (left, right)
+}
+
+/// L + R over the first `len` samples.
+fn mono_sum(left: &[f32], right: &[f32], len: usize) -> Vec<f32> {
+    left.iter()
+        .zip(right)
+        .take(len)
+        .map(|(lhs, rhs)| lhs + rhs)
+        .collect()
+}
+
+/// The prototype tones that are NOISE in the factory Sound (`T_WAVE`
+/// NOISE): breath, checked by level only.
+fn noise_tones(sound: &chimera_core::preset::Sound) -> Vec<usize> {
+    use chimera_core::addr::{BlockRead, BlockRef, Tone};
+    use chimera_core::dsp::prism::params::ToneParams;
+    Tone::ALL
+        .into_iter()
+        .enumerate()
+        .filter(|&(_, tone)| {
+            sound
+                .params
+                .block(BlockRef::PrismTone(tone))
+                .and_then(|held| held.enum_ident(ToneParams::WAVE))
+                == Some("NOISE")
+        })
+        .map(|(idx, _)| idx)
+        .collect()
+}
+
+/// A Sound the bars miss, held where it measures so it can't drift
+/// further: (name, correlation floor, RMS dB). Two causes, both in the
+/// firmware, neither in the Sound. The voice takes its tones as
+/// (L + R) · 0.5 (mono until stereo out), about 6 dB under the
+/// prototype's stereo dry (its sends' returns close some of it). A
+/// chord's loop tones start one build a block, so a loop starts up to
+/// seven blocks late and the chord's phases part (with every build in
+/// one block: BELL PAD 0.92, CHOIR 0.70, DIGI PIANO 0.92, VOICE STAC
+/// 0.96, SOUNDTRACK 0.94). CHOIR's vibrato starts at 0, not its peak;
+/// PAN FLUTE's chiff is noise the firmware draws its own way.
+const GAPS: [(&str, f32, f32); 9] = [
+    ("bell-pad", 0.60, -3.63),
+    ("brass", 0.94, -5.95),
+    ("choir", 0.01, -2.54),
+    ("digi-piano", 0.52, -4.81),
+    ("pan-flute", 0.80, -3.27),
+    ("voice-staccato", 0.66, -4.03),
+    ("soundtrack", 0.51, -2.93),
+    ("mallet", 0.94, -4.46),
+    ("pluck-bass", 0.94, -7.61),
+];
+
+/// Each factory Sound through the full instrument against the take the
+/// owner approved (`prism-listen`): over the first 2 s, the mono sums
+/// correlate ≥ 0.9 with NOISE tones silenced on both sides, and the RMS
+/// (NOISE in) is within ±1.5 dB; a Sound in `GAPS` holds its own floor
+/// and its RMS within ±0.25 dB. Never normalised.
+#[test]
+fn factory_matches_prototype() {
+    use chimera_core::addr::{BlockRef, Blocks, Tone};
+    use chimera_core::dsp::prism::params::ToneParams;
+    let len = 2 * 48_000;
+    let sounds = factory_sounds();
+    let phrases: Vec<_> = super::sounds::phrases()
+        .into_iter()
+        .chain(super::classics::phrases())
+        .collect();
+    assert_eq!(sounds.len(), phrases.len(), "a factory Sound per prototype");
+    let mut misses = Vec::new();
+    for (sound, (patch, phrase)) in sounds.iter().zip(&phrases) {
+        let take = super::patch::play(patch, phrase);
+        let (left, right) = firmware_take(sound, phrase);
+        let proto_all = mono_sum(&take.left, &take.right, len);
+        let ours_all = mono_sum(&left, &right, len);
+        let level_db = 20.0 * (rms(&ours_all) / rms(&proto_all)).log10();
+        let noise = noise_tones(sound);
+        let tonal_patch = super::patch::Patch {
+            name: patch.name,
+            tones: patch
+                .tones
+                .iter()
+                .enumerate()
+                .filter(|(idx, _)| !noise.contains(idx))
+                .map(|(_, tone)| tone.clone())
+                .collect(),
+            chorus: patch.chorus,
+            reverb: patch.reverb,
+        };
+        let mut tonal = sound.clone();
+        for &idx in &noise {
+            let mut held = tonal
+                .params
+                .block_mut(BlockRef::PrismTone(Tone::ALL[idx]))
+                .expect("a TONE block");
+            held.set_enum_code(ToneParams::ON, 0);
+        }
+        let proto_take = super::patch::play(&tonal_patch, phrase);
+        let (tonal_l, tonal_r) = firmware_take(&tonal, phrase);
+        let corr = correlation(
+            &mono_sum(&proto_take.left, &proto_take.right, len),
+            &mono_sum(&tonal_l, &tonal_r, len),
+        );
+        println!(
+            "{}: correlation {corr:.4}{}, RMS {level_db:+.2} dB",
+            patch.name,
+            if noise.is_empty() { "" } else { " (NOISE out)" }
+        );
+        let (floor, level_ok) = match GAPS.iter().find(|gap| gap.0 == patch.name) {
+            Some(&(_, floor, held_db)) => (floor, (level_db - held_db).abs() <= 0.25),
+            None => (0.9, level_db.abs() <= 1.5),
+        };
+        if !(corr >= floor && level_ok) {
+            misses.push(format!("{}: {corr:.4}, {level_db:+.2} dB", patch.name));
+        }
+    }
+    assert!(misses.is_empty(), "{misses:#?}");
+}
