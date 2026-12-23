@@ -385,3 +385,4 @@ New ADRs use [`0000-template.md`](0000-template.md) and take the next number.
 | [0412](0412-prism-attacks-play-live-from-recipes.md) | PRISM plays its attacks live from recipes and builds loop waves per note; no attack audio in flash and no reserved RAM | Accepted (2026-12-22) |
 | [0413](0413-engine-settings-share-their-bytes.md) | A Sound holds one engine's settings (`EngineParams`): another engine's read as its `DEFAULT` and refuse writes; non-ALGO Sounds keep their six legacy ALGO operator records | Accepted (2026-12-22) |
 | [0414](0414-va-s-block-lives-in-bank-2.md) | VA's block (`VaEngine::render`'s body and its ten MODE renders) plays from bank 2 behind `VaDoor::render`; closed, VA is silent and its voices end | Proposed (2026-12-23) |
+| [0415](0415-raise-bank-2-s-lines-for-prism-and-va-s-block.md) | Bank 2's lines rise to the measured use with PRISM and VA's block: `default` 758,592, `orbit` 792,736, `bank2-gate` 759,168 | Proposed (2026-12-23) |
