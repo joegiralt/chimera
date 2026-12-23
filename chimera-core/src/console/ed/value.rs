@@ -108,7 +108,11 @@ fn pad_ctx(ui: &UiState, own: &CellOwn, n: PadId, r: RouteId) -> SlotCtx {
             .on_kit(ui.project().kit(ui.active_part), n)
             .on_route(r)
             .on_drum(),
-        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => own.ctx,
+        EngineType::Algo
+        | EngineType::Modal
+        | EngineType::Tape
+        | EngineType::Va
+        | EngineType::Prism => own.ctx,
     }
 }
 

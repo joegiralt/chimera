@@ -252,7 +252,7 @@ pub fn pitch(note: MidiNote, s: &Sound, tune: f32) -> Option<Reading> {
     let at = |extra: f32| Some(Reading::Known(Known::Note(key.up(extra))));
     match p.engine() {
         EngineType::Algo => at(f32::from(p.algo().transpose) * 100.0),
-        EngineType::Modal => at(0.0),
+        EngineType::Modal | EngineType::Prism => at(0.0),
         EngineType::Drum => None,
         EngineType::Va => at(f32::from(p.va().coarse[0].clamp(-24, 24)) * 100.0 + p.va().fine[0]),
         EngineType::Tape => {

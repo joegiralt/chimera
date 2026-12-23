@@ -426,6 +426,7 @@ pub fn to_pitch(ui: &mut UiState, engine: EngineType) {
         EngineType::Tape => &TAPE_CHAIN,
         EngineType::Va => &VA_CHAIN,
         EngineType::Drum => panic!("DRUM has no PIT page"),
+        EngineType::Prism => panic!("PRISM has no PIT page yet (its TONES pages, PRISM Task 7)"),
     };
     let node = chain.engine_node();
     plus(ui, node);

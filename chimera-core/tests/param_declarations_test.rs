@@ -43,6 +43,7 @@ fn sound(a: ParamAddr) -> (Sound, Option<Vec<u8>>) {
         BlockRef::Modal => EngineType::Modal,
         BlockRef::TapeEngine => EngineType::Tape,
         BlockRef::Va => EngineType::Va,
+        BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => EngineType::Prism,
         _ => EngineType::Algo,
     };
     let mut s = Sound::plain_init(engine);
@@ -239,6 +240,15 @@ const NOT_HEARD_HERE: &[&str] = &[
     "AlgoOp(F) RES",
     // At a steal under STEAL GLIDE: steal_glide_test.
     "Pitch TIME",
+    // PRISM is silent until its engine (PRISM Task 6).
+    "PrismTone(A) KEYF",
+    "PrismTone(A) F.VEL",
+    "PrismTone(B) KEYF",
+    "PrismTone(B) F.VEL",
+    "PrismTone(C) KEYF",
+    "PrismTone(C) F.VEL",
+    "PrismTone(D) KEYF",
+    "PrismTone(D) F.VEL",
 ];
 
 /// Every Sound param its own DSP smooths: reviewed (ADR 0112 point 1). An
@@ -246,11 +256,21 @@ const NOT_HEARD_HERE: &[&str] = &[
 /// slopes: the envelope or oscillator travels to it, never jumps.
 #[test]
 fn the_params_their_dsp_smooths_are_the_reviewed_list() {
-    let got: Vec<String> = declared(Smoothing::Own)
+    let (prism, got): (Vec<String>, Vec<String>) = declared(Smoothing::Own)
         .into_iter()
         .map(|(a, s)| name(a, s))
-        .collect();
+        .partition(|n| n.starts_with("Prism"));
     assert_eq!(got, OWN_IN_SOUND);
+    // PRISM's: each tone's ramps and envelopes, the same on all four.
+    let each = |block: &str, labels: &[&str]| -> Vec<String> {
+        ["A", "B", "C", "D"]
+            .iter()
+            .flat_map(|tone| labels.iter().map(move |l| format!("{block}({tone}) {l}")))
+            .collect()
+    };
+    let mut want = each("PrismTone", PRISM_TONE_OWN);
+    want.extend(each("PrismMod", PRISM_MOD_OWN));
+    assert_eq!(prism, want);
     let fx: Vec<String> = BlockRef::ALL
         .into_iter()
         .filter(|b| !b.in_sound())
@@ -263,6 +283,19 @@ fn the_params_their_dsp_smooths_are_the_reviewed_list() {
         .collect();
     assert_eq!(fx, OWN_OUTSIDE);
 }
+
+/// A PRISM tone's: its level, pan and filter ramp per sample, its
+/// envelope travels to a time or level (PRISM spec).
+const PRISM_TONE_OWN: &[&str] = &[
+    "LEVEL", "PAN", "FINE", "CUTOFF", "RESO", "F.KEYF", "F.ENV", "A.ATK", "A.DEC", "A.SUS", "A.REL",
+];
+
+/// A PRISM tone's pitch and filter envelopes and its two LFOs.
+const PRISM_MOD_OWN: &[&str] = &[
+    "P.START", "P.T1", "P.MID", "P.T2", "P.T3", "P.DEPTH", "F.ATK", "F.DEC", "F.SUS", "F.REL",
+    "L1 RATE", "L1 DELAY", "L1 FADE", "L1 PITCH", "L1 FILTER", "L1 AMP", "L2 RATE", "L2 DELAY",
+    "L2 FADE", "L2 PITCH", "L2 FILTER", "L2 AMP",
+];
 
 const OWN_IN_SOUND: &[&str] = &[
     // The model glides these 30 ms (ADR 0360).

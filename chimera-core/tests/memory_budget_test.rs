@@ -92,8 +92,9 @@ fn voice_is_its_chain_plus_one_slot() {
 /// re-pluck's noise seed adds 8 B, its 4 and padding (ADR 0310). The main
 /// string's kept ring adds 24 B: its key, three floats' bits and a tag,
 /// and the ring's two floats (ADR 0368). The played Sound holding one
-/// engine's settings, not four, saves 176 B (ADR 0413).
-const VOICE_SIZE_BEFORE: usize = 6_584;
+/// engine's settings, not four, saves 176 B (ADR 0413). PRISM's four
+/// tones, the largest engine's settings, add 88 B.
+const VOICE_SIZE_BEFORE: usize = 6_672;
 
 /// ADR 0131: the formant kinds live in the Algo slot, which still fits
 /// inside Modal's, so they add nothing to `EngineSlot`.

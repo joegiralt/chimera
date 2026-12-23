@@ -238,6 +238,8 @@ fn every_roll_stays_inside_its_musical_ranges() {
                             "{at}"
                         );
                     }
+                    // Its tones roll in a later step: untouched.
+                    EngineType::Prism => assert_eq!(p.prism(), init.params.prism(), "{at}"),
                 }
                 if matches!(e, EngineType::Va | EngineType::Tape) {
                     let env = &p.envelopes[0];

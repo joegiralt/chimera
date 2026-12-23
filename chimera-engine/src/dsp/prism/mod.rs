@@ -7,9 +7,11 @@
 //! each note's own pitch. Nothing is stored or reserved.
 
 mod convert;
+pub mod engine;
 pub mod env;
 pub mod ifft;
 pub mod lfo;
+pub mod params;
 pub mod period;
 pub mod strike;
 pub mod svf;

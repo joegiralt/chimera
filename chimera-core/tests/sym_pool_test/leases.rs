@@ -157,9 +157,11 @@ fn storm(budget: SampleBudget) -> usize {
             let p = &mut s.shared.parts[part].params;
             let engine = match p.engine() {
                 EngineType::Algo => EngineType::Modal,
-                EngineType::Modal | EngineType::Tape | EngineType::Va | EngineType::Drum => {
-                    EngineType::Algo
-                }
+                EngineType::Modal
+                | EngineType::Tape
+                | EngineType::Va
+                | EngineType::Drum
+                | EngineType::Prism => EngineType::Algo,
             };
             **p = ParamSnapshot::for_engine(engine);
             if let Some(modal) = p.modal_mut() {

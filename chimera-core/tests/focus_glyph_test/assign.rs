@@ -183,6 +183,15 @@ const ASSIGNED: &[(&str, &str, FocusGlyph)] = &[
     ("OrbitRing", "SNAP", NONE),
     ("OrbitRing", "MODE", NONE),
     ("OrbitRing", "WALK", NONE),
+    // PRISM's tones: the ALGO wave picture, word choices, switches.
+    ("PrismTone", "T_ON", SWITCH),
+    ("PrismTone", "T_WAVE", FocusGlyph::Wave),
+    ("PrismTone", "T_LEVEL", LEVEL),
+    ("PrismTone", "T_FMODE", NONE),
+    ("PrismMod", "L1_SHAPE", NONE),
+    ("PrismMod", "L1_KEYTRIG", SWITCH),
+    ("PrismMod", "L2_SHAPE", NONE),
+    ("PrismMod", "L2_KEYTRIG", SWITCH),
 ];
 
 /// Named choices that keep the ARC: their names are numbers on a scale,

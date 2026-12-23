@@ -405,8 +405,9 @@ fn model(s: &Sound) -> u32 {
             EngineSlot::cost(p, m).0 + Voice::CHAIN_COST.0 + ModRouting::BASE.0
                 - modal_slack(p.modal().mode)
         }
-        // DRUM's bill is a placeholder until the unit bench (slice 4).
-        EngineType::Tape | EngineType::Drum => {
+        // DRUM's bill is a placeholder until the unit bench (slice 4);
+        // PRISM's until its own (PRISM plan Task 9).
+        EngineType::Tape | EngineType::Drum | EngineType::Prism => {
             EngineSlot::cost(p, m).0 + Voice::CHAIN_COST.0 + ModRouting::BASE.0
         }
     };
@@ -434,7 +435,7 @@ fn saved(sound: &Sound) -> u32 {
     let algo = match params.engine() {
         EngineType::Algo => true,
         EngineType::Va => false,
-        EngineType::Modal | EngineType::Tape | EngineType::Drum => return 0,
+        EngineType::Modal | EngineType::Tape | EngineType::Drum | EngineType::Prism => return 0,
     };
     let read = mods.sources_read();
     let on_vca = mods.routes_into(VCA);
@@ -604,7 +605,7 @@ fn first_read(params: &ParamSnapshot) -> Option<u32> {
             ResonatorMode::Modal => 371,
         },
         // Unread: the bench's rows don't cover them.
-        EngineType::Tape | EngineType::Drum => return None,
+        EngineType::Tape | EngineType::Drum | EngineType::Prism => return None,
     })
 }
 

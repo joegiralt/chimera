@@ -18,7 +18,8 @@ use crate::params::EngineType;
 use crate::project::PartId;
 use crate::ui::block_def::{BlockDef, ChainDef2, SlotBinding};
 use crate::ui::block_registry::{
-    ALGO_FORMANT_CHAIN, DRUM_CHAIN, MIXER_CHANNEL_CHAIN, MODAL_PLUCK_CHAIN, TAPE_CHAIN, VA_CHAIN,
+    ALGO_FORMANT_CHAIN, DRUM_CHAIN, MIXER_CHANNEL_CHAIN, MODAL_PLUCK_CHAIN, PRISM_CHAIN, TAPE_CHAIN,
+    VA_CHAIN,
 };
 use crate::ui::orbit::ORBIT_CHAIN;
 use chimera_engine::addr::BlockRef;
@@ -146,12 +147,14 @@ impl Schema {
         Schema::Engine(EngineType::ALL[2]),
         Schema::Engine(EngineType::ALL[3]),
         Schema::Engine(EngineType::ALL[4]),
+        Schema::Engine(EngineType::ALL[5]),
         Schema::Mixer,
         Schema::Matrix(EngineType::ALL[0]),
         Schema::Matrix(EngineType::ALL[1]),
         Schema::Matrix(EngineType::ALL[2]),
         Schema::Matrix(EngineType::ALL[3]),
         Schema::Matrix(EngineType::ALL[4]),
+        Schema::Matrix(EngineType::ALL[5]),
         Schema::Settings,
         Schema::Map,
         Schema::Orbit,
@@ -224,7 +227,11 @@ impl Schema {
         match self {
             Schema::Engine(EngineType::Drum) => RoundKind::Pads,
             Schema::Engine(
-                EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va,
+                EngineType::Algo
+                | EngineType::Modal
+                | EngineType::Tape
+                | EngineType::Va
+                | EngineType::Prism,
             ) => RoundKind::None,
             Schema::Mixer | Schema::Settings => RoundKind::Parts,
             Schema::Matrix(_) | Schema::Map => RoundKind::None,
@@ -284,6 +291,7 @@ pub const fn engine_chain(e: EngineType) -> &'static ChainDef2 {
         EngineType::Tape => &TAPE_CHAIN,
         EngineType::Va => &VA_CHAIN,
         EngineType::Drum => &DRUM_CHAIN,
+        EngineType::Prism => &PRISM_CHAIN,
     }
 }
 

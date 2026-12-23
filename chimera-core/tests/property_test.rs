@@ -278,6 +278,11 @@ fn prop_param_change_changes_output() {
                 EngineType::Tape => {
                     params_b.tape_mut().expect("a TAPE Sound").root = params_a.tape().root + 1_200.0
                 }
+                // Tone A's LEVEL mirrored.
+                EngineType::Prism => {
+                    params_b.prism_mut().expect("a PRISM Sound").tones[0].level =
+                        127 - params_a.prism().tones[0].level
+                }
                 // OSC 1 an octave up.
                 EngineType::Va => {
                     params_b.va_mut().expect("a VA Sound").coarse[0] = params_a.va().coarse[0] + 12

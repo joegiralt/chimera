@@ -686,7 +686,9 @@ fn sparse_is_canonical() {
         assert_eq!(encode(&a) == encode(&b), eq, "case {i}");
         if eq { same += 1 } else { moved += 1 }
     }
-    assert!(same > 0 && moved > 880, "{same} same, {moved} moved");
+    // PRISM's neutral holds more values at an end of their range (its
+    // switches, key ranges and full levels): a nudge there stays.
+    assert!(same > 0 && moved > 870, "{same} same, {moved} moved");
 }
 
 #[test]
@@ -708,15 +710,17 @@ fn sparse_sizes() {
     // TAPE's INIT routes ENV 1 into VCA: one fixed-column route more, 4 B;
     // and its LOOP's LENGTH is 0.8 (ADR 0180), a one-param block, 10 B.
     // VA's too, and its FINE2 and STAB: one block of two params, 15 B.
+    // PRISM writes no operator records (ADR 0413): OUT LEVEL's block alone.
     for e in EngineType::ALL {
-        let more = match e {
-            EngineType::Algo | EngineType::Modal | EngineType::Drum => 0,
-            EngineType::Tape => 4 + 10,
-            EngineType::Va => 4 + 15,
+        let (blocks, more) = match e {
+            EngineType::Algo | EngineType::Modal | EngineType::Drum => (7, 0),
+            EngineType::Tape => (7, 4 + 10),
+            EngineType::Va => (7, 4 + 15),
+            EngineType::Prism => (1, 0),
         };
         assert_eq!(
             cost(&encode(&Sound::plain_init(e))),
-            46 + 7 * 10 + more,
+            46 + blocks * 10 + more,
             "{e:?}"
         );
     }
@@ -810,7 +814,8 @@ fn sparse_bound() {
         assert!(c <= MAX_SOUND_COST, "{e:?} {c}");
         most = most.max(c + 5 * stuck);
     }
-    assert_eq!(most, 2721);
+    // PRISM's, its four tones' TONE and TMOD blocks each a record.
+    assert_eq!(most, 3091);
     assert_eq!(MAX_SOUND_COST, most.next_multiple_of(16));
 }
 

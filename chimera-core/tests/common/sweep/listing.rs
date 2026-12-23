@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use chimera_core::addr::Tone;
 
 /// One user-facing parameter: a block instance and its spec.
 #[derive(Clone, Copy, Debug)]
@@ -42,6 +43,7 @@ impl Param {
             BlockRef::Modal => patch.mode().is_some_and(|m| reads(m, self.spec.id)),
             BlockRef::Va => patch.engine() == EngineType::Va,
             BlockRef::TapeEngine => patch.engine() == EngineType::Tape,
+            BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => patch.engine() == EngineType::Prism,
             _ => true,
         }
     }
@@ -71,8 +73,9 @@ impl Param {
 /// Theme is the UI's (`ThemeSettings`): it never reaches the audio. ORBIT's
 /// blocks reach it only through a running ORBIT, so `orbit_param_sweep`
 /// sweeps them there; MIDI CONFIG's SYNC only picks ORBIT's clock, which
-/// `orbit_midi_clock_test` drives.
-pub const NOT_AUDIO: [BlockRef; 8] = [
+/// `orbit_midi_clock_test` drives. PRISM's tones are silent until its
+/// engine (PRISM Task 6).
+pub const NOT_AUDIO: [BlockRef; 16] = [
     BlockRef::Theme,
     BlockRef::Midi,
     BlockRef::OrbitChords,
@@ -81,6 +84,14 @@ pub const NOT_AUDIO: [BlockRef; 8] = [
     BlockRef::OrbitRing(RingIdx::ALL[2]),
     BlockRef::OrbitRing(RingIdx::ALL[3]),
     BlockRef::OrbitRing(RingIdx::ALL[4]),
+    BlockRef::PrismTone(Tone::A),
+    BlockRef::PrismTone(Tone::B),
+    BlockRef::PrismTone(Tone::C),
+    BlockRef::PrismTone(Tone::D),
+    BlockRef::PrismMod(Tone::A),
+    BlockRef::PrismMod(Tone::B),
+    BlockRef::PrismMod(Tone::C),
+    BlockRef::PrismMod(Tone::D),
 ];
 
 /// Every parameter of every block instance in `BlockRef::ALL`, less the

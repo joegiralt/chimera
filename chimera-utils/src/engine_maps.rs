@@ -162,6 +162,8 @@ fn own(e: EngineType) -> Vec<Mappable> {
         EngineType::Modal => cells_of(BlockRef::Modal).collect(),
         EngineType::Va => cells_of(BlockRef::Va).collect(),
         EngineType::Tape => cells_of(BlockRef::TapeEngine).collect(),
+        // Its tones' rows come with its pages (PRISM plan Task 7).
+        EngineType::Prism => Vec::new(),
         EngineType::Drum => [
             BlockRef::Chorus,
             BlockRef::Delay,
@@ -201,6 +203,7 @@ pub fn name(e: EngineType) -> SoundName {
         EngineType::Va => "VA",
         EngineType::Tape => "TAPE",
         EngineType::Drum => "DRUM",
+        EngineType::Prism => "PRISM",
     };
     SoundName::new(n).expect("a map name")
 }

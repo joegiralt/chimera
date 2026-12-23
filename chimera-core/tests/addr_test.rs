@@ -64,6 +64,8 @@ fn block_and_specs_agree() {
                 | BlockRef::Modal
                 | BlockRef::TapeEngine
                 | BlockRef::Va
+                | BlockRef::PrismTone(_)
+                | BlockRef::PrismMod(_)
         ) {
             // A Sound holds one engine's settings (ADR 0413): one engine
             // resolves each engine block.

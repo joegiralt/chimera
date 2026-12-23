@@ -51,10 +51,11 @@ fn peak_hz(x: &[f32]) -> f32 {
 
 #[test]
 fn pitch_plus_12_doubles_the_frequency_on_every_engine() {
-    // DRUM plays pads, not notes: `drum_engine_test`.
+    // DRUM plays pads, not notes: `drum_engine_test`. PRISM is silent
+    // until its engine (PRISM Task 6).
     for engine in EngineType::ALL
         .into_iter()
-        .filter(|&e| e != EngineType::Drum)
+        .filter(|&e| !matches!(e, EngineType::Drum | EngineType::Prism))
     {
         let none = ModState::new();
         let at_0 = peak_hz(&render(&with_pitch(engine, 0.0, 0.0), &none, 200));
@@ -69,10 +70,11 @@ fn pitch_plus_12_doubles_the_frequency_on_every_engine() {
 
 #[test]
 fn fine_plus_100_is_pitch_plus_1() {
-    // DRUM plays pads, not notes: `drum_engine_test`.
+    // DRUM plays pads, not notes: `drum_engine_test`. PRISM is silent
+    // until its engine (PRISM Task 6).
     for engine in EngineType::ALL
         .into_iter()
-        .filter(|&e| e != EngineType::Drum)
+        .filter(|&e| !matches!(e, EngineType::Drum | EngineType::Prism))
     {
         let none = ModState::new();
         let fine = render(&with_pitch(engine, 0.0, 100.0), &none, 50);

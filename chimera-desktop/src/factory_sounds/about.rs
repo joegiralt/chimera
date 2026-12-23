@@ -489,6 +489,7 @@ pub fn about(snd: &Sound, demo: PartMode) -> Vec<Fact> {
         EngineType::Algo => "FM ALGO",
         EngineType::Drum => "DRUM",
         EngineType::Tape => "TAPE",
+        EngineType::Prism => "PRISM",
     };
     let mut v: Vec<Fact> = vec![("ENGINE", vec![name.into()])];
     v.extend(engine(snd, &ctx));

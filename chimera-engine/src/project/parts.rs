@@ -327,6 +327,8 @@ pub fn part_block<'a>(
         | BlockRef::Va
         | BlockRef::Algo
         | BlockRef::AlgoOp(_)
+        | BlockRef::PrismTone(_)
+        | BlockRef::PrismMod(_)
         | BlockRef::Filter
         | BlockRef::VoiceFx
         | BlockRef::Env(_)
@@ -371,6 +373,8 @@ pub fn part_block_mut<'a>(
         | BlockRef::Va
         | BlockRef::Algo
         | BlockRef::AlgoOp(_)
+        | BlockRef::PrismTone(_)
+        | BlockRef::PrismMod(_)
         | BlockRef::Filter
         | BlockRef::VoiceFx
         | BlockRef::Env(_)

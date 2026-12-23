@@ -34,6 +34,7 @@ enum Section {
     MasterFx,
     Orbit,
     Drum,
+    Prism,
 }
 
 impl Section {
@@ -48,6 +49,7 @@ impl Section {
             Section::MasterFx => "Master FX",
             Section::Orbit => "ORBIT",
             Section::Drum => "DRUM",
+            Section::Prism => "PRISM",
         }
     }
 
@@ -59,6 +61,7 @@ impl Section {
             BlockRef::Modal => Section::Modal,
             BlockRef::Va => Section::Va,
             BlockRef::TapeEngine => Section::Tape,
+            BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => Section::Prism,
             BlockRef::Filter
             | BlockRef::VoiceFx
             | BlockRef::Env(_)
@@ -652,6 +655,7 @@ mod tests {
             Section::MasterFx,
             Section::Orbit,
             Section::Drum,
+            Section::Prism,
         ];
         let at = |h: &str| sections.iter().position(|s| s.heading() == h).expect(h);
         assert!(order.windows(2).all(|w| at(&w[0]) < at(&w[1])), "{order:?}");

@@ -268,10 +268,11 @@ fn mix_zero_is_dry_on_every_engine() {
 
 #[test]
 fn each_engine_meets_the_fx_reference() {
-    // DRUM plays pads, not notes: `drum_engine_test`.
+    // DRUM plays pads, not notes: `drum_engine_test`. PRISM is silent
+    // until its engine (PRISM Task 6).
     for kind in EngineType::ALL
         .into_iter()
-        .filter(|&e| e != EngineType::Drum)
+        .filter(|&e| !matches!(e, EngineType::Drum | EngineType::Prism))
     {
         let (_, notes) = engine_blocks(kind, &[60], 100);
         let peak = notes[0]

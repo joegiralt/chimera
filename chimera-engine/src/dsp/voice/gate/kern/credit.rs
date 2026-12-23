@@ -90,7 +90,9 @@ impl Credit {
                 .and(Self::filter(params, mods))
                 .and(Self::env_b(params, mods)),
             EngineType::Va => Self::envs(Chain::Va, mods),
-            EngineType::Modal | EngineType::Tape | EngineType::Drum => Credit::NONE,
+            EngineType::Modal | EngineType::Tape | EngineType::Drum | EngineType::Prism => {
+                Credit::NONE
+            }
         }
     }
 

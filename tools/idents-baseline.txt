@@ -995,7 +995,7 @@ chimera-desktop/tests/tape_legacy_test.rs 28
 chimera-desktop/tests/tape_render/mod.rs 19
 chimera-desktop/tests/tape_transwave_test.rs 23
 chimera-desktop/tests/tinz_test.rs 33
-chimera-engine/src/addr.rs 19
+chimera-engine/src/addr.rs 18
 chimera-engine/src/audio_out.rs 9
 chimera-engine/src/bank2.rs 11
 chimera-engine/src/block.rs 38

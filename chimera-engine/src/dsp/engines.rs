@@ -20,6 +20,7 @@ use crate::dsp::drum::types::KernelBill;
 use crate::dsp::modal::{Halo, ModalEngine, ModalParams, Model, ResonatorMode, SymPool};
 use crate::dsp::tape_engine::{COST_WAVE_LEVEL, LEVEL_CENTS, TapeEngine, TapeMachine};
 use crate::dsp::va::{VA_OUT_GAIN, VaEngine, VaParams};
+use crate::dsp::prism::engine::PrismEngine;
 use crate::hw::Cost;
 use crate::in_place::{in_place_enum, move_out};
 use crate::modulation::{ModSource, ModState, amount_scale};
@@ -40,6 +41,7 @@ pub enum SlotKind {
     Tape,
     Va,
     Drum,
+    Prism,
 }
 
 /// What an engine reads beside its params: the sympathetic pool (MODAL's
@@ -67,6 +69,7 @@ impl SlotKind {
             EngineType::Tape => Self::Tape,
             EngineType::Va => Self::Va,
             EngineType::Drum => Self::Drum,
+            EngineType::Prism => Self::Prism,
         }
     }
 
@@ -77,6 +80,7 @@ impl SlotKind {
             Self::Tape => EngineType::Tape,
             Self::Va => EngineType::Va,
             Self::Drum => EngineType::Drum,
+            Self::Prism => EngineType::Prism,
         }
     }
 
@@ -121,6 +125,7 @@ in_place_enum! {
         Tape(TapeEngine) => rebuild_tape, init_tape;
         Va(VaEngine) => rebuild_va, init_va;
         Drum(DrumEngine) => rebuild_drum, init_drum;
+        Prism(PrismEngine) => rebuild_prism, init_prism;
     }
 }
 
@@ -183,6 +188,8 @@ impl EngineSlot {
             },
             // SAFETY: `DrumEngine::init_in_place` writes every field.
             SlotKind::Drum => unsafe { Self::init_drum(slot, DrumEngine::init_in_place) },
+            // SAFETY: `PrismEngine::init_in_place` writes every field.
+            SlotKind::Prism => unsafe { Self::init_prism(slot, PrismEngine::init_in_place) },
         }
     }
 
@@ -193,6 +200,7 @@ impl EngineSlot {
             Self::Tape(_) => SlotKind::Tape,
             Self::Va(_) => SlotKind::Va,
             Self::Drum(_) => SlotKind::Drum,
+            Self::Prism(_) => SlotKind::Prism,
         }
     }
 
@@ -200,7 +208,7 @@ impl EngineSlot {
     /// reference.
     pub fn out_gain(&self) -> f32 {
         match self {
-            Self::Algo(_) => 1.0,
+            Self::Algo(_) | Self::Prism(_) => 1.0,
             Self::Drum(_) => DRUM_OUT_GAIN,
             Self::Tape(_) => TAPE_OUT_GAIN,
             Self::Va(_) => VA_OUT_GAIN,
@@ -227,7 +235,7 @@ impl EngineSlot {
             // SAFETY: the payload is rebuilt below in every arm, and
             // `rebuild_*` aborts rather than unwinds.
             Self::Modal(m) => m.lease_mut().map(|l| unsafe { move_out(l) }),
-            Self::Algo(_) | Self::Tape(_) | Self::Va(_) | Self::Drum(_) => None,
+            Self::Algo(_) | Self::Tape(_) | Self::Va(_) | Self::Drum(_) | Self::Prism(_) => None,
         };
         // Nothing between the move and the rebuild can panic: a lend only
         // when there was no old lease, a give-back only after.
@@ -295,6 +303,8 @@ impl EngineSlot {
             }
             // SAFETY: `DrumEngine::init_in_place` writes every field.
             SlotKind::Drum => unsafe { self.rebuild_drum(DrumEngine::init_in_place) },
+            // SAFETY: `PrismEngine::init_in_place` writes every field.
+            SlotKind::Prism => unsafe { self.rebuild_prism(PrismEngine::init_in_place) },
         }
     }
 
@@ -302,7 +312,7 @@ impl EngineSlot {
     pub fn drum(&mut self) -> Option<&mut DrumEngine> {
         match self {
             Self::Drum(d) => Some(d),
-            Self::Algo(_) | Self::Modal(_) | Self::Tape(_) | Self::Va(_) => None,
+            Self::Algo(_) | Self::Modal(_) | Self::Tape(_) | Self::Va(_) | Self::Prism(_) => None,
         }
     }
 
@@ -329,7 +339,7 @@ impl EngineSlot {
             Self::Modal(m) => m
                 .strike_clear(note.get(), glide, sample_rate, pool)
                 .unwrap_or_else(|| pool.note_on_clear(Some(m), voice)),
-            Self::Algo(_) | Self::Tape(_) | Self::Va(_) | Self::Drum(_) => {
+            Self::Algo(_) | Self::Tape(_) | Self::Va(_) | Self::Drum(_) | Self::Prism(_) => {
                 pool.note_on_clear(None, voice)
             }
         }
@@ -383,8 +393,9 @@ impl EngineSlot {
                 v.glide_on(note.get(), p.va(), ctx.part, (sample_rate, tau))
             }
             // A hit starts only from its pad (`DrumEngine::strike`): a note
-            // alone names no machine, so it starts nothing.
-            (Self::Drum(_), _) => {}
+            // alone names no machine, so it starts nothing. PRISM's tones
+            // start from its next step (PRISM plan Task 6).
+            (Self::Drum(_) | Self::Prism(_), _) => {}
         }
     }
 
@@ -401,8 +412,8 @@ impl EngineSlot {
             Self::Modal(m) => m.glide_to(note.get(), (sample_rate, tau), ctx.sym),
             Self::Tape(t) => t.glide_to(note.get(), (sample_rate, tau)),
             Self::Va(v) => v.glide_to(note.get(), (sample_rate, tau)),
-            // A hit keeps the pitch it was struck at.
-            Self::Drum(_) => {}
+            // A hit keeps the pitch it was struck at; PRISM plays nothing yet.
+            Self::Drum(_) | Self::Prism(_) => {}
         }
     }
 
@@ -413,7 +424,7 @@ impl EngineSlot {
             Self::Modal(m) => m
                 .strike_clear(note.get(), true, sample_rate, pool)
                 .unwrap_or(0),
-            Self::Algo(_) | Self::Tape(_) | Self::Va(_) | Self::Drum(_) => 0,
+            Self::Algo(_) | Self::Tape(_) | Self::Va(_) | Self::Drum(_) | Self::Prism(_) => 0,
         }
     }
 
@@ -437,7 +448,7 @@ impl EngineSlot {
             Self::Modal(m) => m.slide(),
             Self::Tape(t) => t.slide(),
             Self::Va(v) => v.slide(),
-            Self::Drum(_) => 1.0,
+            Self::Drum(_) | Self::Prism(_) => 1.0,
         }
     }
 
@@ -451,6 +462,7 @@ impl EngineSlot {
             // A hit rings out but for a GATED pad AMP (ADR 0269); a
             // Part VCA route ends it too.
             Self::Drum(d) => d.note_off(),
+            Self::Prism(_) => {}
         }
     }
 
@@ -458,7 +470,7 @@ impl EngineSlot {
     pub fn heads(&self) -> crate::dsp::tape_engine::Heads {
         match self {
             Self::Tape(t) => t.heads(),
-            Self::Algo(_) | Self::Modal(_) | Self::Va(_) | Self::Drum(_) => {
+            Self::Algo(_) | Self::Modal(_) | Self::Va(_) | Self::Drum(_) | Self::Prism(_) => {
                 crate::dsp::tape_engine::Heads::NONE
             }
         }
@@ -468,14 +480,14 @@ impl EngineSlot {
     pub fn streams(&self) -> bool {
         match self {
             Self::Tape(t) => t.streams(),
-            Self::Algo(_) | Self::Modal(_) | Self::Va(_) | Self::Drum(_) => false,
+            Self::Algo(_) | Self::Modal(_) | Self::Va(_) | Self::Drum(_) | Self::Prism(_) => false,
         }
     }
 
     /// The source TAPE latched at its last note-on; none on the others.
     pub fn source(&self) -> Option<SourceId> {
         match self {
-            Self::Algo(_) | Self::Modal(_) | Self::Va(_) | Self::Drum(_) => None,
+            Self::Algo(_) | Self::Modal(_) | Self::Va(_) | Self::Drum(_) | Self::Prism(_) => None,
             Self::Tape(t) => t.source(),
         }
     }
@@ -487,7 +499,7 @@ impl EngineSlot {
     /// whole decay (`note_off` leaves the kernel be).
     pub fn sustains(&self) -> bool {
         match self {
-            Self::Algo(_) | Self::Modal(_) | Self::Va(_) | Self::Drum(_) => false,
+            Self::Algo(_) | Self::Modal(_) | Self::Va(_) | Self::Drum(_) | Self::Prism(_) => false,
             Self::Tape(t) => t.sustains(),
         }
     }
@@ -498,7 +510,7 @@ impl EngineSlot {
     /// values.
     pub fn hold(&mut self) {
         match self {
-            Self::Algo(_) | Self::Modal(_) | Self::Drum(_) => {}
+            Self::Algo(_) | Self::Modal(_) | Self::Drum(_) | Self::Prism(_) => {}
             Self::Tape(t) => t.hold(),
             Self::Va(v) => v.hold(),
         }
@@ -530,6 +542,7 @@ impl EngineSlot {
             ),
             Self::Va(v) => v.render(out, p.va(), sample_rate),
             Self::Drum(d) => d.render(out),
+            Self::Prism(prism) => prism.render(out),
         }
     }
 
@@ -544,8 +557,8 @@ impl EngineSlot {
             Self::Tape(t) => t.set_pitch(st * 100.0),
             Self::Va(v) => v.set_pitch(st * 100.0),
             // A hit's pitch is its pad's, fixed at the strike: slice 1 has
-            // no pitch offset on DRUM.
-            Self::Drum(_) => {}
+            // no pitch offset on DRUM. PRISM plays nothing yet.
+            Self::Drum(_) | Self::Prism(_) => {}
         }
     }
 
@@ -557,6 +570,7 @@ impl EngineSlot {
             Self::Tape(t) => t.is_active(),
             Self::Va(v) => v.is_active(),
             Self::Drum(d) => d.is_active(),
+            Self::Prism(prism) => prism.is_active(),
         }
     }
 
@@ -564,7 +578,7 @@ impl EngineSlot {
     /// (MODAL, TAPE) or its MODE plays (VA) and it sounds.
     pub fn playing_cost(&self) -> Option<Cost> {
         match self {
-            Self::Algo(_) | Self::Drum(_) => None,
+            Self::Algo(_) | Self::Drum(_) | Self::Prism(_) => None,
             Self::Modal(m) => m.playing_cost(),
             Self::Tape(t) => t.playing_cost(),
             Self::Va(v) => v.playing_cost(),
@@ -576,7 +590,7 @@ impl EngineSlot {
     pub fn set_pitch_ramps(&mut self, on: bool) {
         match self {
             Self::Algo(a) => a.set_pitch_ramps(on),
-            Self::Modal(_) | Self::Tape(_) | Self::Va(_) | Self::Drum(_) => {}
+            Self::Modal(_) | Self::Tape(_) | Self::Va(_) | Self::Drum(_) | Self::Prism(_) => {}
         }
     }
 
@@ -592,7 +606,7 @@ impl EngineSlot {
     /// routes: what `playing_cost` is held against.
     pub fn model_cost(&self, p: &ParamSnapshot) -> Cost {
         match self {
-            Self::Algo(_) | Self::Drum(_) => Cost::ZERO,
+            Self::Algo(_) | Self::Drum(_) | Self::Prism(_) => Cost::ZERO,
             Self::Modal(_) => ModalEngine::cost(p.modal()),
             Self::Tape(_) => TapeEngine::model_cost(p.tape()),
             Self::Va(_) => VaEngine::cost(p.va()),
@@ -641,6 +655,8 @@ impl EngineSlot {
             }
             // With no kit to read (`Voice::drum_cost` reads one).
             EngineType::Drum => KernelBill::MAX_COST,
+            // Silent until its tones play (PRISM plan Task 6 bills them).
+            EngineType::Prism => Cost::ZERO,
         }
     }
 }
@@ -779,7 +795,13 @@ mod tests {
         let kinds = [SlotKind::Algo, SlotKind::Tape, SlotKind::Va]
             .into_iter()
             .chain(MODES.map(SlotKind::Modal))
-            .chain([SlotKind::Tape, SlotKind::Va, SlotKind::Drum, SlotKind::Algo]);
+            .chain([
+                SlotKind::Tape,
+                SlotKind::Va,
+                SlotKind::Drum,
+                SlotKind::Prism,
+                SlotKind::Algo,
+            ]);
         for k in kinds {
             slot.rebuild(k, &mut pool, VoiceIdx::ALL[0]);
             assert_eq!(slot.kind(), k);
@@ -805,6 +827,10 @@ mod tests {
                     assert_eq!(tag, 4);
                     core::ptr::from_ref(d).cast::<u8>()
                 }
+                EngineSlot::Prism(prism) => {
+                    assert_eq!(tag, 5);
+                    core::ptr::from_ref(prism).cast::<u8>()
+                }
             };
             assert_eq!(addr, payload, "{k:?}");
         }
@@ -825,9 +851,11 @@ mod tests {
     /// The lease `slot`'s engine holds, if it holds one.
     fn lease_slot(slot: &mut EngineSlot) -> Option<SymSlot> {
         match slot {
-            EngineSlot::Algo(_) | EngineSlot::Tape(_) | EngineSlot::Va(_) | EngineSlot::Drum(_) => {
-                None
-            }
+            EngineSlot::Algo(_)
+            | EngineSlot::Tape(_)
+            | EngineSlot::Va(_)
+            | EngineSlot::Drum(_)
+            | EngineSlot::Prism(_) => None,
             EngineSlot::Modal(m) => m.lease_mut().map(|l| l.slot()),
         }
     }

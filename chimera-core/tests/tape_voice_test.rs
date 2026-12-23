@@ -135,7 +135,7 @@ fn init_routes_env1_to_vca() {
 /// does.
 #[test]
 fn every_match_lists_tape() {
-    assert_eq!(EngineType::ALL.len(), 5);
+    assert_eq!(EngineType::ALL.len(), 6);
     let tape = Sound::init(EngineType::Tape);
     assert_eq!(SlotKind::of(&tape.params), SlotKind::Tape);
     assert_eq!(SlotKind::Tape.engine(), EngineType::Tape);

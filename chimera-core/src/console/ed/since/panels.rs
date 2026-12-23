@@ -21,7 +21,11 @@ pub(super) const PANELS: usize = 1 + EnvSlot::ALL.len() + LfoSlot::ALL.len() + 2
 pub(super) fn shown_at(engine: EngineType, mut i: usize) -> Option<Shown> {
     let filter = match engine {
         EngineType::Drum => 0,
-        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => 1,
+        EngineType::Algo
+        | EngineType::Modal
+        | EngineType::Tape
+        | EngineType::Va
+        | EngineType::Prism => 1,
     };
     if i < filter {
         return Some(Shown::Filter);
@@ -43,7 +47,7 @@ pub(super) fn shown_at(engine: EngineType, mut i: usize) -> Option<Shown> {
         EngineType::Algo => Op::ALL.get(i).map(|&o| Shown::Op(o)),
         EngineType::Modal => (i == 0).then_some(Shown::Resonator),
         EngineType::Tape => (i == 0).then_some(Shown::Machine),
-        EngineType::Va => None,
+        EngineType::Va | EngineType::Prism => None,
         EngineType::Drum => {
             let pad = *PadId::ALL.get(i / 2)?;
             Some(if i.is_multiple_of(2) {

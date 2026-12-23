@@ -51,9 +51,11 @@ pub fn part_save<'a>(source: &'a Source, snd: &'a Sound) -> PartSave<'a> {
             sound: snd,
             kit: &source.kit,
         },
-        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => {
-            PartSave::Sound(snd)
-        }
+        EngineType::Algo
+        | EngineType::Modal
+        | EngineType::Tape
+        | EngineType::Va
+        | EngineType::Prism => PartSave::Sound(snd),
     }
 }
 

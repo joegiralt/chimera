@@ -77,6 +77,8 @@ fn token(b: BlockRef) -> Option<&'static str> {
         BlockRef::Modal
         | BlockRef::Algo
         | BlockRef::AlgoOp(_)
+        | BlockRef::PrismTone(_)
+        | BlockRef::PrismMod(_)
         | BlockRef::Filter
         | BlockRef::Env(_)
         | BlockRef::Lfo(_)
@@ -156,6 +158,8 @@ impl PadBlock {
             BlockRef::Modal
             | BlockRef::Algo
             | BlockRef::AlgoOp(_)
+            | BlockRef::PrismTone(_)
+            | BlockRef::PrismMod(_)
             | BlockRef::Filter
             | BlockRef::Env(_)
             | BlockRef::Lfo(_)
@@ -592,6 +596,8 @@ fn block_of(b: BlockRef) -> Option<EdBlock> {
         BlockRef::Modal
         | BlockRef::Algo
         | BlockRef::AlgoOp(_)
+        | BlockRef::PrismTone(_)
+        | BlockRef::PrismMod(_)
         | BlockRef::Filter
         | BlockRef::Env(_)
         | BlockRef::Lfo(_)
@@ -631,6 +637,7 @@ fn in_engine(engine: EngineType, b: BlockRef) -> bool {
         BlockRef::TapeEngine => engine == EngineType::Tape,
         BlockRef::Va => engine == EngineType::Va,
         BlockRef::Kit => engine == EngineType::Drum,
+        BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => engine == EngineType::Prism,
         BlockRef::Filter
         | BlockRef::VoiceFx
         | BlockRef::Env(_)

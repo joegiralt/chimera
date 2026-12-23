@@ -116,6 +116,8 @@ pub(super) fn spec_under(a: ParamAddr, ctx: &SlotCtx) -> Option<&'static ParamSp
         BlockRef::Modal
         | BlockRef::Algo
         | BlockRef::AlgoOp(_)
+        | BlockRef::PrismTone(_)
+        | BlockRef::PrismMod(_)
         | BlockRef::Env(_)
         | BlockRef::Lfo(_)
         | BlockRef::Out
@@ -480,7 +482,11 @@ fn base_ctx(s: Schema) -> SlotCtx {
     match s {
         Schema::Engine(EngineType::Drum) => c.on_drum(),
         Schema::Engine(
-            EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va,
+            EngineType::Algo
+            | EngineType::Modal
+            | EngineType::Tape
+            | EngineType::Va
+            | EngineType::Prism,
         )
         | Schema::Mixer
         | Schema::Matrix(_)

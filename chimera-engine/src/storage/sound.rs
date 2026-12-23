@@ -47,10 +47,11 @@ const _: () = assert!(MAX_REGISTRY_DESTS * REGISTRY_ENTRY_LEN <= MAX_RECORD_LEN)
 /// with every param off neutral, a full registry, every route and tap, a
 /// `SourceRef`, a 24-zone `ZoneTune`, a full `Bindings` (49 B over
 /// `MidiMap`'s 84) and a full `PerfRoutes` (4 + 240 B: ADR 0236's two rows
-/// and SLIDE's, ADR 0252), rounded up to 16 B. An ALGO Sound's, the
-/// largest since a Sound holds one engine's settings (ADR 0413; 3 008 B
-/// when it held all four). `sparse_bound` pins it.
-pub const MAX_SOUND_COST: usize = 2736;
+/// and SLIDE's, ADR 0252), rounded up to 16 B. A PRISM Sound's, the
+/// largest: four tones of two blocks each (ALGO's worst is 2 721 B; ADR
+/// 0413). It bounds a record, not RAM: no buffer is sized by it.
+/// `sparse_bound` pins it.
+pub const MAX_SOUND_COST: usize = 3104;
 
 impl Sound {
     /// The frozen base a file decodes onto: every param at its v1 default,
@@ -99,7 +100,8 @@ fn legacy_rr_record(params: &ParamSnapshot, block: BlockRef) -> Option<[u8; 6]> 
         return None;
     };
     match params.engine() {
-        EngineType::Algo => None,
+        // A new engine never writes them (ADR 0413).
+        EngineType::Algo | EngineType::Prism => None,
         EngineType::Modal | EngineType::Tape | EngineType::Va | EngineType::Drum => {
             if !params.legacy_rr.has(op) {
                 return None;

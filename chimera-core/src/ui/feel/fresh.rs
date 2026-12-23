@@ -49,6 +49,8 @@ impl BlockRead for Fresh {
             | BlockRef::Va
             | BlockRef::Algo
             | BlockRef::AlgoOp(_)
+            | BlockRef::PrismTone(_)
+            | BlockRef::PrismMod(_)
             | BlockRef::Filter
             | BlockRef::VoiceFx
             | BlockRef::Env(_)
@@ -88,6 +90,8 @@ impl Blocks for Fresh {
             | BlockRef::Va
             | BlockRef::Algo
             | BlockRef::AlgoOp(_)
+            | BlockRef::PrismTone(_)
+            | BlockRef::PrismMod(_)
             | BlockRef::Filter
             | BlockRef::VoiceFx
             | BlockRef::Env(_)

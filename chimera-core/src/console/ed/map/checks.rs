@@ -130,6 +130,8 @@ fn addr_of(t: Mappable, p: PartId) -> Option<EdAddr> {
         | BlockRef::Va
         | BlockRef::Algo
         | BlockRef::AlgoOp(_)
+        | BlockRef::PrismTone(_)
+        | BlockRef::PrismMod(_)
         | BlockRef::Filter
         | BlockRef::VoiceFx
         | BlockRef::Env(_)

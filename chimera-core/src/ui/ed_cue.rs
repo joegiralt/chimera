@@ -621,6 +621,8 @@ pub(crate) fn orbit_set(ui: &mut UiState, a: ParamAddr, v: f32) {
         | BlockRef::Va
         | BlockRef::Algo
         | BlockRef::AlgoOp(_)
+        | BlockRef::PrismTone(_)
+        | BlockRef::PrismMod(_)
         | BlockRef::Filter
         | BlockRef::VoiceFx
         | BlockRef::Env(_)

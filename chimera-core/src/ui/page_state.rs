@@ -50,7 +50,8 @@ impl UiState {
             | PartChain::AlgoOpsFormant
             | PartChain::Modal
             | PartChain::Tape
-            | PartChain::Va => ctx,
+            | PartChain::Va
+            | PartChain::Prism => ctx,
         };
         match self.loc.orbit() {
             Some(o) => ctx.on_ring(o.ring()),

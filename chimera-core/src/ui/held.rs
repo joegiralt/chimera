@@ -302,6 +302,8 @@ pub fn applies(a: ParamAddr, shift: bool) -> Option<Cell> {
         BlockRef::Modal
         | BlockRef::TapeEngine
         | BlockRef::Va
+        | BlockRef::PrismTone(_)
+        | BlockRef::PrismMod(_)
         | BlockRef::Filter
         | BlockRef::VoiceFx
         | BlockRef::Env(_)

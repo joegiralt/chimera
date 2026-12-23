@@ -280,7 +280,8 @@ fn an_ed_set_on_another_pads_choke_leaves_the_hold() {
 /// Elm test that `Unit.allEngines` names each and no other.
 #[test]
 fn writes_editor_engines_fixture() {
-    for e in EngineType::ALL {
+    // PRISM plays once its engine sounds (PRISM Task 6).
+    for e in EngineType::ALL.into_iter().filter(|&e| e != EngineType::Prism) {
         assert!(EngineType::PLAYABLE.contains(&e), "{e:?} plays");
     }
     let text: String = EngineType::PLAYABLE

@@ -293,7 +293,10 @@ impl Voice {
         self.played.out.vca > 0.0
             && match self.slot {
                 EngineSlot::Tape(_) | EngineSlot::Va(_) => self.held,
-                EngineSlot::Algo(_) | EngineSlot::Modal(_) | EngineSlot::Drum(_) => true,
+                EngineSlot::Algo(_)
+                | EngineSlot::Modal(_)
+                | EngineSlot::Drum(_)
+                | EngineSlot::Prism(_) => true,
             }
     }
 
@@ -373,7 +376,8 @@ impl Voice {
             EngineSlot::Algo(_)
             | EngineSlot::Modal(_)
             | EngineSlot::Tape(_)
-            | EngineSlot::Va(_) => self.active,
+            | EngineSlot::Va(_)
+            | EngineSlot::Prism(_) => self.active,
             EngineSlot::Drum(_) => false,
         }
     }
@@ -777,7 +781,8 @@ impl Voice {
                         | EngineSlot::Modal(_)
                         | EngineSlot::Tape(_)
                         | EngineSlot::Va(_)
-                        | EngineSlot::Drum(_) => {
+                        | EngineSlot::Drum(_)
+                        | EngineSlot::Prism(_) => {
                             // Its own envelopes shape the sound: today's expression, bit for bit.
                             if dv == 0.0 {
                                 for sample in output.iter_mut() {

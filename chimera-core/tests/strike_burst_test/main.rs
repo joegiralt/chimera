@@ -214,7 +214,7 @@ impl Rig {
                     PLUCK_START + PLUCK_LINE * line.min(LONGEST_LINE)
                 }
                 EngineType::Drum => f64::from(DRUM_START.0),
-                EngineType::Algo | EngineType::Tape => START,
+                EngineType::Algo | EngineType::Tape | EngineType::Prism => START,
             }
         };
         let parts = |number: u8| {

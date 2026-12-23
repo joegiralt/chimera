@@ -363,6 +363,7 @@ pub(crate) fn other_engine(a: ParamAddr, engine: EngineType) -> Result<(), Strin
         BlockRef::Algo | BlockRef::AlgoOp(_) => Some(EngineType::Algo),
         BlockRef::Modal => Some(EngineType::Modal),
         BlockRef::TapeEngine => Some(EngineType::Tape),
+        BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => Some(EngineType::Prism),
         BlockRef::Filter
         | BlockRef::VoiceFx
         | BlockRef::Env(_)

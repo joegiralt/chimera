@@ -15,6 +15,7 @@ mod drum;
 mod fx;
 mod mixer;
 mod modal;
+mod prism;
 mod sys;
 mod tape;
 mod va;
@@ -27,6 +28,7 @@ pub use drum::*;
 pub use fx::*;
 pub use mixer::*;
 pub use modal::*;
+pub use prism::*;
 pub use sys::*;
 pub use tape::*;
 pub use va::*;
@@ -37,13 +39,14 @@ const EMPTY: ParamSlot = ParamSlot::EMPTY;
 pub use crate::ui::op_page::ALGO_OP_PAGES;
 
 /// The chains besides DEMO's leaves.
-const FIXED: [&ChainDef2; 28 + cfg!(feature = "usb-audio") as usize] = [
+const FIXED: [&ChainDef2; 29 + cfg!(feature = "usb-audio") as usize] = [
     &ALGO_CHAIN,
     &ALGO_FORMANT_CHAIN,
     &MODAL_PLUCK_CHAIN,
     &TAPE_CHAIN,
     &VA_CHAIN,
     &DRUM_CHAIN,
+    &PRISM_CHAIN,
     &MIXER_CHANNEL_CHAIN,
     CHANNELS_LEAF.chain(),
     super::settings::leaves::CONTROL_LEAF.chain(),

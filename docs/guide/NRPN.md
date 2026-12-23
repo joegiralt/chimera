@@ -550,3 +550,237 @@ Each release also ships this chart as `NRPN.json`, for a script that builds a co
 | VEL | 32:7 (4103) | MSB | 0 to 126 (1 to 127) |
 | ACCENT | 32:8 (4104) | MSB | 0 to 32 |
 | OCTAVE | 32:9 (4105) | MSB | 0 to 8 |
+
+## PRISM
+
+### TONE A
+
+| Cell | NRPN | Value | Range |
+|---|---|---|---|
+| ON | 37:0 (4736) | MSB code | 0 OFF, 1 ON |
+| WAVE | 37:1 (4737) | MSB code | 0 W1, 1 W2, 2 W3, 3 W4, 4 W5, 5 W6, 6 W7, 7 W8, 8 TRI, 9 SAW, 10 SQR, 11 P25, 12 P12, 13 TSAW, 14 RSQR, 15 SSAW, 16 RING, 17 KEYS, 18 RINGHI, 19 AH, 20 OO, 21 GLASS, 22 TINE, 23 CHIFF, 24 WOOD, 25 NOISE |
+| LOW | 37:2 (4738) | MSB | 0 to 127 |
+| HIGH | 37:3 (4739) | MSB | 0 to 127 |
+| LEVEL | 37:4 (4740) | MSB | 0 to 127 |
+| PAN | 37:5 (4741) | MSB | 0 to 127 (-64 to 63) |
+| COARSE | 37:6 (4742) | MSB | 0 to 96 (-48 to 48) |
+| FINE | 37:7 (4743) | MSB | 0 to 100 (-50 to 50) |
+| KEYF | 37:8 (4744) | 14-bit | 0 to 200 |
+| RAND | 37:9 (4745) | MSB | 0 to 100 |
+| F.MODE | 37:10 (4746) | MSB code | 0 OFF, 1 LP, 2 BP, 3 HP |
+| CUTOFF | 37:11 (4747) | 14-bit | 0 to 16383, lowest to highest |
+| RESO | 37:12 (4748) | MSB | 0 to 100 |
+| F.KEYF | 37:13 (4749) | 14-bit | 0 to 200 (-100 to 100) |
+| F.VEL | 37:14 (4750) | 14-bit | 0 to 240 (-120 to 120) |
+| F.ENV | 37:15 (4751) | 14-bit | 0 to 240 (-120 to 120) |
+| A.ATK | 37:16 (4752) | MSB | 0 to 127 |
+| A.DEC | 37:17 (4753) | MSB | 0 to 127 |
+| A.SUS | 37:18 (4754) | MSB | 0 to 127 |
+| A.REL | 37:19 (4755) | MSB | 0 to 127 |
+| A.VEL | 37:20 (4756) | MSB | 0 to 100 |
+| A.KEYB | 37:21 (4757) | MSB | 0 to 24 (-12 to 12) |
+
+### TONE B
+
+| Cell | NRPN | Value | Range |
+|---|---|---|---|
+| ON | 38:0 (4864) | MSB code | 0 OFF, 1 ON |
+| WAVE | 38:1 (4865) | MSB code | 0 W1, 1 W2, 2 W3, 3 W4, 4 W5, 5 W6, 6 W7, 7 W8, 8 TRI, 9 SAW, 10 SQR, 11 P25, 12 P12, 13 TSAW, 14 RSQR, 15 SSAW, 16 RING, 17 KEYS, 18 RINGHI, 19 AH, 20 OO, 21 GLASS, 22 TINE, 23 CHIFF, 24 WOOD, 25 NOISE |
+| LOW | 38:2 (4866) | MSB | 0 to 127 |
+| HIGH | 38:3 (4867) | MSB | 0 to 127 |
+| LEVEL | 38:4 (4868) | MSB | 0 to 127 |
+| PAN | 38:5 (4869) | MSB | 0 to 127 (-64 to 63) |
+| COARSE | 38:6 (4870) | MSB | 0 to 96 (-48 to 48) |
+| FINE | 38:7 (4871) | MSB | 0 to 100 (-50 to 50) |
+| KEYF | 38:8 (4872) | 14-bit | 0 to 200 |
+| RAND | 38:9 (4873) | MSB | 0 to 100 |
+| F.MODE | 38:10 (4874) | MSB code | 0 OFF, 1 LP, 2 BP, 3 HP |
+| CUTOFF | 38:11 (4875) | 14-bit | 0 to 16383, lowest to highest |
+| RESO | 38:12 (4876) | MSB | 0 to 100 |
+| F.KEYF | 38:13 (4877) | 14-bit | 0 to 200 (-100 to 100) |
+| F.VEL | 38:14 (4878) | 14-bit | 0 to 240 (-120 to 120) |
+| F.ENV | 38:15 (4879) | 14-bit | 0 to 240 (-120 to 120) |
+| A.ATK | 38:16 (4880) | MSB | 0 to 127 |
+| A.DEC | 38:17 (4881) | MSB | 0 to 127 |
+| A.SUS | 38:18 (4882) | MSB | 0 to 127 |
+| A.REL | 38:19 (4883) | MSB | 0 to 127 |
+| A.VEL | 38:20 (4884) | MSB | 0 to 100 |
+| A.KEYB | 38:21 (4885) | MSB | 0 to 24 (-12 to 12) |
+
+### TONE C
+
+| Cell | NRPN | Value | Range |
+|---|---|---|---|
+| ON | 39:0 (4992) | MSB code | 0 OFF, 1 ON |
+| WAVE | 39:1 (4993) | MSB code | 0 W1, 1 W2, 2 W3, 3 W4, 4 W5, 5 W6, 6 W7, 7 W8, 8 TRI, 9 SAW, 10 SQR, 11 P25, 12 P12, 13 TSAW, 14 RSQR, 15 SSAW, 16 RING, 17 KEYS, 18 RINGHI, 19 AH, 20 OO, 21 GLASS, 22 TINE, 23 CHIFF, 24 WOOD, 25 NOISE |
+| LOW | 39:2 (4994) | MSB | 0 to 127 |
+| HIGH | 39:3 (4995) | MSB | 0 to 127 |
+| LEVEL | 39:4 (4996) | MSB | 0 to 127 |
+| PAN | 39:5 (4997) | MSB | 0 to 127 (-64 to 63) |
+| COARSE | 39:6 (4998) | MSB | 0 to 96 (-48 to 48) |
+| FINE | 39:7 (4999) | MSB | 0 to 100 (-50 to 50) |
+| KEYF | 39:8 (5000) | 14-bit | 0 to 200 |
+| RAND | 39:9 (5001) | MSB | 0 to 100 |
+| F.MODE | 39:10 (5002) | MSB code | 0 OFF, 1 LP, 2 BP, 3 HP |
+| CUTOFF | 39:11 (5003) | 14-bit | 0 to 16383, lowest to highest |
+| RESO | 39:12 (5004) | MSB | 0 to 100 |
+| F.KEYF | 39:13 (5005) | 14-bit | 0 to 200 (-100 to 100) |
+| F.VEL | 39:14 (5006) | 14-bit | 0 to 240 (-120 to 120) |
+| F.ENV | 39:15 (5007) | 14-bit | 0 to 240 (-120 to 120) |
+| A.ATK | 39:16 (5008) | MSB | 0 to 127 |
+| A.DEC | 39:17 (5009) | MSB | 0 to 127 |
+| A.SUS | 39:18 (5010) | MSB | 0 to 127 |
+| A.REL | 39:19 (5011) | MSB | 0 to 127 |
+| A.VEL | 39:20 (5012) | MSB | 0 to 100 |
+| A.KEYB | 39:21 (5013) | MSB | 0 to 24 (-12 to 12) |
+
+### TONE D
+
+| Cell | NRPN | Value | Range |
+|---|---|---|---|
+| ON | 40:0 (5120) | MSB code | 0 OFF, 1 ON |
+| WAVE | 40:1 (5121) | MSB code | 0 W1, 1 W2, 2 W3, 3 W4, 4 W5, 5 W6, 6 W7, 7 W8, 8 TRI, 9 SAW, 10 SQR, 11 P25, 12 P12, 13 TSAW, 14 RSQR, 15 SSAW, 16 RING, 17 KEYS, 18 RINGHI, 19 AH, 20 OO, 21 GLASS, 22 TINE, 23 CHIFF, 24 WOOD, 25 NOISE |
+| LOW | 40:2 (5122) | MSB | 0 to 127 |
+| HIGH | 40:3 (5123) | MSB | 0 to 127 |
+| LEVEL | 40:4 (5124) | MSB | 0 to 127 |
+| PAN | 40:5 (5125) | MSB | 0 to 127 (-64 to 63) |
+| COARSE | 40:6 (5126) | MSB | 0 to 96 (-48 to 48) |
+| FINE | 40:7 (5127) | MSB | 0 to 100 (-50 to 50) |
+| KEYF | 40:8 (5128) | 14-bit | 0 to 200 |
+| RAND | 40:9 (5129) | MSB | 0 to 100 |
+| F.MODE | 40:10 (5130) | MSB code | 0 OFF, 1 LP, 2 BP, 3 HP |
+| CUTOFF | 40:11 (5131) | 14-bit | 0 to 16383, lowest to highest |
+| RESO | 40:12 (5132) | MSB | 0 to 100 |
+| F.KEYF | 40:13 (5133) | 14-bit | 0 to 200 (-100 to 100) |
+| F.VEL | 40:14 (5134) | 14-bit | 0 to 240 (-120 to 120) |
+| F.ENV | 40:15 (5135) | 14-bit | 0 to 240 (-120 to 120) |
+| A.ATK | 40:16 (5136) | MSB | 0 to 127 |
+| A.DEC | 40:17 (5137) | MSB | 0 to 127 |
+| A.SUS | 40:18 (5138) | MSB | 0 to 127 |
+| A.REL | 40:19 (5139) | MSB | 0 to 127 |
+| A.VEL | 40:20 (5140) | MSB | 0 to 100 |
+| A.KEYB | 40:21 (5141) | MSB | 0 to 24 (-12 to 12) |
+
+### TONE A MOD
+
+| Cell | NRPN | Value | Range |
+|---|---|---|---|
+| P.START | 41:0 (5248) | 14-bit | 0 to 200 (-100 to 100) |
+| P.T1 | 41:1 (5249) | MSB | 0 to 127 |
+| P.MID | 41:2 (5250) | 14-bit | 0 to 200 (-100 to 100) |
+| P.T2 | 41:3 (5251) | MSB | 0 to 127 |
+| P.T3 | 41:4 (5252) | MSB | 0 to 127 |
+| P.DEPTH | 41:5 (5253) | 14-bit | 0 to 200 (-100 to 100) |
+| F.ATK | 41:6 (5254) | MSB | 0 to 127 |
+| F.DEC | 41:7 (5255) | MSB | 0 to 127 |
+| F.SUS | 41:8 (5256) | MSB | 0 to 127 |
+| F.REL | 41:9 (5257) | MSB | 0 to 127 |
+| L1 SHAPE | 41:10 (5258) | MSB code | 0 TRI, 1 SAW, 2 SQR, 3 S&H, 4 RND |
+| L1 RATE | 41:11 (5259) | MSB | 0 to 127 |
+| L1 DELAY | 41:12 (5260) | MSB | 0 to 127 |
+| L1 FADE | 41:13 (5261) | MSB | 0 to 127 |
+| L1 KEYTRIG | 41:14 (5262) | MSB code | 0 OFF, 1 ON |
+| L1 PITCH | 41:15 (5263) | 14-bit | 0 to 200 (-100 to 100) |
+| L1 FILTER | 41:16 (5264) | 14-bit | 0 to 240 (-120 to 120) |
+| L1 AMP | 41:17 (5265) | 14-bit | 0 to 200 (-100 to 100) |
+| L2 SHAPE | 41:18 (5266) | MSB code | 0 TRI, 1 SAW, 2 SQR, 3 S&H, 4 RND |
+| L2 RATE | 41:19 (5267) | MSB | 0 to 127 |
+| L2 DELAY | 41:20 (5268) | MSB | 0 to 127 |
+| L2 FADE | 41:21 (5269) | MSB | 0 to 127 |
+| L2 KEYTRIG | 41:22 (5270) | MSB code | 0 OFF, 1 ON |
+| L2 PITCH | 41:23 (5271) | 14-bit | 0 to 200 (-100 to 100) |
+| L2 FILTER | 41:24 (5272) | 14-bit | 0 to 240 (-120 to 120) |
+| L2 AMP | 41:25 (5273) | 14-bit | 0 to 200 (-100 to 100) |
+
+### TONE B MOD
+
+| Cell | NRPN | Value | Range |
+|---|---|---|---|
+| P.START | 42:0 (5376) | 14-bit | 0 to 200 (-100 to 100) |
+| P.T1 | 42:1 (5377) | MSB | 0 to 127 |
+| P.MID | 42:2 (5378) | 14-bit | 0 to 200 (-100 to 100) |
+| P.T2 | 42:3 (5379) | MSB | 0 to 127 |
+| P.T3 | 42:4 (5380) | MSB | 0 to 127 |
+| P.DEPTH | 42:5 (5381) | 14-bit | 0 to 200 (-100 to 100) |
+| F.ATK | 42:6 (5382) | MSB | 0 to 127 |
+| F.DEC | 42:7 (5383) | MSB | 0 to 127 |
+| F.SUS | 42:8 (5384) | MSB | 0 to 127 |
+| F.REL | 42:9 (5385) | MSB | 0 to 127 |
+| L1 SHAPE | 42:10 (5386) | MSB code | 0 TRI, 1 SAW, 2 SQR, 3 S&H, 4 RND |
+| L1 RATE | 42:11 (5387) | MSB | 0 to 127 |
+| L1 DELAY | 42:12 (5388) | MSB | 0 to 127 |
+| L1 FADE | 42:13 (5389) | MSB | 0 to 127 |
+| L1 KEYTRIG | 42:14 (5390) | MSB code | 0 OFF, 1 ON |
+| L1 PITCH | 42:15 (5391) | 14-bit | 0 to 200 (-100 to 100) |
+| L1 FILTER | 42:16 (5392) | 14-bit | 0 to 240 (-120 to 120) |
+| L1 AMP | 42:17 (5393) | 14-bit | 0 to 200 (-100 to 100) |
+| L2 SHAPE | 42:18 (5394) | MSB code | 0 TRI, 1 SAW, 2 SQR, 3 S&H, 4 RND |
+| L2 RATE | 42:19 (5395) | MSB | 0 to 127 |
+| L2 DELAY | 42:20 (5396) | MSB | 0 to 127 |
+| L2 FADE | 42:21 (5397) | MSB | 0 to 127 |
+| L2 KEYTRIG | 42:22 (5398) | MSB code | 0 OFF, 1 ON |
+| L2 PITCH | 42:23 (5399) | 14-bit | 0 to 200 (-100 to 100) |
+| L2 FILTER | 42:24 (5400) | 14-bit | 0 to 240 (-120 to 120) |
+| L2 AMP | 42:25 (5401) | 14-bit | 0 to 200 (-100 to 100) |
+
+### TONE C MOD
+
+| Cell | NRPN | Value | Range |
+|---|---|---|---|
+| P.START | 43:0 (5504) | 14-bit | 0 to 200 (-100 to 100) |
+| P.T1 | 43:1 (5505) | MSB | 0 to 127 |
+| P.MID | 43:2 (5506) | 14-bit | 0 to 200 (-100 to 100) |
+| P.T2 | 43:3 (5507) | MSB | 0 to 127 |
+| P.T3 | 43:4 (5508) | MSB | 0 to 127 |
+| P.DEPTH | 43:5 (5509) | 14-bit | 0 to 200 (-100 to 100) |
+| F.ATK | 43:6 (5510) | MSB | 0 to 127 |
+| F.DEC | 43:7 (5511) | MSB | 0 to 127 |
+| F.SUS | 43:8 (5512) | MSB | 0 to 127 |
+| F.REL | 43:9 (5513) | MSB | 0 to 127 |
+| L1 SHAPE | 43:10 (5514) | MSB code | 0 TRI, 1 SAW, 2 SQR, 3 S&H, 4 RND |
+| L1 RATE | 43:11 (5515) | MSB | 0 to 127 |
+| L1 DELAY | 43:12 (5516) | MSB | 0 to 127 |
+| L1 FADE | 43:13 (5517) | MSB | 0 to 127 |
+| L1 KEYTRIG | 43:14 (5518) | MSB code | 0 OFF, 1 ON |
+| L1 PITCH | 43:15 (5519) | 14-bit | 0 to 200 (-100 to 100) |
+| L1 FILTER | 43:16 (5520) | 14-bit | 0 to 240 (-120 to 120) |
+| L1 AMP | 43:17 (5521) | 14-bit | 0 to 200 (-100 to 100) |
+| L2 SHAPE | 43:18 (5522) | MSB code | 0 TRI, 1 SAW, 2 SQR, 3 S&H, 4 RND |
+| L2 RATE | 43:19 (5523) | MSB | 0 to 127 |
+| L2 DELAY | 43:20 (5524) | MSB | 0 to 127 |
+| L2 FADE | 43:21 (5525) | MSB | 0 to 127 |
+| L2 KEYTRIG | 43:22 (5526) | MSB code | 0 OFF, 1 ON |
+| L2 PITCH | 43:23 (5527) | 14-bit | 0 to 200 (-100 to 100) |
+| L2 FILTER | 43:24 (5528) | 14-bit | 0 to 240 (-120 to 120) |
+| L2 AMP | 43:25 (5529) | 14-bit | 0 to 200 (-100 to 100) |
+
+### TONE D MOD
+
+| Cell | NRPN | Value | Range |
+|---|---|---|---|
+| P.START | 44:0 (5632) | 14-bit | 0 to 200 (-100 to 100) |
+| P.T1 | 44:1 (5633) | MSB | 0 to 127 |
+| P.MID | 44:2 (5634) | 14-bit | 0 to 200 (-100 to 100) |
+| P.T2 | 44:3 (5635) | MSB | 0 to 127 |
+| P.T3 | 44:4 (5636) | MSB | 0 to 127 |
+| P.DEPTH | 44:5 (5637) | 14-bit | 0 to 200 (-100 to 100) |
+| F.ATK | 44:6 (5638) | MSB | 0 to 127 |
+| F.DEC | 44:7 (5639) | MSB | 0 to 127 |
+| F.SUS | 44:8 (5640) | MSB | 0 to 127 |
+| F.REL | 44:9 (5641) | MSB | 0 to 127 |
+| L1 SHAPE | 44:10 (5642) | MSB code | 0 TRI, 1 SAW, 2 SQR, 3 S&H, 4 RND |
+| L1 RATE | 44:11 (5643) | MSB | 0 to 127 |
+| L1 DELAY | 44:12 (5644) | MSB | 0 to 127 |
+| L1 FADE | 44:13 (5645) | MSB | 0 to 127 |
+| L1 KEYTRIG | 44:14 (5646) | MSB code | 0 OFF, 1 ON |
+| L1 PITCH | 44:15 (5647) | 14-bit | 0 to 200 (-100 to 100) |
+| L1 FILTER | 44:16 (5648) | 14-bit | 0 to 240 (-120 to 120) |
+| L1 AMP | 44:17 (5649) | 14-bit | 0 to 200 (-100 to 100) |
+| L2 SHAPE | 44:18 (5650) | MSB code | 0 TRI, 1 SAW, 2 SQR, 3 S&H, 4 RND |
+| L2 RATE | 44:19 (5651) | MSB | 0 to 127 |
+| L2 DELAY | 44:20 (5652) | MSB | 0 to 127 |
+| L2 FADE | 44:21 (5653) | MSB | 0 to 127 |
+| L2 KEYTRIG | 44:22 (5654) | MSB code | 0 OFF, 1 ON |
+| L2 PITCH | 44:23 (5655) | 14-bit | 0 to 200 (-100 to 100) |
+| L2 FILTER | 44:24 (5656) | 14-bit | 0 to 240 (-120 to 120) |
+| L2 AMP | 44:25 (5657) | 14-bit | 0 to 200 (-100 to 100) |

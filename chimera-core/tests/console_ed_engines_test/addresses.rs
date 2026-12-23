@@ -8,7 +8,12 @@ use super::*;
 /// protocol 3 and never reachable), the kit, each pad's, then protocol
 /// 4's: each Part's mix and sends, `RANDOM` and `TEMPO`.
 fn all_blocks() -> Vec<Option<EdBlock>> {
-    let mut v: Vec<Option<EdBlock>> = BlockRef::ALL.into_iter().map(named).collect();
+    let prism = |b: &BlockRef| matches!(b, BlockRef::PrismTone(_) | BlockRef::PrismMod(_));
+    let mut v: Vec<Option<EdBlock>> = BlockRef::ALL
+        .into_iter()
+        .filter(|b| !prism(b))
+        .map(named)
+        .collect();
     v.push(Some(EdBlock::Sound(
         SoundBlock::new(BlockRef::Kit).unwrap(),
     )));
@@ -20,6 +25,8 @@ fn all_blocks() -> Vec<Option<EdBlock>> {
     }
     v.push(named(BlockRef::Random));
     v.push(named(BlockRef::Tempo));
+    // PRISM's blocks came after the frozen list: appended.
+    v.extend(BlockRef::ALL.into_iter().filter(prism).map(named));
     v
 }
 

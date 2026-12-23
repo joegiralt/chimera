@@ -160,7 +160,8 @@ impl Voice {
             EngineSlot::Algo(_)
             | EngineSlot::Modal(_)
             | EngineSlot::Tape(_)
-            | EngineSlot::Va(_) => None,
+            | EngineSlot::Va(_)
+            | EngineSlot::Prism(_) => None,
         }
     }
 

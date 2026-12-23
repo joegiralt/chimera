@@ -176,7 +176,7 @@ fn start_cost(params: &ParamSnapshot, note: MidiNote) -> f64 {
         }
         // A hit's start is its own (`drum_start`), billed where its pad is read.
         EngineType::Drum => 0.0,
-        EngineType::Algo | EngineType::Modal | EngineType::Tape => START,
+        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Prism => START,
     }
 }
 

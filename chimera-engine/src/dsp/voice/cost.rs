@@ -49,9 +49,11 @@ impl Voice {
     pub fn start_slack(params: &ParamSnapshot, mods: &ModState) -> Cost {
         let climb = match params.engine() {
             EngineType::Va => VaEngine::climb_top(params.va().mode),
-            EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Drum => {
-                Cost::ZERO
-            }
+            EngineType::Algo
+            | EngineType::Modal
+            | EngineType::Tape
+            | EngineType::Drum
+            | EngineType::Prism => Cost::ZERO,
         };
         // No credit was taken with the door closed.
         climb + gate::through(|_| gate::kern::credited(params, mods)).unwrap_or(Cost::ZERO)

@@ -70,9 +70,11 @@ fn one_op() -> ParamSnapshot {
 fn mip(voice: &Voice, op: usize) -> f32 {
     match voice.slot() {
         EngineSlot::Algo(algo) => algo.mip_at(op),
-        EngineSlot::Modal(_) | EngineSlot::Tape(_) | EngineSlot::Va(_) | EngineSlot::Drum(_) => {
-            panic!("not ALGO")
-        }
+        EngineSlot::Modal(_)
+        | EngineSlot::Tape(_)
+        | EngineSlot::Va(_)
+        | EngineSlot::Drum(_)
+        | EngineSlot::Prism(_) => panic!("not ALGO"),
     }
 }
 

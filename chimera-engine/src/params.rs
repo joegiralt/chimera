@@ -7,6 +7,7 @@ use crate::dsp::algo::params::AlgoParams;
 use crate::dsp::filter::{FilterKind, FilterMode, K2040Voice};
 use crate::dsp::modal::ModalParams;
 use crate::dsp::modulator::EnvType;
+use crate::dsp::prism::params::PrismParams;
 use crate::dsp::tape_engine::TapeEngineParams;
 use crate::dsp::va::VaParams;
 use crate::taps::JackPair;
@@ -63,6 +64,8 @@ pub enum EngineType {
     Va = 3,
     /// The drum machine (ADR 0265): `dsp::drum`.
     Drum = 4,
+    /// Up to four layered tones (chimera#76): `dsp::prism`.
+    Prism = 5,
 }
 
 impl DiskCode for EngineType {
@@ -73,6 +76,7 @@ impl DiskCode for EngineType {
             EngineType::Tape => 2,
             EngineType::Va => 3,
             EngineType::Drum => 4,
+            EngineType::Prism => 5,
         }
     }
 
@@ -83,6 +87,7 @@ impl DiskCode for EngineType {
             EngineType::Tape => "TAPE",
             EngineType::Va => "VA",
             EngineType::Drum => "DRUM",
+            EngineType::Prism => "PRISM",
         }
     }
 
@@ -93,6 +98,7 @@ impl DiskCode for EngineType {
             2 => Some(EngineType::Tape),
             3 => Some(EngineType::Va),
             4 => Some(EngineType::Drum),
+            5 => Some(EngineType::Prism),
             _ => None,
         }
     }
@@ -101,16 +107,19 @@ impl DiskCode for EngineType {
 impl EngineType {
     /// Every engine. Tests iterate this; see `engines_test.rs` for the
     /// exhaustive-match guard that makes a new variant a compile error there.
-    pub const ALL: [EngineType; 5] = [
+    pub const ALL: [EngineType; 6] = [
         EngineType::Algo,
         EngineType::Modal,
         EngineType::Tape,
         EngineType::Va,
         EngineType::Drum,
+        EngineType::Prism,
     ];
 
     /// The engines a player picks: the browser's INIT rows and NEW's INIT
-    /// Sounds (TAPE since ADR 0187, DRUM since ADR 0265).
+    /// Sounds (TAPE since ADR 0187, DRUM since ADR 0265). PRISM joins when
+    /// its engine sounds (PRISM Task 6): its INIT row moves the browser's
+    /// and the pool's goldens.
     pub const PLAYABLE: [EngineType; 5] = [
         EngineType::Algo,
         EngineType::Modal,
@@ -134,9 +143,15 @@ impl EngineType {
     /// - VA 1.0: peak 0.989, the reference the others are set to.
     /// - DRUM 1.0: its kernels are set near full scale (unmeasured until
     ///   its pads play, slice 1 Task 5).
+    /// - PRISM 1.0: a tone at full LEVEL is a full-scale wave (unmeasured
+    ///   until its engine plays, PRISM Task 6).
     pub const fn fx_scale(self) -> f32 {
         match self {
-            EngineType::Algo | EngineType::Tape | EngineType::Va | EngineType::Drum => 1.0,
+            EngineType::Algo
+            | EngineType::Tape
+            | EngineType::Va
+            | EngineType::Drum
+            | EngineType::Prism => 1.0,
             EngineType::Modal => 1.0 / 0.29,
         }
     }
@@ -149,6 +164,7 @@ impl EngineType {
             EngineType::Tape => "Tape",
             EngineType::Va => "VA",
             EngineType::Drum => "Drum",
+            EngineType::Prism => "Prism",
         }
     }
 }
@@ -162,6 +178,7 @@ pub enum EngineParams {
     Tape(TapeEngineParams),
     Va(VaParams),
     Drum,
+    Prism(PrismParams),
 }
 
 impl EngineParams {
@@ -173,6 +190,7 @@ impl EngineParams {
             EngineType::Tape => Self::Tape(TapeEngineParams::DEFAULT),
             EngineType::Va => Self::Va(VaParams::DEFAULT),
             EngineType::Drum => Self::Drum,
+            EngineType::Prism => Self::Prism(PrismParams::DEFAULT),
         }
     }
 
@@ -183,6 +201,7 @@ impl EngineParams {
             Self::Tape(_) => EngineType::Tape,
             Self::Va(_) => EngineType::Va,
             Self::Drum => EngineType::Drum,
+            Self::Prism(_) => EngineType::Prism,
         }
     }
 }
@@ -192,6 +211,7 @@ pub(crate) static NEUTRAL_ALGO: AlgoParams = AlgoParams::DEFAULT;
 static NEUTRAL_MODAL: ModalParams = ModalParams::DEFAULT;
 static NEUTRAL_TAPE: TapeEngineParams = TapeEngineParams::DEFAULT;
 static NEUTRAL_VA: VaParams = VaParams::DEFAULT;
+static NEUTRAL_PRISM: PrismParams = PrismParams::DEFAULT;
 
 /// The ALGO operators another engine's Sound writes INIT's RR record for
 /// (ADR 0063, 0413): each from `for_engine`, none from the neutral, those
@@ -288,7 +308,8 @@ impl ParamSnapshot {
             EngineParams::Modal(_)
             | EngineParams::Tape(_)
             | EngineParams::Va(_)
-            | EngineParams::Drum => &NEUTRAL_ALGO,
+            | EngineParams::Drum
+            | EngineParams::Prism(_) => &NEUTRAL_ALGO,
         }
     }
 
@@ -299,7 +320,8 @@ impl ParamSnapshot {
             EngineParams::Modal(_)
             | EngineParams::Tape(_)
             | EngineParams::Va(_)
-            | EngineParams::Drum => None,
+            | EngineParams::Drum
+            | EngineParams::Prism(_) => None,
         }
     }
 
@@ -311,7 +333,8 @@ impl ParamSnapshot {
             EngineParams::Algo(_)
             | EngineParams::Tape(_)
             | EngineParams::Va(_)
-            | EngineParams::Drum => &NEUTRAL_MODAL,
+            | EngineParams::Drum
+            | EngineParams::Prism(_) => &NEUTRAL_MODAL,
         }
     }
 
@@ -322,7 +345,8 @@ impl ParamSnapshot {
             EngineParams::Algo(_)
             | EngineParams::Tape(_)
             | EngineParams::Va(_)
-            | EngineParams::Drum => None,
+            | EngineParams::Drum
+            | EngineParams::Prism(_) => None,
         }
     }
 
@@ -334,7 +358,8 @@ impl ParamSnapshot {
             EngineParams::Algo(_)
             | EngineParams::Modal(_)
             | EngineParams::Va(_)
-            | EngineParams::Drum => &NEUTRAL_TAPE,
+            | EngineParams::Drum
+            | EngineParams::Prism(_) => &NEUTRAL_TAPE,
         }
     }
 
@@ -345,7 +370,8 @@ impl ParamSnapshot {
             EngineParams::Algo(_)
             | EngineParams::Modal(_)
             | EngineParams::Va(_)
-            | EngineParams::Drum => None,
+            | EngineParams::Drum
+            | EngineParams::Prism(_) => None,
         }
     }
 
@@ -357,7 +383,8 @@ impl ParamSnapshot {
             EngineParams::Algo(_)
             | EngineParams::Modal(_)
             | EngineParams::Tape(_)
-            | EngineParams::Drum => &NEUTRAL_VA,
+            | EngineParams::Drum
+            | EngineParams::Prism(_) => &NEUTRAL_VA,
         }
     }
 
@@ -368,9 +395,35 @@ impl ParamSnapshot {
             EngineParams::Algo(_)
             | EngineParams::Modal(_)
             | EngineParams::Tape(_)
-            | EngineParams::Drum => None,
+            | EngineParams::Drum
+            | EngineParams::Prism(_) => None,
         }
     }
+
+/// PRISM's settings; another engine's Sound reads the defaults.
+#[inline(never)]
+pub fn prism(&self) -> &PrismParams {
+    match &self.engine_params {
+        EngineParams::Prism(prism) => prism,
+        EngineParams::Algo(_)
+        | EngineParams::Modal(_)
+        | EngineParams::Tape(_)
+        | EngineParams::Va(_)
+        | EngineParams::Drum => &NEUTRAL_PRISM,
+    }
+}
+
+/// PRISM's settings to write; `None` on another engine's Sound.
+pub fn prism_mut(&mut self) -> Option<&mut PrismParams> {
+    match &mut self.engine_params {
+        EngineParams::Prism(prism) => Some(prism),
+        EngineParams::Algo(_)
+        | EngineParams::Modal(_)
+        | EngineParams::Tape(_)
+        | EngineParams::Va(_)
+        | EngineParams::Drum => None,
+    }
+}
 }
 
 /// The one exhaustive dispatch from a block address to a Sound's values
@@ -388,6 +441,8 @@ impl BlockRead for ParamSnapshot {
             (BlockRef::AlgoOp(op), EngineParams::Algo(algo)) => {
                 return Some(BlockView::Op(algo.op(op)));
             }
+            (BlockRef::PrismTone(tone), EngineParams::Prism(prism)) => prism.tone(tone),
+            (BlockRef::PrismMod(tone), EngineParams::Prism(prism)) => prism.mods(tone),
             (BlockRef::Filter, _) => &self.filter,
             (BlockRef::VoiceFx, _) => &self.fx,
             (BlockRef::Env(slot), _) => &self.envelopes[slot.index()],
@@ -401,6 +456,8 @@ impl BlockRead for ParamSnapshot {
                 | BlockRef::Va
                 | BlockRef::Algo
                 | BlockRef::AlgoOp(_)
+                | BlockRef::PrismTone(_)
+                | BlockRef::PrismMod(_)
                 | BlockRef::Chorus
                 | BlockRef::Delay
                 | BlockRef::Reverb
@@ -438,6 +495,8 @@ impl Blocks for ParamSnapshot {
             (BlockRef::AlgoOp(op), EngineParams::Algo(algo)) => {
                 return Some(BlockViewMut::Op(algo.op_mut(op)));
             }
+            (BlockRef::PrismTone(tone), EngineParams::Prism(prism)) => prism.tone_mut(tone),
+            (BlockRef::PrismMod(tone), EngineParams::Prism(prism)) => prism.mods_mut(tone),
             (BlockRef::Filter, _) => &mut self.filter,
             (BlockRef::VoiceFx, _) => &mut self.fx,
             (BlockRef::Env(slot), _) => &mut self.envelopes[slot.index()],
@@ -451,6 +510,8 @@ impl Blocks for ParamSnapshot {
                 | BlockRef::Va
                 | BlockRef::Algo
                 | BlockRef::AlgoOp(_)
+                | BlockRef::PrismTone(_)
+                | BlockRef::PrismMod(_)
                 | BlockRef::Chorus
                 | BlockRef::Delay
                 | BlockRef::Reverb

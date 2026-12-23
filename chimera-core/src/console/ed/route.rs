@@ -350,7 +350,11 @@ pub(super) fn describe(engine: EngineType, w: &mut dyn Write) -> fmt::Result {
 fn sources(engine: EngineType) -> impl Iterator<Item = RouteSrc> {
     let taps: &[TapOp] = match engine {
         EngineType::Algo => &TapOp::ALL,
-        EngineType::Modal | EngineType::Tape | EngineType::Va | EngineType::Drum => &[],
+        EngineType::Modal
+        | EngineType::Tape
+        | EngineType::Va
+        | EngineType::Drum
+        | EngineType::Prism => &[],
     };
     ROW_ORDER
         .into_iter()

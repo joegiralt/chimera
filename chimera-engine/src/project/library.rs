@@ -171,9 +171,11 @@ impl Project {
                 sound,
                 kit: self.kits.kit(id),
             },
-            EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => {
-                PartSave::Sound(sound)
-            }
+            EngineType::Algo
+            | EngineType::Modal
+            | EngineType::Tape
+            | EngineType::Va
+            | EngineType::Prism => PartSave::Sound(sound),
         }
     }
 

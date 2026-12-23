@@ -131,7 +131,8 @@ pub fn roll(s: &mut Sound, r: &Randomize) {
             // ENV 1 into VCA is their amp (`Sound::plain_init`).
             EngineType::Va | EngineType::Tape => amp_env(&mut p.envelopes[0], f, g),
             // Its machines carry their own decays: no amp to roll yet.
-            EngineType::Drum => {}
+            // PRISM's are its tones' (a later step).
+            EngineType::Drum | EngineType::Prism => {}
         }
     }
     if r.tone != Amount::OFF {

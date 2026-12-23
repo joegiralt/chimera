@@ -46,7 +46,11 @@ impl PartChain {
             (PartChain::AlgoFormant | PartChain::AlgoOpsFormant, false) => PartChain::AlgoFormant,
             (PartChain::AlgoFormant | PartChain::AlgoOpsFormant, true) => PartChain::AlgoOpsFormant,
             (
-                c @ (PartChain::Modal | PartChain::Tape | PartChain::Va | PartChain::Drum),
+                c @ (PartChain::Modal
+                | PartChain::Tape
+                | PartChain::Va
+                | PartChain::Drum
+                | PartChain::Prism),
                 true | false,
             ) => c,
         }
@@ -61,7 +65,8 @@ impl PartChain {
             | PartChain::Modal
             | PartChain::Tape
             | PartChain::Va
-            | PartChain::Drum => false,
+            | PartChain::Drum
+            | PartChain::Prism => false,
         }
     }
 
@@ -72,6 +77,7 @@ impl PartChain {
             EngineType::Tape => PartChain::Tape,
             EngineType::Va => PartChain::Va,
             EngineType::Drum => PartChain::Drum,
+            EngineType::Prism => PartChain::Prism,
         }
     }
 
@@ -88,6 +94,7 @@ impl PartChain {
             PartChain::Tape => &block_registry::TAPE_CHAIN,
             PartChain::Va => &block_registry::VA_CHAIN,
             PartChain::Drum => &block_registry::DRUM_CHAIN,
+            PartChain::Prism => &block_registry::PRISM_CHAIN,
         }
     }
 
@@ -101,6 +108,7 @@ impl PartChain {
             PartChain::Tape => EngineType::Tape,
             PartChain::Va => EngineType::Va,
             PartChain::Drum => EngineType::Drum,
+            PartChain::Prism => EngineType::Prism,
         }
     }
 }

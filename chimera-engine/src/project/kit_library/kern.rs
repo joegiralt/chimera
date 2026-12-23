@@ -137,9 +137,11 @@ pub(super) fn kit_risk(project: &Project, src: PartSource) -> Option<KitRisk> {
     }
     Some(match project.part(src.part).sound.engine() {
         EngineType::Drum => KitRisk::InPlay,
-        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => {
-            KitRisk::OutOfPlay
-        }
+        EngineType::Algo
+        | EngineType::Modal
+        | EngineType::Tape
+        | EngineType::Va
+        | EngineType::Prism => KitRisk::OutOfPlay,
     })
 }
 
@@ -289,7 +291,11 @@ pub(super) fn land(p: &mut Project, id: PartId, found: KitFound) {
         }
         (EngineType::Drum, FileKit::Absent) => reset(p.kits.kit_mut(id)),
         (
-            EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va,
+            EngineType::Algo
+            | EngineType::Modal
+            | EngineType::Tape
+            | EngineType::Va
+            | EngineType::Prism,
             FileKit::Absent | FileKit::Whole(_),
         ) => {}
     }
