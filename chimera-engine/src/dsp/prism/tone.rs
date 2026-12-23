@@ -146,6 +146,8 @@ fn reach_cents(settings: &ToneSettings) -> f32 {
     envelope + lfos + BEND_REACH_CENTS
 }
 
+/// Out of line: libm inlines `exp2f` at each of the tone's calls.
+#[inline(never)]
 fn exp2(octaves: f32) -> f32 {
     libm::exp2f(octaves)
 }
@@ -269,6 +271,8 @@ impl Tone {
 
     /// Builds a waiting loop's period for the note's pitch now, with room
     /// for the most it climbs (`reach_cents`); nothing for any other source.
+    /// Inline: its one caller, `kern::render`, is the smaller with it.
+    #[inline(always)]
     pub fn build(&mut self, settings: &ToneSettings) {
         if let Source::Unbuilt(recipe) = self.source {
             let mut period: Period = [0; PERIOD_LEN + 1];

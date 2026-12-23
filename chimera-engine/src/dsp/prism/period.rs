@@ -103,7 +103,8 @@ impl Headroom {
 
     /// `cents` over the built pitch; none below it.
     pub fn cents(cents: f32) -> Headroom {
-        Headroom(libm::exp2f(cents.max(0.0) / 1_200.0))
+        // powf, not exp2f: out of line already, where exp2f inlines.
+        Headroom(libm::powf(2.0, cents.max(0.0) / 1_200.0))
     }
 }
 
@@ -114,11 +115,12 @@ impl Headroom {
 pub fn build(recipe: &LoopRecipe, sounding_hz: f32, headroom: Headroom, out: &mut Period) {
     #[cfg(any(test, feature = "test-support"))]
     counted::add();
+    let top_hz = TOP_HZ / headroom.0;
     let mut re = [0.0f32; PERIOD_LEN];
     let mut im = [0.0f32; PERIOD_LEN];
     for harmonic in 1..=MOST_HARMONICS {
         let hz = f32::from(harmonic) * sounding_hz;
-        if hz * headroom.0 >= TOP_HZ || !hz.is_finite() {
+        if hz >= top_hz || !hz.is_finite() {
             break;
         }
         // −i·a/2 at k and +i·a/2 at N − k sum to a·sin(2πkn/N).
