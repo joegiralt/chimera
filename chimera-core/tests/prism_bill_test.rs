@@ -12,7 +12,7 @@ use chimera_core::addr::Tone;
 use chimera_core::budget::{STRIKE_COST, TONE_COST};
 use chimera_core::dsp::prism::params::{ToneParams, Wave};
 use chimera_core::dsp::prism::svf::FilterMode;
-use chimera_core::hw::{CPU_HZ_REV_V, Cost, SampleBudget};
+use chimera_core::hw::{CPU_HZ_REV_V, CPU_HZ_REV_Y, Cost, SampleBudget};
 use chimera_core::params::{EngineType, ParamSnapshot};
 use chimera_core::project::PartId;
 use common::inst_rig::InstRig;
@@ -164,9 +164,9 @@ fn out_of_range_tone_costs_nothing() {
 }
 
 /// Holds notes from 40 up until one takes a held note'state voice; how many
-/// fit.
-fn capacity(sound: &ParamSnapshot) -> u8 {
-    let mut bed = rig(sound, SampleBudget::for_cpu(CPU_HZ_REV_V));
+/// fit at `cpu_hz`.
+fn capacity(sound: &ParamSnapshot, cpu_hz: u32) -> u8 {
+    let mut bed = rig(sound, SampleBudget::for_cpu(cpu_hz));
     for count in 0..32 {
         bed.note_on(0, 40 + count);
         bed.render(1);
@@ -180,7 +180,7 @@ fn capacity(sound: &ParamSnapshot) -> u8 {
 #[test]
 fn chord_steals_whole_notes() {
     let sound = four_saws();
-    let fit = capacity(&sound);
+    let fit = capacity(&sound, CPU_HZ_REV_V);
     assert!(fit >= 2, "{fit} four-tone notes fit");
     let mut bed = rig(&sound, SampleBudget::for_cpu(CPU_HZ_REV_V));
     for key in 40..40 + fit {
@@ -203,4 +203,16 @@ fn chord_steals_whole_notes() {
     let slots = bed.inst.allocator().slots();
     let dying = slots.iter().filter(|state| state.dying()).count();
     assert!(dying <= 1, "one whole voice, {dying} dying");
+}
+
+/// The unit's costs (PRISM plan Task 9): four-tone notes fit 7 on rev V
+/// and 5 on rev Y; the bell pad while its strike sounds, 5 and 4.
+#[test]
+fn notes_fit_at_the_unit_costs() {
+    let sound = four_saws();
+    assert_eq!(capacity(&sound, CPU_HZ_REV_V), 7, "four-tone notes, rev V");
+    assert_eq!(capacity(&sound, CPU_HZ_REV_Y), 5, "four-tone notes, rev Y");
+    let bell = bell_pad();
+    assert_eq!(capacity(&bell, CPU_HZ_REV_V), 5, "struck bell pads, rev V");
+    assert_eq!(capacity(&bell, CPU_HZ_REV_Y), 4, "struck bell pads, rev Y");
 }

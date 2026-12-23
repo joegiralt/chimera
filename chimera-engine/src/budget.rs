@@ -101,12 +101,12 @@ pub const FORMANT_N: u32 = FORMANT_BUDGET_FRMT.0 / OpKind::Formant.charge(true);
 pub const FORMANT_N_UNLINKED: u32 = FORMANT_BUDGET_FRMT.0 / OpKind::Formant.charge(false);
 
 /// A PRISM note's bill (`PrismEngine::cost`): its base, each sounding
-/// tone and each sounding strike's more. Host times (`prism_door_test`'s
-/// `prism_host_timing`, 8 voices held, three runs) scaled by ALGO INIT's
-/// bill over its host time, 13–17 cycles a host ns, and rounded up: a
-/// table, loop or NOISE tone through its LP read 106–146 a tone, four
-/// tones 451–584, a GLASS strike 203–283 over a table tone's. The unit's
-/// readings replace them (PRISM plan Task 9).
-pub const PRISM_BASE: Cost = Cost(20);
-pub const TONE_COST: Cost = Cost(150);
-pub const STRIKE_COST: Cost = Cost(150);
+/// tone and each sounding strike's more, as ADR 0274 bills: ceil(1.1 ×
+/// reading) less what the voice already bills (the chain's 83). Unit
+/// readings, rev V at 480 MHz, 2026-12-23 (bench-prism on 6c93b695), cycles a
+/// sample a voice: SAW LP 335 a one-tone voice, 4 SAW 813 (159.3 a tone,
+/// the costliest kind: a loop 142, NOISE 116), GLASS 500 (the costliest
+/// strike). A strike bills only while it sounds, up to 150 ms.
+pub const TONE_COST: Cost = Cost(176); // ceil(1.1 × 159.3)
+pub const PRISM_BASE: Cost = Cost(110); // ceil(1.1 × 335) − 83 − 176
+pub const STRIKE_COST: Cost = Cost(181); // ceil(1.1 × 500) − 83 − 110 − 176
