@@ -31,13 +31,29 @@ pub struct PrismEngine {
 }
 
 impl PrismEngine {
-    /// Idle, in place.
+    /// Idle, in place: each tone written into the slot from `IDLE`, so
+    /// no 2.6 KB engine is assembled on the stack first (the voice's
+    /// trigger path, under the audio interrupt).
     pub fn init_in_place(slot: &mut MaybeUninit<Self>) -> &mut Self {
-        slot.write(Self {
-            tones: [IDLE; TONES],
-            pitch_st: 0.0,
-            seed: SEED,
-        })
+        let engine = slot.as_mut_ptr();
+        // SAFETY: a field of the slot's engine: no reference is made.
+        let tones = unsafe { &raw mut (*engine).tones };
+        // SAFETY: `tones` is the slot's own, aligned and unaliased while
+        // `slot` is borrowed; `MaybeUninit` holds no claim it is written.
+        let tones = unsafe { &mut *tones.cast::<[MaybeUninit<Tone>; TONES]>() };
+        for tone in tones {
+            tone.write(IDLE);
+        }
+        // SAFETY: as `tones`.
+        let pitch = unsafe { &raw mut (*engine).pitch_st };
+        // SAFETY: as `tones`.
+        unsafe { &mut *pitch.cast::<MaybeUninit<f32>>() }.write(0.0);
+        // SAFETY: as `tones`.
+        let seed = unsafe { &raw mut (*engine).seed };
+        // SAFETY: as `tones`.
+        unsafe { &mut *seed.cast::<MaybeUninit<u32>>() }.write(SEED);
+        // SAFETY: every field is written above.
+        unsafe { slot.assume_init_mut() }
     }
 
     /// Each voice's notes draw their own randoms.
