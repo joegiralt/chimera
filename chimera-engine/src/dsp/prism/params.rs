@@ -146,12 +146,14 @@ fn name_at(names: &'static [&'static str], code: u8) -> &'static str {
 }
 
 /// `value` rounded and held to `0..=max`.
+#[inline(never)]
 fn to_u8(value: f32, max: u8) -> u8 {
     let held = clampf(libm::roundf(value), 0.0, f32::from(max));
     u8::try_from(trunc_u32(held)).unwrap_or(max)
 }
 
 /// `value` rounded and held to `lo..=hi`.
+#[inline(never)]
 fn to_i8(value: f32, lo: i8, hi: i8) -> i8 {
     let held = clampf(libm::roundf(value), f32::from(lo), f32::from(hi));
     i8::try_from(trunc_i16(held)).unwrap_or(0)
