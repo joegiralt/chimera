@@ -530,8 +530,7 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
       .text.*12chimera_core2ui11source_cell4card*10SourceCell9turn_pool);\n";
     // PRISM's tones (chimera#76, `PrismDoor`): the note and block
     // (`dsp::prism::kern`) and the tones' own modules, text only, and the
-    // settings' reads, each in a `.bank2_prism.*` section, and `libm`'s
-    // `tanf`, which only the tones' filters call; an S6 group
+    // settings' reads, each in a `.bank2_prism.*` section; an S6 group
     // (S4-S5 has under 8 KB). The recipes and WAVE list stay in bank 1,
     // whose WAVE table points at them.
     let prism =
@@ -539,8 +538,7 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
       .text.*14chimera_engine3dsp5prism3env* .text.*14chimera_engine3dsp5prism3lfo*
       .text.*14chimera_engine3dsp5prism3svf* .text.*14chimera_engine3dsp5prism6strike*
       .text.*14chimera_engine3dsp5prism6period* .text.*14chimera_engine3dsp5prism4ifft*
-      .bank2_prism .bank2_prism.*);
-    *(.text.*4libm4math4tanf4tanf*);\n";
+      .bank2_prism .bank2_prism.*);\n";
     // PRISM's pages (PRISM plan Task 7, `notes::Ask::Chain`):
     // `ui::block_registry::prism`, the TONES pages and the chain, rodata;
     // bank 1 keeps the closed chain (`PRISM_CLOSED_CHAIN`). An S6 group.

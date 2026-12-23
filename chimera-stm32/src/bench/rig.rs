@@ -36,7 +36,6 @@ impl Rig<'_> {
     /// traffic as STRESS's do (private #883). Returns the cycles per sample, the
     /// costliest block's, the voices its per-voice figure spans and Part
     /// 1's bill a voice as set up (`Counts`).
-    #[inline(never)]
     pub(super) fn time(
         &mut self,
         setup: &dyn Fn(&mut AudioShared),
@@ -44,6 +43,19 @@ impl Rig<'_> {
         voices: usize,
         low: u8,
         step: u8,
+    ) -> (u32, u32, usize, u32) {
+        self.time_warm(setup, each, voices, (low, step), WARM_BLOCKS)
+    }
+
+    /// `time` after `warm` untimed blocks: PRISM's loops build one a block.
+    #[inline(never)]
+    pub(super) fn time_warm(
+        &mut self,
+        setup: &dyn Fn(&mut AudioShared),
+        each: &dyn Fn(&mut AudioShared, u32),
+        voices: usize,
+        (low, step): (u8, u8),
+        warm: u32,
     ) -> (u32, u32, usize, u32) {
         // The allocator must not refuse what the bench wants to measure.
         let budget = SampleBudget::for_cpu(u32::MAX);
@@ -78,7 +90,7 @@ impl Rig<'_> {
             };
             inst.handle_with(ev, shared, &NO_POOL);
         }
-        for b in 0..WARM_BLOCKS {
+        for b in 0..warm {
             each(shared, b);
             worst_bus(shared, b);
             inst.render_with(fx, self.dac, shared, self.scope, &NO_POOL);
@@ -86,7 +98,7 @@ impl Rig<'_> {
         #[cfg(feature = "pc-sample")]
         crate::pc_sample::arm();
         let (mut cycles, mut worst) = (0u32, 0u32);
-        for b in WARM_BLOCKS..WARM_BLOCKS + TIMED_BLOCKS {
+        for b in warm..warm + TIMED_BLOCKS {
             let start = DWT::cycle_count();
             each(shared, b);
             worst_bus(shared, b);

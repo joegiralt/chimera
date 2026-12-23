@@ -245,6 +245,7 @@ fn every_bench_area_is_built() {
         "bench-stress",
         "bench-orbit",
         "bench-tape",
+        "bench-prism",
     ] {
         assert!(
             sets.split_whitespace()

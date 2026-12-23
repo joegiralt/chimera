@@ -21,9 +21,12 @@ pub enum FilterMode {
 const LOWEST_HZ: f32 = 10.0;
 const HIGHEST_HZ: f32 = SAMPLE_RATE_HZ * 0.45;
 
-/// The integrator gain for `cutoff_hz`.
+/// The integrator gain for `cutoff_hz`: tan as sin over cos, both bank
+/// 1's already; libm's `tanf` in bank 2 broke the master tape's split,
+/// whose bank-1 stage calls it.
 pub fn gain_of(cutoff_hz: f32) -> f32 {
-    libm::tanf(PI * clampf(cutoff_hz, LOWEST_HZ, HIGHEST_HZ) / SAMPLE_RATE_HZ)
+    let angle = PI * clampf(cutoff_hz, LOWEST_HZ, HIGHEST_HZ) / SAMPLE_RATE_HZ;
+    libm::sinf(angle) / libm::cosf(angle)
 }
 
 /// Damping for `reso` 0 … 1: 2 (no peak) down to 0.04 (never 0, so it

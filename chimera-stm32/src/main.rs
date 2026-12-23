@@ -26,11 +26,12 @@
         feature = "bench-stress",
         feature = "bench-orbit",
         feature = "bench-tape",
+        feature = "bench-prism",
         feature = "pc-sample"
     ))
 ))]
 compile_error!(
-    "the bench needs an area: bench-algo, -routing, -memory, -stress, -orbit, -tape or pc-sample"
+    "the bench needs an area: bench-algo, -routing, -memory, -stress, -orbit, -tape, -prism or pc-sample"
 );
 
 mod audio;

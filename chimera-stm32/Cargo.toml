@@ -40,6 +40,8 @@ bench-memory = ["bench", "midi-din", "midi-usb"]
 bench-stress = ["bench", "midi-din", "midi-usb"]
 # ORBIT: its block's cost and phases (private #654).
 bench-orbit = ["bench", "midi-din", "midi-usb", "orbit"]
+# PRISM: a voice by its tones' kinds, a loop's build, a settings read.
+bench-prism = ["bench", "midi-din", "midi-usb"]
 # TAPE COLD: each machine's cold-cache voice. It never plays MIDI; FLASH
 # (private #507). TAPE plays from bank 2 (private #506): the run needs its .bk2 installed.
 bench-tape = ["bench", "chimera-core/tape", "chimera-board/bench-tape"]

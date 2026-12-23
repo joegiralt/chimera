@@ -12,8 +12,8 @@
 # bank 2 never slower (ADR 0142). A bench run needs its build's .bk2
 # installed. `bench-stress,orbit` is out: it fails the stack check
 # (private #656).
-bench_sets := "fault-inject bench-algo bench-algo,master-tape bench-routing bench-memory bench-stress bench-orbit bench-tape filter-probes"
-bench_all := "bench-algo,bench-routing,bench-memory,bench-stress,bench-orbit"
+bench_sets := "fault-inject bench-algo bench-algo,master-tape bench-routing bench-memory bench-stress bench-orbit bench-tape bench-prism filter-probes"
+bench_all := "bench-algo,bench-routing,bench-memory,bench-stress,bench-orbit,bench-prism"
 # Where cargo builds: the checks read the ELF from there, not a fixed
 # target/ (private #379).
 target_dir := env_var_or_default("CARGO_TARGET_DIR", "target")
@@ -1081,7 +1081,7 @@ flash:
     python3 tools/chimera-usb.py update target/chimera.bin target/chimera.bk2
 
 # Flash one bench area to PreenFM3 via DFU: `just flash-bench <area> [extra]`,
-# area one of algo, routing, memory, stress, orbit, tape; extra more
+# area one of algo, routing, memory, stress, orbit, tape, prism; extra more
 # features (`just flash-bench stress orbit`: STRESS plays ORBIT;
 # `just flash-bench algo master-tape`: the REEL row). A bench's .bk2 is
 # split, not installed: under a console build first, `chimera-tools

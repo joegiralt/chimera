@@ -8,7 +8,8 @@
         feature = "bench-memory",
         feature = "bench-stress",
         feature = "bench-orbit",
-        feature = "bench-tape"
+        feature = "bench-tape",
+        feature = "bench-prism"
     )),
     allow(
         dead_code,
@@ -17,7 +18,7 @@
     )
 )]
 //! The bench on the unit, an area a build (`bench-algo`, `bench-routing`,
-//! `bench-memory`, `bench-stress`, `bench-orbit`, `bench-tape`): all of it
+//! `bench-memory`, `bench-stress`, `bench-orbit`, `bench-tape`, `bench-prism`): all of it
 //! no longer fits FLASH beside the synth. What an area leaves out is dead
 //! here; clippy checks every area at once.
 
@@ -111,6 +112,7 @@ mod fx;
 mod kernel;
 mod pages;
 mod patches;
+mod prism;
 mod recorder;
 mod rig;
 mod routing;
@@ -121,6 +123,8 @@ use fx::*;
 use kernel::*;
 use pages::*;
 use patches::*;
+#[cfg(feature = "bench-prism")]
+use prism::prism_pages;
 use recorder::*;
 use rig::*;
 use routing::*;
