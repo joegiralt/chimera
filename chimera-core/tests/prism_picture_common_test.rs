@@ -160,7 +160,7 @@ fn the_window_snaps_with_hysteresis() {
     assert_eq!(snap(0.15, Some(1)), 0, "below it, back to 0.25 s");
     assert_eq!(snap(0.6, Some(1)), 2, "a need past the window grows it");
     assert_eq!(snap(500.0, None), 7, "60 s at most");
-    let zoom = Zoom::NEW;
+    let zoom = Zoom::new();
     assert_eq!(zoom.window(0.3), 0.5, "first window");
     assert_eq!(zoom.window(0.22), 0.5, "remembered");
 }
@@ -173,7 +173,7 @@ fn time_axes_and_the_scale_bar() {
         window: 2.0,
     };
     assert_eq!(axis.x(1.0), 120.0, "halfway");
-    assert_eq!(axis.t(228), 2.0, "the right edge is the window");
+    assert_eq!(axis.seconds_at(228), 2.0, "the right edge is the window");
     assert_eq!(bar_seconds(axis), 0.5, "the first bar 22 px long or more");
 }
 

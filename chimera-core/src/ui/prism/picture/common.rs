@@ -151,7 +151,7 @@ impl Column {
     pub fn paint(&self, on: &mut dyn Paint) {
         let mut run: Option<(i32, i32, Rgb565)> = None;
         let rows = (self.top..).zip(self.rows.iter().copied());
-        for (y, color) in rows.chain(core::iter::once((self.top + 9999, theme::BG))) {
+        for (y, color) in rows.chain(core::iter::once((self.top + 9999_i32, theme::BG))) {
             match run {
                 Some((_, _, now)) if now == color => {
                     run = run.map(|(start, _, now)| (start, y, now));
@@ -224,20 +224,20 @@ impl Stroke {
             return;
         };
         let (low, high) = match self.last {
-            Some(last) if last < y => (last + 1, y),
-            Some(last) if last > y => (y, last - 1),
+            Some(last) if last < y => (last + 1_i32, y),
+            Some(last) if last > y => (y, last - 1_i32),
             Some(_) | None => (y, y),
         };
         self.last = Some(y);
         let wide = i32::from(self.width.max(1));
-        let core = (low - (wide - 1), high);
+        let core = (low - (wide - 1_i32), high);
         let x = column.x;
         let lit_at = |row: i32| match self.dot {
-            Some(dot) => (x + row).rem_euclid(i32::from(dot.max(1))) == 0,
+            Some(dot) => (x + row).rem_euclid(i32::from(dot.max(1))) == 0_i32,
             None => true,
         };
         if let (Some(glow), None) = (self.glow, self.dot) {
-            for row in (core.0 - 1)..=(core.1 + 1) {
+            for row in (core.0 - 1_i32)..=(core.1 + 1_i32) {
                 if row < core.0 || row > core.1 {
                     column.add(row, self.color, glow);
                 }
@@ -254,7 +254,7 @@ impl Stroke {
 /// A right-pointing chevron at `(x, y)`: the curve runs on past the
 /// window.
 pub fn chevron(on: &mut dyn Paint, (x, y): (i32, i32), color: Rgb565) {
-    for step in 0..3_i32 {
+    for step in 0_i32..3_i32 {
         on.rect(x - step, y - step, 1, 1, color);
         on.rect(x - step, y + step, 1, 1, color);
     }
@@ -396,9 +396,17 @@ pub fn snap(need: f32, current: Option<usize>) -> usize {
 /// static in its module): the hysteresis needs the last step.
 pub struct Zoom(AtomicU8);
 
+impl Default for Zoom {
+    fn default() -> Zoom {
+        Zoom::new()
+    }
+}
+
 impl Zoom {
-    /// No window yet.
-    pub const NEW: Zoom = Zoom(AtomicU8::new(0));
+    /// No window yet: a picture's `static`.
+    pub const fn new() -> Zoom {
+        Zoom(AtomicU8::new(0))
+    }
 
     /// The window, s, for `need` seconds.
     pub fn window(&self, need: f32) -> f32 {
@@ -426,7 +434,7 @@ impl TimeAxis {
     }
 
     /// The time at column `x`.
-    pub fn t(self, x: i32) -> f32 {
+    pub fn seconds_at(self, x: i32) -> f32 {
         fx(x - self.left) / fx(self.right - self.left).max(1.0) * self.window
     }
 }
@@ -456,11 +464,11 @@ pub fn scale_bar(on: &mut dyn Paint, band: Plot, axis: TimeAxis, extra: Option<&
     } else {
         write!(words, "{} S", px(span)).ok();
     }
-    let right = band.right() - 1;
-    let (left, y) = (right - length, band.top + 4);
+    let right = band.right() - 1_i32;
+    let (left, y) = (right - length, band.top + 4_i32);
     let width = label_width(words.as_str());
-    let extra_width = extra.map_or(0, |extra| label_width(extra) + 8);
-    let start = left - 4 - width - extra_width;
+    let extra_width = extra.map_or(0_i32, |extra| label_width(extra) + 8_i32);
+    let start = left - 4_i32 - width - extra_width;
     on.rect(start - 2, band.top, right - start + 3, 10, theme::BG);
     on.rect(left, y, length + 1, 1, theme::MID);
     on.rect(left, y - 2, 1, 5, theme::MID);
@@ -551,7 +559,7 @@ pub fn db_ticks(on: &mut dyn Paint, band: Plot, axis: DbAxis, numbers: bool) {
         if numbers {
             let mut words = FmtBuf::new();
             write!(words, "-{depth}").ok();
-            let x = band.right() - 5 - label_width(words.as_str());
+            let x = band.right() - 5_i32 - label_width(words.as_str());
             on.label(words.as_str(), x, y + 3, theme::MID);
         }
     }
@@ -617,13 +625,13 @@ pub fn tone_tag(
         write!(words, " {extra}").ok();
     }
     let width = label_width(words.as_str());
-    let right = x + 3 + width;
-    let tag_x = if right > band.right() - 1 {
-        x - width - 3
+    let right = x + 3_i32 + width;
+    let tag_x = if right > band.right() - 1_i32 {
+        x - width - 3_i32
     } else {
-        x + 3
+        x + 3_i32
     };
-    let tag_y = (px(y) + 3).clamp(band.top + 8, band.bottom() - 1);
+    let tag_y = (px(y) + 3_i32).clamp(band.top + 8_i32, band.bottom() - 1_i32);
     on.label(words.as_str(), tag_x, tag_y, color);
 }
 
