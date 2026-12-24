@@ -12,11 +12,12 @@ use core::fmt::Write;
 use embedded_graphics::pixelcolor::Rgb565;
 
 use super::common::{Column, Level, Look, Stroke, TimeAxis, Zoom, fx, looks, px, scale_bar};
+use super::common::{push_char, push_number};
 use super::filter::{box_label, box_label_right, cut};
 use super::{LfoPick, PictureCtx, Plot};
 use crate::dsp::prism::lfo::LfoShape;
 use crate::dsp::prism::params::ToneLfo;
-use crate::ui::fmt::{FmtBuf, fixed};
+use crate::ui::fmt::FmtBuf;
 use crate::ui::prism::ToneSel;
 use crate::ui::prism::colour::ink;
 use crate::ui::tape_strip::Paint;
@@ -49,7 +50,7 @@ const CYCLES: f32 = 12.0;
 #[inline(never)]
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.draw")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], pick: LfoPick) {
     let which = pick_index(pick);
@@ -60,7 +61,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], 
     let mut lanes = [Lane { mid: 0, half: 0.0 }; 3];
     for ((row, dest), (lane, at)) in items
         .iter_mut()
-        .zip(Dest::ALL)
+        .zip(Dest::ALL.iter())
         .zip(lanes.iter_mut().zip(0_u8..))
     {
         *lane = Lane {
@@ -86,7 +87,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], 
                 fill: (look.picked && amp != 0.0).then_some(Level::Fill),
                 cone: None,
                 phases: None,
-                words: look.picked && dest == Dest::Amp,
+                words: look.picked && *dest == Dest::Amp,
             });
         }
     }
@@ -115,7 +116,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], 
         edge_words(on, axis, item);
     }
     let picked = picked_lfo(ctx, which);
-    for ((dest, lane), at) in Dest::ALL.into_iter().zip(lanes).zip(3_usize..) {
+    for ((dest, lane), at) in Dest::ALL.iter().zip(lanes.iter()).zip(3_usize..) {
         let mut words = FmtBuf::new();
         dest.words(&mut words, picked.as_ref());
         let color = if ctx.focus == at {
@@ -143,7 +144,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], 
 /// here, the engine's would be linked out of line in bank 1.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.seconds")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn seconds(byte: u8) -> f32 {
     if byte == 0 {
@@ -156,7 +157,7 @@ fn seconds(byte: u8) -> f32 {
 /// A RATE byte in Hz, `params::rate_hz`'s law.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.hertz")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn hertz(byte: u8) -> f32 {
     0.05 * libm::exp2f(f32::from(byte) / 14.0)
@@ -165,7 +166,7 @@ fn hertz(byte: u8) -> f32 {
 /// A pitch depth in cents, `params::depth_cents`'s law (squared).
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.cents")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn cents(depth: i8) -> f32 {
     let depth = f32::from(depth);
@@ -183,7 +184,7 @@ pub(super) const fn pick_index(pick: LfoPick) -> usize {
 /// Tone `look`'s LFO `which`.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.lfo_of")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn lfo_of(ctx: &PictureCtx, look: Look, which: usize) -> Option<ToneLfo> {
     ctx.tones
@@ -195,7 +196,7 @@ pub(super) fn lfo_of(ctx: &PictureCtx, look: Look, which: usize) -> Option<ToneL
 /// The picked tone's LFO `which`; none on ALL.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.picked_lfo")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn picked_lfo(ctx: &PictureCtx, which: usize) -> Option<ToneLfo> {
     let ToneSel::One(tone) = ctx.sel else {
@@ -211,7 +212,7 @@ fn picked_lfo(ctx: &PictureCtx, which: usize) -> Option<ToneLfo> {
 /// delays, fades and two cycles (10 s at most), at least 0.25 s.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.axis")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn axis(band: Plot, ctx: &PictureCtx, left: i32) -> TimeAxis {
     let mut need = 0.25_f32;
@@ -241,7 +242,7 @@ pub(super) fn axis(band: Plot, ctx: &PictureCtx, left: i32) -> TimeAxis {
 /// tone's ink, or MID for a tone that is off.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.lit_color")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn lit_color(ctx: &PictureCtx) -> Rgb565 {
     match ctx.sel {
@@ -255,7 +256,7 @@ pub(super) fn lit_color(ctx: &PictureCtx) -> Rgb565 {
 /// a dark tone's dotted.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.trace_stroke")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn trace_stroke(look: Look, level: Level, wide: bool) -> Stroke {
     if look.dark {
@@ -269,24 +270,56 @@ pub(super) fn trace_stroke(look: Look, level: Level, wide: bool) -> Stroke {
     }
 }
 
+/// `value` to `places` decimals (0, 1 or 2) onto `words`, by
+/// `push_number` (`ui::fmt::fixed`'s rounding, no format strings).
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
+)]
+pub(super) fn push_fixed(words: &mut FmtBuf, value: f32, places: u32) {
+    let scale = match places {
+        0 => 1_i32,
+        1 => 10_i32,
+        _ => 100_i32,
+    };
+    let whole = px(value * fx(scale));
+    if whole < 0_i32 {
+        push_char(words, '-');
+    }
+    let size = whole.abs();
+    push_number(words, size / scale);
+    if scale > 1_i32 {
+        push_char(words, '.');
+        let part = size % scale;
+        if scale == 100_i32 && part < 10_i32 {
+            push_char(words, '0');
+        }
+        push_number(words, part);
+    }
+}
+
 /// `seconds` as the design's time words: `0 MS`, `4.5 MS`, `120 MS`,
 /// `1.20 S`, `13.5 S`.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.time_words")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn time_words(words: &mut FmtBuf, seconds: f32) {
     if seconds <= 0.0 {
         words.write_str(ZERO).ok();
         words.write_str(MS).ok();
     } else if seconds < 0.01 {
-        fixed(words, seconds * 1000.0, 1, MS);
+        push_fixed(words, seconds * 1000.0, 1);
+        words.write_str(MS).ok();
     } else if seconds < 1.0 {
-        fixed(words, seconds * 1000.0, 0, MS);
+        push_fixed(words, seconds * 1000.0, 0);
+        words.write_str(MS).ok();
     } else if seconds < 10.0 {
-        fixed(words, seconds, 2, SECONDS);
+        push_fixed(words, seconds, 2);
+        words.write_str(SECONDS).ok();
     } else {
-        fixed(words, seconds, 1, SECONDS);
+        push_fixed(words, seconds, 1);
+        words.write_str(SECONDS).ok();
     }
 }
 
@@ -294,7 +327,7 @@ fn time_words(words: &mut FmtBuf, seconds: f32) {
 /// `ring`: `|d − r| < 0.6`).
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.ring")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn ring(on: &mut dyn Paint, (x, y): (i32, i32), color: Rgb565) {
     for dy in -3_i32..=3_i32 {
@@ -320,7 +353,7 @@ impl Dest {
 
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.lfo.depth")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn depth(self, lfo: &ToneLfo) -> i8 {
         match self {
@@ -334,7 +367,7 @@ impl Dest {
     /// PITCH's log scale, octaves and per cent under a square root.
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.lfo.share")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     pub(super) fn share(self, lfo: &ToneLfo) -> f32 {
         let depth = self.depth(lfo);
@@ -353,7 +386,7 @@ impl Dest {
     /// unit (`P +10 CT`, `F +0.70 OCT`, `A +12%`, `P 0`).
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.lfo.words")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn words(self, words: &mut FmtBuf, lfo: Option<&ToneLfo>) {
         let letter = match self {
@@ -379,7 +412,8 @@ impl Dest {
         if value > 0.0 {
             words.write_str(PLUS).ok();
         }
-        fixed(words, value, places, unit);
+        push_fixed(words, value, places);
+        words.write_str(unit).ok();
     }
 }
 
@@ -402,7 +436,7 @@ impl Trace {
     /// `seed` and the tone.
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.lfo.of")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     pub(super) fn of(lfo: &ToneLfo, look: Look, which: usize, seed: u32) -> Trace {
         let tone = u32::try_from(look.tone.index()).unwrap_or(0);
@@ -425,7 +459,7 @@ impl Trace {
     /// The fade-in at `seconds`, 0 … 1.
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.lfo.fade_at")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     pub(super) fn fade_at(self, seconds: f32) -> f32 {
         let past = seconds - self.delay_s;
@@ -441,7 +475,7 @@ impl Trace {
     /// Where it stops tracing and becomes a band: 12 cycles on.
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.lfo.cap")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     pub(super) fn cap(self) -> f32 {
         self.delay_s + CYCLES / self.rate_hz
@@ -450,7 +484,7 @@ impl Trace {
     /// The value at `seconds`, −1 … 1, faded.
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.lfo.at")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     pub(super) fn at(self, seconds: f32) -> f32 {
         let past = seconds - self.delay_s;
@@ -485,7 +519,7 @@ impl Trace {
 /// wraps).
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.hash")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn hash(seed: u32, step: u32) -> f32 {
     let mut mix = seed
@@ -529,7 +563,7 @@ pub(super) struct Item {
 /// `fillCols`).
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.between")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn between(column: &mut Column, (from, to): (f32, f32), color: Rgb565, level: Level) {
     let (low, high) = (px(from.min(to)), px(from.max(to)));
@@ -542,7 +576,7 @@ fn between(column: &mut Column, (from, to): (f32, f32), color: Rgb565, level: Le
 /// first.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.run")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn run(
     (on, band): (&mut dyn Paint, Plot),
@@ -589,7 +623,7 @@ pub(super) fn run(
 /// delay never outlasts the window: the window fits it, to 60 s.)
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.lfo.edge_words")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn edge_words(on: &mut dyn Paint, axis: TimeAxis, item: &Item) {
     if !item.words {
@@ -602,7 +636,8 @@ pub(super) fn edge_words(on: &mut dyn Paint, axis: TimeAxis, item: &Item) {
     if trace.cap() < axis.window {
         let mut words = FmtBuf::new();
         let places = if trace.rate_hz < 10.0 { 1_u32 } else { 0_u32 };
-        fixed(&mut words, trace.rate_hz, places, HZ);
+        push_fixed(&mut words, trace.rate_hz, places);
+        words.write_str(HZ).ok();
         box_label_right(on, words.as_str(), at, color);
     }
 }

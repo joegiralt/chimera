@@ -20,7 +20,7 @@ use super::{PictureCtx, Plot, ToneLook};
 use crate::dsp::clampf;
 use crate::dsp::prism::svf::{FilterMode, damping_of, gain_of};
 use crate::hw::SAMPLE_RATE_HZ;
-use crate::ui::fmt::{FmtBuf, fixed};
+use crate::ui::fmt::FmtBuf;
 use crate::ui::prism::ToneSel;
 use crate::ui::tape_strip::Paint;
 use crate::ui::theme;
@@ -56,7 +56,7 @@ static TICKS_HZ: [f32; 3] = [100.0, 1_000.0, 10_000.0];
 #[inline(never)]
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.filter.draw")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) {
     let axes = Axes::of(band);
@@ -76,7 +76,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
     for x in band.left..=axes.right {
         let mut column = Column::new(band, x);
         column.set(zero, theme::FAINT);
-        if ticks.contains(&x) {
+        if ticks.iter().any(|&tick| tick == x) {
             for y in (axes.bottom - 2_i32)..=axes.bottom {
                 column.set(y, theme::FAINT);
             }
@@ -119,7 +119,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
 /// pixel in where `d² ≤ r² + 0.6 r`), a run a row.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.filter.disc")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn disc(on: &mut dyn Paint, (x, y): (i32, i32), radius: i32, color: Rgb565) {
     let inside =
@@ -137,7 +137,7 @@ pub(super) fn disc(on: &mut dyn Paint, (x, y): (i32, i32), radius: i32, color: R
 /// `boxText`): its left at `x`, or its centre when `centred`.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.filter.box_label")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn box_label(
     on: &mut dyn Paint,
@@ -155,7 +155,7 @@ pub(super) fn box_label(
 /// `text` boxed with its right edge at `x`.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.filter.box_label_right")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn box_label_right(on: &mut dyn Paint, text: &str, (x, y): (i32, i32), color: Rgb565) {
     box_label(on, text, (x - label_width(text), y), false, color);
@@ -175,7 +175,7 @@ struct Axes {
 impl Axes {
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.filter.of")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn of(band: Plot) -> Axes {
         let right = band.right() - 1_i32;
@@ -194,7 +194,7 @@ impl Axes {
     /// The row of `level_db`, held to the plot.
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.filter.y")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn y(self, level_db: f32) -> f32 {
         let share = (TOP_DB - level_db) / (TOP_DB - BASE_DB);
@@ -210,7 +210,7 @@ impl Axes {
 /// cos (`svf::gain_of`'s way, no `tanf`).
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.filter.warp")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn warp(hz: f32) -> f32 {
     let angle = core::f32::consts::PI * hz.min(SAMPLE_RATE_HZ * 0.499) / SAMPLE_RATE_HZ;
@@ -229,7 +229,7 @@ struct Response {
 impl Response {
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.filter.of")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn of(look: &ToneLook, cutoff_hz: f32) -> Response {
         Response {
@@ -242,7 +242,7 @@ impl Response {
     /// The level, dB, at warped frequency `warped` (`warp`).
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.filter.db")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn db(self, warped: f32) -> f32 {
         let ratio = warped / self.gain;
@@ -264,7 +264,7 @@ impl Response {
 /// (0 … 1), at C4 (`tone.rs`'s `cutoff_hz`: KEYF is 0 there).
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.filter.cutoff_at")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn cutoff_at(look: &ToneLook, env: f32, velocity: f32) -> f32 {
     let tone = &look.tone;
@@ -275,7 +275,7 @@ fn cutoff_at(look: &ToneLook, env: f32, velocity: f32) -> f32 {
 /// The filter envelope's sustain, 0 … 1.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.filter.sustain")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn sustain(look: &ToneLook) -> f32 {
     f32::from(look.mods.filter_env.sustain) / 127.0
@@ -286,7 +286,7 @@ fn sustain(look: &ToneLook) -> f32 {
 /// strike has ended by then.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.filter.held_gain")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub(super) fn held_gain(look: &ToneLook, velocity: f32) -> f32 {
     let tone = &look.tone;
@@ -306,7 +306,7 @@ pub(super) fn held_gain(look: &ToneLook, velocity: f32) -> f32 {
 /// −12 dB and never less than Faint, the others Faint to −24 dB.
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.filter.held_fill")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 fn held_fill(level_db: f32, picked: bool) -> Option<Level> {
     match (picked, level_db > -12.0, level_db > -24.0) {
@@ -334,7 +334,7 @@ struct Curve {
 impl Curve {
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.filter.of")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn of(look: Look, ctx: &PictureCtx, velocity: f32) -> Option<Curve> {
         let tone = *ctx.tones.get(look.tone.index())?;
@@ -360,7 +360,7 @@ impl Curve {
     /// Its tag, and over +18 dB its peak's real level.
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.filter.words")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn words(&self, on: &mut dyn Paint, band: Plot, axes: Axes) {
         let color = self.look.color;
@@ -378,7 +378,8 @@ impl Curve {
         }
         let mut words = FmtBuf::new();
         words.write_str(PLUS).ok();
-        fixed(&mut words, peak_db, 0, DB);
+        super::lfo::push_fixed(&mut words, peak_db, 0);
+        words.write_str(DB).ok();
         let x = peak_x.clamp(band.left + 20_i32, axes.right - 20_i32);
         box_label(on, words.as_str(), (x, axes.top + 9_i32), true, color);
     }
@@ -401,7 +402,7 @@ struct Picked {
 impl Picked {
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.filter.of")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn of(curve: &Curve, velocity: f32, axes: Axes) -> Picked {
         let tone = curve.tone;
@@ -422,7 +423,7 @@ impl Picked {
     /// velocity 1 (lit with F.VEL); none where it is the held curve.
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.filter.ghosts")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn ghosts(self, focus: usize) -> [Option<(Response, Stroke)>; 2] {
         let ghost = |hz: f32, dot: u8, lit: bool, rest: Level| {
@@ -445,7 +446,7 @@ impl Picked {
     /// cell's in the tone's ink.
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.filter.marks")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn marks(self, on: &mut dyn Paint, focus: usize, axes: Axes) {
         let rows = [
@@ -454,7 +455,7 @@ impl Picked {
             (3_usize, self.held, self.keys),
         ];
         let mut y = axes.top - MARKS_H + 1_i32;
-        for (cell, from, to) in rows {
+        for &(cell, from, to) in &rows {
             let lit = focus == cell;
             let (start, end) = (px(axes.hz.at(from)), px(axes.hz.at(to)));
             let bar = if lit { self.color } else { theme::FAINT };
@@ -470,7 +471,7 @@ impl Picked {
     /// ink while CUTOFF or RESO is focused.
     #[cfg_attr(
         target_os = "none",
-        unsafe(link_section = ".bank2_prism.picture.filter.marker")
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
     fn marker(self, on: &mut dyn Paint, (y, focus): (i32, usize), axes: Axes) {
         let mut dash = y + 6_i32;

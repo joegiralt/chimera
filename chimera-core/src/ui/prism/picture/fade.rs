@@ -19,7 +19,7 @@ use crate::ui::theme;
 #[inline(never)]
 #[cfg_attr(
     target_os = "none",
-    unsafe(link_section = ".bank2_prism.picture.fade.draw")
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) {
     let axis = axis(band, ctx, band.left + 18_i32);
@@ -82,7 +82,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
         }
     };
     run((on, band), axis, items.as_flattened_mut(), rules);
-    for ((row, lane), which) in items.iter().zip(lanes).zip(0_usize..) {
+    for ((row, lane), which) in items.iter().zip(lanes.iter()).zip(0_usize..) {
         for item in row.iter().flatten() {
             let keyed = item.look.picked
                 && lfo_of(ctx, item.look, which).is_some_and(|lfo| lfo.key_trigger);
@@ -92,7 +92,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
             edge_words(on, axis, item);
         }
     }
-    for ((name, lane), which) in NAMES.iter().zip(lanes).zip(0_usize..) {
+    for ((name, lane), which) in NAMES.iter().zip(lanes.iter()).zip(0_usize..) {
         let color = if ctx.focus / 2 == which {
             lit_color(ctx)
         } else {
