@@ -9,4 +9,26 @@ pub const CASES: &[ScreenCase] = &[
     ("prism_home", |ui| {
         load_init(ui, EngineType::Prism);
     }),
+    // FILTER on ALL (PRISM pictures plan Task 5, ADR 0417): A, B and C
+    // on, CUTOFF moved +12 steps on all three; its cell reads +12 over
+    // three bars, the band ALL CUTOFF.
+    ("prism_all_filter", |ui| {
+        use chimera_core::addr::Tone;
+        load_init(ui, EngineType::Prism);
+        let part = PartId::ALL[0];
+        let sound = &mut ui.project_mut().edit_part(part).sound;
+        let prism = sound.params.prism_mut().expect("a PRISM Sound");
+        for (tone, cutoff) in [(Tone::A, 2_000.0), (Tone::B, 600.0), (Tone::C, 5_000.0)] {
+            let tone = prism.tone_mut(tone);
+            tone.on = true;
+            tone.cutoff = cutoff;
+        }
+        for _ in 0..3 {
+            tap(ui, ButtonId::Edit);
+        }
+        feed(ui, Input::chord(ButtonId::Mix, ButtonId::Minus));
+        feed(ui, Input::release(ButtonId::Minus));
+        feed(ui, Input::release(ButtonId::Mix));
+        feed(ui, Input::turn(EncoderId::B, 12));
+    }),
 ];

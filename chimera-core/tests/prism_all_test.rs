@@ -115,7 +115,7 @@ fn all_with_no_tone_on_is_inert() {
     }
     let mut ui = on_all(sound.clone(), 3);
     for cell in 0..6 {
-        assert_eq!(ui.cell_text_for_test(cell).as_str(), "\u{2014}", "{cell}");
+        assert_eq!(ui.cell_text_for_test(cell).as_str(), "--", "{cell}");
     }
     feed(&mut ui, Input::turn(EncoderId::C, 5));
     assert_eq!(
@@ -147,14 +147,14 @@ fn all_with_one_tone_is_that_tone() {
 fn wave_and_mode_read_a_dash() {
     let mut ui = on_all(bell_pad(), 0);
     assert_eq!(ui.cell_text_for_test(0).as_str(), "ALL", "TONE");
-    assert_eq!(ui.cell_text_for_test(1).as_str(), "\u{2014}", "WAVE");
+    assert_eq!(ui.cell_text_for_test(1).as_str(), "--", "WAVE");
     let waves = values(&ui, ToneParams::WAVE);
     feed(&mut ui, Input::turn(EncoderId::B, 3));
     assert_eq!(values(&ui, ToneParams::WAVE), waves, "WAVE ignores turns");
     for _ in 0..3 {
         tap(&mut ui, ButtonId::Edit);
     }
-    assert_eq!(ui.cell_text_for_test(0).as_str(), "\u{2014}", "F.MODE");
+    assert_eq!(ui.cell_text_for_test(0).as_str(), "--", "F.MODE");
 }
 
 #[test]

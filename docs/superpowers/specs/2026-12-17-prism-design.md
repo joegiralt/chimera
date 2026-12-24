@@ -93,15 +93,15 @@ Attacks, separately:
 - Chain bar: `TONES · FLT · AMP · MOD`. TONES' sub-pages: `HOME · WAVE · PITCH · FILTER · AMP · LFO`, in Chimera's usual page frame (header, focus value, picture, six cells, chain bar, sub-page tabs).
 - **HOME, "in time":** the four amp envelopes drawn over each other in the tone colours (A teal, B amber, C rose, D violet), the selected tone filled, an off tone not drawn. It shows when each tone sounds: the bell strikes and dies while the pads swell. Cells: TONE, WAVE, LEVEL, LOW, HIGH, PAN.
 - **Selecting a tone:** MIX + −/+ steps A, B, C, D, **ALL**, on every tone page.
-- **ALL:** on any tone page, each knob shifts that setting on every tone that is on, keeping their differences (the JD-800's palette). Each cell shows the four tone values as small coloured bars. A setting that can't be shifted together (WAVE, MODE) reads `—`.
+- **ALL:** on any tone page, each knob shifts that setting on every tone that is on, keeping their differences (the JD-800's palette). Each cell shows the four tone values as small coloured bars. A setting that can't be shifted together (WAVE, MODE) reads `—`. The first tone to reach an end stops them all, a cell reads the steps moved since ALL was entered on its page, and the bars sit in the cell's foot (Claude's call, 2026-12-24; ADR 0417).
 - **WAVE page:** a FAMILY knob and a WAVE knob. The picture shows the wave: one cycle for a loop, the decay for a one-shot, which is tagged `ONE-SHOT · GIVES ITS TONE BACK WHEN DONE`.
-- **Copying a tone:** a MIX hold, with its focus-band hint (Claude's call, as DRUM copies a pad).
+- **Copying a tone:** a MIX hold, with its focus-band hint (Claude's call, as DRUM copies a pad). Built as a carry: hold MIX + −/+ for 500 ms, step to the target, let go of MIX to copy (owner's pick, 2026-12-24).
 - Every MIX combo or hold shows its hint when its cell is touched.
 
 ### MIDI map and storage
 - The map (≤ 90 rows) carries the ten most-played settings of each tone (40 rows) plus whole-Sound rows; everything else through NRPN (Claude's call).
 - Storage: per-tone blocks, as ALGO stores operators (`BlockRef::AlgoOp`); a block holds at most 32 params, so a tone may take two (Claude's call). NRPN addresses are frozen once shipped (ADR 0216).
-- The mod matrix reaches whole-Sound targets and ALL (every tone together), not single tones (Claude's call: fewer destination codes in bank 1).
+- The mod matrix reaches whole-Sound targets and ALL (every tone together), not single tones (Claude's call: fewer destination codes in bank 1). The matrix's ALL is deferred to chimera#137 (owner, 2026-12-24).
 
 ### Build order
 1. **Throwaway host prototype** (chimera-utils, no firmware code): the three sounds rendered as short phrases from the lean tone, generated attacks and ALGO's waves, into a Listening Room artifact for the owner's ear. Go/no-go there.

@@ -112,8 +112,9 @@ impl PrismUi {
     };
 }
 
-/// The dash an ALL cell reads where ALL can't edit.
-pub const DASH: &str = "\u{2014}";
+/// What an ALL cell reads where ALL can't edit: the grid's blank, as
+/// the value font has no em dash.
+pub const DASH: &str = "--";
 
 /// `cell`'s words under `ctx` on `sound`.
 pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> CellWords {
