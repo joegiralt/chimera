@@ -47,7 +47,7 @@ pub const CASES: &[ScreenCase] = &[
         );
         feed(ui, Input::chord(ButtonId::Mix, ButtonId::Plus).at(700));
         feed(ui, Input::held(ButtonId::Mix).at(710));
-    }),    // MIXER › PRT › VOICES on a PRISM Part, MAX VOICES in focus, three
+    }), // MIXER › PRT › VOICES on a PRISM Part, MAX VOICES in focus, three
     // tones sounding (PRISM pictures plan Task 7): N OF M TONES.
     ("prism_voices_tones", |ui| {
         use chimera_core::dsp::algo::engine::FormantView;

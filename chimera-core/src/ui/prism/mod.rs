@@ -28,6 +28,7 @@ use crate::ui::renderer::Frame;
 use crate::ui::tape_strip::Paint;
 use crate::ui::view::SlotCtx;
 use chimera_hal::Controls;
+use core::fmt::Write;
 
 /// A tone page's cell that is no plain param of one tone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,8 +114,9 @@ fn foot(on: &mut dyn Paint, frame: &Frame<'_>, slot: usize, top: i32) {
     };
     let x = theme::MARGIN_X + column * theme::CELL_COL_W;
     let y = top + row * theme::CELL_ROW_H + theme::cell_lines(frame.text).bar;
-    let sound = &frame.parts[frame.active_part.index()].sound.params;
-    all::foot(on, sound, half, id, x, y);
+    if let Some(part) = frame.parts.get(frame.active_part.index()) {
+        all::foot(on, &part.sound.params, half, id, x, y);
+    }
 }
 
 /// `notes::Ask::Prism`'s entry. Out of line: inlined, PRISM's pages
@@ -158,4 +160,41 @@ pub(crate) fn ask_in(a: Ask<'_>) {
         } => *out = select::turn(ui, cell, delta),
         Ask::Keys { ui, controls, out } => *out = select::keys(ui, controls),
     }
+}
+
+/// A PRISM Part's `N OF M TONES`: `sounding` of its pool on the chip
+/// `audio` reads (rev V's without one). Out of line: `part_voices` is an
+/// S4 group, this one S6's.
+#[inline(never)]
+pub(crate) fn tones_line(
+    part: &crate::preset::Part,
+    (sounding, audio): (u8, Option<&crate::perf::load::AudioStats>),
+) -> crate::project::Line {
+    let cpu_hz = audio.map_or(crate::hw::CPU_HZ_REV_V, |stats| stats.cpu_hz);
+    // What admission holds beside the voices; a silent Part's own rest
+    // joins it with its first note. No stats: the clocks' alone.
+    let held = audio.map_or(crate::budget::CONTROL_RESERVE.0, |stats| {
+        u32::from(stats.reserve)
+    });
+    let own = if sounding == 0 {
+        crate::budget::PART_REST.0
+    } else {
+        0
+    };
+    let reserve = crate::hw::Cost(held + own);
+    let max = match part.mix.voices().max {
+        crate::voice_limit::MaxVoices::Auto => {
+            u8::try_from(crate::hw::MAX_VOICES).unwrap_or(u8::MAX)
+        }
+        cap => cap.code(),
+    };
+    let pool = crate::dsp::prism::pool::tone_pool(
+        &part.sound.params,
+        &part.sound.mod_state,
+        (crate::hw::SampleBudget::for_cpu(cpu_hz), reserve),
+        max,
+    );
+    let mut line = crate::project::Line::new("");
+    write!(line, "{sounding} {} {pool} {}", hints::OF, hints::TONES).ok();
+    line
 }

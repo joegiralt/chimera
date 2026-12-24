@@ -265,8 +265,8 @@ pub fn band_label(f: &Frame, view: &View) -> FmtBuf {
     }
     // A tone page's own cell: its words, bank 2's.
     if let View::Prism { cell, .. } = *view
-        && let Some(words) =
-            crate::bank2::prism::words(cell, &f.ctx, &f.parts[f.active_part.index()].sound.params)
+        && let Some(part) = f.parts.get(f.active_part.index())
+        && let Some(words) = crate::bank2::prism::words(cell, &f.ctx, &part.sound.params)
     {
         return words.label;
     }

@@ -11,6 +11,7 @@
 use super::colour::ink;
 use crate::addr::{BlockRead, ParamAddr, Tone};
 use crate::block::{ParamId, ParamKind, ParamSpec, Scale, ValFmt, find_spec};
+use crate::dsp::clampf;
 use crate::dsp::prism::convert::trunc_i16;
 use crate::dsp::prism::params::ToneParams;
 use crate::params::ParamSnapshot;
@@ -171,10 +172,8 @@ pub fn bars(sound: &ParamSnapshot, half: Half, id: ParamId) -> [Option<(Tone, i3
         return out;
     };
     for (slot, tone) in out.iter_mut().zip(on_tones(sound)) {
-        let norm = spec
-            .normalize(stored(sound, half, tone, id))
-            .clamp(0.0, 1.0);
-        let width = 1 + i32::from(trunc_i16(libm::roundf(norm * 14.0)));
+        let norm = clampf(spec.normalize(stored(sound, half, tone, id)), 0.0, 1.0);
+        let width = 1_i32 + i32::from(trunc_i16(libm::roundf(norm * 14.0)));
         *slot = Some((tone, width));
     }
     out

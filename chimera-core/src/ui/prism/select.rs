@@ -125,20 +125,20 @@ pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> Ce
     let (mut label, mut value) = (FmtBuf::new(), FmtBuf::new());
     let level = match cell {
         PrismCell::Tone => {
-            let _ = label.write_str("TONE");
-            let _ = value.write_str(ctx.prism.sel.letter());
+            label.write_str("TONE").ok();
+            value.write_str(ctx.prism.sel.letter()).ok();
             let at = u8::try_from(ctx.prism.sel.index()).unwrap_or(0);
             f32::from(at) / 4.0
         }
         PrismCell::All(id, half) => {
             let spec = crate::block::find_spec(half.block(Tone::A).specs(), id);
-            let _ = write!(label, "ALL {}", spec.map_or("", |spec| spec.label));
+            write!(label, "ALL {}", spec.map_or("", |spec| spec.label)).ok();
             let moves = spec.is_some_and(all::shiftable)
                 && Tone::ALL.iter().any(|&tone| all::is_on(sound, tone));
             if moves {
-                let _ = write!(value, "{:+}", ctx.prism.all.steps(id, half));
+                write!(value, "{:+}", ctx.prism.all.steps(id, half)).ok();
             } else {
-                let _ = value.write_str(DASH);
+                value.write_str(DASH).ok();
             }
             0.0
         }

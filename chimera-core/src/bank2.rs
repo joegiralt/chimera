@@ -679,10 +679,7 @@ pub mod prism {
     ) -> u32 {
         let mut out = 0;
         // A shorter borrow of the paint, for the ask.
-        let on: Option<&mut dyn crate::ui::tape_strip::Paint> = match on {
-            Some(paint) => Some(paint),
-            None => None,
-        };
+        let on = on.map(|paint| -> &mut dyn crate::ui::tape_strip::Paint { paint });
         super::notes(crate::ui::notes::Ask::Prism(Ask::Draw {
             on,
             frame,

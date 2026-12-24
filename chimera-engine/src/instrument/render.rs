@@ -361,8 +361,12 @@ impl Instrument {
                 age[p] = Some(s.age());
                 out[p] = f;
             }
-            if let Some(tones) = self.voices[v].sounding_tones() {
-                out[p].tones = out[p].tones.saturating_add(tones);
+            let tones = self
+                .voices
+                .get(v)
+                .and_then(crate::dsp::voice::Voice::sounding_tones);
+            if let (Some(tones), Some(view)) = (tones, out.get_mut(p)) {
+                view.tones = view.tones.saturating_add(tones);
             }
         }
     }

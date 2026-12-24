@@ -117,11 +117,10 @@ pub fn tone_view(
 /// when given; its redraw key. Held for the owner's designs: nothing is
 /// drawn yet.
 pub(super) fn band(
-    on: Option<&mut dyn Paint>,
-    frame: &Frame<'_>,
-    anim: &[f32; 6],
-    picture: PrismPicture,
+    _on: Option<&mut dyn Paint>,
+    _frame: &Frame<'_>,
+    _anim: &[f32; 6],
+    _picture: PrismPicture,
 ) -> u32 {
-    let _ = (on, frame, anim, picture);
     0
 }

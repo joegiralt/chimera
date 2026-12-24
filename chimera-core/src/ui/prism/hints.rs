@@ -23,6 +23,10 @@ const fn cut(from: usize, len: usize) -> &'static str {
     }
 }
 
+/// MAX VOICES' band's words on a PRISM Part: `3 OF 20 TONES`.
+pub static OF: &str = cut(44, 2);
+pub static TONES: &str = cut(27, 5);
+
 static MIX: &str = cut(0, 9);
 static TONE: &str = cut(9, 4);
 static HOLD: &str = cut(13, 4);

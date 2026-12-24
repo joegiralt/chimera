@@ -46,7 +46,11 @@ fn on_all(sound: ParamSnapshot, page: usize) -> UiState {
         tap(&mut ui, ButtonId::Edit);
     }
     mix(&mut ui, ButtonId::Minus); // A back round to ALL
-    assert_eq!(ui.selected_tone(), ToneSel::All);
+    assert_eq!(
+        ui.selected_tone(),
+        ToneSel::All,
+        "MIX + MINUS from A is ALL"
+    );
     ui
 }
 
