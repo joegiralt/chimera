@@ -15,7 +15,7 @@ pub mod hints;
 pub mod picture;
 pub mod select;
 
-pub use select::{PrismUi, ToneSel};
+pub use select::{PrismUi, PrismView, ToneSel};
 
 use crate::addr::BlockRead;
 use crate::block::ParamId;
@@ -98,7 +98,7 @@ pub enum Draw {
 }
 
 /// Cell `slot`'s foot (the grid's top `top`) onto `on`: an ALL cell's
-/// bars, one per tone that is on, where a value's bar would be.
+/// bars, one per tone that is on, beside its value.
 fn foot(on: &mut dyn Paint, frame: &Frame<'_>, slot: usize, top: i32) {
     use crate::ui::theme;
     let crate::ui::view::View::Prism {
@@ -113,10 +113,19 @@ fn foot(on: &mut dyn Paint, frame: &Frame<'_>, slot: usize, top: i32) {
         return;
     };
     let x = theme::MARGIN_X + column * theme::CELL_COL_W;
-    let y = top + row * theme::CELL_ROW_H + theme::cell_lines(frame.text).bar;
+    let y = top + row * theme::CELL_ROW_H + theme::cell_lines(frame.text).label;
     if let Some(part) = frame.parts.get(frame.active_part.index()) {
         all::foot(on, &part.sound.params, half, id, x, y);
     }
+}
+
+/// A tall tone page's status line (HOME, WAVE, F.ENV have no focus
+/// band): the band's hint, said as `notes::key` says MST's KEY. Out of
+/// line, in this module's S6 group, not `notes`' S4 one.
+#[inline(never)]
+pub(crate) fn status(frame: &Frame<'_>) -> Option<Hint> {
+    let tall = frame.def.layout == crate::ui::page::PageLayout::BigViz;
+    (frame.hints && tall && frame.def.edits_tone()).then(|| hints::band(&frame.ctx))
 }
 
 /// `notes::Ask::Prism`'s entry. Out of line: inlined, PRISM's pages

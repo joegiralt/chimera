@@ -18,6 +18,7 @@ use crate::ui::block_def::{BlockDef, ChainBlock, ChainDef2, Half, ParamSlot, Viz
 use crate::ui::nav::Bank2Chain;
 use crate::ui::page::PageLayout;
 use crate::ui::prism::PrismCell;
+use crate::ui::prism::picture::{LfoPick, PrismPicture};
 
 const fn tone(id: ParamId) -> ParamSlot {
     ParamSlot::selected_tone(id, Half::Tone)
@@ -102,17 +103,24 @@ const fn word(at: usize) -> &'static str {
     }
 }
 
-/// Tone page `at` (its place in `TEXT`): six cells, no picture yet (the
-/// next plan draws HOME's and WAVE's). Ids 123 on: past the focus
-/// table's last.
-const fn page(id: u16, at: usize, params: [ParamSlot; 6]) -> BlockDef {
+/// Tone page `at` (its place in `TEXT`): six cells under `picture` in
+/// the cell grid's band. Ids 123 on: past the focus table's last.
+const fn page(id: u16, at: usize, picture: PrismPicture, params: [ParamSlot; 6]) -> BlockDef {
     BlockDef {
         id,
         name: word(2 * at),
         short: word(2 * at + 1),
         layout: PageLayout::CellGrid,
-        viz: VizType::None,
+        viz: VizType::Prism(picture),
         params,
+    }
+}
+
+/// `page`, its picture tall (HOME, WAVE, F.ENV): no focus band.
+const fn tall(id: u16, at: usize, picture: PrismPicture, params: [ParamSlot; 6]) -> BlockDef {
+    BlockDef {
+        layout: PageLayout::BigViz,
+        ..page(id, at, picture, params)
     }
 }
 
@@ -120,9 +128,10 @@ const fn page(id: u16, at: usize, params: [ParamSlot; 6]) -> BlockDef {
 static TONE: &str = word(19);
 
 /// HOME: which tone, its wave, level, key range and place.
-pub static PRISM_HOME: BlockDef = page(
+pub static PRISM_HOME: BlockDef = tall(
     123,
     0,
+    PrismPicture::Home,
     [
         ParamSlot::prism(PrismCell::Tone, &TONE),
         tone(ToneParams::WAVE),
@@ -134,9 +143,10 @@ pub static PRISM_HOME: BlockDef = page(
 );
 
 /// WAVE: the tone's switch, wave and pitch.
-pub static PRISM_WAVE: BlockDef = page(
+pub static PRISM_WAVE: BlockDef = tall(
     124,
     1,
+    PrismPicture::Wave,
     [
         tone(ToneParams::ON),
         tone(ToneParams::WAVE),
@@ -151,6 +161,7 @@ pub static PRISM_WAVE: BlockDef = page(
 pub static PRISM_PITCH: BlockDef = page(
     125,
     2,
+    PrismPicture::Pitch,
     [
         tmod(ModParams::P_START),
         tmod(ModParams::P_T1),
@@ -165,6 +176,7 @@ pub static PRISM_PITCH: BlockDef = page(
 pub static PRISM_FILTER: BlockDef = page(
     126,
     3,
+    PrismPicture::Filter,
     [
         tone(ToneParams::F_MODE),
         tone(ToneParams::CUTOFF),
@@ -179,6 +191,7 @@ pub static PRISM_FILTER: BlockDef = page(
 pub static PRISM_AMP: BlockDef = page(
     127,
     4,
+    PrismPicture::Amp,
     [
         tone(ToneParams::A_ATK),
         tone(ToneParams::A_DEC),
@@ -193,6 +206,7 @@ pub static PRISM_AMP: BlockDef = page(
 pub static PRISM_L1: BlockDef = page(
     128,
     5,
+    PrismPicture::Lfo(LfoPick::L1),
     [
         tmod(ModParams::L1_SHAPE),
         tmod(ModParams::L1_RATE),
@@ -206,6 +220,7 @@ pub static PRISM_L1: BlockDef = page(
 pub static PRISM_L2: BlockDef = page(
     129,
     6,
+    PrismPicture::Lfo(LfoPick::L2),
     [
         tmod(ModParams::L2_SHAPE),
         tmod(ModParams::L2_RATE),
@@ -217,9 +232,10 @@ pub static PRISM_L2: BlockDef = page(
 );
 
 /// F.ENV: the filter envelope whose depth is FILTER's F.ENV.
-pub static PRISM_FENV: BlockDef = page(
+pub static PRISM_FENV: BlockDef = tall(
     130,
     7,
+    PrismPicture::FilterEnv,
     [
         tmod(ModParams::F_ATK),
         tmod(ModParams::F_DEC),
@@ -234,6 +250,7 @@ pub static PRISM_FENV: BlockDef = page(
 pub static PRISM_FADE: BlockDef = page(
     131,
     8,
+    PrismPicture::Fade,
     [
         tmod(ModParams::L1_FADE),
         tmod(ModParams::L1_KEYTRIG),

@@ -131,6 +131,11 @@ impl View {
             View::Source(_) => return FocusGlyph::None,
             // The pad's machine, large.
             View::SelectPad => return FocusGlyph::Drum,
+            // ALL's value is the shared step, read on the cells' bars.
+            View::Prism {
+                cell: crate::ui::prism::PrismCell::All(..),
+                ..
+            } => return FocusGlyph::None,
             _ => {}
         }
         self.addr()

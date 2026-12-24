@@ -122,7 +122,7 @@ pub struct SlotCtx {
     pub drum: bool,
     /// PRISM's tone pages: the tone `SelectedTone` edits. The UI's
     /// (`UiState::ctx`), tone A elsewhere.
-    pub prism: crate::ui::prism::PrismUi,
+    pub prism: crate::ui::prism::PrismView,
 }
 
 impl SlotCtx {
@@ -187,7 +187,7 @@ impl SlotCtx {
                 }),
             route: RouteId::ALL[0],
             drum: false,
-            prism: crate::ui::prism::PrismUi::NEW,
+            prism: crate::ui::prism::PrismView::NEW,
         }
     }
 

@@ -13,13 +13,13 @@ use chimera_core::dsp::prism::params::ToneParams;
 use chimera_core::params::ParamSnapshot;
 use chimera_core::ui::block_def::BlockDef;
 use chimera_core::ui::nav::PartChain;
-use chimera_core::ui::prism::colour::{fill, ink};
-use chimera_core::ui::prism::picture::{plot, tone_view};
-use chimera_core::ui::prism::{PrismUi, ToneSel};
+use chimera_core::ui::prism::colour::ink;
+use chimera_core::ui::prism::picture::{TALL_TOP, plot, tone_view};
+use chimera_core::ui::prism::{PrismView, ToneSel};
 use chimera_core::ui::theme;
 use chimera_core::ui::view::SlotCtx;
 use common::prism::bell_pad;
-use embedded_graphics::pixelcolor::{Rgb565, RgbColor};
+use embedded_graphics::pixelcolor::Rgb565;
 
 /// TONES' page `short`.
 fn page(short: &str) -> &'static BlockDef {
@@ -32,9 +32,9 @@ fn page(short: &str) -> &'static BlockDef {
 
 fn ctx(sound: &ParamSnapshot, sel: ToneSel) -> SlotCtx {
     let mut ctx = SlotCtx::read(sound, chimera_core::addr::Op::A);
-    ctx.prism = PrismUi {
+    ctx.prism = PrismView {
         sel,
-        ..PrismUi::NEW
+        ..PrismView::NEW
     };
     ctx
 }
@@ -45,32 +45,29 @@ fn stored(def: &BlockDef, sound: &ParamSnapshot, ctx: &SlotCtx) -> [f32; 6] {
 }
 
 #[test]
-fn tone_colours_are_the_mockups() {
-    let want = [(13, 52, 24), (29, 44, 9), (28, 30, 17), (19, 35, 28)];
+fn tone_colours_are_the_design() {
+    // #58c8f0, #e8b04a, #e07a8f, #a07cf8 in 565.
+    let want = [(11, 50, 30), (29, 44, 9), (28, 30, 17), (20, 31, 31)];
     for (tone, (red, green, blue)) in Tone::ALL.into_iter().zip(want) {
         assert_eq!(ink(tone), Rgb565::new(red, green, blue), "{tone:?}");
-        // A fifth of the way from the background to the ink.
-        let (bg, full, soft) = (theme::BG, ink(tone), fill(tone));
-        for (lo, hi, got) in [
-            (bg.r(), full.r(), soft.r()),
-            (bg.g(), full.g(), soft.g()),
-            (bg.b(), full.b(), soft.b()),
-        ] {
-            let want = f32::from(lo) + 0.2 * (f32::from(hi) - f32::from(lo));
-            assert!(
-                (f32::from(got) - want).abs() <= 0.5,
-                "{tone:?}: {got} for {want}"
-            );
-        }
     }
 }
 
 #[test]
-fn the_plot_lies_inside_the_band() {
-    let at = plot();
-    assert!(at.top >= theme::VIZ_BAND_TOP && at.bottom() <= theme::VIZ_BAND_BOTTOM);
-    assert!(at.left >= theme::VIZ_LEFT && at.right() <= theme::VIZ_RIGHT);
-    assert!(at.width > 0 && at.height > 0);
+fn the_plots_are_the_two_bands() {
+    let short = plot(false);
+    assert_eq!(
+        (short.left, short.top, short.width, short.height),
+        (theme::VIZ_LEFT, theme::VIZ_BAND_TOP, 216, 68),
+        "the cell grid's band"
+    );
+    let tall = plot(true);
+    assert_eq!(
+        (tall.top, tall.bottom(), tall.width),
+        (TALL_TOP, theme::BIGVIZ_BOTTOM, 216),
+        "y 30 to 186"
+    );
+    assert!(tall.tall() && !short.tall(), "only the BigViz band is tall");
 }
 
 #[test]

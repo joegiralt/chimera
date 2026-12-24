@@ -703,11 +703,11 @@ const GOLDENS: &[(&str, u64)] = &[
     ("drum_plfo", 0xa6fcb88f71721ed4),
     ("drum_route", 0xf64831c15ebfa721),
     // PRISM's TONES HOME (PRISM plan Task 7).
-    ("prism_home", 0x3cdcf6692df73c00),
+    ("prism_home", 0x6657af2fed516792),
     // FILTER on ALL, CUTOFF +12 (PRISM pictures plan Task 5).
-    ("prism_all_filter", 0x3153cb3e19444ccb),
+    ("prism_all_filter", 0xa3938cb46a041d85),
     // HOME carrying A onto C (PRISM pictures plan Task 6).
-    ("prism_copy_carry", 0xc5792300fe1987e4),
+    ("prism_copy_carry", 0xdf1fc16f838d3fb7),
     // MAX VOICES on a PRISM Part: N OF M TONES (PRISM pictures plan Task 7).
     ("prism_voices_tones", 0x922bcbbc05deac9d),
 ];

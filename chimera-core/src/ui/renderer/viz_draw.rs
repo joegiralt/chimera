@@ -214,6 +214,11 @@ impl Renderer {
                 );
             }
             VizType::About => crate::ui::about_page::draw_viz(display, f.bank2.as_ref()),
+            VizType::Prism(picture) => {
+                let on = &mut crate::ui::tape_strip::On(display);
+                let band = crate::ui::prism::Draw::Band(picture);
+                crate::bank2::prism::draw(Some(on), f, &self.anim, band);
+            }
             VizType::Orbit => orbit::orb(display, &f.orbit, f.ctx.ring),
             VizType::OrbitCircle => orbit::circle(display, &f.orbit, self.orbit_cursor.current()),
             VizType::EnvSpeed => {
@@ -515,6 +520,12 @@ impl Renderer {
     /// What the page's viz is drawn from, for dirty tracking: the slot
     /// values it reads (quantized) and a fingerprint of outside data.
     pub fn viz_inputs(&self, f: &Frame) -> ([u16; 6], u32) {
+        // A tone page's picture keys itself, in either band.
+        if let VizType::Prism(picture) = f.def.viz {
+            let band = crate::ui::prism::Draw::Band(picture);
+            let key = crate::bank2::prism::draw(None, f, &self.anim, band);
+            return (region::quantize_values(&self.anim), key);
+        }
         match f.def.layout {
             PageLayout::CellGrid => match f.def.viz {
                 VizType::AudioStats => ([0; 6], audio_page::viz_key(f.audio)),
@@ -587,15 +598,6 @@ impl Renderer {
                     ([0; 6], region::fold_keys(tp.into(), &bits))
                 }
                 VizType::Pads => ([0; 6], crate::ui::kit_band::key(&f.pads)),
-                VizType::Prism(picture) => (
-                    region::quantize_values(&self.anim),
-                    crate::bank2::prism::draw(
-                        None,
-                        f,
-                        &self.anim,
-                        crate::ui::prism::Draw::Band(picture),
-                    ),
-                ),
                 // PIT's corner's key is 0 off PIT.
                 _ => ([0; 6], viz::live_key(f.scope) ^ f.tuner.key),
             },

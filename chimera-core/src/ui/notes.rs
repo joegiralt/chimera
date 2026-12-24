@@ -183,7 +183,7 @@ pub(crate) fn ask_in(a: Ask<'_>) {
             links,
         } => loops(on, algo, at, &links),
         Ask::Chain { which, out } => *out = Some(reg::chain_of(which)),
-        Ask::Key(f, out) => *out = key(f),
+        Ask::Key(f, out) => *out = key(f).or_else(|| crate::ui::prism::status(f)),
         Ask::LibStream {
             ui,
             card,

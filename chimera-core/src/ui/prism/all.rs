@@ -159,12 +159,15 @@ pub(super) fn turn(ui: &mut UiState, half: Half, id: ParamId, delta: i8) {
     ui.prism.all.add(id, half, applied);
 }
 
-/// The widest a tone's foot bar draws (`1 + 14`), and its height and gap.
-const BAR_MAX: i32 = 15;
+/// Where the bars sit beside a cell's value: their left edge from the
+/// cell's, the first one's top below its label's baseline, and each
+/// next one's below it (a bar 3 px tall, 2 px apart).
+const BAR_DX: i32 = 46;
+const BAR_DY: i32 = 6;
+const BAR_PITCH: i32 = 5;
 const BAR_H: i32 = 3;
-const BAR_GAP: i32 = 2;
 
-/// The foot bars of the `id` cell of `half`: per tone that is on, in
+/// The bars of the `id` cell of `half`: per tone that is on, in
 /// tone order, its width (`1 + round(norm × 14)`).
 pub fn bars(sound: &ParamSnapshot, half: Half, id: ParamId) -> [Option<(Tone, i32)>; 4] {
     let mut out = [None; 4];
@@ -179,7 +182,8 @@ pub fn bars(sound: &ParamSnapshot, half: Half, id: ParamId) -> [Option<(Tone, i3
     out
 }
 
-/// The foot bars of the `id` cell of `half` onto `on`, from `x` along `y`.
+/// The bars of the `id` cell of `half` onto `on`, beside the value of
+/// the cell at `x` whose label sits on `y`: a row a tone, in tone order.
 pub(super) fn foot(
     on: &mut dyn Paint,
     sound: &ParamSnapshot,
@@ -188,9 +192,9 @@ pub(super) fn foot(
     x: i32,
     y: i32,
 ) {
-    let mut left = x;
+    let mut top = y + BAR_DY;
     for (tone, width) in bars(sound, half, id).into_iter().flatten() {
-        on.rect(left, y, width, BAR_H, ink(tone));
-        left += BAR_MAX + BAR_GAP;
+        on.rect(x + BAR_DX, top, width, BAR_H, ink(tone));
+        top += BAR_PITCH;
     }
 }

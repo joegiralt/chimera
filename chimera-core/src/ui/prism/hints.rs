@@ -94,7 +94,7 @@ pub static TONE_NAMES: [&str; 5] = ["A", "B", "C", "D", "ALL"];
 /// The band's hint on a tone page's cell under `ctx`: a carry's while it
 /// lasts.
 pub fn band(ctx: &SlotCtx) -> Hint {
-    match (ctx.prism.carry.carrying(), ctx.prism.sel) {
+    match (ctx.prism.carrying, ctx.prism.sel) {
         (Some(from), ToneSel::One(to)) => copy_hint(from, to),
         (_, ToneSel::All) => ALL_HINT,
         (_, ToneSel::One(_)) => TONE_HINT,

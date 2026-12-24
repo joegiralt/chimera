@@ -114,6 +114,40 @@ impl PrismUi {
         all: AllShift::NEW,
         carry: Carry::Idle,
     };
+
+    /// What the cells read of it (`SlotCtx::prism`). Inline: bank 1
+    /// builds the context.
+    #[inline(always)]
+    pub const fn view(&self) -> PrismView {
+        PrismView {
+            sel: self.sel,
+            all: self.all,
+            carrying: self.carry.carrying(),
+        }
+    }
+}
+
+/// The tone UI as a page's cells read it: the selection, ALL's steps
+/// and the tone a carry holds. Not the carry's guard and clock, which
+/// only the keys read: every context copy stays that much shorter.
+#[derive(Clone, Copy, Debug, Eq)]
+pub struct PrismView {
+    pub sel: ToneSel,
+    pub all: AllShift,
+    pub carrying: Option<Tone>,
+}
+
+/// As `PrismUi`'s: the selection is the identity.
+impl PartialEq for PrismView {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        self.sel == other.sel
+    }
+}
+
+impl PrismView {
+    /// Tone A, at rest.
+    pub const NEW: PrismView = PrismUi::NEW.view();
 }
 
 /// What an ALL cell reads where ALL can't edit: the grid's blank, as
