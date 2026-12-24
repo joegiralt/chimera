@@ -116,10 +116,16 @@ fn every_screen_colour_is_a_theme_token_or_a_grey() {
     .chain(t::TONE_INKS)
     .map(raw)
     .collect::<Vec<_>>();
+    // PRISM's pictures add the tone inks' light (glyph groundwork): a
+    // picture band on a PRISM screen holds their sums, not tokens.
+    let lit = |name: &str, at: usize| {
+        let (x, y) = (at % 240, at / 240);
+        name.starts_with("prism_") && (12..228).contains(&x) && (30..186).contains(&y)
+    };
     for name in case_names() {
-        for &p in &render(name).px {
+        for (at, &p) in render(name).px.iter().enumerate() {
             let neutral = (p >> 11) == (p & 31) && (p >> 6 & 31) == (p >> 11);
-            assert!(neutral || tokens.contains(&p), "{name}: {p:04x}");
+            assert!(neutral || tokens.contains(&p) || lit(name, at), "{name}: {p:04x}");
         }
     }
 }
