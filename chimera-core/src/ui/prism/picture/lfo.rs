@@ -230,7 +230,7 @@ pub(super) fn ring(on: &mut dyn Paint, (x, y): (i32, i32), color: Rgb565) {
     for dy in -3_i32..=3_i32 {
         for dx in -3_i32..=3_i32 {
             let square = dx * dx + dy * dy;
-            if matches!(square, 2 | 4 | 5) {
+            if matches!(square, 2_i32 | 4_i32 | 5_i32) {
                 on.rect(x + dx, y + dy, 1, 1, color);
             }
         }
@@ -344,7 +344,7 @@ impl Trace {
         } else if self.fade_s > 0.0 {
             (past / self.fade_s).min(1.0)
         } else {
-            1.0
+            1.0_f32
         }
     }
 
@@ -364,13 +364,13 @@ impl Trace {
         let turn = turns - whole;
         let cycle = u32::try_from(px(whole)).unwrap_or(0);
         let value = match self.shape {
-            LfoShape::Tri => 4.0 * (turn - 0.5).abs() - 1.0,
-            LfoShape::Saw => 1.0 - 2.0 * turn,
+            LfoShape::Tri => 4.0_f32 * (turn - 0.5_f32).abs() - 1.0_f32,
+            LfoShape::Saw => 1.0_f32 - 2.0_f32 * turn,
             LfoShape::Sqr => {
-                if turn < 0.5 {
-                    1.0
+                if turn < 0.5_f32 {
+                    1.0_f32
                 } else {
-                    -1.0
+                    -1.0_f32
                 }
             }
             LfoShape::SampleHold => hash(self.seed, cycle),
@@ -389,11 +389,11 @@ fn hash(seed: u32, step: u32) -> f32 {
     let mut mix = seed
         .wrapping_mul(374_761_393)
         .wrapping_add(step.wrapping_mul(668_265_263));
-    mix = (mix ^ (mix >> 13)).wrapping_mul(1_274_126_177);
-    mix ^= mix >> 16;
-    let high = u16::try_from(mix >> 16).unwrap_or(u16::MAX);
+    mix = (mix ^ (mix >> 13_u32)).wrapping_mul(1_274_126_177);
+    mix ^= mix >> 16_u32;
+    let high = u16::try_from(mix >> 16_u32).unwrap_or(u16::MAX);
     let low = u16::try_from(mix & 0xffff).unwrap_or(u16::MAX);
-    let share = (f32::from(high) * 65_536.0 + f32::from(low)) / 4_294_967_295.0;
+    let share = (f32::from(high) + f32::from(low) / 65_536.0) / 65_536.0;
     share * 2.0 - 1.0
 }
 
@@ -486,7 +486,7 @@ pub(super) fn edge_words(on: &mut dyn Paint, axis: TimeAxis, item: &Item) {
     let color = item.look.color;
     if trace.cap() < axis.window {
         let mut words = FmtBuf::new();
-        let places = if trace.rate_hz < 10.0 { 1 } else { 0 };
+        let places = if trace.rate_hz < 10.0 { 1_u32 } else { 0_u32 };
         fixed(&mut words, trace.rate_hz, places, HZ);
         box_label_right(on, words.as_str(), at, color);
     }
