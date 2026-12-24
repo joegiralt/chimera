@@ -125,7 +125,7 @@ pub fn tone_view(
         let Some(spec) = addr.spec() else {
             continue;
         };
-        let value = spec.min + shown * (spec.max - spec.min);
+        let value = spec.denormalize(shown);
         if let BlockRef::PrismTone(tone) = addr.block
             && let Some(look) = looks.get_mut(tone.index())
         {
