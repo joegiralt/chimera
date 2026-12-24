@@ -13,7 +13,7 @@ use chimera_core::ui::prism::ToneSel;
 use chimera_core::ui::prism::colour::ink;
 use chimera_core::ui::prism::picture::amp::{self, Stages, tone_gain};
 use chimera_core::ui::prism::picture::common::{
-    DB_RANGE, DbAxis, HzAxis, TimeAxis, ZOOM_STEPS, add, label_width, px,
+    DB_RANGE, DbAxis, HzAxis, TagBox, TimeAxis, ZOOM_STEPS, add, db_numbers_left, label_width, px,
 };
 use chimera_core::ui::prism::picture::{
     PictureCtx, Plot, PrismPicture, RefNote, ToneLook, fenv, home, plot,
@@ -321,6 +321,62 @@ fn home_tags_each_tone_and_the_sum_in_white() {
     assert!(screen.has("2 TONES"), "the scale bar counts the tones");
     for numbers in ["-6", "-12", "-24"] {
         assert!(screen.has(numbers), "tall: the dB axis is numbered");
+    }
+}
+
+/// The boxes of `screen`'s words among `texts`.
+fn boxes(screen: &Screen, texts: &[&str]) -> Vec<(String, TagBox)> {
+    screen
+        .words
+        .iter()
+        .filter(|word| texts.contains(&word.0.as_str()))
+        .map(|(text, x, y, _)| {
+            let width = label_width(text);
+            (text.clone(), TagBox { x: *x, y: *y, width })
+        })
+        .collect()
+}
+
+const TAGS: [&str; 5] = ["A", "B", "C", "D", "ALL"];
+
+#[test]
+fn home_tags_clear_the_db_numbers_and_each_other() {
+    let lone = ToneParams {
+        on: true,
+        ..ToneParams::DEFAULT
+    };
+    let mut cases = vec![[on(lone), off(), off(), off()]];
+    for level in (24..=127).step_by(4) {
+        let mut held = saw();
+        held.level = level;
+        let mut lower = saw();
+        lower.level = level / 2;
+        cases.push([on(lone), on(held), on(lower), off()]);
+    }
+    for tones in cases {
+        for sel in [ToneSel::One(Tone::A), ToneSel::All] {
+            let (screen, band) = draw(
+                PrismPicture::Home,
+                &ctx(tones, sel, 0, PrismPicture::Home),
+            );
+            let tags = boxes(&screen, &TAGS);
+            assert!(tags.iter().any(|tag| tag.0 == "ALL"), "{:?}", screen.words);
+            for (text, tag) in &tags {
+                assert!(
+                    tag.x + tag.width < db_numbers_left(band),
+                    "{text} at {tag:?} runs into the numbers' column"
+                );
+                for (number, at) in boxes(&screen, &["-6", "-12", "-24"]) {
+                    assert!(!tag.touches(at), "{text} {tag:?} on {number} {at:?}");
+                }
+                for (other, at) in &tags {
+                    assert!(
+                        other == text || !tag.touches(*at),
+                        "{text} {tag:?} on {other} {at:?}"
+                    );
+                }
+            }
+        }
     }
 }
 

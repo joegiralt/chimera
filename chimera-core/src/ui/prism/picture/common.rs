@@ -729,6 +729,15 @@ pub fn db_ticks(on: &mut dyn Paint, band: Plot, axis: DbAxis, numbers: bool) {
     }
 }
 
+/// The left edge of `db_ticks`' numbers on `band`: a tag stays left of it.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
+)]
+pub fn db_numbers_left(band: Plot) -> i32 {
+    band.right() - 5_i32 - label_width("-24")
+}
+
 // ---------------------------------------------------------------- Hz
 
 /// The log-Hz axis's ends, Hz.
@@ -784,9 +793,48 @@ impl HzAxis {
 
 // ---------------------------------------------------------------- tags
 
+/// A label's place: its left, its baseline and its width; it covers the
+/// rows `y - 7 ..= y`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TagBox {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+}
+
+impl TagBox {
+    /// Whether the two touch: closer than a pixel's gap.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
+    )]
+    pub fn touches(self, other: TagBox) -> bool {
+        self.x <= other.x + other.width
+            && other.x <= self.x + self.width
+            && self.y - 8_i32 < other.y
+            && other.y - 8_i32 < self.y
+    }
+
+    /// Moved up above every one of `placed` it touches, never above
+    /// `top`'s baseline.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
+    )]
+    pub fn clear_of(mut self, placed: &[Option<TagBox>], top: i32) -> TagBox {
+        // Each move lands above the tag it touched: rows only go up.
+        while let Some(under) = placed.iter().flatten().find(|tag| tag.touches(self)) {
+            self.y = under.y - 9_i32;
+        }
+        self.y = self.y.max(top);
+        self
+    }
+}
+
 /// Tone `tone`'s tag at its curve's end `(x, y)` in `band`: its letter
 /// (and `extra`, as its wave) in the label face, right of the end, or
-/// left of it where the band runs out.
+/// left of it where the band runs out; never past the band's right edge.
+/// Where it went.
 #[cfg_attr(
     target_os = "none",
     unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
@@ -797,7 +845,23 @@ pub fn tone_tag(
     (tone, color): (Tone, Rgb565),
     (x, y): (i32, f32),
     extra: Option<&str>,
-) {
+) -> TagBox {
+    stacked_tag(on, band, (tone, color), (x, y), extra, &[])
+}
+
+/// `tone_tag`, moved up clear of the tags already `placed`.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
+)]
+pub fn stacked_tag(
+    on: &mut dyn Paint,
+    band: Plot,
+    (tone, color): (Tone, Rgb565),
+    (x, y): (i32, f32),
+    extra: Option<&str>,
+    placed: &[Option<TagBox>],
+) -> TagBox {
     use core::fmt::Write;
     let mut words = FmtBuf::new();
     words.write_str(letter(tone)).ok();
@@ -811,9 +875,16 @@ pub fn tone_tag(
         x - width - 3_i32
     } else {
         x + 3_i32
-    };
-    let tag_y = (px(y) + 3_i32).clamp(band.top + 8_i32, band.bottom() - 1_i32);
-    on.label(words.as_str(), tag_x, tag_y, color);
+    }
+    .min(band.right() - 1_i32 - width);
+    let spot = TagBox {
+        x: tag_x,
+        y: (px(y) + 3_i32).clamp(band.top + 8_i32, band.bottom() - 1_i32),
+        width,
+    }
+    .clear_of(placed, band.top + 8_i32);
+    on.label(words.as_str(), spot.x, spot.y, color);
+    spot
 }
 
 /// Tone `tone`'s letter.

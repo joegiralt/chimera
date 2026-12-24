@@ -18,7 +18,7 @@ use super::amp::{
 };
 use super::common::{
     Column, DB_RANGE, DbAxis, Level, Look, TimeAxis, Zoom, add, chevron, db, db_ticks, fx,
-    label_width, looks, push_number, px, scale_bar, tone_tag,
+    TagBox, db_numbers_left, label_width, looks, push_number, px, scale_bar, stacked_tag,
 };
 use super::{PictureCtx, Plot, ToneLook};
 use crate::ui::fmt::FmtBuf;
@@ -218,16 +218,19 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
         column.paint(on);
     }
     db_ticks(on, band, axis, band.tall());
-    // The sum's tag, clear of the dB numbers.
-    if let Some((end, _)) = sum_tail.0 {
-        let width = label_width(ALL);
-        let x = (end + 3_i32).min(time.right - width - 26_i32);
-        let seconds = time.seconds_at(end.min(x + width));
-        let y = axis.y(db(total(&layers, note_off, seconds, false)));
-        let y = (px(y) - 3_i32).max(band.top + 8_i32).min(last_row);
-        on.label(ALL, x, y, theme::INK);
-    }
-    for slot in &layers {
+    // The tags keep left of the dB numbers.
+    let tags = if band.tall() {
+        Plot {
+            width: db_numbers_left(band) - 2_i32 - band.left,
+            ..band
+        }
+    } else {
+        band
+    };
+    let mut tagged: [Option<TagBox>; 4] = [None; 4];
+    for (index, slot) in layers.iter().enumerate() {
+        let placed = tagged;
+        let Some(spot) = tagged.get_mut(index) else { continue };
         let Some(layer) = slot else { continue };
         let color = layer.look.color;
         if let (Some(y), true) = (layer.edge, layer.live) {
@@ -235,8 +238,27 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
         }
         let wave = (layer.look.picked && cell == Cell::Wave).then(|| layer.tone.tone.wave.ident());
         if let Some((x, y)) = layer.tail.0 {
-            tone_tag(on, band, (layer.look.tone, color), (x, y), wave);
+            let tone = (layer.look.tone, color);
+            *spot = Some(stacked_tag(on, tags, tone, (x, y), wave, &placed));
         }
+    }
+    // The sum's tag, stacked above any tone's it would touch.
+    if let Some((end, _)) = sum_tail.0 {
+        let width = label_width(ALL);
+        let x = (end + 3_i32).min(tags.right() - 1_i32 - width);
+        let seconds = time.seconds_at(end.min(x + width));
+        let y = axis.y(db(total(&layers, note_off, seconds, false)));
+        let spot = TagBox {
+            x,
+            y: (px(y) - 3_i32).max(band.top + 8_i32).min(last_row),
+            width,
+        }
+        .clear_of(&tagged, band.top + 8_i32);
+        on.label(ALL, spot.x, spot.y, theme::INK);
+    }
+    for slot in &layers {
+        let Some(layer) = slot else { continue };
+        let color = layer.look.color;
         if layer.look.picked && cell == Cell::Level {
             let (x, y) = layer.peak.map_or((time.left, base), |(x, y)| (x, px(y)));
             disc(on, band, (x, y.min(base)), Dot::Large, color);
