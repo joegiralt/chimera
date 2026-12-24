@@ -16,6 +16,11 @@ use crate::ui::tape_strip::Paint;
 use crate::ui::theme;
 
 /// FADE's picture of `ctx` in `band`, onto `on`.
+#[inline(never)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.fade.draw")
+)]
 pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) {
     let axis = axis(band, ctx, band.left + 18_i32);
     let lane_h = fx(band.height) / 2.0;
@@ -70,13 +75,13 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
                 column.set(y, theme::FAINT);
             }
         }
-        if (x - axis.left).rem_euclid(2_i32) == 0_i32 {
+        if (x - axis.left) % 2_i32 == 0_i32 {
             for lane in &lanes {
                 column.set(lane.mid, theme::FAINT);
             }
         }
     };
-    run((on, band), axis, items.as_flattened_mut(), &rules);
+    run((on, band), axis, items.as_flattened_mut(), rules);
     for ((row, lane), which) in items.iter().zip(lanes).zip(0_usize..) {
         for item in row.iter().flatten() {
             let keyed = item.look.picked

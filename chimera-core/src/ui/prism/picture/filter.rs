@@ -53,6 +53,11 @@ const MARKS_H: i32 = 10;
 static TICKS_HZ: [f32; 3] = [100.0, 1_000.0, 10_000.0];
 
 /// FILTER's picture of `ctx` in `band`, onto `on`.
+#[inline(never)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.filter.draw")
+)]
 pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) {
     let axes = Axes::of(band);
     let velocity = f32::from(ctx.reference.velocity) / 127.0;
@@ -112,6 +117,10 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
 
 /// A filled disc of radius `radius` at `(x, y)` (the design's `disc`: a
 /// pixel in where `d² ≤ r² + 0.6 r`), a run a row.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.filter.disc")
+)]
 pub(super) fn disc(on: &mut dyn Paint, (x, y): (i32, i32), radius: i32, color: Rgb565) {
     let inside =
         |dx: i32, dy: i32| 5_i32 * (dx * dx + dy * dy) <= 5_i32 * radius * radius + 3_i32 * radius;
@@ -126,6 +135,10 @@ pub(super) fn disc(on: &mut dyn Paint, (x, y): (i32, i32), radius: i32, color: R
 
 /// `text` on a cleared box, so it reads over light (the design's
 /// `boxText`): its left at `x`, or its centre when `centred`.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.filter.box_label")
+)]
 pub(super) fn box_label(
     on: &mut dyn Paint,
     text: &str,
@@ -140,6 +153,10 @@ pub(super) fn box_label(
 }
 
 /// `text` boxed with its right edge at `x`.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.filter.box_label_right")
+)]
 pub(super) fn box_label_right(on: &mut dyn Paint, text: &str, (x, y): (i32, i32), color: Rgb565) {
     box_label(on, text, (x - label_width(text), y), false, color);
 }
@@ -156,6 +173,10 @@ struct Axes {
 }
 
 impl Axes {
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.filter.of")
+    )]
     fn of(band: Plot) -> Axes {
         let right = band.right() - 1_i32;
         Axes {
@@ -171,6 +192,10 @@ impl Axes {
     }
 
     /// The row of `level_db`, held to the plot.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.filter.y")
+    )]
     fn y(self, level_db: f32) -> f32 {
         let share = (TOP_DB - level_db) / (TOP_DB - BASE_DB);
         clampf(
@@ -183,6 +208,10 @@ impl Axes {
 
 /// `tan(π f / fs)`, `hz` held under Nyquist: the SVF's warp, as sin over
 /// cos (`svf::gain_of`'s way, no `tanf`).
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.filter.warp")
+)]
 fn warp(hz: f32) -> f32 {
     let angle = core::f32::consts::PI * hz.min(SAMPLE_RATE_HZ * 0.499) / SAMPLE_RATE_HZ;
     libm::sinf(angle) / libm::cosf(angle)
@@ -198,6 +227,10 @@ struct Response {
 }
 
 impl Response {
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.filter.of")
+    )]
     fn of(look: &ToneLook, cutoff_hz: f32) -> Response {
         Response {
             mode: look.tone.filter,
@@ -207,6 +240,10 @@ impl Response {
     }
 
     /// The level, dB, at warped frequency `warped` (`warp`).
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.filter.db")
+    )]
     fn db(self, warped: f32) -> f32 {
         let ratio = warped / self.gain;
         let square = ratio * ratio;
@@ -225,6 +262,10 @@ impl Response {
 
 /// Tone `look`'s cutoff at envelope level `env` and velocity `velocity`
 /// (0 … 1), at C4 (`tone.rs`'s `cutoff_hz`: KEYF is 0 there).
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.filter.cutoff_at")
+)]
 fn cutoff_at(look: &ToneLook, env: f32, velocity: f32) -> f32 {
     let tone = &look.tone;
     let octaves = (env * f32::from(tone.filter_env) + velocity * f32::from(tone.filter_vel)) / 20.0;
@@ -232,6 +273,10 @@ fn cutoff_at(look: &ToneLook, env: f32, velocity: f32) -> f32 {
 }
 
 /// The filter envelope's sustain, 0 … 1.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.filter.sustain")
+)]
 fn sustain(look: &ToneLook) -> f32 {
     f32::from(look.mods.filter_env.sustain) / 127.0
 }
@@ -239,6 +284,10 @@ fn sustain(look: &ToneLook) -> f32 {
 /// Tone `look`'s gain held at velocity `velocity`: LEVEL², its velocity
 /// share, PAN's mono trim (`kern.rs` sums the pan gains) and A.SUS; a
 /// strike has ended by then.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.filter.held_gain")
+)]
 pub(super) fn held_gain(look: &ToneLook, velocity: f32) -> f32 {
     let tone = &look.tone;
     if tone.wave.is_strike() {
@@ -255,6 +304,10 @@ pub(super) fn held_gain(look: &ToneLook, velocity: f32) -> f32 {
 /// The fill under a tone's curve for its held level `level_db`: the
 /// design's `dbAlpha` on the five light levels — the picked tone Fill to
 /// −12 dB and never less than Faint, the others Faint to −24 dB.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.filter.held_fill")
+)]
 fn held_fill(level_db: f32, picked: bool) -> Option<Level> {
     match (picked, level_db > -12.0, level_db > -24.0) {
         (true, true, _) => Some(Level::Fill),
@@ -279,6 +332,10 @@ struct Curve {
 }
 
 impl Curve {
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.filter.of")
+    )]
     fn of(look: Look, ctx: &PictureCtx, velocity: f32) -> Option<Curve> {
         let tone = *ctx.tones.get(look.tone.index())?;
         let held_hz = cutoff_at(&tone, sustain(&tone), velocity);
@@ -301,6 +358,10 @@ impl Curve {
     }
 
     /// Its tag, and over +18 dB its peak's real level.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.filter.words")
+    )]
     fn words(&self, on: &mut dyn Paint, band: Plot, axes: Axes) {
         let color = self.look.color;
         let tag_x = axes.right - 8_i32;
@@ -338,6 +399,10 @@ struct Picked {
 }
 
 impl Picked {
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.filter.of")
+    )]
     fn of(curve: &Curve, velocity: f32, axes: Axes) -> Picked {
         let tone = curve.tone;
         let held = curve.held_hz;
@@ -355,6 +420,10 @@ impl Picked {
 
     /// The dotted ghosts: at the envelope's peak (lit with F.ENV), at
     /// velocity 1 (lit with F.VEL); none where it is the held curve.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.filter.ghosts")
+    )]
     fn ghosts(self, focus: usize) -> [Option<(Response, Stroke)>; 2] {
         let ghost = |hz: f32, dot: u8, lit: bool, rest: Level| {
             (hz.to_bits() != self.held.to_bits()).then(|| {
@@ -374,6 +443,10 @@ impl Picked {
     /// The mod marks above the plot, a row each: F.ENV (held → peak),
     /// F.VEL (velocity 1 → 127), KEYF (held → two octaves up); a focused
     /// cell's in the tone's ink.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.filter.marks")
+    )]
     fn marks(self, on: &mut dyn Paint, focus: usize, axes: Axes) {
         let rows = [
             (5_usize, self.held, self.peak),
@@ -395,6 +468,10 @@ impl Picked {
     /// The cutoff marker: a disc on the held curve, dashed down to the
     /// base as the FilterResponse plot's (2 px every 5); in the tone's
     /// ink while CUTOFF or RESO is focused.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.filter.marker")
+    )]
     fn marker(self, on: &mut dyn Paint, (y, focus): (i32, usize), axes: Axes) {
         let mut dash = y + 6_i32;
         while dash < axes.bottom {

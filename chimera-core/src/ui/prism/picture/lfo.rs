@@ -11,13 +11,11 @@ use core::fmt::Write;
 
 use embedded_graphics::pixelcolor::Rgb565;
 
-use super::common::{
-    Column, Level, Look, Stroke, TimeAxis, Zoom, fx, looks, px, scale_bar, scale_tones,
-};
+use super::common::{Column, Level, Look, Stroke, TimeAxis, Zoom, fx, looks, px, scale_bar};
 use super::filter::{box_label, box_label_right, cut};
 use super::{LfoPick, PictureCtx, Plot};
 use crate::dsp::prism::lfo::LfoShape;
-use crate::dsp::prism::params::{ToneLfo, depth_cents, rate_hz, time_s};
+use crate::dsp::prism::params::ToneLfo;
 use crate::ui::fmt::{FmtBuf, fixed};
 use crate::ui::prism::ToneSel;
 use crate::ui::prism::colour::ink;
@@ -48,6 +46,11 @@ static ZOOM: Zoom = Zoom::new();
 const CYCLES: f32 = 12.0;
 
 /// LFO `pick`'s picture of `ctx` in `band`, onto `on`.
+#[inline(never)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.draw")
+)]
 pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], pick: LfoPick) {
     let which = pick_index(pick);
     let axis = axis(band, ctx, band.left + 56_i32);
@@ -88,13 +91,13 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], 
         }
     }
     let rules = |column: &mut Column, x: i32| {
-        if (x - axis.left).rem_euclid(2_i32) == 0_i32 {
+        if (x - axis.left) % 2_i32 == 0_i32 {
             for lane in &lanes {
                 column.set(lane.mid, theme::FAINT);
             }
         }
     };
-    run((on, band), axis, items.as_flattened_mut(), &rules);
+    run((on, band), axis, items.as_flattened_mut(), rules);
     let delay_lit = if ctx.focus == 2 {
         lit_color(ctx)
     } else {
@@ -124,15 +127,49 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], 
     }
     if let Some(lfo) = picked
         && ctx.focus == 2
-        && time_s(lfo.delay) < axis.window
+        && seconds(lfo.delay) < axis.window
     {
         let mut words = FmtBuf::new();
         words.write_str(DELAY).ok();
-        time_words(&mut words, time_s(lfo.delay));
+        time_words(&mut words, seconds(lfo.delay));
         let at = (band.left + 58_i32, band.top + 8_i32);
         box_label(on, words.as_str(), at, false, lit_color(ctx));
     }
     scale_bar(on, band, axis, None);
+}
+
+/// A time byte in seconds, `params::time_s`'s law (0, then 1 ms doubling
+/// every 8 steps). The picture's own copies of the laws: called from
+/// here, the engine's would be linked out of line in bank 1.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.seconds")
+)]
+fn seconds(byte: u8) -> f32 {
+    if byte == 0 {
+        0.0
+    } else {
+        0.001 * libm::exp2f(f32::from(byte) / 8.0)
+    }
+}
+
+/// A RATE byte in Hz, `params::rate_hz`'s law.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.hertz")
+)]
+fn hertz(byte: u8) -> f32 {
+    0.05 * libm::exp2f(f32::from(byte) / 14.0)
+}
+
+/// A pitch depth in cents, `params::depth_cents`'s law (squared).
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.cents")
+)]
+fn cents(depth: i8) -> f32 {
+    let depth = f32::from(depth);
+    depth * depth.abs() * 0.12
 }
 
 /// LFO `pick`'s place in a tone's two.
@@ -144,6 +181,10 @@ pub(super) const fn pick_index(pick: LfoPick) -> usize {
 }
 
 /// Tone `look`'s LFO `which`.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.lfo_of")
+)]
 pub(super) fn lfo_of(ctx: &PictureCtx, look: Look, which: usize) -> Option<ToneLfo> {
     ctx.tones
         .get(look.tone.index())
@@ -152,6 +193,10 @@ pub(super) fn lfo_of(ctx: &PictureCtx, look: Look, which: usize) -> Option<ToneL
 }
 
 /// The picked tone's LFO `which`; none on ALL.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.picked_lfo")
+)]
 fn picked_lfo(ctx: &PictureCtx, which: usize) -> Option<ToneLfo> {
     let ToneSel::One(tone) = ctx.sel else {
         return None;
@@ -164,15 +209,25 @@ fn picked_lfo(ctx: &PictureCtx, which: usize) -> Option<ToneLfo> {
 
 /// The window from `left` to the band's last column: the scaled tones'
 /// delays, fades and two cycles (10 s at most), at least 0.25 s.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.axis")
+)]
 pub(super) fn axis(band: Plot, ctx: &PictureCtx, left: i32) -> TimeAxis {
     let mut need = 0.25_f32;
-    for tone in scale_tones(ctx.sel, ctx.tones.map(|tone| tone.on)) {
-        let Some(look) = ctx.tones.get(tone.index()) else {
-            continue;
+    // The picked tone, or on ALL each tone that is on (`common::
+    // scale_tones`, a loop here: its iterator would be bank 1's).
+    for (look, at) in ctx.tones.iter().zip(0_usize..) {
+        let scaled = match ctx.sel {
+            ToneSel::All => look.on,
+            ToneSel::One(tone) => tone.index() == at,
         };
+        if !scaled {
+            continue;
+        }
         for lfo in &look.mods.lfos {
-            let cycles = (2.0 / rate_hz(lfo.rate)).min(10.0);
-            need = need.max(time_s(lfo.delay) + time_s(lfo.fade) + cycles);
+            let cycles = (2.0 / hertz(lfo.rate)).min(10.0);
+            need = need.max(seconds(lfo.delay) + seconds(lfo.fade) + cycles);
         }
     }
     TimeAxis {
@@ -184,6 +239,10 @@ pub(super) fn axis(band: Plot, ctx: &PictureCtx, left: i32) -> TimeAxis {
 
 /// The selection's colour for a lit word: the accent on ALL, the picked
 /// tone's ink, or MID for a tone that is off.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.lit_color")
+)]
 pub(super) fn lit_color(ctx: &PictureCtx) -> Rgb565 {
     match ctx.sel {
         ToneSel::All => theme::ACCENT,
@@ -194,6 +253,10 @@ pub(super) fn lit_color(ctx: &PictureCtx) -> Rgb565 {
 
 /// A trace's stroke for `look` at `level`, 2 px and glowing when `wide`;
 /// a dark tone's dotted.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.trace_stroke")
+)]
 pub(super) fn trace_stroke(look: Look, level: Level, wide: bool) -> Stroke {
     if look.dark {
         return Stroke::new(look.color, Level::Full).dotted(2);
@@ -208,6 +271,10 @@ pub(super) fn trace_stroke(look: Look, level: Level, wide: bool) -> Stroke {
 
 /// `seconds` as the design's time words: `0 MS`, `4.5 MS`, `120 MS`,
 /// `1.20 S`, `13.5 S`.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.time_words")
+)]
 fn time_words(words: &mut FmtBuf, seconds: f32) {
     if seconds <= 0.0 {
         words.write_str(ZERO).ok();
@@ -225,6 +292,10 @@ fn time_words(words: &mut FmtBuf, seconds: f32) {
 
 /// A hollow ring of radius 2 at `(x, y)`: the playhead (the design's
 /// `ring`: `|d − r| < 0.6`).
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.ring")
+)]
 pub(super) fn ring(on: &mut dyn Paint, (x, y): (i32, i32), color: Rgb565) {
     for dy in -3_i32..=3_i32 {
         for dx in -3_i32..=3_i32 {
@@ -247,6 +318,10 @@ pub(super) enum Dest {
 impl Dest {
     pub(super) const ALL: [Dest; 3] = [Dest::Pitch, Dest::Filter, Dest::Amp];
 
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.lfo.depth")
+    )]
     fn depth(self, lfo: &ToneLfo) -> i8 {
         match self {
             Dest::Pitch => lfo.pitch,
@@ -257,12 +332,16 @@ impl Dest {
 
     /// `lfo`'s depth here as a share of the lane's half, signed: cents on
     /// PITCH's log scale, octaves and per cent under a square root.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.lfo.share")
+    )]
     pub(super) fn share(self, lfo: &ToneLfo) -> f32 {
         let depth = self.depth(lfo);
         let size = match self {
             Dest::Pitch => {
-                let cents = depth_cents(depth).abs();
-                libm::log2f(1.0 + cents / 25.0) / libm::log2f(49.0)
+                let size = cents(depth).abs();
+                libm::log2f(1.0 + size / 25.0) / libm::log2f(49.0)
             }
             Dest::Filter => libm::sqrtf(f32::from(depth.unsigned_abs()) / 120.0),
             Dest::Amp => libm::sqrtf(f32::from(depth.unsigned_abs()) / 100.0),
@@ -272,6 +351,10 @@ impl Dest {
 
     /// The lane's word: its letter, and the picked tone's depth in its
     /// unit (`P +10 CT`, `F +0.70 OCT`, `A +12%`, `P 0`).
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.lfo.words")
+    )]
     fn words(self, words: &mut FmtBuf, lfo: Option<&ToneLfo>) {
         let letter = match self {
             Dest::Pitch => LETTERS[0],
@@ -289,7 +372,7 @@ impl Dest {
             return;
         }
         let (value, places, unit) = match self {
-            Dest::Pitch => (libm::roundf(depth_cents(depth)), 0, CT),
+            Dest::Pitch => (libm::roundf(cents(depth)), 0, CT),
             Dest::Filter => (f32::from(depth) / 20.0, 2, OCT),
             Dest::Amp => (f32::from(depth), 0, PERCENT),
         };
@@ -317,6 +400,10 @@ pub(super) struct Trace {
 impl Trace {
     /// Tone `look`'s LFO `lfo` (its `which`), its random steps from
     /// `seed` and the tone.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.lfo.of")
+    )]
     pub(super) fn of(lfo: &ToneLfo, look: Look, which: usize, seed: u32) -> Trace {
         let tone = u32::try_from(look.tone.index()).unwrap_or(0);
         let which = u32::try_from(which).unwrap_or(0);
@@ -327,15 +414,19 @@ impl Trace {
         };
         Trace {
             shape: lfo.shape,
-            rate_hz: rate_hz(lfo.rate),
-            delay_s: time_s(lfo.delay),
-            fade_s: time_s(lfo.fade),
+            rate_hz: hertz(lfo.rate),
+            delay_s: seconds(lfo.delay),
+            fade_s: seconds(lfo.fade),
             phase,
             seed: seed + tone,
         }
     }
 
     /// The fade-in at `seconds`, 0 … 1.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.lfo.fade_at")
+    )]
     pub(super) fn fade_at(self, seconds: f32) -> f32 {
         let past = seconds - self.delay_s;
         if past <= 0.0 {
@@ -348,11 +439,19 @@ impl Trace {
     }
 
     /// Where it stops tracing and becomes a band: 12 cycles on.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.lfo.cap")
+    )]
     pub(super) fn cap(self) -> f32 {
         self.delay_s + CYCLES / self.rate_hz
     }
 
     /// The value at `seconds`, −1 … 1, faded.
+    #[cfg_attr(
+        target_os = "none",
+        unsafe(link_section = ".bank2_prism.picture.lfo.at")
+    )]
     pub(super) fn at(self, seconds: f32) -> f32 {
         let past = seconds - self.delay_s;
         if past <= 0.0 {
@@ -384,6 +483,10 @@ impl Trace {
 
 /// −1 … 1 from `seed` and `step` (the design's `hash`, in exact 32-bit
 /// wraps).
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.hash")
+)]
 fn hash(seed: u32, step: u32) -> f32 {
     let mut mix = seed
         .wrapping_mul(374_761_393)
@@ -424,6 +527,10 @@ pub(super) struct Item {
 
 /// Light on the rows strictly between `from` and `to` (the design's
 /// `fillCols`).
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.between")
+)]
 fn between(column: &mut Column, (from, to): (f32, f32), color: Rgb565, level: Level) {
     let (low, high) = (px(from.min(to)), px(from.max(to)));
     if high - low > 1_i32 {
@@ -433,11 +540,15 @@ fn between(column: &mut Column, (from, to): (f32, f32), color: Rgb565, level: Le
 
 /// `items` over `axis`'s columns of `band`, `rules` set under them
 /// first.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.run")
+)]
 pub(super) fn run(
     (on, band): (&mut dyn Paint, Plot),
     axis: TimeAxis,
     items: &mut [Option<Item>],
-    rules: &dyn Fn(&mut Column, i32),
+    rules: impl Fn(&mut Column, i32),
 ) {
     for x in axis.left..=axis.right {
         let mut column = Column::new(band, x);
@@ -476,6 +587,10 @@ pub(super) fn run(
 
 /// `item`'s words at the window's edge: its rate once it is a band. (A
 /// delay never outlasts the window: the window fits it, to 60 s.)
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".bank2_prism.picture.lfo.edge_words")
+)]
 pub(super) fn edge_words(on: &mut dyn Paint, axis: TimeAxis, item: &Item) {
     if !item.words {
         return;
