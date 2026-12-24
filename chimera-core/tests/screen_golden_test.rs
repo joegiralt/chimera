@@ -703,12 +703,12 @@ const GOLDENS: &[(&str, u64)] = &[
     ("drum_plfo", 0xa6fcb88f71721ed4),
     ("drum_route", 0xf64831c15ebfa721),
     // PRISM's TONES HOME (PRISM plan Task 7).
-    ("prism_home", 0x6657af2fed516792),
+    ("prism_home", 0xca2e68d7c3648abe),
     // FILTER on ALL, CUTOFF +12 (PRISM pictures plan Task 5); its band the
     // flat outlines of three OFF filters (glyph FILTER).
     ("prism_all_filter", 0xcb8099e80dfc5a3f),
     // HOME carrying A onto C (PRISM pictures plan Task 6).
-    ("prism_copy_carry", 0xdf1fc16f838d3fb7),
+    ("prism_copy_carry", 0xf3b44326e656ebad),
     // MAX VOICES on a PRISM Part: N OF M TONES (PRISM pictures plan Task 7).
     ("prism_voices_tones", 0x922bcbbc05deac9d),
     // WAVE and PITCH pictures (PRISM glyphs).
@@ -727,6 +727,12 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_filter_all", 0x34eefbf31da6048b),
     ("prism_l1", 0x7fde307074bc1b33),
     ("prism_fade", 0xb42ad1efeb22b2c2),
+    // The glyph pictures on the design's Sound (glyphs-home-env).
+    ("prism_home_layers", 0x0d353efc6fa79c18),
+    ("prism_home_low", 0x12925575e6aca9d4),
+    ("prism_amp", 0xe18007cd452461c4),
+    ("prism_amp_all", 0x624245d35ceb94c3),
+    ("prism_fenv", 0x5af40a8f5eb24ab4),
 ];
 
 #[test]

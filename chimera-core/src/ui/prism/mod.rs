@@ -131,6 +131,10 @@ pub(crate) fn status(frame: &Frame<'_>) -> Option<Hint> {
 /// `notes::Ask::Prism`'s entry. Out of line: inlined, PRISM's pages
 /// would land in `ui::notes`' S4 group, not their own S6 one.
 #[inline(never)]
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
+)]
 pub(crate) fn ask_in(ask: Ask<'_>) {
     match ask {
         Ask::Words {

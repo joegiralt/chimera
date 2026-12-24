@@ -3,6 +3,116 @@
 
 use super::*;
 
+/// The glyph design's Sound (`seed()` in the design's tools): A a GLASS
+/// strike an octave up, band-passed; B a slow RING swell; C an AH pad
+/// from C3 up; D off. Its pictures compare with the design's pages.
+fn layered(ui: &mut UiState) {
+    use chimera_core::addr::Tone;
+    use chimera_core::dsp::prism::params::{Adsr, ToneParams, Wave};
+    use chimera_core::dsp::prism::svf::FilterMode as Mode;
+    load_init(ui, EngineType::Prism);
+    let sound = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound;
+    let prism = sound.params.prism_mut().expect("a PRISM Sound");
+    let adsr = |attack, decay, sustain, release| Adsr {
+        attack,
+        decay,
+        sustain,
+        release,
+    };
+    // wave, level, low, pan, coarse, fine, mode, cutoff, reso, F.KEYF,
+    // F.VEL, F.ENV, amp, A.VEL, A.KEYB, filter envelope.
+    let tones = [
+        (
+            Tone::A,
+            21,
+            112,
+            36,
+            -14,
+            12,
+            0,
+            Mode::Bp,
+            3_200.0,
+            35,
+            40,
+            30,
+            24,
+        ),
+        (
+            Tone::B,
+            16,
+            96,
+            0,
+            -34,
+            0,
+            -6,
+            Mode::Lp,
+            2_400.0,
+            22,
+            50,
+            12,
+            30,
+        ),
+        (
+            Tone::C,
+            19,
+            88,
+            48,
+            34,
+            0,
+            7,
+            Mode::Lp,
+            1_300.0,
+            40,
+            30,
+            0,
+            18,
+        ),
+    ];
+    let envelopes = [
+        (adsr(0, 56, 0, 44), 80, -2, adsr(0, 50, 0, 40)),
+        (adsr(70, 86, 96, 92), 40, 0, adsr(66, 90, 60, 90)),
+        (adsr(82, 90, 110, 98), 30, 1, adsr(80, 94, 80, 96)),
+    ];
+    for (tone, (amp, amp_vel, key_bias, filter_env)) in tones.into_iter().zip(envelopes) {
+        let (at, wave, level, low, pan, coarse, fine, filter, cutoff, reso, key, vel, depth) = tone;
+        *prism.tone_mut(at) = ToneParams {
+            on: true,
+            wave: Wave::from_code(wave).expect("a WAVE"),
+            level,
+            low,
+            pan,
+            coarse,
+            fine,
+            filter,
+            cutoff,
+            reso,
+            filter_key: key,
+            filter_vel: vel,
+            filter_env: depth,
+            amp,
+            amp_vel,
+            key_bias,
+            ..ToneParams::DEFAULT
+        };
+        prism.mods_mut(at).filter_env = filter_env;
+    }
+}
+
+/// Page `taps` EDITs down TONES, on the design's Sound.
+fn layered_page(ui: &mut UiState, taps: usize) {
+    layered(ui);
+    for _ in 0..taps {
+        tap(ui, ButtonId::Edit);
+    }
+}
+
+/// MIX + MINUS: the tone before (A to ALL).
+fn tone_back(ui: &mut UiState) {
+    feed(ui, Input::chord(ButtonId::Mix, ButtonId::Minus));
+    feed(ui, Input::release(ButtonId::Minus));
+    feed(ui, Input::release(ButtonId::Mix));
+}
+
 pub const CASES: &[ScreenCase] = &[
     // TONES HOME on PRISM INIT (PRISM plan Task 7): tone A's cells, the
     // chain bar TONES · FLT · AMP · MOD.
@@ -96,6 +206,27 @@ pub const CASES: &[ScreenCase] = &[
         for _ in 0..8 {
             tap(ui, ButtonId::Edit);
         }
+    }),
+    // The glyph design's pictures on its Sound: HOME with A picked, its
+    // tones in time, the white ALL sum and the keys and pan strip.
+    ("prism_home_layers", |ui| layered_page(ui, 0)),
+    // HOME, LOW in focus: the keyboard, C4 and A's LOW (C2).
+    ("prism_home_low", |ui| {
+        layered_page(ui, 0);
+        ui.focus_for_test(3);
+    }),
+    // AMP, A.ATK in focus: A's handles and its attack lit, the soft hit.
+    ("prism_amp", |ui| layered_page(ui, 4)),
+    // AMP on ALL, A.DEC in focus: every tone's handles, D lit.
+    ("prism_amp_all", |ui| {
+        layered_page(ui, 4);
+        tone_back(ui);
+        ui.focus_for_test(1);
+    }),
+    // F.ENV, F.DEC in focus: A's band-pass falls from its peak.
+    ("prism_fenv", |ui| {
+        layered_page(ui, 7);
+        ui.focus_for_test(1);
     }),
 ];
 
