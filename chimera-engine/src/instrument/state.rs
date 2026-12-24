@@ -169,6 +169,12 @@ impl Instrument {
         self.alloc.cost_pct(self.reserved())
     }
 
+    /// What admission reserves beside the voices (`reserved`), saturated
+    /// to a `u16`: for `stats`.
+    pub fn reserve(&self) -> u16 {
+        u16::try_from(self.reserved().0).unwrap_or(u16::MAX)
+    }
+
     /// What the last block reserved for the FX bus (`bus_bill`): for the
     /// bench and the tests.
     pub fn bus_cost(&self) -> Cost {

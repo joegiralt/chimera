@@ -55,6 +55,10 @@ pub struct AudioStats {
     /// The voice budget booked after the last block, FX bus included: the
     /// share the allocator steals and sheds against (ADR 0027).
     pub cost_pct: u8,
+    /// What admission reserved beside the voices after the last block:
+    /// the FX bus, the control clocks and the sounding Parts' terms
+    /// (`Instrument::reserve`), cycles a sample. PRISM's `N OF M TONES`.
+    pub reserve: u16,
     window_sum: u32,
     window_len: u32,
 }
@@ -80,6 +84,7 @@ impl AudioStats {
             voices: 0,
             voices_peak: 0,
             cost_pct: 0,
+            reserve: 0,
             window_sum: 0,
             window_len: 0,
         }

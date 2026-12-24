@@ -32,8 +32,15 @@ pub(crate) enum Ask<'a> {
     /// RESERVE's focus band: the reserves booked.
     Note(&'a Parts, &'a mut Option<Line>),
     /// MAX VOICES' focus band on a TAPE Part with a source and a cap over 8:
-    /// streamed notes stay at eight, the rings' (ADR 0341).
-    Streams(&'a Parts, PartId, &'a mut Option<Line>),
+    /// streamed notes stay at eight, the rings' (ADR 0341); on a PRISM
+    /// Part its tones, those sounding (the audio's count) of its pool
+    /// (on the audio's chip; rev V's without its stats).
+    Streams(
+        &'a Parts,
+        PartId,
+        (u8, Option<&'a crate::perf::load::AudioStats>),
+        &'a mut Option<Line>,
+    ),
 }
 
 /// What is judged against the rule.
@@ -103,6 +110,10 @@ static MAX_W: &str = text(&MAX_BYTES);
 static RESERVES_W: &str = text(&RESERVES_BYTES);
 static POOL_W: &str = text(&POOL_BYTES);
 static STREAMS_W: &str = text(&STREAMS_BYTES);
+static OF_BYTES: [u8; 2] = *b"OF";
+static TONES_BYTES: [u8; 5] = *b"TONES";
+static OF_W: &str = text(&OF_BYTES);
+static TONES_W: &str = text(&TONES_BYTES);
 
 const fn text(b: &'static [u8]) -> &'static str {
     match core::str::from_utf8(b) {
@@ -116,8 +127,12 @@ pub(crate) fn ask_in(a: Ask<'_>) {
     match a {
         Ask::Judge(j) => judge(j),
         Ask::Why(r, out) => *out = Some(why(r)),
-        Ask::Streams(parts, at, out) => {
+        Ask::Streams(parts, at, live, out) => {
             let part = &parts[at.index()];
+            if part.sound.params.engine() == crate::params::EngineType::Prism {
+                *out = Some(tones_line(part, live));
+                return;
+            }
             // Over 8 asked (AUTO is the whole pool) of a TAPE Part with a
             // source: its streams can't pass the rings'. The UI can't see
             // whether the source streams, so a RAM source shows it too.
@@ -138,6 +153,41 @@ pub(crate) fn ask_in(a: Ask<'_>) {
             )))
         }
     }
+}
+
+/// A PRISM Part's `N OF M TONES`: `sounding` of its pool on the chip
+/// `audio` reads (rev V's without one).
+fn tones_line(
+    part: &crate::preset::Part,
+    (sounding, audio): (u8, Option<&crate::perf::load::AudioStats>),
+) -> Line {
+    let cpu_hz = audio.map_or(crate::hw::CPU_HZ_REV_V, |stats| stats.cpu_hz);
+    // What admission holds beside the voices; a silent Part's own rest
+    // joins it with its first note. No stats: the clocks' alone.
+    let held = audio.map_or(crate::budget::CONTROL_RESERVE.0, |stats| {
+        u32::from(stats.reserve)
+    });
+    let own = if sounding == 0 {
+        crate::budget::PART_REST.0
+    } else {
+        0
+    };
+    let reserve = crate::hw::Cost(held + own);
+    let max = match part.mix.voices().max {
+        crate::voice_limit::MaxVoices::Auto => {
+            u8::try_from(crate::hw::MAX_VOICES).unwrap_or(u8::MAX)
+        }
+        cap => cap.code(),
+    };
+    let pool = crate::dsp::prism::pool::tone_pool(
+        &part.sound.params,
+        &part.sound.mod_state,
+        (crate::hw::SampleBudget::for_cpu(cpu_hz), reserve),
+        max,
+    );
+    let mut line = Line::new("");
+    let _ = write!(line, "{sounding} {OF_W} {pool} {TONES_W}");
+    line
 }
 
 /// Every Part's pair in `project`.

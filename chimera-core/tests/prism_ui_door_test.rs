@@ -23,6 +23,8 @@ use common::inst_rig::InstRig;
 use common::prism::{BLOCKS_PER_S, bell_pad};
 use screen::{Input, feed, load_init, stack_ui};
 
+const P1: chimera_core::project::PartId = chimera_core::project::PartId::ALL[0];
+
 /// The door is process-wide: one test at a time opens or closes it.
 static DOOR: Mutex<()> = Mutex::new(());
 
@@ -144,4 +146,62 @@ fn part_publishes_its_sounding_tones() {
         "the strike gave its tone back"
     );
     assert_eq!(rig.inst.formant_views()[1].tones, 0, "Part 2 sounds none");
+}
+
+/// MAX VOICES' band on a PRISM Part reads its tones (PRISM pictures
+/// plan Task 7): those sounding of the pool's.
+#[test]
+fn tones_note_reads_live() {
+    use chimera_core::hw::CPU_HZ_REV_V;
+    use chimera_core::perf::load::AudioStats;
+    use chimera_core::ui::{held, view};
+    let _door = door();
+    let mut ui = stack_ui();
+    load_init(&mut ui, EngineType::Prism);
+    let mut whole = (*ui.project().part(P1).sound).clone();
+    whole.params = bell_pad();
+    **ui.project_mut().edit_part(P1).sound = whole;
+    let mut stats = AudioStats::new(
+        chimera_core::clock_plan::SiliconRev::V,
+        chimera_core::board::BoardId::Lqfp176,
+        CPU_HZ_REV_V,
+        chimera_core::reset::ResetCause::PowerOn,
+    );
+    let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
+    *rig.shared.parts[0].params = bell_pad();
+    rig.note_on(0, 60);
+    rig.render(1);
+    stats.reserve = rig.inst.reserve();
+    let pool = chimera_core::dsp::prism::pool::tone_pool(
+        &bell_pad(),
+        &chimera_core::modulation::ModState::new(),
+        (
+            SampleBudget::for_cpu(CPU_HZ_REV_V),
+            chimera_core::hw::Cost(u32::from(stats.reserve)),
+        ),
+        12,
+    );
+    assert!(pool > 0, "a pool");
+    let note = |rig: &InstRig| {
+        let parts = ui.project().perf().parts();
+        let view = &rig.inst.formant_views()[0];
+        view::voices_note(held::MAX_VOICES, parts, P1, view, Some(&stats))
+            .map(|line| line.as_str().to_string())
+    };
+    assert_eq!(
+        note(&rig).as_deref(),
+        Some(format!("4 OF {pool} TONES").as_str())
+    );
+    rig.render(BLOCKS_PER_S / 5);
+    assert_eq!(
+        note(&rig).as_deref(),
+        Some(format!("3 OF {pool} TONES").as_str())
+    );
+}
+
+#[test]
+fn tones_note_fits() {
+    use chimera_core::ui::hint::{Gesture, width};
+    let widest = [Gesture("", "12 OF 48 TONES")];
+    assert!(width(&widest) <= chimera_core::ui::theme::CONTENT_W);
 }

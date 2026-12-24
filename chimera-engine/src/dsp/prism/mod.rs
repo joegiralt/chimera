@@ -14,6 +14,7 @@ mod kern;
 pub mod lfo;
 pub mod params;
 pub mod period;
+pub mod pool;
 pub mod strike;
 pub mod svf;
 pub mod tone;

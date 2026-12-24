@@ -138,3 +138,32 @@ fn notes_fit_at_the_unit_costs() {
     assert_eq!(capacity(&bell, CPU_HZ_REV_V), 5, "struck bell pads, rev V");
     assert_eq!(capacity(&bell, CPU_HZ_REV_Y), 4, "struck bell pads, rev Y");
 }
+
+/// What MAX VOICES' band counts PRISM's pool in (PRISM pictures plan
+/// Task 7): the notes the allocator admits beside the reserve the audio
+/// publishes, times the tones each sounds.
+#[test]
+fn tone_pool_matches_what_the_allocator_admits() {
+    use chimera_core::dsp::prism::pool::tone_pool;
+    use chimera_core::modulation::ModState;
+    let mods = ModState::new();
+    let mut seen = Vec::new();
+    for (name, sound) in [("four saws", four_saws()), ("bell pad", bell_pad())] {
+        let tones = sound.prism().tones.iter().filter(|tone| tone.on).count();
+        for cpu_hz in [CPU_HZ_REV_V, CPU_HZ_REV_Y] {
+            let budget = SampleBudget::for_cpu(cpu_hz);
+            let mut one = rig(&sound, budget);
+            one.note_on(0, 40);
+            one.render(1);
+            let reserve = Cost(u32::from(one.inst.reserve()));
+            let pool = tone_pool(&sound, &mods, (budget, reserve), 12);
+            let notes = usize::from(capacity(&sound, cpu_hz).min(12));
+            assert_eq!(usize::from(pool), notes * tones, "{name} at {cpu_hz}");
+            seen.push(pool);
+            let capped = tone_pool(&sound, &mods, (budget, reserve), 2);
+            assert_eq!(usize::from(capped), 2 * tones, "{name}: MAX VOICES caps it");
+        }
+    }
+    // Rev V, rev Y: four SAWs 28 and 20, the bell pad 20 and 16.
+    assert_eq!(seen, [28, 20, 20, 16]);
+}

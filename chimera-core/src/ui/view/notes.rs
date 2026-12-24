@@ -126,6 +126,8 @@ pub fn voices_note(
     addr: ParamAddr,
     parts: &[crate::preset::Part; crate::hw::MAX_PARTS],
     active: crate::project::PartId,
+    live: &crate::dsp::algo::engine::FormantView,
+    audio: Option<&crate::perf::load::AudioStats>,
 ) -> Option<crate::project::Line> {
     let cell = crate::ui::held::VoiceCell::of(addr)?;
     let mut out = None;
@@ -134,7 +136,7 @@ pub fn voices_note(
             crate::bank2::voices(crate::ui::part_voices::Ask::Note(parts, &mut out))
         }
         crate::ui::held::VoiceCell::Max => crate::bank2::voices(
-            crate::ui::part_voices::Ask::Streams(parts, active, &mut out),
+            crate::ui::part_voices::Ask::Streams(parts, active, (live.tones, audio), &mut out),
         ),
     };
     match open {
@@ -148,11 +150,10 @@ pub fn voices_note(
 #[inline(never)]
 pub fn kit_or_voices_note(
     addr: ParamAddr,
-    kit: &crate::dsp::drum::types::Kit,
-    parts: &[crate::preset::Part; crate::hw::MAX_PARTS],
-    active: crate::project::PartId,
+    f: &crate::ui::renderer::Frame<'_>,
 ) -> Option<crate::project::Line> {
-    groups_note(addr, kit).or_else(|| voices_note(addr, parts, active))
+    groups_note(addr, f.pads.kit)
+        .or_else(|| voices_note(addr, f.parts, f.active_part, f.formant, f.audio))
 }
 
 /// MAX VOICES' and RESERVE's band with bank 2 closed: nothing checks

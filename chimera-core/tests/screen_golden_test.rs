@@ -708,6 +708,8 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_all_filter", 0x3153cb3e19444ccb),
     // HOME carrying A onto C (PRISM pictures plan Task 6).
     ("prism_copy_carry", 0xc5792300fe1987e4),
+    // MAX VOICES on a PRISM Part: N OF M TONES (PRISM pictures plan Task 7).
+    ("prism_voices_tones", 0x922bcbbc05deac9d),
 ];
 
 #[test]

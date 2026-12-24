@@ -47,5 +47,22 @@ pub const CASES: &[ScreenCase] = &[
         );
         feed(ui, Input::chord(ButtonId::Mix, ButtonId::Plus).at(700));
         feed(ui, Input::held(ButtonId::Mix).at(710));
+    }),    // MIXER › PRT › VOICES on a PRISM Part, MAX VOICES in focus, three
+    // tones sounding (PRISM pictures plan Task 7): N OF M TONES.
+    ("prism_voices_tones", |ui| {
+        use chimera_core::dsp::algo::engine::FormantView;
+        load_init(ui, EngineType::Prism);
+        let sound = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound;
+        let prism = sound.params.prism_mut().expect("a PRISM Sound");
+        for tone in &mut prism.tones {
+            tone.on = true;
+        }
+        let mut views = [FormantView::NONE; chimera_core::hw::MAX_PARTS];
+        views[0].tones = 3;
+        ui.set_formant_views(&views);
+        feed(ui, Input::chord(ButtonId::Mix, ButtonId::B1));
+        feed(ui, Input::press(ButtonId::Minus)); // SENDS → PART
+        feed(ui, Input::press(ButtonId::Edit)); // PART → VOICES
+        ui.focus_for_test(1); // MAX VOICES
     }),
 ];

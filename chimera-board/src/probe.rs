@@ -156,6 +156,7 @@ mod imp {
             shared::COST_PCT.load(Ordering::Relaxed),
             peaks,
         );
+        stats.reserve = shared::RESERVE.load(Ordering::Relaxed);
         if let Some(w) = writer {
             let s = *stats;
             w.publish(|out| *out = s);

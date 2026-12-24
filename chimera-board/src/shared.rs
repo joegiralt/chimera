@@ -4,7 +4,7 @@
 use core::mem::MaybeUninit;
 use core::ptr::{addr_of, addr_of_mut};
 #[cfg(feature = "perf-probe")]
-use core::sync::atomic::AtomicU8;
+use core::sync::atomic::{AtomicU8, AtomicU16};
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering, compiler_fence};
 
 use chimera_core::dsp::algo::engine::{FormantView, FormantViews};
@@ -502,3 +502,6 @@ pub fn bump(counter: &AtomicU32, n: u32) {
 pub static VOICES: AtomicU8 = AtomicU8::new(0);
 #[cfg(feature = "perf-probe")]
 pub static COST_PCT: AtomicU8 = AtomicU8::new(0);
+/// After each block: what admission reserved beside the voices.
+#[cfg(feature = "perf-probe")]
+pub static RESERVE: AtomicU16 = AtomicU16::new(0);

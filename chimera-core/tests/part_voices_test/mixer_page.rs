@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use chimera_core::dsp::algo::engine::FormantView;
 
 /// MIX + B`p`, back to PRT, EDIT down to VOICES; RESERVE touched.
 fn voices_page(b: ButtonId, setup: impl FnOnce(&mut Project)) -> UiState {
@@ -144,9 +145,11 @@ fn the_reserve_cell_shows_the_reserves_booked() {
         p.edit_part(part(3)).mix.set_voices(limit(0, 3))
     });
     let parts = ui.project().perf().parts();
-    let note = view::voices_note(held::RESERVE, parts, part(0)).unwrap();
+    let note = view::voices_note(held::RESERVE, parts, part(0), &FormantView::NONE, None).unwrap();
     assert_eq!(note.as_str(), "RESERVES 3/12");
-    assert!(view::voices_note(held::MAX_VOICES, parts, part(0)).is_none());
+    assert!(
+        view::voices_note(held::MAX_VOICES, parts, part(0), &FormantView::NONE, None).is_none()
+    );
 }
 
 /// A TAPE Part's MAX VOICES says its streams hold at eight, the rings'
@@ -169,7 +172,7 @@ fn a_tape_parts_max_voices_says_streamed_notes_max_8() {
         e.mix.set_voices(limit(10, 0));
     });
     let parts = ui.project().perf().parts();
-    let note = |p| view::voices_note(held::MAX_VOICES, parts, part(p));
+    let note = |p| view::voices_note(held::MAX_VOICES, parts, part(p), &FormantView::NONE, None);
     assert_eq!(note(1).unwrap().as_str(), "STREAMED NOTES MAX 8");
     assert!(note(0).is_none(), "not TAPE");
     // Capped at 8, nothing to say.
@@ -179,7 +182,9 @@ fn a_tape_parts_max_voices_says_streamed_notes_max_8() {
         e.mix.set_voices(limit(8, 0));
     });
     let parts = ui.project().perf().parts();
-    assert!(view::voices_note(held::MAX_VOICES, parts, part(1)).is_none());
+    assert!(
+        view::voices_note(held::MAX_VOICES, parts, part(1), &FormantView::NONE, None).is_none()
+    );
 }
 
 /// Under STACK: EDIT from PRT is VOICES, SEQ back up; EDIT on from

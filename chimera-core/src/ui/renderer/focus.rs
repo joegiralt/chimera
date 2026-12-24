@@ -114,7 +114,7 @@ impl Renderer {
             .and_then(|a| view::part_note(a, f.tuned, f.active_part, part));
         let tonal = view.addr().and_then(|a| {
             view::tonal_note(a, &f.ctx)
-                .or_else(|| view::kit_or_voices_note(a, f.pads.kit, f.parts, f.active_part))
+                .or_else(|| view::kit_or_voices_note(a, f))
                 .or_else(|| view::ratio_note(a, sound))
         });
         // SOURCE has no address: its own state says what to do (private #709).
