@@ -30,5 +30,22 @@ pub const CASES: &[ScreenCase] = &[
         feed(ui, Input::release(ButtonId::Minus));
         feed(ui, Input::release(ButtonId::Mix));
         feed(ui, Input::turn(EncoderId::B, 12));
+    }), // HOME carrying tone A onto C (PRISM pictures plan Task 6): the band
+    // reads LET GO OF MIX COPIES A TO C.
+    ("prism_copy_carry", |ui| {
+        load_init(ui, EngineType::Prism);
+        feed(ui, Input::chord(ButtonId::Mix, ButtonId::Plus).at(0));
+        feed(
+            ui,
+            Input::held(ButtonId::Mix).and_held(ButtonId::Plus).at(600),
+        );
+        feed(
+            ui,
+            Input::release(ButtonId::Plus)
+                .and_held(ButtonId::Mix)
+                .at(610),
+        );
+        feed(ui, Input::chord(ButtonId::Mix, ButtonId::Plus).at(700));
+        feed(ui, Input::held(ButtonId::Mix).at(710));
     }),
 ];

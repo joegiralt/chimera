@@ -5,6 +5,7 @@
 //! MINUS / PLUS's step.
 
 use super::all::{self, AllShift};
+use super::copy::{self, Carry, CarryAct, ToneKeys};
 use super::hints::TONE_NAMES;
 use super::{CellWords, PrismCell};
 use crate::addr::BlockRead;
@@ -12,7 +13,7 @@ use crate::addr::Tone;
 use crate::ui::UiState;
 use crate::ui::fmt::FmtBuf;
 use crate::ui::view::SlotCtx;
-use chimera_hal::{ButtonId, ButtonState, Controls};
+use chimera_hal::{ButtonState, Controls};
 use core::fmt::Write;
 
 /// The tone the pages edit: one, or every tone at once.
@@ -94,6 +95,8 @@ pub struct PrismUi {
     pub sel: ToneSel,
     /// What ALL's cells have moved on this page.
     pub all: AllShift,
+    /// A tone being copied (`copy`).
+    pub carry: Carry,
 }
 
 /// The selection is the pages' identity: an ALL turn re-seeds nothing.
@@ -109,6 +112,7 @@ impl PrismUi {
     pub const NEW: PrismUi = PrismUi {
         sel: ToneSel::One(Tone::A),
         all: AllShift::NEW,
+        carry: Carry::Idle,
     };
 }
 
@@ -165,19 +169,17 @@ pub(super) fn turn(ui: &mut UiState, cell: PrismCell, delta: i8) -> bool {
     true
 }
 
-/// MIX + MINUS / PLUS on a tone page steps the tone, wrapping.
+/// MIX + MINUS / PLUS on a tone page steps the tone, wrapping; held, it
+/// carries the tone it left onto another (`copy`). Whether bank 2 took
+/// the keys.
 pub(super) fn keys(ui: &mut UiState, controls: &dyn Controls) -> bool {
-    let down = |button| controls.button_state(button);
-    if !matches!(
-        down(ButtonId::Mix),
-        ButtonState::Pressed | ButtonState::Held
-    ) {
-        return false;
+    copy::check(ui);
+    let keys = ToneKeys::read(controls);
+    let guard = copy::guard_of(ui);
+    match copy::on_keys(&mut ui.prism, keys, guard) {
+        CarryAct::Step(sel) => select(ui, sel),
+        CarryAct::Copy { from, to } => copy::copy_tone(ui, from, to),
+        CarryAct::None | CarryAct::Cancel => {}
     }
-    if down(ButtonId::Plus) == ButtonState::Pressed {
-        select(ui, ui.prism.sel.next());
-    } else if down(ButtonId::Minus) == ButtonState::Pressed {
-        select(ui, ui.prism.sel.prev());
-    }
-    true
+    keys.mix == ButtonState::Pressed || keys.mix == ButtonState::Held
 }

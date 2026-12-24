@@ -10,6 +10,7 @@
 
 pub mod all;
 pub mod colour;
+pub mod copy;
 pub mod hints;
 pub mod picture;
 pub mod select;
