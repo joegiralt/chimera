@@ -8,7 +8,6 @@
 //! phase may put it. Drawn with `lfo`'s columns.
 
 use super::common::{Column, Level, Stroke, fx, looks, px, scale_bar};
-use super::filter::Clip;
 use super::lfo::{
     Dest, Item, Lane, NAMES, Trace, axis, edge_words, lfo_of, lit_color, ring, run, trace_stroke,
 };
@@ -18,7 +17,6 @@ use crate::ui::theme;
 
 /// FADE's picture of `ctx` in `band`, onto `on`.
 pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) {
-    let on = &mut Clip { on, band };
     let axis = axis(band, ctx, band.left + 18_i32);
     let lane_h = fx(band.height) / 2.0;
     let shown = looks(ctx.sel, ctx.tones.map(|tone| tone.on));

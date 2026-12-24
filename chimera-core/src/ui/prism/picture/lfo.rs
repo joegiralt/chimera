@@ -14,7 +14,7 @@ use embedded_graphics::pixelcolor::Rgb565;
 use super::common::{
     Column, Level, Look, Stroke, TimeAxis, Zoom, fx, looks, px, scale_bar, scale_tones,
 };
-use super::filter::{Clip, box_label, box_label_right, cut};
+use super::filter::{box_label, box_label_right, cut};
 use super::{LfoPick, PictureCtx, Plot};
 use crate::dsp::prism::lfo::LfoShape;
 use crate::dsp::prism::params::{ToneLfo, depth_cents, rate_hz, time_s};
@@ -32,7 +32,7 @@ static ZERO: &str = cut(&TEXT, 1, 1);
 static HZ: &str = cut(&TEXT, 2, 3);
 static DELAY: &str = cut(&TEXT, 7, 6);
 static MS: &str = cut(&TEXT, 13, 3);
-static S: &str = cut(&TEXT, 5, 2);
+static SECONDS: &str = cut(&TEXT, 5, 2);
 static CT: &str = cut(&TEXT, 16, 3);
 static OCT: &str = cut(&TEXT, 19, 4);
 static PERCENT: &str = cut(&TEXT, 23, 1);
@@ -49,7 +49,6 @@ const CYCLES: f32 = 12.0;
 
 /// LFO `pick`'s picture of `ctx` in `band`, onto `on`.
 pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], pick: LfoPick) {
-    let on = &mut Clip { on, band };
     let which = pick_index(pick);
     let axis = axis(band, ctx, band.left + 56_i32);
     let lane_h = fx(band.height) / 3.0;
@@ -218,9 +217,9 @@ fn time_words(words: &mut FmtBuf, seconds: f32) {
     } else if seconds < 1.0 {
         fixed(words, seconds * 1000.0, 0, MS);
     } else if seconds < 10.0 {
-        fixed(words, seconds, 2, S);
+        fixed(words, seconds, 2, SECONDS);
     } else {
-        fixed(words, seconds, 1, S);
+        fixed(words, seconds, 1, SECONDS);
     }
 }
 
@@ -482,7 +481,8 @@ pub(super) fn edge_words(on: &mut dyn Paint, axis: TimeAxis, item: &Item) {
         return;
     }
     let trace = item.trace;
-    let at = (axis.right, item.lane.mid + 3_i32);
+    // A column in: the box's clearing runs a pixel past its words.
+    let at = (axis.right - 1_i32, item.lane.mid + 3_i32);
     let color = item.look.color;
     if trace.cap() < axis.window {
         let mut words = FmtBuf::new();

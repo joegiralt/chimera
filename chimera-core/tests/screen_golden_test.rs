@@ -706,7 +706,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_home", 0x6657af2fed516792),
     // FILTER on ALL, CUTOFF +12 (PRISM pictures plan Task 5); its band the
     // flat outlines of three OFF filters (glyph FILTER).
-    ("prism_all_filter", 0xfd3f1744b5946dbf),
+    ("prism_all_filter", 0xcb8099e80dfc5a3f),
     // HOME carrying A onto C (PRISM pictures plan Task 6).
     ("prism_copy_carry", 0xdf1fc16f838d3fb7),
     // MAX VOICES on a PRISM Part: N OF M TONES (PRISM pictures plan Task 7).
@@ -723,10 +723,10 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_pitch_off", 0xf03cc27d7ace2a28),
     // FILTER, L1 and FADE on the glyph design's GLASS BELLPAD, tone A
     // (glyph design `G['FILTER']`, `lfoPage`, `G['FADE']`).
-    ("prism_filter", 0xc9c3b0d00fdfad78),
-    ("prism_filter_all", 0x590a45c7d29e1a8e),
-    ("prism_l1", 0xc2b2d4457204d87f),
-    ("prism_fade", 0xb813d14acbd30978),
+    ("prism_filter", 0xd09fbad70efe5533),
+    ("prism_filter_all", 0x34eefbf31da6048b),
+    ("prism_l1", 0x7fde307074bc1b33),
+    ("prism_fade", 0xb42ad1efeb22b2c2),
 ];
 
 #[test]

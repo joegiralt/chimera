@@ -54,7 +54,6 @@ static TICKS_HZ: [f32; 3] = [100.0, 1_000.0, 10_000.0];
 
 /// FILTER's picture of `ctx` in `band`, onto `on`.
 pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) {
-    let on = &mut Clip { on, band };
     let axes = Axes::of(band);
     let velocity = f32::from(ctx.reference.velocity) / 127.0;
     let shown = looks(ctx.sel, ctx.tones.map(|tone| tone.on));
@@ -108,31 +107,6 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
     if let (Some(picked), Some(marker_y)) = (picked, marker_y) {
         picked.marks(on, ctx.focus, axes);
         picked.marker(on, (marker_y, ctx.focus), axes);
-    }
-}
-
-/// `on` held to `band`: a rect past it is cut, as the design's clip.
-pub(super) struct Clip<'a> {
-    pub on: &'a mut dyn Paint,
-    pub band: Plot,
-}
-
-impl Paint for Clip<'_> {
-    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: Rgb565) {
-        let (left, top) = (x.max(self.band.left), y.max(self.band.top));
-        let right = (x + w).min(self.band.right());
-        let bottom = (y + h).min(self.band.bottom());
-        if right > left && bottom > top {
-            self.on.rect(left, top, right - left, bottom - top, color);
-        }
-    }
-
-    fn line(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, color: Rgb565) {
-        self.on.line(x0, y0, x1, y1, color);
-    }
-
-    fn label(&mut self, text: &str, x: i32, y: i32, color: Rgb565) {
-        self.on.label(text, x, y, color);
     }
 }
 
@@ -191,7 +165,8 @@ impl Axes {
             },
             right,
             top: band.top + MARKS_H,
-            bottom: band.bottom() - 1_i32,
+            // A row clear of the band's end: a glow lights the row under.
+            bottom: band.bottom() - 2_i32,
         }
     }
 
@@ -437,6 +412,12 @@ impl Picked {
         } else {
             theme::INK
         };
-        disc(on, (self.marker_x, y), 2, color);
+        // Held inside the band: no picture draws past it (a clipping
+        // `Paint` would put its vtable in bank 1).
+        let centre = (
+            self.marker_x.clamp(axes.hz.low + 2_i32, axes.right - 2_i32),
+            y.min(axes.bottom - 1_i32),
+        );
+        disc(on, centre, 2, color);
     }
 }

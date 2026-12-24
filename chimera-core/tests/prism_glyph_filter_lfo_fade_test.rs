@@ -139,7 +139,7 @@ fn filter_off_is_flat_at_0_db() {
     let tones = [on(ToneParams::DEFAULT), off(), off(), off()];
     let (screen, band) = draw_filter(&ctx(tones, ToneSel::One(Tone::A), 1, PrismPicture::Filter));
     // +18 … −36 dB from 10 rows below the band's top to its last row.
-    let zero = band.top + 10 + ((band.bottom() - 1 - band.top - 10) as f32 / 3.0).round() as i32;
+    let zero = band.top + 10 + ((band.bottom() - 2 - band.top - 10) as f32 / 3.0).round() as i32;
     let rows: Vec<_> = [30, 100, 200]
         .into_iter()
         .map(|x| ink_row(&screen, band, x, Tone::A))
