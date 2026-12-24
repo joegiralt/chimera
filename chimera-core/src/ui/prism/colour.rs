@@ -9,13 +9,11 @@ use crate::ui::theme;
 use embedded_graphics::pixelcolor::{Rgb565, RgbColor};
 
 /// Tone `tone`'s ink: `#6fd0c4`, `#e8b04a`, `#e07a8f`, `#9a8fe0`.
-pub const fn ink(tone: Tone) -> Rgb565 {
-    match tone {
-        Tone::A => Rgb565::new(13, 52, 24),
-        Tone::B => Rgb565::new(29, 44, 9),
-        Tone::C => Rgb565::new(28, 30, 17),
-        Tone::D => Rgb565::new(19, 35, 28),
-    }
+pub fn ink(tone: Tone) -> Rgb565 {
+    theme::TONE_INKS
+        .get(tone.index())
+        .copied()
+        .unwrap_or(theme::INK)
 }
 
 /// A fifth of the way from `lo` to `hi`, rounded.

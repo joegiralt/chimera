@@ -112,7 +112,10 @@ fn every_screen_colour_is_a_theme_token_or_a_grey() {
         t::ALERT,
         t::PART_LIVE,
     ]
-    .map(raw);
+    .into_iter()
+    .chain(t::TONE_INKS)
+    .map(raw)
+    .collect::<Vec<_>>();
     for name in case_names() {
         for &p in &render(name).px {
             let neutral = (p >> 11) == (p & 31) && (p >> 6 & 31) == (p >> 11);
