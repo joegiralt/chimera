@@ -58,7 +58,7 @@ fn tone_select_moves_behind_the_door() {
     feed(&mut ui, Input::turn(EncoderId::A, 9));
     assert_eq!(ui.selected_tone(), ToneSel::All, "stops at ALL");
     assert_eq!(ui.cell_text_for_test(0).as_str(), "ALL");
-    // ALL's cells read a dash until ALL edits (Task 5).
+    // ALL's LEVEL reads the steps it has moved the tones.
     let ctx = ui.slot_ctx_for_test();
     let home = chimera_core::ui::nav::PartChain::Prism.def().blocks[0].def;
     assert!(matches!(
@@ -68,7 +68,7 @@ fn tone_select_moves_behind_the_door() {
             ..
         }
     ));
-    assert_eq!(ui.cell_text_for_test(2).as_str(), "\u{2014}");
+    assert_eq!(ui.cell_text_for_test(2).as_str(), "+0");
     // MIX + PLUS wraps from ALL to A, MIX + MINUS back to ALL.
     mix(&mut ui, ButtonId::Plus);
     assert_eq!(ui.selected_tone(), ToneSel::One(Tone::A));

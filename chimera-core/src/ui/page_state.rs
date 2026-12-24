@@ -64,6 +64,8 @@ impl UiState {
     pub(super) fn enter_page(&mut self) {
         self.src.leave();
         self.page = PageKey::from_location(self.loc, self.page_def(), self.sel_op);
+        // ALL's cells read what they moved on this page.
+        self.prism.all = crate::ui::prism::all::AllShift::NEW;
         self.snap_display();
         self.renderer.orbit_cursor.snap(self.orbit.cursor as f32);
     }

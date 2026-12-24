@@ -360,7 +360,12 @@ impl Renderer {
             VizType::Pads => crate::ui::kit_band::draw(display, &f.pads),
             VizType::Prism(picture) => {
                 let on = &mut crate::ui::tape_strip::On(display);
-                crate::bank2::prism::band(Some(on), f, &self.anim, picture);
+                crate::bank2::prism::draw(
+                    Some(on),
+                    f,
+                    &self.anim,
+                    crate::ui::prism::Draw::Band(picture),
+                );
             }
             VizType::FxCurve => {
                 use crate::dsp::voice_fx::{look, params::Place};
@@ -584,7 +589,12 @@ impl Renderer {
                 VizType::Pads => ([0; 6], crate::ui::kit_band::key(&f.pads)),
                 VizType::Prism(picture) => (
                     region::quantize_values(&self.anim),
-                    crate::bank2::prism::band(None, f, &self.anim, picture),
+                    crate::bank2::prism::draw(
+                        None,
+                        f,
+                        &self.anim,
+                        crate::ui::prism::Draw::Band(picture),
+                    ),
                 ),
                 // PIT's corner's key is 0 off PIT.
                 _ => ([0; 6], viz::live_key(f.scope) ^ f.tuner.key),

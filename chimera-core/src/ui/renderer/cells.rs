@@ -99,6 +99,11 @@ impl Renderer {
                 }),
             };
             let w = components::cell(display, i, top, Some(&c), f.text);
+            if let View::Prism { .. } = v {
+                let on = &mut crate::ui::tape_strip::On(display);
+                let foot = crate::ui::prism::Draw::Foot { slot: i, top };
+                crate::bank2::prism::draw(Some(on), f, &self.anim, foot);
+            }
             if f.clip > 0.0 && v.addr() == Some(LEVEL) {
                 draw::clip_led(
                     display,

@@ -671,11 +671,11 @@ pub mod prism {
 
     /// Picture `picture` of `frame` onto `on` when given, its cells at
     /// `anim`; its redraw key. Closed, nothing drawn, 0.
-    pub fn band(
+    pub fn draw(
         on: Option<&mut dyn crate::ui::tape_strip::Paint>,
         frame: &crate::ui::renderer::Frame<'_>,
         anim: &[crate::ui::animation::AnimatedValue; 6],
-        picture: crate::ui::prism::picture::PrismPicture,
+        what: crate::ui::prism::Draw,
     ) -> u32 {
         let mut out = 0;
         // A shorter borrow of the paint, for the ask.
@@ -683,11 +683,11 @@ pub mod prism {
             Some(paint) => Some(paint),
             None => None,
         };
-        super::notes(crate::ui::notes::Ask::Prism(Ask::Band {
+        super::notes(crate::ui::notes::Ask::Prism(Ask::Draw {
             on,
             frame,
             anim,
-            picture,
+            what,
             out: &mut out,
         }));
         out

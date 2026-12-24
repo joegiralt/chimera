@@ -4,6 +4,7 @@
 //! Which tone the pages edit: A to D, or ALL; TONE's turn and MIX +
 //! MINUS / PLUS's step.
 
+use super::all::{self, AllShift};
 use super::hints::TONE_NAMES;
 use super::{CellWords, PrismCell};
 use crate::addr::BlockRead;
@@ -88,15 +89,26 @@ impl PartialEq for ToneSel {
 }
 
 /// The tone pages' UI state: never saved, as the operator's selection.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Eq)]
 pub struct PrismUi {
     pub sel: ToneSel,
+    /// What ALL's cells have moved on this page.
+    pub all: AllShift,
+}
+
+/// The selection is the pages' identity: an ALL turn re-seeds nothing.
+impl PartialEq for PrismUi {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        self.sel == other.sel
+    }
 }
 
 impl PrismUi {
     /// Tone A, at rest.
     pub const NEW: PrismUi = PrismUi {
         sel: ToneSel::One(Tone::A),
+        all: AllShift::NEW,
     };
 }
 
@@ -104,7 +116,7 @@ impl PrismUi {
 pub const DASH: &str = "\u{2014}";
 
 /// `cell`'s words under `ctx` on `sound`.
-pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, _sound: &dyn BlockRead) -> CellWords {
+pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> CellWords {
     let (mut label, mut value) = (FmtBuf::new(), FmtBuf::new());
     let level = match cell {
         PrismCell::Tone => {
@@ -115,8 +127,14 @@ pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, _sound: &dyn BlockRead) -> C
         }
         PrismCell::All(id, half) => {
             let spec = crate::block::find_spec(half.block(Tone::A).specs(), id);
-            let _ = label.write_str(spec.map_or("", |spec| spec.label));
-            let _ = value.write_str(DASH);
+            let _ = write!(label, "ALL {}", spec.map_or("", |spec| spec.label));
+            let moves = spec.is_some_and(all::shiftable)
+                && Tone::ALL.iter().any(|&tone| all::is_on(sound, tone));
+            if moves {
+                let _ = write!(value, "{:+}", ctx.prism.all.steps(id, half));
+            } else {
+                let _ = value.write_str(DASH);
+            }
             0.0
         }
     };
@@ -133,6 +151,7 @@ fn select(ui: &mut UiState, sel: ToneSel) {
         return;
     }
     ui.prism.sel = sel;
+    ui.prism.all = AllShift::NEW;
     ui.snap_display();
 }
 
@@ -140,7 +159,7 @@ fn select(ui: &mut UiState, sel: ToneSel) {
 pub(super) fn turn(ui: &mut UiState, cell: PrismCell, delta: i8) -> bool {
     match cell {
         PrismCell::Tone => select(ui, ui.prism.sel.nudged(delta)),
-        PrismCell::All(..) => {}
+        PrismCell::All(id, half) => all::turn(ui, half, id, delta),
     }
     true
 }

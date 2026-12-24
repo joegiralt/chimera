@@ -8,6 +8,7 @@
 //! stubs in `bank2::prism` answer nothing. Bank 1 matches only the outer
 //! `View::Prism` and `SlotBinding::Prism`, so a new cell adds no arm there.
 
+pub mod all;
 pub mod colour;
 pub mod hints;
 pub mod picture;
@@ -60,13 +61,13 @@ pub enum Ask<'a> {
         ctx: &'a SlotCtx,
         out: &'a mut Option<Hint>,
     },
-    /// Picture `picture` of `frame`, its cells at `anim`, onto `on` when
-    /// given; its redraw key into `out`.
-    Band {
+    /// `what` of `frame`, its cells at `anim`, onto `on` when given; its
+    /// redraw key into `out`.
+    Draw {
         on: Option<&'a mut dyn Paint>,
         frame: &'a Frame<'a>,
         anim: &'a [crate::ui::animation::AnimatedValue; 6],
-        picture: picture::PrismPicture,
+        what: Draw,
         out: &'a mut u32,
     },
     /// A turn of `delta` on `cell`; `out` set when it was taken.
@@ -85,7 +86,39 @@ pub enum Ask<'a> {
     },
 }
 
-/// `notes::Ask::Prism`'s entry.
+/// What the cell grid and the band ask bank 2 to draw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Draw {
+    /// A tone page's picture.
+    Band(picture::PrismPicture),
+    /// Cell `slot`'s foot, its grid's top `top`: an ALL cell's bars.
+    Foot { slot: usize, top: i32 },
+}
+
+/// Cell `slot`'s foot (the grid's top `top`) onto `on`: an ALL cell's
+/// bars, one per tone that is on, where a value's bar would be.
+fn foot(on: &mut dyn Paint, frame: &Frame<'_>, slot: usize, top: i32) {
+    use crate::ui::theme;
+    let crate::ui::view::View::Prism {
+        cell: PrismCell::All(id, half),
+        ..
+    } = crate::ui::view::view(frame.def, slot, &frame.ctx)
+    else {
+        return;
+    };
+    let (column, row) = (i32::try_from(slot % 3), i32::try_from(slot / 3));
+    let (Ok(column), Ok(row)) = (column, row) else {
+        return;
+    };
+    let x = theme::MARGIN_X + column * theme::CELL_COL_W;
+    let y = top + row * theme::CELL_ROW_H + theme::cell_lines(frame.text).bar;
+    let sound = &frame.parts[frame.active_part.index()].sound.params;
+    all::foot(on, sound, half, id, x, y);
+}
+
+/// `notes::Ask::Prism`'s entry. Out of line: inlined, PRISM's pages
+/// would land in `ui::notes`' S4 group, not their own S6 one.
+#[inline(never)]
 pub(crate) fn ask_in(a: Ask<'_>) {
     match a {
         Ask::Words {
@@ -95,11 +128,11 @@ pub(crate) fn ask_in(a: Ask<'_>) {
             out,
         } => *out = Some(select::words(cell, ctx, sound)),
         Ask::Hint { ctx, out } => *out = Some(hints::band(ctx)),
-        Ask::Band {
+        Ask::Draw {
             on,
             frame,
             anim,
-            picture,
+            what: Draw::Band(picture),
             out,
         } => {
             *out = picture::band(
@@ -109,6 +142,13 @@ pub(crate) fn ask_in(a: Ask<'_>) {
                 picture,
             )
         }
+        Ask::Draw {
+            on: Some(on),
+            frame,
+            what: Draw::Foot { slot, top },
+            ..
+        } => foot(on, frame, slot, top),
+        Ask::Draw { on: None, .. } => {}
         Ask::Turn {
             ui,
             cell,
