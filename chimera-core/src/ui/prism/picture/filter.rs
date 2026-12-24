@@ -76,7 +76,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
     for x in band.left..=axes.right {
         let mut column = Column::new(band, x);
         column.set(zero, theme::FAINT);
-        if ticks.iter().any(|&tick| tick == x) {
+        if ticks.contains(&x) {
             for y in (axes.bottom - 2_i32)..=axes.bottom {
                 column.set(y, theme::FAINT);
             }
