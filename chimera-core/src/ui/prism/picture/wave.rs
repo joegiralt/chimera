@@ -321,7 +321,7 @@ impl Layout {
         let (left, right) = (band.left, band.right() - 1_i32);
         let bottom = band.bottom() - 1_i32;
         let head = band.top + if band.tall() { HINT_ROWS } else { 0_i32 };
-        let top = head + if strike { 11_i32 } else { 2_i32 };
+        let top = head + if strike { 15_i32 } else { 2_i32 };
         let base = bottom - 12_i32;
         let scope_right = left + SCOPE_W;
         Layout {
@@ -333,7 +333,7 @@ impl Layout {
             panel: (scope_right + 6_i32, right),
             ruler: (bottom - 8_i32, bottom),
             ruler_x: (left + 2_i32, right - 2_i32),
-            note: strike.then_some(head + 7_i32),
+            note: strike.then_some(head + 8_i32),
         }
     }
 }

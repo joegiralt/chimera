@@ -711,7 +711,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // MAX VOICES on a PRISM Part: N OF M TONES (PRISM pictures plan Task 7).
     ("prism_voices_tones", 0x922bcbbc05deac9d),
     // WAVE and PITCH pictures (PRISM glyphs).
-    ("prism_wave_strike", 0xfdc226db7b9801f7),
+    ("prism_wave_strike", 0x33ed5e549203acaa),
     ("prism_wave_loop", 0xad5e553b1a5f19a0),
     ("prism_wave_rand", 0xd08428ccf7c945d7),
     ("prism_wave_all", 0x514fe3f1e2c32b75),

@@ -239,8 +239,8 @@ fn wave_leaves_the_hint_its_strip() {
         "the scope below the hint"
     );
     let strike = Layout::of(band, true);
-    assert_eq!(strike.top, lay.top + 9, "a strike's note pushes it down");
-    assert_eq!(strike.note, Some(band.top + HINT_ROWS + 7));
+    assert_eq!(strike.top, lay.top + 13, "a strike's note pushes it down");
+    assert_eq!(strike.note, Some(band.top + HINT_ROWS + 8));
     assert_eq!(lay.panel.0, lay.scope.1 + 6, "the panel beside the scope");
     assert_eq!(lay.ruler, (band.bottom() - 9, band.bottom() - 1));
     for sel in [ToneSel::One(Tone::A), ToneSel::One(Tone::B), ToneSel::All] {
