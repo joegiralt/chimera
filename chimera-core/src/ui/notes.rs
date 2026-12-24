@@ -228,7 +228,7 @@ pub(crate) fn ask_in(a: Ask<'_>) {
             op,
             out,
         } => *out = op_inset::band(algo, live, op),
-        Ask::Prism(a) => crate::ui::prism::ask_in(a),
+        Ask::Prism(ask) => crate::ui::prism::ask_in(ask),
     }
 }
 

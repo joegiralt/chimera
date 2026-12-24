@@ -193,7 +193,7 @@ chimera-core/src/ui/modal_input.rs 60
 chimera-core/src/ui/nav.rs 17
 chimera-core/src/ui/nav/location.rs 87
 chimera-core/src/ui/nav/orbit_at.rs 8
-chimera-core/src/ui/nav/part_chain.rs 3
+chimera-core/src/ui/nav/part_chain.rs 2
 chimera-core/src/ui/nav/settings_at.rs 17
 chimera-core/src/ui/nav/steps.rs 13
 chimera-core/src/ui/notes.rs 63
@@ -234,8 +234,8 @@ chimera-core/src/ui/prompts.rs 13
 chimera-core/src/ui/push.rs 1
 chimera-core/src/ui/region.rs 11
 chimera-core/src/ui/render.rs 43
-chimera-core/src/ui/renderer.rs 39
-chimera-core/src/ui/renderer/cells.rs 46
+chimera-core/src/ui/renderer.rs 38
+chimera-core/src/ui/renderer/cells.rs 45
 chimera-core/src/ui/renderer/focus.rs 18
 chimera-core/src/ui/renderer/viz_draw.rs 60
 chimera-core/src/ui/reverb_panel.rs 30
@@ -270,14 +270,14 @@ chimera-core/src/ui/theme_settings.rs 36
 chimera-core/src/ui/tuning.rs 41
 chimera-core/src/ui/tuning_walk.rs 70
 chimera-core/src/ui/turns.rs 2
-chimera-core/src/ui/update.rs 15
+chimera-core/src/ui/update.rs 13
 chimera-core/src/ui/view.rs 9
 chimera-core/src/ui/view/ctx.rs 6
 chimera-core/src/ui/view/hints.rs 7
 chimera-core/src/ui/view/notes.rs 17
 chimera-core/src/ui/view/resolve.rs 30
 chimera-core/src/ui/view/source.rs 21
-chimera-core/src/ui/viz.rs 20
+chimera-core/src/ui/viz.rs 19
 chimera-core/src/ui/viz/envelopes.rs 39
 chimera-core/src/ui/viz/filter_plot.rs 37
 chimera-core/src/ui/viz/mix.rs 15

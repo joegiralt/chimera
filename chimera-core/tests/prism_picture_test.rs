@@ -47,8 +47,8 @@ fn stored(def: &BlockDef, sound: &ParamSnapshot, ctx: &SlotCtx) -> [f32; 6] {
 #[test]
 fn tone_colours_are_the_mockups() {
     let want = [(13, 52, 24), (29, 44, 9), (28, 30, 17), (19, 35, 28)];
-    for (tone, (r, g, b)) in Tone::ALL.into_iter().zip(want) {
-        assert_eq!(ink(tone), Rgb565::new(r, g, b), "{tone:?}");
+    for (tone, (red, green, blue)) in Tone::ALL.into_iter().zip(want) {
+        assert_eq!(ink(tone), Rgb565::new(red, green, blue), "{tone:?}");
         // A fifth of the way from the background to the ink.
         let (bg, full, soft) = (theme::BG, ink(tone), fill(tone));
         for (lo, hi, got) in [

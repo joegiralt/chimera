@@ -122,8 +122,8 @@ fn foot(on: &mut dyn Paint, frame: &Frame<'_>, slot: usize, top: i32) {
 /// `notes::Ask::Prism`'s entry. Out of line: inlined, PRISM's pages
 /// would land in `ui::notes`' S4 group, not their own S6 one.
 #[inline(never)]
-pub(crate) fn ask_in(a: Ask<'_>) {
-    match a {
+pub(crate) fn ask_in(ask: Ask<'_>) {
+    match ask {
         Ask::Words {
             cell,
             ctx,
