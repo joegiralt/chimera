@@ -302,28 +302,9 @@ The spec puts it on "the voices readout on a PRISM Part", and the mockups do not
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run. Expected: PASS. **Expected bank-1 delta: 0 B** (the stub went in Task 1). Commit `PRISM's voices read in tones`.
 
-### Task 8: ALL as a matrix destination
+### Task 8: ALL as a matrix destination — dropped
 
-The spec says the matrix reaches ALL. The previous plan's Task 5 ruling 37 deferred it. This is the plan's one planned bank-1 growth.
-
-**Files:**
-- Modify:
-  - `chimera-engine/src/addr.rs`: `BlockRef::PrismAll`, with `ALL`, `specs`, `in_sound` true, `voice_reads` true, and `is_tone`.
-  - `chimera-engine/src/dsp/prism/params.rs`: `pub static PRISM_ALL_SPECS: [ParamSpec; 5]`, bipolar offsets with neutral 0 and the tone ids LEVEL, PAN, FINE, CUTOFF and RESO. `PrismParams` gains `all: AllOffsets`, and `settings()` adds them to each on tone in bank 2.
-  - `chimera-engine/src/storage/codes.rs`: disk code 45 `TONE_ALL`.
-  - The mod grid's PRISM destination list: `ALL LEVEL`, `ALL PAN`, `ALL FINE`, `ALL CUTOFF` and `ALL RESO`.
-  - `disk_codes_v1.txt` (append).
-- Test: `chimera-core/tests/prism_all_mod_test.rs` (new), `sound_codec_test.rs`, `disk_codes_test`, `nrpn_chart_test`, `block_test.rs` (`snapshot_is_small` ≤ 512)
-
-- [ ] **Step 1: Write the failing tests:**
-  - `all_route_moves_every_tone`: LFO → ALL CUTOFF. Every on tone's `settings().cutoff` is off its base by the same octaves, and an off tone is unaffected.
-  - `all_cutoff_mod_is_smooth`: the largest sample-to-sample change is < 0.05, as `cutoff_sweep_is_smooth` pins. The offset is added after the tone's 30 ms knob glide, so the modulation is not lagged.
-  - `a_sound_never_stores_all_offsets`: no code-45 block record in any encoded Sound.
-  - `tone_all_route_on_old_firmware`: a route to code 45 decoded by a build without it behaves as the existing unknown-destination test pins.
-  - `nrpn_unchanged`: `nrpn_v1.txt` gets no new line.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run. Expected: PASS. Bank-measure. **Expected bank-1 delta: about +500–700 B** (the specs table about 360 B; the rest in `BlockRef` arms). **STOP: report the exact bytes per set and per symbol to the owner before Task 9.** The commit stays on the branch for the owner to keep or drop. Commit `PRISM's matrix reaches ALL`.
+The owner deferred this on 2026-12-24 to keep bank 1 at or under its size: https://github.com/joegiralt/chimera/issues/137. ALL works on the knobs only; the matrix keeps PRISM's whole-Sound targets. ADR 0417 says so. Skip to Task 9.
 
 ### Task 9: The guide page
 
