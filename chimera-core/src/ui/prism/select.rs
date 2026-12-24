@@ -1,0 +1,154 @@
+// Copyright (C) 2026 Joe Giralt
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Which tone the pages edit: A to D, or ALL; TONE's turn and MIX +
+//! MINUS / PLUS's step.
+
+use super::hints::TONE_NAMES;
+use super::{CellWords, PrismCell};
+use crate::addr::BlockRead;
+use crate::addr::Tone;
+use crate::ui::UiState;
+use crate::ui::fmt::FmtBuf;
+use crate::ui::view::SlotCtx;
+use chimera_hal::{ButtonId, ButtonState, Controls};
+use core::fmt::Write;
+
+/// The tone the pages edit: one, or every tone at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToneSel {
+    One(Tone),
+    All,
+}
+
+impl ToneSel {
+    /// A to D, then ALL: TONE's order.
+    pub const ORDER: [ToneSel; 5] = [
+        ToneSel::One(Tone::A),
+        ToneSel::One(Tone::B),
+        ToneSel::One(Tone::C),
+        ToneSel::One(Tone::D),
+        ToneSel::All,
+    ];
+
+    /// Its place in `ORDER`.
+    pub const fn index(self) -> usize {
+        match self {
+            ToneSel::One(tone) => tone.index(),
+            ToneSel::All => 4,
+        }
+    }
+
+    /// MIX + PLUS: the next, ALL wrapping to A.
+    pub const fn next(self) -> ToneSel {
+        match self {
+            ToneSel::One(Tone::D) => ToneSel::All,
+            ToneSel::One(tone) => ToneSel::One(tone.next()),
+            ToneSel::All => ToneSel::One(Tone::A),
+        }
+    }
+
+    /// MIX + MINUS: the one before, A wrapping to ALL.
+    pub const fn prev(self) -> ToneSel {
+        match self {
+            ToneSel::One(Tone::A) => ToneSel::All,
+            ToneSel::One(tone) => ToneSel::One(tone.prev()),
+            ToneSel::All => ToneSel::One(Tone::D),
+        }
+    }
+
+    /// TONE's turn by `delta` detents, held at A and at ALL.
+    pub fn nudged(self, delta: i8) -> ToneSel {
+        let at = i16::try_from(self.index()).unwrap_or(0) + i16::from(delta);
+        let at = usize::try_from(at.max(0)).unwrap_or(0);
+        Self::ORDER.get(at).copied().unwrap_or(ToneSel::All)
+    }
+
+    /// The one tone, if it is one.
+    pub const fn tone(self) -> Option<Tone> {
+        match self {
+            ToneSel::One(tone) => Some(tone),
+            ToneSel::All => None,
+        }
+    }
+
+    /// Its word: `A` to `D`, or `ALL`.
+    pub fn letter(self) -> &'static str {
+        TONE_NAMES.get(self.index()).copied().unwrap_or_default()
+    }
+}
+
+/// The tone pages' UI state: never saved, as the operator's selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PrismUi {
+    pub sel: ToneSel,
+}
+
+impl PrismUi {
+    /// Tone A, at rest.
+    pub const NEW: PrismUi = PrismUi {
+        sel: ToneSel::One(Tone::A),
+    };
+}
+
+/// The dash an ALL cell reads where ALL can't edit.
+pub const DASH: &str = "\u{2014}";
+
+/// `cell`'s words under `ctx` on `sound`.
+pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, _sound: &dyn BlockRead) -> CellWords {
+    let (mut label, mut value) = (FmtBuf::new(), FmtBuf::new());
+    let level = match cell {
+        PrismCell::Tone => {
+            let _ = label.write_str("TONE");
+            let _ = value.write_str(ctx.prism.sel.letter());
+            let at = u8::try_from(ctx.prism.sel.index()).unwrap_or(0);
+            f32::from(at) / 4.0
+        }
+        PrismCell::All(id, half) => {
+            let spec = crate::block::find_spec(half.block(Tone::A).specs(), id);
+            let _ = label.write_str(spec.map_or("", |spec| spec.label));
+            let _ = value.write_str(DASH);
+            0.0
+        }
+    };
+    CellWords {
+        label,
+        value,
+        level,
+    }
+}
+
+/// Selects `sel`: its cells start at its own values, as a new pad's do.
+fn select(ui: &mut UiState, sel: ToneSel) {
+    if ui.prism.sel == sel {
+        return;
+    }
+    ui.prism.sel = sel;
+    ui.snap_display();
+}
+
+/// A turn of `delta` on `cell`: TONE's stops at A and at ALL.
+pub(super) fn turn(ui: &mut UiState, cell: PrismCell, delta: i8) -> bool {
+    match cell {
+        PrismCell::Tone => select(ui, ui.prism.sel.nudged(delta)),
+        PrismCell::All(..) => {}
+    }
+    true
+}
+
+/// MIX + MINUS / PLUS on a tone page steps the tone, wrapping.
+pub(super) fn keys(ui: &mut UiState, controls: &dyn Controls) -> bool {
+    let down = |button| controls.button_state(button);
+    if !matches!(
+        down(ButtonId::Mix),
+        ButtonState::Pressed | ButtonState::Held
+    ) {
+        return false;
+    }
+    if down(ButtonId::Plus) == ButtonState::Pressed {
+        select(ui, ui.prism.sel.next());
+    } else if down(ButtonId::Minus) == ButtonState::Pressed {
+        select(ui, ui.prism.sel.prev());
+    }
+    true
+}

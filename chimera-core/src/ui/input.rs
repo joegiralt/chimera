@@ -440,9 +440,8 @@ impl UiState {
                     let n = self.sel_route.index() as i32 + i32::from(delta);
                     let last = RouteId::ALL.len() as i32 - 1;
                     self.select_route(RouteId::ALL[n.clamp(0, last) as usize]);
-                } else if v == View::SelectTone {
-                    // A turn stops at A and D.
-                    self.select_tone(self.sel_tone.nudged(delta));
+                } else if let View::Prism { cell, .. } = v {
+                    crate::bank2::prism::turn(self, cell, delta);
                 } else if let Some(a) = v.addr() {
                     // A fine turn changes the step, never the guards.
                     if self.turn_window(at, a, delta, shift)
@@ -476,14 +475,9 @@ impl UiState {
                     self.select_pad(at, pad.prev());
                     self.pad_edited();
                 }
-            // MIX + MINUS / PLUS on a tone's page steps the tone, wrapping.
-            } else if shift && def.edits_tone() {
-                if step(ButtonId::Plus) {
-                    self.select_tone(self.sel_tone.next());
-                } else if step(ButtonId::Minus) {
-                    self.select_tone(self.sel_tone.prev());
-                }
-            // MIX + Plus/Minus: prime/un-prime parameter for modulation
+            // MIX + MINUS / PLUS on a tone's page: bank 2's.
+            } else if def.edits_tone() && crate::bank2::prism::keys(self, controls) {
+                // MIX + Plus/Minus: prime/un-prime parameter for modulation
             } else if shift {
                 let at = self.active_part;
                 let plus = controls.button_state(ButtonId::Plus) == ButtonState::Pressed;

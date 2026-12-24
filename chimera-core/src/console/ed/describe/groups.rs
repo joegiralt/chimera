@@ -136,7 +136,7 @@ impl Group {
             Group::Route(r) => c.route = r,
             Group::Reverb(t) => c.rev = t,
             Group::Delay(s) => c.delay_sync = s.played(),
-            Group::Tone(tone) => c.tone = tone,
+            Group::Tone(tone) => c.prism.sel = crate::ui::prism::ToneSel::One(tone),
         }
         c
     }
@@ -163,7 +163,7 @@ impl Group {
             | View::SelectOp
             | View::SelectPad
             | View::SelectRoute
-            | View::SelectTone
+            | View::Prism { .. }
             | View::Legacy { .. }
             | View::Text { .. } => None,
         }

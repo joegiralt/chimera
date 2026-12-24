@@ -3,7 +3,7 @@
 
 use super::T;
 use super::source::SourceState;
-use crate::addr::{BlockRead, BlockRef, Op, Tone};
+use crate::addr::{BlockRead, BlockRef, Op};
 use crate::dsp::algo::kinds::OpKind;
 use crate::dsp::algo::params::AlgoOpParams;
 use crate::dsp::algo::plan::OPS;
@@ -120,9 +120,9 @@ pub struct SlotCtx {
     /// A DRUM Part's pages: `kind` is the pad's, and FLT › MOD's SEM
     /// OUTPUT the pad's MODE.
     pub drum: bool,
-    /// PRISM's selected tone: what `SelectedTone` edits. The UI's
+    /// PRISM's tone pages: the tone `SelectedTone` edits. The UI's
     /// (`UiState::ctx`), tone A elsewhere.
-    pub tone: Tone,
+    pub prism: crate::ui::prism::PrismUi,
 }
 
 impl SlotCtx {
@@ -187,7 +187,7 @@ impl SlotCtx {
                 }),
             route: RouteId::ALL[0],
             drum: false,
-            tone: Tone::A,
+            prism: crate::ui::prism::PrismUi::NEW,
         }
     }
 

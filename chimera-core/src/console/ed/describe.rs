@@ -340,7 +340,7 @@ fn axis_of(b: SlotBinding) -> Option<Axis> {
         | SlotBinding::SelectOp
         | SlotBinding::SelectPad
         | SlotBinding::SelectRoute
-        | SlotBinding::SelectTone
+        | SlotBinding::Prism(_)
         | SlotBinding::Legacy(_) => return None,
     })
 }
@@ -415,7 +415,9 @@ impl PanelName {
             PanelName::Tone(tone) => {
                 Round::Shared.prefix(w)?;
                 w.write_str(TONE_NAME.get())?;
-                let name = view::TONE_NAMES.get(tone.index()).copied();
+                let name = crate::ui::prism::hints::TONE_NAMES
+                    .get(tone.index())
+                    .copied();
                 return w.write_str(name.unwrap_or_default());
             }
             PanelName::Page(short, r) => (r, short),

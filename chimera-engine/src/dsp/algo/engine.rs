@@ -50,10 +50,13 @@ pub struct FormantView {
     pub skirt: Skirts,
     /// A voice of the Part sounds; else the view is the stored params'.
     pub sounding: bool,
+    /// A PRISM Part's sounding tones, every voice's (`N OF M TONES`).
+    pub tones: u8,
 }
 
 // The audio publishes a view a Part and the UI copies one a frame: the
-// SKIRTs ride in the padding after `sounding` (private #493).
+// SKIRTs and a PRISM Part's tones ride in the padding after `sounding`
+// (private #493).
 const _: () = assert!(
     core::mem::size_of::<FormantView>() == 52,
     "the SKIRTs fit the view's padding"

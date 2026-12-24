@@ -92,7 +92,7 @@ pub fn tonal_note(addr: ParamAddr, ctx: &SlotCtx) -> Option<crate::project::Line
         PadMachine::Machine(m) => m,
         PadMachine::None => {
             let mut out = None;
-            crate::bank2::ui_door(|u| u.notes(crate::ui::notes::Ask::NonePlays(&mut out)));
+            crate::bank2::notes(crate::ui::notes::Ask::NonePlays(&mut out));
             return out;
         }
     };
@@ -166,13 +166,11 @@ pub fn ratio_note(addr: ParamAddr, sound: &Sound) -> Option<crate::project::Line
         return None;
     };
     let mut out = None;
-    crate::bank2::ui_door(|u| {
-        u.notes(crate::ui::notes::Ask::Ratio {
-            algo: sound.params.algo(),
-            op,
-            param: addr.param,
-            out: &mut out,
-        })
+    crate::bank2::notes(crate::ui::notes::Ask::Ratio {
+        algo: sound.params.algo(),
+        op,
+        param: addr.param,
+        out: &mut out,
     });
     out
 }
@@ -190,7 +188,7 @@ pub fn band_note(addr: Option<ParamAddr>, sound: &Sound, src: SourceState) -> Op
 /// (ADR 0292): the VCA column's words, bank 2's.
 pub fn matrix_hint(m: &crate::ui::mod_grid::MatrixState) -> crate::ui::hint::Hint {
     let mut out = None;
-    crate::bank2::ui_door(|u| u.notes(crate::ui::notes::Ask::Matrix(m, &mut out)));
+    crate::bank2::notes(crate::ui::notes::Ask::Matrix(m, &mut out));
     out.unwrap_or_else(|| m.hint())
 }
 

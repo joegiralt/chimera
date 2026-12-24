@@ -18,6 +18,7 @@ impl FormantView {
         bw_eff: [0.0; OPS],
         skirt: Skirts::S0,
         sounding: false,
+        tones: 0,
     };
 
     /// A voice's view, sounding: `(fc, bw_eff)` and SKIRT per operator.
@@ -27,6 +28,7 @@ impl FormantView {
             bw_eff: bands.map(|band| band.1),
             skirt: Skirts::of(skirt),
             sounding: true,
+            tones: 0,
         }
     }
 

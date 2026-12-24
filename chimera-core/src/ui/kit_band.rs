@@ -455,7 +455,7 @@ where
             ink,
             soft,
         };
-        crate::bank2::ui_door(|u| u.notes(blank));
+        crate::bank2::notes(blank);
         return;
     };
     let colour = |k| match k {

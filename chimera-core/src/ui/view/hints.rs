@@ -23,11 +23,6 @@ pub const ROUTE_FMT: ValFmt = ValFmt::OneBased(RouteId::ALL.len() as u8 - 1);
 
 /// MIX + MINUS / PLUS steps the pad on a pad's pages (ADR 0265).
 pub const PAD_HINT: Hint = &[Gesture("MIX + -/+", "PAD")];
-/// A PRISM tone page's cells: MIX + MINUS / PLUS steps the tone.
-pub const TONE_HINT: Hint = &[Gesture("MIX + -/+", "TONE")];
-
-/// TONE's letters, A–D.
-pub static TONE_NAMES: [&str; crate::addr::Tone::ALL.len()] = ["A", "B", "C", "D"];
 
 /// MIX + SEQ learns a CC on the cell (MIDI map spec § 4): every mappable
 /// cell's hint, but where the cell's own gesture leaves no room on the line.
@@ -142,7 +137,7 @@ pub(crate) fn heads_hint(
     part: crate::project::PartId,
 ) -> Option<Hint> {
     let mut out = None;
-    crate::bank2::ui_door(|u| u.notes(crate::ui::notes::Ask::Heads(p, part, &mut out)));
+    crate::bank2::notes(crate::ui::notes::Ask::Heads(p, part, &mut out));
     out
 }
 

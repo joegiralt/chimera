@@ -156,7 +156,7 @@ impl Renderer {
     /// touched (ADR 0303): bank 2's (`notes::key`); closed, nothing.
     pub(super) fn key_hint(f: &Frame) -> Option<hint::Hint> {
         let mut out = None;
-        crate::bank2::ui_door(|u| u.notes(crate::ui::notes::Ask::Key(f, &mut out)));
+        crate::bank2::notes(crate::ui::notes::Ask::Key(f, &mut out));
         out
     }
 

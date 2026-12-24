@@ -607,14 +607,19 @@ pub(crate) fn chorus(
     braid: &crate::ui::glyph::Braid,
 ) -> bool {
     let mut drew = false;
-    ui_door(|u| {
-        u.notes(crate::ui::notes::Ask::Chorus {
-            on,
-            braid,
-            drew: &mut drew,
-        })
+    notes(crate::ui::notes::Ask::Chorus {
+        on,
+        braid,
+        drew: &mut drew,
     });
     drew
+}
+
+/// `ui::notes`' answer to `a` through the UI door's `notes` entry (ADR
+/// 0292): one out-of-line call for every bank-1 asker. Closed, `false`.
+#[inline(never)]
+pub(crate) fn notes(a: crate::ui::notes::Ask<'_>) -> bool {
+    ui_door(|u| u.notes(a)).is_some()
 }
 
 /// MAX VOICES and RESERVE through the UI door's `voices` (ADR 0281): one
@@ -629,6 +634,63 @@ pub(crate) fn voices(a: crate::ui::part_voices::Ask<'_>) -> Option<()> {
 #[inline(never)]
 pub(crate) fn groups(a: crate::ui::kit_groups::Ask<'_>) -> Option<crate::ui::kit_groups::Said> {
     ui_door(|u| u.groups(a))
+}
+
+/// PRISM's tone pages' stubs (PRISM pictures plan): `ui::prism`'s answers
+/// through the door's `notes` entry; closed, none: no words, no hint,
+/// and no turn or key taken.
+pub mod prism {
+    use crate::addr::BlockRead;
+    use crate::ui::UiState;
+    use crate::ui::hint::Hint;
+    use crate::ui::prism::{Ask, CellWords, PrismCell};
+    use crate::ui::view::SlotCtx;
+    use chimera_hal::Controls;
+
+    /// `cell`'s words under `ctx` on the Sound's blocks `sound`.
+    pub fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> Option<CellWords> {
+        let mut out = None;
+        super::notes(crate::ui::notes::Ask::Prism(Ask::Words {
+            cell,
+            ctx,
+            sound,
+            out: &mut out,
+        }));
+        out
+    }
+
+    /// The band's hint on a tone page's cell.
+    pub fn hint(ctx: &SlotCtx) -> Option<Hint> {
+        let mut out = None;
+        super::notes(crate::ui::notes::Ask::Prism(Ask::Hint {
+            ctx,
+            out: &mut out,
+        }));
+        out
+    }
+
+    /// A turn of `delta` on `cell`: whether bank 2 took it.
+    pub fn turn(ui: &mut UiState, cell: PrismCell, delta: i8) -> bool {
+        let mut out = false;
+        super::notes(crate::ui::notes::Ask::Prism(Ask::Turn {
+            ui,
+            cell,
+            delta,
+            out: &mut out,
+        }));
+        out
+    }
+
+    /// This frame's keys on a tone page: whether bank 2 took them.
+    pub fn keys(ui: &mut UiState, controls: &dyn Controls) -> bool {
+        let mut out = false;
+        super::notes(crate::ui::notes::Ask::Prism(Ask::Keys {
+            ui,
+            controls,
+            out: &mut out,
+        }));
+        out
+    }
 }
 
 /// The feel's stubs (ADR 0279): `ui::feel`'s answer through the door's

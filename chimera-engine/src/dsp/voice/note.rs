@@ -165,6 +165,18 @@ impl Voice {
         }
     }
 
+    /// A PRISM voice's sounding tones.
+    pub fn sounding_tones(&self) -> Option<u8> {
+        match &self.slot {
+            EngineSlot::Prism(prism) => Some(prism.sounding_tones()),
+            EngineSlot::Algo(_)
+            | EngineSlot::Modal(_)
+            | EngineSlot::Tape(_)
+            | EngineSlot::Va(_)
+            | EngineSlot::Drum(_) => None,
+        }
+    }
+
     /// What a PRISM voice's tones bill now (`PrismEngine::cost`).
     pub fn prism_cost(&self) -> Option<Cost> {
         match &self.slot {

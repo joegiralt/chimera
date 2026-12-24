@@ -24,11 +24,9 @@ pub enum Bank2Chain {
 /// A chain from bank 2 (`block_registry::chain_of`); closed, none.
 fn door_chain(which: Bank2Chain) -> Option<&'static ChainDef2> {
     let mut out = None;
-    crate::bank2::ui_door(|u| {
-        u.notes(crate::ui::notes::Ask::Chain {
-            which,
-            out: &mut out,
-        })
+    crate::bank2::notes(crate::ui::notes::Ask::Chain {
+        which,
+        out: &mut out,
     });
     out
 }

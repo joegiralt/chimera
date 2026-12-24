@@ -42,7 +42,7 @@ impl UiState {
             ..ctx.on_source(self.src.state(self.active_part, base, &self.project))
         }
         .on_route(self.sel_route);
-        ctx.tone = self.sel_tone;
+        ctx.prism = self.prism;
         let ctx = match PartChain::of(sound) {
             PartChain::Drum => ctx.on_drum(),
             PartChain::Algo

@@ -3,7 +3,7 @@
 
 //! PRISM's pages (PRISM firmware plan Task 7): TONES · FLT · AMP · MOD,
 //! TONES' pages editing the selected tone, MIX + MINUS / PLUS stepping it
-//! A to D and round, and each tone cell's band saying so.
+//! A to D, ALL and round, and each tone cell's band saying so.
 
 mod common;
 mod screen;
@@ -18,6 +18,8 @@ use chimera_core::project::PartId;
 use chimera_core::ui::UiState;
 use chimera_core::ui::block_def::{BlockDef, Half, SlotBinding};
 use chimera_core::ui::nav::PartChain;
+use chimera_core::ui::prism::ToneSel;
+use chimera_core::ui::prism::hints::TONE_HINT;
 use chimera_core::ui::view::{self, View};
 use chimera_hal::{ButtonId, EncoderId};
 use screen::{Input, feed, load_init, page_def_id, stack_ui, tap};
@@ -93,19 +95,25 @@ fn every_tone_param_is_on_a_page() {
 fn mix_steps_tones_and_wraps() {
     let mut ui = prism();
     let home = page_def_id(&ui);
-    assert_eq!(ui.selected_tone(), Tone::A);
-    for want in [Tone::B, Tone::C, Tone::D, Tone::A] {
+    assert_eq!(ui.selected_tone(), ToneSel::One(Tone::A));
+    for want in [
+        ToneSel::One(Tone::B),
+        ToneSel::One(Tone::C),
+        ToneSel::One(Tone::D),
+        ToneSel::All,
+        ToneSel::One(Tone::A),
+    ] {
         mix(&mut ui, ButtonId::Plus);
         assert_eq!(ui.selected_tone(), want, "PLUS");
         assert_eq!(page_def_id(&ui), home, "the page stays");
     }
     mix(&mut ui, ButtonId::Minus);
-    assert_eq!(ui.selected_tone(), Tone::D, "A wraps back to D");
+    assert_eq!(ui.selected_tone(), ToneSel::All, "A wraps back to ALL");
     // Every TONES page steps it, not only HOME.
     tap(&mut ui, ButtonId::Edit);
     assert_ne!(page_def_id(&ui), home);
     mix(&mut ui, ButtonId::Plus);
-    assert_eq!(ui.selected_tone(), Tone::A, "on WAVE too");
+    assert_eq!(ui.selected_tone(), ToneSel::One(Tone::A), "on WAVE too");
 }
 
 #[test]
@@ -140,7 +148,7 @@ fn tone_hint_shows_on_tone_cells() {
             }
             assert_eq!(
                 view::cell_words(def, &shown, &ctx).hint(),
-                view::TONE_HINT,
+                TONE_HINT,
                 "{} cell {cell}",
                 def.short
             );
@@ -149,7 +157,7 @@ fn tone_hint_shows_on_tone_cells() {
     // FLT's cells are the Sound's: no tone step there.
     let flt = PartChain::Prism.def().blocks[1].def;
     let shown = view::view(flt, 0, &ctx);
-    assert_ne!(view::cell_words(flt, &shown, &ctx).hint(), view::TONE_HINT);
+    assert_ne!(view::cell_words(flt, &shown, &ctx).hint(), TONE_HINT);
 }
 
 #[test]
@@ -204,7 +212,7 @@ fn every_cell_turns_on_every_tone_and_the_sound_plays() {
         })
     };
     for tone in Tone::ALL {
-        assert_eq!(ui.selected_tone(), tone);
+        assert_eq!(ui.selected_tone(), ToneSel::One(tone));
         for def in &pages {
             assert_eq!(page_def_id(&ui), def.id, "{tone:?} {}", def.short);
             for (cell, &enc) in encoders.iter().enumerate() {

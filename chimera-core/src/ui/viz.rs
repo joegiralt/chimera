@@ -159,13 +159,11 @@ pub fn algo_diagram<D>(
             }
         }
     }
-    crate::bank2::ui_door(|u| {
-        u.notes(crate::ui::notes::Ask::Loops {
-            on: &mut crate::ui::tape_strip::On(d),
-            algo,
-            at: &l,
-            links,
-        })
+    crate::bank2::notes(crate::ui::notes::Ask::Loops {
+        on: &mut crate::ui::tape_strip::On(d),
+        algo,
+        at: &l,
+        links,
     });
     for (op, &label) in crate::part::NUMERALS[1..=OPS].iter().enumerate() {
         let (x, y) = l.pos[op];

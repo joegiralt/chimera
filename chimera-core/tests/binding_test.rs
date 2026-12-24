@@ -34,7 +34,7 @@ fn every_part_slot_resolves_to_a_spec() {
                 | SlotBinding::SelectOp
                 | SlotBinding::SelectPad
                 | SlotBinding::SelectRoute
-                | SlotBinding::SelectTone
+                | SlotBinding::Prism(_)
                 | SlotBinding::FilterPanel(_)
                 | SlotBinding::PadFilterPanel(_)
                 | SlotBinding::FxPanel(_)

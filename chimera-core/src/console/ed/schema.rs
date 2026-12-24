@@ -349,7 +349,7 @@ const fn pad_binding(b: SlotBinding) -> bool {
         | SlotBinding::ReverbPanel(..)
         | SlotBinding::SelectedRing(_)
         | SlotBinding::SelectedTone(..)
-        | SlotBinding::SelectTone
+        | SlotBinding::Prism(_)
         | SlotBinding::Orbit(_) => false,
     }
 }
@@ -383,7 +383,7 @@ const fn part_binding(b: SlotBinding) -> bool {
         | SlotBinding::ReverbPanel(..)
         | SlotBinding::SelectedRing(_)
         | SlotBinding::SelectedTone(..)
-        | SlotBinding::SelectTone
+        | SlotBinding::Prism(_)
         | SlotBinding::Orbit(_) => false,
     }
 }

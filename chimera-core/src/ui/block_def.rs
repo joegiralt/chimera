@@ -195,8 +195,9 @@ pub enum SlotBinding {
     SelectedRoute(ParamId),
     /// A param of PRISM's selected tone, in its `Half`'s block.
     SelectedTone(ParamId, Half),
-    /// PRISM's TONE: the selected tone itself.
-    SelectTone,
+    /// A tone page's own cell (TONE, ALL's), bank 2's words and turns
+    /// (`ui::prism`); its label is the slot's override.
+    Prism(crate::ui::prism::PrismCell),
 }
 
 /// Which of a PRISM tone's two blocks a cell edits: its sound (TONE) or
@@ -297,10 +298,10 @@ impl ParamSlot {
         }
     }
 
-    pub const fn select_tone() -> Self {
+    pub const fn prism(cell: crate::ui::prism::PrismCell, label: &'static &'static str) -> Self {
         Self {
-            binding: SlotBinding::SelectTone,
-            label_override: None,
+            binding: SlotBinding::Prism(cell),
+            label_override: Some(label),
         }
     }
 
@@ -426,7 +427,7 @@ impl ParamSlot {
             | SlotBinding::SelectOp
             | SlotBinding::SelectPad
             | SlotBinding::SelectRoute
-            | SlotBinding::SelectTone
+            | SlotBinding::Prism(_)
             | SlotBinding::PadFilterPanel(_)
             | SlotBinding::Legacy(_)
             | SlotBinding::FilterPanel(_)
@@ -458,12 +459,12 @@ impl ParamSlot {
             | SlotBinding::ReverbPanel(..)
             | SlotBinding::Legacy(_)
             | SlotBinding::Machine(_)
-            | SlotBinding::Knob(_) => "--",
+            | SlotBinding::Knob(_)
+            | SlotBinding::Prism(_) => "--",
             SlotBinding::Source => "SOURCE",
             SlotBinding::SelectOp => "OP",
             SlotBinding::SelectPad => "PAD",
             SlotBinding::SelectRoute => "ROUTE",
-            SlotBinding::SelectTone => "TONE",
             SlotBinding::OpPanel(_, k) => crate::ui::op_page::table_cell(k).map_or("--", |c| c.1),
             SlotBinding::Param(_)
             | SlotBinding::SelectedOp(_)
@@ -490,7 +491,8 @@ impl ParamSlot {
             SlotBinding::SelectOp => ValFmt::OneBased(Op::ALL.len() as u8 - 1),
             SlotBinding::SelectRoute => crate::ui::view::ROUTE_FMT,
             SlotBinding::SelectPad => ValFmt::Names(&crate::ui::view::PAD_NUMBERS),
-            SlotBinding::SelectTone => ValFmt::Names(&crate::ui::view::TONE_NAMES),
+            // A to D and ALL; the words are bank 2's.
+            SlotBinding::Prism(_) => ValFmt::OneBased(4),
             SlotBinding::Legacy(fmt) => *fmt,
             SlotBinding::Param(_)
             | SlotBinding::SelectedOp(_)
@@ -541,7 +543,7 @@ impl BlockDef {
         self.params.iter().any(|slot| {
             matches!(
                 slot.binding,
-                SlotBinding::SelectTone | SlotBinding::SelectedTone(..)
+                SlotBinding::Prism(_) | SlotBinding::SelectedTone(..)
             )
         })
     }

@@ -142,6 +142,8 @@ pub enum Ask<'a> {
         braid: &'a crate::ui::glyph::Braid,
         drew: &'a mut bool,
     },
+    /// PRISM's tone pages (`ui::prism`).
+    Prism(crate::ui::prism::Ask<'a>),
     /// `op_inset::band`: operator `op`'s envelope, inset and band key.
     OpBand {
         algo: &'a AlgoParams,
@@ -226,6 +228,7 @@ pub(crate) fn ask_in(a: Ask<'_>) {
             op,
             out,
         } => *out = op_inset::band(algo, live, op),
+        Ask::Prism(a) => crate::ui::prism::ask_in(a),
     }
 }
 

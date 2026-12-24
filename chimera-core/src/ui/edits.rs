@@ -285,18 +285,8 @@ impl UiState {
     }
 
     /// PRISM's selected tone, the one the tone pages edit.
-    pub fn selected_tone(&self) -> crate::addr::Tone {
-        self.sel_tone
-    }
-
-    /// Selects `tone`: its cells start at its own values, as a new pad's
-    /// do.
-    pub fn select_tone(&mut self, tone: crate::addr::Tone) {
-        if self.sel_tone == tone {
-            return;
-        }
-        self.sel_tone = tone;
-        self.snap_display();
+    pub fn selected_tone(&self) -> crate::ui::prism::ToneSel {
+        self.prism.sel
     }
 
     /// The selected pad's route the route cells edit.

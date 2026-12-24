@@ -3,7 +3,7 @@
 
 //! PRISM's chain: TONES · FLT · AMP · MOD (PRISM plan Task 7). TONES'
 //! pages edit the selected tone (`SlotBinding::SelectedTone`), MIX + MINUS
-//! / PLUS stepping it A to D. Bank 2's: `bank2.x` links this module there,
+//! / PLUS stepping it A to D and ALL (`ui::prism`). Bank 2's: `bank2.x` links this module there,
 //! and bank 1 reaches the chain only through the UI door
 //! (`notes::Ask::Chain`); closed, a PRISM Part is on
 //! `block_registry::PRISM_CLOSED_CHAIN`.
@@ -17,6 +17,7 @@ use crate::dsp::prism::params::{ModParams, ToneParams};
 use crate::ui::block_def::{BlockDef, ChainBlock, ChainDef2, Half, ParamSlot, VizType};
 use crate::ui::nav::Bank2Chain;
 use crate::ui::page::PageLayout;
+use crate::ui::prism::PrismCell;
 
 const fn tone(id: ParamId) -> ParamSlot {
     ParamSlot::selected_tone(id, Half::Tone)
@@ -30,7 +31,7 @@ const fn tmod(id: ParamId) -> ParamSlot {
 /// last. Read only at compile time: the bytes reach the build through
 /// `WORDS` alone, a named static `bank2.x` places with the pages (a
 /// literal would be bank 1's unnamed rodata).
-const TEXT: [&str; 19] = [
+const TEXT: [&str; 20] = [
     "Tones",
     "HOME",
     "Tone Wave",
@@ -50,6 +51,7 @@ const TEXT: [&str; 19] = [
     "Tone LFO Fade",
     "FADE",
     "TONES",
+    "TONE",
 ];
 
 /// Word `at` of `TEXT`, or "" past its end.
@@ -114,12 +116,15 @@ const fn page(id: u16, at: usize, params: [ParamSlot; 6]) -> BlockDef {
     }
 }
 
+/// TONE's label.
+static TONE: &str = word(19);
+
 /// HOME: which tone, its wave, level, key range and place.
 pub static PRISM_HOME: BlockDef = page(
     123,
     0,
     [
-        ParamSlot::select_tone(),
+        ParamSlot::prism(PrismCell::Tone, &TONE),
         tone(ToneParams::WAVE),
         tone(ToneParams::LEVEL),
         tone(ToneParams::LOW),

@@ -559,7 +559,10 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
       .text.*8VaEngine10render_max* .rodata.*8VaEngine10render_max*
       .text.*8VaEngine9render_fm* .rodata.*8VaEngine9render_fm*
       .text.*8VaEngine12render_phase* .rodata.*8VaEngine12render_phase*);\n";
-    let s6 = format!("{nimble}{prism}{prism_pages}{va_block}");
+    // PRISM's tone pages' words, turns and pictures (PRISM pictures plan,
+    // `notes::Ask::Prism`): `ui::prism`, text and rodata. An S6 group.
+    let prism_ui = "    *(.text.*12chimera_core2ui5prism* .rodata.*12chimera_core2ui5prism*);\n";
+    let s6 = format!("{nimble}{prism}{prism_pages}{prism_ui}{va_block}");
     let s4 = format!(
         "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}{self_update}"
     );

@@ -555,12 +555,10 @@ impl Renderer {
     #[inline(never)]
     fn off_page(&self, at: ParamAddr, stored: f32) -> f32 {
         let mut out = stored;
-        crate::bank2::ui_door(|u| {
-            u.notes(crate::ui::notes::Ask::Lane {
-                lanes: &self.lanes,
-                at,
-                out: &mut out,
-            })
+        crate::bank2::notes(crate::ui::notes::Ask::Lane {
+            lanes: &self.lanes,
+            at,
+            out: &mut out,
         });
         out
     }

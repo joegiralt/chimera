@@ -249,16 +249,21 @@ pub fn band_label(f: &Frame, view: &View) -> FmtBuf {
             Some(_) => crate::ui::notes::OpCells::Operator,
             None => crate::ui::notes::OpCells::Group,
         };
-        crate::bank2::ui_door(|u| {
-            u.notes(crate::ui::notes::Ask::OpLabel {
-                param,
-                page,
-                label: &mut label,
-            })
+        crate::bank2::notes(crate::ui::notes::Ask::OpLabel {
+            param,
+            page,
+            label: &mut label,
         });
         if !label.as_str().is_empty() {
             return label;
         }
+    }
+    // A tone page's own cell: its words, bank 2's.
+    if let View::Prism { cell, .. } = *view
+        && let Some(words) =
+            crate::bank2::prism::words(cell, &f.ctx, &f.parts[f.active_part.index()].sound.params)
+    {
+        return words.label;
     }
     let _ = label.write_str(view.label());
     if let View::Route {
