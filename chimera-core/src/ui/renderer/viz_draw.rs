@@ -358,6 +358,10 @@ impl Renderer {
                 lfo_glyph::draw_scope(display, &w, lfo_glyph::Dot::of(&w, f.lfo));
             }
             VizType::Pads => crate::ui::kit_band::draw(display, &f.pads),
+            VizType::Prism(picture) => {
+                let on = &mut crate::ui::tape_strip::On(display);
+                crate::bank2::prism::band(Some(on), f, &self.anim, picture);
+            }
             VizType::FxCurve => {
                 use crate::dsp::voice_fx::{look, params::Place};
                 let fx = &f.parts[f.active_part.index()].sound.params.fx;
@@ -578,6 +582,10 @@ impl Renderer {
                     ([0; 6], region::fold_keys(tp.into(), &bits))
                 }
                 VizType::Pads => ([0; 6], crate::ui::kit_band::key(&f.pads)),
+                VizType::Prism(picture) => (
+                    region::quantize_values(&self.anim),
+                    crate::bank2::prism::band(None, f, &self.anim, picture),
+                ),
                 // PIT's corner's key is 0 off PIT.
                 _ => ([0; 6], viz::live_key(f.scope) ^ f.tuner.key),
             },

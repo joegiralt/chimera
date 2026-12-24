@@ -669,7 +669,32 @@ pub mod prism {
         out
     }
 
+    /// Picture `picture` of `frame` onto `on` when given, its cells at
+    /// `anim`; its redraw key. Closed, nothing drawn, 0.
+    pub fn band(
+        on: Option<&mut dyn crate::ui::tape_strip::Paint>,
+        frame: &crate::ui::renderer::Frame<'_>,
+        anim: &[crate::ui::animation::AnimatedValue; 6],
+        picture: crate::ui::prism::picture::PrismPicture,
+    ) -> u32 {
+        let mut out = 0;
+        // A shorter borrow of the paint, for the ask.
+        let on: Option<&mut dyn crate::ui::tape_strip::Paint> = match on {
+            Some(paint) => Some(paint),
+            None => None,
+        };
+        super::notes(crate::ui::notes::Ask::Prism(Ask::Band {
+            on,
+            frame,
+            anim,
+            picture,
+            out: &mut out,
+        }));
+        out
+    }
+
     /// A turn of `delta` on `cell`: whether bank 2 took it.
+    #[inline(never)]
     pub fn turn(ui: &mut UiState, cell: PrismCell, delta: i8) -> bool {
         let mut out = false;
         super::notes(crate::ui::notes::Ask::Prism(Ask::Turn {
@@ -682,6 +707,7 @@ pub mod prism {
     }
 
     /// This frame's keys on a tone page: whether bank 2 took them.
+    #[inline(never)]
     pub fn keys(ui: &mut UiState, controls: &dyn Controls) -> bool {
         let mut out = false;
         super::notes(crate::ui::notes::Ask::Prism(Ask::Keys {

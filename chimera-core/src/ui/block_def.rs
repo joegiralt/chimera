@@ -89,6 +89,9 @@ pub enum VizType {
     /// DRUM's KIT: the twelve pads, each its machine's icon and choke
     /// group, the selected one framed, a sounding one lit.
     Pads,
+    /// A PRISM tone page's picture: bank 2's (`ui::prism::picture`);
+    /// closed, none.
+    Prism(crate::ui::prism::picture::PrismPicture),
 }
 
 impl VizType {
@@ -120,7 +123,8 @@ impl VizType {
             | VizType::Lfo(_)
             | VizType::FxCurve
             | VizType::Tuner
-            | VizType::Pads => None,
+            | VizType::Pads
+            | VizType::Prism(_) => None,
         }
     }
 }

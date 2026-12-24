@@ -15,7 +15,7 @@ use chimera_hal::{ButtonId, ButtonState, Controls};
 use core::fmt::Write;
 
 /// The tone the pages edit: one, or every tone at once.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Eq)]
 pub enum ToneSel {
     One(Tone),
     All,
@@ -31,7 +31,8 @@ impl ToneSel {
         ToneSel::All,
     ];
 
-    /// Its place in `ORDER`.
+    /// Its place in `ORDER`. Inlined: bank 1 compares selections.
+    #[inline(always)]
     pub const fn index(self) -> usize {
         match self {
             ToneSel::One(tone) => tone.index(),
@@ -75,6 +76,14 @@ impl ToneSel {
     /// Its word: `A` to `D`, or `ALL`.
     pub fn letter(self) -> &'static str {
         TONE_NAMES.get(self.index()).copied().unwrap_or_default()
+    }
+}
+
+/// One byte's compare: bank 1's contexts hold a selection.
+impl PartialEq for ToneSel {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        self.index() == other.index()
     }
 }
 

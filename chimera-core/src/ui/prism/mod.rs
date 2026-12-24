@@ -8,7 +8,9 @@
 //! stubs in `bank2::prism` answer nothing. Bank 1 matches only the outer
 //! `View::Prism` and `SlotBinding::Prism`, so a new cell adds no arm there.
 
+pub mod colour;
 pub mod hints;
+pub mod picture;
 pub mod select;
 
 pub use select::{PrismUi, ToneSel};
@@ -16,9 +18,12 @@ pub use select::{PrismUi, ToneSel};
 use crate::addr::BlockRead;
 use crate::block::ParamId;
 use crate::ui::UiState;
+use crate::ui::animation::AnimatedValue;
 use crate::ui::block_def::Half;
 use crate::ui::fmt::FmtBuf;
 use crate::ui::hint::Hint;
+use crate::ui::renderer::Frame;
+use crate::ui::tape_strip::Paint;
 use crate::ui::view::SlotCtx;
 use chimera_hal::Controls;
 
@@ -55,6 +60,15 @@ pub enum Ask<'a> {
         ctx: &'a SlotCtx,
         out: &'a mut Option<Hint>,
     },
+    /// Picture `picture` of `frame`, its cells at `anim`, onto `on` when
+    /// given; its redraw key into `out`.
+    Band {
+        on: Option<&'a mut dyn Paint>,
+        frame: &'a Frame<'a>,
+        anim: &'a [crate::ui::animation::AnimatedValue; 6],
+        picture: picture::PrismPicture,
+        out: &'a mut u32,
+    },
     /// A turn of `delta` on `cell`; `out` set when it was taken.
     Turn {
         ui: &'a mut UiState,
@@ -81,6 +95,20 @@ pub(crate) fn ask_in(a: Ask<'_>) {
             out,
         } => *out = Some(select::words(cell, ctx, sound)),
         Ask::Hint { ctx, out } => *out = Some(hints::band(ctx)),
+        Ask::Band {
+            on,
+            frame,
+            anim,
+            picture,
+            out,
+        } => {
+            *out = picture::band(
+                on,
+                frame,
+                &anim.each_ref().map(AnimatedValue::current),
+                picture,
+            )
+        }
         Ask::Turn {
             ui,
             cell,
