@@ -834,3 +834,23 @@ fn busy_draws_only_its_band() {
         }
     }
 }
+
+/// PRISM's `N OF M TONES` band follows the tones sounding: drawn
+/// incrementally over a frame already on screen, a change of N repaints it
+/// as a fresh draw would.
+#[test]
+fn prism_voices_band_follows_the_tones_sounding() {
+    use chimera_core::dsp::algo::engine::FormantView;
+    use chimera_core::ui::perf::PerfStats;
+    let audio = audio_fixture();
+    let scope = scope_fixture();
+    let mut ui = ui_for("prism_voices_tones");
+    let mut shown = Fb::new();
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    let mut views = [FormantView::NONE; chimera_core::hw::MAX_PARTS];
+    views[0].tones = 6;
+    ui.set_formant_views(&views);
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    let fresh = render_ui(&ui);
+    assert_eq!(shown.hash(), fresh.hash(), "the band shows 6 tones");
+}

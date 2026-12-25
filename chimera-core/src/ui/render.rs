@@ -344,7 +344,11 @@ impl UiState {
                         .as_ref()
                         .map_or_else(|| rev_clock_key(f), |o| o.key())
                         .into(),
-                    &[self.renderer.text_key(f, f.focus), u32::from(f.mix)],
+                    &[
+                        self.renderer.text_key(f, f.focus),
+                        u32::from(f.mix),
+                        u32::from(f.formant.tones) << 8,
+                    ],
                 ),
                 f.hints,
                 matches!(f.head, Head::Mix(_)),
