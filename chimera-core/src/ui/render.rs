@@ -346,9 +346,12 @@ impl UiState {
                         .into(),
                     &[
                         self.renderer.text_key(f, f.focus),
-                        u32::from(f.mix),
-                        // A carry's hint: its source and target.
-                        u32::from(f.formant.tones) << 8
+                        // VOICES' N OF M TONES: M's Sound, the tones
+                        // sounding and what admission holds back; a
+                        // carry's hint: its source and target.
+                        u32::from(f.mix) ^ f.parts[f.active_part.index()].sound.stamp().key(),
+                        u32::from(f.audio.map_or(0, |stats| stats.reserve)) << 16
+                            | u32::from(f.formant.tones) << 8
                             | f.ctx.prism.carrying.map_or(0, |from| {
                                 (1 + 8 * from.index() + f.ctx.prism.sel.index()) as u32
                             }),

@@ -934,3 +934,48 @@ fn prism_carry_hint_follows_the_carry_on_filter() {
         "B1 cancels",
     );
 }
+
+/// PRISM's `N OF M TONES` band follows the pool: drawn incrementally, a
+/// change in what admission holds back (`reserve`) changes M and
+/// repaints the band as a fresh draw would.
+#[test]
+fn prism_voices_band_follows_the_pool() {
+    use chimera_core::ui::perf::PerfStats;
+    let scope = scope_fixture();
+    let mut ui = ui_for("prism_voices_tones");
+    let mut shown = Fb::new();
+    let audio = audio_fixture();
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    let mut held = audio_fixture();
+    held.reserve = held.reserve.saturating_add(20_000);
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&held), &scope);
+    let mut fresh = Fb::new();
+    ui.render_with_audio(&mut fresh, &PerfStats::zero(), Some(&held), &scope);
+    assert_ne!(render_ui(&ui).hash(), fresh.hash(), "the reserve moves M");
+    assert_eq!(shown.hash(), fresh.hash(), "the band shows the new M");
+}
+
+/// The same band follows the Sound: tones turned off change M.
+#[test]
+fn prism_voices_band_follows_the_sound() {
+    use chimera_core::project::PartId;
+    use chimera_core::ui::perf::PerfStats;
+    let scope = scope_fixture();
+    let audio = audio_fixture();
+    let mut ui = ui_for("prism_voices_tones");
+    let mut shown = Fb::new();
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    let before = render_ui(&ui).hash();
+    let sound = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound;
+    let prism = sound.params.prism_mut().expect("a PRISM Sound");
+    for tone in prism.tones.iter_mut().skip(1) {
+        tone.on = false;
+    }
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    assert_ne!(render_ui(&ui).hash(), before, "one tone on moves M");
+    assert_eq!(
+        shown.hash(),
+        render_ui(&ui).hash(),
+        "the band shows the new M"
+    );
+}
