@@ -419,12 +419,13 @@ fn pitch_ticks_a_semitone_and_an_octave_inside_its_band() {
 #[test]
 fn pitch_on_all_lights_every_tones_nodes() {
     let canvas = pitch_of(seed(), ToneSel::All, 1);
-    // A big node (a 5 px row) in each bending tone's ink.
+    // A big node (a 5 px row, 3 px where the band's left edge clips it)
+    // in each bending tone's ink.
+    let left = plot(false).left;
     for tone in [Tone::A, Tone::C] {
-        let big = canvas
-            .rects
-            .iter()
-            .any(|rect| rect.2 == 5 && rect.3 == 1 && rect.4 == ink(tone));
+        let big = canvas.rects.iter().any(|rect| {
+            (rect.2 == 5 || (rect.2 == 3 && rect.0 == left)) && rect.3 == 1 && rect.4 == ink(tone)
+        });
         assert!(big, "{tone:?}");
     }
 }

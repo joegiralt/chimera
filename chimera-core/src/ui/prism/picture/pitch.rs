@@ -291,7 +291,8 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
             let start = time.x(note_off);
             let end = time.x(note_off + trace.env.t3).min(fx(right));
             let from = trace.env.release_from();
-            if from != 0.0 {
+            // A release past the band's end has no ray to draw.
+            if from != 0.0 && start < fx(right) {
                 let level = if focus == 4 { Level::Full } else { Level::Line };
                 let to = (px(end).max(px(start) + 1_i32), axis.mid);
                 ray(
@@ -302,10 +303,10 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
                     2,
                 );
             }
-            nodes(on, trace, (axis, time), lit);
+            nodes(on, band, trace, (axis, time), lit);
             if focus == 0 {
                 let y = px(axis.y(trace.env.cents(0.0)));
-                disc(on, (trace.nodes[0], y), 2, look.color);
+                disc(on, band, (trace.nodes[0], y), 2, look.color);
             }
             if reference.is_none() || look.picked {
                 let [first, second, third] = trace.nodes;
@@ -351,18 +352,20 @@ fn row(axis: CentsAxis, time: TimeAxis, env: PitchEnv, x: i32) -> Option<f32> {
     }
 }
 
-/// The design's `disc`: a dot of radius `radius` at `at`.
+/// The design's `disc`: a dot of radius `radius` at `at`, held inside
+/// `band` (the first node sits on its left edge).
 #[cfg_attr(
     target_os = "none",
     unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
-fn disc(on: &mut dyn Paint, (x, y): (i32, i32), radius: i32, color: Rgb565) {
+fn disc(on: &mut dyn Paint, band: Plot, (x, y): (i32, i32), radius: i32, color: Rgb565) {
     for row in -radius..=radius {
         let reach = (0_i32..=radius)
             .rev()
             .find(|&dx| 5_i32 * (dx * dx + row * row) <= 5_i32 * radius * radius + 3_i32 * radius)
             .unwrap_or(0_i32);
-        on.rect(x - reach, y + row, 2_i32 * reach + 1_i32, 1, color);
+        let row = (x - reach, y + row, 2_i32 * reach + 1_i32, 1_i32);
+        super::amp::clipped(on, band, row, color);
     }
 }
 
@@ -374,6 +377,7 @@ fn disc(on: &mut dyn Paint, (x, y): (i32, i32), radius: i32, color: Rgb565) {
 )]
 fn nodes(
     on: &mut dyn Paint,
+    band: Plot,
     trace: &Trace,
     (axis, time): (CentsAxis, TimeAxis),
     lit: Option<usize>,
@@ -386,7 +390,7 @@ fn nodes(
         } else {
             (1_i32, theme::INK2)
         };
-        disc(on, (x, px(y)), radius, color);
+        disc(on, band, (x, px(y)), radius, color);
     }
 }
 

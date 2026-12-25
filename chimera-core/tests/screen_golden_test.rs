@@ -718,9 +718,9 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_wave_all", 0xdd383095536eec1c),
     ("prism_wave_table", 0xf951a28d08956528),
     ("prism_wave_noise", 0x20774a68f7797f48),
-    ("prism_pitch", 0x541970315cf89b22),
-    ("prism_pitch_all", 0x48728aa2397d9784),
-    ("prism_pitch_off", 0xf03cc27d7ace2a28),
+    ("prism_pitch", 0x6699576756598eca),
+    ("prism_pitch_all", 0x420a4f2cba8a4c0b),
+    ("prism_pitch_off", 0x164b5dad65f0fcac),
     // FILTER, L1 and FADE on the glyph design's GLASS BELLPAD, tone A
     // (glyph design `G['FILTER']`, `lfoPage`, `G['FADE']`).
     ("prism_filter", 0xd09fbad70efe5533),

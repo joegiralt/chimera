@@ -405,7 +405,8 @@ pub fn ray(on: &mut dyn Paint, from: (i32, i32), to: (i32, i32), color: Rgb565, 
 }
 
 /// `text` on a cleared box at baseline `y`, from `x` (or ending there,
-/// `right`): legible over light.
+/// `right`, the box too: `x` may be the band's last column): legible
+/// over light.
 #[cfg_attr(
     target_os = "none",
     unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
@@ -413,7 +414,12 @@ pub fn ray(on: &mut dyn Paint, from: (i32, i32), to: (i32, i32), color: Rgb565, 
 pub fn box_text(on: &mut dyn Paint, text: &str, (x, y): (i32, i32), right: bool, color: Rgb565) {
     let width = label_width(text);
     let left = if right { x - width } else { x };
-    on.rect(left - 1_i32, y - 7_i32, width + 3_i32, 9, theme::BG);
+    let end = if right {
+        x + 1_i32
+    } else {
+        left + width + 2_i32
+    };
+    on.rect(left - 1_i32, y - 7_i32, end - left + 1_i32, 9, theme::BG);
     on.label(text, left, y, color);
 }
 
@@ -624,13 +630,15 @@ fn scope_column(
     }
     let seconds = fx(x - left) / fx(right - left) * window;
     let mid = fx(lay.mid);
+    // A loop's sample can overshoot full scale: held to the scope.
+    let held = |y: f32| y.clamp(fx(lay.top), fx(lay.base));
     for trace in traces.iter_mut().flatten() {
         if trace.dense {
             let band = (px(mid - trace.amp) + 1_i32, px(mid + trace.amp) - 1_i32);
             column.span(band, trace.look.color, Level::Faint);
             continue;
         }
-        let y = mid - trace.amp * trace.shape.at(trace.hz, seconds);
+        let y = held(mid - trace.amp * trace.shape.at(trace.hz, seconds));
         if let Some(fill) = trace.look.fill {
             fill_between(column, y, lay.mid, trace.look.color, fill);
         }
@@ -638,7 +646,10 @@ fn scope_column(
             for (at, ghost) in ghosts.iter_mut().enumerate() {
                 let sign = if at == 0 { 1.0_f32 } else { -1.0_f32 };
                 let hz = sounding_hz(&trace.tone, sign * f32::from(trace.tone.tone.random));
-                ghost.at(column, Some(mid - trace.amp * trace.shape.at(hz, seconds)));
+                ghost.at(
+                    column,
+                    Some(held(mid - trace.amp * trace.shape.at(hz, seconds))),
+                );
             }
         }
         trace.scope.at(column, Some(y));
