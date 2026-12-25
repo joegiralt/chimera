@@ -349,11 +349,15 @@ impl UiState {
                         // VOICES' N OF M TONES: M's Sound, the tones
                         // sounding and what admission holds back; a
                         // carry's hint: its source and target.
-                        u32::from(f.mix) ^ f.parts[f.active_part.index()].sound.stamp().key(),
+                        u32::from(f.mix)
+                            ^ f.parts
+                                .get(f.active_part.index())
+                                .map_or(0, |part| part.sound.stamp().key()),
                         u32::from(f.audio.map_or(0, |stats| stats.reserve)) << 16
                             | u32::from(f.formant.tones) << 8
                             | f.ctx.prism.carrying.map_or(0, |from| {
-                                (1 + 8 * from.index() + f.ctx.prism.sel.index()) as u32
+                                u32::try_from(1 + 8 * from.index() + f.ctx.prism.sel.index())
+                                    .unwrap_or(0)
                             }),
                     ],
                 ),
