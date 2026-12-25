@@ -18,8 +18,8 @@ use chimera_core::project::PartId;
 use chimera_core::ui::UiState;
 use chimera_core::ui::block_def::{BlockDef, Half, SlotBinding};
 use chimera_core::ui::nav::PartChain;
-use chimera_core::ui::prism::{PrismCell, ToneSel};
 use chimera_core::ui::prism::hints::TONE_HINT;
+use chimera_core::ui::prism::{PrismCell, ToneSel};
 use chimera_core::ui::view::{self, View};
 use chimera_hal::{ButtonId, EncoderId};
 use screen::{Input, feed, load_init, page_def_id, stack_ui, tap};
@@ -233,12 +233,7 @@ fn every_cell_turns_on_every_tone_and_the_sound_plays() {
                     let before = tone_of(&ui);
                     feed(&mut ui, Input::turn(enc, 1));
                     let after = tone_of(&ui);
-                    assert_ne!(
-                        after,
-                        before,
-                        "{tone:?} {} {kind:?}",
-                        def.short
-                    );
+                    assert_ne!(after, before, "{tone:?} {} {kind:?}", def.short);
                     if kind == PrismCell::Family {
                         assert!(after.0, "{tone:?}: FAMILY up turns the tone on");
                     }

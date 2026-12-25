@@ -326,7 +326,10 @@ fn amp_tags_clear_the_curves_handles_and_ticks() {
                     || tag.x + tag.width <= x
                     || y + height <= tag.y - 8
                     || tag.y <= y;
-                assert!(clear, "focus {focus}: {text} {tag:?} on a mark at {x},{y} {width}×{height}");
+                assert!(
+                    clear,
+                    "focus {focus}: {text} {tag:?} on a mark at {x},{y} {width}×{height}"
+                );
             }
         }
     }
@@ -379,7 +382,14 @@ fn boxes(screen: &Screen, texts: &[&str]) -> Vec<(String, TagBox)> {
         .filter(|word| texts.contains(&word.0.as_str()))
         .map(|(text, x, y, _)| {
             let width = label_width(text);
-            (text.clone(), TagBox { x: *x, y: *y, width })
+            (
+                text.clone(),
+                TagBox {
+                    x: *x,
+                    y: *y,
+                    width,
+                },
+            )
         })
         .collect()
 }
@@ -402,10 +412,7 @@ fn home_tags_clear_the_db_numbers_and_each_other() {
     }
     for tones in cases {
         for sel in [ToneSel::One(Tone::A), ToneSel::All] {
-            let (screen, band) = draw(
-                PrismPicture::Home,
-                &ctx(tones, sel, 0, PrismPicture::Home),
-            );
+            let (screen, band) = draw(PrismPicture::Home, &ctx(tones, sel, 0, PrismPicture::Home));
             let tags = boxes(&screen, &TAGS);
             assert!(tags.iter().any(|tag| tag.0 == "ALL"), "{:?}", screen.words);
             for (text, tag) in &tags {
@@ -601,7 +608,10 @@ fn fenv_hz_words_sit_clear_of_their_ticks() {
         let near = ticks
             .iter()
             .find(|&&tick| (baseline - 9..=*baseline).contains(&tick));
-        assert_eq!(near, None, "{hz} at baseline {baseline} beside its tick: reads as a minus");
+        assert_eq!(
+            near, None,
+            "{hz} at baseline {baseline} beside its tick: reads as a minus"
+        );
         assert!(
             ticks.iter().any(|&tick| tick == baseline + 1),
             "{hz} sits a row above its tick"

@@ -43,7 +43,9 @@ pub const FAMILIES: [Family; 8] = [
 ];
 
 /// Each family's name, in `FAMILIES`' order.
-static NAMES: [&str; 8] = ["BASIC", "ALGO", "VOX", "BELL", "KEYS", "PLUCK", "HIT", "NOISE"];
+static NAMES: [&str; 8] = [
+    "BASIC", "ALGO", "VOX", "BELL", "KEYS", "PLUCK", "HIT", "NOISE",
+];
 
 /// Each family's count of waves, in `FAMILIES`' order.
 static COUNTS: [u8; 8] = [5, 11, 2, 3, 2, 1, 1, 1];
@@ -68,7 +70,10 @@ pub static ORDER: [u8; WAVES] = [
 impl Family {
     /// Its place in `FAMILIES`.
     pub fn index(self) -> usize {
-        FAMILIES.iter().position(|&family| family == self).unwrap_or(0)
+        FAMILIES
+            .iter()
+            .position(|&family| family == self)
+            .unwrap_or(0)
     }
 
     pub fn name(self) -> &'static str {
@@ -78,7 +83,11 @@ impl Family {
     /// Its waves' first place in `ORDER` and their count.
     fn span(self) -> (usize, usize) {
         let index = self.index();
-        let first = COUNTS.iter().take(index).map(|&count| usize::from(count)).sum();
+        let first = COUNTS
+            .iter()
+            .take(index)
+            .map(|&count| usize::from(count))
+            .sum();
         let count = COUNTS.get(index).copied().map_or(0, usize::from);
         (first, count)
     }
@@ -173,7 +182,9 @@ pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> Ce
     let (mut label, mut value) = (FmtBuf::new(), FmtBuf::new());
     let is_family = cell == PrismCell::Family;
     let Some((on, wave)) = picked(ctx, sound) else {
-        label.write_str(if is_family { "ALL FAMILY" } else { "ALL WAVE" }).ok();
+        label
+            .write_str(if is_family { "ALL FAMILY" } else { "ALL WAVE" })
+            .ok();
         value.write_str(DASH).ok();
         return CellWords {
             label,

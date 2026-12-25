@@ -125,7 +125,10 @@ fn every_screen_colour_is_a_theme_token_or_a_grey() {
     for name in case_names() {
         for (at, &p) in render(name).px.iter().enumerate() {
             let neutral = (p >> 11) == (p & 31) && (p >> 6 & 31) == (p >> 11);
-            assert!(neutral || tokens.contains(&p) || lit(name, at), "{name}: {p:04x}");
+            assert!(
+                neutral || tokens.contains(&p) || lit(name, at),
+                "{name}: {p:04x}"
+            );
         }
     }
 }

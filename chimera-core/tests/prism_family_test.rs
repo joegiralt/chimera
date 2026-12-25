@@ -13,6 +13,7 @@ use chimera_core::dsp::prism::params::Wave;
 use chimera_core::params::EngineType;
 use chimera_core::project::PartId;
 use chimera_core::ui::UiState;
+use chimera_core::ui::block_registry::PRISM_WAVE;
 use chimera_core::ui::prism::family::{
     self, FAMILIES, Family, ORDER, WAVES, place, step_family, step_wave,
 };
@@ -20,7 +21,6 @@ use chimera_core::ui::prism::{PrismCell, ToneSel};
 use chimera_core::ui::view::{self, View};
 use chimera_hal::{ButtonId, EncoderId};
 use common::console_fake::{Fake, ask};
-use chimera_core::ui::block_registry::PRISM_WAVE;
 use screen::{Input, feed, load_init, page_def_id, stack_ui, tap};
 
 const P1: PartId = PartId::ALL[0];
@@ -42,11 +42,16 @@ fn order_holds_every_wave_once() {
     codes.sort_unstable();
     let every: Vec<u8> = (0..u8::try_from(WAVES).unwrap()).collect();
     assert_eq!(codes, every);
-    assert!(Wave::from_code(u8::try_from(WAVES).unwrap()).is_none(), "26 waves");
+    assert!(
+        Wave::from_code(u8::try_from(WAVES).unwrap()).is_none(),
+        "26 waves"
+    );
     let names: Vec<_> = FAMILIES.iter().map(|family| family.name()).collect();
     assert_eq!(
         names,
-        ["BASIC", "ALGO", "VOX", "BELL", "KEYS", "PLUCK", "HIT", "NOISE"]
+        [
+            "BASIC", "ALGO", "VOX", "BELL", "KEYS", "PLUCK", "HIT", "NOISE"
+        ]
     );
 }
 
@@ -110,7 +115,11 @@ fn the_wave_page_turns_family_and_wave() {
         }
     ));
     feed(&mut ui, Input::turn(EncoderId::A, -1));
-    assert_eq!(tone_a(&ui), (false, saw), "FAMILY's OFF: A off, its wave kept");
+    assert_eq!(
+        tone_a(&ui),
+        (false, saw),
+        "FAMILY's OFF: A off, its wave kept"
+    );
     feed(&mut ui, Input::turn(EncoderId::A, 1));
     assert_eq!(tone_a(&ui), (true, saw), "back on its own wave");
     feed(&mut ui, Input::turn(EncoderId::A, 1));

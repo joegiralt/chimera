@@ -17,8 +17,8 @@ use super::amp::{
     window,
 };
 use super::common::{
-    Column, DB_RANGE, DbAxis, Level, Look, TimeAxis, Zoom, add, chevron, db, db_ticks, fx,
-    TagBox, db_numbers_left, label_width, looks, push_number, px, scale_bar, stacked_tag,
+    Column, DB_RANGE, DbAxis, Level, Look, TagBox, TimeAxis, Zoom, add, chevron, db,
+    db_numbers_left, db_ticks, fx, label_width, looks, push_number, px, scale_bar, stacked_tag,
 };
 use super::{PictureCtx, Plot, ToneLook};
 use crate::ui::fmt::FmtBuf;
@@ -230,7 +230,9 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
     let mut tagged: [Option<TagBox>; 4] = [None; 4];
     for (index, slot) in layers.iter().enumerate() {
         let placed = tagged;
-        let Some(spot) = tagged.get_mut(index) else { continue };
+        let Some(spot) = tagged.get_mut(index) else {
+            continue;
+        };
         let Some(layer) = slot else { continue };
         let color = layer.look.color;
         if let (Some(y), true) = (layer.edge, layer.live) {
