@@ -179,7 +179,7 @@ impl Group {
 /// editor the tone's ON and WAVE, as they were before FAMILY folded ON
 /// in. `None` for any other binding.
 #[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.describe.cell"))]
-fn tone_cell(binding: SlotBinding, ctx: &SlotCtx, r: Round) -> Option<Option<Cell>> {
+fn tone_cell(binding: SlotBinding, ctx: &SlotCtx, round: Round) -> Option<Option<Cell>> {
     let SlotBinding::Prism(cell @ (PrismCell::Family | PrismCell::Wave)) = binding else {
         return None;
     };
@@ -194,7 +194,7 @@ fn tone_cell(binding: SlotBinding, ctx: &SlotCtx, r: Round) -> Option<Option<Cel
     let addr = ParamAddr::new(BlockRef::PrismTone(tone), id);
     Some(addr.spec().and_then(|spec| {
         Some(Cell::Param {
-            addr: EdAddr::shown(addr, r)?,
+            addr: EdAddr::shown(addr, round)?,
             label: spec.label,
             fmt: spec.fmt,
         })

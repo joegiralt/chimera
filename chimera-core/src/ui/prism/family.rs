@@ -161,6 +161,12 @@ fn picked(ctx: &SlotCtx, sound: &dyn BlockRead) -> Option<(bool, Wave)> {
     Some((block.get(ToneParams::ON) > 0.5, wave))
 }
 
+/// `at` of `of` as a knob's 0..1.
+fn share(at: usize, of: usize) -> f32 {
+    let to_f32 = |count: usize| f32::from(u8::try_from(count).unwrap_or(u8::MAX));
+    to_f32(at) / to_f32(of).max(1.0)
+}
+
 /// FAMILY's or WAVE's words: `WAVE · BELL 3 OF 3` (or `WAVE · OFF`) over
 /// the family's name or the wave's ident; on ALL the grid's blank.
 pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> CellWords {
@@ -186,10 +192,10 @@ pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> Ce
         value
             .write_str(if on { family(wave).name() } else { "OFF" })
             .ok();
-        position(on, wave) as f32 / FAMILIES.len() as f32
+        share(position(on, wave), FAMILIES.len())
     } else {
         value.write_str(wave.ident()).ok();
-        rank(wave) as f32 / (WAVES - 1) as f32
+        share(rank(wave), WAVES - 1)
     };
     CellWords {
         label,
