@@ -158,6 +158,7 @@ pub const DASH: &str = "--";
 pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> CellWords {
     let (mut label, mut value) = (FmtBuf::new(), FmtBuf::new());
     let level = match cell {
+        PrismCell::Family | PrismCell::Wave => return super::family::words(cell, ctx, sound),
         PrismCell::Tone => {
             label.write_str("TONE").ok();
             value.write_str(ctx.prism.sel.letter()).ok();
@@ -199,6 +200,7 @@ pub(super) fn turn(ui: &mut UiState, cell: PrismCell, delta: i8) -> bool {
     match cell {
         PrismCell::Tone => select(ui, ui.prism.sel.nudged(delta)),
         PrismCell::All(id, half) => all::turn(ui, half, id, delta),
+        PrismCell::Family | PrismCell::Wave => super::family::turn(ui, cell, delta),
     }
     true
 }

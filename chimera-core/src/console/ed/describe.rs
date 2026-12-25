@@ -334,7 +334,11 @@ fn axis_of(b: SlotBinding) -> Option<Axis> {
         SlotBinding::Knob(_) => Axis::Machine,
         SlotBinding::SelectedRoute(_) => Axis::Route,
         SlotBinding::ReverbPanel(..) => Axis::Reverb,
-        SlotBinding::SelectedTone(..) => Axis::Tone,
+        // FAMILY and WAVE are the tone's ON and WAVE to the editor.
+        SlotBinding::SelectedTone(..)
+        | SlotBinding::Prism(crate::ui::prism::PrismCell::Family | crate::ui::prism::PrismCell::Wave) => {
+            Axis::Tone
+        }
         SlotBinding::Empty
         | SlotBinding::SelectedOp(_)
         | SlotBinding::SelectOp

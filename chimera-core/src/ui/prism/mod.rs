@@ -11,6 +11,7 @@
 pub mod all;
 pub mod colour;
 pub mod copy;
+pub mod family;
 pub mod hints;
 pub mod picture;
 pub mod select;
@@ -37,6 +38,10 @@ pub enum PrismCell {
     Tone,
     /// A param of every tone at once: ALL selected.
     All(ParamId, Half),
+    /// FAMILY: OFF (the tone off) or the wave's family (`family`).
+    Family,
+    /// WAVE, walked in family order.
+    Wave,
 }
 
 /// What a `PrismCell` reads: the focus band's label, its value as the

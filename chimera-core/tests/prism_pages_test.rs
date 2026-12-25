@@ -18,7 +18,7 @@ use chimera_core::project::PartId;
 use chimera_core::ui::UiState;
 use chimera_core::ui::block_def::{BlockDef, Half, SlotBinding};
 use chimera_core::ui::nav::PartChain;
-use chimera_core::ui::prism::ToneSel;
+use chimera_core::ui::prism::{PrismCell, ToneSel};
 use chimera_core::ui::prism::hints::TONE_HINT;
 use chimera_core::ui::view::{self, View};
 use chimera_hal::{ButtonId, EncoderId};
@@ -73,6 +73,13 @@ fn every_tone_param_is_on_a_page() {
         for slot in &def.params {
             if let SlotBinding::SelectedTone(id, half) = slot.binding {
                 seen.insert((half == Half::Mod, id.0));
+            }
+            // FAMILY is ON (its OFF) and the wave's family; WAVE is WAVE.
+            if slot.binding == SlotBinding::Prism(PrismCell::Family) {
+                seen.insert((false, ToneParams::ON.0));
+            }
+            if let SlotBinding::Prism(PrismCell::Family | PrismCell::Wave) = slot.binding {
+                seen.insert((false, ToneParams::WAVE.0));
             }
         }
     }
@@ -216,6 +223,27 @@ fn every_cell_turns_on_every_tone_and_the_sound_plays() {
         for def in &pages {
             assert_eq!(page_def_id(&ui), def.id, "{tone:?} {}", def.short);
             for (cell, &enc) in encoders.iter().enumerate() {
+                if let SlotBinding::Prism(kind @ (PrismCell::Family | PrismCell::Wave)) =
+                    def.params[cell].binding
+                {
+                    let tone_of = |ui: &UiState| {
+                        let params = ui.project().part(P1).sound.params.prism().tone(tone);
+                        (params.on, params.wave)
+                    };
+                    let before = tone_of(&ui);
+                    feed(&mut ui, Input::turn(enc, 1));
+                    let after = tone_of(&ui);
+                    assert_ne!(
+                        after,
+                        before,
+                        "{tone:?} {} {kind:?}",
+                        def.short
+                    );
+                    if kind == PrismCell::Family {
+                        assert!(after.0, "{tone:?}: FAMILY up turns the tone on");
+                    }
+                    continue;
+                }
                 let Some(was) = read(&ui, def, cell) else {
                     continue;
                 };
@@ -225,11 +253,6 @@ fn every_cell_turns_on_every_tone_and_the_sound_plays() {
                 }
                 let now = read(&ui, def, cell);
                 assert_ne!(now, Some(was), "{tone:?} {} cell {cell}", def.short);
-                // WAVE's ON last turned off (tone A, on at INIT): on again.
-                let on = SlotBinding::SelectedTone(ToneParams::ON, Half::Tone);
-                if def.params[cell].binding == on && now == Some(0.0) {
-                    feed(&mut ui, Input::turn(enc, 1));
-                }
             }
             tap(&mut ui, ButtonId::Edit);
         }

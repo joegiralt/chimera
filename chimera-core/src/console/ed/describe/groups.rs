@@ -5,7 +5,9 @@ use core::fmt::{self, Write};
 
 use super::super::EdAddr;
 use super::super::schema::Round;
-use crate::addr::{Op, Tone};
+use crate::addr::{BlockRef, Op, ParamAddr, Tone};
+use crate::dsp::prism::params::ToneParams;
+use crate::ui::prism::{PrismCell, ToneSel};
 use crate::dsp::algo::kinds::OpKind;
 use crate::dsp::delay::DelaySync;
 use crate::dsp::drum::sound::RouteId;
@@ -16,7 +18,7 @@ use crate::dsp::modulator::{EnvSlot, LfoSlot};
 use crate::dsp::reverb::ReverbType;
 use crate::dsp::tape_engine::params::TapeMachine;
 use crate::dsp::voice_fx::params::FxType;
-use crate::ui::block_def::BlockDef;
+use crate::ui::block_def::{BlockDef, SlotBinding};
 use crate::ui::reverb_panel;
 use crate::ui::view::{self, EnvKind, LfoKind, SlotCtx, View};
 
@@ -148,6 +150,9 @@ impl Group {
         if axis_of(slot.binding)? != self.axis() {
             return None;
         }
+        if let Some(cell) = tone_cell(slot.binding, ctx, r) {
+            return cell;
+        }
         match view::view(def, i, ctx) {
             View::Param {
                 addr, label, fmt, ..
@@ -168,6 +173,32 @@ impl Group {
             | View::Text { .. } => None,
         }
     }
+}
+
+/// FAMILY and WAVE, the tone page cells that are no plain param: to the
+/// editor the tone's ON and WAVE, as they were before FAMILY folded ON
+/// in. `None` for any other binding.
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bank2_ed.describe.cell"))]
+fn tone_cell(binding: SlotBinding, ctx: &SlotCtx, r: Round) -> Option<Option<Cell>> {
+    let SlotBinding::Prism(cell @ (PrismCell::Family | PrismCell::Wave)) = binding else {
+        return None;
+    };
+    let id = if cell == PrismCell::Family {
+        ToneParams::ON
+    } else {
+        ToneParams::WAVE
+    };
+    let ToneSel::One(tone) = ctx.prism.sel else {
+        return Some(None);
+    };
+    let addr = ParamAddr::new(BlockRef::PrismTone(tone), id);
+    Some(addr.spec().and_then(|spec| {
+        Some(Cell::Param {
+            addr: EdAddr::shown(addr, r)?,
+            label: spec.label,
+            fmt: spec.fmt,
+        })
+    }))
 }
 
 /// Group `i`, in the order a page lists them.

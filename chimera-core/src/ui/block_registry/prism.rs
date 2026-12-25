@@ -32,7 +32,7 @@ const fn tmod(id: ParamId) -> ParamSlot {
 /// last. Read only at compile time: the bytes reach the build through
 /// `WORDS` alone, a named static `bank2.x` places with the pages (a
 /// literal would be bank 1's unnamed rodata).
-const TEXT: [&str; 20] = [
+const TEXT: [&str; 21] = [
     "Tones",
     "HOME",
     "Tone Wave",
@@ -53,6 +53,7 @@ const TEXT: [&str; 20] = [
     "FADE",
     "TONES",
     "TONE",
+    "FAMILY",
 ];
 
 /// Word `at` of `TEXT`, or "" past its end.
@@ -127,6 +128,12 @@ const fn tall(id: u16, at: usize, picture: PrismPicture, params: [ParamSlot; 6])
 /// TONE's label.
 static TONE: &str = word(19);
 
+/// FAMILY's label: OFF (the tone off) or the wave's family.
+static FAMILY: &str = word(20);
+
+/// WAVE's label: the WAVE page's short name.
+static WAVE: &str = word(3);
+
 /// HOME: which tone, its wave, level, key range and place.
 pub static PRISM_HOME: BlockDef = tall(
     123,
@@ -134,7 +141,7 @@ pub static PRISM_HOME: BlockDef = tall(
     PrismPicture::Home,
     [
         ParamSlot::prism(PrismCell::Tone, &TONE),
-        tone(ToneParams::WAVE),
+        ParamSlot::prism(PrismCell::Wave, &WAVE),
         tone(ToneParams::LEVEL),
         tone(ToneParams::LOW),
         tone(ToneParams::HIGH),
@@ -142,14 +149,14 @@ pub static PRISM_HOME: BlockDef = tall(
     ],
 );
 
-/// WAVE: the tone's switch, wave and pitch.
+/// WAVE: the tone's family (OFF its switch), wave and pitch.
 pub static PRISM_WAVE: BlockDef = tall(
     124,
     1,
     PrismPicture::Wave,
     [
-        tone(ToneParams::ON),
-        tone(ToneParams::WAVE),
+        ParamSlot::prism(PrismCell::Family, &FAMILY),
+        ParamSlot::prism(PrismCell::Wave, &WAVE),
         tone(ToneParams::COARSE),
         tone(ToneParams::FINE),
         tone(ToneParams::KEYF),
