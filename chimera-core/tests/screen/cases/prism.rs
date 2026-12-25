@@ -120,8 +120,8 @@ pub const CASES: &[ScreenCase] = &[
         load_init(ui, EngineType::Prism);
     }),
     // FILTER on ALL (PRISM pictures plan Task 5, ADR 0417): A, B and C
-    // on, CUTOFF moved +12 steps on all three; its cell reads +12 over
-    // three bars, the band ALL CUTOFF.
+    // on, low-passed, CUTOFF moved +12 steps on all three; its cell reads
+    // +12 beside three bars, the band ALL CUTOFF, the responses outlined.
     ("prism_all_filter", |ui| {
         use chimera_core::addr::Tone;
         load_init(ui, EngineType::Prism);
@@ -131,6 +131,7 @@ pub const CASES: &[ScreenCase] = &[
         for (tone, cutoff) in [(Tone::A, 2_000.0), (Tone::B, 600.0), (Tone::C, 5_000.0)] {
             let tone = prism.tone_mut(tone);
             tone.on = true;
+            tone.filter = chimera_core::dsp::prism::svf::FilterMode::Lp;
             tone.cutoff = cutoff;
         }
         for _ in 0..3 {

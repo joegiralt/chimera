@@ -706,7 +706,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_home", 0x503a426d7ba84a07),
     // FILTER on ALL, CUTOFF +12 (PRISM pictures plan Task 5); its band the
     // flat outlines of three OFF filters (glyph FILTER).
-    ("prism_all_filter", 0x38af23bab6dad117),
+    ("prism_all_filter", 0x06205ee349df6b05),
     // HOME carrying A onto C (PRISM pictures plan Task 6).
     ("prism_copy_carry", 0x250768ffa0ecd47f),
     // MAX VOICES on a PRISM Part: N OF M TONES (PRISM pictures plan Task 7).
