@@ -631,7 +631,7 @@ fn scope_column(
     let seconds = fx(x - left) / fx(right - left) * window;
     let mid = fx(lay.mid);
     // A loop's sample can overshoot full scale: held to the scope.
-    let held = |y: f32| y.clamp(fx(lay.top), fx(lay.base));
+    let held = |y: f32| y.max(fx(lay.top)).min(fx(lay.base));
     for trace in traces.iter_mut().flatten() {
         if trace.dense {
             let band = (px(mid - trace.amp) + 1_i32, px(mid + trace.amp) - 1_i32);
