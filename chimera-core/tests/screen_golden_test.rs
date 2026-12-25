@@ -854,3 +854,83 @@ fn prism_voices_band_follows_the_tones_sounding() {
     let fresh = render_ui(&ui);
     assert_eq!(shown.hash(), fresh.hash(), "the band shows 6 tones");
 }
+
+/// A carry's hint on a cell-grid tone page follows the carry: drawn
+/// incrementally, its start past 500 ms, a step onto a tone whose cells
+/// print the same, a step back onto the source, the copy and a cancel each
+/// repaint the band as a fresh draw would. INIT's tones print alike.
+#[test]
+fn prism_carry_hint_follows_the_carry_on_filter() {
+    use chimera_core::ui::UiState;
+    use chimera_core::ui::perf::PerfStats;
+    use chimera_hal::ButtonId;
+    let audio = audio_fixture();
+    let scope = scope_fixture();
+    let mut ui = ui_for("prism_home");
+    for _ in 0..3 {
+        tap(&mut ui, ButtonId::Edit);
+    }
+    let mut shown = Fb::new();
+    let mut check = |ui: &mut UiState, input: Input, what: &str| {
+        feed(ui, input);
+        ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+        assert_eq!(shown.hash(), render_ui(ui).hash(), "{what}");
+    };
+    let held = || Input::held(ButtonId::Mix);
+    check(&mut ui, held().at(0), "FILTER on A");
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Plus).at(0),
+        "armed on B",
+    );
+    check(
+        &mut ui,
+        held().and_held(ButtonId::Plus).at(600),
+        "carrying A onto B",
+    );
+    check(
+        &mut ui,
+        Input::release(ButtonId::Plus)
+            .and_held(ButtonId::Mix)
+            .at(610),
+        "PLUS up",
+    );
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Plus).at(700),
+        "onto C",
+    );
+    check(&mut ui, held().at(710), "PLUS up on C");
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Minus).at(800),
+        "back onto B",
+    );
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Minus).at(900),
+        "onto A: cancels",
+    );
+    check(&mut ui, held().at(910), "MINUS up on A");
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Plus).at(1_000),
+        "onto B",
+    );
+    check(&mut ui, Input::release(ButtonId::Mix).at(1_010), "copied");
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Plus).at(2_000),
+        "armed on C",
+    );
+    check(
+        &mut ui,
+        held().and_held(ButtonId::Plus).at(2_600),
+        "carrying B onto C",
+    );
+    check(
+        &mut ui,
+        Input::press(ButtonId::B1).and_held(ButtonId::Mix).at(2_700),
+        "B1 cancels",
+    );
+}

@@ -347,7 +347,11 @@ impl UiState {
                     &[
                         self.renderer.text_key(f, f.focus),
                         u32::from(f.mix),
-                        u32::from(f.formant.tones) << 8,
+                        // A carry's hint: its source and target.
+                        u32::from(f.formant.tones) << 8
+                            | f.ctx.prism.carrying.map_or(0, |from| {
+                                (1 + 8 * from.index() + f.ctx.prism.sel.index()) as u32
+                            }),
                     ],
                 ),
                 f.hints,
