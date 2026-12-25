@@ -794,7 +794,7 @@ impl HzAxis {
 // ---------------------------------------------------------------- tags
 
 /// A label's place: its left, its baseline and its width; it covers the
-/// rows `y - 7 ..= y`.
+/// rows `y - 8 ..= y - 1`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TagBox {
     pub x: i32,
@@ -811,8 +811,8 @@ impl TagBox {
     pub fn touches(self, other: TagBox) -> bool {
         self.x <= other.x + other.width
             && other.x <= self.x + self.width
-            && self.y - 8_i32 < other.y
-            && other.y - 8_i32 < self.y
+            && self.y - 9_i32 < other.y
+            && other.y - 9_i32 < self.y
     }
 
     /// Moved up above every one of `placed` it touches, never above
