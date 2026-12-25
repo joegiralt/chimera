@@ -8,7 +8,9 @@
 
 use core::fmt::Write;
 
-use super::select::{DASH, ToneSel};
+use super::hints::{ALL_FAMILY, ALL_WAVE, DASH, FAMILY_NAMES, OF, OFF, WAVE_AT, WAVE_OFF};
+use super::picture::common::{push_char, push_number};
+use super::select::ToneSel;
 use super::{CellWords, PrismCell};
 use crate::addr::{BlockRead, ParamAddr};
 use crate::dsp::prism::params::{ToneParams, Wave};
@@ -42,11 +44,6 @@ pub const FAMILIES: [Family; 8] = [
     Family::Noise,
 ];
 
-/// Each family's name, in `FAMILIES`' order.
-static NAMES: [&str; 8] = [
-    "BASIC", "ALGO", "VOX", "BELL", "KEYS", "PLUCK", "HIT", "NOISE",
-];
-
 /// Each family's count of waves, in `FAMILIES`' order.
 static COUNTS: [u8; 8] = [5, 11, 2, 3, 2, 1, 1, 1];
 
@@ -77,7 +74,7 @@ impl Family {
     }
 
     pub fn name(self) -> &'static str {
-        NAMES.get(self.index()).copied().unwrap_or("")
+        FAMILY_NAMES.get(self.index()).copied().unwrap_or("")
     }
 
     /// Its waves' first place in `ORDER` and their count.
@@ -183,7 +180,7 @@ pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> Ce
     let is_family = cell == PrismCell::Family;
     let Some((on, wave)) = picked(ctx, sound) else {
         label
-            .write_str(if is_family { "ALL FAMILY" } else { "ALL WAVE" })
+            .write_str(if is_family { ALL_FAMILY } else { ALL_WAVE })
             .ok();
         value.write_str(DASH).ok();
         return CellWords {
@@ -195,13 +192,18 @@ pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> Ce
     if on {
         let (nth, count) = place(wave);
         let name = family(wave).name();
-        write!(label, "WAVE · {name} {nth} OF {count}").ok();
+        label.write_str(WAVE_AT).ok();
+        label.write_str(name).ok();
+        push_char(&mut label, ' ');
+        push_number(&mut label, i32::from(nth));
+        label.write_str(OF).ok();
+        push_number(&mut label, i32::from(count));
     } else {
-        label.write_str("WAVE · OFF").ok();
+        label.write_str(WAVE_OFF).ok();
     }
     let level = if is_family {
         value
-            .write_str(if on { family(wave).name() } else { "OFF" })
+            .write_str(if on { family(wave).name() } else { OFF })
             .ok();
         share(position(on, wave), FAMILIES.len())
     } else {

@@ -6,7 +6,8 @@
 
 use super::all::{self, AllShift};
 use super::copy::{self, Carry, CarryAct, ToneKeys};
-use super::hints::TONE_NAMES;
+use super::hints::{ALL_AT, DASH, TONE, TONE_NAMES};
+use super::picture::common::{push_char, push_number};
 use super::{CellWords, PrismCell};
 use crate::addr::BlockRead;
 use crate::addr::Tone;
@@ -150,28 +151,29 @@ impl PrismView {
     pub const NEW: PrismView = PrismUi::NEW.view();
 }
 
-/// What an ALL cell reads where ALL can't edit: the grid's blank, as
-/// the value font has no em dash.
-pub const DASH: &str = "--";
-
 /// `cell`'s words under `ctx` on `sound`.
 pub(super) fn words(cell: PrismCell, ctx: &SlotCtx, sound: &dyn BlockRead) -> CellWords {
     let (mut label, mut value) = (FmtBuf::new(), FmtBuf::new());
     let level = match cell {
         PrismCell::Family | PrismCell::Wave => return super::family::words(cell, ctx, sound),
         PrismCell::Tone => {
-            label.write_str("TONE").ok();
+            label.write_str(TONE).ok();
             value.write_str(ctx.prism.sel.letter()).ok();
             let at = u8::try_from(ctx.prism.sel.index()).unwrap_or(0);
             f32::from(at) / 4.0
         }
         PrismCell::All(id, half) => {
             let spec = crate::block::find_spec(half.block(Tone::A).specs(), id);
-            write!(label, "ALL {}", spec.map_or("", |spec| spec.label)).ok();
+            label.write_str(ALL_AT).ok();
+            label.write_str(spec.map_or("", |spec| spec.label)).ok();
             let moves = spec.is_some_and(all::shiftable)
                 && Tone::ALL.iter().any(|&tone| all::is_on(sound, tone));
             if moves {
-                write!(value, "{:+}", ctx.prism.all.steps(id, half)).ok();
+                let steps = ctx.prism.all.steps(id, half);
+                if steps >= 0 {
+                    push_char(&mut value, '+');
+                }
+                push_number(&mut value, i32::from(steps));
             } else {
                 value.write_str(DASH).ok();
             }

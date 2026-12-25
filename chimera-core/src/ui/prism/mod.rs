@@ -213,6 +213,10 @@ pub(crate) fn tones_line(
         max,
     );
     let mut line = crate::project::Line::new("");
-    write!(line, "{sounding} {} {pool} {}", hints::OF, hints::TONES).ok();
+    picture::common::push_number(&mut line, i32::from(sounding));
+    line.write_str(hints::OF).ok();
+    picture::common::push_number(&mut line, i32::from(pool));
+    picture::common::push_char(&mut line, ' ');
+    line.write_str(hints::TONES).ok();
     line
 }

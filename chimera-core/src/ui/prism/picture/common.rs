@@ -589,8 +589,7 @@ pub fn scale_bar(on: &mut dyn Paint, band: Plot, axis: TimeAxis, extra: Option<&
     target_os = "none",
     unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
-pub fn push_char(words: &mut FmtBuf, letter: char) {
-    use core::fmt::Write;
+pub fn push_char(words: &mut dyn core::fmt::Write, letter: char) {
     words.write_char(letter).ok();
 }
 
@@ -599,7 +598,7 @@ pub fn push_char(words: &mut FmtBuf, letter: char) {
     target_os = "none",
     unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
-pub fn push_number(words: &mut FmtBuf, value: i32) {
+pub fn push_number(words: &mut dyn core::fmt::Write, value: i32) {
     let mut digits = ['0'; 10];
     let mut left = value.unsigned_abs();
     let mut count = 0_usize;
