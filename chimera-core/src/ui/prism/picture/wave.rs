@@ -709,6 +709,7 @@ fn panel_fall(trace: &Trace, x: i32, (left, right): (i32, i32)) -> f32 {
 )]
 fn panel_ends(on: &mut dyn Paint, band: Plot, lay: &Layout, traces: &[Option<Trace>; 4]) {
     let right = lay.panel.1;
+    let mut placed = [None; 4];
     for trace in traces.iter().flatten() {
         let tone = (trace.look.tone, trace.look.color);
         if trace.tone.tone.wave.is_strike() {
@@ -716,7 +717,7 @@ fn panel_ends(on: &mut dyn Paint, band: Plot, lay: &Layout, traces: &[Option<Tra
             // and under it: the fall is higher to its left.
             if let Some((x, y)) = trace.last_up {
                 let under = if x >= right - 1_i32 { 7.0 } else { 0.0 };
-                tone_tag(on, band, tone, (x, y + under), None);
+                tone_tag(on, band, tone, (x, y + under), None, &mut placed);
             }
             continue;
         }
@@ -724,7 +725,7 @@ fn panel_ends(on: &mut dyn Paint, band: Plot, lay: &Layout, traces: &[Option<Tra
             chevron(on, (right, px(y)), trace.look.color);
         }
         if let Some(y) = trace.at_tag {
-            tone_tag(on, band, tone, (right - 10_i32, y - 5.0), None);
+            tone_tag(on, band, tone, (right - 10_i32, y - 5.0), None, &mut placed);
         }
     }
     box_text(on, PANEL_WORDS, (right, lay.base - 2_i32), true, theme::MID);

@@ -842,6 +842,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
     }
     db_ticks(on, band, axis, false);
     let mut reference: Option<(&Layer, &Handles)> = None;
+    let mut placed = [None; 4];
     for slot in &layers {
         let Some(layer) = slot else { continue };
         let color = layer.look.color;
@@ -859,7 +860,8 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
         if let Some((x, y)) = layer.tail.0 {
             let ended = x < time.right;
             let floor = if ended { y.max(fx(base - 4_i32)) } else { y };
-            tone_tag(on, band, (layer.look.tone, color), (x, floor), None);
+            let tone = (layer.look.tone, color);
+            tone_tag(on, band, tone, (x, floor), None, &mut placed);
         }
     }
     if let Some((layer, handles)) = reference {

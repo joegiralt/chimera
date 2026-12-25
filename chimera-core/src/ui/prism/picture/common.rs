@@ -816,25 +816,33 @@ impl TagBox {
             && other.y - 9_i32 < self.y
     }
 
-    /// Moved up above every one of `placed` it touches, never above
-    /// `top`'s baseline.
+    /// Moved up above every one of `placed` it touches; where that would
+    /// pass `top`'s baseline, down below them instead.
     #[cfg_attr(
         target_os = "none",
         unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
-    pub fn clear_of(mut self, placed: &[Option<TagBox>], top: i32) -> TagBox {
-        // Each move lands above the tag it touched: rows only go up.
-        while let Some(under) = placed.iter().flatten().find(|tag| tag.touches(self)) {
-            self.y = under.y - 9_i32;
+    pub fn clear_of(self, placed: &[Option<TagBox>], top: i32) -> TagBox {
+        // Each move lands past the tag it touched: rows only go one way.
+        let mut up = self;
+        while let Some(under) = placed.iter().flatten().find(|tag| tag.touches(up)) {
+            up.y = under.y - 9_i32;
         }
-        self.y = self.y.max(top);
-        self
+        if up.y >= top {
+            return up;
+        }
+        let mut down = self;
+        while let Some(over) = placed.iter().flatten().find(|tag| tag.touches(down)) {
+            down.y = over.y + 9_i32;
+        }
+        down
     }
 }
 
 /// Tone `tone`'s tag at its curve's end `(x, y)` in `band`: its letter
 /// (and `extra`, as its wave) in the label face, right of the end, or
-/// left of it where the band runs out; never past the band's right edge.
+/// left of it where the band runs out; never past the band's right edge;
+/// clear of the tags in `placed` (by tone), where it goes in its own.
 /// Where it went.
 #[cfg_attr(
     target_os = "none",
@@ -846,8 +854,13 @@ pub fn tone_tag(
     (tone, color): (Tone, Rgb565),
     (x, y): (i32, f32),
     extra: Option<&str>,
+    placed: &mut [Option<TagBox>; 4],
 ) -> TagBox {
-    stacked_tag(on, band, (tone, color), (x, y), extra, &[])
+    let spot = stacked_tag(on, band, (tone, color), (x, y), extra, placed.as_slice());
+    if let Some(slot) = placed.get_mut(tone.index()) {
+        *slot = Some(spot);
+    }
+    spot
 }
 
 /// `tone_tag`, moved up clear of the tags already `placed`.

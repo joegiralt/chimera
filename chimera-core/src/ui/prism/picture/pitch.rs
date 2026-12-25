@@ -285,6 +285,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
         on.label(words, band.left + 5_i32, y, theme::MID);
     }
     let mut reference: Option<(Look, PitchEnv, [i32; 5])> = None;
+    let mut placed = [None; 4];
     for trace in traces.iter().flatten() {
         let look = trace.look;
         if look.handles {
@@ -314,7 +315,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
             }
         }
         if let Some(end) = trace.last_off {
-            tone_tag(on, band, (look.tone, look.color), end, None);
+            tone_tag(on, band, (look.tone, look.color), end, None, &mut placed);
         }
     }
     if let Some((look, env, marks)) = reference {

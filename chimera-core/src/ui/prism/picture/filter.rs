@@ -106,8 +106,9 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
         }
         column.paint(on);
     }
+    let mut placed = [None; 4];
     for curve in curves.iter().flatten() {
-        curve.words(on, band, axes);
+        curve.words(on, band, axes, &mut placed);
     }
     if let (Some(picked), Some(marker_y)) = (picked, marker_y) {
         picked.marks(on, ctx.focus, axes);
@@ -357,12 +358,19 @@ impl Curve {
         })
     }
 
-    /// Its tag, and over +18 dB its peak's real level.
+    /// Its tag, clear of those `placed`, and over +18 dB its peak's real
+    /// level.
     #[cfg_attr(
         target_os = "none",
         unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
     )]
-    fn words(&self, on: &mut dyn Paint, band: Plot, axes: Axes) {
+    fn words(
+        &self,
+        on: &mut dyn Paint,
+        band: Plot,
+        axes: Axes,
+        placed: &mut [Option<common::TagBox>; 4],
+    ) {
         let color = self.look.color;
         let tag_x = axes.right - 8_i32;
         common::tone_tag(
@@ -371,6 +379,7 @@ impl Curve {
             (self.look.tone, color),
             (tag_x, self.tag_y - 4.0),
             None,
+            placed,
         );
         let (peak_db, peak_x) = self.peak;
         if self.response.mode == FilterMode::Off || !self.look.handles || peak_db <= TOP_DB {

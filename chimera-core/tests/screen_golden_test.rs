@@ -706,18 +706,18 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_home", 0x503a426d7ba84a07),
     // FILTER on ALL, CUTOFF +12 (PRISM pictures plan Task 5); its band the
     // flat outlines of three OFF filters (glyph FILTER).
-    ("prism_all_filter", 0xcb8099e80dfc5a3f),
+    ("prism_all_filter", 0x38af23bab6dad117),
     // HOME carrying A onto C (PRISM pictures plan Task 6).
     ("prism_copy_carry", 0x250768ffa0ecd47f),
     // MAX VOICES on a PRISM Part: N OF M TONES (PRISM pictures plan Task 7).
     ("prism_voices_tones", 0x922bcbbc05deac9d),
     // WAVE and PITCH pictures (PRISM glyphs).
-    ("prism_wave_strike", 0x8665045eee181a0b),
-    ("prism_wave_loop", 0xc9186ff9b352fa5f),
-    ("prism_wave_rand", 0xfa1b6406652657b3),
-    ("prism_wave_all", 0xdd383095536eec1c),
-    ("prism_wave_table", 0xf951a28d08956528),
-    ("prism_wave_noise", 0x20774a68f7797f48),
+    ("prism_wave_strike", 0x7fad4379dcc04805),
+    ("prism_wave_loop", 0xbe2fc386efc1158f),
+    ("prism_wave_rand", 0x4b26d1790c0d8c29),
+    ("prism_wave_all", 0x22370402a236a474),
+    ("prism_wave_table", 0xb7d946056fd6a986),
+    ("prism_wave_noise", 0xbbc38107a8514576),
     ("prism_pitch", 0x6699576756598eca),
     ("prism_pitch_all", 0x420a4f2cba8a4c0b),
     ("prism_pitch_off", 0x164b5dad65f0fcac),

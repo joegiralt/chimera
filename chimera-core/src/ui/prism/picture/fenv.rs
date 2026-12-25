@@ -211,12 +211,20 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
         }
     }
     let mut reference: Option<(Rgb565, [i32; 5])> = None;
+    let mut placed = [None; 4];
     for slot in &layers {
         let Some(layer) = slot else { continue };
         let color = layer.look.color;
         if layer.tone.tone.filter == FilterMode::Off {
             let at = (time.right - 30_i32, fx(top + 4_i32));
-            tone_tag(on, band, (layer.look.tone, color), at, Some(OFF));
+            tone_tag(
+                on,
+                band,
+                (layer.look.tone, color),
+                at,
+                Some(OFF),
+                &mut placed,
+            );
             continue;
         }
         if let Some(y) = layer.edge {
@@ -229,7 +237,8 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
             }
         }
         if let Some((x, y)) = layer.tail.0 {
-            tone_tag(on, band, (layer.look.tone, color), (x, y - 4.0), None);
+            let tone = (layer.look.tone, color);
+            tone_tag(on, band, tone, (x, y - 4.0), None, &mut placed);
         }
     }
     let mut words = FmtBuf::new();
