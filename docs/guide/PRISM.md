@@ -20,7 +20,7 @@ Each tone has a colour on every page: A blue, B amber, C rose, D violet.
 
 Every TONES page edits one tone. **MIX + −/+** steps the tone: A, B, C, D, then ALL. Each page's hint line says so: `MIX + -/+ TONE · HOLD COPIES`.
 
-The picked tone is drawn bright and filled in the picture, and tagged with its letter. The other tones are drawn as thinner lines behind it, and a tone that is off is not drawn. HOME's TONE cell shows the letter.
+The picked tone is drawn bright and filled in the picture, and tagged with its letter. The other tones are drawn as thinner lines behind it, and a tone that is off is not drawn, unless it is the picked one: then it is a dark dotted ray. HOME's TONE cell shows the letter.
 
 The pictures draw the tones as they play **C4 at velocity 100**. Where a picture shows a soft hit, it is velocity 32.
 
@@ -202,15 +202,15 @@ Step past D with MIX + PLUS, or back from A with MIX + MINUS, and the page edits
 11. **Chain map.**
 12. **Sub-page row.**
 
-The steps go back to `+0` when you leave ALL or the page. The tones keep what they were moved to.
+The steps go back to `+0` when you leave ALL or the page, or when the Sound changes under them (a program change, a load, a CC). The tones keep what they were moved to.
 
 ## Copying a tone
 
 Copy one tone onto another by carrying it:
 
-1. Hold **MIX + −** or **MIX + +** for half a second. The tone you were on is the one carried.
+1. Hold **MIX + −** or **MIX + +** for half a second. The tone you were on is the one carried. A carry starts from A with **+** and from D with **−**; from A, **−** steps to ALL, and from D, **+** does, and neither carries anything.
 2. Still holding MIX, press **−** or **+** to step to the target tone. The steps wrap A to D.
-3. Let go of **MIX**. The carried tone is copied onto the target: wave, pitch, filter, amp, envelopes, LFOs, key range and ON.
+3. Let go of **MIX**. Everything about the carried tone is copied onto the target, ON included: wave, pitch, filter, amp, envelopes, LFOs and key range.
 
 ![HOME carrying tone A onto C, annotated](img/prism-copy.png)
 
@@ -223,7 +223,7 @@ Copy one tone onto another by carrying it:
 7. to 11. **The target's cells**, as they are before the copy.
 12. **Chain map.**
 
-Letting go over the carried tone copies nothing. Any other key, a page change, a Part change or a program change cancels the carry with nothing written.
+Letting go over the carried tone copies nothing. Any other key, a page change, a Part change, a program change or any other write to the Sound (a CC, for one) cancels the carry with nothing written.
 
 ## Voices count in tones
 
