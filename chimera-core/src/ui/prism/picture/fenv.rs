@@ -206,7 +206,8 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
         let y = px(hz.at(mark));
         on.rect(band.left, y, 3, 1, theme::MID);
         if band.tall() {
-            on.label(word, band.left + 5_i32, y + 3_i32, theme::MID);
+            // Above its tick, a row clear: beside it the tick reads as a minus.
+            on.label(word, band.left + 5_i32, y - 1_i32, theme::MID);
         }
     }
     let mut reference: Option<(Rgb565, [i32; 5])> = None;

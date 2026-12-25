@@ -732,7 +732,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_home_low", 0x0b0a07e370c1742c),
     ("prism_amp", 0xe18007cd452461c4),
     ("prism_amp_all", 0x624245d35ceb94c3),
-    ("prism_fenv", 0x5af40a8f5eb24ab4),
+    ("prism_fenv", 0x5ac509dfaab6ce12),
 ];
 
 #[test]

@@ -535,6 +535,34 @@ fn fenv_numbers_its_hz_axis_when_tall() {
 }
 
 #[test]
+fn fenv_hz_words_sit_clear_of_their_ticks() {
+    let tones = [on(saw()), off(), off(), off()];
+    let (screen, band) = draw(
+        PrismPicture::FilterEnv,
+        &ctx(tones, ToneSel::One(Tone::A), 0, PrismPicture::FilterEnv),
+    );
+    let ticks: Vec<i32> = screen
+        .rects
+        .iter()
+        .filter(|rect| (rect.0, rect.2, rect.3) == (band.left, 3, 1))
+        .map(|rect| rect.1)
+        .collect();
+    assert_eq!(ticks.len(), 3, "a tick a mark: {ticks:?}");
+    for hz in ["100", "1K", "10K"] {
+        let (_, _, baseline, _) = screen.word(hz).expect("numbered");
+        // The word covers rows baseline − 8 to baseline − 1; a row clear.
+        let near = ticks
+            .iter()
+            .find(|&&tick| (baseline - 9..=*baseline).contains(&tick));
+        assert_eq!(near, None, "{hz} at baseline {baseline} beside its tick: reads as a minus");
+        assert!(
+            ticks.iter().any(|&tick| tick == baseline + 1),
+            "{hz} sits a row above its tick"
+        );
+    }
+}
+
+#[test]
 fn fenv_filter_off_is_a_ceiling_tagged_off() {
     let tones = [on(saw()), off(), off(), off()];
     let (screen, _) = draw(
