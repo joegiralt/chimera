@@ -727,7 +727,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_filter_all", 0x34eefbf31da6048b),
     ("prism_l1", 0x7fde307074bc1b33),
     ("prism_fade", 0xb42ad1efeb22b2c2),
-    // The glyph pictures on the design's Sound (glyphs-home-env).
+    // The glyph pictures on the design's Sound (HOME and F.ENV's branch).
     ("prism_home_layers", 0xadc0ca971e2a887c),
     ("prism_home_low", 0x0b0a07e370c1742c),
     ("prism_amp", 0xfdda5db671a7c570),
