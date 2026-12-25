@@ -286,6 +286,53 @@ fn amp_on_all_gives_every_tone_handles_and_a_tag() {
 }
 
 #[test]
+fn amp_tags_clear_the_curves_handles_and_ticks() {
+    let shaped = |(attack, decay, sustain, release)| {
+        let mut tone = saw();
+        (tone.amp.attack, tone.amp.decay) = (attack, decay);
+        (tone.amp.sustain, tone.amp.release) = (sustain, release);
+        on(tone)
+    };
+    // The design Sound's: a strike over two pads, on the 2 s window.
+    let tones = [
+        shaped((0, 56, 0, 44)),
+        shaped((70, 86, 96, 92)),
+        shaped((82, 90, 110, 98)),
+        off(),
+    ];
+    for focus in 0..6 {
+        let (screen, band) = draw(
+            PrismPicture::Amp,
+            &ctx(tones, ToneSel::All, focus, PrismPicture::Amp),
+        );
+        // Handles (discs) and dB ticks: the rects no column run draws.
+        let marks: Vec<_> = screen
+            .rects
+            .iter()
+            .filter(|rect| matches!((rect.2, rect.3), (3, 1) | (5, 3)))
+            .collect();
+        // The axis's own row (a strike's tag sits on it) left out.
+        let base = amp_axis(band).base;
+        for (text, tag) in boxes(&screen, &["A", "B", "C"]) {
+            if tag.y >= band.bottom() - 2 {
+                continue; // a stage word, under the axis
+            }
+            let drawn = (tag.x..tag.x + tag.width)
+                .flat_map(|x| (tag.y - 8..tag.y.min(base)).map(move |y| (x, y)))
+                .find(|&(x, y)| screen.at(x, y) != theme::BG);
+            assert_eq!(drawn, None, "focus {focus}: {text} {tag:?} over a curve");
+            for &&(x, y, width, height) in &marks {
+                let clear = x + width <= tag.x
+                    || tag.x + tag.width <= x
+                    || y + height <= tag.y - 8
+                    || tag.y <= y;
+                assert!(clear, "focus {focus}: {text} {tag:?} on a mark at {x},{y} {width}×{height}");
+            }
+        }
+    }
+}
+
+#[test]
 fn amp_draws_a_picked_off_tone_dark() {
     let tones = [on(saw()), off(), off(), off()];
     let (screen, band) = draw(

@@ -854,8 +854,12 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
                 reference = Some((layer, handles));
             }
         }
+        // On the floor where a curve ends in the window: a fall from on high
+        // (a strike on a long window) would put it among the attacks' handles.
         if let Some((x, y)) = layer.tail.0 {
-            tone_tag(on, band, (layer.look.tone, color), (x, y), None);
+            let ended = x < time.right;
+            let floor = if ended { y.max(fx(base - 4_i32)) } else { y };
+            tone_tag(on, band, (layer.look.tone, color), (x, floor), None);
         }
     }
     if let Some((layer, handles)) = reference {
