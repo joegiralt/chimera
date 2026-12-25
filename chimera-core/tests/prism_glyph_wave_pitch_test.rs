@@ -315,6 +315,24 @@ fn each_tone_is_tagged_at_the_panels_end() {
 }
 
 #[test]
+fn a_strikes_tag_keeps_off_its_fall() {
+    use chimera_core::ui::prism::picture::common::label_width;
+    for sel in [ToneSel::One(Tone::A), ToneSel::One(Tone::B), ToneSel::All] {
+        let canvas = wave_of(seed(), sel, 1);
+        let (text, x, y, _) = canvas.word("A").expect("A's tag");
+        let width = label_width(text);
+        let under = canvas.rects.iter().find(|rect| {
+            rect.4 != theme::BG
+                && rect.0 < x + width
+                && *x < rect.0 + rect.2
+                && rect.1 < *y
+                && y - 8 < rect.1 + rect.3
+        });
+        assert_eq!(under, None, "{sel:?}: A at {x},{y} drawn over");
+    }
+}
+
+#[test]
 fn an_off_tone_picked_is_a_dark_ray() {
     let canvas = wave_of(seed(), ToneSel::One(Tone::D), 1);
     let tag = canvas.word("D").expect("its tag");

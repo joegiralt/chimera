@@ -701,8 +701,11 @@ fn panel_ends(on: &mut dyn Paint, band: Plot, lay: &Layout, traces: &[Option<Tra
     for trace in traces.iter().flatten() {
         let tone = (trace.look.tone, trace.look.color);
         if trace.tone.tone.wave.is_strike() {
-            if let Some(end) = trace.last_up {
-                tone_tag(on, band, tone, end, None);
+            // Still sounding at the panel's end, the tag goes left of the end
+            // and under it: the fall is higher to its left.
+            if let Some((x, y)) = trace.last_up {
+                let under = if x >= right - 1_i32 { 7.0 } else { 0.0 };
+                tone_tag(on, band, tone, (x, y + under), None);
             }
             continue;
         }
