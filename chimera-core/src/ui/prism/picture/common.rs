@@ -722,7 +722,7 @@ pub fn db_ticks(on: &mut dyn Paint, band: Plot, axis: DbAxis, numbers: bool) {
         on.rect(band.right() - 3, y, 3, 1, theme::MID);
         if numbers {
             let mut words = FmtBuf::new();
-            write!(words, "-{depth}").ok();
+            push_number(&mut words, -depth);
             let x = band.right() - 5_i32 - label_width(words.as_str());
             on.label(words.as_str(), x, y + 3, theme::MID);
         }
@@ -735,7 +735,9 @@ pub fn db_ticks(on: &mut dyn Paint, band: Plot, axis: DbAxis, numbers: bool) {
     unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
 )]
 pub fn db_numbers_left(band: Plot) -> i32 {
-    band.right() - 5_i32 - label_width("-24")
+    let mut deepest = FmtBuf::new();
+    push_number(&mut deepest, DB_TICKS.last().map_or(0_i32, |&depth| -depth));
+    band.right() - 5_i32 - label_width(deepest.as_str())
 }
 
 // ---------------------------------------------------------------- Hz
