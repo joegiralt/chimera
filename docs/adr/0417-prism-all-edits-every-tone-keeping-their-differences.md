@@ -14,8 +14,8 @@ PRISM layers four tones. The design spec (2026-12-17) puts ALL after D in the to
 1. A turn on ALL MUST move every tone that is on by the same number of steps, through `UiState::edit_to` (the cells' write), so the Sound reads edited and the voices glide. Tones that are off MUST NOT move.
 2. End stops: `all::room` MUST clamp the turn so that no tone that is on passes its spec's minimum or maximum. The first tone to reach an end stops all of them, so the differences between the tones survive any sequence of turns.
 3. A choice (an Enum spec or a `Names` format: ON, WAVE, F.MODE, an LFO's SHAPE and KEYTRIG) MUST read `--` (the grid's blank; the value font has no em dash) and ignore turns. Every cell reads `--` when no tone is on.
-4. A cell reads the steps moved since ALL was entered on this page (`+12`, `-3`, `+0`). The count resets when ALL is entered and on every page change (`enter_page`). The focus band's label reads `ALL CUTOFF`.
-5. Below the value, each cell's foot holds one bar per tone that is on, in tone order and the tone's colour: 3 px tall, `1 + round(norm × 14)` px wide, in 15 px slots 2 px apart.
+4. A cell reads the steps moved since ALL was entered on this page (`+12`, `-3`, `+0`). The count resets when ALL is entered, on every page change (`enter_page`), and when the Part's Sound is written by anything but ALL's own turn: a program change, a load, a CC (`all::check`). The focus band's label reads `ALL CUTOFF`.
+5. Beside the value, each cell holds one bar per tone that is on, a row a tone in tone order, in the tone's colour (`all::foot`): 3 px tall, `1 + round(norm × 14)` px wide, its left edge at the cell's x + 46, the first bar's top 6 px below the label's baseline and each next one 5 px below it.
 6. The hint reads `MIX + -/+ TONE · ALL TONES MOVE`.
 7. The mod matrix MUST NOT reach ALL in this release. That is deferred to chimera#137 by the owner's choice.
 
