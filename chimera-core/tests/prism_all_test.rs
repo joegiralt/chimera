@@ -207,3 +207,24 @@ fn bars_follow_the_tones() {
         "a choice has no bars"
     );
 }
+
+#[test]
+fn shift_resets_when_the_sound_changes_under_it() {
+    let mut ui = on_all(three_on(), 3);
+    feed(&mut ui, Input::turn(EncoderId::C, 2));
+    feed(&mut ui, Input::release(ButtonId::B1));
+    feed(&mut ui, Input::turn(EncoderId::C, 2));
+    feed(&mut ui, Input::release(ButtonId::B1));
+    assert_eq!(
+        ui.cell_text_for_test(RESO_CELL).as_str(),
+        "+4",
+        "ALL's own writes keep it"
+    );
+    // A program change or a library load: another Sound in the Part.
+    let mut whole = (*ui.project().part(P1).sound).clone();
+    whole.params = three_on();
+    **ui.project_mut().edit_part(P1).sound = whole;
+    feed(&mut ui, Input::release(ButtonId::B1));
+    assert_eq!(ui.selected_tone(), ToneSel::All);
+    assert_eq!(ui.cell_text_for_test(RESO_CELL).as_str(), "+0");
+}

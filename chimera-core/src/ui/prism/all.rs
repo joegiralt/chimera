@@ -5,7 +5,8 @@
 //! the same steps, stopping where the first of them meets its end, so
 //! the tones keep their differences. A choice (WAVE, F.MODE, a SHAPE)
 //! reads a dash and ignores turns. The cell reads the steps moved since
-//! ALL was entered on this page; its foot holds a bar per tone that is
+//! ALL was entered on this page, forgotten when the Sound changes
+//! under it; its foot holds a bar per tone that is
 //! on, in the tone's colour.
 
 use super::colour::ink;
@@ -124,9 +125,28 @@ pub fn room(sound: &ParamSnapshot, half: Half, id: ParamId, detents: i16) -> i16
     if any { applied } else { 0 }
 }
 
+/// ALL's steps forgotten when the active Part's Sound was written by
+/// anything but ALL's own turn: a program change, a load, a CC. Their
+/// count would no longer be the tones' move.
+pub(super) fn check(ui: &mut UiState) {
+    let now = stamp_of(ui, ui.active_part);
+    if ui.prism.all_on != now {
+        ui.prism.all = AllShift::NEW;
+        ui.prism.all_on = now;
+    }
+}
+
+/// Part `part`'s Sound stamp, its low half: a Sound 65 536 writes on
+/// from the last one seen is the one miss.
+fn stamp_of(ui: &UiState, part: crate::project::PartId) -> u16 {
+    let [low, high, ..] = ui.project.part(part).sound.stamp().key().to_le_bytes();
+    u16::from_le_bytes([low, high])
+}
+
 /// ALL's turn of `delta` on the `id` cell of `half`: every tone that is
 /// on moved alike, through the cells' own write.
 pub(super) fn turn(ui: &mut UiState, half: Half, id: ParamId, delta: i8) {
+    check(ui);
     let part = ui.active_part;
     let sound = &ui.project.part(part).sound.params;
     let applied = room(sound, half, id, i16::from(delta));
@@ -157,6 +177,7 @@ pub(super) fn turn(ui: &mut UiState, half: Half, id: ParamId, delta: i8) {
         ui.edit_to(part, addr, to);
     }
     ui.prism.all.add(id, half, applied);
+    ui.prism.all_on = stamp_of(ui, part);
 }
 
 /// Where the bars sit beside a cell's value: their left edge from the

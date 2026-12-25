@@ -96,6 +96,10 @@ pub struct PrismUi {
     pub sel: ToneSel,
     /// What ALL's cells have moved on this page.
     pub all: AllShift,
+    /// The Sound ALL's steps were counted on, its stamp's low half
+    /// (`all::check`): it fits the struct's padding, so bank 1's
+    /// `UiState` keeps its layout.
+    pub all_on: u16,
     /// A tone being copied (`copy`).
     pub carry: Carry,
 }
@@ -113,6 +117,7 @@ impl PrismUi {
     pub const NEW: PrismUi = PrismUi {
         sel: ToneSel::One(Tone::A),
         all: AllShift::NEW,
+        all_on: 0,
         carry: Carry::Idle,
     };
 
@@ -212,6 +217,7 @@ pub(super) fn turn(ui: &mut UiState, cell: PrismCell, delta: i8) -> bool {
 /// the keys.
 pub(super) fn keys(ui: &mut UiState, controls: &dyn Controls) -> bool {
     copy::check(ui);
+    all::check(ui);
     let keys = ToneKeys::read(controls);
     let guard = copy::guard_of(ui);
     match copy::on_keys(&mut ui.prism, keys, guard) {
