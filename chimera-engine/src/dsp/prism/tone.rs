@@ -137,7 +137,9 @@ fn reach_cents(settings: &ToneSettings) -> f32 {
         .pitch_env
         .levels
         .iter()
-        .fold(0.0f32, |most, level| most.max(level * settings.pitch_env_cents));
+        .fold(0.0f32, |most, level| {
+            most.max(level * settings.pitch_env_cents)
+        });
     let lfos: f32 = settings
         .lfos
         .iter()

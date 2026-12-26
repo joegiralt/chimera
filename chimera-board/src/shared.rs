@@ -3,9 +3,9 @@
 
 use core::mem::MaybeUninit;
 use core::ptr::{addr_of, addr_of_mut};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering, compiler_fence};
 #[cfg(feature = "perf-probe")]
 use core::sync::atomic::{AtomicU8, AtomicU16};
-use core::sync::atomic::{AtomicBool, AtomicU32, Ordering, compiler_fence};
 
 use chimera_core::dsp::algo::engine::{FormantView, FormantViews};
 use chimera_core::dsp::algo::waves::{self, Waves};

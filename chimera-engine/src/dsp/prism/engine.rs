@@ -109,7 +109,9 @@ impl PrismEngine {
 
     /// How many of its tones sound.
     pub fn sounding_tones(&self) -> u8 {
-        self.tones.iter().fold(0, |count, tone| count + u8::from(tone.sounding()))
+        self.tones
+            .iter()
+            .fold(0, |count, tone| count + u8::from(tone.sounding()))
     }
 
     /// What the note bills now: its sounding tones, a strike's more.

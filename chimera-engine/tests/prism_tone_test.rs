@@ -235,8 +235,7 @@ fn db_below(signal: &[f32], below_hz: f32) -> f32 {
                     .iter()
                     .enumerate()
                     .fold((0.0f32, 0.0f32), |(re, im), (idx, sample)| {
-                        let angle =
-                            core::f32::consts::TAU * (bin * idx % len) as f32 / len as f32;
+                        let angle = core::f32::consts::TAU * (bin * idx % len) as f32 / len as f32;
                         (re + sample * angle.cos(), im - sample * angle.sin())
                     });
             2.0 * (re * re + im * im)
@@ -265,8 +264,8 @@ fn loop_reaching_up_does_not_fold() {
         ..settings
     };
     let out = play(&mut tone, &bent, RATE / 5);
-    let fundamental = 440.0
-        * 2f32.powf((f32::from(note) - 69.0 + 2.0) / 12.0 + depth_cents(127) / 1_200.0);
+    let fundamental =
+        440.0 * 2f32.powf((f32::from(note) - 69.0 + 2.0) / 12.0 + depth_cents(127) / 1_200.0);
     let folded = db_below(&out[RATE / 10..], 0.9 * fundamental);
     assert!(folded < -60.0, "{folded:.1} dB below {fundamental:.0} Hz");
 }
@@ -308,8 +307,7 @@ fn cutoff_cc_steps_glide() {
         cutoff_hz: cutoff_at(40),
         ..ToneSettings::plain(WaveSource::Table(WaveId::SAW))
     };
-    let octave_of =
-        |gain: f32| (gain.atan() * RATE as f32 / core::f32::consts::PI).log2();
+    let octave_of = |gain: f32| (gain.atan() * RATE as f32 / core::f32::consts::PI).log2();
     let mut tone = Tone::new();
     tone.start(&settings, 45, 1.0, 1);
     play(&mut tone, &settings, 16 * BLOCK_SIZE);
@@ -340,5 +338,8 @@ fn cutoff_glides_as_a_knob() {
     use chimera_engine::dsp::knobs::coeff;
     use chimera_engine::dsp::prism::tone::CUTOFF_GLIDE_KEEP;
     let knob = coeff(GlideMs::KNOB, RATE as u32);
-    assert!((CUTOFF_GLIDE_KEEP - knob).abs() < 1e-6, "{CUTOFF_GLIDE_KEEP} vs {knob}");
+    assert!(
+        (CUTOFF_GLIDE_KEEP - knob).abs() < 1e-6,
+        "{CUTOFF_GLIDE_KEEP} vs {knob}"
+    );
 }

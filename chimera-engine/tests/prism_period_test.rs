@@ -114,7 +114,12 @@ fn period_build_cost() {
     let mut period: Period = [0; PERIOD_LEN + 1];
     let started = std::time::Instant::now();
     for note in 0..1_000 {
-        build(&VOWEL_AH, note_hz(36.0 + (note % 48) as f32), Headroom::NONE, &mut period);
+        build(
+            &VOWEL_AH,
+            note_hz(36.0 + (note % 48) as f32),
+            Headroom::NONE,
+            &mut period,
+        );
     }
     println!(
         "period build {:.1} µs",
