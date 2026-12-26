@@ -710,7 +710,11 @@ const GOLDENS: &[(&str, u64)] = &[
     // HOME carrying A onto C (PRISM pictures plan Task 6).
     ("prism_copy_carry", 0x250768ffa0ecd47f),
     // MAX VOICES on a PRISM Part: N OF M TONES (PRISM pictures plan Task 7).
+    // PRT's map has MTP on it with `master-tape`, as `mixer_part_voices`.
+    #[cfg(not(feature = "master-tape"))]
     ("prism_voices_tones", 0x922bcbbc05deac9d),
+    #[cfg(feature = "master-tape")]
+    ("prism_voices_tones", 0xc07370ce77133cd3),
     // WAVE and PITCH pictures (PRISM glyphs).
     ("prism_wave_strike", 0x7fad4379dcc04805),
     ("prism_wave_loop", 0xbe2fc386efc1158f),

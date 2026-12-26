@@ -127,12 +127,20 @@ fn chord_steals_whole_notes() {
     assert!(dying <= 1, "one whole voice, {dying} dying");
 }
 
+/// Four-tone notes on rev V: 7 beside the shipping bus, asleep in these
+/// rigs; 6 with `master-tape`, whose bus bills whole (`FxBus::COST_TAPE`).
+const SAWS_REV_V: u8 = if cfg!(feature = "master-tape") { 6 } else { 7 };
+
 /// The unit's costs (PRISM plan Task 9): four-tone notes fit 7 on rev V
 /// and 5 on rev Y; the bell pad while its strike sounds, 5 and 4.
 #[test]
 fn notes_fit_at_the_unit_costs() {
     let sound = four_saws();
-    assert_eq!(capacity(&sound, CPU_HZ_REV_V), 7, "four-tone notes, rev V");
+    assert_eq!(
+        capacity(&sound, CPU_HZ_REV_V),
+        SAWS_REV_V,
+        "four-tone notes, rev V"
+    );
     assert_eq!(capacity(&sound, CPU_HZ_REV_Y), 5, "four-tone notes, rev Y");
     let bell = bell_pad();
     assert_eq!(capacity(&bell, CPU_HZ_REV_V), 5, "struck bell pads, rev V");
@@ -164,6 +172,7 @@ fn tone_pool_matches_what_the_allocator_admits() {
             assert_eq!(usize::from(capped), 2 * tones, "{name}: MAX VOICES caps it");
         }
     }
-    // Rev V, rev Y: four SAWs 28 and 20, the bell pad 20 and 16.
-    assert_eq!(seen, [28, 20, 20, 16]);
+    // Rev V, rev Y: four SAWs 28 (24 with `master-tape`) and 20, the bell
+    // pad 20 and 16.
+    assert_eq!(seen, [4 * u16::from(SAWS_REV_V), 20, 20, 16]);
 }
