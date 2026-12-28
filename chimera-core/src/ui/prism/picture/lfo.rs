@@ -11,7 +11,9 @@ use core::fmt::Write;
 
 use embedded_graphics::pixelcolor::Rgb565;
 
-use super::common::{Column, Level, Look, Stroke, TimeAxis, Zoom, fx, looks, px, scale_bar};
+use super::common::{
+    Column, Level, Look, Stroke, TimeAxis, Zoom, fx, label_width, looks, px, scale_bar,
+};
 use super::common::{push_char, push_number};
 use super::filter::{box_label, box_label_right, cut};
 use super::{LfoPick, PictureCtx, Plot};
@@ -54,7 +56,7 @@ const CYCLES: f32 = 12.0;
 )]
 pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], pick: LfoPick) {
     let which = pick_index(pick);
-    let axis = axis(band, ctx, band.left + 56_i32);
+    let axis = axis(band, ctx, lanes_left(band));
     let lane_h = fx(band.height) / 3.0;
     let shown = looks(ctx.sel, ctx.tones.map(|tone| tone.on));
     let mut items: [[Option<Item>; 4]; 3] = [[None; 4]; 3];
@@ -133,11 +135,40 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6], 
         let mut words = FmtBuf::new();
         words.write_str(DELAY).ok();
         time_words(&mut words, seconds(lfo.delay));
-        let at = (band.left + 58_i32, band.top + 8_i32);
+        let at = (axis.left + 2_i32, band.top + 8_i32);
         box_label(on, words.as_str(), at, false, lit_color(ctx));
     }
     scale_bar(on, band, axis, None);
 }
+
+/// Where the lanes' traces start in `band`: clear of the widest word a
+/// lane can print (its letter and a depth at either end of `i8`), with
+/// room for the playhead ring.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
+)]
+fn lanes_left(band: Plot) -> i32 {
+    let mut widest = 0_i32;
+    for depth in [i8::MIN, i8::MAX] {
+        let lfo = ToneLfo {
+            pitch: depth,
+            filter: depth,
+            amp: depth,
+            ..ToneLfo::DEFAULT
+        };
+        for dest in Dest::ALL {
+            let mut words = FmtBuf::new();
+            dest.words(&mut words, Some(&lfo));
+            widest = widest.max(label_width(words.as_str()));
+        }
+    }
+    band.left + widest + RING_CLEAR
+}
+
+/// The columns between a lane's word and its trace: the ring reaches a
+/// pixel left of the trace's start, and a gap of two.
+const RING_CLEAR: i32 = 4;
 
 /// A time byte in seconds, `params::time_s`'s law (0, then 1 ms doubling
 /// every 8 steps). The picture's own copies of the laws: called from

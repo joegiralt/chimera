@@ -729,7 +729,9 @@ const GOLDENS: &[(&str, u64)] = &[
     // (glyph design `G['FILTER']`, `lfoPage`, `G['FADE']`).
     ("prism_filter", 0xd09fbad70efe5533),
     ("prism_filter_all", 0x34eefbf31da6048b),
-    ("prism_l1", 0x7fde307074bc1b33),
+    // Re-recorded: the traces start clear of the widest lane word (stage 1).
+    ("prism_l1", 0xc19a35a05a739ca7),
+    ("prism_l1_deep", 0x6b0f12d75501d6ba),
     ("prism_fade", 0xb42ad1efeb22b2c2),
     // The glyph pictures on the design's Sound (HOME and F.ENV's branch).
     ("prism_home_layers", 0xadc0ca971e2a887c),

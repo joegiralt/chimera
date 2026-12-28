@@ -201,6 +201,18 @@ pub const CASES: &[ScreenCase] = &[
             tap(ui, ButtonId::Edit);
         }
     }),
+    // L1 at its deepest: A's depths at their ends, the widest lane words
+    // (`F -6.00 OCT`) clear of the traces.
+    ("prism_l1_deep", |ui| {
+        glass_bellpad(ui);
+        let sound = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound;
+        let prism = sound.params.prism_mut().expect("a PRISM Sound");
+        let lfo = &mut prism.mods_mut(chimera_core::addr::Tone::A).lfos[0];
+        (lfo.pitch, lfo.filter, lfo.amp) = (-100, -120, -100);
+        for _ in 0..5 {
+            tap(ui, ButtonId::Edit);
+        }
+    }),
     // FADE on the same Sound, tone A picked (glyph design `G['FADE']`).
     ("prism_fade", |ui| {
         glass_bellpad(ui);

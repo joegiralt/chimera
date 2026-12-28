@@ -350,6 +350,10 @@ fn draw_lfo(tones: [ToneLook; 4], sel: ToneSel, focus: usize) -> (Screen, Plot) 
     (screen, band)
 }
 
+/// The traces' first column on the L1 page: the band's left, the widest
+/// lane word (`F +6.35 OCT`, 71 px) and 4 px for the playhead ring.
+const TRACE_LEFT: i32 = 87;
+
 /// Lane `lane`'s midline row on the L1 page.
 fn lane_mid(band: Plot, lane: i32) -> i32 {
     (band.top as f32 + band.height as f32 / 3.0 * (lane as f32 + 0.5)).round() as i32
@@ -371,9 +375,10 @@ fn lfo_waits_its_delay_then_moves() {
     let (screen, band) = draw_lfo(tones, ToneSel::One(Tone::A), 2);
     let mid = lane_mid(band, 0);
     // DELAY 96: 4.096 s; with two cycles of RATE 60 (0.97 Hz) the
-    // window snaps to 10 s, x 68 to 227.
-    let delay_x = 68 + (4.096_f32 / 10.0 * 159.0).round() as i32;
-    for x in 72..delay_x - 2 {
+    // window snaps to 10 s, from the traces' first column to 227.
+    let span = (227 - TRACE_LEFT) as f32;
+    let delay_x = TRACE_LEFT + (4.096_f32 / 10.0 * span).round() as i32;
+    for x in TRACE_LEFT + 4..delay_x - 2 {
         let rows: Vec<_> = screen
             .lit_rows(x, band)
             .into_iter()
@@ -427,7 +432,7 @@ fn a_negative_depth_runs_upside_down() {
         let (screen, band) = draw_lfo(tones, ToneSel::One(Tone::A), 3);
         let mid = lane_mid(band, 0);
         // A triangle starts at its peak.
-        let rows = screen.lit_rows(70, band);
+        let rows = screen.lit_rows(TRACE_LEFT + 2, band);
         rows.into_iter()
             .filter(|&y| y < lane_mid(band, 1) - 8)
             .map(|y| y - mid)
@@ -476,8 +481,12 @@ fn the_playhead_ring_marks_the_picked_tone() {
     ];
     let (screen, band) = draw_lfo(tones, ToneSel::One(Tone::B), 0);
     let mid = lane_mid(band, 0);
-    assert_eq!(screen.at(70, mid - 2), theme::INK2, "the ring's top");
-    assert_ne!(screen.at(70, mid), theme::INK2, "hollow");
+    assert_eq!(
+        screen.at(TRACE_LEFT + 2, mid - 2),
+        theme::INK2,
+        "the ring's top"
+    );
+    assert_ne!(screen.at(TRACE_LEFT + 2, mid), theme::INK2, "hollow");
 }
 
 fn draw_fade(tones: [ToneLook; 4], sel: ToneSel, focus: usize) -> (Screen, Plot) {
