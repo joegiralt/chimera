@@ -24,11 +24,11 @@ plays = "long stab"
 home = "C4"
 # A: the glass strike.
 TONE_A.T_WAVE = "GLASS"
-TONE_A.T_LEVEL = "92"
+TONE_A.T_LEVEL = "87"
 # B: a bright ring an octave up that dies over 1.2 s.
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "RING"
-TONE_B.T_LEVEL = "61"
+TONE_B.T_LEVEL = "58"
 TONE_B.T_COARSE = "12"  # +12
 TONE_B.T_AATK = "19"
 TONE_B.T_ADEC = "82"
@@ -36,7 +36,7 @@ TONE_B.T_ASUS = "0"
 # C and D: detuned saw pads that swell in under an opening filter.
 TONE_C.T_ON = "ON"
 TONE_C.T_WAVE = "SAW"
-TONE_C.T_LEVEL = "52"
+TONE_C.T_LEVEL = "49"
 TONE_C.T_FINE = "7"  # +7
 TONE_C.T_PAN = "-32"  # L32
 TONE_C.T_AATK = "84"
@@ -50,7 +50,7 @@ TMOD_C.F_SUS = "127"
 TMOD_C.F_REL = "80"
 TONE_D.T_ON = "ON"
 TONE_D.T_WAVE = "SSAW"
-TONE_D.T_LEVEL = "52"
+TONE_D.T_LEVEL = "49"
 TONE_D.T_FINE = "-7"
 TONE_D.T_PAN = "32"  # R32
 TONE_D.T_AATK = "84"
@@ -171,11 +171,11 @@ plays = "stab short"
 home = "C4"
 # A: the tine strike.
 TONE_A.T_WAVE = "TINE"
-TONE_A.T_LEVEL = "78"
+TONE_A.T_LEVEL = "71"
 # B: a soft two-harmonic loop that dies like a piano.
 TONE_B.T_ON = "ON"
 TONE_B.T_WAVE = "KEYS"
-TONE_B.T_LEVEL = "58"
+TONE_B.T_LEVEL = "53"
 TONE_B.T_AATK = "16"
 TONE_B.T_ADEC = "90"
 TONE_B.T_ASUS = "19"
