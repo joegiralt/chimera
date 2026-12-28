@@ -4,7 +4,9 @@
 //! AMP's picture (the glyph design's `G['AMP']`): each tone's envelope
 //! on the dB axis, C4 at velocity 100, with its handles, the lit stage
 //! and A D S R under it, as `viz::envelope` draws an envelope; dotted, the
-//! soft hit (A.VEL); dashed, the note an octave up (A.KEYB).
+//! soft hit (A.VEL); dashed, the note an octave up (A.KEYB). In white,
+//! dotted and tagged ALL, the layered note: every tone that plays C4,
+//! summed as power.
 //!
 //! Also what HOME and F.ENV share with it: the envelopes in time, a
 //! tone's gain, the handles, the stage words and the small marks.
@@ -14,8 +16,8 @@ use core::fmt::Write;
 use embedded_graphics::pixelcolor::{Rgb565, RgbColor};
 
 use super::common::{
-    Column, DB_RANGE, DbAxis, DbTrace, Level, Look, Stroke, TimeAxis, Zoom, chevron, db, db_ticks,
-    fx, label_width, level_gain, looks, px, scale_bar, tone_tag,
+    Column, DB_RANGE, DbAxis, DbTrace, Level, Look, Stroke, TagBox, TimeAxis, Zoom, chevron, db,
+    db_ticks, fx, label_width, level_gain, looks, px, scale_bar, tone_tag,
 };
 use super::{PictureCtx, Plot, ToneLook};
 use crate::dsp::clampf;
@@ -715,6 +717,8 @@ static ZOOM: Zoom = Zoom::new();
 struct Layer {
     look: Look,
     env: AmpEnv,
+    /// Playing the note: in the sum.
+    live: bool,
     /// Its gain at the note, velocity 100.
     gain: f32,
     main: DbLine,
@@ -755,6 +759,42 @@ fn readout(ctx: &PictureCtx, cell: Cell) -> FmtBuf {
     words
 }
 
+/// The layered note `seconds` in, let go at `note_off`: every live
+/// tone's light summed as power.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
+)]
+fn total(layers: &[Option<Layer>; 4], note_off: f32, seconds: f32) -> f32 {
+    let mut power = 0.0_f32;
+    for layer in layers.iter().flatten().filter(|layer| layer.live) {
+        let level = layer.gain * layer.env.at(note_off, seconds);
+        power += level * level;
+    }
+    libm::sqrtf(power)
+}
+
+/// ALL's tag in white, its baseline `y` (held to `floor`) from `x`,
+/// stacked clear of the tones' tags `placed`, never above `top`.
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
+)]
+fn all_tag(
+    on: &mut dyn Paint,
+    (x, y): (i32, i32),
+    (top, floor): (i32, i32),
+    placed: &[Option<TagBox>; 4],
+) {
+    let spot = TagBox {
+        x,
+        y: y.max(top).min(floor),
+        width: label_width(ALL),
+    }
+    .clear_of(placed, top);
+    boxed(on, ALL, (spot.x, spot.y), false, theme::INK);
+}
+
 /// AMP's picture of `ctx` in `band`, onto `on`.
 /// Out of line, in its own section: inlined into `band`'s caller, the
 /// machine outliner would share its calls from bank 1 (ADR 0175).
@@ -786,6 +826,7 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
         Some(Layer {
             look,
             env: AmpEnv::of(&tone),
+            live: !look.dark && in_range(&tone, note.note),
             gain: tone_gain(&tone, note.velocity, note.note),
             main: DbLine::new(if look.dark {
                 dotted(theme::MID, 0.8, 2)
@@ -809,6 +850,9 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
             edge: None,
         })
     });
+    let mut sum = DbLine::new(dotted(theme::INK, 0.95, 2));
+    let mut sum_tail = Tail::default();
+    let sounding = layers.iter().flatten().any(|layer| layer.live);
     let off_x = px(time.x(note_off));
     for x in time.left..=time.right {
         let seconds = time.seconds_at(x);
@@ -838,6 +882,10 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
             layer.tail.see(x, y, base);
             layer.edge = y;
         }
+        if sounding {
+            let y = sum.at(&mut column, axis, total(&layers, note_off, seconds));
+            sum_tail.see(x, y, base);
+        }
         column.paint(on);
     }
     db_ticks(on, band, axis, false);
@@ -863,6 +911,16 @@ pub fn draw(on: &mut dyn Paint, band: Plot, ctx: &PictureCtx, _anim: &[f32; 6]) 
             let tone = (layer.look.tone, color);
             tone_tag(on, band, tone, (x, floor), None, &mut placed);
         }
+    }
+    // Under the sum, right of the key's let-go: the tones' tags sit at the
+    // window's end, the scale bar over its top.
+    if sum_tail.0.is_some() {
+        let x = (off_x + 3_i32).min(band.right() - 3_i32 - label_width(ALL));
+        let seconds = time.seconds_at(x + label_width(ALL) / 2_i32);
+        let y = axis.y(db(total(&layers, note_off, seconds)));
+        // A row below the scale bar's words.
+        let rows = (band.top + 17_i32, base - 2_i32);
+        all_tag(on, (x, px(y) + 10_i32), rows, &placed);
     }
     if let Some((layer, handles)) = reference {
         let at = (band.bottom() - 2_i32, band.right());

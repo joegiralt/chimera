@@ -3,8 +3,9 @@
 
 //! HOME, AMP and F.ENV's pictures against the glyph design's
 //! `G['HOME']`, `G['AMP']` and `G['F.ENV']`: where the handles sit, which
-//! stage is lit, the words each page prints, the keys and pan strip, and
-//! that nothing leaves its band or the tall pages' hint strip.
+//! stage is lit, the words each page prints, AMP's ALL line, and that
+//! nothing leaves its band or the tall pages' hint strip. HOME's MIX and
+//! KEYS have their own suite (`prism_picture_home_test`).
 
 use chimera_core::addr::Tone;
 use chimera_core::dsp::prism::params::{ModParams, ToneParams, Wave};
@@ -13,7 +14,7 @@ use chimera_core::ui::prism::ToneSel;
 use chimera_core::ui::prism::colour::ink;
 use chimera_core::ui::prism::picture::amp::{self, Stages, tone_gain};
 use chimera_core::ui::prism::picture::common::{
-    DB_RANGE, DbAxis, HzAxis, TagBox, TimeAxis, ZOOM_STEPS, add, db_numbers_left, label_width, px,
+    DB_RANGE, DbAxis, HzAxis, TagBox, TimeAxis, ZOOM_STEPS, add, label_width, px,
 };
 use chimera_core::ui::prism::picture::{
     PictureCtx, Plot, PrismPicture, RefNote, ToneLook, fenv, home, plot,
@@ -357,21 +358,17 @@ fn amp_draws_a_picked_off_tone_dark() {
 const BELOW_HINT: i32 = 43;
 
 #[test]
-fn home_tags_each_tone_and_the_sum_in_white() {
+fn amp_tags_each_tone_and_the_sum_in_white() {
     let mut low = saw();
     low.level = 90;
     let tones = [on(saw()), on(low), off(), off()];
     let (screen, _) = draw(
-        PrismPicture::Home,
-        &ctx(tones, ToneSel::One(Tone::A), 0, PrismPicture::Home),
+        PrismPicture::Amp,
+        &ctx(tones, ToneSel::One(Tone::A), 0, PrismPicture::Amp),
     );
     assert!(screen.has("A") && screen.has("B"), "{:?}", screen.words);
     let (_, _, _, color) = screen.word("ALL").expect("the sum's tag");
     assert_eq!(*color, theme::INK, "the sum is white");
-    assert!(screen.has("2 TONES"), "the scale bar counts the tones");
-    for numbers in ["-6", "-12", "-24"] {
-        assert!(screen.has(numbers), "tall: the dB axis is numbered");
-    }
 }
 
 /// The boxes of `screen`'s words among `texts`.
@@ -397,7 +394,7 @@ fn boxes(screen: &Screen, texts: &[&str]) -> Vec<(String, TagBox)> {
 const TAGS: [&str; 5] = ["A", "B", "C", "D", "ALL"];
 
 #[test]
-fn home_tags_clear_the_db_numbers_and_each_other() {
+fn amp_sum_tag_clears_every_word() {
     let lone = ToneParams {
         on: true,
         ..ToneParams::DEFAULT
@@ -412,18 +409,13 @@ fn home_tags_clear_the_db_numbers_and_each_other() {
     }
     for tones in cases {
         for sel in [ToneSel::One(Tone::A), ToneSel::All] {
-            let (screen, band) = draw(PrismPicture::Home, &ctx(tones, sel, 0, PrismPicture::Home));
+            let (screen, _) = draw(PrismPicture::Amp, &ctx(tones, sel, 0, PrismPicture::Amp));
             let tags = boxes(&screen, &TAGS);
             assert!(tags.iter().any(|tag| tag.0 == "ALL"), "{:?}", screen.words);
+            let words: Vec<&str> = screen.words.iter().map(|word| word.0.as_str()).collect();
+            let every = boxes(&screen, &words);
             for (text, tag) in &tags {
-                assert!(
-                    tag.x + tag.width < db_numbers_left(band),
-                    "{text} at {tag:?} runs into the numbers' column"
-                );
-                for (number, at) in boxes(&screen, &["-6", "-12", "-24"]) {
-                    assert!(!tag.touches(at), "{text} {tag:?} on {number} {at:?}");
-                }
-                for (other, at) in &tags {
+                for (other, at) in &every {
                     assert!(
                         other == text || !tag.touches(*at),
                         "{text} {tag:?} on {other} {at:?}"
@@ -435,11 +427,11 @@ fn home_tags_clear_the_db_numbers_and_each_other() {
 }
 
 #[test]
-fn home_sum_line_is_dotted() {
+fn amp_sum_line_is_dotted() {
     let tones = [on(saw()), on(saw()), off(), off()];
     let (screen, band) = draw(
-        PrismPicture::Home,
-        &ctx(tones, ToneSel::All, 0, PrismPicture::Home),
+        PrismPicture::Amp,
+        &ctx(tones, ToneSel::All, 0, PrismPicture::Amp),
     );
     let white = add(theme::BG, amp::shade(theme::INK, 0.95));
     let dots: Vec<_> = (band.left..band.right())
@@ -484,31 +476,6 @@ fn home_leaves_the_hint_strip_to_the_hint() {
 }
 
 #[test]
-fn home_keys_run_low_to_high_on_the_tones_row() {
-    let mut tone = saw();
-    (tone.low, tone.high) = (36, 84);
-    let tones = [on(tone), off(), off(), off()];
-    let (screen, band) = draw(
-        PrismPicture::Home,
-        &ctx(tones, ToneSel::One(Tone::A), 0, PrismPicture::Home),
-    );
-    let bottom = band.bottom() - 1;
-    // Strip 9 px: the base 11 above the band's last row, the rows 3 below it.
-    let row = bottom - 11 + 3;
-    let (left, right) = (band.left, bottom_keys_right(band));
-    let kx = |note: f32| left as f32 + note / 127.0 * (right - left) as f32;
-    let a_lit = add(theme::BG, ink(Tone::A));
-    let lit = |x: i32| screen.at(x, row) == a_lit;
-    assert!(lit(px(kx(40.0))) && lit(px(kx(80.0))), "inside the range");
-    assert!(!lit(px(kx(30.0))) && !lit(px(kx(90.0))), "outside it");
-}
-
-/// The keys' right end: 36 px short of the band's, the pan beside it.
-fn bottom_keys_right(band: Plot) -> i32 {
-    band.right() - 1 - 36
-}
-
-#[test]
 fn home_low_and_high_show_a_keyboard_and_the_note() {
     let mut tone = saw();
     tone.low = 48;
@@ -520,58 +487,6 @@ fn home_low_and_high_show_a_keyboard_and_the_note() {
     assert!(screen.has("C4"), "C4 marked");
     let (_, _, _, color) = screen.word("C3").expect("LOW's note");
     assert_eq!(*color, ink(Tone::A), "in the tone's ink");
-}
-
-#[test]
-fn home_level_marks_the_picked_tones_peak() {
-    let tones = [on(saw()), off(), off(), off()];
-    let (screen, band) = draw(
-        PrismPicture::Home,
-        &ctx(tones, ToneSel::One(Tone::A), 2, PrismPicture::Home),
-    );
-    let tone = saw();
-    let stages = Stages::of(tone.amp);
-    let note_off = stages.note_off();
-    let time = axis(band, note_off + stages.release);
-    let top = BELOW_HINT + 2;
-    let base = band.bottom() - 1 - 9 - 2;
-    let db_axis = DbAxis {
-        top,
-        base,
-        range: DB_RANGE,
-    };
-    let peak = (
-        px(time.x(stages.attack)),
-        px(db_axis.y(20.0 * tone_gain(&tone, 100, 60).log10())),
-    );
-    assert_eq!(
-        screen.at(peak.0 - 2, peak.1),
-        ink(Tone::A),
-        "a large dot in A's ink at the peak"
-    );
-}
-
-#[test]
-fn home_pan_ticks_sit_on_their_side() {
-    let mut left = saw();
-    left.pan = -64;
-    let mut right = saw();
-    right.pan = 63;
-    let tones = [on(left), on(right), off(), off()];
-    let (screen, band) = draw(
-        PrismPicture::Home,
-        &ctx(tones, ToneSel::All, 5, PrismPicture::Home),
-    );
-    let row = band.bottom() - 1 - 11 + 3;
-    let x1 = band.right() - 1;
-    let (from, to) = (x1 - 26, x1 - 4);
-    let centre = (from + to) / 2;
-    let a_lit = add(theme::BG, ink(Tone::A));
-    let b_lit = add(theme::BG, ink(Tone::B));
-    assert_eq!(screen.at(from, row), a_lit, "A hard left on its row");
-    assert_eq!(screen.at(to, row + 2), b_lit, "B hard right on the next");
-    assert_eq!(screen.at(centre, row + 4), theme::MID, "the centre line");
-    assert!(screen.has("L") && screen.has("R"), "PAN focused: L and R");
 }
 
 // ---------------------------------------------------------------- F.ENV

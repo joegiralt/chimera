@@ -26,22 +26,38 @@ The pictures draw the tones as they play **C4 at velocity 100**. Where a picture
 
 ## HOME
 
-![HOME on a bell pad: tone A a GLASS strike, B and C pads, annotated](img/prism-home.png)
+HOME's picture follows the focused cell. TONE, WAVE and LEVEL show **MIX**: who is in the stack, and how loud. LOW, HIGH and PAN show **KEYS**: where each tone plays. When each tone sounds is on [AMP](#amp).
+
+![HOME's MIX on a bell pad, LEVEL in focus: tone A a GLASS strike, B and C pads, annotated](img/prism-home.png)
 
 1. **Header:** the Part, the Sound and the page.
 2. **The hint:** `MIX + -/+ TONE` steps the tone; `HOLD COPIES` copies it (see [Copying a tone](#copying-a-tone)).
-3. **The scale bar:** how many tones sound at C4, and how long the bar is in time. The window fits the picked tone's envelope.
-4. **The picked tone, filled:** A's amp envelope in time, on a dB scale (the ticks on the right). The dotted line under it is the same tone at the soft hit.
-5. **ALL:** the dotted white line is the layered note, every sounding tone together.
-6. **Another tone:** B swells in while A dies away. HOME shows when each tone sounds.
-7. **Keys and pan:** each tone's key range as a line, LOW to HIGH, with C4 marked. At its right end, each tone's pan as a tick either side of the centre. With LOW or HIGH in focus the strip becomes a keyboard.
-8. **TONE:** `A` to `D`, or `ALL`. Turning it picks the tone, as MIX + −/+ does.
-9. **WAVE:** the tone's wave. It walks the waves family by family (see [WAVE](#wave)).
-10. **LEVEL:** the tone's level, 0 to 127.
-11. **LOW:** the lowest note the tone plays.
-12. **HIGH:** the highest note the tone plays. A note outside LOW to HIGH does not play the tone, and takes no voice for it.
-13. **PAN:** `L64` to `R63`. PRISM's voice is mono through the chain, so PAN does not place the tone in the stereo field: a tone panned away from the centre plays up to 3 dB quieter. See https://github.com/joegiralt/chimera/issues/138.
-14. **Chain map:** TONES lit, HOME under it.
+3. **The wave:** one period of each tone's wave, under its letter. The picked tone's column is lit. A tone that is off shows `OFF`.
+4. **Wave and role:** the wave's name, and `STRIKE` (a one-shot that gives its tone back) or `LOOP`.
+5. **The dB scale:** 0 to −48 dB, one scale for every fader.
+6. **The picked tone's fader:** its LEVEL in dB, the number under it. With LEVEL in focus its top is capped white and the number lit.
+7. **Another tone's fader**, dimmer. On ALL every fader is an outline.
+8. **ALL:** the tones that play C4, summed.
+9. **TONE:** `A` to `D`, or `ALL`. Turning it picks the tone, as MIX + −/+ does.
+10. **WAVE:** the tone's wave. It walks the waves family by family (see [WAVE](#wave)).
+11. **LEVEL:** the tone's level, 0 to 127.
+12. **LOW:** the lowest note the tone plays.
+13. **HIGH:** the highest note the tone plays. A note outside LOW to HIGH does not play the tone, and takes no voice for it.
+14. **PAN:** `L64` to `R63`. PRISM's voice is mono through the chain, so PAN does not place the tone in the stereo field: a tone panned away from the centre plays up to 3 dB quieter. See https://github.com/joegiralt/chimera/issues/138.
+15. **Chain map:** TONES lit, HOME under it.
+
+![HOME's KEYS on the same Sound, LOW in focus, annotated](img/prism-keys.png)
+
+1. **Header.**
+2. **The note:** C4, and how many tones it plays.
+3. **PAN:** a crossfader. The picked tone's pan is the cap, lit while PAN is in focus; the other tones' pans are ticks on the track.
+4. **The note's light** comes in white.
+5. **The prism** splits it into the tones.
+6. **The beams:** each tone's light lands on its keys, LOW to HIGH. Light adds, so keys under more beams glow brighter: more tones play there, and each takes a voice.
+7. **LOW's note:** with LOW or HIGH in focus, the picked tone's edge is lit and its note named.
+8. **The keyboard,** C4 marked.
+9. to 14. **The cells,** as above.
+15. **Chain map.**
 
 ## WAVE
 
@@ -124,7 +140,7 @@ Each tone's filter comes before the mix. The FLT block in the chain filters the 
 1. **Header.**
 2. **The focused cell, large.**
 3. **The hint.**
-4. **The envelopes:** each tone's on the dB scale, with its handles. The picked tone is filled and the focused stage lit, A D S R under it. Dotted: the soft hit, from A.VEL. Dashed: the note an octave up, from A.KEYB.
+4. **The envelopes:** each tone's on the dB scale, with its handles. The picked tone is filled and the focused stage lit, A D S R under it. Dotted: the soft hit, from A.VEL. Dashed: the note an octave up, from A.KEYB. The dotted white line tagged `ALL` is the layered note, every tone that plays C4 together: AMP shows when each tone sounds.
 5. **A.ATK:** attack time.
 6. **A.DEC:** decay time.
 7. **A.SUS:** sustain level.
@@ -216,12 +232,10 @@ Copy one tone onto another by carrying it:
 
 1. **Header.**
 2. **The carry's hint:** `LET GO OF MIX COPIES A TO C`. Over the carried tone itself it reads `LET GO OF MIX CANCELS`.
-3. **The scale bar.**
-4. **The tags:** the carried tone and the target.
-5. **Keys and pan.**
-6. **TONE:** the target, C.
-7. to 11. **The target's cells**, as they are before the copy.
-12. **Chain map.**
+3. **The carried tone,** A, its fader dimmed while C is picked.
+4. **The target,** C: off until the copy lands.
+5. to 10. **The target's cells**, as they are before the copy.
+11. **Chain map.**
 
 Letting go over the carried tone copies nothing. Any other key, a page change, a Part change, a program change or any other write to the Sound (a CC, for one) cancels the carry with nothing written.
 

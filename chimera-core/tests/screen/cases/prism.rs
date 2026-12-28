@@ -228,6 +228,21 @@ pub const CASES: &[ScreenCase] = &[
         layered_page(ui, 0);
         ui.focus_for_test(3);
     }),
+    // HOME's MIX, LEVEL in focus: A's fader lit, its level capped white.
+    ("prism_home_level", |ui| {
+        layered_page(ui, 0);
+        ui.focus_for_test(2);
+    }),
+    // HOME's MIX on ALL: every fader an outline, the palette itself.
+    ("prism_home_all", |ui| {
+        layered_page(ui, 0);
+        tone_back(ui);
+    }),
+    // HOME's KEYS, PAN in focus: A's cap on the crossfader, lit.
+    ("prism_home_pan", |ui| {
+        layered_page(ui, 0);
+        ui.focus_for_test(5);
+    }),
     // AMP, A.ATK in focus: A's handles and its attack lit, the soft hit.
     ("prism_amp", |ui| layered_page(ui, 4)),
     // AMP on ALL, A.DEC in focus: every tone's handles, D lit.

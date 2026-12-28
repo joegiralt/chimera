@@ -702,13 +702,14 @@ const GOLDENS: &[(&str, u64)] = &[
     ("drum_penv", 0xe4bb0864e3d62285),
     ("drum_plfo", 0xa6fcb88f71721ed4),
     ("drum_route", 0xf64831c15ebfa721),
-    // PRISM's TONES HOME (PRISM plan Task 7).
-    ("prism_home", 0x503a426d7ba84a07),
+    // PRISM's TONES HOME (PRISM plan Task 7). Re-recorded: HOME's MIX
+    // (glyph review stage 1).
+    ("prism_home", 0x804284ab8b97a84f),
     // FILTER on ALL, CUTOFF +12 (PRISM pictures plan Task 5); its band the
     // flat outlines of three OFF filters (glyph FILTER).
     ("prism_all_filter", 0x06205ee349df6b05),
-    // HOME carrying A onto C (PRISM pictures plan Task 6).
-    ("prism_copy_carry", 0x250768ffa0ecd47f),
+    // HOME carrying A onto C (PRISM pictures plan Task 6). Re-recorded: MIX.
+    ("prism_copy_carry", 0x065db948dfa46126),
     // MAX VOICES on a PRISM Part: N OF M TONES (PRISM pictures plan Task 7).
     // PRT's map has MTP on it with `master-tape`, as `mixer_part_voices`.
     #[cfg(not(feature = "master-tape"))]
@@ -734,10 +735,15 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_l1_deep", 0x6b0f12d75501d6ba),
     ("prism_fade", 0xb42ad1efeb22b2c2),
     // The glyph pictures on the design's Sound (HOME and F.ENV's branch).
-    ("prism_home_layers", 0xadc0ca971e2a887c),
-    ("prism_home_low", 0x0b0a07e370c1742c),
-    ("prism_amp", 0xfdda5db671a7c570),
-    ("prism_amp_all", 0x61d4ab200eedcb37),
+    // Re-recorded for the glyph review's stage 1: HOME is MIX or KEYS by
+    // the focused cell, AMP takes the ALL line.
+    ("prism_home_layers", 0xbf2cfa12cc5a9d96),
+    ("prism_home_low", 0x35d3fbab291a4e67),
+    ("prism_home_level", 0x78a34ece62df7a32),
+    ("prism_home_all", 0x71695b7b95cfb1c1),
+    ("prism_home_pan", 0xefbdbc140aaaac12),
+    ("prism_amp", 0x644e356596ccdbbe),
+    ("prism_amp_all", 0x915b976fdb40281a),
     ("prism_fenv", 0x5ac509dfaab6ce12),
 ];
 
@@ -939,6 +945,36 @@ fn prism_carry_hint_follows_the_carry_on_filter() {
         Input::press(ButtonId::B1).and_held(ButtonId::Mix).at(2_700),
         "B1 cancels",
     );
+}
+
+/// HOME's picture follows every cell it draws (PRISM glyph review,
+/// stage 1): drawn incrementally, each knob turned (TONE through PAN,
+/// so MIX then KEYS) repaints the band as a fresh draw would, and moves
+/// what the picture shows.
+#[test]
+fn prism_home_picture_follows_its_cells() {
+    use chimera_core::ui::perf::PerfStats;
+    use chimera_hal::EncoderId;
+    let audio = audio_fixture();
+    let scope = scope_fixture();
+    let mut ui = ui_for("prism_home_layers");
+    let mut shown = Fb::new();
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    for (knob, cell) in [
+        (EncoderId::C, "LEVEL"),
+        (EncoderId::B, "WAVE"),
+        (EncoderId::A, "TONE"),
+        (EncoderId::D, "LOW"),
+        (EncoderId::E, "HIGH"),
+        (EncoderId::F, "PAN"),
+    ] {
+        let before = render_ui(&ui).hash();
+        feed(&mut ui, Input::turn(knob, -6));
+        ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+        let fresh = render_ui(&ui).hash();
+        assert_ne!(fresh, before, "{cell} moves the picture");
+        assert_eq!(shown.hash(), fresh, "{cell} repaints the band");
+    }
 }
 
 /// PRISM's `N OF M TONES` band follows the pool: drawn incrementally, a

@@ -13,7 +13,9 @@ pub mod fade;
 pub mod fenv;
 pub mod filter;
 pub mod home;
+mod keys;
 pub mod lfo;
+mod mix;
 pub mod pitch;
 pub mod wave;
 
