@@ -18,14 +18,49 @@ Ixox's own update mechanism and instructions, and Chimera rides on it (ADR
 - **Where to get it:** the stock PreenFM3 firmware releases,
   https://github.com/Ixox/preenfm3/releases, and the source in that repo's
   `bootloader/`. Follow Ixox's instructions there to install or restore it.
-- **The version Chimera expects:** bootloader 1.09, `p3_boot_1_09.bin`,
+- **The versions Chimera runs behind:** bootloader 1.09, `p3_boot_1_09.bin`,
   inside the stock v1.03 release's `pfm3_firmware_1_03.zip`
-  (https://github.com/Ixox/preenfm3/releases/tag/v1.03).
+  (https://github.com/Ixox/preenfm3/releases/tag/v1.03), and 1.10, which
+  Ixox's PreenFM3 V2 upgrade installs. `docs/guide/BOOTLOADER.md` walks a
+  player through moving to 1.10 and back.
 - `just backup-bootloader` takes a local copy, read off your own unit, into
   `~/chimera-backups/`.
 
-If Ixox ships a new bootloader (a PreenFM3 2.0, say), Chimera follows it:
-check it against Chimera on a unit, then update this page.
+If Ixox ships a new bootloader, Chimera follows it: check it against
+Chimera on a unit, add it to `TESTED_BOOTLOADERS` in
+`tools/chimera-usb.py`, then update this page.
+
+## Which bootloader a unit has
+
+`status` names it, from bank 2's lines (ADR 0422):
+
+```
+bootloader 1.10 crc=81164d20
+```
+
+The version is the one the bootloader's own menu prints, read off sector
+0; `unknown` when there is none (1.07 titled itself differently).
+The CRC is zlib's over the whole 128 KB sector, to tell builds of one
+version apart: compare a known file padded with 0xFF to 131072 bytes.
+`chimera-usb update` writes nothing behind a named bootloader it isn't
+tested behind; `CHIMERA_UNTESTED_BOOTLOADER=1` goes on anyway. Firmware
+before 0.4.2 prints no line.
+
+## Behind bootloader 1.10
+
+1.10 reads and zeroes RTC_BKP0R and BKP1R on every boot, before it starts
+Chimera: BKP0R = `PFM3` flashes `FIRMWARE.BIN` from the card, BKP1R =
+`DFU1` enters the ROM loader. Chimera's `to-dfu` and OS UPGRADE write
+both its own marker (BKP0R) and 1.10's `DFU1` (BKP1R), so 1.10 enters
+DFU itself and 1.09 leaves the pair to Chimera's boot; Chimera never
+writes `PFM3`. Firmware before 0.4.2 behind 1.10 can't enter DFU itself:
+its `to-dfu` restarts the synth. There, hold MENU at power-on and press
+button 2 (DFU Mode); the self-update (`bank1 install`) works as it is.
+
+A full flash of Ixox's V2 firmware erases 0x08020000–0x0817FFFF, which
+takes bank 2's first half with bank 1: reinstall both
+(`docs/guide/BOOTLOADER.md`, Step 4). V2 keeps nothing of its own in
+internal flash.
 
 ## Taking a backup
 

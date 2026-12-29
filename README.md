@@ -121,7 +121,7 @@ outgrows its line.
 `tools/chimera-usb.py update`: bank 2's `.bk2` goes onto the SD card over
 USB, then the `.bin` goes to `0x08020000` over DFU. It needs `dfu-util`
 and Python 3 (plus `pyserial` on macOS and Windows). The stock PreenFM3
-bootloader (1.09) stays in place and is never written. `docs/recovery.md`
+bootloader (1.09 or 1.10) stays in place and is never written. `docs/recovery.md`
 covers backing it up and restoring it.
 
 To install a release instead, follow the guide in
