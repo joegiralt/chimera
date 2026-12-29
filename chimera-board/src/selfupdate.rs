@@ -3,8 +3,8 @@
 
 //! Bank 1's self-update, the board's side (ADR 0344), all of it in bank 2
 //! (`bank2.x`'s S4 group): `bank1`'s checks and answer, the handoff to the
-//! flasher, and `status`'s lines. Bank 1 reaches it only through
-//! `BoardDoor::self_update`.
+//! flasher, and `status`'s lines (the bootloader's among them, ADR
+//! 0422). Bank 1 reaches it only through `BoardDoor::self_update`.
 //!
 //! The handoff stops the instrument for good: interrupts, every DMA
 //! stream, the SAIs and USB. It copies the
@@ -317,7 +317,7 @@ unsafe fn quiesce() {
         .modify(|_, bits| bits.usb1otgrst().clear_bit().usb2otgrst().clear_bit());
 }
 
-/// `status`'s lines.
+/// `status`'s lines: the self-update's, then the bootloader's.
 fn status(out: &mut dyn Write) -> fmt::Result {
     // SAFETY: one of the unique ID's three words, read only.
     let uid = |at: u32| unsafe { read_volatile(with_exposed_provenance(address(at))) };
@@ -326,7 +326,8 @@ fn status(out: &mut dyn Write) -> fmt::Result {
         crc: rtc().bkpr[MARK_CRC].read().bits(),
         uid: [uid(UID), uid(UID + 4), uid(UID + 8)],
     };
-    self_update_status(&state, out)
+    self_update_status(&state, out)?;
+    crate::sector0::write_bootloader(out)
 }
 
 /// Read-backs of a backup register before giving up: its write crosses

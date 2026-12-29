@@ -17,6 +17,7 @@
 )]
 
 pub mod bank1;
+pub mod bootloader;
 pub mod crc;
 pub mod flasher;
 mod header;

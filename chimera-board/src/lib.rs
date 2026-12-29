@@ -56,6 +56,8 @@ pub mod priority;
 pub mod probe;
 pub mod sd;
 #[cfg(all(feature = "bank2", feature = "card-put"))]
+mod sector0;
+#[cfg(all(feature = "bank2", feature = "card-put"))]
 mod selfupdate;
 pub mod shared;
 pub mod ui_thread;
