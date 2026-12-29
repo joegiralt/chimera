@@ -14,6 +14,9 @@ use crate::header::{
     COMMIT, COMMIT_OFF, FLASH_WORD, FLASH_WORD_LEN, FORMAT_OFF, MAGIC, SEAL_OFF, VERSION_OFF,
 };
 
+/// The handoff's and the flasher's registers, named in the whole map.
+pub use crate::backup::BackupReg;
+
 /// The firmware's vector table: where bootloader 1.09 jumps.
 pub const BANK1_BASE: u32 = 0x0802_0000;
 /// Bank 1 ends here; bank 2 starts.
@@ -230,29 +233,6 @@ pub const fn vectors_valid(head: &[u8; 8]) -> bool {
     let reset = u32::from_le_bytes([head[4], head[5], head[6], head[7]]);
     let pc = reset & !1;
     (sp_in(sp, DTCM) || sp_in(sp, AXI_SRAM)) && reset & 1 == 1 && pc >= BANK1_BASE && pc < BANK1_END
-}
-
-/// The RTC backup registers the handoff and the flasher share (RTC_BKPxR):
-/// both sides name them through this, never by number.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BackupReg {
-    /// The flasher's `Bank1Mark`.
-    Mark,
-    /// The mark's CRC.
-    MarkCrc,
-    /// A gate build's armed card fault (`GateCardFail`), written by its
-    /// handoff and read once by its flasher; nothing else reads it.
-    GateCardFail,
-}
-
-impl BackupReg {
-    pub const fn index(self) -> usize {
-        match self {
-            BackupReg::Mark => 15,
-            BackupReg::MarkCrc => 16,
-            BackupReg::GateCardFail => 17,
-        }
-    }
 }
 
 /// `bank1 card-fail`'s arming (the owner's gate G6): once the dry run has

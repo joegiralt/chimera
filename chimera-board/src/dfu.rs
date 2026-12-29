@@ -3,44 +3,49 @@
 
 //! Entering ST's ROM DFU loader from the firmware, so `just flash` needs no
 //! BOOT0 jumper (USB console spec § Enter DFU from the firmware). `enter`
-//! leaves a marker in RTC_BKP0R and resets; `after_reset`, the top of
-//! `main`, reads and clears it, and jumps only when `boot::after_reset`
-//! says so: the clear read back, after a software reset. BKP1R..3R keep a
-//! boot count, who wrote the marker and the last jump's RCC_RSR, for
-//! `status`'s `boot` line.
+//! leaves a marker in RTC_BKP0R and the stock bootloader's own DFU
+//! request in BKP1R, and resets (ADR 0422). Stock 1.10+ takes BKP1R and
+//! enters the ROM loader itself; behind 1.09 `after_reset`, the top of
+//! `main`, reads and clears both, and jumps only when `boot::after_reset`
+//! says so: the clear read back, the stock request left, after a
+//! software reset. BKP18R and BKP2R..3R keep a boot count, who wrote the
+//! marker and the last jump's RCC_RSR, for `status`'s `boot` line.
 
 #[cfg(feature = "usb-console")]
 use chimera_core::boot::FROM_CONSOLE;
 use chimera_core::boot::UsbRegs;
 use chimera_core::boot::{self, BootAction, BootSeen, BootStage, ROM_DFU_BASE};
-use chimera_core::boot::{DFU_MAGIC, FROM_MENU, RomDfu};
+use chimera_core::boot::{DFU_MAGIC, FROM_MENU, RomDfu, StockDfu, StockRequest};
 #[cfg(feature = "usb-console")]
 use chimera_core::boot::{UsbState, UsbStep};
 use chimera_core::reset::ResetCause;
 use chimera_core::reset::SOFT_INTENT;
 use chimera_core::ui::settings::replace::said::Said;
+use chimera_image::backup::{BackupReg, USB_REGS_SPAN};
 use stm32h7xx_hal::pac;
 
 /// DBP read-backs before giving up: it lands in a few cycles.
 const DBP_TRIES: u32 = 1_000;
 
-/// The backup registers this module owns.
-const MARKER: usize = 0;
-const BOOTS: usize = 1;
-const FROM: usize = 2;
-const JUMP_RSR: usize = 3;
-const STAGE: usize = 4;
-const USB: usize = 5;
-const USB_STEP: usize = 6;
+/// The backup registers this module owns (`BackupReg`, ADR 0422).
+const MARKER: usize = BackupReg::Marker.index();
+const STOCK_DFU: usize = StockRequest::Dfu.reg().index();
+const BOOTS: usize = BackupReg::Boots.index();
+const FROM: usize = BackupReg::From.index();
+const JUMP_RSR: usize = BackupReg::JumpRsr.index();
+const STAGE: usize = BackupReg::Stage.index();
+const USB: usize = BackupReg::Usb.index();
+const USB_STEP: usize = BackupReg::UsbStep.index();
 /// BKP7R..12R: `UsbRegs::words`.
-const USB_REGS: usize = 7;
+const USB_REGS: usize = BackupReg::UsbRegs.index();
+const _: () = assert!(UsbRegs::WORDS == USB_REGS_SPAN);
 /// BKP13R: `SOFT_INTENT` before a firmware reset, cleared every boot.
-pub(crate) const INTENT: usize = 13;
+pub(crate) const INTENT: usize = BackupReg::Intent.index();
 /// BKP14R: bank 2's mark, `BANK2_BAD`, `BANK2_INSTALLING` or a slot mark
 /// (`SLOT_TORN | torn`). The HardFault handler and both installs write it;
 /// only the boot's bank-2 judge reads it, and clears it.
 #[cfg(feature = "bank2")]
-const BANK2_MARK: usize = 14;
+const BANK2_MARK: usize = BackupReg::Bank2Mark.index();
 
 /// BKP14R as the last boot or fault left it.
 #[cfg(feature = "bank2")]
@@ -193,11 +198,14 @@ pub fn after_reset(
     cortex_m::asm::dsb();
     let marker = rtc.bkpr[MARKER].read().bits();
     let readback = clear(pwr, rtc);
+    // Behind 1.09 nothing else clears it; behind 1.10+ it reads 0 already.
+    let stock = StockDfu::read(rtc.bkpr[STOCK_DFU].read().bits());
+    rtc.bkpr[STOCK_DFU].write(|w| w.bkp().bits(0));
     let boots_before = rtc.bkpr[BOOTS].read().bits();
     let boots = boots_before.wrapping_add(1);
     rtc.bkpr[BOOTS].write(|w| w.bkp().bits(boots));
     let cause = ResetCause::infer(rsr, boots_before, rtc.bkpr[INTENT].read().bits());
-    let action = boot::after_reset(marker, readback, cause);
+    let action = boot::after_reset(marker, stock, readback, cause);
     if action == BootAction::RomDfu {
         // The boot record stays as the boot before left it: the DFU detour
         // (OS UPGRADE, flash, leave) is how a cold boot's record is read.
@@ -269,7 +277,9 @@ fn jump(cp: &mut cortex_m::Peripherals) -> ! {
     }
 }
 
-/// Writes who asked to BKP2R and `DFU_MAGIC` to BKP0R, then resets.
+/// Writes who asked to BKP2R, `DFU_MAGIC` to BKP0R and the stock DFU
+/// request to BKP1R, then resets: 1.10+ serves the stock one, 1.09 leaves
+/// both to `after_reset`.
 pub fn enter(m: &Marker, from: DfuFrom) -> ! {
     let tag = match from {
         DfuFrom::Menu(_) => FROM_MENU,
@@ -278,5 +288,6 @@ pub fn enter(m: &Marker, from: DfuFrom) -> ! {
     };
     m.0.bkpr[FROM].write(|w| w.bkp().bits(tag));
     m.0.bkpr[MARKER].write(|w| w.bkp().bits(DFU_MAGIC));
+    m.0.bkpr[STOCK_DFU].write(|w| w.bkp().bits(StockRequest::Dfu.word()));
     m.reset()
 }

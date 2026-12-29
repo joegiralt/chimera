@@ -16,6 +16,7 @@
     )
 )]
 
+pub mod backup;
 pub mod bank1;
 pub mod bootloader;
 pub mod crc;
