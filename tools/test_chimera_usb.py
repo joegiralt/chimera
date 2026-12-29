@@ -443,6 +443,27 @@ class Tool(unittest.TestCase):
         self.assertGreaterEqual(len(alts), 2)
         self.assertEqual(set(alts), {"-a0"})
 
+class ToDfu(unittest.TestCase):
+    """chimera#132: behind stock bootloader 1.10+, firmware before 0.4.2
+    asks for DFU and just restarts. `to-dfu` says so and names the front
+    panel's way in."""
+
+    def to_dfu(self, devices):
+        saved = tool.usb_devices
+        self.addCleanup(setattr, tool, "usb_devices", saved)
+        tool.usb_devices = lambda env, dfu=True: devices
+        with FakeUnit({b"dfu\n": b"OK\n"}) as u:
+            with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
+                rc = tool.to_dfu(tool.target({"CHIMERA_USB": u.target}), {"CHIMERA_DFU_WAIT": "0"})
+        return rc, err.getvalue()
+
+    def test_a_unit_back_as_chimera_names_the_front_panel(self):
+        rc, err = self.to_dfu({tool.CONSOLE_ID})
+        self.assertEqual(rc, 1)
+        self.assertIn("the unit restarted as Chimera", err)
+        self.assertIn("hold MENU while powering on, press button 2 (DFU Mode)", err)
+
+
 class NoSysfs(unittest.TestCase):
     """macOS/Windows: the unit is found by pyserial and dfu-util -l."""
 
@@ -1061,10 +1082,10 @@ class Update(unittest.TestCase):
     def open_line(self, seal=None):
         return b"bank2 open " + VERSION + b" seal=" + (seal or self.seal).hex().encode()
 
-    def update(self, unit, args):
+    def update(self, unit, args, env=None):
         out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()) as err:
-            rc = tool.main(["update", *args], {"CHIMERA_USB": unit.target})
+            rc = tool.main(["update", *args], {"CHIMERA_USB": unit.target, **(env or {})})
         out.flush()
         return rc, out.buffer.getvalue().decode(), err.getvalue()
 
@@ -1110,6 +1131,42 @@ class Update(unittest.TestCase):
         self.assertIn("unsaved changes", err)
         self.assertIn("nothing flashed", err)
         self.assertEqual(self.sent("put ") + self.sent("to-dfu") + self.sent("dfu-util"), [], self.events)
+
+    # chimera#144: the unit names its bootloader (`bootloader <version> crc=<hex>`,
+    # bank 2's line from 0.4.2), and `update` writes nothing behind one it
+    # isn't tested behind.
+
+    def bootloader_status(self, word):
+        return self.status(self.open_line()).replace(b"protocol 1\n", b"protocol 1\nbootloader " + word + b" crc=81164d20\n")
+
+    def test_an_untested_bootloader_stops_the_update_before_anything(self):
+        for word, said in ((b"1.10", "bootloader 1.10"), (b"1.11", "bootloader 1.11"), (b"unknown", "an unknown bootloader")):
+            self.events.clear()
+            with PutUnit(answers={b"status": self.bootloader_status(word)}) as u:
+                rc, out, err = self.update(u, self.package())
+            self.assertEqual(rc, 1, err)
+            self.assertIn("the unit runs %s" % said, err)
+            self.assertIn("tested behind 1.09 only: nothing flashed", err)
+            self.assertEqual(self.sent("put ") + self.sent("to-dfu") + self.sent("dfu-util"), [], self.events)
+
+    def test_a_tested_bootloader_goes_on(self):
+        with PutUnit(answers={b"status": self.bootloader_status(b"1.09")}) as u:
+            rc, out, err = self.update(u, self.package())
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(self.sent("dfu-util")), 1)
+
+    def test_the_override_goes_on_behind_an_untested_one(self):
+        with PutUnit(answers={b"status": self.bootloader_status(b"1.10")}) as u:
+            rc, out, err = self.update(u, self.package(), {"CHIMERA_UNTESTED_BOOTLOADER": "1"})
+        self.assertEqual(rc, 0, err)
+        self.assertIn("OK updated 0.2.0 02e440e2", out)
+
+    def test_the_bootloader_word_is_the_lines_second(self):
+        self.assertEqual(tool.bootloader_of(b"firmware 0.4.2 release\nbootloader 1.10 crc=81164d20\nunit 1\n"), "1.10")
+        self.assertEqual(tool.bootloader_of(b"bootloader unknown crc=00000000 more=1"), "unknown")
+        # Firmware before 0.4.2, or bank 2 closed: no line, so no judgement.
+        self.assertIsNone(tool.bootloader_of(b"firmware 0.4.1 release\nselfupdate 1\n"))
+        self.assertIsNone(tool.bootloader_refusal(b"firmware 0.4.1 release\n", {}))
 
     def test_a_plain_ok_stages_too(self):
         with PutUnit(answers={b"status": self.status(self.open_line())}) as u:

@@ -32,7 +32,8 @@ path; `put` shows its progress on stderr and never retries a failure. `ERR busy`
 (the unit's card work pending) is retried: 5 tries, 200 ms apart, doubling.
 Python 3 and its standard library only; Linux and macOS (no Windows).
 `update` checks the whole pair before it touches the unit, stops before
-the flash if the project has unsaved changes or the .bk2 can't go onto the card, waits up to 2 minutes
+the flash if the project has unsaved changes, the unit names a bootloader
+it isn't tested behind (CHIMERA_UNTESTED_BOOTLOADER=1 goes on) or the .bk2 can't go onto the card, waits up to 2 minutes
 for the unit to answer after the flash, and exits 0 only once
 `status` shows the pair's seal open (`OK updated <version>`);
 it needs dfu-util.
@@ -102,6 +103,14 @@ RESTART_WAIT_S = 60.0  # `bank2 install` opened the door: the unit restarts so U
 OLD_PUT_REFUSALS = (
     b"ERR put takes /CHIMERA/PROJECTS/P#######.A, /CHIMERA/SOUNDS/S#######.A [--over] or /CHIMERA/TAPES/<CRC>.SRC, its size and CRC-32 in hex",
     b"ERR put takes /CHIMERA/PROJECTS/P#######.A or /CHIMERA/SOUNDS/S#######.A [--over], its size and CRC-32 in hex",
+)
+# Stock bootloaders `update` has been checked behind on a unit (chimera#146
+# adds 1.10). `status`'s `bootloader` line names the unit's (firmware 0.4.2
+# on); CHIMERA_UNTESTED_BOOTLOADER=1 goes on behind any other.
+TESTED_BOOTLOADERS = ("1.09",)
+OLD_DFU_HINT = (
+    "\nStock bootloader 1.10 and later clear the DFU request of Chimera before 0.4.2, so the unit just restarts."
+    " Enter DFU from the front panel: hold MENU while powering on, press button 2 (DFU Mode), then run the same command again."
 )
 FOREIGN_SLOTS = {b"mixer": ("MIXER", "0x08180000"), b"edit": ("EDIT", "0x081C0000")}
 
@@ -760,6 +769,8 @@ def to_dfu(t: Target, env, shown: str = "<file.bin>") -> int:
         if ROM_DFU_ID in usb_devices(env):
             return 0
         time.sleep(0.1)
+    if CONSOLE_ID in usb_devices(env, dfu=False):
+        return fail("no DFU device after dfu: the unit restarted as Chimera" + OLD_DFU_HINT)
     return fail("no DFU device after dfu: marker clobbered? re-plug and try again" + in_dfu(shown, seen=False))
 
 
@@ -1193,6 +1204,32 @@ def not_back(pkg: Package, e: NotBack, secs, itself: bool = False) -> str:
     return text
 
 
+def bootloader_of(body: bytes) -> Optional[str]:
+    """The version in `status`'s `bootloader <version> crc=<hex>` line, or
+    `unknown`; None where there is no line (firmware before 0.4.2, or bank
+    2 closed: the line is bank 2's)."""
+    for ln in body.splitlines():
+        words = ln.split()
+        if len(words) >= 2 and words[0] == b"bootloader":
+            return words[1].decode(errors="replace")
+    return None
+
+
+def bootloader_refusal(body: bytes, env) -> Optional[str]:
+    """Why `update` stops before anything is written, for the bootloader
+    `status` named; None to go on. No line goes on: the firmware is too old
+    to say, and it was installed behind a bootloader that took it."""
+    found = bootloader_of(body)
+    if found is None or found in TESTED_BOOTLOADERS or env.get("CHIMERA_UNTESTED_BOOTLOADER"):
+        return None
+    which = "an unknown bootloader" if found == "unknown" else "bootloader %s" % found
+    return (
+        "update: the unit runs %s, and this update is tested behind %s only: nothing flashed."
+        " Install from the card with the bootloader menu instead (the install guide), or set"
+        " CHIMERA_UNTESTED_BOOTLOADER=1 to go on anyway" % (which, ", ".join(TESTED_BOOTLOADERS))
+    )
+
+
 def stage(t: Target, env, pkg: Package, seen: Optional[list] = None):
     """The .bk2 onto the card under the running firmware: True staged,
     False for firmware from before bank 2 (it refuses the path), else the
@@ -1211,6 +1248,8 @@ def stage(t: Target, env, pkg: Package, seen: Optional[list] = None):
             status, body = Status.ERR, b""
         if seen is not None and status is Status.OK:
             seen.append(body)
+        if status is Status.OK and bootloader_refusal(body, env):
+            return fail(bootloader_refusal(body, env))
         if status is Status.OK and b"state MODIFIED" in body.splitlines():
             return fail("update: the project has unsaved changes: save it (or load another), then run update again; nothing flashed")
         status, body = retry_busy(lambda: put(conn, pkg.bk2, BANK2_REMOTE, show_progress))
