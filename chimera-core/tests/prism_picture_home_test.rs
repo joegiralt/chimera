@@ -3,7 +3,7 @@
 
 //! HOME's two glyphs (PRISM glyph review, stage 1): TONE, WAVE and LEVEL
 //! focused draw MIX, the palette's faders on one dB scale; LOW, HIGH and
-//! PAN draw KEYS, the note's light fanned onto the keyboard. Each knob
+//! PAN draw KEYS, each tone's keys a bar over the keyboard. Each knob
 //! moves something you can see. And AMP takes HOME's ALL line.
 
 use std::collections::HashMap;
@@ -12,12 +12,13 @@ use chimera_core::addr::Tone;
 use chimera_core::dsp::prism::params::{ModParams, ToneParams, Wave};
 use chimera_core::ui::prism::ToneSel;
 use chimera_core::ui::prism::colour::ink;
+use chimera_core::ui::prism::picture::common::{Level, lit};
 use chimera_core::ui::prism::picture::{
     PictureCtx, Plot, PrismPicture, RefNote, ToneLook, amp, home, plot,
 };
 use chimera_core::ui::tape_strip::Paint;
 use chimera_core::ui::theme;
-use embedded_graphics::pixelcolor::{Rgb565, RgbColor};
+use embedded_graphics::pixelcolor::Rgb565;
 
 /// HOME's cells.
 const WAVE: usize = 1;
@@ -71,10 +72,6 @@ impl Canvas {
             .filter(|&x| self.at(x, y) != other.at(x, y))
             .collect()
     }
-}
-
-fn brightness(color: Rgb565) -> u32 {
-    u32::from(color.r()) * 2 + u32::from(color.g()) + u32::from(color.b()) * 2
 }
 
 fn off() -> ToneLook {
@@ -169,12 +166,55 @@ fn mix_on_all_outlines_every_fader() {
     }
 }
 
+/// A bar on `canvas`: the row with the most of `color`, and
+/// its first and last column there.
+fn bar(canvas: &Canvas, color: Rgb565) -> (i32, i32, i32) {
+    let mut rows: HashMap<i32, Vec<i32>> = HashMap::new();
+    for (&(x, y), &pixel) in &canvas.pixels {
+        if pixel == color {
+            rows.entry(y).or_default().push(x);
+        }
+    }
+    let (row, columns) = rows
+        .into_iter()
+        .max_by_key(|(row, columns)| (columns.len(), -row))
+        .expect("a bar in the tone's ink");
+    let first = *columns.iter().min().unwrap();
+    let last = *columns.iter().max().unwrap();
+    (row, first, last)
+}
+
 #[test]
-fn keys_low_and_high_move_the_beam_edges() {
-    let band = plot(true);
-    let dark = draw_home([off(); 4], ToneSel::One(Tone::A), LOW);
-    let edges = |low: u8, high: u8, focus: usize| {
-        let lit = draw_home(
+fn keys_bars_span_low_to_high() {
+    let range = |low: u8, high: u8| tone(move |tone| (tone.low, tone.high) = (low, high));
+    let canvas = draw_home(
+        [range(0, 127), range(0, 63), range(64, 127), range(30, 90)],
+        ToneSel::All,
+        PAN,
+    );
+    let [tone_a, tone_b, tone_c, tone_d] = Tone::ALL.map(|at| bar(&canvas, ink(at)));
+    assert!(
+        tone_a.0 < tone_b.0 && tone_b.0 < tone_c.0 && tone_c.0 < tone_d.0,
+        "A to D stacked top down: rows {} {} {} {}",
+        tone_a.0,
+        tone_b.0,
+        tone_c.0,
+        tone_d.0
+    );
+    assert_eq!(tone_b.1, tone_a.1, "B starts at key 0 as A does");
+    assert_eq!(tone_c.2, tone_a.2, "C ends at key 127 as A does");
+    assert_eq!(tone_c.1, tone_b.2 + 1, "B's 63 and C's 64 meet");
+    let middle = (tone_a.1 + tone_a.2) / 2;
+    assert!((tone_b.2 - middle).abs() <= 1, "B ends mid keyboard");
+    let key = |key: i32| tone_a.1 + key * (tone_a.2 + 1 - tone_a.1) / 128;
+    assert!((tone_d.1 - key(30)).abs() <= 1, "D starts at key 30");
+    assert!((tone_d.2 + 1 - key(91)).abs() <= 1, "D ends at key 90");
+}
+
+#[test]
+fn keys_low_and_high_move_the_bar() {
+    let at = |low: u8, high: u8| {
+        let canvas = draw_home(
             [
                 tone(|tone| (tone.low, tone.high) = (low, high)),
                 off(),
@@ -182,37 +222,80 @@ fn keys_low_and_high_move_the_beam_edges() {
                 off(),
             ],
             ToneSel::One(Tone::A),
-            focus,
+            PAN,
         );
-        // The keyboard's top row: where the beam lands.
-        let row = (band.top..band.bottom())
-            .rev()
-            .find(|&y| !lit.differs_on(&dark, y, band).is_empty() && y < band.bottom() - 14)
-            .expect("the beam lands somewhere");
-        let columns = lit.differs_on(&dark, row, band);
-        (columns[0], *columns.last().unwrap())
+        bar(&canvas, ink(Tone::A))
     };
-    let (narrow_low, narrow_high) = edges(48, 72, LOW);
-    let (wide_low, _) = edges(24, 72, LOW);
-    let (_, wide_high) = edges(48, 96, HIGH);
-    assert!(wide_low < narrow_low, "LOW 24 lands left of LOW 48");
-    assert!(wide_high > narrow_high, "HIGH 96 lands right of HIGH 72");
+    let narrow = at(48, 72);
+    assert!(at(24, 72).1 < narrow.1, "LOW 24 starts left of LOW 48");
+    assert!(at(48, 96).2 > narrow.2, "HIGH 96 ends right of HIGH 72");
 }
 
 #[test]
-fn keys_overlaps_glow_brighter() {
-    let band = plot(true);
-    let full = |tone: &mut ToneParams| (tone.low, tone.high) = (0, 127);
-    let one = draw_home([tone(full), off(), off(), off()], ToneSel::All, LOW);
-    let two = draw_home([tone(full), tone(full), off(), off()], ToneSel::All, LOW);
-    let x = band.left + band.width / 3;
-    let brighter = (band.top..band.bottom())
-        .filter(|&y| brightness(two.at(x, y)) > brightness(one.at(x, y)))
-        .count();
-    assert!(
-        brighter > 20,
-        "two tones' beams add up: {brighter} rows brighter"
+fn keys_off_tone_is_dotted() {
+    let canvas = draw_home(
+        [tone(|_| {}), off(), off(), off()],
+        ToneSel::One(Tone::A),
+        PAN,
     );
+    assert!(canvas.says("OFF"), "an off tone says OFF");
+    for at in [Tone::B, Tone::C, Tone::D] {
+        let inked = canvas
+            .pixels
+            .values()
+            .filter(|&&pixel| pixel == ink(at) || pixel == lit(ink(at), Level::Line))
+            .count();
+        assert_eq!(inked, 0, "{at:?} is off: no bar in its ink");
+    }
+    let dotted = (0..320).any(|y| {
+        let dots: Vec<i32> = (0..240)
+            .filter(|&x| canvas.pixels.get(&(x, y)) == Some(&theme::MID))
+            .collect();
+        dots.len() > 40
+            && dots
+                .windows(2)
+                .filter(|pair| pair[1] - pair[0] == 1)
+                .count()
+                <= 1
+    });
+    assert!(dotted, "the off rows are dotted outlines");
+}
+
+#[test]
+fn keys_light_the_focused_edge() {
+    let tones = [
+        tone(|tone| (tone.low, tone.high) = (36, 96)),
+        off(),
+        off(),
+        off(),
+    ];
+    let draw = |focus: usize| draw_home(tones, ToneSel::One(Tone::A), focus);
+    let (low, high, pan) = (draw(LOW), draw(HIGH), draw(PAN));
+    let (_, first, last) = bar(&pan, ink(Tone::A));
+    let lit_columns = |canvas: &Canvas| {
+        let mut columns: Vec<i32> = canvas
+            .pixels
+            .iter()
+            .filter(|(_, color)| **color == theme::INK)
+            .map(|((x, _), _)| *x)
+            .collect();
+        columns.sort_unstable();
+        columns.dedup();
+        columns
+    };
+    assert!(lit_columns(&pan).is_empty(), "PAN lights no edge");
+    let at_low = lit_columns(&low);
+    let at_high = lit_columns(&high);
+    assert!(
+        at_low.contains(&first) && at_low.iter().all(|&x| x - first <= 1),
+        "LOW lights the bar's left edge, {first}: {at_low:?}"
+    );
+    assert!(
+        at_high.contains(&last) && at_high.iter().all(|&x| last - x <= 1),
+        "HIGH lights the bar's right edge, {last}: {at_high:?}"
+    );
+    assert!(low.says("C2"), "LOW names its note");
+    assert!(high.says("C7"), "HIGH names its note");
 }
 
 #[test]

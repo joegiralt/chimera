@@ -11,7 +11,7 @@ use embedded_graphics::pixelcolor::Rgb565;
 
 use super::amp::{ALL, OFF, in_range};
 use super::common::{
-    DB_RANGE, DbAxis, Level, Look, db, fx, label_width, letter, level_gain, lit, looks,
+    DB_RANGE, DbAxis, Level, Look, db, dotted_box, fx, label_width, letter, level_gain, lit, looks,
     push_number, px,
 };
 use super::home::{DB, Role};
@@ -146,18 +146,7 @@ fn column_off(on: &mut dyn Paint, left: i32, rows: &Rows, name: &str) {
     let centre = left + WIDTH / 2_i32;
     centred(on, name, (centre, rows.letter), theme::MID);
     let (top, _, bottom) = rows.scope;
-    let mut x = left;
-    while x < left + WIDTH {
-        on.rect(x, top, 1, 1, theme::MID);
-        on.rect(x, bottom, 1, 1, theme::MID);
-        x += 2_i32;
-    }
-    let mut y = top;
-    while y <= bottom {
-        on.rect(left, y, 1, 1, theme::MID);
-        on.rect(left + WIDTH - 1_i32, y, 1, 1, theme::MID);
-        y += 2_i32;
-    }
+    dotted_box(on, (left, top), (WIDTH, bottom - top + 1_i32), theme::MID);
     centred(
         on,
         OFF,

@@ -51,13 +51,14 @@ HOME's picture follows the focused cell. TONE, WAVE and LEVEL show **MIX**: who 
 1. **Header.**
 2. **The note:** C4, and how many tones it plays.
 3. **PAN:** a crossfader. The picked tone's pan is the cap, lit while PAN is in focus; the other tones' pans are ticks on the track.
-4. **The note's light** comes in white.
-5. **The prism** splits it into the tones.
-6. **The beams:** each tone's light lands on its keys, LOW to HIGH. Light adds, so keys under more beams glow brighter: more tones play there, and each takes a voice.
-7. **LOW's note:** with LOW or HIGH in focus, the picked tone's edge is lit and its note named.
-8. **The keyboard,** C4 marked.
-9. to 14. **The cells,** as above.
-15. **Chain map.**
+4. **The picked tone's bar:** its light over its keys, LOW to HIGH, in its colour. The bars stack A to D, each tone's letter at the left.
+5. **Another tone's bar**, dimmer. On ALL every tone that is on is lit.
+6. **A tone that is off:** a dotted outline over its keys, `OFF` in it.
+7. **The C4 line:** the bars it crosses are the tones C4 plays, and each takes a voice.
+8. **LOW's edge and note:** with LOW or HIGH in focus, the picked tone's edge is lit white, its note named and its key lit.
+9. **The keyboard,** the picked tone's keys glowing, C4 marked.
+10. to 15. **The cells,** as above.
+16. **Chain map.**
 
 ## WAVE
 

@@ -3,8 +3,9 @@
 
 //! HOME's two pictures, keyed by the focused cell (PRISM glyph review):
 //! TONE, WAVE and LEVEL draw MIX, the JD-800 palette's faders on one dB
-//! scale (`mix`); LOW, HIGH and PAN draw KEYS, the note's light split by
-//! the prism onto the keyboard (`keys`). The tones in time are AMP's.
+//! scale (`mix`); LOW, HIGH and PAN draw KEYS,
+//! each tone's keys a bar over the keyboard (`keys`). The tones in time
+//! are AMP's.
 
 use super::filter::cut;
 use super::{PictureCtx, Plot};

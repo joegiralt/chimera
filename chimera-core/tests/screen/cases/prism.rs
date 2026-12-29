@@ -243,6 +243,36 @@ pub const CASES: &[ScreenCase] = &[
         layered_page(ui, 0);
         ui.focus_for_test(5);
     }),
+    // HOME's KEYS, HIGH in focus: A's top edge lit, its note named.
+    ("prism_home_high", |ui| {
+        layered_page(ui, 0);
+        ui.focus_for_test(4);
+    }),
+    // HOME's KEYS on ALL, LOW in focus: every tone's LOW edge lit.
+    ("prism_home_keys_all", |ui| {
+        layered_page(ui, 0);
+        tone_back(ui);
+        ui.focus_for_test(3);
+    }),
+    // HOME's KEYS on a split: A below C4, B from C4 up, C a layer over
+    // the middle octave, D over the top two octaves; A picked, HIGH in
+    // focus.
+    ("prism_home_keys_split", |ui| {
+        use chimera_core::addr::Tone;
+        layered(ui);
+        let sound = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound;
+        let prism = sound.params.prism_mut().expect("a PRISM Sound");
+        for (tone, low, high) in [
+            (Tone::A, 0, 59),
+            (Tone::B, 60, 127),
+            (Tone::C, 54, 66),
+            (Tone::D, 96, 127),
+        ] {
+            let tone = prism.tone_mut(tone);
+            (tone.on, tone.low, tone.high) = (true, low, high);
+        }
+        ui.focus_for_test(4);
+    }),
     // AMP, A.ATK in focus: A's handles and its attack lit, the soft hit.
     ("prism_amp", |ui| layered_page(ui, 4)),
     // AMP on ALL, A.DEC in focus: every tone's handles, D lit.

@@ -304,6 +304,33 @@ impl Stroke {
     }
 }
 
+/// A dotted outline, every other pixel, from `(left, top)`: an off
+/// tone's place (MIX's column, KEYS' row).
+#[cfg_attr(
+    target_os = "none",
+    unsafe(link_section = ".text.12chimera_core2ui5prism.pic")
+)]
+pub fn dotted_box(
+    on: &mut dyn Paint,
+    (left, top): (i32, i32),
+    (width, height): (i32, i32),
+    color: Rgb565,
+) {
+    let bottom = top + height - 1_i32;
+    let mut x = left;
+    while x < left + width {
+        on.rect(x, top, 1, 1, color);
+        on.rect(x, bottom, 1, 1, color);
+        x += 2_i32;
+    }
+    let mut y = top;
+    while y <= bottom {
+        on.rect(left, y, 1, 1, color);
+        on.rect(left + width - 1_i32, y, 1, 1, color);
+        y += 2_i32;
+    }
+}
+
 /// A right-pointing chevron at `(x, y)`: the curve runs on past the
 /// window.
 #[cfg_attr(

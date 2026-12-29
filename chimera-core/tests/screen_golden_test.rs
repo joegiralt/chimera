@@ -736,12 +736,16 @@ const GOLDENS: &[(&str, u64)] = &[
     ("prism_fade", 0xb42ad1efeb22b2c2),
     // The glyph pictures on the design's Sound (HOME and F.ENV's branch).
     // Re-recorded for the glyph review's stage 1: HOME is MIX or KEYS by
-    // the focused cell, AMP takes the ALL line.
+    // the focused cell, AMP takes the ALL line; KEYS redrawn as zone bars.
     ("prism_home_layers", 0xbf2cfa12cc5a9d96),
-    ("prism_home_low", 0x35d3fbab291a4e67),
+    ("prism_home_low", 0x6c2619b18d272b8a),
     ("prism_home_level", 0x78a34ece62df7a32),
     ("prism_home_all", 0x71695b7b95cfb1c1),
-    ("prism_home_pan", 0xefbdbc140aaaac12),
+    ("prism_home_pan", 0x2ba534d35c9c2b09),
+    // KEYS as zone bars: HIGH lit, ALL, a split with every tone on.
+    ("prism_home_high", 0xf4dfa062ea9b2837),
+    ("prism_home_keys_all", 0x6195236eda140c1b),
+    ("prism_home_keys_split", 0x5fb905f3eb3ffcc5),
     ("prism_amp", 0x644e356596ccdbbe),
     ("prism_amp_all", 0x915b976fdb40281a),
     ("prism_fenv", 0x5ac509dfaab6ce12),
