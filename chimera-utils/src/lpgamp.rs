@@ -105,7 +105,7 @@ fn gate(mut s: Sound, lpg: f32, decay: f32, strike: f32) -> Sound {
 /// STRIKE 1 at LPG 1.
 fn bongo() -> Sound {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo = AlgoParams::single(WaveId::W1);
+    *s.params.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1);
     s.params.fx.set_type(FxType::Fold);
     s.params.fx.pots = [0.55, 0.5, 0.5];
     s.params.fx.mix = 1.0;

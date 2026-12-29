@@ -68,8 +68,9 @@ fn the_model_bills_every_bench_row_high() {
     let (lp, ping, one) = (Way::Loop, Way::Ping, Way::One);
     let tape = |w: Way, (start, end): (f32, f32), steal_glide: bool| {
         let mut p = tape_sound(w.machine().model());
-        p.tape.set_way(w);
-        (p.tape.tape, p.tape.age, p.tape.start, p.tape.end) = (0.5, 0.5, start, end);
+        p.tape_mut().expect("a TAPE Sound").set_way(w);
+        let settings = p.tape_mut().expect("a TAPE Sound");
+        (settings.tape, settings.age, settings.start, settings.end) = (0.5, 0.5, start, end);
         if steal_glide {
             p.pitch.steal = chimera_core::params::Steal::Glide;
         }
@@ -99,9 +100,11 @@ fn the_model_bills_every_bench_row_high() {
     // STRETCH GRAIN, with the source's PERIOD and with its own: 1,020 and
     // 1,019 cold.
     let mut grain = tape_sound(chimera_core::dsp::tape_engine::TapeModel::Stretch);
-    grain.tape.machine = TapeMachine::Stretch;
-    grain.tape.kind = chimera_core::dsp::tape_engine::StretchType::Grain;
-    (grain.tape.tape, grain.tape.age) = (0.5, 0.5);
+    grain.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Stretch;
+    grain.tape_mut().expect("a TAPE Sound").kind =
+        chimera_core::dsp::tape_engine::StretchType::Grain;
+    let settings = grain.tape_mut().expect("a TAPE Sound");
+    (settings.tape, settings.age) = (0.5, 0.5);
     let billed = Voice::CHAIN_COST.0 + EngineSlot::cost(&grain, &ModState::new()).0;
     assert!(billed >= 1_020, "GRAIN: {billed}");
 }
@@ -121,7 +124,13 @@ fn the_model_bills_every_routing_row_high() {
     use chimera_core::params::EnvParams;
     let one = || {
         let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-        for (i, op) in p.algo.ops.iter_mut().enumerate() {
+        for (i, op) in p
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .ops
+            .iter_mut()
+            .enumerate()
+        {
             op.level = if i == 0 { 99 } else { 0 };
         }
         p
@@ -148,7 +157,7 @@ fn the_model_bills_every_routing_row_high() {
         ms
     };
     let mut a16 = ParamSnapshot::for_engine(EngineType::Algo);
-    a16.algo = a16_a17();
+    *a16.algo_mut().expect("an ALGO Sound") = a16_a17();
     let env_b = |f| b(f, 0.8);
     let vca = || routed(&[ModSource::Env2]);
     let dest = |t: LfoType| {
@@ -220,7 +229,13 @@ fn mods_row() -> (ParamSnapshot, ModState) {
     use chimera_core::dsp::modulator::{EnvForm, EnvType, Func, LfoType};
     use chimera_core::params::{FilterParams, OutParams};
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    for (i, op) in p.algo.ops.iter_mut().enumerate() {
+    for (i, op) in p
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .ops
+        .iter_mut()
+        .enumerate()
+    {
         op.level = if i == 0 { 99 } else { 0 };
     }
     let e2 = &mut p.envelopes[1];
@@ -276,7 +291,7 @@ fn the_model_bills_the_mods_row_high() {
     assert_eq!(
         billed,
         Voice::CHAIN_COST
-            + AlgoEngine::cost(&p.algo, &UNROUTED)
+            + AlgoEngine::cost(p.algo(), &UNROUTED)
             + M::BASE
             + M::CLAMP
             + M::ENV_B

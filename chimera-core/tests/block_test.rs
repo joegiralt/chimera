@@ -302,10 +302,12 @@ fn snap_walks_bipolar_points_both_ways() {
 /// (ADR 0155); the VCA's gate 12 B (ADR 0195); STRETCH's LENGTH, GRAIN,
 /// SPRAY and END 16 B (ADR 0204); WALK's TRON and DRIFT 8 B past the
 /// padding they fit alone (ADR 0203), measured on the merged tree; OUT's
-/// WIDTH 4 B (ADR 0294).
+/// WIDTH 4 B (ADR 0294). One engine's settings since ADR 0413 (688 → 512 B);
+/// PRISM's four tones (216 B, 88 over ALGO's 125 with its padding) make
+/// the largest, 600 B.
 #[test]
 fn snapshot_is_small() {
     let size = core::mem::size_of::<chimera_core::params::ParamSnapshot>();
     eprintln!("ParamSnapshot = {size} B");
-    assert!(size <= 688, "ParamSnapshot is {size} B");
+    assert!(size <= 600, "ParamSnapshot is {size} B");
 }

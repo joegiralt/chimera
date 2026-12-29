@@ -357,14 +357,14 @@ impl Instrument {
         };
         let routes = pitch_reach_by(mods, lfo_depth);
         let tape = ParamAddr::new(BlockRef::TapeEngine, TapeEngineParams::TAPE);
-        let wow = if tape_runs(part.params.tape.tape, mods.moves_addr(tape)) {
+        let wow = if tape_runs(part.params.tape().tape, mods.moves_addr(tape)) {
             WOW_CENTS.get()
         } else {
             0.0
         };
         let bend = Cents::new(self.bend_up(p, part) * 100.0);
         let cents = (part.params.pitch.semitones() + self.tune) * 100.0 + routes + wow;
-        ratio_max(&part.params.tape, top, Cents::new(cents), bend)
+        ratio_max(part.params.tape(), top, Cents::new(cents), bend)
     }
 
     /// What key `key`'s note `note` on Part `p` bills over its TAPE model's
@@ -386,7 +386,7 @@ impl Instrument {
         use crate::dsp::tape_engine::read::SourceView;
         use crate::dsp::tape_engine::{INC_MAX, TapeEngineParams, Way};
         let part = &shared.parts[p.index()];
-        let t = &part.params.tape;
+        let t = part.params.tape();
         let way = t.way();
         if part.params.engine() != EngineType::Tape
             || !matches!(way, Way::Loop | Way::Tron | Way::Ping)

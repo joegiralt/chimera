@@ -6543,6 +6543,3458 @@
       "max": 8,
       "screen": null,
       "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "ON",
+      "msb": 37,
+      "lsb": 0,
+      "nrpn": 4736,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "WAVE",
+      "msb": 37,
+      "lsb": 1,
+      "nrpn": 4737,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 25,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "W1"
+        },
+        {
+          "code": 1,
+          "name": "W2"
+        },
+        {
+          "code": 2,
+          "name": "W3"
+        },
+        {
+          "code": 3,
+          "name": "W4"
+        },
+        {
+          "code": 4,
+          "name": "W5"
+        },
+        {
+          "code": 5,
+          "name": "W6"
+        },
+        {
+          "code": 6,
+          "name": "W7"
+        },
+        {
+          "code": 7,
+          "name": "W8"
+        },
+        {
+          "code": 8,
+          "name": "TRI"
+        },
+        {
+          "code": 9,
+          "name": "SAW"
+        },
+        {
+          "code": 10,
+          "name": "SQR"
+        },
+        {
+          "code": 11,
+          "name": "P25"
+        },
+        {
+          "code": 12,
+          "name": "P12"
+        },
+        {
+          "code": 13,
+          "name": "TSAW"
+        },
+        {
+          "code": 14,
+          "name": "RSQR"
+        },
+        {
+          "code": 15,
+          "name": "SSAW"
+        },
+        {
+          "code": 16,
+          "name": "RING"
+        },
+        {
+          "code": 17,
+          "name": "KEYS"
+        },
+        {
+          "code": 18,
+          "name": "RINGHI"
+        },
+        {
+          "code": 19,
+          "name": "AH"
+        },
+        {
+          "code": 20,
+          "name": "OO"
+        },
+        {
+          "code": 21,
+          "name": "GLASS"
+        },
+        {
+          "code": 22,
+          "name": "TINE"
+        },
+        {
+          "code": 23,
+          "name": "CHIFF"
+        },
+        {
+          "code": 24,
+          "name": "WOOD"
+        },
+        {
+          "code": 25,
+          "name": "NOISE"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "LOW",
+      "msb": 37,
+      "lsb": 2,
+      "nrpn": 4738,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "HIGH",
+      "msb": 37,
+      "lsb": 3,
+      "nrpn": 4739,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "LEVEL",
+      "msb": 37,
+      "lsb": 4,
+      "nrpn": 4740,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "PAN",
+      "msb": 37,
+      "lsb": 5,
+      "nrpn": 4741,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": {
+        "from": "-64",
+        "to": "63"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "COARSE",
+      "msb": 37,
+      "lsb": 6,
+      "nrpn": 4742,
+      "kind": "msb",
+      "min": 0,
+      "max": 96,
+      "screen": {
+        "from": "-48",
+        "to": "48"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "FINE",
+      "msb": 37,
+      "lsb": 7,
+      "nrpn": 4743,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": {
+        "from": "-50",
+        "to": "50"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "KEYF",
+      "msb": 37,
+      "lsb": 8,
+      "nrpn": 4744,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "RAND",
+      "msb": 37,
+      "lsb": 9,
+      "nrpn": 4745,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "F.MODE",
+      "msb": 37,
+      "lsb": 10,
+      "nrpn": 4746,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 3,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "LP"
+        },
+        {
+          "code": 2,
+          "name": "BP"
+        },
+        {
+          "code": 3,
+          "name": "HP"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "CUTOFF",
+      "msb": 37,
+      "lsb": 11,
+      "nrpn": 4747,
+      "kind": "14bit",
+      "min": 0,
+      "max": 16383,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "RESO",
+      "msb": 37,
+      "lsb": 12,
+      "nrpn": 4748,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "F.KEYF",
+      "msb": 37,
+      "lsb": 13,
+      "nrpn": 4749,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "F.VEL",
+      "msb": 37,
+      "lsb": 14,
+      "nrpn": 4750,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "F.ENV",
+      "msb": 37,
+      "lsb": 15,
+      "nrpn": 4751,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "A.ATK",
+      "msb": 37,
+      "lsb": 16,
+      "nrpn": 4752,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "A.DEC",
+      "msb": 37,
+      "lsb": 17,
+      "nrpn": 4753,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "A.SUS",
+      "msb": 37,
+      "lsb": 18,
+      "nrpn": 4754,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "A.REL",
+      "msb": 37,
+      "lsb": 19,
+      "nrpn": 4755,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "A.VEL",
+      "msb": 37,
+      "lsb": 20,
+      "nrpn": 4756,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A",
+      "name": "A.KEYB",
+      "msb": 37,
+      "lsb": 21,
+      "nrpn": 4757,
+      "kind": "msb",
+      "min": 0,
+      "max": 24,
+      "screen": {
+        "from": "-12",
+        "to": "12"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "ON",
+      "msb": 38,
+      "lsb": 0,
+      "nrpn": 4864,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "WAVE",
+      "msb": 38,
+      "lsb": 1,
+      "nrpn": 4865,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 25,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "W1"
+        },
+        {
+          "code": 1,
+          "name": "W2"
+        },
+        {
+          "code": 2,
+          "name": "W3"
+        },
+        {
+          "code": 3,
+          "name": "W4"
+        },
+        {
+          "code": 4,
+          "name": "W5"
+        },
+        {
+          "code": 5,
+          "name": "W6"
+        },
+        {
+          "code": 6,
+          "name": "W7"
+        },
+        {
+          "code": 7,
+          "name": "W8"
+        },
+        {
+          "code": 8,
+          "name": "TRI"
+        },
+        {
+          "code": 9,
+          "name": "SAW"
+        },
+        {
+          "code": 10,
+          "name": "SQR"
+        },
+        {
+          "code": 11,
+          "name": "P25"
+        },
+        {
+          "code": 12,
+          "name": "P12"
+        },
+        {
+          "code": 13,
+          "name": "TSAW"
+        },
+        {
+          "code": 14,
+          "name": "RSQR"
+        },
+        {
+          "code": 15,
+          "name": "SSAW"
+        },
+        {
+          "code": 16,
+          "name": "RING"
+        },
+        {
+          "code": 17,
+          "name": "KEYS"
+        },
+        {
+          "code": 18,
+          "name": "RINGHI"
+        },
+        {
+          "code": 19,
+          "name": "AH"
+        },
+        {
+          "code": 20,
+          "name": "OO"
+        },
+        {
+          "code": 21,
+          "name": "GLASS"
+        },
+        {
+          "code": 22,
+          "name": "TINE"
+        },
+        {
+          "code": 23,
+          "name": "CHIFF"
+        },
+        {
+          "code": 24,
+          "name": "WOOD"
+        },
+        {
+          "code": 25,
+          "name": "NOISE"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "LOW",
+      "msb": 38,
+      "lsb": 2,
+      "nrpn": 4866,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "HIGH",
+      "msb": 38,
+      "lsb": 3,
+      "nrpn": 4867,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "LEVEL",
+      "msb": 38,
+      "lsb": 4,
+      "nrpn": 4868,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "PAN",
+      "msb": 38,
+      "lsb": 5,
+      "nrpn": 4869,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": {
+        "from": "-64",
+        "to": "63"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "COARSE",
+      "msb": 38,
+      "lsb": 6,
+      "nrpn": 4870,
+      "kind": "msb",
+      "min": 0,
+      "max": 96,
+      "screen": {
+        "from": "-48",
+        "to": "48"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "FINE",
+      "msb": 38,
+      "lsb": 7,
+      "nrpn": 4871,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": {
+        "from": "-50",
+        "to": "50"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "KEYF",
+      "msb": 38,
+      "lsb": 8,
+      "nrpn": 4872,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "RAND",
+      "msb": 38,
+      "lsb": 9,
+      "nrpn": 4873,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "F.MODE",
+      "msb": 38,
+      "lsb": 10,
+      "nrpn": 4874,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 3,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "LP"
+        },
+        {
+          "code": 2,
+          "name": "BP"
+        },
+        {
+          "code": 3,
+          "name": "HP"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "CUTOFF",
+      "msb": 38,
+      "lsb": 11,
+      "nrpn": 4875,
+      "kind": "14bit",
+      "min": 0,
+      "max": 16383,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "RESO",
+      "msb": 38,
+      "lsb": 12,
+      "nrpn": 4876,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "F.KEYF",
+      "msb": 38,
+      "lsb": 13,
+      "nrpn": 4877,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "F.VEL",
+      "msb": 38,
+      "lsb": 14,
+      "nrpn": 4878,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "F.ENV",
+      "msb": 38,
+      "lsb": 15,
+      "nrpn": 4879,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "A.ATK",
+      "msb": 38,
+      "lsb": 16,
+      "nrpn": 4880,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "A.DEC",
+      "msb": 38,
+      "lsb": 17,
+      "nrpn": 4881,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "A.SUS",
+      "msb": 38,
+      "lsb": 18,
+      "nrpn": 4882,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "A.REL",
+      "msb": 38,
+      "lsb": 19,
+      "nrpn": 4883,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "A.VEL",
+      "msb": 38,
+      "lsb": 20,
+      "nrpn": 4884,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B",
+      "name": "A.KEYB",
+      "msb": 38,
+      "lsb": 21,
+      "nrpn": 4885,
+      "kind": "msb",
+      "min": 0,
+      "max": 24,
+      "screen": {
+        "from": "-12",
+        "to": "12"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "ON",
+      "msb": 39,
+      "lsb": 0,
+      "nrpn": 4992,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "WAVE",
+      "msb": 39,
+      "lsb": 1,
+      "nrpn": 4993,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 25,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "W1"
+        },
+        {
+          "code": 1,
+          "name": "W2"
+        },
+        {
+          "code": 2,
+          "name": "W3"
+        },
+        {
+          "code": 3,
+          "name": "W4"
+        },
+        {
+          "code": 4,
+          "name": "W5"
+        },
+        {
+          "code": 5,
+          "name": "W6"
+        },
+        {
+          "code": 6,
+          "name": "W7"
+        },
+        {
+          "code": 7,
+          "name": "W8"
+        },
+        {
+          "code": 8,
+          "name": "TRI"
+        },
+        {
+          "code": 9,
+          "name": "SAW"
+        },
+        {
+          "code": 10,
+          "name": "SQR"
+        },
+        {
+          "code": 11,
+          "name": "P25"
+        },
+        {
+          "code": 12,
+          "name": "P12"
+        },
+        {
+          "code": 13,
+          "name": "TSAW"
+        },
+        {
+          "code": 14,
+          "name": "RSQR"
+        },
+        {
+          "code": 15,
+          "name": "SSAW"
+        },
+        {
+          "code": 16,
+          "name": "RING"
+        },
+        {
+          "code": 17,
+          "name": "KEYS"
+        },
+        {
+          "code": 18,
+          "name": "RINGHI"
+        },
+        {
+          "code": 19,
+          "name": "AH"
+        },
+        {
+          "code": 20,
+          "name": "OO"
+        },
+        {
+          "code": 21,
+          "name": "GLASS"
+        },
+        {
+          "code": 22,
+          "name": "TINE"
+        },
+        {
+          "code": 23,
+          "name": "CHIFF"
+        },
+        {
+          "code": 24,
+          "name": "WOOD"
+        },
+        {
+          "code": 25,
+          "name": "NOISE"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "LOW",
+      "msb": 39,
+      "lsb": 2,
+      "nrpn": 4994,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "HIGH",
+      "msb": 39,
+      "lsb": 3,
+      "nrpn": 4995,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "LEVEL",
+      "msb": 39,
+      "lsb": 4,
+      "nrpn": 4996,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "PAN",
+      "msb": 39,
+      "lsb": 5,
+      "nrpn": 4997,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": {
+        "from": "-64",
+        "to": "63"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "COARSE",
+      "msb": 39,
+      "lsb": 6,
+      "nrpn": 4998,
+      "kind": "msb",
+      "min": 0,
+      "max": 96,
+      "screen": {
+        "from": "-48",
+        "to": "48"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "FINE",
+      "msb": 39,
+      "lsb": 7,
+      "nrpn": 4999,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": {
+        "from": "-50",
+        "to": "50"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "KEYF",
+      "msb": 39,
+      "lsb": 8,
+      "nrpn": 5000,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "RAND",
+      "msb": 39,
+      "lsb": 9,
+      "nrpn": 5001,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "F.MODE",
+      "msb": 39,
+      "lsb": 10,
+      "nrpn": 5002,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 3,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "LP"
+        },
+        {
+          "code": 2,
+          "name": "BP"
+        },
+        {
+          "code": 3,
+          "name": "HP"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "CUTOFF",
+      "msb": 39,
+      "lsb": 11,
+      "nrpn": 5003,
+      "kind": "14bit",
+      "min": 0,
+      "max": 16383,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "RESO",
+      "msb": 39,
+      "lsb": 12,
+      "nrpn": 5004,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "F.KEYF",
+      "msb": 39,
+      "lsb": 13,
+      "nrpn": 5005,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "F.VEL",
+      "msb": 39,
+      "lsb": 14,
+      "nrpn": 5006,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "F.ENV",
+      "msb": 39,
+      "lsb": 15,
+      "nrpn": 5007,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "A.ATK",
+      "msb": 39,
+      "lsb": 16,
+      "nrpn": 5008,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "A.DEC",
+      "msb": 39,
+      "lsb": 17,
+      "nrpn": 5009,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "A.SUS",
+      "msb": 39,
+      "lsb": 18,
+      "nrpn": 5010,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "A.REL",
+      "msb": 39,
+      "lsb": 19,
+      "nrpn": 5011,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "A.VEL",
+      "msb": 39,
+      "lsb": 20,
+      "nrpn": 5012,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C",
+      "name": "A.KEYB",
+      "msb": 39,
+      "lsb": 21,
+      "nrpn": 5013,
+      "kind": "msb",
+      "min": 0,
+      "max": 24,
+      "screen": {
+        "from": "-12",
+        "to": "12"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "ON",
+      "msb": 40,
+      "lsb": 0,
+      "nrpn": 5120,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "WAVE",
+      "msb": 40,
+      "lsb": 1,
+      "nrpn": 5121,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 25,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "W1"
+        },
+        {
+          "code": 1,
+          "name": "W2"
+        },
+        {
+          "code": 2,
+          "name": "W3"
+        },
+        {
+          "code": 3,
+          "name": "W4"
+        },
+        {
+          "code": 4,
+          "name": "W5"
+        },
+        {
+          "code": 5,
+          "name": "W6"
+        },
+        {
+          "code": 6,
+          "name": "W7"
+        },
+        {
+          "code": 7,
+          "name": "W8"
+        },
+        {
+          "code": 8,
+          "name": "TRI"
+        },
+        {
+          "code": 9,
+          "name": "SAW"
+        },
+        {
+          "code": 10,
+          "name": "SQR"
+        },
+        {
+          "code": 11,
+          "name": "P25"
+        },
+        {
+          "code": 12,
+          "name": "P12"
+        },
+        {
+          "code": 13,
+          "name": "TSAW"
+        },
+        {
+          "code": 14,
+          "name": "RSQR"
+        },
+        {
+          "code": 15,
+          "name": "SSAW"
+        },
+        {
+          "code": 16,
+          "name": "RING"
+        },
+        {
+          "code": 17,
+          "name": "KEYS"
+        },
+        {
+          "code": 18,
+          "name": "RINGHI"
+        },
+        {
+          "code": 19,
+          "name": "AH"
+        },
+        {
+          "code": 20,
+          "name": "OO"
+        },
+        {
+          "code": 21,
+          "name": "GLASS"
+        },
+        {
+          "code": 22,
+          "name": "TINE"
+        },
+        {
+          "code": 23,
+          "name": "CHIFF"
+        },
+        {
+          "code": 24,
+          "name": "WOOD"
+        },
+        {
+          "code": 25,
+          "name": "NOISE"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "LOW",
+      "msb": 40,
+      "lsb": 2,
+      "nrpn": 5122,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "HIGH",
+      "msb": 40,
+      "lsb": 3,
+      "nrpn": 5123,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "LEVEL",
+      "msb": 40,
+      "lsb": 4,
+      "nrpn": 5124,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "PAN",
+      "msb": 40,
+      "lsb": 5,
+      "nrpn": 5125,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": {
+        "from": "-64",
+        "to": "63"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "COARSE",
+      "msb": 40,
+      "lsb": 6,
+      "nrpn": 5126,
+      "kind": "msb",
+      "min": 0,
+      "max": 96,
+      "screen": {
+        "from": "-48",
+        "to": "48"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "FINE",
+      "msb": 40,
+      "lsb": 7,
+      "nrpn": 5127,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": {
+        "from": "-50",
+        "to": "50"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "KEYF",
+      "msb": 40,
+      "lsb": 8,
+      "nrpn": 5128,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "RAND",
+      "msb": 40,
+      "lsb": 9,
+      "nrpn": 5129,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "F.MODE",
+      "msb": 40,
+      "lsb": 10,
+      "nrpn": 5130,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 3,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "LP"
+        },
+        {
+          "code": 2,
+          "name": "BP"
+        },
+        {
+          "code": 3,
+          "name": "HP"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "CUTOFF",
+      "msb": 40,
+      "lsb": 11,
+      "nrpn": 5131,
+      "kind": "14bit",
+      "min": 0,
+      "max": 16383,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "RESO",
+      "msb": 40,
+      "lsb": 12,
+      "nrpn": 5132,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "F.KEYF",
+      "msb": 40,
+      "lsb": 13,
+      "nrpn": 5133,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "F.VEL",
+      "msb": 40,
+      "lsb": 14,
+      "nrpn": 5134,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "F.ENV",
+      "msb": 40,
+      "lsb": 15,
+      "nrpn": 5135,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "A.ATK",
+      "msb": 40,
+      "lsb": 16,
+      "nrpn": 5136,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "A.DEC",
+      "msb": 40,
+      "lsb": 17,
+      "nrpn": 5137,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "A.SUS",
+      "msb": 40,
+      "lsb": 18,
+      "nrpn": 5138,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "A.REL",
+      "msb": 40,
+      "lsb": 19,
+      "nrpn": 5139,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "A.VEL",
+      "msb": 40,
+      "lsb": 20,
+      "nrpn": 5140,
+      "kind": "msb",
+      "min": 0,
+      "max": 100,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D",
+      "name": "A.KEYB",
+      "msb": 40,
+      "lsb": 21,
+      "nrpn": 5141,
+      "kind": "msb",
+      "min": 0,
+      "max": 24,
+      "screen": {
+        "from": "-12",
+        "to": "12"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "P.START",
+      "msb": 41,
+      "lsb": 0,
+      "nrpn": 5248,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "P.T1",
+      "msb": 41,
+      "lsb": 1,
+      "nrpn": 5249,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "P.MID",
+      "msb": 41,
+      "lsb": 2,
+      "nrpn": 5250,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "P.T2",
+      "msb": 41,
+      "lsb": 3,
+      "nrpn": 5251,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "P.T3",
+      "msb": 41,
+      "lsb": 4,
+      "nrpn": 5252,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "P.DEPTH",
+      "msb": 41,
+      "lsb": 5,
+      "nrpn": 5253,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "F.ATK",
+      "msb": 41,
+      "lsb": 6,
+      "nrpn": 5254,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "F.DEC",
+      "msb": 41,
+      "lsb": 7,
+      "nrpn": 5255,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "F.SUS",
+      "msb": 41,
+      "lsb": 8,
+      "nrpn": 5256,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "F.REL",
+      "msb": 41,
+      "lsb": 9,
+      "nrpn": 5257,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L1 SHAPE",
+      "msb": 41,
+      "lsb": 10,
+      "nrpn": 5258,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 4,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "TRI"
+        },
+        {
+          "code": 1,
+          "name": "SAW"
+        },
+        {
+          "code": 2,
+          "name": "SQR"
+        },
+        {
+          "code": 3,
+          "name": "S&H"
+        },
+        {
+          "code": 4,
+          "name": "RND"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L1 RATE",
+      "msb": 41,
+      "lsb": 11,
+      "nrpn": 5259,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L1 DELAY",
+      "msb": 41,
+      "lsb": 12,
+      "nrpn": 5260,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L1 FADE",
+      "msb": 41,
+      "lsb": 13,
+      "nrpn": 5261,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L1 KEYTRIG",
+      "msb": 41,
+      "lsb": 14,
+      "nrpn": 5262,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L1 PITCH",
+      "msb": 41,
+      "lsb": 15,
+      "nrpn": 5263,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L1 FILTER",
+      "msb": 41,
+      "lsb": 16,
+      "nrpn": 5264,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L1 AMP",
+      "msb": 41,
+      "lsb": 17,
+      "nrpn": 5265,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L2 SHAPE",
+      "msb": 41,
+      "lsb": 18,
+      "nrpn": 5266,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 4,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "TRI"
+        },
+        {
+          "code": 1,
+          "name": "SAW"
+        },
+        {
+          "code": 2,
+          "name": "SQR"
+        },
+        {
+          "code": 3,
+          "name": "S&H"
+        },
+        {
+          "code": 4,
+          "name": "RND"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L2 RATE",
+      "msb": 41,
+      "lsb": 19,
+      "nrpn": 5267,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L2 DELAY",
+      "msb": 41,
+      "lsb": 20,
+      "nrpn": 5268,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L2 FADE",
+      "msb": 41,
+      "lsb": 21,
+      "nrpn": 5269,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L2 KEYTRIG",
+      "msb": 41,
+      "lsb": 22,
+      "nrpn": 5270,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L2 PITCH",
+      "msb": 41,
+      "lsb": 23,
+      "nrpn": 5271,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L2 FILTER",
+      "msb": 41,
+      "lsb": 24,
+      "nrpn": 5272,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE A MOD",
+      "name": "L2 AMP",
+      "msb": 41,
+      "lsb": 25,
+      "nrpn": 5273,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "P.START",
+      "msb": 42,
+      "lsb": 0,
+      "nrpn": 5376,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "P.T1",
+      "msb": 42,
+      "lsb": 1,
+      "nrpn": 5377,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "P.MID",
+      "msb": 42,
+      "lsb": 2,
+      "nrpn": 5378,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "P.T2",
+      "msb": 42,
+      "lsb": 3,
+      "nrpn": 5379,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "P.T3",
+      "msb": 42,
+      "lsb": 4,
+      "nrpn": 5380,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "P.DEPTH",
+      "msb": 42,
+      "lsb": 5,
+      "nrpn": 5381,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "F.ATK",
+      "msb": 42,
+      "lsb": 6,
+      "nrpn": 5382,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "F.DEC",
+      "msb": 42,
+      "lsb": 7,
+      "nrpn": 5383,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "F.SUS",
+      "msb": 42,
+      "lsb": 8,
+      "nrpn": 5384,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "F.REL",
+      "msb": 42,
+      "lsb": 9,
+      "nrpn": 5385,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L1 SHAPE",
+      "msb": 42,
+      "lsb": 10,
+      "nrpn": 5386,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 4,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "TRI"
+        },
+        {
+          "code": 1,
+          "name": "SAW"
+        },
+        {
+          "code": 2,
+          "name": "SQR"
+        },
+        {
+          "code": 3,
+          "name": "S&H"
+        },
+        {
+          "code": 4,
+          "name": "RND"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L1 RATE",
+      "msb": 42,
+      "lsb": 11,
+      "nrpn": 5387,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L1 DELAY",
+      "msb": 42,
+      "lsb": 12,
+      "nrpn": 5388,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L1 FADE",
+      "msb": 42,
+      "lsb": 13,
+      "nrpn": 5389,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L1 KEYTRIG",
+      "msb": 42,
+      "lsb": 14,
+      "nrpn": 5390,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L1 PITCH",
+      "msb": 42,
+      "lsb": 15,
+      "nrpn": 5391,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L1 FILTER",
+      "msb": 42,
+      "lsb": 16,
+      "nrpn": 5392,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L1 AMP",
+      "msb": 42,
+      "lsb": 17,
+      "nrpn": 5393,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L2 SHAPE",
+      "msb": 42,
+      "lsb": 18,
+      "nrpn": 5394,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 4,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "TRI"
+        },
+        {
+          "code": 1,
+          "name": "SAW"
+        },
+        {
+          "code": 2,
+          "name": "SQR"
+        },
+        {
+          "code": 3,
+          "name": "S&H"
+        },
+        {
+          "code": 4,
+          "name": "RND"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L2 RATE",
+      "msb": 42,
+      "lsb": 19,
+      "nrpn": 5395,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L2 DELAY",
+      "msb": 42,
+      "lsb": 20,
+      "nrpn": 5396,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L2 FADE",
+      "msb": 42,
+      "lsb": 21,
+      "nrpn": 5397,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L2 KEYTRIG",
+      "msb": 42,
+      "lsb": 22,
+      "nrpn": 5398,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L2 PITCH",
+      "msb": 42,
+      "lsb": 23,
+      "nrpn": 5399,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L2 FILTER",
+      "msb": 42,
+      "lsb": 24,
+      "nrpn": 5400,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE B MOD",
+      "name": "L2 AMP",
+      "msb": 42,
+      "lsb": 25,
+      "nrpn": 5401,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "P.START",
+      "msb": 43,
+      "lsb": 0,
+      "nrpn": 5504,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "P.T1",
+      "msb": 43,
+      "lsb": 1,
+      "nrpn": 5505,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "P.MID",
+      "msb": 43,
+      "lsb": 2,
+      "nrpn": 5506,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "P.T2",
+      "msb": 43,
+      "lsb": 3,
+      "nrpn": 5507,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "P.T3",
+      "msb": 43,
+      "lsb": 4,
+      "nrpn": 5508,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "P.DEPTH",
+      "msb": 43,
+      "lsb": 5,
+      "nrpn": 5509,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "F.ATK",
+      "msb": 43,
+      "lsb": 6,
+      "nrpn": 5510,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "F.DEC",
+      "msb": 43,
+      "lsb": 7,
+      "nrpn": 5511,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "F.SUS",
+      "msb": 43,
+      "lsb": 8,
+      "nrpn": 5512,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "F.REL",
+      "msb": 43,
+      "lsb": 9,
+      "nrpn": 5513,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L1 SHAPE",
+      "msb": 43,
+      "lsb": 10,
+      "nrpn": 5514,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 4,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "TRI"
+        },
+        {
+          "code": 1,
+          "name": "SAW"
+        },
+        {
+          "code": 2,
+          "name": "SQR"
+        },
+        {
+          "code": 3,
+          "name": "S&H"
+        },
+        {
+          "code": 4,
+          "name": "RND"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L1 RATE",
+      "msb": 43,
+      "lsb": 11,
+      "nrpn": 5515,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L1 DELAY",
+      "msb": 43,
+      "lsb": 12,
+      "nrpn": 5516,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L1 FADE",
+      "msb": 43,
+      "lsb": 13,
+      "nrpn": 5517,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L1 KEYTRIG",
+      "msb": 43,
+      "lsb": 14,
+      "nrpn": 5518,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L1 PITCH",
+      "msb": 43,
+      "lsb": 15,
+      "nrpn": 5519,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L1 FILTER",
+      "msb": 43,
+      "lsb": 16,
+      "nrpn": 5520,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L1 AMP",
+      "msb": 43,
+      "lsb": 17,
+      "nrpn": 5521,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L2 SHAPE",
+      "msb": 43,
+      "lsb": 18,
+      "nrpn": 5522,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 4,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "TRI"
+        },
+        {
+          "code": 1,
+          "name": "SAW"
+        },
+        {
+          "code": 2,
+          "name": "SQR"
+        },
+        {
+          "code": 3,
+          "name": "S&H"
+        },
+        {
+          "code": 4,
+          "name": "RND"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L2 RATE",
+      "msb": 43,
+      "lsb": 19,
+      "nrpn": 5523,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L2 DELAY",
+      "msb": 43,
+      "lsb": 20,
+      "nrpn": 5524,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L2 FADE",
+      "msb": 43,
+      "lsb": 21,
+      "nrpn": 5525,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L2 KEYTRIG",
+      "msb": 43,
+      "lsb": 22,
+      "nrpn": 5526,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L2 PITCH",
+      "msb": 43,
+      "lsb": 23,
+      "nrpn": 5527,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L2 FILTER",
+      "msb": 43,
+      "lsb": 24,
+      "nrpn": 5528,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE C MOD",
+      "name": "L2 AMP",
+      "msb": 43,
+      "lsb": 25,
+      "nrpn": 5529,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "P.START",
+      "msb": 44,
+      "lsb": 0,
+      "nrpn": 5632,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "P.T1",
+      "msb": 44,
+      "lsb": 1,
+      "nrpn": 5633,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "P.MID",
+      "msb": 44,
+      "lsb": 2,
+      "nrpn": 5634,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "P.T2",
+      "msb": 44,
+      "lsb": 3,
+      "nrpn": 5635,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "P.T3",
+      "msb": 44,
+      "lsb": 4,
+      "nrpn": 5636,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "P.DEPTH",
+      "msb": 44,
+      "lsb": 5,
+      "nrpn": 5637,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "F.ATK",
+      "msb": 44,
+      "lsb": 6,
+      "nrpn": 5638,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "F.DEC",
+      "msb": 44,
+      "lsb": 7,
+      "nrpn": 5639,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "F.SUS",
+      "msb": 44,
+      "lsb": 8,
+      "nrpn": 5640,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "F.REL",
+      "msb": 44,
+      "lsb": 9,
+      "nrpn": 5641,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L1 SHAPE",
+      "msb": 44,
+      "lsb": 10,
+      "nrpn": 5642,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 4,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "TRI"
+        },
+        {
+          "code": 1,
+          "name": "SAW"
+        },
+        {
+          "code": 2,
+          "name": "SQR"
+        },
+        {
+          "code": 3,
+          "name": "S&H"
+        },
+        {
+          "code": 4,
+          "name": "RND"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L1 RATE",
+      "msb": 44,
+      "lsb": 11,
+      "nrpn": 5643,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L1 DELAY",
+      "msb": 44,
+      "lsb": 12,
+      "nrpn": 5644,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L1 FADE",
+      "msb": 44,
+      "lsb": 13,
+      "nrpn": 5645,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L1 KEYTRIG",
+      "msb": 44,
+      "lsb": 14,
+      "nrpn": 5646,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L1 PITCH",
+      "msb": 44,
+      "lsb": 15,
+      "nrpn": 5647,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L1 FILTER",
+      "msb": 44,
+      "lsb": 16,
+      "nrpn": 5648,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L1 AMP",
+      "msb": 44,
+      "lsb": 17,
+      "nrpn": 5649,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L2 SHAPE",
+      "msb": 44,
+      "lsb": 18,
+      "nrpn": 5650,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 4,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "TRI"
+        },
+        {
+          "code": 1,
+          "name": "SAW"
+        },
+        {
+          "code": 2,
+          "name": "SQR"
+        },
+        {
+          "code": 3,
+          "name": "S&H"
+        },
+        {
+          "code": 4,
+          "name": "RND"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L2 RATE",
+      "msb": 44,
+      "lsb": 19,
+      "nrpn": 5651,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L2 DELAY",
+      "msb": 44,
+      "lsb": 20,
+      "nrpn": 5652,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L2 FADE",
+      "msb": 44,
+      "lsb": 21,
+      "nrpn": 5653,
+      "kind": "msb",
+      "min": 0,
+      "max": 127,
+      "screen": null,
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L2 KEYTRIG",
+      "msb": 44,
+      "lsb": 22,
+      "nrpn": 5654,
+      "kind": "msb_code",
+      "min": 0,
+      "max": 1,
+      "screen": null,
+      "codes": [
+        {
+          "code": 0,
+          "name": "OFF"
+        },
+        {
+          "code": 1,
+          "name": "ON"
+        }
+      ]
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L2 PITCH",
+      "msb": 44,
+      "lsb": 23,
+      "nrpn": 5655,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L2 FILTER",
+      "msb": 44,
+      "lsb": 24,
+      "nrpn": 5656,
+      "kind": "14bit",
+      "min": 0,
+      "max": 240,
+      "screen": {
+        "from": "-120",
+        "to": "120"
+      },
+      "codes": null
+    },
+    {
+      "section": "PRISM",
+      "block": "TONE D MOD",
+      "name": "L2 AMP",
+      "msb": 44,
+      "lsb": 25,
+      "nrpn": 5657,
+      "kind": "14bit",
+      "min": 0,
+      "max": 200,
+      "screen": {
+        "from": "-100",
+        "to": "100"
+      },
+      "codes": null
     }
   ]
 }

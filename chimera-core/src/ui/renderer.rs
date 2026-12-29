@@ -423,7 +423,7 @@ impl Renderer {
                 let [blend] = self.eased_set(f, [VA_MIX_PARAMS[1]]);
                 // MODE is a choice: read as stored, never through the
                 // modes between on its way.
-                let mode = f.parts[f.active_part.index()].sound.params.va.mode;
+                let mode = f.parts[f.active_part.index()].sound.params.va().mode;
                 if mode == crate::dsp::va::VaMode::LoopFm {
                     Gauge::VaLoop(super::glyph::LoopB0::new(crate::dsp::va::lbfm::target_b0(
                         blend, wave,
@@ -471,7 +471,7 @@ impl Renderer {
                 let [amount] = self.eased_set(f, [VA_MIX_PARAMS[1]]);
                 Gauge::Blend {
                     value: amount,
-                    mode: f.parts[f.active_part.index()].sound.params.va.mode,
+                    mode: f.parts[f.active_part.index()].sound.params.va().mode,
                 }
             }
         });
@@ -555,12 +555,10 @@ impl Renderer {
     #[inline(never)]
     fn off_page(&self, at: ParamAddr, stored: f32) -> f32 {
         let mut out = stored;
-        crate::bank2::ui_door(|u| {
-            u.notes(crate::ui::notes::Ask::Lane {
-                lanes: &self.lanes,
-                at,
-                out: &mut out,
-            })
+        crate::bank2::notes(crate::ui::notes::Ask::Lane {
+            lanes: &self.lanes,
+            at,
+            out: &mut out,
         });
         out
     }

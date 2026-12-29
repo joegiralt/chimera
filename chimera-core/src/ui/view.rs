@@ -49,6 +49,11 @@ pub enum View {
     SelectPad,
     /// DRUM's ROUTE: the selected pad's route.
     SelectRoute,
+    /// A tone page's own cell: bank 2's words (`ui::prism`).
+    Prism {
+        cell: crate::ui::prism::PrismCell,
+        label: &'static str,
+    },
     Legacy {
         label: &'static str,
         fmt: ValFmt,
@@ -90,7 +95,8 @@ impl View {
             View::Legacy { label, .. }
             | View::Param { label, .. }
             | View::Route { label, .. }
-            | View::Text { label, .. } => label,
+            | View::Text { label, .. }
+            | View::Prism { label, .. } => label,
         }
     }
 
@@ -111,6 +117,7 @@ impl View {
             View::SelectOp => ValFmt::OneBased(Op::ALL.len() as u8 - 1),
             View::SelectPad => ValFmt::Names(&PAD_NUMBERS),
             View::SelectRoute => ROUTE_FMT,
+            View::Prism { .. } => ValFmt::OneBased(4),
             View::Legacy { fmt, .. } | View::Param { fmt, .. } => fmt,
             View::Route { route, .. } => route.fmt(),
             View::Orbit(c) => c.fmt(),
@@ -121,7 +128,12 @@ impl View {
     /// its machine's icon.
     pub fn glyph(&self) -> FocusGlyph {
         match self {
-            View::Source(_) => return FocusGlyph::None,
+            // ALL's value is the shared step, read on the cells' bars.
+            View::Source(_)
+            | View::Prism {
+                cell: crate::ui::prism::PrismCell::All(..),
+                ..
+            } => return FocusGlyph::None,
             // The pad's machine, large.
             View::SelectPad => return FocusGlyph::Drum,
             _ => {}
@@ -157,6 +169,7 @@ impl View {
         match self {
             View::Route { .. } => return Words::Own(crate::ui::mod_grid::DELETE),
             View::SelectPad | View::SelectRoute => return Words::Pad,
+            View::Prism { .. } => return tone_words(ctx),
             View::Source(_) => return ctx.heads.map_or(Words::Plain, Words::Own),
             _ => {}
         }
@@ -165,6 +178,8 @@ impl View {
             Some(hints::KIT_VARIETY) => Words::Own(KIT_VARIETY_HINT),
             // Every cell of a pad's pages steps the pad.
             Some(a) if a.block.is_pad() => Words::Pad,
+            // Every cell of a tone's pages steps the tone.
+            Some(addr) if addr.block.is_tone() => tone_words(ctx),
             Some(ParamAddr {
                 block: BlockRef::Out,
                 param,
@@ -200,4 +215,9 @@ impl View {
             _ => Words::Plain,
         }
     }
+}
+
+/// A tone page's cell's words: bank 2's (`ui::prism`); closed, none.
+fn tone_words(ctx: &SlotCtx) -> Words {
+    crate::bank2::prism::hint(ctx).map_or(Words::Plain, Words::Own)
 }

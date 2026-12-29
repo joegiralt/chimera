@@ -134,9 +134,10 @@ fn a_pitch_route_with_the_ensemble_on_does_not_click() {
     let pitch = ParamAddr::new(BlockRef::Pitch, chimera_core::params::PitchParams::PITCH);
     for (ens_rate, ens_mix) in [(0.0, 0.5), (1.0, 0.5), (0.0, 1.0), (1.0, 1.0)] {
         let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-        p.modal.mode = ResonatorMode::String;
-        p.modal.damp = 1.0;
-        (p.modal.ens_depth, p.modal.ens_rate, p.modal.ens_mix) = (1.0, ens_rate, ens_mix);
+        p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+        p.modal_mut().expect("a MODAL Sound").damp = 1.0;
+        let settings = p.modal_mut().expect("a MODAL Sound");
+        (settings.ens_depth, settings.ens_rate, settings.ens_mix) = (1.0, ens_rate, ens_mix);
         p.lfos[0].rate = 5.0;
         for note in [31, 48] {
             let out = play_voice_at(note, &p, &routes(pitch, 32), 2 * second, &[]);

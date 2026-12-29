@@ -38,7 +38,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // Re-recorded: FACTORY joins the title, B ◂▸ moves to hint line 1.
     // Then the formant merge: the pool meter's cost.
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("sound_browser", 0x31776791ea39d9bd),
+    ("sound_browser", 0x164fcb385df7aceb),
     ("toast_exfat", 0xd8ee278545272c31),
     // Re-recorded on the formant merge: the pool meter's cost.
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
@@ -112,11 +112,23 @@ fn every_screen_colour_is_a_theme_token_or_a_grey() {
         t::ALERT,
         t::PART_LIVE,
     ]
-    .map(raw);
+    .into_iter()
+    .chain(t::TONE_INKS)
+    .map(raw)
+    .collect::<Vec<_>>();
+    // PRISM's pictures add the tone inks' light (glyph groundwork): a
+    // picture band on a PRISM screen holds their sums, not tokens.
+    let lit = |name: &str, at: usize| {
+        let (x, y) = (at % 240, at / 240);
+        name.starts_with("prism_") && (12..228).contains(&x) && (30..186).contains(&y)
+    };
     for name in case_names() {
-        for &p in &render(name).px {
+        for (at, &p) in render(name).px.iter().enumerate() {
             let neutral = (p >> 11) == (p & 31) && (p >> 6 & 31) == (p >> 11);
-            assert!(neutral || tokens.contains(&p), "{name}: {p:04x}");
+            assert!(
+                neutral || tokens.contains(&p) || lit(name, at),
+                "{name}: {p:04x}"
+            );
         }
     }
 }

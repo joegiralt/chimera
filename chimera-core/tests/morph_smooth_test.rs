@@ -27,15 +27,10 @@ const RANGE: f32 = Morph::STORED_MAX;
 /// A held ALGO INIT-style Sound on `a` → `b`, MORPH `m`.
 fn algo(a: AlgoId, b: AlgoId, m: u8) -> Sound {
     let mut s = Sound::init(EngineType::Algo);
-    s.params
-        .algo
-        .try_set_algs(a, s.params.algo.algs().1)
-        .unwrap();
-    s.params
-        .algo
-        .try_set_algs(s.params.algo.algs().0, b)
-        .unwrap();
-    s.params.algo.morph = m;
+    let algo = s.params.algo_mut().expect("an ALGO Sound");
+    algo.try_set_algs(a, algo.algs().1).unwrap();
+    algo.try_set_algs(algo.algs().0, b).unwrap();
+    algo.morph = m;
     s.params.envelopes[0].sustain = 1.0;
     s
 }
@@ -51,7 +46,12 @@ fn turn(s: Sound, ticks: &[i8]) -> (Vec<f32>, Tape) {
         .iter()
         .map(|&d| {
             if d != 0 {
-                b.edit_sound(|x| x.params.algo.nudge(AlgoParams::MORPH, d));
+                b.edit_sound(|x| {
+                    x.params
+                        .algo_mut()
+                        .expect("an ALGO Sound")
+                        .nudge(AlgoParams::MORPH, d)
+                });
             }
             b.render(&mut t);
             b.played_morph() / RANGE
@@ -113,7 +113,7 @@ fn a_load_under_a_sounding_voice_lands() {
     }
     r.note(0, false);
     r.load(0);
-    let want = f32::from(r.sound(0).params.algo.morph);
+    let want = f32::from(r.sound(0).params.algo().morph);
     assert_ne!(want, 120.0);
     assert_eq!(r.morph_block(), [want]);
 }
@@ -126,7 +126,7 @@ fn a_turn_on_a_silent_part_lands_on_the_next_note() {
         algo(AlgoId::T1, AlgoId::A1, 0),
     ]);
     r.render();
-    r.sound(0).params.algo.morph = 90;
+    r.sound(0).params.algo_mut().expect("an ALGO Sound").morph = 90;
     r.render();
     r.note(0, true);
     assert_eq!(r.morph_block(), [90.0]);
@@ -143,7 +143,7 @@ fn a_settled_morph_is_the_stored_one() {
         ]);
         r.note(0, true);
         r.morph_block();
-        r.sound(0).params.algo.morph = m;
+        r.sound(0).params.algo_mut().expect("an ALGO Sound").morph = m;
         let last = (0..400).map(|_| r.morph_block()[0]).last().unwrap();
         assert_eq!(last, f32::from(m), "{m}");
     }

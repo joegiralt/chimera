@@ -81,6 +81,11 @@ pub(crate) fn held_on(
 /// A param's text at display value `v`: a reverb panel cell's in its
 /// units (`reverb_panel::value_text`), any other by its format.
 pub(crate) fn param_text(cx: &CellCx, i: usize, view: &View, v: f32) -> FmtBuf {
+    if let View::Prism { cell, .. } = *view {
+        return crate::bank2::prism::words(cell, cx.ctx, &cx.part.sound.params)
+            .map(|words| words.value)
+            .unwrap_or_default();
+    }
     if let Some(h) = held_on(*cx.held, view) {
         let mut buf = FmtBuf::new();
         let fmt = view.fmt();

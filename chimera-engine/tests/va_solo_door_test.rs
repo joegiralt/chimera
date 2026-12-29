@@ -5,8 +5,8 @@
 //! solo behind bank 2's door; they share `osc.rs` with DRUM's pulses).
 //! Held on an anchor, every MODE that plays the plain runs (MIX's, SYNC's
 //! slave) plays every bit it played at origin/0.4 `262039d9`; so does WAVE
-//! moving on and off the anchors mid-note, door open, closed (bank 1's
-//! pair runs) or absent. The scenes around the solo (`va_scenes`: MODE
+//! moving on and off the anchors mid-note, door open or absent; closed,
+//! nothing plays (ADR 0414). The scenes around the solo (`va_scenes`: MODE
 //! detours, a Sound browsed, glide, steal, restart, SHAPE) play every bit
 //! they played at origin/0.4 `807e740d`.
 
@@ -196,7 +196,6 @@ const OTHERS: [VaMode; 9] = [
 ];
 
 /// The first `n` of `OTHERS` on C3: held on each anchor, then `moving`.
-/// With bank 2's door closed only the first five play (the rest are its).
 fn other_prints(n: usize) -> Vec<u64> {
     let v = other_prints_in(n);
     if std::env::var_os("VA_SOLO_PRINT").is_some() {
@@ -220,17 +219,6 @@ fn other_prints_in(n: usize) -> Vec<u64> {
     }
     v
 }
-
-/// AM's five rows of `OTHER` with bank 2's door closed: bank 1's
-/// uncorrected product, as at origin/0.4 `807e740d` (private #660).
-#[cfg(all(feature = "bank2", feature = "test-support"))]
-const AM_CLOSED: [u64; 5] = [
-    0x8152a1739d7c09a5,
-    0x1a344d7a77fd13d5,
-    0xae9c956fc726637a,
-    0xbc77d3e7d72c6f9d,
-    0xb24d2c95850f4b46,
-];
 
 /// `other_prints` at origin/0.4 `807e740d` (VA's oscillators as at
 /// `262039d9`): five a MODE, the four anchors then `moving`. AM's five
@@ -320,26 +308,19 @@ fn held_on_an_anchor_plays_as_before() {
     assert_eq!(other_prints(OTHERS.len()), OTHER);
 }
 
-/// One test: the door is a process-wide static. Closed, VA plays bank 1's
-/// pair runs; open, the saw's solos: both every bit as at 262039d9.
+/// One test: the door is a process-wide static. Closed, VA's block is
+/// bank 2's (ADR 0414): nothing plays; open, the saw's solos, every bit
+/// as at 262039d9.
 #[cfg(all(feature = "bank2", feature = "test-support"))]
 #[test]
-fn the_door_plays_solos_open_pairs_closed_as_before() {
+fn the_door_plays_solos_open_nothing_closed() {
     use chimera_engine::bank2::DOOR_CELL;
     DOOR_CELL.close();
     for mode in [VaMode::Mix, VaMode::Sync, VaMode::Ring, VaMode::Max] {
         for s in solos(mode) {
-            let pair = [Some(Played::Pair); 2];
-            assert!(s.iter().all(|b| *b == pair), "closed {mode:?}: {s:?}");
+            assert!(s.iter().all(|b| *b == [None; 2]), "closed {mode:?}: {s:?}");
         }
     }
-    assert_eq!(held_prints(), HELD, "closed, held");
-    let closed: Vec<u64> = moving_scenes().iter().map(|s| print(s)).collect();
-    assert_eq!(closed, MOVING, "closed, moving");
-    // closed, AM plays bank 1's uncorrected product (private #660)
-    let mut plain = OTHER[..25].to_vec();
-    plain[15..20].copy_from_slice(&AM_CLOSED);
-    assert_eq!(other_prints(5), plain, "closed, the plain MODEs");
     DOOR_CELL.open_host();
     plays_solos();
     assert_eq!(held_prints(), HELD, "open, held");

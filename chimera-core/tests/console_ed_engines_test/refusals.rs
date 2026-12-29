@@ -208,7 +208,14 @@ fn a_stored_change_under_a_hold_is_told() {
     screen::load_init(&mut fix.ui, EngineType::Algo);
     let was = PartChain::of(&fix.ui.project().part(P1).sound);
     {
-        let algo = &mut fix.ui.project_mut().edit_part(P1).sound.params.algo;
+        let algo = fix
+            .ui
+            .project_mut()
+            .edit_part(P1)
+            .sound
+            .params
+            .algo_mut()
+            .expect("an ALGO Sound");
         algo.try_set_algs(AlgoId::A1, AlgoId::A1).unwrap();
         for op in 0..3 {
             algo.try_set_kind(op, OpKind::Formant).unwrap();
@@ -222,7 +229,14 @@ fn a_stored_change_under_a_hold_is_told() {
     let (_, cursor, _) = since(&mut fix, 0);
     let (_, cursor, _) = since(&mut fix, cursor);
     // As a CC writes it: the hold stays.
-    let algo = &mut fix.ui.project_mut().edit_part(P1).sound.params.algo;
+    let algo = fix
+        .ui
+        .project_mut()
+        .edit_part(P1)
+        .sound
+        .params
+        .algo_mut()
+        .expect("an ALGO Sound");
     let other = (0..32)
         .filter_map(AlgoId::from_index)
         .filter(|&alg| alg != AlgoId::A1 && alg != AlgoId::A3)

@@ -178,11 +178,11 @@ fn rows_the_engine_lacks_dim_and_do_nothing() {
     let b = rig.ui.map_band();
     assert_eq!(b.look(1), RowLook::Dimmed, "MORPH on VA");
     assert_eq!(b.look(2), RowLook::Normal, "ENV 1 ATTACK");
-    let algo = rig.ui.project().part(P1).sound.params.algo;
+    let algo = *rig.ui.project().part(P1).sound.params.algo();
     let mut now = 100;
     let ev = cc_on(rig.ui, P1, 20, 0);
     hear(rig.ui, &mut now, ev);
-    assert!(rig.ui.project().part(P1).sound.params.algo == algo);
+    assert!(rig.ui.project().part(P1).sound.params.algo() == &algo);
     let was = place(rig.ui, P1, attack);
     let ev = cc_on(rig.ui, P1, 21, if was > 0.5 { 0 } else { 127 });
     hear(rig.ui, &mut now, ev);

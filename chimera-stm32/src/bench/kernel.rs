@@ -141,23 +141,27 @@ pub(super) const ALL: u8 = 0b11_1111;
 #[inline(never)]
 pub(super) fn algo(alg: AlgoId, lit: u8, feedback: u8) -> ParamSnapshot {
     let mut p = snapshot(EngineType::Algo);
-    for i in 0..OPS {
+    let ops = &mut p.algo_mut().expect("an ALGO Sound").ops;
+    for (i, (op, coarse)) in ops.iter_mut().zip(COARSE).enumerate() {
         let level = if lit & (1 << i) != 0 { 99 } else { 0 };
-        let op = &mut p.algo.ops[i];
         (op.coarse, op.level, op.feedback) = (
-            COARSE[i],
+            coarse,
             level,
             chimera_engine::dsp::algo::params::Fdbk::tx(feedback),
         );
     }
-    p.algo = AlgoParams::new(alg, alg, 0, Kinds::tables(WAVES), p.algo.ops);
+    *p.algo_mut().expect("an ALGO Sound") =
+        AlgoParams::new(alg, alg, 0, Kinds::tables(WAVES), p.algo().ops);
     p
 }
 
 /// `params` with every operator a sine (W1): one table read each (ADR 0362).
 pub(super) fn sines(mut params: ParamSnapshot) -> ParamSnapshot {
     for op in 0..OPS {
-        let _ = params.algo.try_set_kind(op, OpKind::Table(WaveId::W1));
+        let _ = params
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(op, OpKind::Table(WaveId::W1));
     }
     params
 }
@@ -185,6 +189,7 @@ pub(super) fn hold_notes(inst: &mut Instrument, shared: &AudioShared, part: usiz
 #[inline(never)]
 pub(super) fn algo_pair(a: AlgoId, b: AlgoId) -> ParamSnapshot {
     let mut p = algo(a, ALL, 7);
-    p.algo = AlgoParams::new(a, b, 64, p.algo.kinds(), p.algo.ops);
+    *p.algo_mut().expect("an ALGO Sound") =
+        AlgoParams::new(a, b, 64, p.algo().kinds(), p.algo().ops);
     p
 }

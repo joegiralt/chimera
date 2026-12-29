@@ -89,10 +89,10 @@ pub(crate) fn phrases() -> Result<Vec<Phrase>, String> {
         })
         .collect();
     let mut pluck_s = Sound::init(EngineType::Modal);
-    pluck_s.params.modal.mode = ResonatorMode::String;
+    pluck_s.params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
     let mut perc_s = Sound::init(EngineType::Modal);
-    perc_s.params.modal.mode = ResonatorMode::Modal;
-    perc_s.params.modal.damp = 0.3;
+    perc_s.params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
+    perc_s.params.modal_mut().expect("a MODAL Sound").damp = 0.3;
     Ok(vec![
         Phrase {
             name: "pluck",

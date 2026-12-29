@@ -48,7 +48,8 @@ fn a_tape_part_loads_as_tape_and_saves_back_whole() {
     p.edit_part(part)
         .sound
         .params
-        .tape
+        .tape_mut()
+        .expect("a TAPE Sound")
         .set(TapeEngineParams::AGE, 0.4);
     let file = encode_project(&p);
     let (mut q, _) = Project::boxed();
@@ -210,7 +211,7 @@ mod streamed {
         };
         load(p, t, src).unwrap();
         let e = p.edit_part(part);
-        one(&mut e.sound.params.tape);
+        one(e.sound.params.tape_mut().expect("a TAPE Sound"));
         e.sound.source = Some(r.into());
     }
 
@@ -258,7 +259,7 @@ mod streamed {
         let r = bed.0.sref;
         let (mut p, t) = Project::boxed();
         tape_part(&mut p, t, 0, r);
-        let heads = heads_for(r, &p.part(PartId::ALL[0]).sound.params.tape).unwrap();
+        let heads = heads_for(r, p.part(PartId::ALL[0]).sound.params.tape()).unwrap();
         let mut card = Card::new();
         let got = card
             .run(&mut s, |s, rd| {
@@ -306,7 +307,11 @@ mod streamed {
         for (k, bed) in beds.iter().enumerate() {
             let r = bed.0.sref;
             assert!(q.pool().streamed(r), "Part {} streams", k + 1);
-            let st = SourceState::of(&q.part(PartId::ALL[k]).sound.params.tape, Some(r), q.pool());
+            let st = SourceState::of(
+                q.part(PartId::ALL[k]).sound.params.tape(),
+                Some(r),
+                q.pool(),
+            );
             assert!(
                 matches!(st, SourceState::Held { .. }),
                 "Part {}: {st:?}",
@@ -405,7 +410,7 @@ mod streamed {
         let id = q.pool().find_source(b.0.sref).expect("the ref kept");
         assert_eq!(q.pool().absence(id), Some(Absence::NoRoom));
         let st = SourceState::of(
-            &q.part(PartId::ALL[1]).sound.params.tape,
+            q.part(PartId::ALL[1]).sound.params.tape(),
             Some(b.0.sref),
             q.pool(),
         );
@@ -483,7 +488,7 @@ mod streamed {
         let r = bed.0.sref;
         let (mut p, t) = Project::boxed();
         tape_part(&mut p, t, 0, r);
-        let heads = heads_for(r, &p.part(PartId::ALL[0]).sound.params.tape).unwrap();
+        let heads = heads_for(r, p.part(PartId::ALL[0]).sound.params.tape()).unwrap();
         let (open, passes) = Card::new()
             .run(&mut s, |s, rd| {
                 let mut l = StreamLoad::start(&mut p, bed.0, heads).unwrap();
@@ -545,7 +550,7 @@ mod streamed {
     fn why(project: &Project, sref: SourceRef) -> String {
         use chimera_core::ui::view::SourceState;
         let st = SourceState::of(
-            &project.part(PartId::ALL[0]).sound.params.tape,
+            project.part(PartId::ALL[0]).sound.params.tape(),
             Some(sref),
             project.pool(),
         );
@@ -654,7 +659,11 @@ mod streamed {
             q.pool().streams().unwrap().get(id).is_none(),
             "no stream row"
         );
-        let st = SourceState::of(&q.part(PartId::ALL[0]).sound.params.tape, Some(r), q.pool());
+        let st = SourceState::of(
+            q.part(PartId::ALL[0]).sound.params.tape(),
+            Some(r),
+            q.pool(),
+        );
         let mut b = chimera_core::ui::fmt::FmtBuf::new();
         st.text(&mut b);
         assert_eq!(b.as_str(), READ_FAILED);
@@ -713,7 +722,7 @@ mod streamed {
         let r = bed.0.sref;
         let (mut p, t) = Project::boxed();
         tape_part(&mut p, t, 0, r);
-        let heads = heads_for(r, &p.part(PartId::ALL[0]).sound.params.tape).unwrap();
+        let heads = heads_for(r, p.part(PartId::ALL[0]).sound.params.tape()).unwrap();
         let mut card = Card::new();
         let got = card
             .run(&mut s, |s, rd| {
@@ -771,7 +780,8 @@ mod streamed {
         p.edit_part(PartId::ALL[0])
             .sound
             .params
-            .tape
+            .tape_mut()
+            .expect("a TAPE Sound")
             .set_way(Way::Ping);
         p.source_absent(bed.0.sref).unwrap();
         let (q, _) = round_trip(&mut s, &mut p, false);
@@ -781,7 +791,7 @@ mod streamed {
             Some(Absence::NeedsRam(Refusal::NeedsRam(NeedsRam::Ping)))
         );
         let st = SourceState::of(
-            &q.part(PartId::ALL[0]).sound.params.tape,
+            q.part(PartId::ALL[0]).sound.params.tape(),
             Some(bed.0.sref),
             q.pool(),
         );
@@ -813,9 +823,10 @@ mod streamed {
         p.edit_part(PartId::ALL[0])
             .sound
             .params
-            .tape
+            .tape_mut()
+            .expect("a TAPE Sound")
             .set_way(Way::Loop);
-        let tape = p.part(PartId::ALL[0]).sound.params.tape;
+        let tape = *p.part(PartId::ALL[0]).sound.params.tape();
         let shape = Refusal::Transwave;
         assert_eq!(
             load_kind(&wave.0, Cost::of(0), &tape),
@@ -826,7 +837,7 @@ mod streamed {
         let id = q.pool().find_source(wave.0.sref).unwrap();
         assert_eq!(q.pool().absence(id), Some(Absence::NeedsRam(shape)));
         let st = SourceState::of(
-            &q.part(PartId::ALL[0]).sound.params.tape,
+            q.part(PartId::ALL[0]).sound.params.tape(),
             Some(wave.0.sref),
             q.pool(),
         );

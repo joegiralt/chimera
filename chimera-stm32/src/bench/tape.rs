@@ -45,13 +45,24 @@ pub(super) const HOLD: fn(&mut ParamSnapshot, u32) -> Hit = |_, _| Hit::Hold;
 /// frames, then each in its shortest legal loop at XFADE ½.
 #[unsafe(link_section = ".bank2.rodata.bench")]
 pub(super) static TAPE_ROWS: [TapeRow; 21] = [
-    ("LOOP", Tapes::Long, |p| p.tape.xfade = 0.5, HOLD),
+    (
+        "LOOP",
+        Tapes::Long,
+        |p| p.tape_mut().expect("a TAPE Sound").xfade = 0.5,
+        HOLD,
+    ),
     (
         "STRETCH",
         Tapes::Long,
         |p| {
-            (p.tape.machine, p.tape.size) = (TapeMachine::Stretch, 0.0);
-            (p.tape.kind, p.tape.period) = (StretchType::Mono, 109.0);
+            {
+                let tape = p.tape_mut().expect("a TAPE Sound");
+                (tape.machine, tape.size) = (TapeMachine::Stretch, 0.0);
+            }
+            {
+                let tape = p.tape_mut().expect("a TAPE Sound");
+                (tape.kind, tape.period) = (StretchType::Mono, 109.0);
+            }
         },
         HOLD,
     ),
@@ -61,7 +72,7 @@ pub(super) static TAPE_ROWS: [TapeRow; 21] = [
         "WAVE C7",
         Tapes::Wave,
         |p| {
-            p.tape.machine = TapeMachine::Wave;
+            p.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Wave;
             p.pitch.steal = Steal::Glide;
         },
         |p, b| {
@@ -80,7 +91,10 @@ pub(super) static TAPE_ROWS: [TapeRow; 21] = [
         Tapes::Least,
         |p| {
             tiny(p, TapeModel::Walk, Direction::Loop);
-            (p.tape.start, p.tape.end) = (1.0, 0.0);
+            {
+                let tape = p.tape_mut().expect("a TAPE Sound");
+                (tape.start, tape.end) = (1.0, 0.0);
+            }
         },
         HOLD,
     ),
@@ -107,7 +121,10 @@ pub(super) static TAPE_ROWS: [TapeRow; 21] = [
         Tapes::Short,
         |p| {
             tiny(p, TapeModel::Walk, Direction::Loop);
-            (p.tape.start, p.tape.end) = (1.0, 0.0);
+            {
+                let tape = p.tape_mut().expect("a TAPE Sound");
+                (tape.start, tape.end) = (1.0, 0.0);
+            }
         },
         HOLD,
     ),
@@ -129,8 +146,9 @@ pub(super) static TAPE_ROWS: [TapeRow; 21] = [
         |p| {
             tiny(p, TapeModel::Walk, Direction::Forward);
             // ONE read no LENGTH: FORWARD plays the whole window.
-            p.tape.size = 1.0;
-            p.tape.slice = chimera_engine::dsp::tape_engine::SliceCode::new(17);
+            p.tape_mut().expect("a TAPE Sound").size = 1.0;
+            p.tape_mut().expect("a TAPE Sound").slice =
+                chimera_engine::dsp::tape_engine::SliceCode::new(17);
         },
         |_, _| Hit::Again,
     ),
@@ -146,7 +164,7 @@ pub(super) static TAPE_ROWS: [TapeRow; 21] = [
         Tapes::Least,
         |p| {
             tiny(p, TapeModel::Walk, Direction::Forward);
-            p.tape.tron = Tron::On;
+            p.tape_mut().expect("a TAPE Sound").tron = Tron::On;
         },
         |_, _| Hit::AgainOff,
     ),
@@ -155,7 +173,7 @@ pub(super) static TAPE_ROWS: [TapeRow; 21] = [
     (
         "WAVE",
         Tapes::Wave,
-        |p| p.tape.machine = TapeMachine::Wave,
+        |p| p.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Wave,
         HOLD,
     ),
     // A 40 ms loop at XFADE ½ on the long source, `inc` 16: a 20 ms fade,
@@ -163,7 +181,10 @@ pub(super) static TAPE_ROWS: [TapeRow; 21] = [
     (
         "LOOP 40",
         Tapes::Long,
-        |p| (p.tape.size, p.tape.xfade) = (0.55, 0.5),
+        |params| {
+            let tape = params.tape_mut().expect("a TAPE Sound");
+            (tape.size, tape.xfade) = (0.55, 0.5);
+        },
         HOLD,
     ),
     // CLASSIC POLY at its shortest SIZE: with PERIOD a sum-to-1 splice,
@@ -204,20 +225,32 @@ pub(super) static TAPE_ROWS: [TapeRow; 21] = [
 
 /// STRETCH at TYPE `k`, SIZE 0, PERIOD `period` (0: none).
 pub(super) fn stretch(p: &mut ParamSnapshot, k: StretchType, period: f32) {
-    (p.tape.machine, p.tape.size) = (TapeMachine::Stretch, 0.0);
-    (p.tape.kind, p.tape.period) = (k, period);
+    {
+        let tape = p.tape_mut().expect("a TAPE Sound");
+        (tape.machine, tape.size) = (TapeMachine::Stretch, 0.0);
+    }
+    {
+        let tape = p.tape_mut().expect("a TAPE Sound");
+        (tape.kind, tape.period) = (k, period);
+    }
 }
 
 /// SIZE 0, XFADE ½, ROOT 0: `inc` clamped on any source.
 pub(super) fn tiny(p: &mut ParamSnapshot, model: TapeModel, d: Direction) {
-    (p.tape.machine, p.tape.direction) = (TapeMachine::of(model), d);
-    (p.tape.size, p.tape.xfade, p.tape.root) = (0.0, 0.5, 0.0);
+    {
+        let tape = p.tape_mut().expect("a TAPE Sound");
+        (tape.machine, tape.direction) = (TapeMachine::of(model), d);
+    }
+    {
+        let tape = p.tape_mut().expect("a TAPE Sound");
+        (tape.size, tape.xfade, tape.root) = (0.0, 0.5, 0.0);
+    }
 }
 
 /// POSITION a square wave, flipping every block: the bounds jump, and
 /// PING-PONG clamps.
 pub(super) fn square(p: &mut ParamSnapshot, b: u32) -> Hit {
-    p.tape.position = (b % 2) as f32;
+    p.tape_mut().expect("a TAPE Sound").position = (b % 2) as f32;
     Hit::Hold
 }
 
@@ -276,7 +309,10 @@ impl TapeRig<'_> {
             let shared = AudioShared::init_in_place(self.shared_slot, perf);
             let p = &mut shared.parts[0];
             (*p.params, *p.mod_state) = (snapshot(EngineType::Tape), ModState::new());
-            (p.params.tape.tape, p.params.tape.age) = (0.5, 0.5);
+            {
+                let tape = p.params.tape_mut().expect("a TAPE Sound");
+                (tape.tape, tape.age) = (0.5, 0.5);
+            }
             setup(&mut p.params);
             hit(self.sources, inst, shared, (ids, voices), Hit::Again);
             booked = inst.allocator().sounding_cost();
@@ -328,10 +364,13 @@ impl TapeRig<'_> {
             let shared = AudioShared::init_in_place(self.shared_slot, perf);
             let p = &mut shared.parts[0];
             (*p.params, *p.mod_state) = (snapshot(EngineType::Tape), ModState::new());
-            (p.params.tape.tape, p.params.tape.age) = (0.5, 0.5);
+            {
+                let tape = p.params.tape_mut().expect("a TAPE Sound");
+                (tape.tape, tape.age) = (0.5, 0.5);
+            }
             setup(&mut p.params);
             *fresh += 1;
-            p.params.tape.start = *fresh as f32 * 0.005;
+            p.params.tape_mut().expect("a TAPE Sound").start = *fresh as f32 * 0.005;
             for _ in 0..WARM_BLOCKS {
                 let out = (&mut *fx, &mut self.dac, &mut *self.scope);
                 tape_block(inst, self.sources, out, shared);
@@ -371,7 +410,12 @@ pub(super) const BENCH_SOURCES: usize = STREAM_VOICES;
 pub(super) type StrikeRow = (&'static str, fn(&mut ParamSnapshot), usize, bool);
 #[unsafe(link_section = ".bank2.rodata.bench")]
 pub(super) static STRIKES: [StrikeRow; 6] = [
-    ("L8", |p| p.tape.xfade = 0.5, BENCH_SOURCES, false),
+    (
+        "L8",
+        |p| p.tape_mut().expect("a TAPE Sound").xfade = 0.5,
+        BENCH_SOURCES,
+        false,
+    ),
     (
         "GP8",
         |p| stretch(p, StretchType::Grain, 109.0),

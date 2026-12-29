@@ -753,9 +753,9 @@ fn no_tape_page_cell_is_dimmed() {
     use chimera_core::ui::view::{self, SlotCtx};
     for m in Way::ALL {
         let mut s = chimera_core::preset::Sound::init(chimera_core::params::EngineType::Tape);
-        s.params.tape.set_way(m);
-        s.params.tape.period = 109.1;
-        s.params.tape.tape = 0.3;
+        s.params.tape_mut().expect("a TAPE Sound").set_way(m);
+        s.params.tape_mut().expect("a TAPE Sound").period = 109.1;
+        s.params.tape_mut().expect("a TAPE Sound").tape = 0.3;
         s.mod_state = Default::default();
         let ctx = SlotCtx::read(&s.params, chimera_core::addr::Op::A);
         for def in [&TAPE_DECK, &TAPE_MODEL] {
@@ -778,7 +778,7 @@ fn no_tape_page_cell_is_dimmed() {
                 // those.
                 let other = v.addr().is_some_and(|a| {
                     chimera_core::dsp::tape_engine::TapeEngine::stretch_only(
-                        s.params.tape.kind,
+                        s.params.tape().kind,
                         a.param,
                     )
                     .is_some()
@@ -825,7 +825,8 @@ fn direction_turned_onto_forward_burns_the_match() {
 
     use chimera_core::project::PartId;
     let perf = PerfStats::zero();
-    let tape = |ui: &chimera_core::ui::UiState| ui.project().part(PartId::ALL[0]).sound.params.tape;
+    let tape =
+        |ui: &chimera_core::ui::UiState| *ui.project().part(PartId::ALL[0]).sound.params.tape();
     let mut fb = Fb::new();
     let mut shot = |ui: &mut chimera_core::ui::UiState| {
         for _ in 0..120 {

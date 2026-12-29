@@ -238,7 +238,7 @@ fn env_source_moves_on_a_modal_sound() {
 #[test]
 fn a_routed_carrier_at_level_zero_sounds() {
     let mut params = tri();
-    params.algo.ops[0].level = 0;
+    params.algo_mut().expect("an ALGO Sound").ops[0].level = 0;
     params.lfos[0].rate = 5.0;
     params.lfos[0].depth = 1.0;
     let mut registry = chimera_core::mod_path::ModDestRegistry::new();

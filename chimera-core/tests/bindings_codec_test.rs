@@ -539,11 +539,13 @@ fn sparse_bound_holds() {
     }
     assert_eq!(m.len(), MAP_LEN);
     assert_eq!(encoded(&m).len(), 1 + MAP_LEN * 8);
-    // `sparse_bound`'s 2 708 B with 0x001E's 4 + 80 B, now 4 + 129 B,
-    // and `PerfRoutes`' 4 + 240 B (private #514, SLIDE's row ADR 0252).
+    // `sparse_bound`'s 2 798 B (a PRISM Sound's settings, the largest;
+    // ALGO's were 2 428 B, ADR 0413) with 0x001E's 4 + 80 B, now
+    // 4 + 129 B, and `PerfRoutes`' 4 + 240 B (private #514, SLIDE's row
+    // ADR 0252).
     assert_eq!(
         MAX_SOUND_COST,
-        (2708 - (4 + 80) + (4 + 1 + MAP_LEN * 8) + (4 + 240)).next_multiple_of(16)
+        (2798 - (4 + 80) + (4 + 1 + MAP_LEN * 8) + (4 + 240)).next_multiple_of(16)
     );
 }
 

@@ -848,9 +848,13 @@ fn mappable_cells_hint_learn() {
                             let v = view(def, i, &c);
                             let h = v.hint(&c);
                             let mappable = v.addr().and_then(Mappable::new).is_some();
-                            let crowded = h.len() == 1
-                                && h[0] != LEARN
-                                && hint::width(&[h[0], LEARN]) > theme::CONTENT_W;
+                            // A cell's own gestures with learn after them
+                            // wider than the line (PRISM's two-gesture
+                            // tone hint among them).
+                            let with_learn: Vec<_> = h.iter().copied().chain([LEARN]).collect();
+                            let crowded = !h.is_empty()
+                                && !h.contains(&LEARN)
+                                && hint::width(&with_learn) > theme::CONTENT_W;
                             assert_eq!(
                                 h.contains(&LEARN),
                                 mappable && !crowded,

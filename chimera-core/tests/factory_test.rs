@@ -94,8 +94,8 @@ fn the_morph_showcases_morph() {
     for i in [6, 7] {
         let s = factory_sound(i).unwrap();
         assert_ne!(
-            s.params.algo.algs().0,
-            s.params.algo.algs().1,
+            s.params.algo().algs().0,
+            s.params.algo().algs().1,
             "{}",
             s.name.as_str()
         );
@@ -114,7 +114,7 @@ fn morph_pad_lfo_sweep_stays_inside_morph_range() {
 
     let s = factory_sound(6).unwrap();
     assert_eq!(s.name.as_str(), "MORPH PAD");
-    let base = s.params.algo.morph as f32;
+    let base = s.params.algo().morph as f32;
     let mut lfo = Lfo::new();
     let period = (chimera_hal::SAMPLE_RATE as f32 / s.params.lfos[0].rate).ceil() as usize;
     for _ in 0..period {

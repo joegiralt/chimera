@@ -123,7 +123,7 @@ impl UiState {
     /// to a stop through DRAG once the FINGER is let go. Bank 2's: closed,
     /// the reel stands.
     pub(super) fn jog_pass(&mut self, now_ms: Ms) -> bool {
-        let t = self.project.part(self.active_part).sound.params.tape;
+        let t = *self.project.part(self.active_part).sound.params.tape();
         if t.machine != TapeMachine::Scrub {
             self.jog = jog::Jog::new();
             return false;
@@ -131,8 +131,15 @@ impl UiState {
         let jog = &mut self.jog;
         let mv = crate::bank2::ui_door(|d| d.jog(jog, now_ms, t.drag)).unwrap_or(0.0);
         if mv != 0.0 {
-            let p = &mut self.project.edit_part(self.active_part).sound.params.tape;
-            p.position = crate::dsp::clampf(p.position + mv, 0.0, 1.0);
+            if let Some(p) = self
+                .project
+                .edit_part(self.active_part)
+                .sound
+                .params
+                .tape_mut()
+            {
+                p.position = crate::dsp::clampf(p.position + mv, 0.0, 1.0);
+            }
             // The reel is the hand: a mapped POSITION's ramp stops (private #524).
             self.cc_hand(self.active_part, SCRUB_FINGER);
         }

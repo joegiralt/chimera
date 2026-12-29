@@ -92,7 +92,7 @@ pub fn tonal_note(addr: ParamAddr, ctx: &SlotCtx) -> Option<crate::project::Line
         PadMachine::Machine(m) => m,
         PadMachine::None => {
             let mut out = None;
-            crate::bank2::ui_door(|u| u.notes(crate::ui::notes::Ask::NonePlays(&mut out)));
+            crate::bank2::notes(crate::ui::notes::Ask::NonePlays(&mut out));
             return out;
         }
     };
@@ -126,6 +126,8 @@ pub fn voices_note(
     addr: ParamAddr,
     parts: &[crate::preset::Part; crate::hw::MAX_PARTS],
     active: crate::project::PartId,
+    live: &crate::dsp::algo::engine::FormantView,
+    audio: Option<&crate::perf::load::AudioStats>,
 ) -> Option<crate::project::Line> {
     let cell = crate::ui::held::VoiceCell::of(addr)?;
     let mut out = None;
@@ -134,7 +136,7 @@ pub fn voices_note(
             crate::bank2::voices(crate::ui::part_voices::Ask::Note(parts, &mut out))
         }
         crate::ui::held::VoiceCell::Max => crate::bank2::voices(
-            crate::ui::part_voices::Ask::Streams(parts, active, &mut out),
+            crate::ui::part_voices::Ask::Streams(parts, active, (live.tones, audio), &mut out),
         ),
     };
     match open {
@@ -148,11 +150,10 @@ pub fn voices_note(
 #[inline(never)]
 pub fn kit_or_voices_note(
     addr: ParamAddr,
-    kit: &crate::dsp::drum::types::Kit,
-    parts: &[crate::preset::Part; crate::hw::MAX_PARTS],
-    active: crate::project::PartId,
+    f: &crate::ui::renderer::Frame<'_>,
 ) -> Option<crate::project::Line> {
-    groups_note(addr, kit).or_else(|| voices_note(addr, parts, active))
+    groups_note(addr, f.pads.kit)
+        .or_else(|| voices_note(addr, f.parts, f.active_part, f.formant, f.audio))
 }
 
 /// MAX VOICES' and RESERVE's band with bank 2 closed: nothing checks
@@ -166,13 +167,11 @@ pub fn ratio_note(addr: ParamAddr, sound: &Sound) -> Option<crate::project::Line
         return None;
     };
     let mut out = None;
-    crate::bank2::ui_door(|u| {
-        u.notes(crate::ui::notes::Ask::Ratio {
-            algo: &sound.params.algo,
-            op,
-            param: addr.param,
-            out: &mut out,
-        })
+    crate::bank2::notes(crate::ui::notes::Ask::Ratio {
+        algo: sound.params.algo(),
+        op,
+        param: addr.param,
+        out: &mut out,
     });
     out
 }
@@ -190,7 +189,7 @@ pub fn band_note(addr: Option<ParamAddr>, sound: &Sound, src: SourceState) -> Op
 /// (ADR 0292): the VCA column's words, bank 2's.
 pub fn matrix_hint(m: &crate::ui::mod_grid::MatrixState) -> crate::ui::hint::Hint {
     let mut out = None;
-    crate::bank2::ui_door(|u| u.notes(crate::ui::notes::Ask::Matrix(m, &mut out)));
+    crate::bank2::notes(crate::ui::notes::Ask::Matrix(m, &mut out));
     out.unwrap_or_else(|| m.hint())
 }
 
@@ -217,19 +216,22 @@ pub fn dimmed(addr: ParamAddr, sound: &Sound) -> bool {
         (BlockRef::Filter, FilterParams::MODE) => sound.params.filter.kind().modes().len() == 1,
         // MORPH blends ALG A into ALG B: one algorithm, nothing to blend (private #188).
         (BlockRef::Algo, AlgoParams::MORPH) => {
-            let (a, b) = sound.params.algo.algs();
+            let (a, b) = sound.params.algo().algs();
             a == b
         }
         // VOWEL moves formants and noise bands only.
-        (BlockRef::Algo, AlgoParams::VOWEL) => !sound.params.algo.kinds().any_formant(),
+        (BlockRef::Algo, AlgoParams::VOWEL) => !sound.params.algo().kinds().any_formant(),
         // What the operator's kind ignores (formant spec § 6).
-        (BlockRef::AlgoOp(op), id) => !kinds::reads(sound.params.algo.kinds().get(op.index()), id),
+        (BlockRef::AlgoOp(op), id) => {
+            !kinds::reads(sound.params.algo().kinds().get(op.index()), id)
+        }
         // What MODEL ignores (spec § 1 Dimming).
-        (BlockRef::Modal, id) => !modal::reads(sound.params.modal.mode, id),
+        (BlockRef::Modal, id) => !modal::reads(sound.params.modal().mode, id),
         // What the machine ignores (spec § 3), and what can't be heard:
         // WOW with TAPE at rest, WALK's FADE under an AMP route (`fade_aside`).
         (BlockRef::TapeEngine, id) => {
-            !tape_engine::reads(sound.params.tape.machine(), id) || tape_note(addr, sound).is_some()
+            !tape_engine::reads(sound.params.tape().machine(), id)
+                || tape_note(addr, sound).is_some()
         }
         // CLASSIC FREE plays the Part's clock: PHASE is RETRIG's start
         // alone (ADR 0177).

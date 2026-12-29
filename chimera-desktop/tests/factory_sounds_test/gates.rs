@@ -432,3 +432,57 @@ fn the_page_never_outlives_its_run() {
     let e = page::write_private(&d, &[], &[], true).unwrap_err();
     assert!(e.contains("no Sounds"), "{e}");
 }
+
+/// PRISM's nine factory Sounds, as the prototype the owner approved, each
+/// Sound's tones raised by one common gain, through every gate (loudness,
+/// limiter, DC, click, aliasing, tail). `QUIET` Sounds are held under the
+/// reference by the limiter: at −11 LUFS their stab or single note takes
+/// more than its 3 or 1 dB, so their common gain stops where it passes;
+/// their loudness is printed, not held.
+const QUIET: [&str; 6] = [
+    "BELL PAD",
+    "BRASS",
+    "DIGI PIANO",
+    "VOICE STAC",
+    "WOOD MALLET",
+    "PLUCK BASS",
+];
+
+#[test]
+fn prism_sounds_pass_their_gates() {
+    let text = std::fs::read_to_string(format!("{SOURCES}/prism.toml")).unwrap();
+    let all = source::parse(&text, "prism.toml").unwrap();
+    assert_eq!(all.len(), 9, "the nine PRISM Sounds");
+    let mut failed = Vec::new();
+    for src in &all {
+        let report = qa::gates(src).unwrap();
+        for gate in &report.gates {
+            println!(
+                "{} {:?}: {:.2} {:?}",
+                report.name, gate.check, gate.value, gate.verdict
+            );
+            let quiet = gate.check == Check::Loudness && QUIET.contains(&report.name.as_str());
+            if gate.verdict == Verdict::Fail && !quiet {
+                failed.push(format!(
+                    "{} {:?} {:.2}",
+                    report.name, gate.check, gate.value
+                ));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// A PRISM Sound falls silent within its longest tone's release (A.REL
+/// 90, 2.4 s) plus 2 s: its tones shape their own level.
+#[test]
+fn prism_tail_waits_for_its_longest_tone() {
+    let prism = format!(
+        "{}TONE_B.T_ON = \"ON\"\nTONE_B.T_AREL = \"90\"\n",
+        BASE.replace("\"VA\"", "\"PRISM\"")
+    );
+    let parsed = source::parse(&prism, "p.toml").unwrap();
+    let snd = source::to_sound(&parsed[0]).unwrap();
+    let within = measure::tail_within(&parsed[0], &snd);
+    assert!((4.4..4.5).contains(&within), "A.REL 2.44 s + 2 s: {within}");
+}

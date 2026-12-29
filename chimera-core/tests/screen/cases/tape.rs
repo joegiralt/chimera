@@ -101,7 +101,13 @@ pub const CASES: &[ScreenCase] = &[
     ("tape_strip_scrub", |ui| {
         tape_strip(ui, Way::Scrub, Heads::new(16_000, None));
         let p = chimera_core::project::PartId::ALL[0];
-        ui.project_mut().edit_part(p).sound.params.tape.position = 0.4; // FINGER
+        ui.project_mut()
+            .edit_part(p)
+            .sound
+            .params
+            .tape_mut()
+            .expect("a TAPE Sound")
+            .position = 0.4; // FINGER
     }),
     ("tape_strip_pingpong", |ui| {
         tape_strip(ui, Way::Ping, Heads::new(25_000, None));
@@ -117,39 +123,48 @@ pub const CASES: &[ScreenCase] = &[
     ("tape_strip_oneshot_slice", |ui| {
         tape_strip(ui, Way::One, Heads::new(10_000, None)); // in slice 5
         let p = chimera_core::project::PartId::ALL[0];
-        ui.project_mut().edit_part(p).sound.params.tape.slice = SliceCode::new(6);
+        ui.project_mut()
+            .edit_part(p)
+            .sound
+            .params
+            .tape_mut()
+            .expect("a TAPE Sound")
+            .slice = SliceCode::new(6);
     }),
     // END before START: ONESHOT's slice 5 counts from START, PING-PONG
     // plays its sorted window.
     ("tape_strip_oneshot_slice_reversed", |ui| {
         tape_strip(ui, Way::One, Heads::NONE);
-        let p = &mut ui
+        let p = ui
             .project_mut()
             .edit_part(chimera_core::project::PartId::ALL[0])
             .sound
             .params
-            .tape;
+            .tape_mut()
+            .expect("a TAPE Sound");
         (p.start, p.end, p.slice) = (0.9, 0.1, SliceCode::new(6));
     }),
     ("tape_strip_pingpong_reversed", |ui| {
         tape_strip(ui, Way::Ping, Heads::new(20_000, None));
-        let p = &mut ui
+        let p = ui
             .project_mut()
             .edit_part(chimera_core::project::PartId::ALL[0])
             .sound
             .params
-            .tape;
+            .tape_mut()
+            .expect("a TAPE Sound");
         (p.start, p.end, p.size) = (0.9, 0.1, 0.8);
     }),
     // No note: TRON's LENGTH 0 (0.25 s) at ROOT.
     ("tape_strip_tron_idle", |ui| {
         tape_strip(ui, Way::Tron, Heads::NONE);
-        let p = &mut ui
+        let p = ui
             .project_mut()
             .edit_part(chimera_core::project::PartId::ALL[0])
             .sound
             .params
-            .tape;
+            .tape_mut()
+            .expect("a TAPE Sound");
         p.size = 0.0;
     }),
     // SRC on a pool row, SOURCE focused.

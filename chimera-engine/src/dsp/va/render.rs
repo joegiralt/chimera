@@ -14,10 +14,32 @@ use super::{
 use crate::dsp::algo::math::exp2;
 use crate::dsp::ease::{Ramp, step_of};
 
-impl VaEngine {
-    /// One block. Never inlined: its block work is counted on its own.
+/// VA's block as the door carries it (ADR 0414).
+#[cfg(feature = "bank2")]
+pub type VaRun = fn(&mut VaEngine, &mut [f32; BLOCK_SIZE], &VaParams, u32);
+
+/// Bank 2's: `bank2.x` links `*2va6render4kern*` and the MODEs' renders
+/// it calls (`VaEngine::render_mix` and the rest).
+pub(super) mod kern {
+    use super::{BLOCK_SIZE, VaEngine, VaParams};
+
     #[inline(never)]
-    pub fn render(&mut self, out: &mut [f32; BLOCK_SIZE], p: &VaParams, sample_rate: u32) {
+    pub(in crate::dsp::va) fn render(
+        engine: &mut VaEngine,
+        out: &mut [f32; BLOCK_SIZE],
+        params: &VaParams,
+        sample_rate: u32,
+    ) {
+        engine.block(out, params, sample_rate);
+    }
+}
+
+impl VaEngine {
+    /// One block, through the door (ADR 0414): `kern::render`, bank 2's.
+    /// With the door closed the voice is silent and ends. Never inlined:
+    /// its block work is counted on its own.
+    #[inline(never)]
+    pub fn render(&mut self, out: &mut [f32; BLOCK_SIZE], params: &VaParams, sample_rate: u32) {
         #[cfg(any(test, feature = "test-support"))]
         {
             self.played = [None; 2];
@@ -26,6 +48,25 @@ impl VaEngine {
             out.fill(0.0);
             return;
         }
+        #[cfg(feature = "bank2")]
+        let played = crate::bank2::DOOR_CELL
+            .with(|door| door.va.render(self, out, params, sample_rate))
+            .is_some();
+        #[cfg(not(feature = "bank2"))]
+        let played = {
+            kern::render(self, out, params, sample_rate);
+            true
+        };
+        if !played {
+            out.fill(0.0);
+            self.active = false;
+        }
+    }
+
+    /// An active voice's block: its lanes, the MODE's render, NOISE and
+    /// the duck, exactly as `render` ran them before the move.
+    #[inline(always)]
+    fn block(&mut self, out: &mut [f32; BLOCK_SIZE], p: &VaParams, sample_rate: u32) {
         self.prepare(sample_rate);
         let unit = |v: f32| held(v, 0.0, 1.0);
         let d = depth(held(p.stability, 0.0, 1.0));

@@ -219,7 +219,7 @@ fn life(p: &ParamSnapshot, ms: &ModState, off: usize, blocks: usize) -> (Vec<f32
 /// An Algo Sound whose engine outlives any envelope here (RR 1, the slowest).
 fn long() -> ParamSnapshot {
     let mut p = init(EngineType::Algo);
-    p.algo.ops[0].rr = 1;
+    p.algo_mut().expect("an ALGO Sound").ops[0].rr = 1;
     p
 }
 
@@ -379,7 +379,7 @@ fn bursts_end_when_their_burst_does() {
 #[test]
 fn an_inactive_engine_always_ends_the_voice() {
     let mut p = init(EngineType::Algo);
-    p.algo.ops[0].rr = 15;
+    p.algo_mut().expect("an ALGO Sound").ops[0].rr = 15;
     p.envelopes[0].speed = chimera_core::dsp::modulator::EnvSpeed::Slow;
     p.envelopes[0].release = 1.0;
     let (_, alive) = life(&p, &mods(&[(ModSource::Env1, VCA, 127)]), 20, 400);

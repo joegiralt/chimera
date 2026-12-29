@@ -111,14 +111,12 @@ impl UiState {
                 }
                 // An ENV A stage moves by the TIME or LEVEL it primes (private #149).
                 let mut stage = None;
-                crate::bank2::ui_door(|u| {
-                    u.notes(notes::Ask::Stage {
-                        addr,
-                        value: *value,
-                        sound,
-                        sources: &mod_sources,
-                        out: &mut stage,
-                    })
+                crate::bank2::notes(notes::Ask::Stage {
+                    addr,
+                    value: *value,
+                    sound,
+                    sources: &mod_sources,
+                    out: &mut stage,
                 });
                 if let Some(v) = stage {
                     *value = v;
@@ -132,12 +130,10 @@ impl UiState {
             a.update();
         }
         // A glyph's params off the page ease too (private #284).
-        crate::bank2::ui_door(|u| {
-            u.notes(notes::Ask::Ease {
-                lanes: &mut self.renderer.lanes,
-                perf: self.project.perf(),
-                part: self.active_part,
-            })
+        crate::bank2::notes(notes::Ask::Ease {
+            lanes: &mut self.renderer.lanes,
+            perf: self.project.perf(),
+            part: self.active_part,
         });
 
         // Animate branch scroll for dungeon map sub-pages.

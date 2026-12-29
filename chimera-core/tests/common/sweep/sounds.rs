@@ -15,6 +15,12 @@ pub enum Patch {
     Factory(u8),
     /// VA's INIT: where its own params are swept.
     VaInit,
+    /// TAPE's INIT, no source: where its own params are swept (a Sound
+    /// holds one engine's settings, ADR 0413).
+    TapeInit,
+    /// PRISM's INIT with its four tones on: where every tone's params are
+    /// swept.
+    PrismTones,
     /// Operator 1 alone on the triangle: smooth, so any step in it stands out.
     Probe,
     /// Formant and noise operators on A1, at LEVEL 99: three FRMT and a
@@ -32,6 +38,8 @@ impl Patch {
             Patch::Probe => "TRI PROBE".into(),
             Patch::Formant => "FORMANT".into(),
             Patch::VaInit => "VA INIT".into(),
+            Patch::TapeInit => "TAPE INIT".into(),
+            Patch::PrismTones => "PRISM TONES".into(),
             Patch::Factory(i) => format!(
                 "F{i} {}",
                 chimera_core::factory::factory_sound(i as usize)
@@ -52,7 +60,7 @@ impl Patch {
 
     pub fn mode(self) -> Option<ResonatorMode> {
         let s = self.sound();
-        (s.engine() == EngineType::Modal).then_some(s.params.modal.mode)
+        (s.engine() == EngineType::Modal).then_some(s.params.modal().mode)
     }
 
     pub fn sound(self) -> Sound {
@@ -60,7 +68,7 @@ impl Patch {
             Patch::AlgoInit => Sound::init(EngineType::Algo),
             Patch::ModalInit(m) => {
                 let mut s = Sound::init(EngineType::Modal);
-                s.params.modal.mode = m;
+                s.params.modal_mut().expect("a MODAL Sound").mode = m;
                 s
             }
             Patch::BusyAlgo => {
@@ -73,7 +81,7 @@ impl Patch {
             }
             Patch::BusyModal => {
                 let mut s = Sound::init(EngineType::Modal);
-                let m = &mut s.params.modal;
+                let m = s.params.modal_mut().expect("a MODAL Sound");
                 (m.body, m.ens_mix, m.ens_depth) = (0.6, 0.5, 0.5);
                 s.params.filter.resonance = 0.3;
                 s.params.fx.set_type(FxType::Soft);
@@ -83,9 +91,19 @@ impl Patch {
             }
             Patch::Factory(i) => chimera_core::factory::factory_sound(i as usize).expect("factory"),
             Patch::VaInit => Sound::init(EngineType::Va),
+            Patch::TapeInit => Sound::init(EngineType::Tape),
+            Patch::PrismTones => {
+                let mut sound = Sound::init(EngineType::Prism);
+                let prism = sound.params.prism_mut().expect("a PRISM Sound");
+                for tone in &mut prism.tones {
+                    tone.on = true;
+                }
+                sound
+            }
             Patch::Probe => {
                 let mut s = Sound::init(EngineType::Algo);
-                s.params.algo = AlgoParams::single(chimera_core::dsp::algo::waves::WaveId::TRI);
+                *s.params.algo_mut().expect("an ALGO Sound") =
+                    AlgoParams::single(chimera_core::dsp::algo::waves::WaveId::TRI);
                 s
             }
             Patch::Formant => {
@@ -110,7 +128,8 @@ impl Patch {
                     o.frmt = f;
                 }
                 let mut s = Sound::init(EngineType::Algo);
-                s.params.algo = AlgoParams::new(AlgoId::A1, AlgoId::A1, 0, KINDS, ops);
+                *s.params.algo_mut().expect("an ALGO Sound") =
+                    AlgoParams::new(AlgoId::A1, AlgoId::A1, 0, KINDS, ops);
                 s
             }
         }

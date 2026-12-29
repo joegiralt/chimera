@@ -122,7 +122,7 @@ fn both_pages_draw_the_level() {
     for down in [0i8, 32, 64, 127] {
         set(&mut va, EncoderId::F, down);
         set(&mut flt, EncoderId::F, down);
-        assert_eq!(flt.params().filter.stability, va.params().va.stability);
+        assert_eq!(flt.params().filter.stability, va.params().va().stability);
         let a = band(&shoot(&va, &format!("stab_va_{:03}", 127 - down)));
         let b = band(&shoot(&flt, &format!("stab_2040_{:03}", 127 - down)));
         assert_eq!(a, b, "{down}");

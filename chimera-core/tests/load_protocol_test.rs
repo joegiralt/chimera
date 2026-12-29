@@ -192,7 +192,7 @@ fn the_kill_fades_over_two_blocks() {
 fn kill_all_quiets_a_free_ringing_string_and_a_glide_part() {
     let mut r = rev_v();
     let string = ParamSnapshot::for_engine(EngineType::Modal);
-    assert_eq!(string.modal.mode, ResonatorMode::String);
+    assert_eq!(string.modal().mode, ResonatorMode::String);
     let mut glide = string.clone();
     glide.pitch.steal = Steal::Glide;
     *r.shared.parts[0].params = string;

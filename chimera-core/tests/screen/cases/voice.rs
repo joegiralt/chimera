@@ -140,7 +140,7 @@ pub const CASES: &[ScreenCase] = &[
             },
             tune: None,
         });
-        sound.params.tape.period = 0.0;
+        sound.params.tape_mut().expect("a TAPE Sound").period = 0.0;
         to_pitch(ui, EngineType::Tape);
         ui.hear_note(
             chimera_core::project::PartId::ALL[0],

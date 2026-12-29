@@ -515,12 +515,15 @@ fn a_block_record_twice_is_corrupt() {
 
 /// The frozen base, pinned per engine. A sparse file omits every param at
 /// neutral, so a change here moves every saved Sound: it needs a migration.
+/// Another engine's Sound reads ALGO's INIT RR 5 (ADR 0413).
 #[test]
 fn neutral_is_a_contract() {
     let golden = include_str!("fixtures/neutral_v1.txt");
     for e in EngineType::ALL {
+        let rr = ["rr: 5,", "rr: 8,"][usize::from(e == EngineType::Algo)];
         let want = golden
             .replace("engine: ENGINE,", &format!("engine: {e:?},"))
+            .replace("rr: 8,", rr)
             .replace(
                 "kind: Svf,",
                 &format!(
@@ -683,7 +686,9 @@ fn sparse_is_canonical() {
         assert_eq!(encode(&a) == encode(&b), eq, "case {i}");
         if eq { same += 1 } else { moved += 1 }
     }
-    assert!(same > 0 && moved > 880, "{same} same, {moved} moved");
+    // PRISM's neutral holds more values at an end of their range (its
+    // switches, key ranges and full levels): a nudge there stays.
+    assert!(same > 0 && moved > 870, "{same} same, {moved} moved");
 }
 
 #[test]
@@ -705,15 +710,17 @@ fn sparse_sizes() {
     // TAPE's INIT routes ENV 1 into VCA: one fixed-column route more, 4 B;
     // and its LOOP's LENGTH is 0.8 (ADR 0180), a one-param block, 10 B.
     // VA's too, and its FINE2 and STAB: one block of two params, 15 B.
+    // PRISM writes no operator records (ADR 0413): OUT LEVEL's block alone.
     for e in EngineType::ALL {
-        let more = match e {
-            EngineType::Algo | EngineType::Modal | EngineType::Drum => 0,
-            EngineType::Tape => 4 + 10,
-            EngineType::Va => 4 + 15,
+        let (blocks, more) = match e {
+            EngineType::Algo | EngineType::Modal | EngineType::Drum => (7, 0),
+            EngineType::Tape => (7, 4 + 10),
+            EngineType::Va => (7, 4 + 15),
+            EngineType::Prism => (1, 0),
         };
         assert_eq!(
             cost(&encode(&Sound::plain_init(e))),
-            46 + 7 * 10 + more,
+            46 + blocks * 10 + more,
             "{e:?}"
         );
     }
@@ -791,15 +798,12 @@ fn worst(e: EngineType) -> (Sound, usize) {
     (s, stuck)
 }
 
-/// 16 + 5 (`Engine`) + 20 × 5 (block heads) + 293 × 5 (params, OUT WIDTH among them, ADR 0294) + 164
-/// (`Registry`) + 37 (`ModDests`) + 644 (`Routes`, the fixed columns'
-/// among them) + 36 (`TapRoutes`) + 14 (`SourceRef`) + 148 (`ZoneTune`,
-/// 24 zones) + 133 (`Bindings`, 16 entries) + 244 (`PerfRoutes`, private #514
-/// and SLIDE's, ADR 0252) = 3 006 B, less 5 B for each param that has nowhere to move.
-/// TAPE's SLICE is on hold (`slice_in_play`): every code loads OFF, so a
-/// Sound never stores one, 5 B under it.
-/// A new param moves it: raise
-/// `MAX_SOUND_COST` with it.
+/// ALGO's, the largest (a Sound holds one engine's settings, ADR 0413): 16 + 5 (`Engine`) +
+/// 17 × 5 (block heads) + 239 × 5 (params, OUT WIDTH among them, ADR 0294) + 164 (`Registry`) +
+/// 37 (`ModDests`) + 644 (`Routes`, the fixed columns' among them) + 36 (`TapRoutes`) + 14
+/// (`SourceRef`) + 148 (`ZoneTune`, 24 zones) + 133 (`Bindings`, 16 entries) + 244 (`PerfRoutes`,
+/// private #514 and SLIDE's, ADR 0252) = 2 721 B, less 5 B for each param that has nowhere to
+/// move. A new param moves it: raise `MAX_SOUND_COST` with it.
 #[test]
 fn sparse_bound() {
     let mut most = 0;
@@ -810,7 +814,8 @@ fn sparse_bound() {
         assert!(c <= MAX_SOUND_COST, "{e:?} {c}");
         most = most.max(c + 5 * stuck);
     }
-    assert_eq!(most, 3006);
+    // PRISM's, its four tones' TONE and TMOD blocks each a record.
+    assert_eq!(most, 3091);
     assert_eq!(MAX_SOUND_COST, most.next_multiple_of(16));
 }
 

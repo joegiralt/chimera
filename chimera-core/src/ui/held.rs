@@ -302,6 +302,8 @@ pub fn applies(a: ParamAddr, shift: bool) -> Option<Cell> {
         BlockRef::Modal
         | BlockRef::TapeEngine
         | BlockRef::Va
+        | BlockRef::PrismTone(_)
+        | BlockRef::PrismMod(_)
         | BlockRef::Filter
         | BlockRef::VoiceFx
         | BlockRef::Env(_)
@@ -335,14 +337,14 @@ impl Pick {
     /// Why `sound`, its source at `src`, refuses it, or `None` where it
     /// would land.
     pub fn why(self, sound: &Sound, src: Source) -> Option<Reason> {
-        let p = &sound.params.algo;
+        let p = sound.params.algo();
         let why = match self {
             Pick::Tape(t) => {
                 if src == Source::InRam {
                     return None;
                 }
                 // Bank 2's (`ui::walk`): closed, nothing is held.
-                let tape = &sound.params.tape;
+                let tape = sound.params.tape();
                 return crate::bank2::ui_door(|u| u.tape_held(tape, t))
                     .flatten()
                     .map(Reason::NeedsRam);

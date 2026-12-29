@@ -54,11 +54,11 @@ fn tape_params_sweep() {
                     };
                     for v in values {
                         let mut s = Sound::init(EngineType::Tape);
-                        s.params.tape.machine = TapeMachine::of(model);
+                        s.params.tape_mut().expect("a TAPE Sound").machine = TapeMachine::of(model);
                         if model == TapeModel::Scrub {
-                            s.params.tape.motion = 0.5; // a moving tape
+                            s.params.tape_mut().expect("a TAPE Sound").motion = 0.5; // a moving tape
                         }
-                        s.params.tape.set(spec.id, v);
+                        s.params.tape_mut().expect("a TAPE Sound").set(spec.id, v);
                         let p = &s.params;
                         for n in (24..=108).step_by(12) {
                             let label = format!("{model:?} {} = {v} at {n}", spec.label);
@@ -78,7 +78,7 @@ fn tape_params_sweep() {
                                 if b == 0 {
                                     slot.note_on(note, Velocity::DEFAULT, p, SR, id, &mut ctx);
                                 }
-                                let live = AlgoLive::from_params(&p.algo);
+                                let live = AlgoLive::from_params(p.algo());
                                 slot.render(
                                     &mut out,
                                     p,
@@ -98,8 +98,8 @@ fn tape_params_sweep() {
                             // ONE at HOLD ignores note-off: it ends at its END, the
                             // second of saw at this note's speed (ROOT's, and
                             // TAPE's wow slowing it by 2 %) at most, then the 1 s.
-                            let most = if chimera_core::dsp::tape_engine::params::hold(&p.tape) {
-                                let st = (p.tape.root - f32::from(n) * 100.0) / 1_200.0;
+                            let most = if chimera_core::dsp::tape_engine::params::hold(p.tape()) {
+                                let st = (p.tape().root - f32::from(n) * 100.0) / 1_200.0;
                                 let secs = 1.02 * 2f32.powf(st);
                                 ((secs + 1.0) * BPS as f32) as usize
                             } else {

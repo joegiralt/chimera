@@ -98,8 +98,8 @@ fn the_gate_at_zero_is_todays_vca_bit_for_bit() {
     }
     for mode in VaMode::ALL {
         let mut p = Sound::init(EngineType::Va).params;
-        p.va.mode = mode;
-        p.va.amount = 0.6;
+        p.va_mut().expect("a VA Sound").mode = mode;
+        p.va_mut().expect("a VA Sound").amount = 0.6;
         play(&p, &matrices(EngineType::Va)[1], &mut h);
     }
     assert_eq!(h, 0x05fa_2323_38b4_855d, "hash {h:#018x}");
@@ -555,7 +555,7 @@ fn algo_released_note_frees_through_its_carriers() {
 fn algo_strike_plucks_over_the_carrier_level() {
     let run = |d: f32, k: f32| {
         let mut s = saw_sound();
-        for o in &mut s.params.algo.ops {
+        for o in &mut s.params.algo_mut().expect("an ALGO Sound").ops {
             (o.ar, o.d1l) = (8, 15);
         }
         let mut b = bench(gated(s, 0.5, d, k));
@@ -579,7 +579,7 @@ fn algo_strike_plucks_over_the_carrier_level() {
 
 fn saw_sound() -> Sound {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo = AlgoParams::single(WaveId::SAW);
+    *s.params.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::SAW);
     s
 }
 

@@ -165,7 +165,11 @@ fn mode_changed_to_ping_refuses_later_notes() {
     for _ in 0..10 {
         pl.block();
     }
-    pl.rig.shared.parts[0].params.tape.set_way(Way::Ping);
+    pl.rig.shared.parts[0]
+        .params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .set_way(Way::Ping);
     pl.on(0, 64);
     assert_eq!(pl.booked(), 1);
     assert_eq!(pl.voice_of(0, 64), None);

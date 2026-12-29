@@ -53,10 +53,13 @@ fn voice_run(
     blocks: usize,
 ) -> (Vec<f32>, Option<usize>) {
     let mut s = Sound::init(EngineType::Tape);
-    (s.params.tape.direction, s.params.tape.drag) = (mode, fade);
+    (
+        s.params.tape_mut().expect("a TAPE Sound").direction,
+        s.params.tape_mut().expect("a TAPE Sound").drag,
+    ) = (mode, fade);
     // As a DIRECTION turn onto once through writes it: the whole window.
     if mode.once() {
-        s.params.tape.size = 1.0;
+        s.params.tape_mut().expect("a TAPE Sound").size = 1.0;
     }
     let mut r = Rig::new(SR);
     r.note_on(

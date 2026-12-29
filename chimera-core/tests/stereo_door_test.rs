@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The stereo through bank 2's door (ADR 0294): open, OUT PAN places a
-//! note and WIDTH narrows it; closed, every note plays centred and every
-//! Part's side as panned (`stereo_test` holds the rest).
+//! note and WIDTH narrows it. Closed, no engine OUT PAN places still
+//! sounds (VA's block is bank 2's too, ADR 0414): the note is silent, and
+//! nothing faults (`stereo_test` holds the rest).
 #![cfg(feature = "bank2")]
 
 mod common;
@@ -17,7 +18,6 @@ use chimera_core::stereo::{VoicePan, Width};
 /// Pair 1's left and right energy over a hard-right VA C4's blocks 10–30.
 fn play(width: Width) -> (f32, f32) {
     let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
-    // VA: its oscillators play from bank 1 with the door closed.
     *rig.shared.parts[0].params = ParamSnapshot::for_engine(EngineType::Va);
     rig.shared.parts[0].params.out.pan = VoicePan::new(1.0);
     rig.shared.parts[0].params.out.width = width;
@@ -39,7 +39,7 @@ fn play(width: Width) -> (f32, f32) {
 
 /// One test: the door is process-wide.
 #[test]
-fn the_door_places_open_and_centres_closed() {
+fn the_door_places_open_and_is_quiet_closed() {
     DOOR_CELL.open_host();
     let (l, r) = play(Width::UNITY);
     assert!(r > 0.0 && l < 1e-8 * r, "open: hard right {l} {r}");
@@ -47,5 +47,5 @@ fn the_door_places_open_and_centres_closed() {
     assert!((l - r).abs() < 1e-4 * r, "open: WIDTH 0 is mono {l} {r}");
     DOOR_CELL.close();
     let (l, r) = play(Width::UNITY);
-    assert!(r > 0.0 && l == r, "closed: centred {l} {r}");
+    assert!(l == 0.0 && r == 0.0, "closed: silent {l} {r}");
 }

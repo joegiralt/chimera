@@ -50,7 +50,13 @@ fn render(s: &Sound, lift: Option<u8>) -> (u64, usize) {
             }
         }
         if let Some(level) = lift.filter(|_| b == 150) {
-            for op in shared.parts[0].params.algo.ops.iter_mut() {
+            for op in shared.parts[0]
+                .params
+                .algo_mut()
+                .expect("an ALGO Sound")
+                .ops
+                .iter_mut()
+            {
                 op.level = level;
             }
         }
@@ -154,7 +160,14 @@ fn algo_with_the_door_closed_is_silent_and_ends() {
 /// decaying one keeps its steps and is heard where it had got to.
 fn decaying() -> Sound {
     let mut s = Sound::init(EngineType::Algo);
-    for (i, op) in s.params.algo.ops.iter_mut().enumerate() {
+    for (i, op) in s
+        .params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .ops
+        .iter_mut()
+        .enumerate()
+    {
         let i = i as u8;
         (op.ar, op.d1r, op.d1l, op.d2r) = (12 + i, 4 + i, 10, 3);
         op.level = if i == 0 { 99 } else { 0 };

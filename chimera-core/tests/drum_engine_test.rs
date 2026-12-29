@@ -40,7 +40,7 @@ fn kick() -> DrumHit {
 /// in, if it did.
 fn play(slot: &mut EngineSlot, blocks: usize) -> (f32, Option<usize>) {
     let p = ParamSnapshot::for_engine(EngineType::Drum);
-    let live = AlgoLive::from_params(&p.algo);
+    let live = AlgoLive::from_params(p.algo());
     let mut sym = SymPool::boxed();
     let none = GateView::empty();
     let mut out = [0.0f32; BLOCK_SIZE];
@@ -124,7 +124,7 @@ fn tonal_pitch_moves_the_kick_both_ways() {
             sr,
         );
         let p = ParamSnapshot::for_engine(EngineType::Drum);
-        let live = AlgoLive::from_params(&p.algo);
+        let live = AlgoLive::from_params(p.algo());
         let mut sym = SymPool::boxed();
         let none = GateView::empty();
         let mut out = [0.0f32; BLOCK_SIZE];

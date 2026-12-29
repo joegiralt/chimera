@@ -40,8 +40,8 @@ fn macros_are_routable() {
     };
     for mode in MODES {
         let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-        p.modal.mode = mode;
-        p.modal.modes = BankModes::M48;
+        p.modal_mut().expect("a MODAL Sound").mode = mode;
+        p.modal_mut().expect("a MODAL Sound").modes = BankModes::M48;
         p.lfos[0].rate = 5.0;
         for id in MACROS.into_iter().filter(|&id| reads(mode, id)) {
             // Bowed's DAMP is its ring after the lift: heard through a release.
@@ -80,7 +80,7 @@ fn macros_are_routable() {
                 [0.0, 1.0]
                     .map(|v| {
                         let mut held = p.clone();
-                        held.modal.set(id, v);
+                        held.modal_mut().expect("a MODAL Sound").set(id, v);
                         flags(&play_voice(&held, &ModState::new(), 2 * second, &[pluck])).len()
                     })
                     .into_iter()
@@ -107,10 +107,10 @@ fn macros_are_routable() {
 #[test]
 fn modes_change_keeps_sounding_notes_and_their_bill() {
     let mut p48 = ParamSnapshot::for_engine(EngineType::Modal);
-    p48.modal.mode = ResonatorMode::Modal;
-    p48.modal.modes = BankModes::M48;
+    p48.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
+    p48.modal_mut().expect("a MODAL Sound").modes = BankModes::M48;
     let mut p16 = p48.clone();
-    p16.modal.modes = BankModes::M16;
+    p16.modal_mut().expect("a MODAL Sound").modes = BankModes::M16;
     let mods = ModState::new();
     let (note, vel) = (MidiNote::new(60).unwrap(), Velocity::new(100).unwrap());
     let run = |change: bool| {
@@ -146,8 +146,8 @@ fn modes_change_keeps_sounding_notes_and_their_bill() {
     assert_eq!(rig.held_model_extra(&p16), Cost::ZERO);
     // Billed over a STRING edit: exactly the 16-mode bank's cost.
     let mut string = p16.clone();
-    string.modal.mode = ResonatorMode::String;
-    let over = ModalEngine::cost(&p16.modal).0 - ModalEngine::cost(&string.modal).0;
+    string.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+    let over = ModalEngine::cost(p16.modal()).0 - ModalEngine::cost(string.modal()).0;
     assert_eq!(rig.held_model_extra(&string), Cost(over), "plays 16 modes");
 }
 
@@ -161,9 +161,11 @@ fn body_and_ensemble_keep_their_bill() {
     let (note, vel) = (MidiNote::new(60).unwrap(), Velocity::new(100).unwrap());
     for mode in [ResonatorMode::String, ResonatorMode::Sympathetic] {
         let mut on = ParamSnapshot::for_engine(EngineType::Modal);
-        (on.modal.mode, on.modal.body, on.modal.ens_mix) = (mode, 0.3, 0.5);
+        let settings = on.modal_mut().expect("a MODAL Sound");
+        (settings.mode, settings.body, settings.ens_mix) = (mode, 0.3, 0.5);
         let mut off = on.clone();
-        (off.modal.body, off.modal.ens_mix) = (0.0, 0.0);
+        let settings = off.modal_mut().expect("a MODAL Sound");
+        (settings.body, settings.ens_mix) = (0.0, 0.0);
         let mut rig = Rig::new(SR);
         rig.note_on(note, vel, &on);
         let mut block = [0.0; BLOCK_SIZE];
@@ -203,8 +205,8 @@ fn body_and_ensemble_keep_their_bill() {
         rig.render(&mut block, &on, &mods);
         assert_eq!(rig.held_model_extra(&on), Cost::ZERO, "{mode:?}");
         assert_eq!(
-            ModalEngine::cost(&on.modal),
-            ModalEngine::cost(&off.modal) + ModalEngine::BODY + ModalEngine::ENSEMBLE,
+            ModalEngine::cost(on.modal()),
+            ModalEngine::cost(off.modal()) + ModalEngine::BODY + ModalEngine::ENSEMBLE,
             "{mode:?}"
         );
     }

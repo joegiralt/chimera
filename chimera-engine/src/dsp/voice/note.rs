@@ -160,7 +160,32 @@ impl Voice {
             EngineSlot::Algo(_)
             | EngineSlot::Modal(_)
             | EngineSlot::Tape(_)
-            | EngineSlot::Va(_) => None,
+            | EngineSlot::Va(_)
+            | EngineSlot::Prism(_) => None,
+        }
+    }
+
+    /// A PRISM voice's sounding tones.
+    pub fn sounding_tones(&self) -> Option<u8> {
+        match &self.slot {
+            EngineSlot::Prism(prism) => Some(prism.sounding_tones()),
+            EngineSlot::Algo(_)
+            | EngineSlot::Modal(_)
+            | EngineSlot::Tape(_)
+            | EngineSlot::Va(_)
+            | EngineSlot::Drum(_) => None,
+        }
+    }
+
+    /// What a PRISM voice's tones bill now (`PrismEngine::cost`).
+    pub fn prism_cost(&self) -> Option<Cost> {
+        match &self.slot {
+            EngineSlot::Prism(prism) => Some(prism.cost()),
+            EngineSlot::Algo(_)
+            | EngineSlot::Modal(_)
+            | EngineSlot::Tape(_)
+            | EngineSlot::Va(_)
+            | EngineSlot::Drum(_) => None,
         }
     }
 
@@ -245,7 +270,7 @@ impl Voice {
         if let EngineSlot::Drum(d) = &self.slot {
             d.overlay(&mut self.played);
         }
-        self.played_live = AlgoLive::from_params(&params.algo);
+        self.played_live = AlgoLive::from_params(params.algo());
         #[cfg(feature = "probe")]
         crate::probe::acc(7, crate::probe::now().wrapping_sub(t1));
     }

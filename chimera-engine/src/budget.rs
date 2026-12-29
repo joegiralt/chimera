@@ -99,3 +99,21 @@ pub const FORMANT_N: u32 = FORMANT_BUDGET_FRMT.0 / OpKind::Formant.charge(true);
 
 /// The same with no link into any: a FRMT carrier's or an unmodulated one's.
 pub const FORMANT_N_UNLINKED: u32 = FORMANT_BUDGET_FRMT.0 / OpKind::Formant.charge(false);
+
+/// A PRISM note's bill (`PrismEngine::cost`): its base, each sounding
+/// tone and each sounding strike's more, as ADR 0274 bills: ceil(1.1 ×
+/// reading) less what the voice already bills (the chain's 83). Unit
+/// readings, rev V at 480 MHz, 2026-12-23 (bench-prism on 6c93b695), cycles a
+/// sample a voice: SAW LP 335 a one-tone voice, 4 SAW 813 (159.3 a tone,
+/// the costliest kind: a loop 142, NOISE 116), GLASS 500 (the costliest
+/// strike). A strike bills only while it sounds, up to 150 ms.
+pub const TONE_COST: Cost = Cost(176); // ceil(1.1 × 159.3)
+pub const PRISM_BASE: Cost = Cost(110); // ceil(1.1 × 335) − 83 − 176
+pub const STRIKE_COST: Cost = Cost(181); // ceil(1.1 × 500) − 83 − 110 − 176
+
+/// What building a PRISM loop's period costs the block its note starts
+/// in, cycles a sample, as ADR 0274 bills: ceil(1.1 × reading / 64). The
+/// reading is the costliest build, VOWEL AH at N36: 116,548 cycles
+/// (`Tone::build`, mean of 16; rev V at 480 MHz, 2026-12-23, bench-prism
+/// on 6c93b695), a fifth of the block.
+pub const LOOP_BUILD: Cost = Cost(2004); // ceil(1.1 × 116,548 / 64)

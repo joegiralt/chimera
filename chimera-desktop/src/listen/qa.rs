@@ -28,7 +28,7 @@ pub const CLICK_RATIO: f32 = 3.0;
 /// RING: XOR and BITS are exempt from the alias gate (ADR 0118 point 3),
 /// not from this one.
 pub fn click_exempt(snd: &Sound) -> Option<&'static str> {
-    (snd.params.engine() == EngineType::Va && snd.params.va.mode == VaMode::Ring)
+    (snd.params.engine() == EngineType::Va && snd.params.va().mode == VaMode::Ring)
         .then_some("VA RING: the product pulses where both edges meet (#488)")
 }
 

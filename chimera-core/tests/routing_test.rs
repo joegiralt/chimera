@@ -378,7 +378,10 @@ fn a_level_route_on_env2_keeps_env2_moving_va_amount() {
     use chimera_core::dsp::va::VaParams;
     let mut p = ParamSnapshot::for_engine(EngineType::Va);
     // Two unlike oscillators, so the blend is heard.
-    (p.va.wave, p.va.coarse) = ([0.0, 1.0], [0, 7]);
+    (
+        p.va_mut().expect("a VA Sound").wave,
+        p.va_mut().expect("a VA Sound").coarse,
+    ) = ([0.0, 1.0], [0, 7]);
     let amount = ParamAddr::new(BlockRef::Va, VaParams::AMOUNT);
     let e2 = |amt| (ModSource::Env2, amount, amt);
     let level = (ModSource::Vel, env(EnvSlot::Env2, EnvParams::LEVEL), 127);
@@ -401,7 +404,12 @@ fn a_level_route_on_env2_keeps_env2_moving_va_amount() {
     use chimera_core::dsp::modulator::EnvSpeed;
     use chimera_core::dsp::va::VaMode;
     let mut b = ParamSnapshot::for_engine(EngineType::Va);
-    (b.va.mode, b.va.amount, b.va.wave, b.va.fine) = (VaMode::Bits, 0.0, [0.0; 2], [0.0, 3.0]);
+    (
+        b.va_mut().expect("a VA Sound").mode,
+        b.va_mut().expect("a VA Sound").amount,
+        b.va_mut().expect("a VA Sound").wave,
+        b.va_mut().expect("a VA Sound").fine,
+    ) = (VaMode::Bits, 0.0, [0.0; 2], [0.0, 3.0]);
     let e = &mut b.envelopes[1];
     (e.attack, e.decay, e.sustain, e.speed) = (0.0, 0.5, 0.0, EnvSpeed::Slow);
     let diff = |x: &[f32], y: &[f32]| x.iter().zip(y).map(|(a, b)| (a - b).abs()).sum::<f32>();

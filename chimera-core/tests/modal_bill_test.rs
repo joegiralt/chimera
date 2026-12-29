@@ -19,9 +19,13 @@ fn modal_symp_and_bowed_bill_the_0_4_readings() {
         (ResonatorMode::Sympathetic, 689, 685),
     ] {
         let mut params = ParamSnapshot::for_engine(EngineType::Modal);
-        (params.modal.mode, params.modal.body, params.modal.ens_mix) = (mode, 0.0, 0.0);
+        (
+            params.modal_mut().expect("a MODAL Sound").mode,
+            params.modal_mut().expect("a MODAL Sound").body,
+            params.modal_mut().expect("a MODAL Sound").ens_mix,
+        ) = (mode, 0.0, 0.0);
         let voice = Voice::cost(&params, &ModState::new()).0;
         assert!(voice >= read, "{mode:?}: {voice} under its reading {read}");
-        assert_eq!(ModalEngine::cost(&params.modal).0, model, "{mode:?}");
+        assert_eq!(ModalEngine::cost(params.modal()).0, model, "{mode:?}");
     }
 }

@@ -339,7 +339,8 @@ impl Instrument {
     }
 
     /// Each Part's newest sounding Algo voice's formant view (plan Ruling
-    /// 8), not `sounding` where none does: the shells publish them once a
+    /// 8), not `sounding` where none does, with a PRISM Part's sounding
+    /// tones: the shells publish them once a
     /// block, and the OP page draws the edited Part's. Into `out`, the
     /// buffer's slot, and out of line: the audio interrupt stays small.
     #[inline(never)]
@@ -359,6 +360,13 @@ impl Instrument {
             {
                 age[p] = Some(s.age());
                 out[p] = f;
+            }
+            let tones = self
+                .voices
+                .get(v)
+                .and_then(crate::dsp::voice::Voice::sounding_tones);
+            if let (Some(tones), Some(view)) = (tones, out.get_mut(p)) {
+                view.tones = view.tones.saturating_add(tones);
             }
         }
     }

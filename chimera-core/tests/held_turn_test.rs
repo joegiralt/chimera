@@ -33,7 +33,7 @@ fn modal(mode: ResonatorMode, param: ParamId, value: f32) -> Sound {
     let mut sound = Sound::plain_init(EngineType::Modal);
     sound.params.envelopes[0].sustain = 1.0;
     sound.params.filter.cutoff = 20_000.0;
-    let modal = &mut sound.params.modal;
+    let modal = sound.params.modal_mut().expect("a MODAL Sound");
     (modal.mode, modal.damp, modal.bright) = (mode, 1.0, 0.0);
     (modal.couple, modal.halo, modal.body) = (1.0, 1.0, 0.3);
     // far under SYMP's output clip
@@ -232,7 +232,7 @@ fn lasts(
 fn ringing(mode: ResonatorMode) -> Sound {
     let mut sound = Sound::plain_init(EngineType::Modal);
     sound.params.envelopes[0].sustain = 1.0;
-    let modal = &mut sound.params.modal;
+    let modal = sound.params.modal_mut().expect("a MODAL Sound");
     (modal.mode, modal.damp) = (mode, 0.4);
     (modal.couple, modal.halo, modal.body) = (1.0, 1.0, 1.0);
     sound
@@ -299,7 +299,8 @@ fn a_nudge_never_holds_a_silent_voice() {
         (108, 0.4, 1.0, 19),
     ] {
         let mut sound = ringing(ResonatorMode::Sympathetic);
-        (sound.params.modal.damp, sound.params.modal.body) = (damp, body);
+        let settings = sound.params.modal_mut().expect("a MODAL Sound");
+        (settings.damp, settings.body) = (damp, body);
         sound.params.envelopes[0].release = 1.0;
         let whole = lasts(sound.clone(), (key, Some(30)), |_| None);
         let nudged = lasts(sound, (key, Some(30)), |block| {
@@ -321,7 +322,8 @@ fn a_turn_sheds_only_where_its_bill_has_no_room() {
     const NOTES: usize = 4;
     let mut sound = Sound::plain_init(EngineType::Modal);
     sound.params.envelopes[0].sustain = 1.0;
-    (sound.params.modal.damp, sound.params.modal.body) = (1.0, 0.5);
+    let settings = sound.params.modal_mut().expect("a MODAL Sound");
+    (settings.damp, settings.body) = (1.0, 0.5);
     // sounding before and after a turn, and after turning on
     let play = |budget: SampleBudget| {
         let mut rig = InstRig::with_budget(budget);
@@ -334,7 +336,11 @@ fn a_turn_sheds_only_where_its_bill_has_no_room() {
         let before = rig.inst.sounding();
         let mut after = [0; 2];
         for (at, after) in after.iter_mut().enumerate() {
-            rig.shared.parts[0].params.modal.body = [0.9, 0.5][at];
+            rig.shared.parts[0]
+                .params
+                .modal_mut()
+                .expect("a MODAL Sound")
+                .body = [0.9, 0.5][at];
             rig.render(80);
             *after = rig.inst.sounding();
         }
@@ -396,7 +402,7 @@ fn a_tail_takes_the_new_sounds_body() {
     let init = Sound::init(EngineType::Modal);
     let play = |then: Then| {
         let mut old = init.clone();
-        old.params.modal.body = 1.0;
+        old.params.modal_mut().expect("a MODAL Sound").body = 1.0;
         let mut rig = Rig::new([old, Sound::plain_init(EngineType::Algo)]);
         rig.key(0, KEY, true);
         let mut wave = Vec::new();
@@ -404,7 +410,7 @@ fn a_tail_takes_the_new_sounds_body() {
             match (block, &then) {
                 (100, _) => rig.key(0, KEY, false),
                 (110, Then::Turn) => {
-                    let body = init.params.modal.body;
+                    let body = init.params.modal().body;
                     set(rig.sound(0), BlockRef::Modal, ModalParams::BODY, body);
                 }
                 (110, Then::Load) => rig.load_init(0, EngineType::Modal),
@@ -434,7 +440,11 @@ fn released(at_start: f32, later: f32) -> Vec<u32> {
     let mut sound = Sound::plain_init(EngineType::Tape);
     sound.params.envelopes[0].sustain = 1.0;
     sound.params.envelopes[0].release = 1.0;
-    sound.params.tape.set_way(Way::Tron);
+    sound
+        .params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .set_way(Way::Tron);
     set(&mut sound, drag.block, drag.param, at_start);
     let source = held_plain(&saw_with_burst(48_000, 1.0), 48_000);
     let mut rig = Rig::with_source([sound, Sound::plain_init(EngineType::Algo)], &source);
@@ -475,7 +485,11 @@ fn scrubbed(at_start: f32, later: f32) -> Vec<u32> {
     );
     let mut sound = Sound::plain_init(EngineType::Tape);
     sound.params.envelopes[0].sustain = 1.0;
-    sound.params.tape.set_way(Way::Scrub);
+    sound
+        .params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .set_way(Way::Scrub);
     set(&mut sound, drag.block, drag.param, at_start);
     let source = held_plain(&saw_with_burst(48_000, 1.0), 48_000);
     let mut rig = Rig::with_source([sound, Sound::plain_init(EngineType::Algo)], &source);

@@ -40,6 +40,7 @@ fn facts_use_full_words() {
         "MODAL",
         "FM",
         "ALGO",
+        "PRISM",
         "FILTER",
         "MODULATED",
         "WAVE",

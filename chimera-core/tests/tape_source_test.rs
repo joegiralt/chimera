@@ -94,7 +94,7 @@ impl Rig {
     fn tape(&mut self, part: usize, model: TapeModel, source: Option<SourceId>) {
         let a = &mut self.shared.parts[part];
         *a.params = Sound::init(EngineType::Tape).params;
-        a.params.tape.machine = TapeMachine::of(model);
+        a.params.tape_mut().expect("a TAPE Sound").machine = TapeMachine::of(model);
         *a.mod_state = ModState::new();
         a.source = source;
     }
@@ -395,8 +395,8 @@ fn tuning_lives_in_the_sound() {
     let mut s = Sound::init(EngineType::Tape);
     s.pick_source(&first, None);
     assert_eq!(s.source.map(|t| t.r), Some(first.sref));
-    assert_eq!(s.params.tape.root, 6_100.0, "not INIT's 6 000");
-    assert_eq!(s.params.tape.period, 100.0);
+    assert_eq!(s.params.tape().root, 6_100.0, "not INIT's 6 000");
+    assert_eq!(s.params.tape().period, 100.0);
     let play = |label: &SourceHead| {
         let mut st = MemStore::new(1);
         put_source(&mut st, label, &data);
@@ -404,7 +404,7 @@ fn tuning_lives_in_the_sound() {
         p.source_absent(label.sref).unwrap();
         let (q, note) = tape_round_trip(&mut st, &mut p, &s);
         assert_eq!(note, None);
-        assert_eq!(q.part(PartId::ALL[0]).sound.params.tape.root, 6_100.0);
+        assert_eq!(q.part(PartId::ALL[0]).sound.params.tape().root, 6_100.0);
         let mut r = Rig::of(&q);
         r.shared
             .update_from_project(&q, 0, &mut KnobPublisher::new());

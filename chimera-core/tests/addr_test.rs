@@ -9,7 +9,9 @@ use chimera_core::dsp::modal::ModalParams;
 use chimera_core::dsp::modulator::EnvSlot;
 use chimera_core::dsp::va::VaParams;
 use chimera_core::dsp::voice_fx::params::VoiceFxParams as X;
-use chimera_core::params::{EnvParams, FilterParams, OutParams, ParamSnapshot, PitchParams};
+use chimera_core::params::{
+    EngineType, EnvParams, FilterParams, OutParams, ParamSnapshot, PitchParams,
+};
 use chimera_core::preset::Performance;
 use chimera_core::project::PartId;
 
@@ -55,6 +57,24 @@ fn block_and_specs_agree() {
             assert!(ParamSnapshot::default().block(b).is_none());
             continue;
         }
+        if matches!(
+            b,
+            BlockRef::Algo
+                | BlockRef::AlgoOp(_)
+                | BlockRef::Modal
+                | BlockRef::TapeEngine
+                | BlockRef::Va
+                | BlockRef::PrismTone(_)
+                | BlockRef::PrismMod(_)
+        ) {
+            // A Sound holds one engine's settings (ADR 0413): one engine
+            // resolves each engine block.
+            let snaps = EngineType::ALL.map(ParamSnapshot::for_engine);
+            let owners: Vec<_> = snaps.iter().filter_map(|s| s.block(b)).collect();
+            assert_eq!(owners.len(), 1, "{b:?}");
+            assert!(core::ptr::eq(owners[0].specs(), b.specs()), "{b:?}");
+            continue;
+        }
         let blk = part.block(b).expect("a Part resolves every block");
         assert!(core::ptr::eq(blk.specs(), b.specs()), "{b:?}");
         let not_in_sound = matches!(
@@ -80,7 +100,7 @@ fn block_mut_reaches_the_named_instance() {
     p.block_mut(BlockRef::AlgoOp(Op::C))
         .unwrap()
         .set(AlgoOpParams::LEVEL, 42.0);
-    assert_eq!(p.algo.ops[2].level, 42);
+    assert_eq!(p.algo().ops[2].level, 42);
     p.block_mut(BlockRef::Env(EnvSlot::Env2))
         .unwrap()
         .set(EnvParams::ATTACK, 0.5);

@@ -37,25 +37,26 @@ fn recipe(addr: ParamAddr) -> ParamSnapshot {
         _ => EngineType::Algo,
     };
     let mut p = ParamSnapshot::for_engine(engine);
-    if engine == EngineType::Tape {
+    if let Some(tape) = p.tape_mut() {
         // A loop shorter than the 1 s saw, so POSITION places it, and
         // LENGTH and WALK move it; AGE and TAPE are heard from 0.
-        p.tape.size = 0.6;
+        tape.size = 0.6;
     }
     p.lfos[0].rate = 5.0; // swings both ways within the render
-    match block {
-        BlockRef::Algo | BlockRef::AlgoOp(_) => {
-            p.algo.try_set_algs(AlgoId::A1, p.algo.algs().1).unwrap();
-            p.algo.try_set_algs(p.algo.algs().0, AlgoId::A17).unwrap();
-            p.algo.morph = 64;
-            for (i, op) in p.algo.ops.iter_mut().enumerate() {
+    if let Some(algo) = p.algo_mut() {
+        if matches!(block, BlockRef::Algo | BlockRef::AlgoOp(_)) {
+            algo.try_set_algs(AlgoId::A1, algo.algs().1).unwrap();
+            algo.try_set_algs(algo.algs().0, AlgoId::A17).unwrap();
+            algo.morph = 64;
+            for (i, op) in algo.ops.iter_mut().enumerate() {
                 (op.level, op.coarse) = (80, [4, 8, 10, 13, 16, 19][i]);
             }
+        } else {
+            *algo = AlgoParams::single(WaveId::TRI);
         }
-        BlockRef::Modal => {}
+    } else if let Some(va) = p.va_mut() {
         // OSC 2 a fifth up: MIX's AMOUNT then moves between two tones.
-        BlockRef::Va => p.va.coarse[1] = 7,
-        _ => p.algo = AlgoParams::single(WaveId::TRI),
+        va.coarse[1] = 7;
     }
     match block {
         BlockRef::Filter => {
@@ -83,14 +84,17 @@ fn recipe(addr: ParamAddr) -> ParamSnapshot {
         BlockRef::TapeEngine
             if addr.param == chimera_core::dsp::tape_engine::TapeEngineParams::START =>
         {
-            p.tape.set_way(chimera_core::dsp::tape_engine::Way::One);
-            p.tape.drag = chimera_core::dsp::tape_engine::FADE_HOLD;
+            p.tape_mut()
+                .expect("a TAPE Sound")
+                .set_way(chimera_core::dsp::tape_engine::Way::One);
+            p.tape_mut().expect("a TAPE Sound").drag = chimera_core::dsp::tape_engine::FADE_HOLD;
         }
         // PLAY reads no MOTION (ADR 0203): STRETCH's SPEED.
         BlockRef::TapeEngine
             if addr.param == chimera_core::dsp::tape_engine::TapeEngineParams::MOTION =>
         {
-            p.tape.machine = chimera_core::dsp::tape_engine::TapeMachine::Stretch;
+            p.tape_mut().expect("a TAPE Sound").machine =
+                chimera_core::dsp::tape_engine::TapeMachine::Stretch;
         }
         // An LFO's DEPTH, heard through its own route into CUTOFF.
         BlockRef::Lfo(_) => p.filter.cutoff = 1000.0,
@@ -113,9 +117,15 @@ fn recipe(addr: ParamAddr) -> ParamSnapshot {
 fn recipes(addr: ParamAddr) -> Vec<ParamSnapshot> {
     let formant = |kinds: &[(usize, OpKind)]| {
         let mut p = recipe(addr);
-        p.algo.try_set_algs(AlgoId::A1, AlgoId::A1).unwrap();
+        p.algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_algs(AlgoId::A1, AlgoId::A1)
+            .unwrap();
         for &(i, k) in kinds {
-            p.algo.try_set_kind(i, k).unwrap();
+            p.algo_mut()
+                .expect("an ALGO Sound")
+                .try_set_kind(i, k)
+                .unwrap();
         }
         p
     };

@@ -9,11 +9,12 @@
 use chimera_midi::value::U7;
 
 use crate::MidiChannel;
-use crate::addr::{BlockRef, Op, ParamAddr};
+use crate::addr::{BlockRef, Op, ParamAddr, Tone};
 use crate::block::ParamId;
 use crate::dsp::algo::params::AlgoOpParams;
 use crate::dsp::modal::ModalParams;
 use crate::dsp::modulator::EnvSlot;
+use crate::dsp::prism::params::ToneParams;
 use crate::midi_settings::MidiSettings;
 use crate::mpe::{LOWER_MASTER, UPPER_MASTER};
 use crate::nrpn::NrpnAddr;
@@ -73,12 +74,14 @@ static FIXED: [(u8, u16); 7] = [
 
 /// CC 73 and 72 by engine (`EngineType`'s order), 0 none: ALGO every
 /// operator's AR and RR; MODAL rings till DAMP stops it, its strike has
-/// no attack; ENV 1 is TAPE's and VA's VCA (`Sound::plain_init`).
+/// no attack; ENV 1 is TAPE's and VA's VCA (`Sound::plain_init`); DRUM's
+/// envelopes are its pads', none; PRISM tone A's A.ATK and A.REL, the
+/// whole of INIT, a cell the shift moves alone.
 const fn env(p: ParamId) -> Option<ParamAddr> {
     Some(ParamAddr::new(BlockRef::Env(EnvSlot::Env1), p))
 }
 
-static ENV: [[Option<ParamAddr>; 2]; 4] = {
+static ENV: [[Option<ParamAddr>; 2]; EngineType::ALL.len()] = {
     [
         [
             Some(ParamAddr::new(BlockRef::AlgoOp(Op::A), AlgoOpParams::AR)),
@@ -90,6 +93,17 @@ static ENV: [[Option<ParamAddr>; 2]; 4] = {
         ],
         [env(EnvParams::ATTACK), env(EnvParams::RELEASE)],
         [env(EnvParams::ATTACK), env(EnvParams::RELEASE)],
+        [None, None],
+        [
+            Some(ParamAddr::new(
+                BlockRef::PrismTone(Tone::A),
+                ToneParams::A_ATK,
+            )),
+            Some(ParamAddr::new(
+                BlockRef::PrismTone(Tone::A),
+                ToneParams::A_REL,
+            )),
+        ],
     ]
 };
 const _: () = assert!(
@@ -134,7 +148,7 @@ pub fn builtin(m: &MidiSettings, ch: MidiChannel, cc: u8, v: U7, e: EngineType) 
 /// CC 73's (`which` 0) or 72's (1) cell on engine `e` (ALGO: operator
 /// A's, standing for every operator's).
 pub fn shift_target(e: EngineType, which: u8) -> Option<ParamAddr> {
-    ENV[e as usize & 3][usize::from(which & 1)]
+    ENV.get(e as usize)?[usize::from(which & 1)]
 }
 
 /// A binding a Part's map holds that a zone's master leaves to SLIDE (ADR

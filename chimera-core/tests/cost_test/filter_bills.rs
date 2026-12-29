@@ -236,7 +236,7 @@ fn a_running_clipper_bills_until_it_stops() {
     use chimera_core::dsp::filter::FILTER_LEVEL_COST;
     use chimera_core::{MidiNote, Velocity};
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    p.algo = AlgoParams::single(WaveId::SAW);
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::SAW);
     p.filter.level = 0.75;
     let mods = ModState::new();
     let mut rig = common::rig::Rig::new(chimera_hal::SAMPLE_RATE);
@@ -320,7 +320,13 @@ fn a_cutoff_route_into_the_open_top_bills_its_loop() {
     use chimera_core::modulation::CUTOFF;
     assert_eq!(CLEAN_OPEN_COST, Cost(225));
     let mut params = ParamSnapshot::for_engine(EngineType::Algo);
-    for (idx, op) in params.algo.ops.iter_mut().enumerate() {
+    for (idx, op) in params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .ops
+        .iter_mut()
+        .enumerate()
+    {
         op.level = if idx == 0 { 99 } else { 0 };
     }
     assert!(params.filter.set_mode(FilterMode::Lp24));

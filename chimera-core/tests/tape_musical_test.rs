@@ -29,8 +29,8 @@ fn c4() -> MidiNote {
 /// INIT TAPE (ENV 1 into VCA) playing `machine` with `tape` on top.
 fn init(machine: Way, tape: impl FnOnce(&mut TapeEngineParams)) -> Sound {
     let mut s = Sound::plain_init(EngineType::Tape);
-    s.params.tape.set_way(machine);
-    tape(&mut s.params.tape);
+    s.params.tape_mut().expect("a TAPE Sound").set_way(machine);
+    tape(s.params.tape_mut().expect("a TAPE Sound"));
     s
 }
 

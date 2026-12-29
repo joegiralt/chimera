@@ -293,7 +293,10 @@ impl Voice {
         self.played.out.vca > 0.0
             && match self.slot {
                 EngineSlot::Tape(_) | EngineSlot::Va(_) => self.held,
-                EngineSlot::Algo(_) | EngineSlot::Modal(_) | EngineSlot::Drum(_) => true,
+                EngineSlot::Algo(_)
+                | EngineSlot::Modal(_)
+                | EngineSlot::Drum(_)
+                | EngineSlot::Prism(_) => true,
             }
     }
 
@@ -373,7 +376,8 @@ impl Voice {
             EngineSlot::Algo(_)
             | EngineSlot::Modal(_)
             | EngineSlot::Tape(_)
-            | EngineSlot::Va(_) => self.active,
+            | EngineSlot::Va(_)
+            | EngineSlot::Prism(_) => self.active,
             EngineSlot::Drum(_) => false,
         }
     }
@@ -446,7 +450,7 @@ impl Voice {
         if self.fade == 0 {
             let (m, live) = (&mut self.played, &mut self.played_live);
             m.clone_from(params);
-            *live = AlgoLive::from_params(&params.algo);
+            *live = AlgoLive::from_params(params.algo());
             knobs.apply(m, live);
             // A hit's pad FILTER and AMP over the Part's (ADR 0269),
             // following the pad's live edits, glided.
@@ -777,7 +781,8 @@ impl Voice {
                         | EngineSlot::Modal(_)
                         | EngineSlot::Tape(_)
                         | EngineSlot::Va(_)
-                        | EngineSlot::Drum(_) => {
+                        | EngineSlot::Drum(_)
+                        | EngineSlot::Prism(_) => {
                             // Its own envelopes shape the sound: today's expression, bit for bit.
                             if dv == 0.0 {
                                 for sample in output.iter_mut() {

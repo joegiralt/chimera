@@ -10,7 +10,7 @@ use chimera_board::controls::now_ms;
 use chimera_board::sd::BUS;
 use chimera_board::shared::{BLOCKS, LOAD_SHEDS, NOTE_SOURCES, STREAM_STATS, bump, registry};
 #[cfg(feature = "perf-probe")]
-use chimera_board::shared::{COST_PCT, VOICES};
+use chimera_board::shared::{COST_PCT, RESERVE, VOICES};
 use chimera_core::console::{LOAD_NET, LoadNetState};
 #[cfg(feature = "bench")]
 use chimera_engine::audio_out::DacSample;
@@ -247,6 +247,7 @@ fn render(e: &mut Engine, half: Half) {
     {
         VOICES.store(e.inst.sounding() as u8, Ordering::Relaxed);
         COST_PCT.store(e.inst.cost_pct(), Ordering::Relaxed);
+        RESERVE.store(e.inst.reserve(), Ordering::Relaxed);
     }
     // The capture taps the main out before the host's playback joins it
     // (ADR 0260): the host never records itself.

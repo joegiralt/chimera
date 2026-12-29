@@ -43,6 +43,7 @@ use crate::ui::glyph::TAPE_GLYPH_PARAMS;
 use crate::ui::hint::{Gesture, Hint};
 use crate::ui::kit_band::{MARK_H, MARK_W, MARK_X, Mark, Tone};
 use crate::ui::mod_grid::{Col, MatrixState};
+use crate::ui::nav::Bank2Chain;
 use crate::ui::renderer::Frame;
 use crate::ui::tape_strip::Paint;
 use crate::ui::theme;
@@ -75,10 +76,9 @@ pub enum Ask<'a> {
         at: &'a AlgLayout,
         links: [u8; OPS],
     },
-    /// ALGO's chain with OSC laid out by operator (ADR 0300), with
-    /// FORMANT's page or without.
-    OpsChain {
-        formant: bool,
+    /// A chain whose tables are bank 2's (`block_registry::chain_of`).
+    Chain {
+        which: Bank2Chain,
         out: &'a mut Option<&'static ChainDef2>,
     },
     /// `key`: KEY's hint on the frame's status line.
@@ -142,6 +142,8 @@ pub enum Ask<'a> {
         braid: &'a crate::ui::glyph::Braid,
         drew: &'a mut bool,
     },
+    /// PRISM's tone pages (`ui::prism`).
+    Prism(crate::ui::prism::Ask<'a>),
     /// `op_inset::band`: operator `op`'s envelope, inset and band key.
     OpBand {
         algo: &'a AlgoParams,
@@ -180,8 +182,8 @@ pub(crate) fn ask_in(a: Ask<'_>) {
             at,
             links,
         } => loops(on, algo, at, &links),
-        Ask::OpsChain { formant, out } => *out = Some(ops_chain(formant)),
-        Ask::Key(f, out) => *out = key(f),
+        Ask::Chain { which, out } => *out = Some(reg::chain_of(which)),
+        Ask::Key(f, out) => *out = key(f).or_else(|| crate::ui::prism::status(f)),
         Ask::LibStream {
             ui,
             card,
@@ -226,6 +228,7 @@ pub(crate) fn ask_in(a: Ask<'_>) {
             op,
             out,
         } => *out = op_inset::band(algo, live, op),
+        Ask::Prism(ask) => crate::ui::prism::ask_in(ask),
     }
 }
 
@@ -908,7 +911,7 @@ pub fn cell(addr: ParamAddr, s: &Sound) -> Option<&'static str> {
         (BlockRef::AlgoOp(_), AlgoOpParams::RATE_SCALE) => Some(RATE_SCALE),
         // D1L 15 meets D1 at once and D2 runs (`OpEnv`).
         (BlockRef::AlgoOp(op), AlgoOpParams::D1L) => {
-            let o = &s.params.algo.ops[op.index()];
+            let o = &s.params.algo().ops[op.index()];
             (o.d1r == 0 && o.d1l < 15).then_some(D1_HOLDS)
         }
         (BlockRef::Delay, id) => crate::ui::delay_sync::word(id),

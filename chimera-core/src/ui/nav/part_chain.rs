@@ -10,15 +10,23 @@ use crate::ui::theme_settings::AlgoFirst;
 use super::PartChain;
 use crate::ui::block_def::PageAt;
 
-/// ALGO's operator-first chain from bank 2 (`notes::ops_chain`); closed,
-/// none.
-fn ops_chain(formant: bool) -> Option<&'static ChainDef2> {
+/// A chain whose tables are bank 2's, asked for by name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bank2Chain {
+    /// ALGO's with OSC laid out by operator (ADR 0300).
+    AlgoOps,
+    /// The same with FORMANT's page.
+    AlgoOpsFormant,
+    /// PRISM's, with its TONES pages (PRISM plan Task 7).
+    Prism,
+}
+
+/// A chain from bank 2 (`block_registry::chain_of`); closed, none.
+fn door_chain(which: Bank2Chain) -> Option<&'static ChainDef2> {
     let mut out = None;
-    crate::bank2::ui_door(|u| {
-        u.notes(crate::ui::notes::Ask::OpsChain {
-            formant,
-            out: &mut out,
-        })
+    crate::bank2::notes(crate::ui::notes::Ask::Chain {
+        which,
+        out: &mut out,
     });
     out
 }
@@ -26,7 +34,7 @@ fn ops_chain(formant: bool) -> Option<&'static ChainDef2> {
 impl PartChain {
     pub fn of(sound: &Sound) -> PartChain {
         match Self::base(sound.engine()) {
-            PartChain::Algo if sound.params.algo.kinds().any_formant() => PartChain::AlgoFormant,
+            PartChain::Algo if sound.params.algo().kinds().any_formant() => PartChain::AlgoFormant,
             c => c,
         }
     }
@@ -38,7 +46,7 @@ impl PartChain {
     pub fn ordered(self, first: AlgoFirst) -> PartChain {
         let ops = match first {
             AlgoFirst::Parameter => false,
-            AlgoFirst::Operator => ops_chain(false).is_some(),
+            AlgoFirst::Operator => door_chain(Bank2Chain::AlgoOps).is_some(),
         };
         match (self, ops) {
             (PartChain::Algo | PartChain::AlgoOps, false) => PartChain::Algo,
@@ -46,7 +54,11 @@ impl PartChain {
             (PartChain::AlgoFormant | PartChain::AlgoOpsFormant, false) => PartChain::AlgoFormant,
             (PartChain::AlgoFormant | PartChain::AlgoOpsFormant, true) => PartChain::AlgoOpsFormant,
             (
-                c @ (PartChain::Modal | PartChain::Tape | PartChain::Va | PartChain::Drum),
+                c @ (PartChain::Modal
+                | PartChain::Tape
+                | PartChain::Va
+                | PartChain::Drum
+                | PartChain::Prism),
                 true | false,
             ) => c,
         }
@@ -61,7 +73,8 @@ impl PartChain {
             | PartChain::Modal
             | PartChain::Tape
             | PartChain::Va
-            | PartChain::Drum => false,
+            | PartChain::Drum
+            | PartChain::Prism => false,
         }
     }
 
@@ -72,6 +85,7 @@ impl PartChain {
             EngineType::Tape => PartChain::Tape,
             EngineType::Va => PartChain::Va,
             EngineType::Drum => PartChain::Drum,
+            EngineType::Prism => PartChain::Prism,
         }
     }
 
@@ -80,14 +94,19 @@ impl PartChain {
             PartChain::Algo => &block_registry::ALGO_CHAIN,
             PartChain::AlgoFormant => &block_registry::ALGO_FORMANT_CHAIN,
             // Bank 2's tables; `ordered` makes neither while it is closed.
-            PartChain::AlgoOps => ops_chain(false).unwrap_or(&block_registry::ALGO_CHAIN),
-            PartChain::AlgoOpsFormant => {
-                ops_chain(true).unwrap_or(&block_registry::ALGO_FORMANT_CHAIN)
+            PartChain::AlgoOps => {
+                door_chain(Bank2Chain::AlgoOps).unwrap_or(&block_registry::ALGO_CHAIN)
             }
+            PartChain::AlgoOpsFormant => door_chain(Bank2Chain::AlgoOpsFormant)
+                .unwrap_or(&block_registry::ALGO_FORMANT_CHAIN),
             PartChain::Modal => &MODAL_PLUCK_CHAIN,
             PartChain::Tape => &block_registry::TAPE_CHAIN,
             PartChain::Va => &block_registry::VA_CHAIN,
             PartChain::Drum => &block_registry::DRUM_CHAIN,
+            // Closed, the Sound's pages without TONES.
+            PartChain::Prism => {
+                door_chain(Bank2Chain::Prism).unwrap_or(&block_registry::PRISM_CLOSED_CHAIN)
+            }
         }
     }
 
@@ -101,6 +120,7 @@ impl PartChain {
             PartChain::Tape => EngineType::Tape,
             PartChain::Va => EngineType::Va,
             PartChain::Drum => EngineType::Drum,
+            PartChain::Prism => EngineType::Prism,
         }
     }
 }

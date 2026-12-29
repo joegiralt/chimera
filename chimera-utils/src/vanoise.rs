@@ -97,7 +97,7 @@ pub fn hash(args: &[String]) -> Result<(), String> {
             for m in VaMode::ALL {
                 let y = engine(&snd, &sc, &|t, x| {
                     if t < -PRE_S + 1e-9 {
-                        x.params.va.mode = m;
+                        x.params.va_mut().expect("a VA Sound").mode = m;
                     }
                     false
                 });
@@ -131,7 +131,7 @@ pub fn show(path: &str) -> Result<(), String> {
         "{:?} {:?}\n{:#?}\n{:?}\nfx {:?}\nenv {:?}\nmod {:?}",
         s.name,
         s.engine(),
-        s.params.va,
+        s.params.va(),
         s.params.filter,
         s.params.fx,
         s.params.envelopes,
@@ -247,8 +247,8 @@ pub fn jobs() -> Vec<Job> {
 }
 
 fn apply(j: &Job, s: &mut Sound) {
-    s.params.va.noise_kind = j.kind;
-    s.params.va.noise = j.level;
+    s.params.va_mut().expect("a VA Sound").noise_kind = j.kind;
+    s.params.va_mut().expect("a VA Sound").noise = j.level;
     if j.open {
         s.params.filter.cutoff = 20_000.0;
         s.params.filter.resonance = 0.0;
@@ -282,7 +282,7 @@ pub fn render(args: &[String]) -> Result<(), String> {
                     if !j.sweep {
                         return false;
                     }
-                    s.params.va.noise = (t / 4.0).clamp(0.0, 1.0) as f32;
+                    s.params.va_mut().expect("a VA Sound").noise = (t / 4.0).clamp(0.0, 1.0) as f32;
                     true
                 });
                 crate::reference::write_f32(&dir.join(format!("{}.wav", j.name)), &y, SAMPLE_RATE)?;

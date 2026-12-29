@@ -36,6 +36,15 @@ pub const WARN: Rgb565 = Rgb565::new(31, 32, 0);
 pub const ALERT: Rgb565 = Rgb565::new(31, 0, 0);
 /// The current Part's dot: bright green whatever the accent (`#29ff29`).
 pub const PART_LIVE: Rgb565 = Rgb565::new(5, 63, 5);
+/// PRISM's tones A–D (`ui::prism::colour`): `#58c8f0`, `#e8b04a`,
+/// `#e07a8f`, `#a07cf8`, fixed whatever the accent (A sits off its hue).
+/// Light mode flips them as it flips every token.
+pub const TONE_INKS: [Rgb565; 4] = [
+    Rgb565::new(11, 50, 30),
+    Rgb565::new(29, 44, 9),
+    Rgb565::new(28, 30, 17),
+    Rgb565::new(20, 31, 31),
+];
 
 // Fonts (u8g2; only these are linked)
 

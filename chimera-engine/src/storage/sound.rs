@@ -9,6 +9,7 @@ use chimera_hal::store::StoreError;
 use super::{SourceRef, TapeSource, ZoneTune};
 use crate::addr::{BlockRead, BlockRef, Blocks, ParamAddr};
 use crate::block::{DiskCode, ParamId};
+use crate::dsp::algo::params::AlgoOpParams;
 use crate::dsp::voice_fx::legacy::{Legacy, legacy_fx};
 use crate::midi_map::MidiMap;
 use crate::midi_map::codec::MapRecord;
@@ -44,12 +45,13 @@ const _: () = assert!(MAX_REGISTRY_DESTS * REGISTRY_ENTRY_LEN <= MAX_RECORD_LEN)
 
 /// The most a Sound costs in the pool: its 16 B name and its sparse records
 /// with every param off neutral, a full registry, every route and tap, a
-/// `SourceRef`, a 24-zone `ZoneTune` and a full `Bindings` (2 624 + 133 =
-/// 2 757 B for 292 params: WALK's TRON and DRIFT, ADR 0203, and STRETCH
-/// GRAIN's four, ADR 0204, among them; `Bindings` 49 B over `MidiMap`'s
-/// 84), and a full `PerfRoutes` (4 + 240 B: ADR 0236's two rows and
-/// SLIDE's, ADR 0252), rounded up to 16 B. `sparse_bound` pins it.
-pub const MAX_SOUND_COST: usize = 3008;
+/// `SourceRef`, a 24-zone `ZoneTune`, a full `Bindings` (49 B over
+/// `MidiMap`'s 84) and a full `PerfRoutes` (4 + 240 B: ADR 0236's two rows
+/// and SLIDE's, ADR 0252), rounded up to 16 B. A PRISM Sound's, the
+/// largest: four tones of two blocks each (ALGO's worst is 2 721 B; ADR
+/// 0413). It bounds a record, not RAM: no buffer is sized by it.
+/// `sparse_bound` pins it.
+pub const MAX_SOUND_COST: usize = 3104;
 
 impl Sound {
     /// The frozen base a file decodes onto: every param at its v1 default,
@@ -80,10 +82,34 @@ impl Sound {
 fn neutral_params(engine: EngineType) -> ParamSnapshot {
     let mut params = ParamSnapshot::for_engine(engine);
     params.out.volume = 0.8;
-    for o in &mut params.algo.ops {
-        o.rr = 8;
+    params.legacy_rr = crate::params::LegacyRr::NONE;
+    if let Some(algo) = params.algo_mut() {
+        for op_params in &mut algo.ops {
+            op_params.rr = 8;
+        }
     }
     params
+}
+
+/// The ALGO operator record another engine's Sound has always written,
+/// INIT's RR 5 (ADR 0063: the neutral's stayed 8), if `legacy_rr` holds
+/// it (ADR 0413): its files and the factory blob re-encode byte for byte.
+#[optimize(size)]
+fn legacy_rr_record(params: &ParamSnapshot, block: BlockRef) -> Option<[u8; 6]> {
+    let BlockRef::AlgoOp(op) = block else {
+        return None;
+    };
+    match params.engine() {
+        // A new engine never writes them (ADR 0413).
+        EngineType::Algo | EngineType::Prism => None,
+        EngineType::Modal | EngineType::Tape | EngineType::Va | EngineType::Drum => {
+            if !params.legacy_rr.has(op) {
+                return None;
+            }
+            let [rr0, rr1, rr2, rr3] = f32::from(AlgoOpParams::DEFAULT.rr).to_le_bytes();
+            Some([block.disk_code()?, AlgoOpParams::RR.0, rr0, rr1, rr2, rr3])
+        }
+    }
 }
 
 /// `a`'s (block code, param id). Every address a Sound routes is modulatable,
@@ -132,6 +158,8 @@ pub(crate) fn encode_sound_body(s: &Sound, w: &mut RecordWriter<'_>) -> Result<(
             if encode_block(b, &*blk, neutral.block(b).as_deref(), &mut r) > 0 {
                 w.put(RecordTag::Block, r.as_slice())?;
             }
+        } else if let Some(record) = legacy_rr_record(&s.params, b) {
+            w.put(RecordTag::Block, &record)?;
         }
     }
 
@@ -429,7 +457,7 @@ impl SoundCheck {
     /// `Bounds`: a payload of the wrong shape, or more entries than the
     /// Sound holds. `WrongKind`: not a Sound file.
     // Not size-optimised: its frame grows on the stack check's deepest chain (ADR 0267).
-    pub fn step(&mut self, e: Event<'_>, staged: Option<&mut Sound>) -> Result<(), FileError> {
+    pub fn step(&mut self, e: Event<'_>, mut staged: Option<&mut Sound>) -> Result<(), FileError> {
         let (tag, p) = match e {
             Event::Header(h) => {
                 if h.kind != FileKind::Sound {
@@ -514,6 +542,16 @@ impl SoundCheck {
                     let has = |id: ParamId| p[1..].chunks(ENTRY_LEN).any(|e| e[0] == id.0);
                     self.had_fm3 = has(FilterParams::FM3_IN);
                     self.had_qm = has(FilterParams::QM_IN);
+                }
+                // Another engine's Sound keeps its INIT RR records (ADR 0413).
+                if let (Some(s), Some((&code, entries))) = (staged.as_deref_mut(), p.split_first())
+                    && let Some(BlockRef::AlgoOp(op)) = BlockRef::from_disk_code(code)
+                    && s.engine() != EngineType::Algo
+                    && entries
+                        .chunks(ENTRY_LEN)
+                        .any(|e| e.first() == Some(&AlgoOpParams::RR.0))
+                {
+                    s.params.legacy_rr.insert(op);
                 }
                 let a = decode_block(
                     p,

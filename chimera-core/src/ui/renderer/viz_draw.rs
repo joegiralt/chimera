@@ -214,6 +214,11 @@ impl Renderer {
                 );
             }
             VizType::About => crate::ui::about_page::draw_viz(display, f.bank2.as_ref()),
+            VizType::Prism(picture) => {
+                let on = &mut crate::ui::tape_strip::On(display);
+                let band = crate::ui::prism::Draw::Band(picture);
+                crate::bank2::prism::draw(Some(on), f, &self.anim, band);
+            }
             VizType::Orbit => orbit::orb(display, &f.orbit, f.ctx.ring),
             VizType::OrbitCircle => orbit::circle(display, &f.orbit, self.orbit_cursor.current()),
             VizType::EnvSpeed => {
@@ -305,7 +310,7 @@ impl Renderer {
             VizType::OrbitChords => orbit::chords(display, &f.orbit),
             VizType::OrbitScenes => orbit::scenes(display, &f.orbit),
             VizType::AlgoDiagram => {
-                let algo = &f.parts[f.active_part.index()].sound.params.algo;
+                let algo = f.parts[f.active_part.index()].sound.params.algo();
                 let morph = crate::addr::ParamAddr::new(
                     crate::addr::BlockRef::Algo,
                     crate::dsp::algo::params::AlgoParams::MORPH,
@@ -358,6 +363,15 @@ impl Renderer {
                 lfo_glyph::draw_scope(display, &w, lfo_glyph::Dot::of(&w, f.lfo));
             }
             VizType::Pads => crate::ui::kit_band::draw(display, &f.pads),
+            VizType::Prism(picture) => {
+                let on = &mut crate::ui::tape_strip::On(display);
+                crate::bank2::prism::draw(
+                    Some(on),
+                    f,
+                    &self.anim,
+                    crate::ui::prism::Draw::Band(picture),
+                );
+            }
             VizType::FxCurve => {
                 use crate::dsp::voice_fx::{look, params::Place};
                 let fx = &f.parts[f.active_part.index()].sound.params.fx;
@@ -386,14 +400,14 @@ impl Renderer {
     /// An OP page's operator: its stored envelope, its kind's inset and
     /// their key.
     fn op_band(frame: &Frame, op: Op) -> Option<(EnvRates, crate::ui::op_page::Inset, u32)> {
-        let algo = &frame.parts[frame.active_part.index()].sound.params.algo;
+        let algo = frame.parts[frame.active_part.index()].sound.params.algo();
         crate::ui::op_page::Inset::look(algo, frame.formant, op)
     }
 
     /// The active Part's machine and its TAPE params, this page's as its
     /// slots glide: the strip never snaps. The machine is the Part's.
     fn strip_params(&self, f: &Frame) -> (TapeMachine, TapeEngineParams) {
-        let t = f.parts[f.active_part.index()].sound.params.tape;
+        let t = *f.parts[f.active_part.index()].sound.params.tape();
         let mut p = t;
         for (i, anim) in self.anim.iter().enumerate().take(f.def.params.len()) {
             let Some(a) = slot_addr(f.def, i, &f.ctx).filter(|a| a.block == BlockRef::TapeEngine)
@@ -420,7 +434,7 @@ impl Renderer {
         let spec = find_spec(addr.block.specs(), addr.param)?;
         let v =
             spec.quantize(spec.min + self.anim[f.focus].current() * (spec.max - spec.min)) as u8;
-        let mut r = f.parts[f.active_part.index()].sound.params.algo.ops[op.index()].rates();
+        let mut r = f.parts[f.active_part.index()].sound.params.algo().ops[op.index()].rates();
         let (field, lit) = match addr.param {
             P::AR => (&mut r.ar, 0),
             P::D1R => (&mut r.d1r, 1),
@@ -506,6 +520,12 @@ impl Renderer {
     /// What the page's viz is drawn from, for dirty tracking: the slot
     /// values it reads (quantized) and a fingerprint of outside data.
     pub fn viz_inputs(&self, f: &Frame) -> ([u16; 6], u32) {
+        // A tone page's picture keys itself, in either band.
+        if let VizType::Prism(picture) = f.def.viz {
+            let band = crate::ui::prism::Draw::Band(picture);
+            let key = crate::bank2::prism::draw(None, f, &self.anim, band);
+            return (region::quantize_values(&self.anim), key);
+        }
         match f.def.layout {
             PageLayout::CellGrid => match f.def.viz {
                 VizType::AudioStats => ([0; 6], audio_page::viz_key(f.audio)),
@@ -528,7 +548,7 @@ impl Renderer {
                     }
                 }
                 VizType::AlgoDiagram => {
-                    let algo = &f.parts[f.active_part.index()].sound.params.algo;
+                    let algo = f.parts[f.active_part.index()].sound.params.algo();
                     let q = region::quantize_values(&self.anim);
                     // The picked cell and its held code move the band too.
                     let pick = alg_pick(f).map_or(0, |(is_b, held)| {

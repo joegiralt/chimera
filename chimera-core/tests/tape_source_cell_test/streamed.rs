@@ -471,8 +471,15 @@ fn a_held_source_doesnt_stop_anothers_reheading() {
         std::thread::yield_now();
     }
     rig.tape(|t| t.start = 0.5);
-    rig.ui.project_mut().edit_part(p2).sound.params.tape.start = 0.5;
-    let after = heads_for(b.0.sref, &rig.ui.project().part(p2).sound.params.tape).unwrap();
+    rig.ui
+        .project_mut()
+        .edit_part(p2)
+        .sound
+        .params
+        .tape_mut()
+        .expect("a TAPE Sound")
+        .start = 0.5;
+    let after = heads_for(b.0.sref, rig.ui.project().part(p2).sound.params.tape()).unwrap();
     let after_a = heads_for(a.0.sref, &rig.params()).unwrap();
     let moved = |rig: &Rig, src: &(SourceHead, Vec<u8>), want: &[HeadSpec]| {
         let t = head_table(rig.ui.project().pool().held(src.0.sref).unwrap()).unwrap();

@@ -10,6 +10,7 @@
 //! | Tape   | no (INIT: ENV 1) | its source reads (a loop has no end) |
 //! | Va     | no (INIT: ENV 1) | from its first note on (`va_voice_test`) |
 //! | Drum   | no             | its hit sounds (`drum_engine_test`) |
+//! | Prism  | no             | a tone sounds (`prism_door_test`) |
 
 mod common;
 
@@ -43,7 +44,7 @@ fn render(e: &mut EngineSlot, p: &ParamSnapshot, pool: &mut SymPool, blocks: usi
     let mut peak = 0.0f32;
     let none = GateView::empty();
     for _ in 0..blocks {
-        let live = AlgoLive::from_params(&p.algo);
+        let live = AlgoLive::from_params(p.algo());
         e.render(
             &mut out,
             p,
@@ -59,7 +60,7 @@ fn render(e: &mut EngineSlot, p: &ParamSnapshot, pool: &mut SymPool, blocks: usi
 
 #[test]
 fn all_lists_every_engine_once_in_order() {
-    assert_eq!(EngineType::ALL.len(), EngineType::Drum as usize + 1);
+    assert_eq!(EngineType::ALL.len(), EngineType::Prism as usize + 1);
     for (i, &e) in EngineType::ALL.iter().enumerate() {
         assert_eq!(e as usize, i);
         let _ = expects_sound(e); // exhaustive match: new variants fail to compile
@@ -85,7 +86,7 @@ fn every_engine_renders_per_its_expectation() {
             e.render(
                 &mut out,
                 &p,
-                &AlgoLive::from_params(&p.algo),
+                &AlgoLive::from_params(p.algo()),
                 SR,
                 &mut c,
                 &mut TapRows::new([false; 2]),
@@ -101,8 +102,8 @@ fn every_engine_renders_per_its_expectation() {
 fn modal_row_no_amp_env_and_lives_until_modes_decay() {
     let kind = EngineType::Modal;
     let mut p = params(kind);
-    p.modal.mode = ResonatorMode::Modal;
-    p.modal.damp = 0.0;
+    p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
+    p.modal_mut().expect("a MODAL Sound").damp = 0.0;
     let mut pool = SymPool::boxed();
     let mut e = EngineSlot::new(SlotKind::of(&p));
     assert!(!e.is_active());

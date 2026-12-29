@@ -256,7 +256,7 @@ fn a_bowed_pos_sweep_does_not_click() {
     for note in [31, 96] {
         for force in [0.5, 1.0] {
             let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal = ModalParams {
+            *p.modal_mut().expect("a MODAL Sound") = ModalParams {
                 force,
                 ..v1_bowed()
             };
@@ -265,7 +265,7 @@ fn a_bowed_pos_sweep_does_not_click() {
             let routed = play_voice_at(note, &p, &routes(addr, 127), 2 * second, &[]);
             let held = [0.0, 1.0].map(|pos| {
                 let mut h = p.clone();
-                h.modal.pos = pos;
+                h.modal_mut().expect("a MODAL Sound").pos = pos;
                 play_voice_at(note, &h, &ModState::new(), 2 * second, &[])
             });
             let label = format!("{note} FORCE {force}");

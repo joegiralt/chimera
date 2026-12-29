@@ -109,7 +109,7 @@ impl Voice {
                 fade: 0,
                 after_fade: AfterFade::Idle,
                 held: false,
-                played_live: AlgoLive::from_params(&played.algo),
+                played_live: AlgoLive::from_params(played.algo()),
                 played: played,
             });
         }

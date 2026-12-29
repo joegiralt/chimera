@@ -34,7 +34,8 @@ fn init_as(e: EngineType, t: FxType, p: Place, sine: bool) -> ParamSnapshot {
     let mut s = Sound::init(e).params;
     if sine && e == EngineType::Va {
         // A steady sine: INIT's detuned saws beat and edge on their own.
-        (s.va.wave, s.va.fine, s.va.stability) = ([0.0; 2], [0.0; 2], 1.0);
+        let settings = s.va_mut().expect("a VA Sound");
+        (settings.wave, settings.fine, settings.stability) = ([0.0; 2], [0.0; 2], 1.0);
     }
     s.fx.set_type(t);
     s.fx.place = p;

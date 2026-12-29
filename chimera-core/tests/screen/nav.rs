@@ -194,7 +194,13 @@ fn to_machine(ui: &mut UiState, m: Way) {
     if tron == chimera_core::dsp::tape_engine::Tron::On {
         // TRON is the WALK page's: set it, as its toggle would.
         let p = chimera_core::project::PartId::ALL[0];
-        ui.project_mut().edit_part(p).sound.params.tape.tron = tron;
+        ui.project_mut()
+            .edit_part(p)
+            .sound
+            .params
+            .tape_mut()
+            .expect("a TAPE Sound")
+            .tron = tron;
         feed(ui, Input::default());
     }
 }
@@ -296,7 +302,13 @@ pub fn src_card(ui: &mut UiState, then: CardRow) {
         // PING takes its source whole: a row too big won't stream instead
         // (slice 1 § 5.6).
         let p1 = chimera_core::project::PartId::ALL[0];
-        let t = &mut ui.project_mut().edit_part(p1).sound.params.tape;
+        let t = ui
+            .project_mut()
+            .edit_part(p1)
+            .sound
+            .params
+            .tape_mut()
+            .expect("a TAPE Sound");
         t.set_way(chimera_core::dsp::tape_engine::Way::Ping);
         strip_source(ui, false);
         strip_source(ui, true);
@@ -337,7 +349,13 @@ pub fn src_card(ui: &mut UiState, then: CardRow) {
 /// Part 1's WALK in `mode`, its FADE the MODE edit's default.
 pub fn play_mode(ui: &mut UiState, mode: Direction) {
     let p = chimera_core::project::PartId::ALL[0];
-    let t = &mut ui.project_mut().edit_part(p).sound.params.tape;
+    let t = ui
+        .project_mut()
+        .edit_part(p)
+        .sound
+        .params
+        .tape_mut()
+        .expect("a TAPE Sound");
     (t.machine, t.direction, t.drag) = (TapeMachine::Walk, mode, fade_default(mode));
 }
 
@@ -408,6 +426,7 @@ pub fn to_pitch(ui: &mut UiState, engine: EngineType) {
         EngineType::Tape => &TAPE_CHAIN,
         EngineType::Va => &VA_CHAIN,
         EngineType::Drum => panic!("DRUM has no PIT page"),
+        EngineType::Prism => panic!("PRISM has no PIT page yet (its TONES pages, PRISM Task 7)"),
     };
     let node = chain.engine_node();
     plus(ui, node);

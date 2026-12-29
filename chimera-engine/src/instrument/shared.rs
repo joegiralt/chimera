@@ -8,6 +8,7 @@ use core::ptr::addr_of_mut;
 use crate::MidiNote;
 use crate::dsp::fx_bus::FxParams;
 use crate::dsp::knobs::{KnobDelta, KnobPublisher, Knobs};
+use crate::dsp::prism::engine::PrismEngine;
 use crate::dsp::voice::Voice;
 use crate::hw::{Cost, MAX_PARTS};
 use crate::in_place::by_value;
@@ -89,10 +90,17 @@ impl PartAudio {
             (_, Held::Resnap) => Voice::glide_cost(&self.params, &self.mod_state),
         };
         let (p, m) = (&*self.params, &*self.mod_state);
-        let own = if p.engine() == EngineType::Drum {
-            Voice::drum_cost(p, m, kit)
-        } else {
-            PartBill::flat(Voice::cost(p, m))
+        let own = match p.engine() {
+            EngineType::Drum => Voice::drum_cost(p, m, kit),
+            // Split at its tones, as DRUM at its kernel: a voice bills
+            // those sounding (`recost`).
+            EngineType::Prism => {
+                let tones = PrismEngine::sound_cost(p);
+                PartBill::new(Cost(Voice::cost(p, m).0.saturating_sub(tones.0)), tones)
+            }
+            EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => {
+                PartBill::flat(Voice::cost(p, m))
+            }
         };
         own.with(glide)
     }

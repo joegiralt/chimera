@@ -28,7 +28,7 @@ const FADE_BLOCKS: usize = Voice::FADE as usize / BLOCK_SIZE;
 
 fn modal(mode: ResonatorMode) -> ParamSnapshot {
     let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-    p.modal.mode = mode;
+    p.modal_mut().expect("a MODAL Sound").mode = mode;
     // The Parts carry INIT's wheel route: LFO 1 at its rest.
     p.lfos[0].depth = 0.0;
     p
@@ -159,7 +159,7 @@ fn a_mode_change_at_note_on_plays_like_a_fresh_voice() {
 
 fn bank() -> ParamSnapshot {
     let mut p = modal(ResonatorMode::Modal);
-    p.modal.excite = 1.0;
+    p.modal_mut().expect("a MODAL Sound").excite = 1.0;
     p
 }
 
@@ -200,7 +200,7 @@ fn a_mode_change_mid_burst_still_goes_idle() {
     let mut v = playing(57, &bank());
     render(&mut v, &bank());
     let mut silent = string();
-    silent.modal.excite = 0.0;
+    silent.modal_mut().expect("a MODAL Sound").excite = 0.0;
     v.note_on(note(57), vel(), &silent);
     // The fade, then idle after 11 silent blocks (Modal's silence counter).
     for _ in 0..FADE_BLOCKS + 12 {
@@ -447,7 +447,7 @@ fn a_steal_across_kinds_plays_the_new_kind_clean() {
 fn a_voice_rebuilds_at_most_three_times_a_block() {
     door();
     let mut silent = tri();
-    for o in &mut silent.algo.ops {
+    for o in &mut silent.algo_mut().expect("an ALGO Sound").ops {
         o.level = 0; // quiet from its first block: the fade ends there
     }
     let mut shared = AudioShared::default();
@@ -495,7 +495,7 @@ fn a_voice_rebuilds_at_most_three_times_a_block() {
 fn a_switch_storm_never_rebuilds_a_voice_more_than_three_times_a_block() {
     door();
     let mut silent = tri();
-    for o in &mut silent.algo.ops {
+    for o in &mut silent.algo_mut().expect("an ALGO Sound").ops {
         o.level = 0;
     }
     let sounds = [silent, tri(), string(), sym()];

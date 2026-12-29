@@ -137,7 +137,7 @@ pub(crate) fn heads_hint(
     part: crate::project::PartId,
 ) -> Option<Hint> {
     let mut out = None;
-    crate::bank2::ui_door(|u| u.notes(crate::ui::notes::Ask::Heads(p, part, &mut out)));
+    crate::bank2::notes(crate::ui::notes::Ask::Heads(p, part, &mut out));
     out
 }
 

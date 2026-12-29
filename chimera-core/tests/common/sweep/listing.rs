@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use chimera_core::addr::Tone;
 
 /// One user-facing parameter: a block instance and its spec.
 #[derive(Clone, Copy, Debug)]
@@ -41,6 +42,8 @@ impl Param {
             BlockRef::Algo | BlockRef::AlgoOp(_) => patch.engine() == EngineType::Algo,
             BlockRef::Modal => patch.mode().is_some_and(|m| reads(m, self.spec.id)),
             BlockRef::Va => patch.engine() == EngineType::Va,
+            BlockRef::TapeEngine => patch.engine() == EngineType::Tape,
+            BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => patch.engine() == EngineType::Prism,
             _ => true,
         }
     }

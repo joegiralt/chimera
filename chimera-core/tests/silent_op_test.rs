@@ -63,16 +63,18 @@ fn started(params: &ParamSnapshot) -> Voice {
 
 fn one_op() -> ParamSnapshot {
     let mut params = ParamSnapshot::for_engine(EngineType::Algo);
-    params.algo = AlgoParams::single(WaveId::SAW);
+    *params.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::SAW);
     params
 }
 
 fn mip(voice: &Voice, op: usize) -> f32 {
     match voice.slot() {
         EngineSlot::Algo(algo) => algo.mip_at(op),
-        EngineSlot::Modal(_) | EngineSlot::Tape(_) | EngineSlot::Va(_) | EngineSlot::Drum(_) => {
-            panic!("not ALGO")
-        }
+        EngineSlot::Modal(_)
+        | EngineSlot::Tape(_)
+        | EngineSlot::Va(_)
+        | EngineSlot::Drum(_)
+        | EngineSlot::Prism(_) => panic!("not ALGO"),
     }
 }
 
@@ -105,7 +107,7 @@ fn a_silent_operator_raised_mid_note_sounds_and_catches_up() {
     run(&mut alone, &params, &ModState::with_sources(8), 8);
     let held = mip(&voice, 1);
     let mut raised = params.clone();
-    raised.algo.ops[1].level = 99;
+    raised.algo_mut().expect("an ALGO Sound").ops[1].level = 99;
     let with = run(&mut voice, &raised, &ModState::with_sources(8), 10);
     let without = run(&mut alone, &params, &ModState::with_sources(8), 10);
     assert_ne!(with, without);

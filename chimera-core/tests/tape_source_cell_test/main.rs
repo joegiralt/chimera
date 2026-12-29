@@ -408,11 +408,18 @@ fn bed(seed: u8) -> (SourceHead, Vec<u8>) {
 
 impl Rig {
     fn tape(&mut self, f: impl FnOnce(&mut TapeEngineParams)) {
-        f(&mut self.ui.project_mut().edit_part(P1).sound.params.tape);
+        f(self
+            .ui
+            .project_mut()
+            .edit_part(P1)
+            .sound
+            .params
+            .tape_mut()
+            .expect("a TAPE Sound"));
     }
 
     fn params(&self) -> TapeEngineParams {
-        self.sound().params.tape
+        *self.sound().params.tape()
     }
 
     fn registry(&self) -> &'static StreamRegistry {

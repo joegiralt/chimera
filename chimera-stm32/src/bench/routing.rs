@@ -151,7 +151,7 @@ pub(super) static ROUTING: [RoutingRow; ROUTING_ROWS] = [
         "MDL RES48",
         |p| {
             modal(p, ResonatorMode::Modal);
-            p.params.modal.modes = BankModes::M48;
+            p.params.modal_mut().expect("a MODAL Sound").modes = BankModes::M48;
         },
         STILL,
     ),
@@ -251,7 +251,11 @@ pub(super) static ROUTING: [RoutingRow; ROUTING_ROWS] = [
     // VA at MIX, BLEND 1, on its default 2040; each line over VA is NOISE
     // by KIND at LEVEL ½, or STABILITY 0 (the oscillators' drift).
     ("VA", |p| *p.params = va(VaMode::Mix), STILL),
-    ("VA STAB0", |p| va_with(p).va.stability = 0.0, STILL),
+    (
+        "VA STAB0",
+        |p| va_with(p).va_mut().expect("a VA Sound").stability = 0.0,
+        STILL,
+    ),
     ("VA NZ WHT", |p| va_noise(p, NoiseKind::White), STILL),
     ("VA NZ PNK", |p| va_noise(p, NoiseKind::Pink), STILL),
     ("VA NZ RED", |p| va_noise(p, NoiseKind::Red), STILL),
@@ -295,7 +299,11 @@ pub(super) static ROUTING: [RoutingRow; ROUTING_ROWS] = [
     ("VA WAVE", |p| *p.params = va(VaMode::Mix), wave_cross),
     // VA held off WAVE's anchors (`VA`, the base, sits on the saw's: its
     // solo, ADR 0283): the pair's runs, steady
-    ("VA OFF", |p| va_with(p).va.wave = [VA_OFF_WAVE; 2], STILL),
+    (
+        "VA OFF",
+        |p| va_with(p).va_mut().expect("a VA Sound").wave = [VA_OFF_WAVE; 2],
+        STILL,
+    ),
     ("HOT RES", hot_res, STILL),
     (
         "DIRTY HOT",
@@ -348,7 +356,7 @@ pub(super) static ROUTING: [RoutingRow; ROUTING_ROWS] = [
     (
         "VA 6RD",
         |part| {
-            va_with(part).va.wave = [VA_OFF_WAVE; 2];
+            va_with(part).va_mut().expect("a VA Sound").wave = [VA_OFF_WAVE; 2];
             read_six(part);
         },
         STILL,
@@ -462,7 +470,7 @@ pub(super) const VA_OFF_WAVE: f32 = 0.7;
 /// Both WAVEs either side of ⅓ in turn: a segment crossed every block.
 pub(super) fn wave_cross(p: &mut PartAudio, block: u32) {
     let w = if block.is_multiple_of(2) { 0.30 } else { 0.36 };
-    p.params.va.wave = [w; 2];
+    p.params.va_mut().expect("a VA Sound").wave = [w; 2];
 }
 
 /// `hot` at LEVEL ½: RES 1 at 1 kHz without the drive.
@@ -545,7 +553,10 @@ pub(super) fn va_with(p: &mut PartAudio) -> &mut ParamSnapshot {
 /// VA with NOISE `k` at LEVEL ½.
 pub(super) fn va_noise(p: &mut PartAudio, k: NoiseKind) {
     let s = va_with(p);
-    (s.va.noise_kind, s.va.noise) = (k, 0.5);
+    {
+        let va = s.va_mut().expect("a VA Sound");
+        (va.noise_kind, va.noise) = (k, 0.5);
+    }
 }
 
 /// 1 OP with the FX slot at `ty`, P1 ½, LFO 1 (1 Hz sine, so moving) into
@@ -601,7 +612,7 @@ pub(super) fn sym_lfo(p: &mut PartAudio) {
 /// smoothing passes.
 pub(super) fn dark_pluck(p: &mut PartAudio) {
     short_string(p);
-    p.params.modal.color = 0.0;
+    p.params.modal_mut().expect("a MODAL Sound").color = 0.0;
 }
 
 /// STRING ended as `short_sym` is, at the default COLOR: one pass.
@@ -614,14 +625,14 @@ pub(super) fn short_string(p: &mut PartAudio) {
 /// `mode` at BODY 0: the model alone.
 pub(super) fn bare(p: &mut PartAudio, mode: ResonatorMode) {
     modal(p, mode);
-    p.params.modal.body = 0.0;
+    p.params.modal_mut().expect("a MODAL Sound").body = 0.0;
 }
 
 /// `mode` with every extra on: BODY 1, the ensemble at full DEPTH and MIX
 /// 0.5, STRUCTURE mid-range.
 pub(super) fn modal_full(p: &mut PartAudio, mode: ResonatorMode) {
     modal(p, mode);
-    let m = &mut p.params.modal;
+    let m = p.params.modal_mut().expect("a MODAL Sound");
     (m.structure, m.body, m.ens_depth, m.ens_mix) = (0.5, 1.0, 1.0, 0.5);
 }
 
@@ -629,7 +640,10 @@ pub(super) fn modal_full(p: &mut PartAudio, mode: ResonatorMode) {
 /// routes.
 pub(super) fn str_ens(p: &mut PartAudio) {
     bare(p, ResonatorMode::String);
-    (p.params.modal.ens_depth, p.params.modal.ens_mix) = (1.0, 0.5);
+    {
+        let modal = p.params.modal_mut().expect("a MODAL Sound");
+        (modal.ens_depth, modal.ens_mix) = (1.0, 0.5);
+    }
 }
 
 /// STRING in full, LFO 1 (10 Hz sine) into each macro at 64: the
@@ -652,7 +666,7 @@ pub(super) fn str_full(p: &mut PartAudio) {
 /// (`render_bowed`), the bow's worst case.
 pub(super) fn bow_full(p: &mut PartAudio) {
     modal(p, ResonatorMode::Bowed);
-    let m = &mut p.params.modal;
+    let m = p.params.modal_mut().expect("a MODAL Sound");
     (m.force, m.speed, m.pos, m.bright) = (1.0, 1.0, 0.5, 0.0);
     p.params.lfos[0].rate = 10.0;
     let at = |q| (ModSource::Lfo1, ParamAddr::new(BlockRef::Modal, q), 64);
@@ -666,12 +680,13 @@ pub(super) fn bow_full(p: &mut PartAudio) {
 /// STRUCTURE one chord on every 8 blocks, faster than a glide ends.
 pub(super) fn chord_storm(p: &mut PartAudio, block: u32) {
     let chord = (block / 8) % CHORD_COUNT as u32;
-    p.params.modal.structure = (chord as f32 + 0.5) / CHORD_COUNT as f32;
+    p.params.modal_mut().expect("a MODAL Sound").structure =
+        (chord as f32 + 0.5) / CHORD_COUNT as f32;
 }
 
 /// String and Sympathetic in turn, 4 blocks each.
 pub(super) fn switch_storm(p: &mut PartAudio, block: u32) {
-    p.params.modal.mode = if (block / 4).is_multiple_of(2) {
+    p.params.modal_mut().expect("a MODAL Sound").mode = if (block / 4).is_multiple_of(2) {
         ResonatorMode::String
     } else {
         ResonatorMode::Sympathetic
@@ -683,7 +698,7 @@ pub(super) fn switch_storm(p: &mut PartAudio, block: u32) {
 #[inline(never)]
 pub(super) fn modal(p: &mut PartAudio, mode: ResonatorMode) {
     *p.params = snapshot(EngineType::Modal);
-    p.params.modal.mode = mode;
+    p.params.modal_mut().expect("a MODAL Sound").mode = mode;
 }
 
 /// 1 OP through CLEAN in `mode`.

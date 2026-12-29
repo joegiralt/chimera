@@ -99,6 +99,11 @@ impl Renderer {
                 }),
             };
             let w = components::cell(display, i, top, Some(&c), f.text);
+            if let View::Prism { .. } = v {
+                let on = &mut crate::ui::tape_strip::On(display);
+                let foot = crate::ui::prism::Draw::Foot { slot: i, top };
+                crate::bank2::prism::draw(Some(on), f, &self.anim, foot);
+            }
             if f.clip > 0.0 && v.addr() == Some(LEVEL) {
                 draw::clip_led(
                     display,
@@ -249,16 +254,21 @@ pub fn band_label(f: &Frame, view: &View) -> FmtBuf {
             Some(_) => crate::ui::notes::OpCells::Operator,
             None => crate::ui::notes::OpCells::Group,
         };
-        crate::bank2::ui_door(|u| {
-            u.notes(crate::ui::notes::Ask::OpLabel {
-                param,
-                page,
-                label: &mut label,
-            })
+        crate::bank2::notes(crate::ui::notes::Ask::OpLabel {
+            param,
+            page,
+            label: &mut label,
         });
         if !label.as_str().is_empty() {
             return label;
         }
+    }
+    // A tone page's own cell: its words, bank 2's.
+    if let View::Prism { cell, .. } = *view
+        && let Some(part) = f.parts.get(f.active_part.index())
+        && let Some(words) = crate::bank2::prism::words(cell, &f.ctx, &part.sound.params)
+    {
+        return words.label;
     }
     let _ = label.write_str(view.label());
     if let View::Route {

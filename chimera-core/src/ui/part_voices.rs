@@ -32,8 +32,15 @@ pub(crate) enum Ask<'a> {
     /// RESERVE's focus band: the reserves booked.
     Note(&'a Parts, &'a mut Option<Line>),
     /// MAX VOICES' focus band on a TAPE Part with a source and a cap over 8:
-    /// streamed notes stay at eight, the rings' (ADR 0341).
-    Streams(&'a Parts, PartId, &'a mut Option<Line>),
+    /// streamed notes stay at eight, the rings' (ADR 0341); on a PRISM
+    /// Part its tones, those sounding (the audio's count) of its pool
+    /// (on the audio's chip; rev V's without its stats).
+    Streams(
+        &'a Parts,
+        PartId,
+        (u8, Option<&'a crate::perf::load::AudioStats>),
+        &'a mut Option<Line>,
+    ),
 }
 
 /// What is judged against the rule.
@@ -116,8 +123,12 @@ pub(crate) fn ask_in(a: Ask<'_>) {
     match a {
         Ask::Judge(j) => judge(j),
         Ask::Why(r, out) => *out = Some(why(r)),
-        Ask::Streams(parts, at, out) => {
+        Ask::Streams(parts, at, live, out) => {
             let part = &parts[at.index()];
+            if part.sound.params.engine() == crate::params::EngineType::Prism {
+                *out = Some(crate::ui::prism::tones_line(part, live));
+                return;
+            }
             // Over 8 asked (AUTO is the whole pool) of a TAPE Part with a
             // source: its streams can't pass the rings'. The UI can't see
             // whether the source streams, so a RAM source shows it too.

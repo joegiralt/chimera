@@ -117,8 +117,8 @@ fn each_envelope_cell_edits_the_parameter_its_label_names() {
                     })
                     .collect();
                 let (was, now) = (
-                    before.algo.ops[op.index()].rates(),
-                    sound.params.algo.ops[op.index()].rates(),
+                    before.algo().ops[op.index()].rates(),
+                    sound.params.algo().ops[op.index()].rates(),
                 );
                 if moved.is_empty() {
                     assert_eq!(was, now);
@@ -268,10 +268,10 @@ fn decay_1_level_says_when_it_is_never_reached() {
     let mut s = Sound::init(EngineType::Algo);
     // INIT: D1R 0, D1L 15, where D2 runs at once.
     assert_eq!(notes::cell(d1l, &s), None);
-    s.params.algo.ops[1].d1l = 9;
+    s.params.algo_mut().expect("an ALGO Sound").ops[1].d1l = 9;
     assert_eq!(notes::cell(d1l, &s), Some(notes::D1_HOLDS));
     assert_eq!(notes::cell(op_addr(Op::A, AlgoOpParams::D1L), &s), None);
-    s.params.algo.ops[1].d1r = 1;
+    s.params.algo_mut().expect("an ALGO Sound").ops[1].d1r = 1;
     assert_eq!(notes::cell(d1l, &s), None);
     let w = draw::text_width(&theme::FONT_LABEL, notes::D1_HOLDS, theme::LABEL_TRACKING);
     assert!(w <= theme::CONTENT_W, "{w}");
@@ -303,9 +303,9 @@ fn the_ratio_readout_matches_the_engine_everywhere() {
     for coarse in 0..=63u8 {
         for fine in 0..=15u8 {
             for detune in -3..=3i8 {
-                let o = &mut s.params.algo.ops[2];
+                let o = &mut s.params.algo_mut().expect("an ALGO Sound").ops[2];
                 (o.coarse, o.fine, o.detune) = (coarse, fine, detune);
-                let line = notes::ratio(&s.params.algo, Op::C, AlgoOpParams::FINE).unwrap();
+                let line = notes::ratio(s.params.algo(), Op::C, AlgoOpParams::FINE).unwrap();
                 let (r, cents) = read_ratio(line.as_str());
                 // What `AlgoEngine` multiplies the note's frequency by.
                 let engine = ratio_at(coarse, f32::from(fine));
@@ -328,9 +328,9 @@ fn the_ratio_readout_matches_the_engine_everywhere() {
 fn the_ratio_readout_moves_with_each_step_the_engine_takes() {
     let mut s = Sound::init(EngineType::Algo);
     let mut at = |coarse: u8, fine: u8| {
-        let o = &mut s.params.algo.ops[0];
+        let o = &mut s.params.algo_mut().expect("an ALGO Sound").ops[0];
         (o.coarse, o.fine) = (coarse, fine);
-        notes::ratio(&s.params.algo, Op::A, AlgoOpParams::COARSE).unwrap()
+        notes::ratio(s.params.algo(), Op::A, AlgoOpParams::COARSE).unwrap()
     };
     for coarse in 0..=63u8 {
         let top = if coarse < 4 { 7 } else { 15 };
@@ -349,7 +349,7 @@ fn the_ratio_readout_moves_with_each_step_the_engine_takes() {
 fn the_ratio_shows_on_the_three_tuning_cells_only() {
     use chimera_core::dsp::algo::kinds::OpKind;
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo.ops[0].detune = -3;
+    s.params.algo_mut().expect("an ALGO Sound").ops[0].detune = -3;
     for p in ALGO_OP_SPECS.iter() {
         let tuned = [
             AlgoOpParams::COARSE,
@@ -366,15 +366,19 @@ fn the_ratio_shows_on_the_three_tuning_cells_only() {
         }
     }
     // The widest line there is.
-    let o = &mut s.params.algo.ops[0];
+    let o = &mut s.params.algo_mut().expect("an ALGO Sound").ops[0];
     (o.coarse, o.fine, o.detune) = (63, 15, 3);
-    let l = notes::ratio(&s.params.algo, Op::A, AlgoOpParams::FINE).unwrap();
+    let l = notes::ratio(s.params.algo(), Op::A, AlgoOpParams::FINE).unwrap();
     assert_eq!(l.as_str(), "RATIO 27.57, DETUNE +4.5 CENTS");
     let w = draw::text_width(&theme::FONT_LABEL, l.as_str(), theme::LABEL_TRACKING);
     assert!(w <= theme::CONTENT_W, "{w}");
-    s.params.algo.try_set_kind(1, OpKind::Noise).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(1, OpKind::Noise)
+        .unwrap();
     assert_eq!(
-        notes::ratio(&s.params.algo, Op::B, AlgoOpParams::FINE),
+        notes::ratio(s.params.algo(), Op::B, AlgoOpParams::FINE),
         None
     );
     let part = ParamAddr::new(BlockRef::Algo, AlgoParams::MORPH);
@@ -390,7 +394,7 @@ fn the_ratio_is_drawn_in_fines_band() {
     feed(&mut ui, Input::turn(EncoderId::A, 5));
     settle(&mut ui);
     let sound = &ui.project().part(PartId::ALL[0]).sound;
-    let line = notes::ratio(&sound.params.algo, Op::A, AlgoOpParams::FINE).unwrap();
+    let line = notes::ratio(sound.params.algo(), Op::A, AlgoOpParams::FINE).unwrap();
     assert_eq!(line.as_str(), "RATIO 1.31");
     let shot = render_ui(&ui);
     let mut want = Fb::new();
@@ -477,7 +481,7 @@ fn each_tenth_of_fdbk_is_stored_shown_and_one_tick_apart() {
         let mut shown = FmtBuf::new();
         fmt_val(&mut shown, spec.normalize(b.get(FDBK)), spec.fmt);
         assert_eq!(shown.as_str(), text);
-        assert_eq!(s.params.algo.ops[2].feedback, Fdbk::tenths(t));
+        assert_eq!(s.params.algo().ops[2].feedback, Fdbk::tenths(t));
     }
     let mut b = s.params.block_mut(BlockRef::AlgoOp(Op::C)).unwrap();
     for (v, want) in [
@@ -528,8 +532,8 @@ fn an_old_sounds_fdbk_loads_and_plays_as_it_did() {
         let mut s = Sound::init(EngineType::Algo);
         let lost = decode_block(&payload, MIGRATIONS, TRANSLATIONS, Some(&mut s.params)).unwrap();
         assert_eq!(lost.count, 0);
-        assert_eq!(s.params.algo.ops[1].feedback, Fdbk::tx(n));
-        let live = AlgoLive::from_params(&s.params.algo);
+        assert_eq!(s.params.algo().ops[1].feedback, Fdbk::tx(n));
+        let live = AlgoLive::from_params(s.params.algo());
         assert_eq!(live.feedback[1].to_bits(), f32::from(n).to_bits());
         assert_eq!(
             feedback_cycles(live.feedback[1]).to_bits(),
@@ -558,7 +562,7 @@ fn a_tick_on_the_page_is_a_tenth() {
     to_osc_sub(&mut ui, &ALGO_FEEDBACK);
     feed(&mut ui, Input::turn(EncoderId::A, 3));
     settle(&mut ui);
-    let algo = &ui.project().part(PartId::ALL[0]).sound.params.algo;
+    let algo = &ui.project().part(PartId::ALL[0]).sound.params.algo();
     assert_eq!(algo.ops[0].feedback, Fdbk::tenths(3));
     assert!(first_cell_reads(&render_ui(&ui), "0.3"));
 }
@@ -573,7 +577,7 @@ fn the_knobs_place_fdbk_by_its_tenths() {
         .find(|k| k.addr == op_addr(Op::D, FDBK))
         .unwrap();
     for t in 0..=70u8 {
-        s.params.algo.ops[3].feedback = Fdbk::tenths(t);
+        s.params.algo_mut().expect("an ALGO Sound").ops[3].feedback = Fdbk::tenths(t);
         let want = k.spec.normalize(Fdbk::tenths(t).steps());
         assert!((k.read(&s.params) - want).abs() <= 1e-6, "{t}");
         let back = k.spec.denormalize(k.read(&s.params));
@@ -605,7 +609,7 @@ fn moved(a: &Fb, b: &Fb) -> Vec<(i32, i32)> {
 }
 
 fn algo_on(alg: AlgoId) -> AlgoParams {
-    let mut p = Sound::init(EngineType::Algo).params.algo;
+    let mut p = *Sound::init(EngineType::Algo).params.algo();
     p.try_set_algs(alg, alg).unwrap();
     p
 }
@@ -731,7 +735,7 @@ fn the_loop_is_on_the_chart_after_fdbk_is_turned() {
             chimera_core::ui::block_registry::ALGO_ALG.id
         );
         settle(&mut ui);
-        let algo = ui.project().part(PartId::ALL[0]).sound.params.algo;
+        let algo = *ui.project().part(PartId::ALL[0]).sound.params.algo();
         (render_ui(&ui), algo)
     };
     let (before, _) = alg_after(0);

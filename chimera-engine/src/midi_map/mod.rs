@@ -130,6 +130,7 @@ impl Mappable {
             BlockRef::Va => e == EngineType::Va,
             BlockRef::Algo | BlockRef::AlgoOp(_) => e == EngineType::Algo,
             BlockRef::TapeEngine => e == EngineType::Tape,
+            BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => e == EngineType::Prism,
             _ => true,
         }
     }
@@ -141,6 +142,7 @@ impl Mappable {
             BlockRef::Va => Some(EngineType::Va),
             BlockRef::Algo | BlockRef::AlgoOp(_) => Some(EngineType::Algo),
             BlockRef::TapeEngine => Some(EngineType::Tape),
+            BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => Some(EngineType::Prism),
             _ => None,
         }
     }
@@ -597,8 +599,9 @@ pub fn default_for(e: EngineType) -> MidiMap {
         EngineType::Algo => 6..10,
         EngineType::Modal => 10..14,
         EngineType::Va => 14..18,
-        // No engine section of their own (DRUM's knobs are its pads').
-        EngineType::Tape | EngineType::Drum => 6..6,
+        // No engine section of their own (DRUM's knobs are its pads';
+        // PRISM's map is its pages' step, PRISM plan Task 7).
+        EngineType::Tape | EngineType::Drum | EngineType::Prism => 6..6,
     };
     let mut m = MidiMap::EMPTY;
     m.entries[..6].copy_from_slice(&DEFAULTS[..6]);

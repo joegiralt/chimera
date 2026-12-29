@@ -143,7 +143,7 @@ pub(super) fn read_one(lo: &Table, phase: u32) -> f32 {
 }
 
 #[inline(always)]
-pub(super) fn read(lo: &Table, hi: &Table, xfade: f32, p: u32) -> f32 {
+pub(crate) fn read(lo: &Table, hi: &Table, xfade: f32, p: u32) -> f32 {
     let i = (p >> 24) as usize;
     let f = (p & 0x00ff_ffff) as f32 * (1.0 / PHASE_UNITS);
     let (l0, l1) = pair(lo, i);

@@ -114,14 +114,22 @@ impl Instrument {
                     + high;
                 // A hit bills its own kernel, not its kit's costliest; a
                 // flat bill (not DRUM) has no kernel, so `Ended` is whole.
-                let hit = match part.params.engine() {
-                    EngineType::Drum => self.bill_of(vi, q),
-                    _ => None,
+                let bill = costs[p];
+                let own = match part.params.engine() {
+                    EngineType::Drum => bill.hit(match self.bill_of(vi, q) {
+                        Some(b) => HitKernel::Sounding(b),
+                        None => HitKernel::Ended,
+                    }),
+                    // A PRISM note bills its sounding tones; one waiting
+                    // to start, every tone that is on.
+                    EngineType::Prism => match self.prism_tones(vi, q) {
+                        Some(tones) => bill.hit(HitKernel::Ended) + tones,
+                        None => bill.whole(),
+                    },
+                    EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => {
+                        bill.hit(HitKernel::Ended)
+                    }
                 };
-                let own = costs[p].hit(match hit {
-                    Some(b) => HitKernel::Sounding(b),
-                    None => HitKernel::Ended,
-                });
                 // A hit's live follow (private #962) or a MODAL restart (ADR
                 // 0400), as a knob's glide: admission's.
                 self.alloc
@@ -274,6 +282,18 @@ impl Instrument {
             }
         }
         Some((hit, own))
+    }
+
+    /// What PRISM voice `wi`'s sounding tones bill, if it plays Part `id`'s
+    /// note and none waits to start on it.
+    fn prism_tones(&self, wi: VoiceIdx, id: PartId) -> Option<Cost> {
+        let slot = wi.index();
+        let playing = self.sounding.get(slot) == Some(&Some(id))
+            && self.waiting.get(slot).is_some_and(Option::is_none);
+        self.voices
+            .get(slot)
+            .and_then(Voice::prism_cost)
+            .filter(|_| playing)
     }
 
     /// `hit_of`'s bill for its next block (ADR 0287): a waiting hit's at

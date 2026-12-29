@@ -34,7 +34,7 @@ use super::EdAddr;
 use super::addr::{EdBlock, PadBlock};
 use super::lit::{PANEL, QUOTE, QUOTE_SHUT, SOURCE, UNQUOTE, lit, quoted, text, uint};
 use super::schema::{Round, Schema};
-use crate::addr::{BlockRef, Op, ParamAddr};
+use crate::addr::{BlockRef, Op, ParamAddr, Tone};
 use crate::block::{Block, ParamKind, ParamSpec, Scale, ValFmt};
 use crate::dsp::algo::kinds::OpKind;
 use crate::dsp::algo::waves::WaveId;
@@ -116,6 +116,8 @@ pub(super) fn spec_under(a: ParamAddr, ctx: &SlotCtx) -> Option<&'static ParamSp
         BlockRef::Modal
         | BlockRef::Algo
         | BlockRef::AlgoOp(_)
+        | BlockRef::PrismTone(_)
+        | BlockRef::PrismMod(_)
         | BlockRef::Env(_)
         | BlockRef::Lfo(_)
         | BlockRef::Out
@@ -303,6 +305,8 @@ enum Axis {
     Route,
     Reverb,
     Delay,
+    /// PRISM's tone cells, a panel a tone.
+    Tone,
 }
 
 /// The axis a cell bound `b` resolves on; `None` for a cell the editor
@@ -330,11 +334,17 @@ fn axis_of(b: SlotBinding) -> Option<Axis> {
         SlotBinding::Knob(_) => Axis::Machine,
         SlotBinding::SelectedRoute(_) => Axis::Route,
         SlotBinding::ReverbPanel(..) => Axis::Reverb,
+        // FAMILY and WAVE are the tone's ON and WAVE to the editor.
+        SlotBinding::SelectedTone(..)
+        | SlotBinding::Prism(
+            crate::ui::prism::PrismCell::Family | crate::ui::prism::PrismCell::Wave,
+        ) => Axis::Tone,
         SlotBinding::Empty
         | SlotBinding::SelectedOp(_)
         | SlotBinding::SelectOp
         | SlotBinding::SelectPad
         | SlotBinding::SelectRoute
+        | SlotBinding::Prism(_)
         | SlotBinding::Legacy(_) => return None,
     })
 }
@@ -366,6 +376,8 @@ pub(super) enum PanelName {
     Reverb,
     /// The delay's TIME cell, by its SYNC.
     Delay,
+    /// A PRISM tone's cells.
+    Tone(Tone),
     /// A page's own cells, a round's when it is one.
     Page(&'static str, Round),
 }
@@ -404,6 +416,14 @@ impl PanelName {
             }
             PanelName::Reverb => (Round::Shared, REVERB.get()),
             PanelName::Delay => (Round::Shared, DELAY.get()),
+            PanelName::Tone(tone) => {
+                Round::Shared.prefix(w)?;
+                w.write_str(TONE_NAME.get())?;
+                let name = crate::ui::prism::hints::TONE_NAMES
+                    .get(tone.index())
+                    .copied();
+                return w.write_str(name.unwrap_or_default());
+            }
             PanelName::Page(short, r) => (r, short),
         };
         round.prefix(w)?;
@@ -451,6 +471,11 @@ const fn op_name(o: Op) -> &'static str {
 }
 
 lit!(
+    /// A PRISM tone's panel, before its letter, A–D: `TONEA`–`TONED`.
+    TONE_NAME = "TONE"
+);
+
+lit!(
     /// A pad's route's panel, before its number, 1–4: `RT1`–`RT4`.
     ROUTE_NAME = "RT"
 );
@@ -480,7 +505,11 @@ fn base_ctx(s: Schema) -> SlotCtx {
     match s {
         Schema::Engine(EngineType::Drum) => c.on_drum(),
         Schema::Engine(
-            EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va,
+            EngineType::Algo
+            | EngineType::Modal
+            | EngineType::Tape
+            | EngineType::Va
+            | EngineType::Prism,
         )
         | Schema::Mixer
         | Schema::Matrix(_)

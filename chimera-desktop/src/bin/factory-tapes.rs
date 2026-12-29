@@ -239,7 +239,7 @@ fn demo(dir: &str) -> Result<bool, String> {
             .and_then(|(_, b)| b.as_ref())
             .ok_or(name)?;
         let snd = tape_sound(s, &b.head);
-        let mut base = snd.params.tape;
+        let mut base = *snd.params.tape();
         if let Some((m, d, t)) = model {
             (base.machine, base.direction, base.tron) = (TapeMachine::of(m), d, t);
         }

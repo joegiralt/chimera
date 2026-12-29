@@ -181,7 +181,7 @@ fn a_part_back_from_silence_plays_the_stored_values() {
     {
         let s = r.p.edit_part(PartId::ALL[0]).sound;
         s.params.envelopes[0].release = 0.0;
-        for o in &mut s.params.algo.ops {
+        for o in &mut s.params.algo_mut().expect("an ALGO Sound").ops {
             o.rr = 15;
         }
     }
@@ -217,7 +217,11 @@ fn a_part_back_from_silence_plays_the_stored_values() {
         .position(|s| !s.is_free())
         .unwrap();
     let stored = &r.p.part(PartId::ALL[0]).sound.params;
-    for k in &KNOBS {
+    // Another engine's knobs are not the Sound's (ADR 0413).
+    for k in KNOBS
+        .iter()
+        .filter(|k| stored.block(k.addr.block).is_some())
+    {
         let s = stored.block(k.addr.block).unwrap().get(k.addr.param);
         let played = r.inst.played(k.addr)[v];
         assert_eq!(
@@ -268,9 +272,11 @@ fn skipped_publishes_lose_nothing() {
                 let k = &KNOBS[(skip * 7 + round * 3 + e * 5) % KNOBS.len()];
                 {
                     let s = r.p.edit_part(PartId::ALL[0]).sound;
-                    let mut b = s.params.block_mut(k.addr.block).unwrap();
-                    let v = k.spec.denormalize(0.2 + 0.1 * ((e + round) % 6) as f32);
-                    b.set(k.addr.param, k.spec.quantize(v));
+                    // Another engine's knob is refused (ADR 0413).
+                    if let Some(mut b) = s.params.block_mut(k.addr.block) {
+                        let v = k.spec.denormalize(0.2 + 0.1 * ((e + round) % 6) as f32);
+                        b.set(k.addr.param, k.spec.quantize(v));
+                    }
                 }
                 r.publish();
             }
@@ -379,7 +385,7 @@ fn a_block_takes_at_most_a_window_of_moves() {
     r.blocks(20);
     let mods = KNOBS
         .iter()
-        .filter(|k| matches!(k.addr.block, BlockRef::Modal | BlockRef::Filter));
+        .filter(|k| matches!(k.addr.block, BlockRef::Algo | BlockRef::Filter));
     for (i, k) in mods.enumerate() {
         let s = r.p.edit_part(PartId::ALL[0]).sound;
         let mut b = s.params.block_mut(k.addr.block).unwrap();

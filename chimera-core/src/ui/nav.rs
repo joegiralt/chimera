@@ -21,6 +21,7 @@ pub use crate::ui::browser::Browse;
 mod location;
 mod orbit_at;
 mod part_chain;
+pub use part_chain::Bank2Chain;
 mod settings_at;
 mod steps;
 
@@ -383,11 +384,12 @@ pub enum PartChain {
     Tape = 5,
     Va = 6,
     Drum = 7,
+    Prism = 8,
 }
 
 // `loc_tag`'s Part places, `64 + 8 × chain + Part`, stay apart and in a
-// byte: chains under 8, Parts at most 8.
-const _: () = assert!((PartChain::Drum as usize) < 8 && crate::hw::MAX_PARTS <= 8);
+// byte: chains under 24, Parts at most 8.
+const _: () = assert!((PartChain::Prism as usize) < 24 && crate::hw::MAX_PARTS <= 8);
 
 /// An already-decided key: taps act on release (`ui::hold`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -101,7 +101,7 @@ fn every_model_and_mode_code_round_trips() {
                 6 => Way::Tron,
                 _ => Way::One,
             };
-            assert_eq!(s.params.tape.way(), want, "MODEL {model} MODE {mode}");
+            assert_eq!(s.params.tape().way(), want, "MODEL {model} MODE {mode}");
             let saved = encode(&s);
             match (model, mode) {
                 (1 | 2 | 6 | 7, _) | (_, 0) => {
@@ -120,7 +120,7 @@ fn reverse_code_loads_as_loop_swapped() {
     let load = |payload: &[u8]| {
         let mut s = Sound::init(EngineType::Tape);
         decode_block(payload, MIGRATIONS, TRANSLATIONS, Some(&mut s.params)).unwrap();
-        s.params.tape
+        *s.params.tape()
     };
     let t = load(&block(&[
         (0, 1u32.to_le_bytes()),
@@ -149,7 +149,7 @@ fn play_loads_old_codes() {
     let load = |payload: &[u8]| {
         let mut s = Sound::init(EngineType::Tape);
         decode_block(payload, MIGRATIONS, TRANSLATIONS, Some(&mut s.params)).unwrap();
-        s.params.tape
+        *s.params.tape()
     };
     let code = |c: u32| (0, c.to_le_bytes());
     let drag = (9, 0.6f32.to_le_bytes());

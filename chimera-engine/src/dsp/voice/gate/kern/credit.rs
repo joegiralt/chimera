@@ -90,7 +90,9 @@ impl Credit {
                 .and(Self::filter(params, mods))
                 .and(Self::env_b(params, mods)),
             EngineType::Va => Self::envs(Chain::Va, mods),
-            EngineType::Modal | EngineType::Tape | EngineType::Drum => Credit::NONE,
+            EngineType::Modal | EngineType::Tape | EngineType::Drum | EngineType::Prism => {
+                Credit::NONE
+            }
         }
     }
 
@@ -169,10 +171,10 @@ impl Credit {
             return Credit::NONE;
         }
         let routed = mods.algo_levels_routed();
-        let kinds = params.algo.kinds();
+        let kinds = params.algo().kinds();
         let sounding = || {
             params
-                .algo
+                .algo()
                 .ops
                 .iter()
                 .zip(routed)

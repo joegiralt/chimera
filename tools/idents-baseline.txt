@@ -193,7 +193,7 @@ chimera-core/src/ui/modal_input.rs 60
 chimera-core/src/ui/nav.rs 17
 chimera-core/src/ui/nav/location.rs 87
 chimera-core/src/ui/nav/orbit_at.rs 8
-chimera-core/src/ui/nav/part_chain.rs 3
+chimera-core/src/ui/nav/part_chain.rs 2
 chimera-core/src/ui/nav/settings_at.rs 17
 chimera-core/src/ui/nav/steps.rs 13
 chimera-core/src/ui/notes.rs 63
@@ -234,8 +234,8 @@ chimera-core/src/ui/prompts.rs 13
 chimera-core/src/ui/push.rs 1
 chimera-core/src/ui/region.rs 11
 chimera-core/src/ui/render.rs 43
-chimera-core/src/ui/renderer.rs 39
-chimera-core/src/ui/renderer/cells.rs 46
+chimera-core/src/ui/renderer.rs 38
+chimera-core/src/ui/renderer/cells.rs 45
 chimera-core/src/ui/renderer/focus.rs 18
 chimera-core/src/ui/renderer/viz_draw.rs 60
 chimera-core/src/ui/reverb_panel.rs 30
@@ -270,14 +270,14 @@ chimera-core/src/ui/theme_settings.rs 36
 chimera-core/src/ui/tuning.rs 41
 chimera-core/src/ui/tuning_walk.rs 70
 chimera-core/src/ui/turns.rs 2
-chimera-core/src/ui/update.rs 15
+chimera-core/src/ui/update.rs 13
 chimera-core/src/ui/view.rs 9
 chimera-core/src/ui/view/ctx.rs 6
 chimera-core/src/ui/view/hints.rs 7
 chimera-core/src/ui/view/notes.rs 17
 chimera-core/src/ui/view/resolve.rs 30
 chimera-core/src/ui/view/source.rs 21
-chimera-core/src/ui/viz.rs 20
+chimera-core/src/ui/viz.rs 19
 chimera-core/src/ui/viz/envelopes.rs 39
 chimera-core/src/ui/viz/filter_plot.rs 37
 chimera-core/src/ui/viz/mix.rs 15
@@ -995,7 +995,7 @@ chimera-desktop/tests/tape_legacy_test.rs 28
 chimera-desktop/tests/tape_render/mod.rs 19
 chimera-desktop/tests/tape_transwave_test.rs 23
 chimera-desktop/tests/tinz_test.rs 33
-chimera-engine/src/addr.rs 19
+chimera-engine/src/addr.rs 18
 chimera-engine/src/audio_out.rs 9
 chimera-engine/src/bank2.rs 11
 chimera-engine/src/block.rs 38
@@ -1024,7 +1024,7 @@ chimera-engine/src/dsp/algo/kinds.rs 35
 chimera-engine/src/dsp/algo/math.rs 5
 chimera-engine/src/dsp/algo/morph.rs 6
 chimera-engine/src/dsp/algo/noise.rs 4
-chimera-engine/src/dsp/algo/params.rs 36
+chimera-engine/src/dsp/algo/params.rs 35
 chimera-engine/src/dsp/algo/plan.rs 12
 chimera-engine/src/dsp/algo/tx.rs 13
 chimera-engine/src/dsp/algo/vowel.rs 6
@@ -1255,7 +1255,7 @@ chimera-engine/src/orbit/scene/blocks.rs 34
 chimera-engine/src/orbit/scene/specs.rs 3
 chimera-engine/src/orbit/walk.rs 7
 chimera-engine/src/out_ring.rs 8
-chimera-engine/src/params.rs 7
+chimera-engine/src/params.rs 3
 chimera-engine/src/params/filter.rs 8
 chimera-engine/src/params/out.rs 4
 chimera-engine/src/params/pitch.rs 1
@@ -1409,7 +1409,7 @@ chimera-engine/tests/stream_units_test.rs 6
 chimera-engine/tests/tape_proxy_test.rs 25
 chimera-engine/tests/tx81z_parse_test.rs 20
 chimera-engine/tests/va_fuzz/mod.rs 13
-chimera-engine/tests/va_proxy_test.rs 10
+chimera-engine/tests/va_proxy_test.rs 9
 chimera-engine/tests/va_scenes/mod.rs 24
 chimera-engine/tests/va_solo_door_test.rs 30
 chimera-engine/tests/va_solo_fuzz_test.rs 2

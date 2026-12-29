@@ -578,7 +578,7 @@ fn a_program_change_mid_chase_keeps_its_sound() {
     // Slot 1: another TAPE Sound, with no source.
     let mut other = Sound::init(EngineType::Tape);
     other.name = SoundName::new("OTHER").unwrap();
-    other.params.tape.machine = TapeMachine::Wave;
+    other.params.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Wave;
     rig.ui
         .project_mut()
         .pool_store(SlotId::ALL[0], &other)

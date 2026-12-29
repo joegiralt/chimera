@@ -93,7 +93,7 @@ fn crossings(x: &[f32], w: usize) -> Vec<usize> {
 #[test]
 fn an_lfo_on_pitch_is_vibrato() {
     let mut p = init_params(EngineType::Algo);
-    p.algo = AlgoParams::single(WaveId::W1); // one zero crossing a period
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1); // one zero crossing a period
     p.lfos[0].rate = 2.0;
     let flat = render(&p, &ModState::new(), 400);
     let vib = render(&p, &lfo_route(PITCH), 400);
@@ -154,7 +154,7 @@ fn a_route_to_pitch_retunes_every_modal_model() {
         ResonatorMode::Sympathetic,
     ] {
         let mut p = init_params(EngineType::Modal);
-        p.modal.mode = mode;
+        p.modal_mut().expect("a MODAL Sound").mode = mode;
         // Near the stored f0: SYMP's chords put octaves beside it, and which
         // peak is strongest turns on the pluck's length.
         let f0 = |x: &[f32]| {
@@ -190,7 +190,7 @@ fn a_routed_pitch_plucks_at_the_routed_length() {
     let f = note_to_freq(60) * 2f32.powf(st / 12.0);
     for mode in [ResonatorMode::String, ResonatorMode::Sympathetic] {
         let mut p = init_params(EngineType::Modal);
-        p.modal.mode = mode;
+        p.modal_mut().expect("a MODAL Sound").mode = mode;
         let first = |x: &[f32]| goertzel(&x[..2048], f, SR);
         let routed = first(&render(&p, &up, 40));
         let mut stored = p.clone();

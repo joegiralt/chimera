@@ -47,7 +47,7 @@ const FAST_C_PER_MS: f32 = 2.0 * 500.0 / FAST_DETENT_MS;
 /// sustain.
 fn saw(kind: FilterKind, cutoff: f32, res: f32) -> Sound {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo = AlgoParams::single(WaveId::SAW);
+    *s.params.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::SAW);
     s.params.filter.set_kind(kind);
     (s.params.filter.cutoff, s.params.filter.resonance) = (cutoff, res);
     s.params.envelopes[0].sustain = 1.0;

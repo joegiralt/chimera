@@ -200,7 +200,7 @@ impl Rig {
                         notes = true;
                         VA_START
                     }
-                    EngineType::Algo | EngineType::Modal | EngineType::Tape => {
+                    EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Prism => {
                         notes = true;
                         START
                     }

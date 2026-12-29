@@ -169,9 +169,9 @@ fn heads_published_once_a_block() {
     for (p, way) in [(0, Way::Loop), (1, Way::Tron)] {
         let a = &mut shared.parts[p];
         *a.params = Sound::init(EngineType::Tape).params;
-        a.params.tape.set_way(way);
+        a.params.tape_mut().expect("a TAPE Sound").set_way(way);
         // TRON's LENGTH 1: the whole strip (ADR 0180).
-        a.params.tape.size = 1.0;
+        a.params.tape_mut().expect("a TAPE Sound").size = 1.0;
         *a.mod_state = ModState::new();
         a.source = Some(src.id);
     }

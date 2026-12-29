@@ -81,7 +81,7 @@ fn a_cc_on_model_writes_its_machines_defaults() {
     assert!(by_hand.ui.edit_to(P1, MODEL, model));
     let deck = |b: &Bench| {
         let s = &b.ui.project().part(P1).sound;
-        (s.params.tape, format!("{:?}", s.params.envelopes[0]))
+        (*s.params.tape(), format!("{:?}", s.params.envelopes[0]))
     };
     let (cc, hand) = (deck(&by_cc), deck(&by_hand));
     assert!(cc.0 == hand.0, "the machine's defaults, as by hand");
@@ -99,8 +99,8 @@ fn a_jog_stops_a_position_ramp() {
     use chimera_core::ui::block_registry::TAPE_DECK;
     const POSITION: ParamAddr = ParamAddr::new(BlockRef::TapeEngine, TapeEngineParams::POSITION);
     let mut s = Sound::plain_init(EngineType::Tape);
-    s.params.tape.machine = TapeMachine::Scrub;
-    s.params.tape.position = 0.0;
+    s.params.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Scrub;
+    s.params.tape_mut().expect("a TAPE Sound").position = 0.0;
     let mut b = Bench::new(s);
     b.map(P1, 40, POSITION);
     b.go_to_page(TAPE_DECK.id);

@@ -19,14 +19,15 @@ use chimera_core::preset::Sound;
 use super::source::{self, Edit, Source};
 
 /// The Sound Sources, in curated order (spec § 2: VA, FM, MODAL; then
-/// the DRUM kits).
+/// the DRUM kits; PRISM's layered tones after the ports).
 /// `projects.toml` holds the demo projects.
-pub const SOUND_FILES: [&str; 5] = [
+pub const SOUND_FILES: [&str; 6] = [
     "va.toml",
     "fm.toml",
     "modal.toml",
     "drum.toml",
     "ports.toml",
+    "prism.toml",
 ];
 
 /// One built file, as the release lists it.

@@ -103,8 +103,16 @@ fn edit_and_seq_walk_into_and_out_of_the_op_pages() {
 #[test]
 fn op_pages_show_each_kinds_cells() {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo.try_set_kind(1, OpKind::Formant).unwrap();
-    s.params.algo.try_set_kind(2, OpKind::Noise).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(1, OpKind::Formant)
+        .unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(2, OpKind::Noise)
+        .unwrap();
     let ctx = SlotCtx::read(&s.params, Op::A);
     let labels = |n: usize| {
         (0..6)
@@ -160,7 +168,7 @@ fn a_kind_change_on_an_op_page_keeps_it() {
     on_page(&mut rig, &ALGO_OP_PAGES[1]);
     // The page's own WAVE cell, W1 to FRMT: the list gains FORMANT.
     feed(rig.ui, Input::turn(EncoderId::A, 16));
-    let kind = |ui: &UiState| ui.params().algo.kinds().get(1);
+    let kind = |ui: &UiState| ui.params().algo().kinds().get(1);
     assert_eq!(kind(rig.ui), OpKind::Formant);
     assert_eq!(page_def_id(rig.ui), ALGO_OP_PAGES[1].id);
     assert_eq!(cell_label(rig.ui, 1), "FORMANT");
@@ -252,7 +260,7 @@ impl Live {
     /// The FC the OP page's band shows for OP2.
     fn viz_fc(&self) -> f32 {
         shown(
-            &self.bench.sound().params.algo,
+            self.bench.sound().params.algo(),
             self.ui.formant_view(),
             Op::B,
         )
@@ -266,10 +274,10 @@ impl Live {
 fn the_grain_inset_draws_the_latched_skirt() {
     use chimera_core::ui::op_page::Inset;
     let mut sound = demo_sound(Demo::TalkBass);
-    sound.params.algo.ops[1].skirt = 0;
+    sound.params.algo_mut().expect("an ALGO Sound").ops[1].skirt = 0;
     let mut live = Live::new(sound);
     let skirt = |live: &Live| match Inset::look(
-        &live.bench.sound().params.algo,
+        live.bench.sound().params.algo(),
         live.ui.formant_view(),
         Op::B,
     )
@@ -324,7 +332,7 @@ fn the_viz_follows_the_live_voice() {
     // TALK BASS with KEY 0 on OP2 and its sample and hold muted: only
     // ENV 2 moves OP2's FC.
     let mut s = demo_sound(Demo::TalkBass);
-    s.params.algo.ops[1].key = 0;
+    s.params.algo_mut().expect("an ALGO Sound").ops[1].key = 0;
     let vowel = ParamAddr::new(BlockRef::Algo, AlgoParams::VOWEL);
     let col = s.mod_state.find(vowel).unwrap();
     s.mod_state.set_amount(ModSource::Lfo1.index(), col, 0);

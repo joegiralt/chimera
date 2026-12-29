@@ -528,6 +528,41 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
       .bank2_nimble .bank2_nimble.*);
     *(.text.*12chimera_core2ui11source_cell4card*10SourceCell4list .text.*12chimera_core2ui11source_cell4card*10SourceCell6relist
       .text.*12chimera_core2ui11source_cell4card*10SourceCell9turn_pool);\n";
+    // PRISM's tones (chimera#76, `PrismDoor`): the note and block
+    // (`dsp::prism::kern`) and the tones' own modules, text only, and the
+    // settings' reads, each in a `.bank2_prism.*` section; an S6 group
+    // (S4-S5 has under 8 KB). The recipes and WAVE list stay in bank 1,
+    // whose WAVE table points at them.
+    let prism =
+        "    *(.text.*14chimera_engine3dsp5prism4kern* .text.*14chimera_engine3dsp5prism4tone*
+      .text.*14chimera_engine3dsp5prism3env* .text.*14chimera_engine3dsp5prism3lfo*
+      .text.*14chimera_engine3dsp5prism3svf* .text.*14chimera_engine3dsp5prism6strike*
+      .text.*14chimera_engine3dsp5prism6period* .text.*14chimera_engine3dsp5prism4ifft*
+      .bank2_prism .bank2_prism.*);\n";
+    // PRISM's pages (PRISM plan Task 7, `notes::Ask::Chain`):
+    // `ui::block_registry::prism`, the TONES pages and the chain, rodata;
+    // bank 1 keeps the closed chain (`PRISM_CLOSED_CHAIN`). An S6 group.
+    let prism_pages = "    *(.text.*12chimera_core2ui14block_registry5prism* .rodata.*12chimera_core2ui14block_registry5prism*);\n";
+    // VA's block (ADR 0414, `VaDoor::render`): `va::render::kern`, the
+    // render the door calls with `VaEngine::block` inlined, and the MODEs'
+    // renders only it calls, text and rodata; an S6 group (S0-S3 is full,
+    // S4-S5 has under 8 KB). The oscillators' runs stay in bank 1, shared
+    // with the solos and the MOD renders.
+    let va_block = "    *(.text.*2va6render4kern* .rodata.*2va6render4kern*
+      .text.*8VaEngine10render_mix* .rodata.*8VaEngine10render_mix*
+      .text.*8VaEngine11render_sync* .rodata.*8VaEngine11render_sync*
+      .text.*8VaEngine16render_soft_sync* .rodata.*8VaEngine16render_soft_sync*
+      .text.*8VaEngine11render_ring* .rodata.*8VaEngine11render_ring*
+      .text.*8VaEngine10render_xor* .rodata.*8VaEngine10render_xor*
+      .text.*8VaEngine11render_bits* .rodata.*8VaEngine11render_bits*
+      .text.*8VaEngine9render_am* .rodata.*8VaEngine9render_am*
+      .text.*8VaEngine10render_max* .rodata.*8VaEngine10render_max*
+      .text.*8VaEngine9render_fm* .rodata.*8VaEngine9render_fm*
+      .text.*8VaEngine12render_phase* .rodata.*8VaEngine12render_phase*);\n";
+    // PRISM's tone pages' words, turns and pictures (PRISM pictures plan,
+    // `notes::Ask::Prism`): `ui::prism`, text and rodata. An S6 group.
+    let prism_ui = "    *(.text.*12chimera_core2ui5prism* .rodata.*12chimera_core2ui5prism*);\n";
+    let s6 = format!("{nimble}{prism}{prism_pages}{prism_ui}{va_block}");
     let s4 = format!(
         "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}{self_update}"
     );
@@ -659,7 +694,7 @@ ASSERT(__bank2_door == 0x08100100, "the door follows the 256-byte header");
         .replace("    /* MIDI UI SLOT */\n", midi_ui_slot)
         .replace("/* MIDI UI ASSERT */", midi_ui_assert)
         .replace("    /* S4 GROUPS */\n", &s4)
-        .replace("    /* S6 GROUPS */\n", nimble)
+        .replace("    /* S6 GROUPS */\n", &s6)
         .replace("    /* ED SLOT */\n", ed_slot)
         .replace("/* ED ASSERT */", ed_assert),
     )

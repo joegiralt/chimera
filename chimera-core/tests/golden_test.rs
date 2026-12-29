@@ -811,7 +811,7 @@ fn tape_render(t: &TapeEngineParams) -> Vec<f32> {
     use chimera_core::dsp::tape_engine::TapeModel;
     use common::tape::{held_plain, saw_to_square, saw_with_burst};
     let mut s = Sound::init(EngineType::Tape);
-    s.params.tape = *t;
+    *s.params.tape_mut().expect("a TAPE Sound") = *t;
     let sources = if t.model() == TapeModel::Transwave {
         vec![saw_to_square()]
     } else {
@@ -850,11 +850,11 @@ fn reverse_golden_replays_bit_identically() {
     use chimera_core::storage::{MIGRATIONS, TRANSLATIONS, decode_block};
     let mut s = Sound::init(EngineType::Tape);
     // The golden plays the neutral's LENGTH 1, not INIT's 0.8.
-    s.params.tape.size = 1.0;
+    s.params.tape_mut().expect("a TAPE Sound").size = 1.0;
     let mut payload = vec![34u8, 0];
     payload.extend_from_slice(&1u32.to_le_bytes());
     decode_block(&payload, MIGRATIONS, TRANSLATIONS, Some(&mut s.params)).unwrap();
-    let t = s.params.tape;
+    let t = *s.params.tape();
     assert_eq!((t.model(), t.start, t.end), (TapeModel::Walk, 1.0, 0.0));
     let out = tape_render(&t);
     let want = TAPE_GOLDENS

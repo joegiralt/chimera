@@ -1,0 +1,357 @@
+# The PRISM factory Sounds (chimera#76): `[[sound]]` Sources as in va.toml,
+# S9100301 up, each up to four layered tones. Translated value for value
+# from the host prototype the owner approved by ear on 2026-12-21
+# (chimera-utils/src/prism/{sounds,classics}.rs, `prism-listen`) through
+# PRISM's storage laws: a time byte is 0.001 * 2^(v/8) s, a RATE byte
+# 0.05 * 2^(v/14) Hz, a pitch depth v*|v|*0.12 cents, LEVEL (v/127)^2,
+# F.ENV and F.VEL twentieths of an octave, PAN v/64, sustains v/127; each
+# byte the nearest to the prototype's value. The sends are the
+# prototype's chorus and reverb, the 1/128 grid level nearest its gain
+# (level^2) less 4.95 dB: a Sound's send taps the voice before the Part's
+# LEVEL 0.8 and centre pan, the prototype's after its stereo mix, so this
+# keeps its wet against its dry. Each Sound's tone LEVELs are then raised
+# by one common gain to the factory loudness (-11 LUFS, or as loud as the
+# limiter gates allow), the ratios between its tones kept within 0.3 dB.
+# A breath is a NOISE tone through its filter.
+
+[[sound]]
+id = "S9100301"
+name = "BELL PAD"
+engine = "PRISM"
+note = "GLASS BELL OVER SWELLING PADS"
+demo = "poly"
+plays = "long stab"
+home = "C4"
+# A: the glass strike.
+TONE_A.T_WAVE = "GLASS"
+TONE_A.T_LEVEL = "87"
+# B: a bright ring an octave up that dies over 1.2 s.
+TONE_B.T_ON = "ON"
+TONE_B.T_WAVE = "RING"
+TONE_B.T_LEVEL = "58"
+TONE_B.T_COARSE = "12"  # +12
+TONE_B.T_AATK = "19"
+TONE_B.T_ADEC = "82"
+TONE_B.T_ASUS = "0"
+# C and D: detuned saw pads that swell in under an opening filter.
+TONE_C.T_ON = "ON"
+TONE_C.T_WAVE = "SAW"
+TONE_C.T_LEVEL = "49"
+TONE_C.T_FINE = "7"  # +7
+TONE_C.T_PAN = "-32"  # L32
+TONE_C.T_AATK = "84"
+TONE_C.T_AREL = "82"
+TONE_C.T_FMODE = "LP"
+TONE_C.T_CUTOFF = "800"  # 800 Hz
+TONE_C.T_FENV = "20"  # +20
+TMOD_C.F_ATK = "92"
+TMOD_C.F_DEC = "0"
+TMOD_C.F_SUS = "127"
+TMOD_C.F_REL = "80"
+TONE_D.T_ON = "ON"
+TONE_D.T_WAVE = "SSAW"
+TONE_D.T_LEVEL = "49"
+TONE_D.T_FINE = "-7"
+TONE_D.T_PAN = "32"  # R32
+TONE_D.T_AATK = "84"
+TONE_D.T_AREL = "82"
+TONE_D.T_FMODE = "LP"
+TONE_D.T_CUTOFF = "800"  # 800 Hz
+TONE_D.T_FENV = "20"  # +20
+TMOD_D.F_ATK = "92"
+TMOD_D.F_DEC = "0"
+TMOD_D.F_SUS = "127"
+TMOD_D.F_REL = "80"
+OUT.SEND1 = "0.578125"  # 73
+OUT.SEND3 = "0.4453125"  # 57
+
+[[sound]]
+id = "S9100302"
+name = "BRASS"
+engine = "PRISM"
+note = "DETUNED SAWS WITH A FILTER BLIP"
+demo = "poly"
+plays = "stab short"
+home = "C4"
+harmonic = "yes"
+# A and B: two detuned saws, each with a fast filter envelope, velocity
+# to the filter and a small upward pitch blip.
+TONE_A.T_WAVE = "SAW"
+TONE_A.T_LEVEL = "65"
+TONE_A.T_FINE = "6"  # +6
+TONE_A.T_PAN = "-19"  # L19
+TONE_A.T_AATK = "27"
+TONE_A.T_ADEC = "61"
+TONE_A.T_ASUS = "102"
+TONE_A.T_AREL = "58"
+TONE_A.T_FMODE = "LP"
+TONE_A.T_CUTOFF = "400"  # 400 Hz
+TONE_A.T_RESO = "15"
+TONE_A.T_FENV = "70"  # +70
+TONE_A.T_FVEL = "30"  # +30
+TMOD_A.F_ATK = "43"
+TMOD_A.F_DEC = "66"
+TMOD_A.F_SUS = "54"
+TMOD_A.F_REL = "58"
+TMOD_A.P_START = "-100"
+TMOD_A.P_T1 = "47"
+TMOD_A.P_DEPTH = "16"  # +16
+TONE_B.T_ON = "ON"
+TONE_B.T_WAVE = "SAW"
+TONE_B.T_LEVEL = "65"
+TONE_B.T_FINE = "-6"
+TONE_B.T_PAN = "19"  # R19
+TONE_B.T_AATK = "27"
+TONE_B.T_ADEC = "61"
+TONE_B.T_ASUS = "102"
+TONE_B.T_AREL = "58"
+TONE_B.T_FMODE = "LP"
+TONE_B.T_CUTOFF = "400"  # 400 Hz
+TONE_B.T_RESO = "15"
+TONE_B.T_FENV = "70"  # +70
+TONE_B.T_FVEL = "30"  # +30
+TMOD_B.F_ATK = "43"
+TMOD_B.F_DEC = "66"
+TMOD_B.F_SUS = "54"
+TMOD_B.F_REL = "58"
+TMOD_B.P_START = "-100"
+TMOD_B.P_T1 = "47"
+TMOD_B.P_DEPTH = "16"  # +16
+OUT.SEND1 = "0.4140625"  # 53
+OUT.SEND3 = "0.3359375"  # 43
+
+[[sound]]
+id = "S9100303"
+name = "CHOIR"
+engine = "PRISM"
+note = "SUNG AAH AND OOH WITH BREATH"
+demo = "poly"
+plays = "long stab"
+home = "C4"
+# A and B: vowel loops with a slow vibrato that fades in.
+TONE_A.T_WAVE = "AH"
+TONE_A.T_LEVEL = "80"
+TONE_A.T_PAN = "-26"  # L26
+TONE_A.T_AATK = "74"
+TONE_A.T_AREL = "80"
+TMOD_A.L1_RATE = "93"
+TMOD_A.L1_DELAY = "69"
+TMOD_A.L1_FADE = "77"
+TMOD_A.L1_PITCH = "12"  # +12
+TONE_B.T_ON = "ON"
+TONE_B.T_WAVE = "OO"
+TONE_B.T_LEVEL = "80"
+TONE_B.T_FINE = "-5"
+TONE_B.T_PAN = "26"  # R26
+TONE_B.T_AATK = "74"
+TONE_B.T_AREL = "80"
+TMOD_B.L1_RATE = "93"
+TMOD_B.L1_DELAY = "69"
+TMOD_B.L1_FADE = "77"
+TMOD_B.L1_PITCH = "12"  # +12
+# C: breath, noise through a band-pass with a soft attack.
+TONE_C.T_ON = "ON"
+TONE_C.T_WAVE = "NOISE"
+TONE_C.T_LEVEL = "59"
+TONE_C.T_FMODE = "BP"
+TONE_C.T_CUTOFF = "1800"  # 1.80 kHz
+TONE_C.T_RESO = "20"
+TONE_C.T_AATK = "66"
+TONE_C.T_AREL = "77"
+OUT.SEND1 = "0.53125"  # 67
+OUT.SEND3 = "0.5078125"  # 64
+
+[[sound]]
+id = "S9100304"
+name = "DIGI PIANO"
+engine = "PRISM"
+note = "TINE STRIKE OVER A DYING BODY"
+demo = "poly"
+plays = "stab short"
+home = "C4"
+# A: the tine strike.
+TONE_A.T_WAVE = "TINE"
+TONE_A.T_LEVEL = "71"
+# B: a soft two-harmonic loop that dies like a piano.
+TONE_B.T_ON = "ON"
+TONE_B.T_WAVE = "KEYS"
+TONE_B.T_LEVEL = "53"
+TONE_B.T_AATK = "16"
+TONE_B.T_ADEC = "90"
+TONE_B.T_ASUS = "19"
+TONE_B.T_AREL = "68"
+TONE_B.T_AVEL = "80"
+OUT.SEND1 = "0.671875"  # 85
+OUT.SEND3 = "0.375"  # 48
+
+[[sound]]
+id = "S9100305"
+name = "PAN FLUTE"
+engine = "PRISM"
+note = "CHIFF AND BREATH OVER A PIPE"
+demo = "poly"
+plays = "short long"
+home = "C5"
+# A: the chiff.
+TONE_A.T_WAVE = "CHIFF"
+TONE_A.T_LEVEL = "118"
+# B: a triangle pipe that scoops up and grows vibrato.
+TONE_B.T_ON = "ON"
+TONE_B.T_WAVE = "TRI"
+TONE_B.T_LEVEL = "89"
+TONE_B.T_FMODE = "LP"
+TONE_B.T_CUTOFF = "2200"  # 2.20 kHz
+TONE_B.T_AATK = "47"
+TONE_B.T_AREL = "64"
+TMOD_B.P_START = "-100"
+TMOD_B.P_T1 = "51"
+TMOD_B.P_DEPTH = "14"  # +14
+TMOD_B.L1_RATE = "95"
+TMOD_B.L1_DELAY = "66"
+TMOD_B.L1_FADE = "72"
+TMOD_B.L1_PITCH = "11"  # +11
+TMOD_B.L1_AMP = "8"  # +8
+# C: air, noise through a band-pass.
+TONE_C.T_ON = "ON"
+TONE_C.T_WAVE = "NOISE"
+TONE_C.T_LEVEL = "38"
+TONE_C.T_FMODE = "BP"
+TONE_C.T_CUTOFF = "3000"  # 3.00 kHz
+TONE_C.T_AATK = "45"
+TONE_C.T_AREL = "64"
+OUT.SEND1 = "0.3359375"  # 43
+OUT.SEND3 = "0.5546875"  # 70
+
+[[sound]]
+id = "S9100306"
+name = "VOICE STAC"
+engine = "PRISM"
+note = "SHORT SUNG AAH, A GLASS TICK"
+demo = "poly"
+plays = "stab short"
+home = "C4"
+# A: a quiet glass tick.
+TONE_A.T_WAVE = "GLASS"
+TONE_A.T_LEVEL = "68"
+# B: a short sung aah.
+TONE_B.T_ON = "ON"
+TONE_B.T_WAVE = "AH"
+TONE_B.T_LEVEL = "76"
+TONE_B.T_AATK = "27"
+TONE_B.T_ADEC = "58"
+TONE_B.T_ASUS = "76"
+TONE_B.T_AREL = "55"
+TONE_B.T_AVEL = "70"
+OUT.SEND1 = "0.53125"  # 67
+OUT.SEND3 = "0.4765625"  # 61
+
+[[sound]]
+id = "S9100307"
+name = "SOUNDTRACK"
+engine = "PRISM"
+note = "SLOW BREATHING SAWS AND AIR"
+demo = "poly"
+plays = "long texture"
+home = "C3"
+# A and B: saw layers whose filters breathe out of step.
+TONE_A.T_WAVE = "SAW"
+TONE_A.T_LEVEL = "94"
+TONE_A.T_FINE = "8"  # +8
+TONE_A.T_PAN = "-38"  # L38
+TONE_A.T_AATK = "88"
+TONE_A.T_AREL = "90"
+TONE_A.T_FMODE = "LP"
+TONE_A.T_CUTOFF = "500"  # 500 Hz
+TONE_A.T_RESO = "35"
+TMOD_A.L1_RATE = "16"
+TMOD_A.L1_FILTER = "26"  # +26
+TONE_B.T_ON = "ON"
+TONE_B.T_WAVE = "SSAW"
+TONE_B.T_LEVEL = "94"
+TONE_B.T_FINE = "-8"
+TONE_B.T_PAN = "38"  # R38
+TONE_B.T_AATK = "88"
+TONE_B.T_AREL = "90"
+TONE_B.T_FMODE = "LP"
+TONE_B.T_CUTOFF = "500"  # 500 Hz
+TONE_B.T_RESO = "35"
+TMOD_B.L1_RATE = "7"
+TMOD_B.L1_FILTER = "26"  # +26
+# C: a high glass ring on each new chord.
+TONE_C.T_ON = "ON"
+TONE_C.T_WAVE = "RINGHI"
+TONE_C.T_LEVEL = "67"
+TONE_C.T_COARSE = "24"  # +24
+TONE_C.T_AATK = "13"
+TONE_C.T_ADEC = "90"
+TONE_C.T_ASUS = "0"
+TONE_C.T_AREL = "61"
+# D: air on top, noise through a high-pass.
+TONE_D.T_ON = "ON"
+TONE_D.T_WAVE = "NOISE"
+TONE_D.T_LEVEL = "55"
+TONE_D.T_FMODE = "HP"
+TONE_D.T_CUTOFF = "5000"  # 5.00 kHz
+TONE_D.T_AATK = "90"
+TONE_D.T_AREL = "90"
+OUT.SEND1 = "0.578125"  # 73
+OUT.SEND3 = "0.578125"  # 73
+
+[[sound]]
+id = "S9100308"
+name = "WOOD MALLET"
+engine = "PRISM"
+note = "WOOD STRIKE OVER A SHORT SINE"
+demo = "poly"
+plays = "short"
+home = "C5"
+# A: the wooden strike.
+TONE_A.T_WAVE = "WOOD"
+TONE_A.T_LEVEL = "92"
+# B: a sine bar that dies within half a second.
+TONE_B.T_ON = "ON"
+TONE_B.T_WAVE = "W1"
+TONE_B.T_LEVEL = "82"
+TONE_B.T_AATK = "13"
+TONE_B.T_ADEC = "71"
+TONE_B.T_ASUS = "0"
+TONE_B.T_AREL = "61"
+TONE_B.T_AVEL = "80"
+OUT.SEND3 = "0.4453125"  # 57
+
+[[sound]]
+id = "S9100309"
+name = "PLUCK BASS"
+engine = "PRISM"
+note = "SNAPPY PULSE, SUB AND THUMP"
+demo = "poly"
+plays = "bass short"
+home = "C2"
+# A: a wooden thump.
+TONE_A.T_WAVE = "WOOD"
+TONE_A.T_LEVEL = "88"
+# B: a pulse with a snapping filter, velocity to the filter.
+TONE_B.T_ON = "ON"
+TONE_B.T_WAVE = "P25"
+TONE_B.T_LEVEL = "79"
+TONE_B.T_AATK = "8"
+TONE_B.T_ADEC = "69"
+TONE_B.T_ASUS = "64"
+TONE_B.T_AREL = "51"
+TONE_B.T_FMODE = "LP"
+TONE_B.T_CUTOFF = "180"  # 180 Hz
+TONE_B.T_RESO = "45"
+TONE_B.T_FENV = "80"  # +80
+TONE_B.T_FVEL = "30"  # +30
+TMOD_B.F_ATK = "8"
+TMOD_B.F_DEC = "60"
+TMOD_B.F_SUS = "13"
+TMOD_B.F_REL = "51"
+# C: a sine sub an octave down.
+TONE_C.T_ON = "ON"
+TONE_C.T_WAVE = "W1"
+TONE_C.T_LEVEL = "84"
+TONE_C.T_COARSE = "-12"
+TONE_C.T_AATK = "8"
+TONE_C.T_AREL = "51"
+OUT.SEND3 = "0.234375"  # 30

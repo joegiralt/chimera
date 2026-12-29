@@ -55,7 +55,7 @@ impl Instrument {
     /// allocator is never asked.
     pub fn refuses(&self, part: usize, shared: &AudioShared, src: &GateView<'_>) -> bool {
         let a = &shared.parts[part % MAX_PARTS];
-        a.params.engine() == EngineType::Tape && TapeEngine::refuses(&a.params.tape, a.source, src)
+        a.params.engine() == EngineType::Tape && TapeEngine::refuses(a.params.tape(), a.source, src)
     }
 
     /// `f` on admission's door (`AdmitDoor`): bank 2's through the door
@@ -333,7 +333,7 @@ impl Instrument {
                     // first, so its pick and admission take their room
                     // (shed voices go first) and nobody else's.
                     if part.params.engine() == EngineType::Tape
-                        && crate::dsp::tape_engine::cuts(&part.params.tape)
+                        && crate::dsp::tape_engine::cuts(part.params.tape())
                     {
                         self.cut_part(q);
                     }

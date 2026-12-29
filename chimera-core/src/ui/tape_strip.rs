@@ -93,6 +93,9 @@ pub trait Paint {
     fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: Rgb565);
     /// `draw::line`, 1 px.
     fn line(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, color: Rgb565);
+    /// `draw::text_tracked` in the label face, 1 px tracked, on baseline
+    /// `y` (PRISM's pictures' words).
+    fn label(&mut self, text: &str, x: i32, y: i32, color: Rgb565);
 }
 
 /// A display as `Paint` (PIT's tuner paints through it too).
@@ -105,6 +108,10 @@ impl<D: DrawTarget<Color = Rgb565>> Paint for On<'_, D> {
 
     fn line(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, color: Rgb565) {
         draw::line(self.0, x0, y0, x1, y1, color, 1);
+    }
+
+    fn label(&mut self, text: &str, x: i32, y: i32, color: Rgb565) {
+        draw::text_tracked(self.0, &theme::FONT_LABEL, text, x, y, color, 1);
     }
 }
 

@@ -24,6 +24,13 @@ impl Stamp {
     /// No value's: serials start at 1.
     pub(crate) const NONE: Self = Self { serial: 0 };
 
+    /// A redraw key: equal stamps, equal keys (a page's picture reads
+    /// its Sound through it). Not a way to make one.
+    #[inline(always)]
+    pub const fn key(self) -> u32 {
+        self.serial
+    }
+
     /// One no other value has had: never `NONE`'s 0, which a wrap would
     /// otherwise hand out. A wrap takes 2³² draws, a write each: past it,
     /// a Sound unwritten for all of them could meet its own serial again

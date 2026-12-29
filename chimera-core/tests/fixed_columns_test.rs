@@ -240,7 +240,7 @@ fn fixed_routes_drive_the_voice_as_registry_routes_did() {
 fn vca_rule_reads_the_fixed_vca_column() {
     use chimera_core::dsp::envelope::{EnvMods, Envelope};
     let mut p = common::init_params(EngineType::Algo);
-    p.algo.ops[0].rr = 1;
+    p.algo_mut().expect("an ALGO Sound").ops[0].rr = 1;
     let mut ms = ModState::with_sources(MAX_MOD_SOURCES);
     assert!(ms.set_route_addr(ModSource::Env2.index(), VCA, 127));
     assert_eq!(

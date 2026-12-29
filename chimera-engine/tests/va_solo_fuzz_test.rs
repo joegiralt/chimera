@@ -6,9 +6,10 @@
 //! forced to its pair (`ForcePairs`), and each block's bits must match.
 //! The first `PINNED` scenes' digests must also be those origin/0.4
 //! `807e740d` played, before the solo: the pairs' own path can't drift
-//! either. With bank 2 the scenes open and close its door mid-note; without
-//! it (the door absent) they play bank 1's own renders. A process-wide
-//! door: one test in its own binary.
+//! either. With bank 2 its door stays open through every scene: closed, VA
+//! is silent (ADR 0414; `va_door_test`), so the open door must play what
+//! bank 1's own renders play without it. A process-wide door: one test in
+//! its own binary.
 
 mod va_fuzz;
 
@@ -21,19 +22,12 @@ const SCENES: u64 = 400;
 /// Scenes pinned to 807e740d's digests.
 const PINNED: usize = 64;
 
-#[cfg(feature = "bank2")]
-fn door(open: bool) {
-    use chimera_engine::bank2::DOOR_CELL;
-    if open {
-        DOOR_CELL.open_host()
-    } else {
-        DOOR_CELL.close()
-    }
+/// Open whatever the scene asks (a no-op without the door): the scenes'
+/// mid-note toggles still draw their numbers, so each plays as pinned.
+fn door(_: bool) {
+    #[cfg(feature = "bank2")]
+    chimera_engine::bank2::DOOR_CELL.open_host();
 }
-
-/// No door: bank 1 plays everything.
-#[cfg(not(feature = "bank2"))]
-fn door(_: bool) {}
 
 #[test]
 fn solos_play_their_pairs_and_807e740d_bit_for_bit() {
@@ -64,86 +58,14 @@ fn solos_play_their_pairs_and_807e740d_bit_for_bit() {
             );
         }
     }
+    #[cfg(feature = "bank2")]
+    chimera_engine::bank2::DOOR_CELL.close();
     // the fuzz reaches the solo: a good share of its plain blocks
     assert!(alone > 5_000, "only {alone} solo blocks");
 }
 
-/// `va_fuzz::digest` of scenes `0..PINNED` at origin/0.4 `807e740d`,
-/// door toggled (`bank2`, `test-support`). Re-taken on bugs-d when SYNC's
-/// slave started on the master's phase at a MODE swap (private #670, ADR 0310):
-/// the scenes that change MODE into SYNC moved; and for AM's corrected
-/// product (private #660, ADR 0321): the scenes that play AM.
-#[cfg(feature = "bank2")]
-const DIGESTS: [u64; PINNED] = [
-    0xda5eda69b4c38822,
-    0xc6603f02da7758b2,
-    0x965cf6ba43a1ac6f,
-    0x53069f467315a07f,
-    0xc837799a2b56410b,
-    0x789874ed1c619d35,
-    0x9404e6e48a6f2583,
-    0x3a448d7110e10ba4,
-    0xaef9677e99de6861,
-    0xdc8950b2c5080582,
-    0xd0cf174e99804312,
-    0xc10bc9ab6532988c,
-    0x85157cd57d2e941d,
-    0x771596ed9eab75a2,
-    0x1ddcc0a7aa98b813,
-    0x41eb2768589294b8,
-    0xf30e9486a3a69b39,
-    0x5b62828a0210f2e6,
-    0xbc9fe34a3221ccd1,
-    0xf1f91cf6ad2a2f4d,
-    0x645bcd736c0e07bb,
-    0xcaba6406d6f35af1,
-    0x15311718e27d0e81,
-    0x675ca4214b34fb3f,
-    0xda51a4322ba95480,
-    0x995b62fd1f266823,
-    0xd2388b326e62b1e3,
-    0x5d926e90f1fc1f48,
-    0x6858c3989d113462,
-    0x02cb389be25702f0,
-    0x087fd415064ce0aa,
-    0x5a87020de2b65dc8,
-    0xb48bc1368a940dc1,
-    0xa83adc60533694a5,
-    0x37cd94b1c26adc1f,
-    0xac3104d257e3c145,
-    0x2efc15ba131b3d8f,
-    0x6f737824917eaa7a,
-    0x836e266e13e493eb,
-    0x1558714593b5223b,
-    0x407a8bc898ab246b,
-    0xb483854eb23f3cbc,
-    0xf3f901589b7cd100,
-    0x766ff1ffce9bd8c2,
-    0x08ef7e53b335f073,
-    0x6f2abd768db4c5e4,
-    0xe9719702cfb02690,
-    0x0e11ca0b6a0f661f,
-    0xad5de5f3b6da1ce6,
-    0x779658f54849385d,
-    0x74ff81b57c21acde,
-    0x32f02ea8a1eea77f,
-    0x1eafe51cc5fd16e6,
-    0x2c2193dd30b87fa0,
-    0x7107389b3b40d629,
-    0x73e5747fc4bc4c2e,
-    0xd91465686dddea37,
-    0xbde697dbe1d8ac18,
-    0x7c20238b680e4e8c,
-    0xa7cc860ccabeb2f2,
-    0xad48b49a2552f4ff,
-    0x4e7f825a5fbef847,
-    0x1b4b456d0ea68f5b,
-    0x7e2350af8af9eeda,
-];
-
 /// `va_fuzz::digest` of scenes `0..PINNED` at origin/0.4 `807e740d`, no
 /// door (`test-support`), re-taken as the bank-2 table was (private #670).
-#[cfg(not(feature = "bank2"))]
 const DIGESTS: [u64; PINNED] = [
     0xda5eda69b4c38822,
     0xa3ead584ca6479b2,

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Joe Giralt
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use crate::addr::{BlockRef, Op, ParamAddr};
+use crate::addr::{BlockRef, Op, ParamAddr, Tone};
 use crate::block::{ParamId, ParamSpec, find_spec};
 use crate::orbit::RingIdx;
 use crate::ui::page::{PageLayout, ValFmt};
@@ -89,6 +89,9 @@ pub enum VizType {
     /// DRUM's KIT: the twelve pads, each its machine's icon and choke
     /// group, the selected one framed, a sounding one lit.
     Pads,
+    /// A PRISM tone page's picture: bank 2's (`ui::prism::picture`);
+    /// closed, none.
+    Prism(crate::ui::prism::picture::PrismPicture),
 }
 
 impl VizType {
@@ -120,7 +123,8 @@ impl VizType {
             | VizType::Lfo(_)
             | VizType::FxCurve
             | VizType::Tuner
-            | VizType::Pads => None,
+            | VizType::Pads
+            | VizType::Prism(_) => None,
         }
     }
 }
@@ -193,6 +197,29 @@ pub enum SlotBinding {
     SelectRoute,
     /// A param of the selected pad's selected route (`BlockRef::PadRoute`).
     SelectedRoute(ParamId),
+    /// A param of PRISM's selected tone, in its `Half`'s block.
+    SelectedTone(ParamId, Half),
+    /// A tone page's own cell (TONE, ALL's), bank 2's words and turns
+    /// (`ui::prism`); its label is the slot's override.
+    Prism(crate::ui::prism::PrismCell),
+}
+
+/// Which of a PRISM tone's two blocks a cell edits: its sound (TONE) or
+/// its envelopes and LFOs (TMOD).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Half {
+    Tone,
+    Mod,
+}
+
+impl Half {
+    /// Tone `tone`'s block of this half.
+    pub const fn block(self, tone: Tone) -> BlockRef {
+        match self {
+            Half::Tone => BlockRef::PrismTone(tone),
+            Half::Mod => BlockRef::PrismMod(tone),
+        }
+    }
 }
 
 /// Where a TAPE cell sits: cell `k` of DECK after MODEL (the glyph's
@@ -265,6 +292,20 @@ impl ParamSlot {
         Self {
             binding: SlotBinding::SelectedRoute(param),
             label_override: None,
+        }
+    }
+
+    pub const fn selected_tone(param: ParamId, half: Half) -> Self {
+        Self {
+            binding: SlotBinding::SelectedTone(param, half),
+            label_override: None,
+        }
+    }
+
+    pub const fn prism(cell: crate::ui::prism::PrismCell, label: &'static &'static str) -> Self {
+        Self {
+            binding: SlotBinding::Prism(cell),
+            label_override: Some(label),
         }
     }
 
@@ -378,6 +419,8 @@ impl ParamSlot {
             SlotBinding::SelectedRoute(id) => {
                 find_spec(&crate::dsp::drum::params::PAD_ROUTE_SPECS, id)
             }
+            // Every tone shares its half's table: tone A stands in.
+            SlotBinding::SelectedTone(id, half) => find_spec(half.block(Tone::A).specs(), id),
             // Out of context: a table operator's cell (views resolve the kind).
             SlotBinding::OpPanel(op, k) => {
                 let (id, _) = crate::ui::op_page::table_cell(k)?;
@@ -388,6 +431,7 @@ impl ParamSlot {
             | SlotBinding::SelectOp
             | SlotBinding::SelectPad
             | SlotBinding::SelectRoute
+            | SlotBinding::Prism(_)
             | SlotBinding::PadFilterPanel(_)
             | SlotBinding::Legacy(_)
             | SlotBinding::FilterPanel(_)
@@ -419,7 +463,8 @@ impl ParamSlot {
             | SlotBinding::ReverbPanel(..)
             | SlotBinding::Legacy(_)
             | SlotBinding::Machine(_)
-            | SlotBinding::Knob(_) => "--",
+            | SlotBinding::Knob(_)
+            | SlotBinding::Prism(_) => "--",
             SlotBinding::Source => "SOURCE",
             SlotBinding::SelectOp => "OP",
             SlotBinding::SelectPad => "PAD",
@@ -428,7 +473,8 @@ impl ParamSlot {
             SlotBinding::Param(_)
             | SlotBinding::SelectedOp(_)
             | SlotBinding::SelectedRing(_)
-            | SlotBinding::SelectedRoute(_) => self.spec().map_or("??", |s| s.label),
+            | SlotBinding::SelectedRoute(_)
+            | SlotBinding::SelectedTone(..) => self.spec().map_or("??", |s| s.label),
         }
     }
 
@@ -449,11 +495,14 @@ impl ParamSlot {
             SlotBinding::SelectOp => ValFmt::OneBased(Op::ALL.len() as u8 - 1),
             SlotBinding::SelectRoute => crate::ui::view::ROUTE_FMT,
             SlotBinding::SelectPad => ValFmt::Names(&crate::ui::view::PAD_NUMBERS),
+            // A to D and ALL; the words are bank 2's.
+            SlotBinding::Prism(_) => ValFmt::OneBased(4),
             SlotBinding::Legacy(fmt) => *fmt,
             SlotBinding::Param(_)
             | SlotBinding::SelectedOp(_)
             | SlotBinding::SelectedRing(_)
             | SlotBinding::SelectedRoute(_)
+            | SlotBinding::SelectedTone(..)
             | SlotBinding::OpPanel(..) => self.spec().map_or(ValFmt::Uni, |s| s.fmt),
         }
     }
@@ -489,6 +538,17 @@ impl BlockDef {
             | SlotBinding::SelectedRoute(_) => true,
             SlotBinding::Param(a) => a.block.is_pad(),
             _ => false,
+        })
+    }
+
+    /// A PRISM tone's page: its cells edit the selected tone, and MIX +
+    /// MINUS / PLUS steps it.
+    pub fn edits_tone(&self) -> bool {
+        self.params.iter().any(|slot| {
+            matches!(
+                slot.binding,
+                SlotBinding::Prism(_) | SlotBinding::SelectedTone(..)
+            )
         })
     }
 }

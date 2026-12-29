@@ -34,7 +34,13 @@ pub const CASES: &[ScreenCase] = &[
     ("algo_formant_page", |ui| {
         use chimera_core::dsp::algo::kinds::OpKind;
         init_part(ui, PartId::ALL[0]);
-        let algo = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound.params.algo;
+        let algo = ui
+            .project_mut()
+            .edit_part(PartId::ALL[0])
+            .sound
+            .params
+            .algo_mut()
+            .expect("an ALGO Sound");
         for op in 4..6 {
             algo.try_set_kind(op, OpKind::Formant).unwrap();
         }
@@ -115,7 +121,13 @@ pub const CASES: &[ScreenCase] = &[
         use chimera_core::dsp::algo::kinds::OpKind;
         use chimera_core::ui::block_registry::ALGO_OP_PAGES;
         init_part(ui, PartId::ALL[0]);
-        let algo = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound.params.algo;
+        let algo = ui
+            .project_mut()
+            .edit_part(PartId::ALL[0])
+            .sound
+            .params
+            .algo_mut()
+            .expect("an ALGO Sound");
         algo.try_set_kind(1, OpKind::Formant).unwrap();
         to_osc(ui);
         to_osc_sub(ui, &ALGO_OP_PAGES[1]);
@@ -127,7 +139,13 @@ pub const CASES: &[ScreenCase] = &[
         use chimera_core::dsp::algo::kinds::OpKind;
         use chimera_core::ui::block_registry::ALGO_OP_PAGES;
         init_part(ui, PartId::ALL[0]);
-        let algo = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound.params.algo;
+        let algo = ui
+            .project_mut()
+            .edit_part(PartId::ALL[0])
+            .sound
+            .params
+            .algo_mut()
+            .expect("an ALGO Sound");
         algo.try_set_kind(2, OpKind::Noise).unwrap();
         to_osc(ui);
         to_osc_sub(ui, &ALGO_OP_PAGES[2]);

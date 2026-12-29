@@ -7,6 +7,9 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod kits;
+// Fitted on the shipping bus: the master tape's leaves less room.
+#[cfg(not(feature = "master-tape"))]
+mod prism;
 use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
 use std::sync::{Mutex, MutexGuard};
@@ -214,7 +217,7 @@ impl Rig {
                     PLUCK_START + PLUCK_LINE * line.min(LONGEST_LINE)
                 }
                 EngineType::Drum => f64::from(DRUM_START.0),
-                EngineType::Algo | EngineType::Tape => START,
+                EngineType::Algo | EngineType::Tape | EngineType::Prism => START,
             }
         };
         let parts = |number: u8| {

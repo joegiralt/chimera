@@ -15,7 +15,7 @@ fn release_does_not_click() {
     let off = half * BLOCK_SIZE;
     for mode in MODES {
         let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-        p.modal.mode = mode;
+        p.modal_mut().expect("a MODAL Sound").mode = mode;
         let (out, _) = play_released(&p, &p, (60, 127), half, half);
         let release = &out[off - BLOCK_SIZE..];
         assert!(
@@ -32,7 +32,7 @@ fn release_does_not_click() {
 #[test]
 fn bowed_low_notes_sound() {
     let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-    p.modal.mode = ResonatorMode::Bowed;
+    p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Bowed;
     let mut rig = Rig::new(SR);
     let mods = ModState::new();
     rig.note_on(MidiNote::new(31).unwrap(), Velocity::new(100).unwrap(), &p);

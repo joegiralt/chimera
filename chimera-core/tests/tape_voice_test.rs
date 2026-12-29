@@ -77,7 +77,7 @@ fn neutral_tape_loops_whole() {
     let s = Sound::neutral(EngineType::Tape);
     assert_eq!(s.engine(), EngineType::Tape);
     assert_eq!(
-        s.params.tape,
+        *s.params.tape(),
         TapeEngineParams {
             machine: TapeMachine::Walk,
             direction: Direction::Loop,
@@ -135,7 +135,7 @@ fn init_routes_env1_to_vca() {
 /// does.
 #[test]
 fn every_match_lists_tape() {
-    assert_eq!(EngineType::ALL.len(), 5);
+    assert_eq!(EngineType::ALL.len(), 6);
     let tape = Sound::init(EngineType::Tape);
     assert_eq!(SlotKind::of(&tape.params), SlotKind::Tape);
     assert_eq!(SlotKind::Tape.engine(), EngineType::Tape);
@@ -229,7 +229,7 @@ fn unrouted_tape_ends_at_key_up() {
 #[test]
 fn voices_are_seeded_apart() {
     let mut s = Sound::neutral(EngineType::Tape);
-    s.params.tape.tape = 1.0;
+    s.params.tape_mut().expect("a TAPE Sound").tape = 1.0;
     let m = ModState::new();
     let held = saw();
     let run = |i: usize| {
@@ -292,7 +292,7 @@ fn a_moving_source_holds_the_note() {
 #[test]
 fn an_unplayable_source_plays_nothing() {
     let mut s = Sound::init(EngineType::Tape);
-    s.params.tape.machine = TapeMachine::Wave;
+    s.params.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Wave;
     let mut v = Rig::with_source(SR, &saw());
     v.note_on(c4(), Velocity::DEFAULT, &s.params);
     assert!(
@@ -357,11 +357,11 @@ fn a_sounding_note_bills_its_latched_model() {
     slot.note_on(c4(), Velocity::DEFAULT, &s.params, SR, Some(id), ctx);
     assert_eq!(slot.playing_cost(), Some(COST_LOOP));
     let mut edit = s.params.clone();
-    edit.tape.set_way(Way::One);
+    edit.tape_mut().expect("a TAPE Sound").set_way(Way::One);
     assert_eq!(slot.model_cost(&s.params), COST_LOOP);
     assert_eq!(slot.model_cost(&edit), COST_ONESHOT);
     assert_eq!(
-        TapeEngine::model_cost(&edit.tape),
+        TapeEngine::model_cost(edit.tape()),
         COST_ONESHOT,
         "the edit's"
     );
@@ -397,7 +397,7 @@ fn retune_and_glide_steal_glide() {
 #[test]
 fn a_voice_strip_runs_on() {
     let mut s = Sound::init(EngineType::Tape);
-    s.params.tape.tape = 1.0;
+    s.params.tape_mut().expect("a TAPE Sound").tape = 1.0;
     let (p, m) = (&s.params, &s.mod_state);
     let mut v = Rig::with_source(SR, &saw());
     let mut note = || {

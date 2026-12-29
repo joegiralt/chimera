@@ -70,14 +70,18 @@ fn variant_edits(e: EngineType) -> Vec<(Vec<String>, usize)> {
             v.push((every_pad("", "MACHINE"), Machine::ALL.len()));
             v.push((every_pad("_FLT", "KIND"), FilterKind::BUILT.len()));
         }
-        EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => {
+        EngineType::Algo
+        | EngineType::Modal
+        | EngineType::Tape
+        | EngineType::Va
+        | EngineType::Prism => {
             v.push((vec!["FILTER.KIND".to_string()], FilterKind::BUILT.len()));
         }
     }
     match e {
         EngineType::Modal => v.push((vec!["MODAL.MODE".to_string()], MODELS.len())),
         EngineType::Tape => v.push((vec!["TAPE_ENG.MODEL".to_string()], TapeMachine::ALL.len())),
-        EngineType::Algo | EngineType::Va | EngineType::Drum => {}
+        EngineType::Algo | EngineType::Va | EngineType::Drum | EngineType::Prism => {}
     }
     v
 }

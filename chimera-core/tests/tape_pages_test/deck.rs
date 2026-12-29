@@ -63,7 +63,7 @@ fn deck_holds_the_glyphs_knobs() {
             assert_eq!(view::view(&TAPE_DECK, k + 1, &ctx).addr(), Some(tape(c.id)));
             let live = live_on(w);
             // STRETCH dims the other TYPE's (ADR 0204).
-            let other = TapeEngine::stretch_only(live.params.tape.kind, c.id).is_some();
+            let other = TapeEngine::stretch_only(live.params.tape().kind, c.id).is_some();
             assert_eq!(view::dimmed(tape(c.id), &live), other, "{w:?} {}", c.label);
         }
     }
@@ -82,7 +82,8 @@ fn play_page_notes_say_why() {
     // that TRON is off (review of private #761, m1).
     assert_eq!(note(Way::Ping, P::XFADE), Some(view::XFADE_NO_SEAM));
     let mut ping_tron = live_on(Way::Ping);
-    ping_tron.params.tape.tron = chimera_core::dsp::tape_engine::Tron::On;
+    ping_tron.params.tape_mut().expect("a TAPE Sound").tron =
+        chimera_core::dsp::tape_engine::Tron::On;
     assert_eq!(
         view::tape_note(tape(P::XFADE), &ping_tron),
         Some(view::XFADE_NO_SEAM)

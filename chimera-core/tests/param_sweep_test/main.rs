@@ -135,6 +135,8 @@ fn patches(p: &Param, quick: bool) -> Vec<(Patch, bool)> {
     }
     let v: Vec<Patch> = match (p.block, quick) {
         (BlockRef::Va, _) => vec![Patch::VaInit],
+        (BlockRef::TapeEngine, _) => vec![Patch::TapeInit],
+        (BlockRef::PrismTone(_) | BlockRef::PrismMod(_), _) => vec![Patch::PrismTones],
         (BlockRef::Modal, true) => SOUNDS
             .into_iter()
             .filter(|s| matches!(s, Patch::ModalInit(_)) || *s == Patch::BusyModal)
@@ -240,6 +242,9 @@ fn run_all(cases: &[Case], t: Timing) -> Vec<Run> {
 
 /// Why `c` may leave Part 1 silent. Each is the parameter doing its job.
 fn silences(c: &Case) -> Option<&'static str> {
+    if c.patch == Patch::TapeInit {
+        return Some("TAPE INIT plays no source here: its params are heard in `tape_params_sweep`");
+    }
     if c.is(BlockRef::Part, PartParams::LEVEL) && c.any(|v| v == 0.0) {
         return Some("Part LEVEL 0 mutes the Part");
     }
@@ -458,6 +463,11 @@ fn long_tail(c: &Case) -> Option<&'static str> {
     }
     if c.is_op(AlgoOpParams::RR) || c.is_op(AlgoOpParams::D2R) || c.is_op(AlgoOpParams::D1R) {
         return Some("a slow operator release rings on");
+    }
+    if matches!(c.param.block, BlockRef::PrismTone(_))
+        && c.param.spec.id == chimera_core::dsp::prism::params::ToneParams::A_REL
+    {
+        return Some("a PRISM tone's A.REL runs to 60 s");
     }
     if matches!(c.param.block, BlockRef::Env(_) | BlockRef::Lfo(_)) {
         return Some("ENV 2 drives the busy patches' VCA: its release and times hold the note");

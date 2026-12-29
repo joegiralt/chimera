@@ -74,7 +74,7 @@ fn rig(room: u32) -> (InstRig, OneSource) {
     let mut rig = InstRig::with_budget(SampleBudget::for_cpu(hz as u32));
     let part = &mut rig.shared.parts[0];
     *part.params = init_params(EngineType::Tape);
-    part.params.tape = walk();
+    *part.params.tape_mut().expect("a TAPE Sound") = walk();
     *part.mod_state = ModState::from_registry(&ModDestRegistry::new(), 8);
     part.source = Some(source.id);
     (rig, source)

@@ -11,12 +11,12 @@ use std::fmt::Write;
 
 use serde::Serialize;
 
-use chimera_core::addr::{BlockRef, Blocks, ParamAddr};
+use chimera_core::addr::{BlockRead, BlockRef, Blocks, ParamAddr};
 use chimera_core::block::DiskCode;
 use chimera_core::block::{ParamSpec, ValFmt};
 use chimera_core::dsp::filter::FilterKind;
 use chimera_core::nrpn::{self, ChartLine};
-use chimera_core::params::{FilterParams, ParamSnapshot};
+use chimera_core::params::{EngineType, FilterParams, ParamSnapshot};
 use chimera_core::ui::mod_grid::block_name;
 use chimera_midi::law::ValueLaw;
 
@@ -34,6 +34,7 @@ enum Section {
     MasterFx,
     Orbit,
     Drum,
+    Prism,
 }
 
 impl Section {
@@ -48,6 +49,7 @@ impl Section {
             Section::MasterFx => "Master FX",
             Section::Orbit => "ORBIT",
             Section::Drum => "DRUM",
+            Section::Prism => "PRISM",
         }
     }
 
@@ -59,6 +61,7 @@ impl Section {
             BlockRef::Modal => Section::Modal,
             BlockRef::Va => Section::Va,
             BlockRef::TapeEngine => Section::Tape,
+            BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => Section::Prism,
             BlockRef::Filter
             | BlockRef::VoiceFx
             | BlockRef::Env(_)
@@ -440,7 +443,12 @@ fn values(b: BlockRef, spec: &ParamSpec) -> Value {
 /// A Sound choice's codes, `0 SVF, 1 LADDER`, each once (the first name
 /// a code is seen with); FILTER MODE's through every TYPE.
 fn codes(b: BlockRef, spec: &ParamSpec) -> Vec<(u8, String)> {
-    let mut snap = ParamSnapshot::default();
+    // The engine whose Sound holds `b` (ADR 0413).
+    let mut snap = EngineType::ALL
+        .into_iter()
+        .map(ParamSnapshot::for_engine)
+        .find(|p| p.block(b).is_some())
+        .expect("a Sound block");
     let mut out: Vec<(u8, String)> = Vec::new();
     let mut add = |c: u8, name: String| {
         if !out.iter().any(|o| o.0 == c) {
@@ -647,6 +655,7 @@ mod tests {
             Section::MasterFx,
             Section::Orbit,
             Section::Drum,
+            Section::Prism,
         ];
         let at = |h: &str| sections.iter().position(|s| s.heading() == h).expect(h);
         assert!(order.windows(2).all(|w| at(&w[0]) < at(&w[1])), "{order:?}");

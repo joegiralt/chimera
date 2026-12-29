@@ -48,6 +48,8 @@ pub fn block_tag(b: BlockRef) -> &'static str {
         BlockRef::Va => "VA",
         BlockRef::AlgoOp(op) => ["OP1", "OP2", "OP3", "OP4", "OP5", "OP6"][op.index()],
         BlockRef::Algo => "ALG",
+        BlockRef::PrismTone(tone) => tone_tag(tone, ["TNA", "TNB", "TNC", "TND"]),
+        BlockRef::PrismMod(tone) => tone_tag(tone, ["TMA", "TMB", "TMC", "TMD"]),
         BlockRef::Filter => "FLT",
         BlockRef::VoiceFx => "FX",
         BlockRef::Env(s) => ["E1", "E2", "E3"][s.index()],
@@ -149,6 +151,11 @@ pub fn block_name(b: BlockRef) -> &'static str {
             "OPERATOR 6",
         ][op.index()],
         BlockRef::Algo => "ALGO",
+        BlockRef::PrismTone(tone) => tone_tag(tone, ["TONE A", "TONE B", "TONE C", "TONE D"]),
+        BlockRef::PrismMod(tone) => tone_tag(
+            tone,
+            ["TONE A MOD", "TONE B MOD", "TONE C MOD", "TONE D MOD"],
+        ),
         BlockRef::Filter => "FILTER",
         BlockRef::VoiceFx => "FX",
         BlockRef::Env(s) => ["ENV 1", "ENV 2", "ENV 3"][s.index()],
@@ -248,4 +255,15 @@ pub fn fmt_stats(buf: &mut FmtBuf, routes: usize, num_dests: usize) {
         "{} ROUTES   {} OF {} DEST",
         routes, num_dests, MAX_DESTS
     );
+}
+
+/// PRISM tone `tone`'s of `names` (A to D).
+fn tone_tag(tone: crate::addr::Tone, names: [&'static str; 4]) -> &'static str {
+    let [a_name, b_name, c_name, d_name] = names;
+    match tone {
+        crate::addr::Tone::A => a_name,
+        crate::addr::Tone::B => b_name,
+        crate::addr::Tone::C => c_name,
+        crate::addr::Tone::D => d_name,
+    }
 }

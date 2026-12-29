@@ -266,7 +266,7 @@ fn test_voice_output_bounded() {
     let empty_mod = ModState::new();
     let mut voice = Rig::new(SAMPLE_RATE);
     let mut params = tri();
-    params.algo.ops[1].level = 70;
+    params.algo_mut().expect("an ALGO Sound").ops[1].level = 70;
     params.fx.set_type(FxType::Soft);
     params.fx.pots[0] = 1.0;
 

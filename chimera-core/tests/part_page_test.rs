@@ -37,30 +37,30 @@ fn read(def: &BlockDef, p: &ParamSnapshot) -> [f32; 6] {
 
 #[test]
 fn modal_pages() {
-    let mut p = ParamSnapshot::default();
-    p.modal.mode = ResonatorMode::Sympathetic;
-    let m = p.modal;
+    let mut p = ParamSnapshot::for_engine(EngineType::Modal);
+    p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Sympathetic;
+    let m = *p.modal();
     assert_eq!(
         read(&reg::MODAL_2, &p),
         [m.couple, m.halo, m.body, m.ens_depth, m.ens_mix, 0.0]
     );
     turn(&reg::MODAL_2, 0, 1, &mut p);
-    assert_eq!(p.modal.couple, m.couple + 1.0 / 128.0);
+    assert_eq!(p.modal().couple, m.couple + 1.0 / 128.0);
 
     // BANK: MODES, then nothing.
-    p.modal.mode = ResonatorMode::Modal;
+    p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
     let ctx = SlotCtx::read(&p, Op::A);
     assert_eq!(
         slot_addr(&reg::MODAL_2, 0, &ctx),
         Some(ParamAddr::new(BlockRef::Modal, ModalParams::MODES))
     );
     assert_eq!(view(&reg::MODAL_2, 1, &ctx), View::Empty);
-    let before = p.modal;
+    let before = *p.modal();
     turn(&reg::MODAL_2, 1, 5, &mut p);
-    assert_eq!(format!("{:?}", p.modal), format!("{before:?}"));
+    assert_eq!(format!("{:?}", p.modal()), format!("{before:?}"));
 
     // BOWED reads nothing on MDL2.
-    p.modal.mode = ResonatorMode::Bowed;
+    p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Bowed;
     let ctx = SlotCtx::read(&p, Op::A);
     for k in 0..6 {
         assert_eq!(view(&reg::MODAL_2, k, &ctx), View::Empty, "slot {k}");
@@ -69,36 +69,36 @@ fn modal_pages() {
     // Plan D3: MODE reaches Sympathetic; Review Focus 3: snap lands on a choice.
     assert_eq!(read(&reg::MODAL_1, &p)[0], 2.0 / 3.0);
     turn(&reg::MODAL_1, 0, 1, &mut p);
-    assert_eq!(p.modal.mode, ResonatorMode::Sympathetic);
+    assert_eq!(p.modal().mode, ResonatorMode::Sympathetic);
     // Top clamp: Sympathetic is the last choice, +1 stays put.
     turn(&reg::MODAL_1, 0, 1, &mut p);
-    assert_eq!(p.modal.mode, ResonatorMode::Sympathetic);
+    assert_eq!(p.modal().mode, ResonatorMode::Sympathetic);
     snap(&reg::MODAL_1, 0, -1, &mut p);
-    assert_eq!(p.modal.mode, ResonatorMode::String);
+    assert_eq!(p.modal().mode, ResonatorMode::String);
     // Shift-snap on an Enum jumps straight to the far end.
     snap(&reg::MODAL_1, 0, 1, &mut p);
-    assert_eq!(p.modal.mode, ResonatorMode::Sympathetic);
+    assert_eq!(p.modal().mode, ResonatorMode::Sympathetic);
 }
 
 /// EXC's cells follow MODEL: the pluck's, the strike's and the bow's.
 #[test]
 fn exciter_page_follows_the_model() {
-    let mut p = ParamSnapshot::default();
-    p.modal.mode = ResonatorMode::String;
-    let m = p.modal;
+    let mut p = ParamSnapshot::for_engine(EngineType::Modal);
+    p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
+    let m = *p.modal();
     assert_eq!(
         read(&reg::MODAL_EXC, &p),
         [m.excite, m.color, 0.0, 0.0, 0.0, 0.0]
     );
 
-    p.modal.mode = ResonatorMode::Modal;
+    p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
     let ctx = SlotCtx::read(&p, Op::A);
     assert_eq!(
         slot_addr(&reg::MODAL_EXC, 1, &ctx),
         Some(ParamAddr::new(BlockRef::Modal, ModalParams::BURST))
     );
 
-    p.modal.mode = ResonatorMode::Bowed;
+    p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Bowed;
     let ctx = SlotCtx::read(&p, Op::A);
     let at = |k| slot_addr(&reg::MODAL_EXC, k, &ctx);
     assert_eq!(
@@ -110,9 +110,9 @@ fn exciter_page_follows_the_model() {
         Some(ParamAddr::new(BlockRef::Modal, ModalParams::SPEED))
     );
     assert_eq!(view(&reg::MODAL_EXC, 2, &ctx), View::Empty);
-    let force = p.modal.force;
+    let force = p.modal().force;
     turn(&reg::MODAL_EXC, 0, 1, &mut p);
-    assert_eq!(p.modal.force, force + 1.0 / 128.0);
+    assert_eq!(p.modal().force, force + 1.0 / 128.0);
 }
 
 /// The reverb send lives on SENDS only (ADR 0120), the mixer's page and AMP
@@ -221,7 +221,7 @@ static OP_PAGE: BlockDef = BlockDef {
 #[test]
 fn select_op_page_follows_the_selection() {
     let mut p = ParamSnapshot::default();
-    p.algo = AlgoParams::single(WaveId::W1); // operators 2–6 at LEVEL 0
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1); // operators 2–6 at LEVEL 0
     let mut op = Op::A;
     part_page::apply_encoder(&OP_PAGE, 0, 1, &mut p, &mut op);
     assert_eq!(op, Op::B);
@@ -230,12 +230,12 @@ fn select_op_page_follows_the_selection() {
     part_page::apply_encoder(&OP_PAGE, 0, -4, &mut p, &mut op);
     assert_eq!(op, Op::B);
     part_page::apply_encoder(&OP_PAGE, 1, 5, &mut p, &mut op);
-    assert_eq!(p.algo.ops[1].level, 5);
+    assert_eq!(p.algo().ops[1].level, 5);
     part_page::apply_encoder(&OP_PAGE, 2, -9, &mut p, &mut op);
-    assert_eq!(p.algo.ops[1].detune, -3);
+    assert_eq!(p.algo().ops[1].detune, -3);
     assert_eq!(part_page::read_values(&OP_PAGE, &p, op)[0], 1.0 / 5.0);
     part_page::snap_encoder(&OP_PAGE, 1, 1, &mut p, op); // Int(99): the snap is the top
-    assert_eq!(p.algo.ops[1].level, 99);
+    assert_eq!(p.algo().ops[1].level, 99);
     part_page::snap_encoder(&OP_PAGE, 0, 1, &mut p, op); // selector: no snap
     assert_eq!(op, Op::B);
 }
@@ -254,30 +254,30 @@ fn a_selected_op_slot_resolves_to_the_operator_selected_now() {
 #[test]
 fn algo_pages_edit_every_operator_and_the_algorithm() {
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    p.algo = AlgoParams::single(WaveId::W1); // LEVELs 99, 0…; ALG A = B = T1
+    *p.algo_mut().expect("an ALGO Sound") = AlgoParams::single(WaveId::W1); // LEVELs 99, 0…; ALG A = B = T1
     for slot in 0..6 {
         turn(&reg::ALGO_WAVE, slot, 1 + slot as i8, &mut p);
     }
-    assert_eq!(p.algo.kinds().all().map(|k| k.code()), [1, 2, 3, 4, 5, 6]);
+    assert_eq!(p.algo().kinds().all().map(|k| k.code()), [1, 2, 3, 4, 5, 6]);
     turn(&reg::ALGO_LEVEL, 5, 40, &mut p);
-    assert_eq!(p.algo.ops[5].level, 40);
+    assert_eq!(p.algo().ops[5].level, 40);
     turn(&reg::ALGO_LEVEL, 0, 5, &mut p);
-    assert_eq!(p.algo.ops[0].level, 99, "clamped");
+    assert_eq!(p.algo().ops[0].level, 99, "clamped");
     turn(&reg::ALGO_ALG, 0, 21, &mut p);
     turn(&reg::ALGO_ALG, 1, 29, &mut p);
     turn(&reg::ALGO_ALG, 2, 64, &mut p);
     turn(&reg::ALGO_ALG, 3, -30, &mut p);
     assert_eq!(
         (
-            p.algo.algs().0.get(),
-            p.algo.algs().1.get(),
-            p.algo.morph,
-            p.algo.transpose
+            p.algo().algs().0.get(),
+            p.algo().algs().1.get(),
+            p.algo().morph,
+            p.algo().transpose
         ),
         (21, 29, 64, -24)
     );
     snap(&reg::ALGO_ALG, 2, 1, &mut p); // MIX + turn snaps MORPH like any Uni value
-    assert_eq!(p.algo.morph, 100);
+    assert_eq!(p.algo().morph, 100);
 }
 
 #[test]

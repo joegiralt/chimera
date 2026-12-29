@@ -67,7 +67,7 @@ impl Instrument {
                 && crate::dsp::engines::pitch_ramps(&part.mod_state)
             {
                 r.parts |= 1 << p;
-                r.bills[p] = AlgoEngine::ramp_cost(&part.params.algo);
+                r.bills[p] = AlgoEngine::ramp_cost(part.params.algo());
             }
         }
         r

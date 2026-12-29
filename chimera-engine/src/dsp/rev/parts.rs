@@ -534,7 +534,7 @@ pub fn store_trunc(x: f32) -> i16 {
 
 #[inline(always)]
 fn saturate(r: i32) -> i16 {
-    let s = r.clamp(i16::MIN as i32, i16::MAX as i32);
+    let s = r.clamp(i32::from(i16::MIN), i32::from(i16::MAX));
     #[cfg(any(test, feature = "clamp-probe"))]
     probe::note(s != r);
     s as i16

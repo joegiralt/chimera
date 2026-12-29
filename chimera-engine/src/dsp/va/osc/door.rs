@@ -79,6 +79,8 @@ pub struct VaDoor {
     pub osc1_phase: ModEntry,
     /// PHASE's OSC 2, plain, reporting its steps (`m`, `k` unread).
     pub osc2_steps: ModEntry,
+    /// The whole block (ADR 0414; `VaEngine::render` is bank 1's side).
+    render: crate::dsp::va::render::VaRun,
 }
 
 #[cfg(feature = "bank2")]
@@ -88,6 +90,7 @@ pub const DOOR: VaDoor = VaDoor {
     osc2_rev: OSC2_REV,
     osc1_phase: OSC1_PHASE,
     osc2_steps: OSC2_STEPS,
+    render: crate::dsp::va::render::kern::render,
 };
 
 #[cfg(feature = "bank2")]
@@ -103,6 +106,17 @@ impl VaDoor {
         wave: [f32; 2],
     ) {
         (self.loopfm)(e, out, l, gain, x, wave)
+    }
+
+    #[inline(always)]
+    pub(in crate::dsp::va) fn render(
+        &self,
+        engine: &mut crate::dsp::va::VaEngine,
+        out: &mut [f32; BLOCK_SIZE],
+        params: &crate::dsp::va::VaParams,
+        sample_rate: u32,
+    ) {
+        (self.render)(engine, out, params, sample_rate)
     }
 }
 

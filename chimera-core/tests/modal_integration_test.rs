@@ -57,7 +57,7 @@ fn test_modal_string_through_voice() {
     let empty_mod = ModState::new();
     let mut voice = Rig::new(SR);
     let mut params = ParamSnapshot::for_engine(EngineType::Modal);
-    params.modal.mode = ResonatorMode::Modal;
+    params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
 
     voice.note_on(
         MidiNote::new(60).unwrap(),
@@ -87,7 +87,7 @@ fn test_modal_bowed_through_voice() {
     let empty_mod = ModState::new();
     let mut voice = Rig::new(SR);
     let mut params = ParamSnapshot::for_engine(EngineType::Modal);
-    params.modal.mode = ResonatorMode::Bowed; // Bowed mode
+    params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Bowed; // Bowed mode
 
     voice.note_on(
         MidiNote::new(60).unwrap(),

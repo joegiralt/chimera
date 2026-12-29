@@ -58,7 +58,7 @@ fn ctx_on(m: Way) -> SlotCtx {
 
 fn sound_on(m: Way) -> Sound {
     let mut s = Sound::init(EngineType::Tape);
-    s.params.tape.set_way(m);
+    s.params.tape_mut().expect("a TAPE Sound").set_way(m);
     s
 }
 
@@ -67,7 +67,7 @@ fn sound_on(m: Way) -> Sound {
 /// under an AMP route: tape_musical_ui_test).
 fn live_on(m: Way) -> Sound {
     let mut s = sound_on(m);
-    s.params.tape.tape = 0.3;
+    s.params.tape_mut().expect("a TAPE Sound").tape = 0.3;
     s.mod_state = Default::default();
     s
 }

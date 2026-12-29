@@ -309,7 +309,7 @@ fn routes(snd: &Sound, ctx: &SlotCtx, demo: PartMode) -> Vec<String> {
             out.push(format!("{} → {} (audio rate)", op.name(), to.join(", ")));
         }
     }
-    if snd.engine() == EngineType::Va && snd.params.va.stability < 1.0 {
+    if snd.engine() == EngineType::Va && snd.params.va().stability < 1.0 {
         out.push(format!(
             "STABILITY {}: the oscillators drift (127 holds them steady)",
             shown(snd, ctx, ParamAddr::new(BlockRef::Va, VaParams::STAB))
@@ -351,7 +351,7 @@ fn op(snd: &Sound, ctx: &SlotCtx, o: Op) -> String {
     if get(snd, at(AlgoOpParams::LEVEL)) == 0.0 {
         return "(OFF)".into();
     }
-    match snd.params.algo.kinds().get(o.index()) {
+    match snd.params.algo().kinds().get(o.index()) {
         OpKind::Formant => {
             return format!(
                 "(FORMANT {}, BANDWIDTH {}, SLOT {}, RATIO {}, LEVEL {})",
@@ -407,14 +407,14 @@ fn engine(snd: &Sound, ctx: &SlotCtx) -> Vec<Fact> {
                 v.push(oscs.join(" · "));
             }
             // NOISE once its LEVEL is up
-            if snd.params.va.noise > 0.0 {
+            if snd.params.va().noise > 0.0 {
                 let n = page(snd, ctx, &VA_NOISE, |_| true);
                 v.push(format!("NOISE {}", n.join(" · ")));
             }
             vec![("VIRTUAL ANALOG", v)]
         }
         EngineType::Modal => {
-            let mode = snd.params.modal.mode;
+            let mode = snd.params.modal().mode;
             let m = |id| ParamAddr::new(BlockRef::Modal, id);
             let exc: Vec<String> = page_cells(ModalPage::Exciter, mode)
                 .into_iter()
@@ -434,7 +434,7 @@ fn engine(snd: &Sound, ctx: &SlotCtx) -> Vec<Fact> {
             vec![("MODAL", vec![model, macros.join(" · ")])]
         }
         EngineType::Algo => {
-            let (alg_a, alg_b) = snd.params.algo.algs();
+            let (alg_a, alg_b) = snd.params.algo().algs();
             let alg = alg_a.algorithm();
             let a = |id| ParamAddr::new(BlockRef::Algo, id);
             let mut head = format!("ALGORITHM {}", shown(snd, ctx, a(AlgoParams::ALG_A)));
@@ -446,7 +446,7 @@ fn engine(snd: &Sound, ctx: &SlotCtx) -> Vec<Fact> {
                 );
             }
             // Every slotted formant operator follows VOWEL.
-            if snd.params.algo.kinds().any_formant() {
+            if snd.params.algo().kinds().any_formant() {
                 head += &format!(" · VOWEL {}", shown(snd, ctx, a(AlgoParams::VOWEL)));
             }
             let carriers: Vec<String> = Op::ALL
@@ -489,6 +489,7 @@ pub fn about(snd: &Sound, demo: PartMode) -> Vec<Fact> {
         EngineType::Algo => "FM ALGO",
         EngineType::Drum => "DRUM",
         EngineType::Tape => "TAPE",
+        EngineType::Prism => "PRISM",
     };
     let mut v: Vec<Fact> = vec![("ENGINE", vec![name.into()])];
     v.extend(engine(snd, &ctx));

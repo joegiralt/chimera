@@ -122,13 +122,17 @@ fn a_stepped_cc_keeps_the_page_as_a_turn_does() {
     use chimera_core::ui::midi::ramp::bin;
     let on_op_a = || {
         let mut s = Sound::plain_init(EngineType::Algo);
-        s.params.algo.try_set_kind(0, OpKind::Formant).unwrap();
+        s.params
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(0, OpKind::Formant)
+            .unwrap();
         let mut b = Bench::new(s);
         screen::to_osc(&mut b.ui);
         screen::to_osc_sub(&mut b.ui, &ALGO_OP_PAGES[0]);
         b
     };
-    let kind = |b: &Bench| b.ui.project().part(P1).sound.params.algo.kinds().get(0);
+    let kind = |b: &Bench| b.ui.project().part(P1).sound.params.algo().kinds().get(0);
     let chain = |b: &Bench| PartChain::of(&b.ui.project().part(P1).sound);
     let mut turned = on_op_a();
     assert_eq!(chain(&turned), PartChain::AlgoFormant);

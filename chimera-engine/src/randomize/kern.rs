@@ -105,35 +105,43 @@ pub fn roll(s: &mut Sound, r: &Randomize) {
     let g = |dim| Rng::new(r.seed.get(), dim);
     if r.osc != Amount::OFF {
         let n = r.osc.get();
-        match e {
-            EngineType::Algo => algo_osc(&mut p.algo, n, &mut g(1)),
-            EngineType::Va => va_osc(&mut p.va, n, &mut g(1)),
-            EngineType::Modal => modal_osc(&mut p.modal, n, &mut g(1)),
-            // A sample's own pitch and place: nothing safe to roll. DRUM's
-            // knobs are its pads' (`roll_kit`).
-            EngineType::Tape | EngineType::Drum => {}
+        if let Some(algo) = p.algo_mut() {
+            algo_osc(algo, n, &mut g(1));
+        } else if let Some(va) = p.va_mut() {
+            va_osc(va, n, &mut g(1));
+        } else if let Some(modal) = p.modal_mut() {
+            modal_osc(modal, n, &mut g(1));
         }
+        // TAPE: a sample's own pitch and place, nothing safe to roll.
+        // DRUM's knobs are its pads' (`roll_kit`).
     }
     if let Some(f) = row(r.env, [Family::Pluck, Family::Pad, Family::Any]) {
         let g = &mut g(2);
         match e {
-            EngineType::Algo => algo_env(&mut p.algo, f, g),
+            EngineType::Algo => {
+                if let Some(algo) = p.algo_mut() {
+                    algo_env(algo, f, g);
+                }
+            }
             EngineType::Modal => {
-                p.modal.damp = g.range(f.pick((0.25, 0.5), (0.6, 0.9), (0.25, 0.9)))
+                if let Some(modal) = p.modal_mut() {
+                    modal.damp = g.range(f.pick((0.25, 0.5), (0.6, 0.9), (0.25, 0.9)));
+                }
             }
             // ENV 1 into VCA is their amp (`Sound::plain_init`).
             EngineType::Va | EngineType::Tape => amp_env(&mut p.envelopes[0], f, g),
             // Its machines carry their own decays: no amp to roll yet.
-            EngineType::Drum => {}
+            // PRISM's are its tones' (a later step).
+            EngineType::Drum | EngineType::Prism => {}
         }
     }
     if r.tone != Amount::OFF {
         let (n, g) = (r.tone.get(), &mut g(3));
         filter(&mut p.filter, n, e == EngineType::Modal, g);
-        match e {
-            EngineType::Algo => algo_tone(&mut p.algo, n, g),
-            EngineType::Modal => modal_tone(&mut p.modal, n, g),
-            EngineType::Va | EngineType::Tape | EngineType::Drum => {}
+        if let Some(algo) = p.algo_mut() {
+            algo_tone(algo, n, g);
+        } else if let Some(modal) = p.modal_mut() {
+            modal_tone(modal, n, g);
         }
     }
     if r.mods != Amount::OFF {
@@ -442,10 +450,10 @@ fn mods(p: &mut crate::params::ParamSnapshot, m: &mut ModState, n: u8, g: &mut R
         FixedCol::Q,
         g.int([(0, 0), (0, 15), (0, 30)][i]),
     );
-    if p.engine() == EngineType::Modal {
-        p.modal.ens_depth = g.range((0.0, 0.25 * f32::from(n)));
-        p.modal.ens_rate = g.range((0.1, 0.6));
+    if let Some(modal) = p.modal_mut() {
+        modal.ens_depth = g.range((0.0, 0.25 * f32::from(n)));
+        modal.ens_rate = g.range((0.1, 0.6));
         // The ensemble's detuned copies cancel the strike: a touch of it only.
-        p.modal.ens_mix = g.range((0.0, 0.1 * f32::from(n)));
+        modal.ens_mix = g.range((0.0, 0.1 * f32::from(n)));
     }
 }

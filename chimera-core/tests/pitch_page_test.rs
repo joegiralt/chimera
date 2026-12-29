@@ -44,10 +44,11 @@ fn pitch_fine_steal_time_and_snap_on_a_to_e_and_f_free() {
 #[test]
 fn snap_musical_steps_pitch_on_every_engine() {
     use chimera_core::params::Snap;
-    // DRUM has no PIT page: its pitch is its pads'.
+    // DRUM has no PIT page: its pitch is its pads'. PRISM's comes with
+    // its TONES pages (PRISM Task 7).
     for engine in EngineType::ALL
         .into_iter()
-        .filter(|&e| e != EngineType::Drum)
+        .filter(|&e| !matches!(e, EngineType::Drum | EngineType::Prism))
     {
         let mut ui = crate::screen::stack_ui();
         load_init(&mut ui, engine);
@@ -68,10 +69,11 @@ fn snap_musical_steps_pitch_on_every_engine() {
 #[test]
 fn steal_and_glide_time_turn() {
     use chimera_core::params::Steal;
-    // DRUM has no PIT page: its pitch is its pads'.
+    // DRUM has no PIT page: its pitch is its pads'. PRISM's comes with
+    // its TONES pages (PRISM Task 7).
     for engine in EngineType::ALL
         .into_iter()
-        .filter(|&e| e != EngineType::Drum)
+        .filter(|&e| !matches!(e, EngineType::Drum | EngineType::Prism))
     {
         let mut ui = crate::screen::stack_ui();
         load_init(&mut ui, engine);
@@ -90,10 +92,11 @@ fn steal_and_glide_time_turn() {
 
 #[test]
 fn both_engines_reach_the_pitch_page_and_turn_it() {
-    // DRUM has no PIT page: its pitch is its pads'.
+    // DRUM has no PIT page: its pitch is its pads'. PRISM's comes with
+    // its TONES pages (PRISM Task 7).
     for engine in EngineType::ALL
         .into_iter()
-        .filter(|&e| e != EngineType::Drum)
+        .filter(|&e| !matches!(e, EngineType::Drum | EngineType::Prism))
     {
         let mut ui = crate::screen::stack_ui();
         load_init(&mut ui, engine);

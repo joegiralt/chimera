@@ -451,7 +451,12 @@ fn the_rendered_page_keeps_its_arc_clear_of_the_value() {
     let mut ui = stack_ui();
     load_init(&mut ui, chimera_core::params::EngineType::Algo);
     let sound = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound;
-    sound.params.algo.try_set_kind(0, OpKind::Formant).unwrap();
+    sound
+        .params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(0, OpKind::Formant)
+        .unwrap();
     to_osc(&mut ui);
     to_osc_sub(&mut ui, &ALGO_FORMANT);
     let left = components::gauge_left(&ARC).unwrap() - components::GAUGE_GAP;

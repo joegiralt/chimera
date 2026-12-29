@@ -51,7 +51,7 @@ impl UiState {
         self.mix_held = controls.edges(ButtonId::Mix).down;
         let rev = self.project.rev();
         let model = |ui: &Self| {
-            let t = &ui.project.part(ui.active_part).sound.params.tape;
+            let t = ui.project.part(ui.active_part).sound.params.tape();
             (t.machine(), t.direction)
         };
         let was = model(self);
@@ -67,7 +67,7 @@ impl UiState {
                 .filter(|&&e| controls.encoder_delta(e) != 0);
             let now = model(self);
             // At most a MODEL turn's writes (`walk::tape_writes_in`).
-            let t = &self.project.part(self.active_part).sound.params.tape;
+            let t = self.project.part(self.active_part).sound.params.tape();
             let defaults = if now != was {
                 let turn = held::TapeTurn::Model(now.0);
                 crate::bank2::ui_door(|u| u.tape_writes(turn, t)).unwrap_or(0)
@@ -440,6 +440,8 @@ impl UiState {
                     let n = self.sel_route.index() as i32 + i32::from(delta);
                     let last = RouteId::ALL.len() as i32 - 1;
                     self.select_route(RouteId::ALL[n.clamp(0, last) as usize]);
+                } else if let View::Prism { cell, .. } = v {
+                    crate::bank2::prism::turn(self, cell, delta);
                 } else if let Some(a) = v.addr() {
                     // A fine turn changes the step, never the guards.
                     if self.turn_window(at, a, delta, shift)
@@ -473,7 +475,9 @@ impl UiState {
                     self.select_pad(at, pad.prev());
                     self.pad_edited();
                 }
-            // MIX + Plus/Minus: prime/un-prime parameter for modulation
+            // MIX + MINUS / PLUS on a tone's page: bank 2's.
+            } else if def.edits_tone() && crate::bank2::prism::keys(self, controls) {
+                // MIX + Plus/Minus: prime/un-prime parameter for modulation
             } else if shift {
                 let at = self.active_part;
                 let plus = controls.button_state(ButtonId::Plus) == ButtonState::Pressed;

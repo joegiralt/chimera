@@ -61,6 +61,10 @@ pub fn view(def: &BlockDef, i: usize, ctx: &SlotCtx) -> View {
         SlotBinding::SelectOp => View::SelectOp,
         SlotBinding::SelectPad => View::SelectPad,
         SlotBinding::SelectRoute => View::SelectRoute,
+        SlotBinding::Prism(cell) => View::Prism {
+            cell,
+            label: slot.label(),
+        },
         SlotBinding::Legacy(fmt) => View::Legacy {
             label: slot.label(),
             fmt: *fmt,
@@ -90,6 +94,17 @@ pub fn view(def: &BlockDef, i: usize, ctx: &SlotCtx) -> View {
             slot.label(),
             slot.format(),
         ),
+        SlotBinding::SelectedTone(id, half) => match ctx.prism.sel {
+            crate::ui::prism::ToneSel::One(tone) => param(
+                ParamAddr::new(half.block(tone), id),
+                slot.label(),
+                slot.format(),
+            ),
+            crate::ui::prism::ToneSel::All => View::Prism {
+                cell: crate::ui::prism::PrismCell::All(id, half),
+                label: slot.label(),
+            },
+        },
         SlotBinding::PadFilterPanel(k) => match filter_panel::knob(ctx.pad_kind, k) {
             Some(&PanelKnob {
                 target: PanelTarget::Filter(id),

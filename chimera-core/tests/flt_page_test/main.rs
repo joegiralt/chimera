@@ -61,12 +61,13 @@ fn on_flt(ct: EngineType) -> UiState {
     let p = ui.params_mut();
     p.filter.cutoff = 2000.0;
     p.lfos[0].depth = 1.0; // INIT's is the wheel, at rest
-    p.algo
-        .try_set_kind(
+    if let Some(algo) = p.algo_mut() {
+        algo.try_set_kind(
             0,
             chimera_core::dsp::algo::kinds::OpKind::Table(WaveId::SAW),
         )
         .unwrap();
+    }
     for _ in 0..flt_node(ct) {
         feed(&mut ui, Input::press(ButtonId::Plus));
     }

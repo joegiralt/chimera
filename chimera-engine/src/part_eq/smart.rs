@@ -107,9 +107,11 @@ impl PartKind {
     pub const fn of(e: EngineType) -> PartKind {
         match e {
             EngineType::Drum => PartKind::Drum,
-            EngineType::Algo | EngineType::Modal | EngineType::Tape | EngineType::Va => {
-                PartKind::Tonal
-            }
+            EngineType::Algo
+            | EngineType::Modal
+            | EngineType::Tape
+            | EngineType::Va
+            | EngineType::Prism => PartKind::Tonal,
         }
     }
 }

@@ -52,7 +52,7 @@ fn pages_adapt_to_formant_kinds() {
     let mut ui = on_op1();
     feed(&mut ui, Input::turn(EncoderId::A, 16));
     assert_eq!(
-        ui.project().part(P0).sound.params.algo.kinds().get(0),
+        ui.project().part(P0).sound.params.algo().kinds().get(0),
         OpKind::Formant
     );
     assert_eq!(chain(&ui), PartChain::AlgoFormant);
@@ -75,7 +75,11 @@ fn pages_adapt_to_formant_kinds() {
 #[test]
 fn nois_dims_what_it_ignores() {
     let mut s = Sound::init(EngineType::Algo);
-    s.params.algo.try_set_kind(0, OpKind::Noise).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(0, OpKind::Noise)
+        .unwrap();
     for id in [
         AlgoOpParams::COARSE,
         AlgoOpParams::FINE,
@@ -95,7 +99,11 @@ fn nois_dims_what_it_ignores() {
         assert!(!dimmed(addr(Op::A, id), &s), "{id:?}");
     }
     // A formant has no RES; a table has none of the formant cells.
-    s.params.algo.try_set_kind(0, OpKind::Formant).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(0, OpKind::Formant)
+        .unwrap();
     assert!(dimmed(addr(Op::A, AlgoOpParams::RES), &s));
     assert!(!dimmed(addr(Op::A, AlgoOpParams::SKIRT), &s));
     assert!(dimmed(addr(Op::B, AlgoOpParams::VSLOT), &s));

@@ -7,9 +7,17 @@ use super::*;
 /// A's WAVE up from FRMT is refused, and stays (a turn shows it dimmed).
 fn budget_full() -> Sound {
     let mut s = Sound::plain_init(EngineType::Algo);
-    s.params.algo.try_set_kind(0, OpKind::Formant).unwrap();
+    s.params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(0, OpKind::Formant)
+        .unwrap();
     for i in 1..OPS {
-        s.params.algo.try_set_kind(i, OpKind::Noise).unwrap();
+        s.params
+            .algo_mut()
+            .expect("an ALGO Sound")
+            .try_set_kind(i, OpKind::Noise)
+            .unwrap();
     }
     s
 }
@@ -17,7 +25,7 @@ fn budget_full() -> Sound {
 #[test]
 fn stepped_cc_past_the_formant_budget_is_refused_as_a_turn() {
     let full = ToastStep::Show(Line::new("FORMANT BUDGET FULL"));
-    let kind = |b: &Bench| b.ui.project().part(P1).sound.params.algo.kinds().get(0);
+    let kind = |b: &Bench| b.ui.project().part(P1).sound.params.algo().kinds().get(0);
     let mut b = Bench::new(budget_full());
     b.map(P1, 31, WAVE_A);
     b.ui.step_toast(60_000);

@@ -165,7 +165,7 @@ const TAPE: bool = cfg!(feature = "master-tape");
 /// A16 ∪ A17 as the bench plays it: the costliest voice (909).
 fn a16_a17_sound() -> ParamSnapshot {
     let mut p = ParamSnapshot::for_engine(EngineType::Algo);
-    p.algo = a16_a17();
+    *p.algo_mut().expect("an ALGO Sound") = a16_a17();
     p
 }
 
@@ -210,7 +210,7 @@ fn routes(r: &[(ModSource, chimera_core::addr::ParamAddr, i8)]) -> ModState {
 
 fn tape_sound(model: chimera_core::dsp::tape_engine::TapeModel) -> ParamSnapshot {
     let mut p = ParamSnapshot::for_engine(EngineType::Tape);
-    p.tape.machine = TapeMachine::of(model);
+    p.tape_mut().expect("a TAPE Sound").machine = TapeMachine::of(model);
     p
 }
 

@@ -4,13 +4,14 @@
 use super::*;
 
 /// The areas a build may bench, each with its feature's state.
-pub(super) const AREAS: [(bool, &str); 6] = [
+pub(super) const AREAS: [(bool, &str); 7] = [
     (cfg!(feature = "bench-algo"), "ALGO"),
     (cfg!(feature = "bench-routing"), "ROUTING"),
     (cfg!(feature = "bench-memory"), "MEMORY"),
     (cfg!(feature = "bench-stress"), "STRESS"),
     (cfg!(feature = "bench-orbit"), "ORBIT"),
     (cfg!(feature = "bench-tape"), "TAPE"),
+    (cfg!(feature = "bench-prism"), "PRISM"),
 ];
 
 /// The build's areas, its silicon and clock: the report's first line.
@@ -74,6 +75,8 @@ pub(super) fn algo_pages(
     reverb_pages(&mut rig, rec, clocks);
     #[cfg(feature = "bench-orbit")]
     orbit_pages(&mut rig, rec, clocks);
+    #[cfg(feature = "bench-prism")]
+    prism_pages(&mut rig, rec, clocks);
     let _ = (&mut rig, rec, proj_crc);
 }
 

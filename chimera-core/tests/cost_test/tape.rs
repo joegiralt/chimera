@@ -44,14 +44,16 @@ fn tape_bills_each_model() {
     ] {
         for reversed in [false, true] {
             let mut p = tape_sound(w.machine().model());
-            p.tape.set_way(w);
+            p.tape_mut().expect("a TAPE Sound").set_way(w);
             if reversed {
-                (p.tape.start, p.tape.end) = (1.0, 0.0);
+                let settings = p.tape_mut().expect("a TAPE Sound");
+                (settings.start, settings.end) = (1.0, 0.0);
             }
             // TAPE and AGE each stored 0, 0.5, and routed at 0.
             for (tape, tape_routed, t) in [(0.0, false, 0), (0.5, false, 10), (0.0, true, 10)] {
                 for (age, age_routed, a) in [(0.0, false, 0), (0.5, false, 30), (0.0, true, 30)] {
-                    (p.tape.tape, p.tape.age) = (tape, age);
+                    let settings = p.tape_mut().expect("a TAPE Sound");
+                    (settings.tape, settings.age) = (tape, age);
                     let mut r = Vec::new();
                     if tape_routed {
                         r.push((ModSource::Lfo1, on(TapeEngineParams::TAPE), 64));
@@ -80,7 +82,8 @@ fn tape_bills_each_model() {
                 );
             }
             for (stored, want, extra) in [(0.0, off, 0), (0.5, both, 40)] {
-                (p.tape.tape, p.tape.age) = (stored, stored);
+                let settings = p.tape_mut().expect("a TAPE Sound");
+                (settings.tape, settings.age) = (stored, stored);
                 let voice = Voice::cost(&p, &ModState::new()).0;
                 assert_eq!(voice, bill + extra + 83, "{w:?} at {stored}");
                 assert_eq!(at(voice), want, "{w:?} at {stored}");
@@ -120,10 +123,11 @@ fn stretch_bills_by_type() {
         (StretchType::Grain, 945, [5, 4, 5, 5], [5, 3, 5, 5]),
     ] {
         let mut p = tape_sound(TapeModel::Stretch);
-        p.tape.machine = TapeMachine::Stretch;
-        p.tape.kind = kind;
+        p.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Stretch;
+        p.tape_mut().expect("a TAPE Sound").kind = kind;
         for (stored, want, extra) in [(0.0, off, 0), (0.5, both, 40)] {
-            (p.tape.tape, p.tape.age) = (stored, stored);
+            let settings = p.tape_mut().expect("a TAPE Sound");
+            (settings.tape, settings.age) = (stored, stored);
             let voice = Voice::cost(&p, &ModState::new()).0;
             assert_eq!(voice, bill + extra + 83, "{kind:?} at {stored}");
             assert_eq!(at(voice), want, "{kind:?} at {stored}");
@@ -162,9 +166,10 @@ fn a_streamed_note_bills_its_reading() {
         (Way::Tron, [7, 6, 7, 7], [7, 5, 7, 7]),
     ] {
         let mut sound = tape_sound(TapeModel::Walk);
-        sound.tape.set_way(way);
+        sound.tape_mut().expect("a TAPE Sound").set_way(way);
         for (stored, want) in [(0.0, off), (0.5, both)] {
-            (sound.tape.tape, sound.tape.age) = (stored, stored);
+            let settings = sound.tape_mut().expect("a TAPE Sound");
+            (settings.tape, settings.age) = (stored, stored);
             let voice = Voice::cost(&sound, &ModState::new()) + COST_STREAM;
             assert_eq!(at(voice.0), want, "{way:?} streamed at {stored}");
         }

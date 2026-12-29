@@ -148,7 +148,7 @@ fn into_the_filter(p: &ParamSnapshot, note: u8, blocks: usize) -> Vec<f32> {
     let id = Some(src.id);
     let mut pool = SymPool::boxed();
     let mut e = EngineSlot::new(SlotKind::of(p));
-    let live = AlgoLive::from_params(&p.algo);
+    let live = AlgoLive::from_params(p.algo());
     let (mut slot, scale) = (VoiceFx::new(), p.engine().fx_scale());
     let mut out = Vec::with_capacity(blocks * BLOCK_SIZE);
     for b in 0..blocks {

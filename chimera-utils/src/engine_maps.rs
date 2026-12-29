@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The factory controller maps (ADR 0323): one flat map an engine, named
-//! after it (ALGO, MODAL, VA, TAPE, DRUM), written through the firmware's
+//! after it (ALGO, MODAL, VA, TAPE, DRUM, PRISM), written through the firmware's
 //! own `ctl::save` from the param tables, so they can't drift. The cells
 //! every engine reads come first, each on the same CC in every map; then
 //! the engine's own cells. CCs are those a binding may take, less ADR
@@ -16,7 +16,7 @@ use std::ops::ControlFlow;
 use std::path::Path;
 
 use chimera_core::ui::mod_grid::block_name;
-use chimera_engine::addr::{BlockRef, Op, ParamAddr};
+use chimera_engine::addr::{BlockRef, Op, ParamAddr, Tone};
 use chimera_engine::block::{Motion, ParamId};
 use chimera_engine::dsp::modulator::{EnvSlot, LfoSlot};
 use chimera_engine::dsp::tape_engine::machine::MACHINES;
@@ -30,13 +30,32 @@ use chimera_hal::store::{Dir, FileName, ReadSink, Store, StoreError};
 use chimera_hal::testkit::MemStore;
 
 /// The engines with a factory map, in the pack's order.
-pub const ENGINES: [EngineType; 5] = [
+pub const ENGINES: [EngineType; 6] = [
     EngineType::Algo,
     EngineType::Modal,
     EngineType::Va,
     EngineType::Tape,
     EngineType::Drum,
+    EngineType::Prism,
 ];
+
+/// PRISM's most-played cells of a tone, in play order: its wave, level
+/// and pitch, its filter and the amp's ends. Eight, not the plan's ten:
+/// the 51 common rows and 40 would pass the 86 CCs a map can take; PAN
+/// and FINE, set once, are NRPN's.
+const PRISM_CELLS: [ParamId; 8] = {
+    use chimera_engine::dsp::prism::params::ToneParams;
+    [
+        ToneParams::WAVE,
+        ToneParams::LEVEL,
+        ToneParams::COARSE,
+        ToneParams::CUTOFF,
+        ToneParams::RESO,
+        ToneParams::F_ENV,
+        ToneParams::A_ATK,
+        ToneParams::A_REL,
+    ]
+};
 
 /// MIDI's undefined CCs: the first a factory map takes.
 const UNDEFINED: [u8; 40] = [
@@ -143,8 +162,9 @@ fn fill() -> Vec<Mappable> {
 }
 
 /// Engine `e`'s own cells, in table order (ALGO: its voice, then
-/// operators A to F). DRUM's pads and kit are no `Mappable` cells: its
-/// map's own rows are the master FX a DRUM Part plays into.
+/// operators A to F; PRISM: `PRISM_CELLS`, tone A's then B's). DRUM's
+/// pads and kit are no `Mappable` cells: its map's own rows are the
+/// master FX a DRUM Part plays into.
 fn own(e: EngineType) -> Vec<Mappable> {
     match e {
         // The voice, then each operator cell across the six operators, so
@@ -162,6 +182,14 @@ fn own(e: EngineType) -> Vec<Mappable> {
         EngineType::Modal => cells_of(BlockRef::Modal).collect(),
         EngineType::Va => cells_of(BlockRef::Va).collect(),
         EngineType::Tape => cells_of(BlockRef::TapeEngine).collect(),
+        EngineType::Prism => Tone::ALL
+            .into_iter()
+            .flat_map(|tone| {
+                PRISM_CELLS.into_iter().filter_map(move |param| {
+                    Mappable::new(ParamAddr::new(BlockRef::PrismTone(tone), param))
+                })
+            })
+            .collect(),
         EngineType::Drum => [
             BlockRef::Chorus,
             BlockRef::Delay,
@@ -201,6 +229,7 @@ pub fn name(e: EngineType) -> SoundName {
         EngineType::Va => "VA",
         EngineType::Tape => "TAPE",
         EngineType::Drum => "DRUM",
+        EngineType::Prism => "PRISM",
     };
     SoundName::new(n).expect("a map name")
 }
@@ -370,6 +399,38 @@ mod tests {
                 assert_eq!(b.feedback, Feedback::Off);
                 assert!(!built_in(b.target.addr()));
             }
+        }
+    }
+
+    /// PRISM's own rows: eight cells a tone, tone A's before B's, all on
+    /// the map.
+    #[test]
+    fn prism_maps_eight_cells_a_tone() {
+        use chimera_engine::dsp::prism::params::ToneParams;
+        assert!(ENGINES.contains(&EngineType::Prism), "PRISM has a map");
+        let cells = [
+            ToneParams::WAVE,
+            ToneParams::LEVEL,
+            ToneParams::COARSE,
+            ToneParams::CUTOFF,
+            ToneParams::RESO,
+            ToneParams::F_ENV,
+            ToneParams::A_ATK,
+            ToneParams::A_REL,
+        ];
+        let want: Vec<ParamAddr> = Tone::ALL
+            .iter()
+            .flat_map(|&tone| cells.map(|param| ParamAddr::new(BlockRef::PrismTone(tone), param)))
+            .collect();
+        let got: Vec<ParamAddr> = own(EngineType::Prism)
+            .iter()
+            .map(|cell| cell.addr())
+            .collect();
+        assert_eq!(got, want);
+        let prism = map(EngineType::Prism);
+        for addr in &want {
+            let cell = Mappable::new(*addr).unwrap();
+            assert!(prism.position(cell).is_some(), "{addr:?} off the map");
         }
     }
 

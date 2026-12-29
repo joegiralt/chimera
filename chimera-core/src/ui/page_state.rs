@@ -35,13 +35,14 @@ impl UiState {
         }
         .on_kit(self.project.kit(self.active_part), pad);
         let base =
-            view::SourceState::of(&sound.params.tape, sound.source_ref(), self.project.pool())
+            view::SourceState::of(sound.params.tape(), sound.source_ref(), self.project.pool())
                 .tape_routed(view::tape_routed(sound));
-        let ctx = SlotCtx {
+        let mut ctx = SlotCtx {
             heads: view::heads_hint(&self.project, self.active_part),
             ..ctx.on_source(self.src.state(self.active_part, base, &self.project))
         }
         .on_route(self.sel_route);
+        ctx.prism = self.prism.view();
         let ctx = match PartChain::of(sound) {
             PartChain::Drum => ctx.on_drum(),
             PartChain::Algo
@@ -50,7 +51,8 @@ impl UiState {
             | PartChain::AlgoOpsFormant
             | PartChain::Modal
             | PartChain::Tape
-            | PartChain::Va => ctx,
+            | PartChain::Va
+            | PartChain::Prism => ctx,
         };
         match self.loc.orbit() {
             Some(o) => ctx.on_ring(o.ring()),
@@ -62,6 +64,8 @@ impl UiState {
     pub(super) fn enter_page(&mut self) {
         self.src.leave();
         self.page = PageKey::from_location(self.loc, self.page_def(), self.sel_op);
+        // ALL's cells read what they moved on this page.
+        self.prism.all = crate::ui::prism::all::AllShift::NEW;
         self.snap_display();
         self.renderer.orbit_cursor.snap(self.orbit.cursor as f32);
     }

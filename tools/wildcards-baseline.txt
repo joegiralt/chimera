@@ -116,7 +116,7 @@ chimera-core/tests/midi_ui_door_test.rs 1
 chimera-core/tests/mixer_page_test.rs 3
 chimera-core/tests/modal_resonator_test/damp.rs 3
 chimera-core/tests/modal_resonator_test/tuning.rs 2
-chimera-core/tests/modulatable_test.rs 3
+chimera-core/tests/modulatable_test.rs 2
 chimera-core/tests/nav_test.rs 2
 chimera-core/tests/nrpn_chart_test.rs 1
 chimera-core/tests/orbit_capture_test.rs 1
@@ -193,7 +193,6 @@ chimera-engine/src/dsp/voice/cost.rs 2
 chimera-engine/src/dsp/voice/gate.rs 2
 chimera-engine/src/dsp/voice/note.rs 6
 chimera-engine/src/dsp/voice_fx/mod.rs 1
-chimera-engine/src/instrument/steal.rs 1
 chimera-engine/src/lfo_glyph/draw.rs 2
 chimera-engine/src/lfo_glyph/mod.rs 2
 chimera-engine/src/midi_in.rs 1

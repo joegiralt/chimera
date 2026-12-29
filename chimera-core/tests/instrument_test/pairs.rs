@@ -105,7 +105,7 @@ fn a_mode_switch_bills_sounding_tails_at_their_own_model() {
     use chimera_core::dsp::modal::ResonatorMode;
     let voice = |mode| {
         let mut p = ParamSnapshot::for_engine(EngineType::Modal);
-        p.modal.mode = mode;
+        p.modal_mut().expect("a MODAL Sound").mode = mode;
         chimera_core::dsp::voice::Voice::cost(&p, &ModState::new())
     };
     let (sym, string) = (
@@ -114,7 +114,11 @@ fn a_mode_switch_bills_sounding_tails_at_their_own_model() {
     );
     let mut shared = AudioShared::default();
     *shared.parts[0].params = ParamSnapshot::for_engine(EngineType::Modal);
-    shared.parts[0].params.modal.mode = ResonatorMode::Sympathetic;
+    shared.parts[0]
+        .params
+        .modal_mut()
+        .expect("a MODAL Sound")
+        .mode = ResonatorMode::Sympathetic;
     let mut rig = Rig::rev_v();
     let tails = [48, 52, 55];
     for n in tails {
@@ -133,7 +137,11 @@ fn a_mode_switch_bills_sounding_tails_at_their_own_model() {
         })
         .collect();
     assert_eq!(tail_voices.len(), tails.len());
-    shared.parts[0].params.modal.mode = ResonatorMode::String;
+    shared.parts[0]
+        .params
+        .modal_mut()
+        .expect("a MODAL Sound")
+        .mode = ResonatorMode::String;
     // The switch's first block: the tails are one block into their fade.
     rig.block(&shared);
     // Five fill the pool beside the tails: the budget alone decides.
@@ -175,7 +183,11 @@ fn string_blocks(rig: &mut Rig, shared: &AudioShared, blocks: usize, out: &mut V
 fn string_part() -> AudioShared {
     let mut shared = AudioShared::default();
     *shared.parts[0].params = ParamSnapshot::for_engine(EngineType::Modal);
-    shared.parts[0].params.modal.mode = chimera_core::dsp::modal::ResonatorMode::String;
+    shared.parts[0]
+        .params
+        .modal_mut()
+        .expect("a MODAL Sound")
+        .mode = chimera_core::dsp::modal::ResonatorMode::String;
     shared
 }
 

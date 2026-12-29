@@ -48,6 +48,66 @@ impl TryFrom<u8> for Op {
     }
 }
 
+/// A PRISM tone, A to D (chimera#76).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tone {
+    A,
+    B,
+    C,
+    D,
+}
+
+impl Tone {
+    pub const ALL: [Tone; 4] = [Tone::A, Tone::B, Tone::C, Tone::D];
+
+    /// Its place in `ALL`.
+    pub const fn index(self) -> usize {
+        match self {
+            Tone::A => 0,
+            Tone::B => 1,
+            Tone::C => 2,
+            Tone::D => 3,
+        }
+    }
+
+    /// Step through the tones by encoder ticks, held at A and D.
+    pub fn nudged(self, delta: i8) -> Tone {
+        let at = i16::try_from(self.index()).unwrap_or(0) + i16::from(delta);
+        let at = usize::try_from(at.max(0)).unwrap_or(0);
+        Tone::ALL.get(at).copied().unwrap_or(Tone::D)
+    }
+
+    /// Its place as the TONE knob draws it: A 0, D 1.
+    pub const fn normalized(self) -> f32 {
+        match self {
+            Tone::A => 0.0,
+            Tone::B => 1.0 / 3.0,
+            Tone::C => 2.0 / 3.0,
+            Tone::D => 1.0,
+        }
+    }
+
+    /// The next tone, D wrapping to A (MIX + PLUS).
+    pub const fn next(self) -> Tone {
+        match self {
+            Tone::A => Tone::B,
+            Tone::B => Tone::C,
+            Tone::C => Tone::D,
+            Tone::D => Tone::A,
+        }
+    }
+
+    /// The tone before, A wrapping to D (MIX + MINUS).
+    pub const fn prev(self) -> Tone {
+        match self {
+            Tone::A => Tone::D,
+            Tone::B => Tone::A,
+            Tone::C => Tone::B,
+            Tone::D => Tone::C,
+        }
+    }
+}
+
 /// One block instance of a Part voice. Multiple instances of one kind (two
 /// filters) are sub-project 2.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +121,10 @@ pub enum BlockRef {
     Algo,
     /// One Algo operator (`AlgoOpParams`).
     AlgoOp(Op),
+    /// A PRISM tone's TONE block (`dsp::prism::params::ToneParams`).
+    PrismTone(Tone),
+    /// A PRISM tone's TMOD block: envelopes and LFOs (`ModParams`).
+    PrismMod(Tone),
     Filter,
     /// The voice's FX slot (`VoiceFxParams`, ADR 0155).
     VoiceFx,
@@ -117,7 +181,7 @@ pub enum BlockRef {
 }
 
 impl BlockRef {
-    pub const ALL: [BlockRef; 34] = [
+    pub const ALL: [BlockRef; 42] = [
         BlockRef::Modal,
         BlockRef::Algo,
         BlockRef::AlgoOp(Op::A),
@@ -152,6 +216,14 @@ impl BlockRef {
         BlockRef::TapeEngine,
         BlockRef::Va,
         BlockRef::VoiceFx,
+        BlockRef::PrismTone(Tone::A),
+        BlockRef::PrismTone(Tone::B),
+        BlockRef::PrismTone(Tone::C),
+        BlockRef::PrismTone(Tone::D),
+        BlockRef::PrismMod(Tone::A),
+        BlockRef::PrismMod(Tone::B),
+        BlockRef::PrismMod(Tone::C),
+        BlockRef::PrismMod(Tone::D),
     ];
 
     /// The block type's spec table (static; no instance needed).
@@ -162,6 +234,8 @@ impl BlockRef {
             BlockRef::Va => &crate::dsp::va::VA_SPECS,
             BlockRef::Algo => &crate::dsp::algo::params::ALGO_SPECS,
             BlockRef::AlgoOp(_) => &crate::dsp::algo::params::ALGO_OP_SPECS,
+            BlockRef::PrismTone(_) => &crate::dsp::prism::params::PRISM_TONE_SPECS,
+            BlockRef::PrismMod(_) => &crate::dsp::prism::params::PRISM_MOD_SPECS,
             BlockRef::Filter => &crate::params::FILTER_SPECS,
             BlockRef::VoiceFx => &crate::dsp::voice_fx::params::VOICE_FX_SPECS,
             BlockRef::Env(_) => &crate::params::ENV_SPECS,
@@ -193,6 +267,11 @@ impl BlockRef {
     }
 
     /// The selected pad's: its own params or its sound's (ADR 0265, 0269).
+    /// One of a PRISM tone's two blocks.
+    pub const fn is_tone(self) -> bool {
+        matches!(self, BlockRef::PrismTone(_) | BlockRef::PrismMod(_))
+    }
+
     pub const fn is_pad(self) -> bool {
         matches!(
             self,
@@ -214,6 +293,8 @@ impl BlockRef {
             | BlockRef::Va
             | BlockRef::Algo
             | BlockRef::AlgoOp(_)
+            | BlockRef::PrismTone(_)
+            | BlockRef::PrismMod(_)
             | BlockRef::Filter
             | BlockRef::VoiceFx
             | BlockRef::Env(_)
@@ -279,7 +360,11 @@ impl BlockRef {
             | BlockRef::PadAmp
             | BlockRef::PadEnv
             | BlockRef::PadLfo
-            | BlockRef::PadRoute(_) => false,
+            | BlockRef::PadRoute(_)
+            // A single tone is no destination: the matrix reaches a PRISM
+            // Sound's whole-Sound targets and ALL only (PRISM spec).
+            | BlockRef::PrismTone(_)
+            | BlockRef::PrismMod(_) => false,
         }
     }
 }
@@ -288,20 +373,20 @@ impl BlockRef {
 /// so none is left unglided by a knob that never sees it.
 const _: () = {
     const fn knobs_in(specs: &[ParamSpec]) -> bool {
-        let mut i = 0;
-        while i < specs.len() {
-            if specs[i].motion().knob().is_some() {
+        let mut index = 0;
+        while index < specs.len() {
+            if specs[index].motion().knob().is_some() {
                 return true;
             }
-            i += 1;
+            index += 1;
         }
         false
     }
-    let mut b = 0;
-    while b < BlockRef::ALL.len() {
-        let r = BlockRef::ALL[b];
-        assert!(r.in_sound() || !knobs_in(r.specs()));
-        b += 1;
+    let mut index = 0;
+    while index < BlockRef::ALL.len() {
+        let block = BlockRef::ALL[index];
+        assert!(block.in_sound() || !knobs_in(block.specs()));
+        index += 1;
     }
     assert!(!knobs_in(BlockRef::Tempo.specs()));
 };
@@ -356,8 +441,8 @@ impl<'a> core::ops::Deref for BlockView<'a> {
     #[inline]
     fn deref(&self) -> &Self::Target {
         match self {
-            BlockView::Plain(b) => *b,
-            BlockView::Op(o) => o,
+            BlockView::Plain(block) => *block,
+            BlockView::Op(op) => op,
         }
     }
 }

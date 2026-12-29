@@ -47,7 +47,7 @@ fn publish(
 /// The cutoff a voice is handed.
 fn played(e: &Knobs, p: &ParamSnapshot) -> f32 {
     let mut q = p.clone();
-    let mut live = AlgoLive::from_params(&q.algo);
+    let mut live = AlgoLive::from_params(q.algo());
     e.apply(&mut q, &mut live);
     q.filter.get(FilterParams::CUTOFF)
 }
@@ -204,7 +204,7 @@ fn the_window_holds_six_moves() {
     let mut pb = KnobPublisher::new();
     let mut s = Tracked::fresh(Sound::init(EngineType::Modal));
     let a = pb.publish(0, &s, Loads::NONE);
-    let m = &mut s.params.modal;
+    let m = s.params.modal_mut().expect("a MODAL Sound");
     for (i, v) in [
         &mut m.structure,
         &mut m.bright,
@@ -261,7 +261,7 @@ fn a_model_that_moves_a_knob_itself_moves_it() {
     let mut pb = KnobPublisher::new();
     let mut s = Tracked::fresh(Sound::init(EngineType::Tape));
     let d = pb.publish(0, &s, Loads::NONE);
-    s.params.tape.machine = TapeMachine::Scrub;
+    s.params.tape_mut().expect("a TAPE Sound").machine = TapeMachine::Scrub;
     let e = pb.publish(0, &s, Loads::NONE);
     let pos = index(ParamAddr::new(
         BlockRef::TapeEngine,
@@ -283,20 +283,22 @@ fn a_model_that_moves_a_knob_itself_moves_it() {
 fn the_read_plan_reads_what_get_does() {
     use crate::factory::{FACTORY_LEN, factory_sound};
     let mut sounds: alloc::vec::Vec<ParamSnapshot> =
-        [EngineType::Algo, EngineType::Modal, EngineType::Tape]
-            .map(|e| Sound::init(e).params)
-            .into();
+        EngineType::ALL.map(|e| Sound::init(e).params).into();
     sounds.extend((0..FACTORY_LEN).filter_map(|i| factory_sound(i).map(|s| s.params)));
+    // Another engine's knob reads that engine's neutral (ADR 0413).
+    let neutral = EngineType::ALL.map(ParamSnapshot::for_engine);
     for mut p in sounds {
         for end in [None, Some(0.0), Some(1.0)] {
             for k in &KNOBS {
-                if let Some(x) = end {
+                if let (Some(x), Some(mut blk)) = (end, p.block_mut(k.addr.block)) {
                     let v = k.spec.quantize(k.spec.denormalize(x));
-                    p.block_mut(k.addr.block).unwrap().set(k.addr.param, v);
+                    blk.set(k.addr.param, v);
                 }
-                let want = k
-                    .spec
-                    .normalize(p.block(k.addr.block).unwrap().get(k.addr.param));
+                let own = p.block(k.addr.block);
+                let blk = own
+                    .or_else(|| neutral.iter().find_map(|n| n.block(k.addr.block)))
+                    .unwrap();
+                let want = k.spec.normalize(blk.get(k.addr.param));
                 let got = k.read(&p);
                 assert!(
                     (got - want).abs() <= 1e-6,

@@ -234,7 +234,7 @@ mod tests {
     fn bowed_dims_structure_and_its_column() {
         let modal = |id| ParamAddr::new(BlockRef::Modal, id);
         let mut s = Sound::init(EngineType::Modal);
-        s.params.modal.mode = ResonatorMode::Bowed;
+        s.params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Bowed;
         assert!(dimmed(modal(ModalParams::STRUCTURE), &s));
         for id in MACROS.into_iter().skip(1).chain([ModalParams::MODE]) {
             assert!(!dimmed(modal(id), &s), "{id:?}");
@@ -253,7 +253,7 @@ mod tests {
             0b1 << FIXED_COLS,
             "STRUCTURE, the first registry column"
         );
-        s.params.modal.mode = ResonatorMode::String;
+        s.params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
         assert_eq!(inert_dests(&m, &s), 0);
     }
 }

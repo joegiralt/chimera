@@ -155,6 +155,39 @@ fn teal([red, green, blue]: Rgb) -> bool {
     green > 150 && blue > 150 && red < 170
 }
 
+/// Columns further apart than this are not one value.
+const GAP: i32 = 4;
+
+/// Where a cell's value ends: its first run of lit columns, so what a page
+/// draws beside the value (PRISM ALL's bars) is not taken for more value.
+fn value_end(points: &[ScreenPoint]) -> Option<i32> {
+    let mut columns: Vec<i32> = points.iter().map(|point| point.x).collect();
+    columns.sort_unstable();
+    columns.dedup();
+    let first = *columns.first()?;
+    let run = columns
+        .windows(2)
+        .take_while(|pair| pair[1] - pair[0] <= GAP);
+    Some(run.last().map_or(first, |pair| pair[1]))
+}
+
+/// The spot nearest `want`, inside the cell at `left`, where a disc and a
+/// pixel round it cover nothing drawn; None when there is none.
+fn clear_spot(screen: &Screen, want: ScreenPoint, left: i32) -> Option<ScreenPoint> {
+    let reach = DISC / 2 + 1;
+    let covers = |at: &ScreenPoint| {
+        let xs = at.x - reach..at.x + reach + 1;
+        !screen
+            .lit(xs, at.y - reach..at.y + reach + 1, faint)
+            .is_empty()
+    };
+    let mut spots: Vec<ScreenPoint> = (left + reach..=want.x + 2)
+        .flat_map(|x| (want.y - 4..=want.y + 4).map(move |y| ScreenPoint { x, y }))
+        .collect();
+    spots.sort_by_key(|at| (at.x - want.x).pow(2) + (at.y - want.y).pow(2));
+    spots.into_iter().find(|at| !covers(at))
+}
+
 /// The mean of some points; None of none.
 fn centre(points: &[ScreenPoint]) -> Option<(f64, f64)> {
     let (mut x, mut y, mut count) = (0.0, 0.0, 0.0);
@@ -416,18 +449,22 @@ fn cells(screen: &Screen, frame: Frame) -> Vec<Marker> {
             if screen.lit(left..left + 66, label.clone(), bright).len() <= 12 {
                 return None;
             }
-            let end =
-                rightmost(&screen.lit(left..left + 72, value.clone(), bright)).unwrap_or(left);
-            let at = if end < left + 57 {
-                ScreenPoint {
-                    x: left + 65,
-                    y: i32::midpoint(value.start, value.end),
-                }
+            let lit = screen.lit(left..left + 72, value.clone(), bright);
+            let end = rightmost(&lit).unwrap_or(left);
+            let beside = ScreenPoint {
+                x: left + 65,
+                y: i32::midpoint(value.start, value.end),
+            };
+            let under = ScreenPoint {
+                x: (end - 2).min(left + 64),
+                y: value.end + 3,
+            };
+            let placed = if end < left + 57 { beside } else { under };
+            // Beside a short value, clear of anything drawn there (ALL's bars).
+            let at = if value_end(&lit).is_some_and(|value_end| value_end < left + 57) {
+                clear_spot(screen, beside, left).unwrap_or(placed)
             } else {
-                ScreenPoint {
-                    x: (end - 2).min(left + 64),
-                    y: value.end + 3,
-                }
+                placed
             }
             .on_canvas();
             Some(Marker {
@@ -758,5 +795,39 @@ mod tests {
             draw(&camera(), &many, &stamps).is_err(),
             "more than the stamps"
         );
+    }
+
+    /// PRISM's ALL page draws bars beside a cell's value, where its disc
+    /// would stand: the disc moves to a clear spot beside the value.
+    #[test]
+    fn a_cell_disc_stands_clear_of_what_is_drawn_beside_the_value() {
+        let mut screen = Picture::filled(SCREEN, [0; 3]);
+        let ink = [200, 200, 200];
+        let fill = |screen: &mut Picture, xs: Range<i32>, ys: Range<i32>| {
+            for y in ys {
+                for x in xs.clone() {
+                    screen.put(x, y, ink);
+                }
+            }
+        };
+        fill(&mut screen, 6..40, 188..196); // the label
+        fill(&mut screen, 6..24, 202..214); // the value
+        fill(&mut screen, 62..76, 204..222); // the bars
+        let screen = Screen(screen);
+        let found = cells(&screen, Frame::Chain);
+        let [marker] = found.as_slice() else {
+            panic!("one cell, one disc: {found:?}");
+        };
+        let centre = ScreenPoint {
+            x: (marker.disc.x - PASTE.x) / 2,
+            y: (marker.disc.y - PASTE.y) / 2,
+        };
+        let reach = DISC / 2;
+        let under = screen.lit(
+            centre.x - reach..centre.x + reach + 1,
+            centre.y - reach..centre.y + reach + 1,
+            faint,
+        );
+        assert!(under.is_empty(), "the disc at {centre:?} covers {under:?}");
     }
 }

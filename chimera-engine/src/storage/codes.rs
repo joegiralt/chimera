@@ -6,7 +6,7 @@
 //! a variant's position or a `ParamId`'s place in a page. Codes are forever:
 //! `tests/fixtures/disk_codes_v1.txt` pins them, and only appending is allowed.
 
-use crate::addr::{BlockRef, Op, ParamAddr};
+use crate::addr::{BlockRef, Op, ParamAddr, Tone};
 use crate::block::{Block, DiskCode, ParamId, ParamKind, ParamSpec};
 use crate::dsp::modulator::{EnvSlot, LfoSlot};
 use crate::dsp::reverb::{RevSync, ReverbType};
@@ -58,6 +58,14 @@ impl BlockRef {
             BlockRef::TapeEngine => 34,
             BlockRef::Va => 35,
             BlockRef::VoiceFx => 36,
+            BlockRef::PrismTone(Tone::A) => 37,
+            BlockRef::PrismTone(Tone::B) => 38,
+            BlockRef::PrismTone(Tone::C) => 39,
+            BlockRef::PrismTone(Tone::D) => 40,
+            BlockRef::PrismMod(Tone::A) => 41,
+            BlockRef::PrismMod(Tone::B) => 42,
+            BlockRef::PrismMod(Tone::C) => 43,
+            BlockRef::PrismMod(Tone::D) => 44,
             BlockRef::PartMix(_)
             | BlockRef::Tempo
             | BlockRef::Random
@@ -110,6 +118,14 @@ impl BlockRef {
             BlockRef::TapeEngine => "TAPE_ENG",
             BlockRef::Va => "VA",
             BlockRef::VoiceFx => "VOICEFX",
+            BlockRef::PrismTone(Tone::A) => "TONE_A",
+            BlockRef::PrismTone(Tone::B) => "TONE_B",
+            BlockRef::PrismTone(Tone::C) => "TONE_C",
+            BlockRef::PrismTone(Tone::D) => "TONE_D",
+            BlockRef::PrismMod(Tone::A) => "TMOD_A",
+            BlockRef::PrismMod(Tone::B) => "TMOD_B",
+            BlockRef::PrismMod(Tone::C) => "TMOD_C",
+            BlockRef::PrismMod(Tone::D) => "TMOD_D",
             BlockRef::PartMix(_)
             | BlockRef::Tempo
             | BlockRef::Random

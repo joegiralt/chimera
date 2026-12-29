@@ -63,7 +63,7 @@ fn restarts_whose_fades_end_together_start_oldest_first() {
     s.off(4, 62);
     s.until_idle(20_000);
     for part in &mut s.shared.parts[..4] {
-        part.params.modal.mode = ResonatorMode::String;
+        part.params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
     }
     for (part, &n) in CHORD.iter().enumerate() {
         s.on(part, n);
@@ -77,7 +77,7 @@ fn restarts_whose_fades_end_together_start_oldest_first() {
     assert_eq!(voices, [6, 7, 0, 1], "round-robin wrapped");
     let _ = take_cleared_bytes();
     for part in &mut s.shared.parts[..4] {
-        part.params.modal.mode = ResonatorMode::Sympathetic;
+        part.params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Sympathetic;
     }
     let mut rang = [None; 4];
     for b in 0..FADE_BLOCKS + 8 {

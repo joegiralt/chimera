@@ -125,7 +125,7 @@ fn factory_sounds_on_play_render_as_before() {
             );
             continue;
         };
-        let rebuilt = match s.params.tape.machine {
+        let rebuilt = match s.params.tape().machine {
             TapeMachine::Stretch => true,
             TapeMachine::Walk | TapeMachine::Scrub | TapeMachine::Wave => false,
         };
@@ -150,7 +150,7 @@ fn factory_sounds_on_play_render_as_before() {
 fn old_machines_load_as_play_with_their_direction() {
     let (r, _) = set();
     for c in cases() {
-        let t = decode(&c.bytes).params.tape;
+        let t = *decode(&c.bytes).params.tape();
         let want = match c.name.strip_prefix("factory ") {
             Some(n) => {
                 let s = r.sounds.iter().find(|s| s.name.as_str() == n).unwrap();
@@ -185,10 +185,10 @@ fn tron_is_heard_on_a_held_chord() {
     let Some((on, b)) = factory("TRON BOWED") else {
         return;
     };
-    assert_eq!(on.params.tape.way(), Way::Tron);
+    assert_eq!(on.params.tape().way(), Way::Tron);
     let mut off = on.clone();
-    off.params.tape.tron = Tron::Off;
-    off.params.tape.drag = chimera_core::dsp::tape_engine::FADE_HOLD;
+    off.params.tape_mut().expect("a TAPE Sound").tron = Tron::Off;
+    off.params.tape_mut().expect("a TAPE Sound").drag = chimera_core::dsp::tape_engine::FADE_HOLD;
     let r = root(b);
     let held = chord(&[r - 24, r - 19, r - 15], 0.0, 10.0);
     let (a, z) = (

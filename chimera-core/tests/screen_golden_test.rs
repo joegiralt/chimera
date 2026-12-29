@@ -62,6 +62,8 @@ use screen::*;
 // `MAKE_UP` 0.483 and 0.684 (flt_fx_soft, flt_fx_fold, _soft_pre, _fold_post).
 // Again for the TAPE merge: every TAPE map drops DRV (private #614), and
 // sound_browser_pool_full counts main's factory bytes.
+// ADR 0413: a Sound holds one engine's settings, so the dense ALGO Sound is
+// smaller and the full pool holds more (sound_browser_pool_full).
 // private #698: WOW dims at TAPE 0 and LOOP's and PING's FADE under an AMP route
 // (tape_page_*); START and END read time (tape_strip_oneshot*,
 // tape_strip_loop_reversed, tape_src_pool, tape_src_loaded).
@@ -446,7 +448,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // Then, with the library_* screens: FACTORY joins the title and B ◂▸
     // moves to hint line 1 (showcase Task 4).
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("sound_browser", 0x7c4d06ea19550ebc),
+    ("sound_browser", 0x3edd10c40a4951bb),
     // pool_full, library_sounds/this_build/newer re-recorded: MAX_SOUND_COST 2288 → 2352 (VA).
     // Then pool_full: 2352 → 2544 (the formant fields).
     // Re-recorded at the merge: MAX_SOUND_COST 2688 (VOICEFX and PLAY's MODE).
@@ -456,7 +458,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // Then the VCA's gate (ADR 0195): 15 B more. STRETCH GRAIN's four params
     // (ADR 0204): MAX_SOUND_COST 2720.
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("sound_browser_pool_full", 0xf940c832fc84e8ac),
+    ("sound_browser_pool_full", 0x4f2115395a858143),
     // The browser's title is its tabs and the Part (library plan Task 7); then
     // the LIBRARY tab: each Sound's build, its pages, what won't fit.
     // Merged: FACTORY in the title (showcase) beside the formant cost.
@@ -497,7 +499,7 @@ const GOLDENS: &[(&str, u64)] = &[
     ("settings_personal_chain_map", 0x7aa40f30346b46bd),
     // Long user names, LARGE's pair (ADR 0154).
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("sound_browser_long", 0xbd6328afdea88420),
+    ("sound_browser_long", 0x10e0bc2a1b2fa60b),
     // PERSONALIZE › TEXT SIZE at NORMAL (ADR 0154).
     ("settings_personal_text_size", 0x771bfc59119e85d2),
     // PERSONALIZE › PAD FOLLOW at IDLE (ADR 0268).
@@ -514,7 +516,7 @@ const GOLDENS: &[(&str, u64)] = &[
     // Re-recorded: NEW holds TAPE's INIT too (TAPE Task 12), each Sound
     // sparser with the fixed columns, then VA's INIT: `12 · 2.2K`, 157K free.
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("settings_project_pool", 0x7eb144cdb6e752ad),
+    ("settings_project_pool", 0x960a342509ea0c21),
     // ORBIT's row opens its list (plan Task 17).
     ("settings_top", 0x08d6ee26dad9fb97),
     // Part 3's LIVE SNAP leaf (plan Task 15).
@@ -578,9 +580,9 @@ const GOLDENS: &[(&str, u64)] = &[
     // Re-recorded: PAD FOLLOW, a fifth row (ADR 0268).
     ("large_settings_personal", 0x7fb08f6d79eec40f),
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("large_sound_browser", 0xde16e904ab9edf11),
+    ("large_sound_browser", 0x6f98f58698dc1255),
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
-    ("large_sound_browser_long", 0xfeebada31b8df297),
+    ("large_sound_browser_long", 0xa3f9ba036e5e694b),
     // Maps as `Bindings` 0x001F: NEW's Sounds 34 B more (MIDI phase 1).
     ("large_library_sounds", 0xf91bc5ae364fc05e),
     ("large_settings_text_size", 0xe57ffb4a4502d385),
@@ -700,6 +702,53 @@ const GOLDENS: &[(&str, u64)] = &[
     ("drum_penv", 0xe4bb0864e3d62285),
     ("drum_plfo", 0xa6fcb88f71721ed4),
     ("drum_route", 0xf64831c15ebfa721),
+    // PRISM's TONES HOME (PRISM plan Task 7). Re-recorded: HOME's MIX
+    // (glyph review stage 1).
+    ("prism_home", 0x804284ab8b97a84f),
+    // FILTER on ALL, CUTOFF +12 (PRISM pictures plan Task 5); its band the
+    // flat outlines of three OFF filters (glyph FILTER).
+    ("prism_all_filter", 0x06205ee349df6b05),
+    // HOME carrying A onto C (PRISM pictures plan Task 6). Re-recorded: MIX.
+    ("prism_copy_carry", 0x065db948dfa46126),
+    // MAX VOICES on a PRISM Part: N OF M TONES (PRISM pictures plan Task 7).
+    // PRT's map has MTP on it with `master-tape`, as `mixer_part_voices`.
+    #[cfg(not(feature = "master-tape"))]
+    ("prism_voices_tones", 0x922bcbbc05deac9d),
+    #[cfg(feature = "master-tape")]
+    ("prism_voices_tones", 0xc07370ce77133cd3),
+    // WAVE and PITCH pictures (PRISM glyphs).
+    ("prism_wave_strike", 0x7fad4379dcc04805),
+    ("prism_wave_loop", 0xbe2fc386efc1158f),
+    ("prism_wave_rand", 0x4b26d1790c0d8c29),
+    ("prism_wave_all", 0x22370402a236a474),
+    ("prism_wave_table", 0xb7d946056fd6a986),
+    ("prism_wave_noise", 0xbbc38107a8514576),
+    ("prism_pitch", 0x6699576756598eca),
+    ("prism_pitch_all", 0x420a4f2cba8a4c0b),
+    ("prism_pitch_off", 0x164b5dad65f0fcac),
+    // FILTER, L1 and FADE on the glyph design's GLASS BELLPAD, tone A
+    // (glyph design `G['FILTER']`, `lfoPage`, `G['FADE']`).
+    ("prism_filter", 0xd09fbad70efe5533),
+    ("prism_filter_all", 0x34eefbf31da6048b),
+    // Re-recorded: the traces start clear of the widest lane word (stage 1).
+    ("prism_l1", 0xc19a35a05a739ca7),
+    ("prism_l1_deep", 0x6b0f12d75501d6ba),
+    ("prism_fade", 0xb42ad1efeb22b2c2),
+    // The glyph pictures on the design's Sound (HOME and F.ENV's branch).
+    // Re-recorded for the glyph review's stage 1: HOME is MIX or KEYS by
+    // the focused cell, AMP takes the ALL line; KEYS redrawn as zone bars.
+    ("prism_home_layers", 0xbf2cfa12cc5a9d96),
+    ("prism_home_low", 0x6c2619b18d272b8a),
+    ("prism_home_level", 0x78a34ece62df7a32),
+    ("prism_home_all", 0x71695b7b95cfb1c1),
+    ("prism_home_pan", 0x2ba534d35c9c2b09),
+    // KEYS as zone bars: HIGH lit, ALL, a split with every tone on.
+    ("prism_home_high", 0xf4dfa062ea9b2837),
+    ("prism_home_keys_all", 0x6195236eda140c1b),
+    ("prism_home_keys_split", 0x5fb905f3eb3ffcc5),
+    ("prism_amp", 0x644e356596ccdbbe),
+    ("prism_amp_all", 0x915b976fdb40281a),
+    ("prism_fenv", 0x5ac509dfaab6ce12),
 ];
 
 #[test]
@@ -800,4 +849,179 @@ fn busy_draws_only_its_band() {
             assert_eq!(row.iter().any(|&p| p != 0), inside, "{label:?} row {y}");
         }
     }
+}
+
+/// PRISM's `N OF M TONES` band follows the tones sounding: drawn
+/// incrementally over a frame already on screen, a change of N repaints it
+/// as a fresh draw would.
+#[test]
+fn prism_voices_band_follows_the_tones_sounding() {
+    use chimera_core::dsp::algo::engine::FormantView;
+    use chimera_core::ui::perf::PerfStats;
+    let audio = audio_fixture();
+    let scope = scope_fixture();
+    let mut ui = ui_for("prism_voices_tones");
+    let mut shown = Fb::new();
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    let mut views = [FormantView::NONE; chimera_core::hw::MAX_PARTS];
+    views[0].tones = 6;
+    ui.set_formant_views(&views);
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    let fresh = render_ui(&ui);
+    assert_eq!(shown.hash(), fresh.hash(), "the band shows 6 tones");
+}
+
+/// A carry's hint on a cell-grid tone page follows the carry: drawn
+/// incrementally, its start past 500 ms, a step onto a tone whose cells
+/// print the same, a step back onto the source, the copy and a cancel each
+/// repaint the band as a fresh draw would. INIT's tones print alike.
+#[test]
+fn prism_carry_hint_follows_the_carry_on_filter() {
+    use chimera_core::ui::UiState;
+    use chimera_core::ui::perf::PerfStats;
+    use chimera_hal::ButtonId;
+    let audio = audio_fixture();
+    let scope = scope_fixture();
+    let mut ui = ui_for("prism_home");
+    for _ in 0..3 {
+        tap(&mut ui, ButtonId::Edit);
+    }
+    let mut shown = Fb::new();
+    let mut check = |ui: &mut UiState, input: Input, what: &str| {
+        feed(ui, input);
+        ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+        assert_eq!(shown.hash(), render_ui(ui).hash(), "{what}");
+    };
+    let held = || Input::held(ButtonId::Mix);
+    check(&mut ui, held().at(0), "FILTER on A");
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Plus).at(0),
+        "armed on B",
+    );
+    check(
+        &mut ui,
+        held().and_held(ButtonId::Plus).at(600),
+        "carrying A onto B",
+    );
+    check(
+        &mut ui,
+        Input::release(ButtonId::Plus)
+            .and_held(ButtonId::Mix)
+            .at(610),
+        "PLUS up",
+    );
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Plus).at(700),
+        "onto C",
+    );
+    check(&mut ui, held().at(710), "PLUS up on C");
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Minus).at(800),
+        "back onto B",
+    );
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Minus).at(900),
+        "onto A: cancels",
+    );
+    check(&mut ui, held().at(910), "MINUS up on A");
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Plus).at(1_000),
+        "onto B",
+    );
+    check(&mut ui, Input::release(ButtonId::Mix).at(1_010), "copied");
+    check(
+        &mut ui,
+        Input::chord(ButtonId::Mix, ButtonId::Plus).at(2_000),
+        "armed on C",
+    );
+    check(
+        &mut ui,
+        held().and_held(ButtonId::Plus).at(2_600),
+        "carrying B onto C",
+    );
+    check(
+        &mut ui,
+        Input::press(ButtonId::B1).and_held(ButtonId::Mix).at(2_700),
+        "B1 cancels",
+    );
+}
+
+/// HOME's picture follows every cell it draws (PRISM glyph review,
+/// stage 1): drawn incrementally, each knob turned (TONE through PAN,
+/// so MIX then KEYS) repaints the band as a fresh draw would, and moves
+/// what the picture shows.
+#[test]
+fn prism_home_picture_follows_its_cells() {
+    use chimera_core::ui::perf::PerfStats;
+    use chimera_hal::EncoderId;
+    let audio = audio_fixture();
+    let scope = scope_fixture();
+    let mut ui = ui_for("prism_home_layers");
+    let mut shown = Fb::new();
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    for (knob, cell) in [
+        (EncoderId::C, "LEVEL"),
+        (EncoderId::B, "WAVE"),
+        (EncoderId::A, "TONE"),
+        (EncoderId::D, "LOW"),
+        (EncoderId::E, "HIGH"),
+        (EncoderId::F, "PAN"),
+    ] {
+        let before = render_ui(&ui).hash();
+        feed(&mut ui, Input::turn(knob, -6));
+        ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+        let fresh = render_ui(&ui).hash();
+        assert_ne!(fresh, before, "{cell} moves the picture");
+        assert_eq!(shown.hash(), fresh, "{cell} repaints the band");
+    }
+}
+
+/// PRISM's `N OF M TONES` band follows the pool: drawn incrementally, a
+/// change in what admission holds back (`reserve`) changes M and
+/// repaints the band as a fresh draw would.
+#[test]
+fn prism_voices_band_follows_the_pool() {
+    use chimera_core::ui::perf::PerfStats;
+    let scope = scope_fixture();
+    let mut ui = ui_for("prism_voices_tones");
+    let mut shown = Fb::new();
+    let audio = audio_fixture();
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    let mut held = audio_fixture();
+    held.reserve = held.reserve.saturating_add(20_000);
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&held), &scope);
+    let mut fresh = Fb::new();
+    ui.render_with_audio(&mut fresh, &PerfStats::zero(), Some(&held), &scope);
+    assert_ne!(render_ui(&ui).hash(), fresh.hash(), "the reserve moves M");
+    assert_eq!(shown.hash(), fresh.hash(), "the band shows the new M");
+}
+
+/// The same band follows the Sound: tones turned off change M.
+#[test]
+fn prism_voices_band_follows_the_sound() {
+    use chimera_core::project::PartId;
+    use chimera_core::ui::perf::PerfStats;
+    let scope = scope_fixture();
+    let audio = audio_fixture();
+    let mut ui = ui_for("prism_voices_tones");
+    let mut shown = Fb::new();
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    let before = render_ui(&ui).hash();
+    let sound = &mut ui.project_mut().edit_part(PartId::ALL[0]).sound;
+    let prism = sound.params.prism_mut().expect("a PRISM Sound");
+    for tone in prism.tones.iter_mut().skip(1) {
+        tone.on = false;
+    }
+    ui.render_dirty_with_audio(&mut shown, &PerfStats::zero(), Some(&audio), &scope);
+    assert_ne!(render_ui(&ui).hash(), before, "one tone on moves M");
+    assert_eq!(
+        shown.hash(),
+        render_ui(&ui).hash(),
+        "the band shows the new M"
+    );
 }

@@ -38,7 +38,7 @@ fn tape(id: ParamId) -> ParamAddr {
 
 fn sound_on(m: Way) -> Sound {
     let mut s = Sound::init(EngineType::Tape);
-    s.params.tape.set_way(m);
+    s.params.tape_mut().expect("a TAPE Sound").set_way(m);
     s
 }
 
@@ -160,13 +160,17 @@ fn a_cc_is_refused_what_a_turn_is() {
             ui.hear_ccs([ev].into_iter(), chimera_hal::Ms(now), true);
         }
     };
-    assert_eq!(ui.params().tape.way(), Way::Loop);
+    assert_eq!(ui.params().tape().way(), Way::Loop);
     cc(&mut ui, 30, Direction::Ping as u8);
-    assert_eq!(ui.params().tape.way(), Way::Loop, "PING-PONG refused");
+    assert_eq!(ui.params().tape().way(), Way::Loop, "PING-PONG refused");
     cc(&mut ui, 31, TapeMachine::Scrub.index());
-    assert_eq!(ui.params().tape.machine, TapeMachine::Walk, "SCRUB refused");
+    assert_eq!(
+        ui.params().tape().machine,
+        TapeMachine::Walk,
+        "SCRUB refused"
+    );
     cc(&mut ui, 30, Direction::Forward as u8);
-    assert_eq!(ui.params().tape.way(), Way::One, "FORWARD streams");
+    assert_eq!(ui.params().tape().way(), Way::One, "FORWARD streams");
 }
 
 #[test]
@@ -174,9 +178,9 @@ fn direction_holds_what_a_streamed_source_refuses() {
     use chimera_core::dsp::tape_engine::{Direction, TapeMachine};
     use chimera_core::ui::held::{Pick, Source, TapeTurn};
     let mut ui = streamed_ui();
-    assert_eq!(ui.params().tape.way(), Way::Loop);
+    assert_eq!(ui.params().tape().way(), Way::Loop);
     feed(&mut ui, Input::turn(EncoderId::D, 1)); // LOOP → PING-PONG: refused
-    assert_eq!(ui.params().tape.way(), Way::Loop, "nothing written");
+    assert_eq!(ui.params().tape().way(), Way::Loop, "nothing written");
     let shown = ui.held_choice().expect("PING-PONG held");
     assert_eq!(shown.held.code(), Direction::Ping as u8);
     assert!(matches!(shown.why, Reason::NeedsRam(_)));
@@ -194,11 +198,11 @@ fn direction_holds_what_a_streamed_source_refuses() {
     );
     // On from the held choice: FORWARD streams: written.
     feed(&mut ui, Input::turn(EncoderId::D, -1));
-    assert_eq!(ui.params().tape.way(), Way::One);
+    assert_eq!(ui.params().tape().way(), Way::One);
     assert!(ui.held_choice().is_none());
     // TRON streams.
     let mut t = ui.project().part(PartId::ALL[0]).sound.clone();
-    t.params.tape.tron = chimera_core::dsp::tape_engine::Tron::On;
+    t.params.tape_mut().expect("a TAPE Sound").tron = chimera_core::dsp::tape_engine::Tron::On;
     let h = Pick::Tape(TapeTurn::Direction(Direction::Forward));
     assert_eq!(h.why(&t, Source::Streamed), None);
     // Each machine that seeks says so.
@@ -221,7 +225,7 @@ fn direction_turns_freely_on_a_ram_source() {
     };
     let mut ui = ui_on(r, &held);
     feed(&mut ui, Input::turn(EncoderId::D, 1));
-    assert_eq!(ui.params().tape.way(), Way::Ping);
+    assert_eq!(ui.params().tape().way(), Way::Ping);
     assert!(ui.held_choice().is_none());
 }
 
@@ -230,7 +234,7 @@ fn wow_dims_while_tape_rests() {
     let mut s = sound_on(Way::Loop);
     assert!(view::dimmed(tape(P::WOW), &s), "TAPE 0: no wow");
     assert_eq!(view::tape_note(tape(P::WOW), &s), Some(view::WOW_AT_REST));
-    s.params.tape.tape = 0.2;
+    s.params.tape_mut().expect("a TAPE Sound").tape = 0.2;
     assert!(!view::dimmed(tape(P::WOW), &s));
     assert_eq!(view::tape_note(tape(P::WOW), &s), None);
     fits_band(view::WOW_AT_REST);
@@ -251,12 +255,12 @@ fn fade_steps_aside_for_amp_release() {
     // Below HOLD, ONE's band says AMP releases it (private #706); at HOLD, nothing.
     let src = SourceState::None;
     let mut one = sound_on(Way::One);
-    one.params.tape.drag = 0.5;
+    one.params.tape_mut().expect("a TAPE Sound").drag = 0.5;
     assert_eq!(
         view::band_note(Some(tape(P::DRAG)), &one, src),
         Some(view::FADE_HOLD_ONLY)
     );
-    one.params.tape.drag = chimera_core::dsp::tape_engine::FADE_HOLD;
+    one.params.tape_mut().expect("a TAPE Sound").drag = chimera_core::dsp::tape_engine::FADE_HOLD;
     assert_eq!(view::band_note(Some(tape(P::DRAG)), &one, src), None);
     fits_band(view::FADE_HOLD_ONLY);
     // No route into VCA: the key gates the voice, and FADE releases it.
@@ -289,7 +293,7 @@ fn streamed_xfade_says_its_cap() {
         "RAM holds any fade"
     );
     let mut short = s.clone();
-    short.params.tape.xfade = 0.003; // 90 ms
+    short.params.tape_mut().expect("a TAPE Sound").xfade = 0.003; // 90 ms
     assert_eq!(view::band_note(Some(x), &short, streamed), None);
     fits_band(view::XFADE_CAPPED);
     // On the page: the band says it where the hint goes.
@@ -333,10 +337,10 @@ fn start_and_end_turn_in_time() {
     };
     let mut ui = ui_on(r, &held);
     feed(&mut ui, Input::turn(EncoderId::D, -2)); // FORWARD
-    assert_eq!(ui.params().tape.way(), Way::One);
+    assert_eq!(ui.params().tape().way(), Way::One);
     feed(&mut ui, Input::press(chimera_hal::ButtonId::Minus)); // SRC: START
     feed(&mut ui, Input::turn(EncoderId::B, 1).at(1_000));
-    let start = ui.params().tape.start;
+    let start = ui.params().tape().start;
     assert!((start * 4_000.0 - 1.0).abs() < 1e-3, "{start}");
     settle(&mut ui);
     assert!(cell_reads(&render_ui(&ui), 1, "1 MS"));
@@ -385,7 +389,7 @@ fn mix_turn_snaps_start_to_the_next_onset() {
     tap(&mut ui, ButtonId::Minus); // SRC: START, END
     let mix = |d| Input::turn(EncoderId::B, d).and_held(ButtonId::Mix);
     feed(&mut ui, mix(1));
-    let at = |ui: &chimera_core::ui::UiState| (ui.params().tape.start * 48_000.0).round() as u32;
+    let at = |ui: &chimera_core::ui::UiState| (ui.params().tape().start * 48_000.0).round() as u32;
     assert!(at(&ui).abs_diff(12_000) <= 2, "{}", at(&ui));
     feed(&mut ui, mix(1));
     assert!(at(&ui).abs_diff(30_000) <= 2, "{}", at(&ui));
@@ -424,7 +428,7 @@ fn model_page_reads_its_notes() {
     settle(&mut ui);
     assert!(label_reads(&render_ui(&ui), view::WOW_AT_REST));
     assert_eq!(
-        ui.params().tape.wow,
+        ui.params().tape().wow,
         chimera_core::dsp::tape_engine::Wow::Capstan,
         "dimmed: not turned"
     );
@@ -432,10 +436,10 @@ fn model_page_reads_its_notes() {
     settle(&mut ui);
     assert!(label_reads(&render_ui(&ui), view::RETRIG_ONCE_ONLY));
     assert_eq!(
-        ui.params().tape.retrig,
+        ui.params().tape().retrig,
         chimera_core::dsp::tape_engine::Retrig::Stack
     );
-    assert_eq!(ui.params().tape.model(), TapeModel::Walk);
+    assert_eq!(ui.params().tape().model(), TapeModel::Walk);
 }
 
 /// `text` in the label font where the focus band's hint goes, in MID.
@@ -464,11 +468,11 @@ fn label_reads(shot: &Fb, text: &str) -> bool {
 #[test]
 fn a_seq_turn_is_refused_what_a_turn_is() {
     let mut ui = streamed_ui();
-    assert_eq!(ui.params().tape.way(), Way::Loop);
+    assert_eq!(ui.params().tape().way(), Way::Loop);
     feed(
         &mut ui,
         Input::held(ButtonId::Seq).and_turn(EncoderId::D, 1),
     );
-    assert_eq!(ui.params().tape.way(), Way::Loop, "PING-PONG refused");
+    assert_eq!(ui.params().tape().way(), Way::Loop, "PING-PONG refused");
     assert!(ui.held_choice().is_some(), "held, dimmed, with its reason");
 }

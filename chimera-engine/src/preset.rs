@@ -108,13 +108,13 @@ impl Sound {
             mod_state.set_fixed(ModSource::Env1.index(), FixedCol::Vca, 127);
         }
         let mut params = ParamSnapshot::for_engine(engine);
-        if engine == EngineType::Tape {
+        if let Some(tape) = params.tape_mut() {
             // LOOP's LENGTH (`machine`): POSITION moves the loop at INIT.
-            params.tape.size = crate::dsp::tape_engine::machine::LOOP_LENGTH_DEFAULT;
+            tape.size = crate::dsp::tape_engine::machine::LOOP_LENGTH_DEFAULT;
         }
-        if engine == EngineType::Va {
-            params.va.fine[1] = 6.0;
-            params.va.stability = 0.7;
+        if let Some(va) = params.va_mut() {
+            va.fine[1] = 6.0;
+            va.stability = 0.7;
         }
         Self {
             name: Self::init_name(),
@@ -132,8 +132,10 @@ impl Sound {
     #[optimize(size)]
     pub fn pick_source(&mut self, head: &SourceHead, tune: Option<ZoneTune>) {
         self.source = Some(TapeSource { r: head.sref, tune });
-        self.params.tape.root = f32::from(head.root);
-        self.params.tape.period = head.period_q16 as f32 / 65_536.0;
+        if let Some(tape) = self.params.tape_mut() {
+            tape.root = f32::from(head.root);
+            tape.period = head.period_q16 as f32 / 65_536.0;
+        }
     }
 
     /// Its source's ref, if it has one.

@@ -43,6 +43,7 @@ fn sound(a: ParamAddr) -> (Sound, Option<Vec<u8>>) {
         BlockRef::Modal => EngineType::Modal,
         BlockRef::TapeEngine => EngineType::Tape,
         BlockRef::Va => EngineType::Va,
+        BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => EngineType::Prism,
         _ => EngineType::Algo,
     };
     let mut s = Sound::plain_init(engine);
@@ -52,8 +53,10 @@ fn sound(a: ParamAddr) -> (Sound, Option<Vec<u8>>) {
         BlockRef::Modal => {
             use ResonatorMode::*;
             let m = [String, Sympathetic, Modal, Bowed];
-            s.params.modal.mode = *m.iter().find(|&&m| modal::reads(m, a.param)).unwrap();
-            (s.params.modal.ens_mix, s.params.modal.ens_depth) = (0.5, 0.5);
+            s.params.modal_mut().expect("a MODAL Sound").mode =
+                *m.iter().find(|&&m| modal::reads(m, a.param)).unwrap();
+            let settings = s.params.modal_mut().expect("a MODAL Sound");
+            (settings.ens_mix, settings.ens_depth) = (0.5, 0.5);
         }
         BlockRef::TapeEngine => {
             // PERIOD is STRETCH MONO's lock, DRAG TRON's release (FADE); the
@@ -69,20 +72,29 @@ fn sound(a: ParamAddr) -> (Sound, Option<Vec<u8>>) {
                 TapeEngineParams::DRIFT => Way::One,
                 id => *m.iter().find(|&&w| tape::reads(w.machine(), id)).unwrap(),
             };
-            s.params.tape.set_way(way);
+            s.params.tape_mut().expect("a TAPE Sound").set_way(way);
             // START, END and SLICE latch at note-on in ONE; LOOP reads END live.
             if matches!(
                 a.param,
                 TapeEngineParams::START | TapeEngineParams::END | TapeEngineParams::SLICE
             ) {
-                s.params.tape.set_way(Way::One);
+                s.params.tape_mut().expect("a TAPE Sound").set_way(Way::One);
             }
             src = Some(held_plain(&saw_with_burst(48_000, 0.25), 48_000));
             // The whole source a loop, its first wrap past `NEXT` (INIT's
             // LENGTH is 0.8).
-            s.params.tape.size = 1.0;
+            s.params.tape_mut().expect("a TAPE Sound").size = 1.0;
             // TRON's fade heard past ENV 1's release on the VCA.
             s.params.envelopes[0].release = 1.0;
+        }
+        // Every tone on through its LP: each tone's KEYF and F.VEL heard.
+        BlockRef::PrismTone(_) | BlockRef::PrismMod(_) => {
+            let prism = s.params.prism_mut().expect("a PRISM Sound");
+            for tone in &mut prism.tones {
+                tone.on = true;
+                tone.filter = chimera_core::dsp::prism::svf::FilterMode::Lp;
+                tone.cutoff = 1_000.0;
+            }
         }
         BlockRef::Lfo(l) => {
             let i = l as usize;
@@ -244,11 +256,21 @@ const NOT_HEARD_HERE: &[&str] = &[
 /// slopes: the envelope or oscillator travels to it, never jumps.
 #[test]
 fn the_params_their_dsp_smooths_are_the_reviewed_list() {
-    let got: Vec<String> = declared(Smoothing::Own)
+    let (prism, got): (Vec<String>, Vec<String>) = declared(Smoothing::Own)
         .into_iter()
         .map(|(a, s)| name(a, s))
-        .collect();
+        .partition(|n| n.starts_with("Prism"));
     assert_eq!(got, OWN_IN_SOUND);
+    // PRISM's: each tone's ramps and envelopes, the same on all four.
+    let each = |block: &str, labels: &[&str]| -> Vec<String> {
+        ["A", "B", "C", "D"]
+            .iter()
+            .flat_map(|tone| labels.iter().map(move |l| format!("{block}({tone}) {l}")))
+            .collect()
+    };
+    let mut want = each("PrismTone", PRISM_TONE_OWN);
+    want.extend(each("PrismMod", PRISM_MOD_OWN));
+    assert_eq!(prism, want);
     let fx: Vec<String> = BlockRef::ALL
         .into_iter()
         .filter(|b| !b.in_sound())
@@ -261,6 +283,38 @@ fn the_params_their_dsp_smooths_are_the_reviewed_list() {
         .collect();
     assert_eq!(fx, OWN_OUTSIDE);
 }
+
+/// A PRISM tone's: its level, pan and filter ramp per sample, its
+/// envelope travels to a time or level (PRISM spec).
+const PRISM_TONE_OWN: &[&str] = &[
+    "LEVEL", "PAN", "FINE", "CUTOFF", "RESO", "F.KEYF", "F.ENV", "A.ATK", "A.DEC", "A.SUS", "A.REL",
+];
+
+/// A PRISM tone's pitch and filter envelopes and its two LFOs.
+const PRISM_MOD_OWN: &[&str] = &[
+    "P.START",
+    "P.T1",
+    "P.MID",
+    "P.T2",
+    "P.T3",
+    "P.DEPTH",
+    "F.ATK",
+    "F.DEC",
+    "F.SUS",
+    "F.REL",
+    "L1 RATE",
+    "L1 DELAY",
+    "L1 FADE",
+    "L1 PITCH",
+    "L1 FILTER",
+    "L1 AMP",
+    "L2 RATE",
+    "L2 DELAY",
+    "L2 FADE",
+    "L2 PITCH",
+    "L2 FILTER",
+    "L2 AMP",
+];
 
 const OWN_IN_SOUND: &[&str] = &[
     // The model glides these 30 ms (ADR 0360).

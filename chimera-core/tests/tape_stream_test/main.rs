@@ -196,7 +196,7 @@ impl<'r> Played<'r> {
         let mut rig = InstRig::with_budget(SampleBudget::for_cpu(u32::MAX));
         for &(q, p) in parts {
             *rig.shared.parts[q].params = init_params(EngineType::Tape);
-            rig.shared.parts[q].params.tape = p;
+            *rig.shared.parts[q].params.tape_mut().expect("a TAPE Sound") = p;
             // No routes: a bill's reach is the bend's alone.
             *rig.shared.parts[q].mod_state = ModState::from_registry(&ModDestRegistry::new(), 8);
             rig.shared.parts[q].source = Some(src.id);

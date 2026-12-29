@@ -28,10 +28,20 @@ fn credit(params: &ParamSnapshot, mods: &ModState) -> u32 {
 /// 1 OP: A1's first operator sounding, the wave `wave`.
 fn one_op(wave: WaveId) -> ParamSnapshot {
     let mut params = ParamSnapshot::for_engine(EngineType::Algo);
-    for (idx, op) in params.algo.ops.iter_mut().enumerate() {
+    for (idx, op) in params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .ops
+        .iter_mut()
+        .enumerate()
+    {
         op.level = if idx == 0 { 99 } else { 0 };
     }
-    params.algo.try_set_kind(0, OpKind::Table(wave)).unwrap();
+    params
+        .algo_mut()
+        .expect("an ALGO Sound")
+        .try_set_kind(0, OpKind::Table(wave))
+        .unwrap();
     params
 }
 
@@ -56,9 +66,10 @@ fn a_voice_is_credited_the_stages_its_sound_skips() {
     // A sine among sines reads one table; beside a saw it reads two.
     assert_eq!(credit(&one_op(WaveId::W1), &none), 3 * ENV + CLEAN + SINE);
     let mut pair = one_op(WaveId::W1);
-    pair.algo.ops[1].level = 99;
+    pair.algo_mut().expect("an ALGO Sound").ops[1].level = 99;
     assert_eq!(credit(&pair, &none), 3 * ENV + CLEAN + 2 * SINE);
-    pair.algo
+    pair.algo_mut()
+        .expect("an ALGO Sound")
         .try_set_kind(1, OpKind::Table(WaveId::SAW))
         .unwrap();
     assert_eq!(credit(&pair, &none), 3 * ENV + CLEAN);

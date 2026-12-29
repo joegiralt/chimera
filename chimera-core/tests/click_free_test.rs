@@ -68,7 +68,7 @@ fn check_no_clicks(
 
     // A Modal voice at its model's level (ADR 0058): the detector's step is absolute.
     if params.engine() == EngineType::Modal {
-        all_samples = at_model_level(all_samples, params.modal.mode);
+        all_samples = at_model_level(all_samples, params.modal().mode);
     }
     let clicks = clicks(&all_samples);
     assert!(
@@ -100,7 +100,7 @@ fn test_no_clicks_algo_with_pm() {
         "Algo PM",
         |p, _| {
             *p = tri();
-            p.algo.ops[1].level = 70;
+            p.algo_mut().expect("an ALGO Sound").ops[1].level = 70;
         },
         &[256, 256, 256, 256, 256, 256, 256, 256],
     );
@@ -129,7 +129,7 @@ fn test_no_clicks_ks_string() {
         "KS+ string",
         |p, _| {
             *p = ParamSnapshot::for_engine(EngineType::Modal);
-            p.modal.mode = ResonatorMode::String;
+            p.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::String;
         },
         &[256, 256, 256, 512, 256, 256, 256, 256],
     );
@@ -143,7 +143,7 @@ fn test_no_clicks_modal() {
     let empty_mod = ModState::new();
     let mut voice = Rig::new(SR);
     let mut params = ParamSnapshot::for_engine(EngineType::Modal);
-    params.modal.mode = ResonatorMode::Modal;
+    params.modal_mut().expect("a MODAL Sound").mode = ResonatorMode::Modal;
     voice.note_on(
         MidiNote::new(60).unwrap(),
         Velocity::new(100).unwrap(),
@@ -245,7 +245,7 @@ fn test_no_clicks_tape_machines() {
     });
     for t in cases {
         let mut p = chimera_core::preset::Sound::neutral(EngineType::Tape).params;
-        p.tape = t;
+        *p.tape_mut().expect("a TAPE Sound") = t;
         let held = if t.model() == TapeModel::Transwave {
             &wave
         } else {

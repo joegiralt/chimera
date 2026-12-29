@@ -60,6 +60,7 @@ pub mod smart_view;
 #[cfg(feature = "midi-map")]
 pub mod pointing;
 pub mod pool_page;
+pub mod prism;
 pub mod push;
 pub mod region;
 pub mod renderer;
@@ -184,6 +185,9 @@ pub struct UiState {
     /// The selected pad's route the route cells edit: one selection, the
     /// UI's, never saved (ADR 0269).
     sel_route: crate::dsp::drum::sound::RouteId,
+    /// PRISM's tone pages: the tone they edit, one selection, the UI's,
+    /// never saved, as the operator's.
+    prism: prism::PrismUi,
     region_set: region::RegionSet,
     /// Last-touched slot per page: the focus band and MIX + Plus/Minus.
     focus: focus::FocusMemory,
@@ -333,6 +337,7 @@ crate::in_place::field_list!(UiState => UiState {
     page,
     sel_op,
     sel_route,
+    prism,
     region_set,
     focus,
     display_lfos,
@@ -456,6 +461,7 @@ impl UiState {
             addr_of_mut!((*p).page).write(page);
             addr_of_mut!((*p).sel_op).write(Op::A);
             addr_of_mut!((*p).sel_route).write(crate::dsp::drum::sound::RouteId::ALL[0]);
+            addr_of_mut!((*p).prism).write(prism::PrismUi::NEW);
             addr_of_mut!((*p).region_set).write(region::RegionSet::new());
             addr_of_mut!((*p).focus).write(focus::FocusMemory::new());
             addr_of_mut!((*p).display_lfos).write([Lfo::new(); 3]);

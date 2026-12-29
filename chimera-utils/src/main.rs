@@ -34,6 +34,7 @@ mod models_burst;
 mod mv;
 mod nrpn_guide;
 mod plot;
+mod prism;
 mod reference;
 mod reverb_clips;
 mod shots;
@@ -203,6 +204,12 @@ fn nums(args: &[String]) -> Result<Vec<u32>, String> {
         .collect()
 }
 
+/// Prints `text`: a command that only prints.
+fn printed(text: String) -> Result<bool, String> {
+    print!("{text}");
+    Ok(true)
+}
+
 fn run() -> Result<bool, String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut flag = |name: &str| -> Result<Option<String>, String> {
@@ -297,23 +304,15 @@ fn run() -> Result<bool, String> {
         }
         "macro-render" if rest.len() == 1 => macro_osc::run(Path::new(&rest[0])).map(|_| true),
         "smart-eq-ab" => smart_eq_ab::run(rest).map(|_| true),
-        "nrpn-guide" => {
-            print!("{}", nrpn_guide::page());
-            Ok(true)
-        }
-        "nrpn-json" => {
-            print!("{}", nrpn_guide::json());
-            Ok(true)
-        }
-        "engine-maps" if rest.len() == 1 && rest[0] == "--tables" => {
-            print!("{}", engine_maps::tables());
-            Ok(true)
-        }
+        "nrpn-guide" => printed(nrpn_guide::page()),
+        "nrpn-json" => printed(nrpn_guide::json()),
+        "engine-maps" if rest.len() == 1 && rest[0] == "--tables" => printed(engine_maps::tables()),
         "engine-maps" if rest.len() == 1 => engine_maps::write(Path::new(&rest[0])).map(|_| true),
         "filter-fb" if rest.len() == 1 => filter_fb::run(Path::new(&rest[0])).map(|_| true),
         "unitab" => unitab::run(rest).map(|_| true),
         "grain-listen" => grain_listen::run(rest).map(|_| true),
         "chorus-listen" => chorus_listen::run(rest).map(|_| true),
+        "prism-listen" => prism::run(rest).map(|_| true),
         "reverb-clips" => reverb_clips::run(rest).map(|_| true),
         "circuit" => circuit::run(rest).map(|_| true),
         "vanoise" => vanoise::run(rest).map(|_| true),

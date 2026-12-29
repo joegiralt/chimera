@@ -152,30 +152,34 @@ pub struct ModalParams {
 
 impl Default for ModalParams {
     fn default() -> Self {
-        Self {
-            mode: ResonatorMode::String,
-            structure: 0.0,
-            // Today's INIT tone and ring, in the new direction.
-            bright: 1.0 - 0.7,
-            damp: damp_from_v1_decay(0.3),
-            pos: 0.0,
-            excite: 0.8,
-            body: 0.3,
-            ens_depth: 0.0,
-            ens_rate: 0.3,
-            ens_mix: 0.0,
-            couple: 0.25,
-            halo: 0.25,
-            modes: BankModes::M32,
-            color: 0.8,
-            burst: 0.8,
-            force: 0.5,
-            speed: 0.5,
-        }
+        Self::DEFAULT
     }
 }
 
 impl ModalParams {
+    /// The default; another engine's Sound reads it (ADR 0413).
+    pub const DEFAULT: Self = Self {
+        mode: ResonatorMode::String,
+        structure: 0.0,
+        // Today's INIT tone and ring, in the new direction.
+        bright: 1.0 - 0.7,
+        // `damp_from_v1_decay(0.3)`, not const (`default_damp_is_v1s`).
+        damp: 0.943_377_4,
+        pos: 0.0,
+        excite: 0.8,
+        body: 0.3,
+        ens_depth: 0.0,
+        ens_rate: 0.3,
+        ens_mix: 0.0,
+        couple: 0.25,
+        halo: 0.25,
+        modes: BankModes::M32,
+        color: 0.8,
+        burst: 0.8,
+        force: 0.5,
+        speed: 0.5,
+    };
+
     pub const MODE: ParamId = ParamId(0);
     pub const EXCITE: ParamId = ParamId(1);
     pub const BRIGHT: ParamId = ParamId(3);

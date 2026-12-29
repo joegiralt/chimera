@@ -120,6 +120,9 @@ pub struct SlotCtx {
     /// A DRUM Part's pages: `kind` is the pad's, and FLT › MOD's SEM
     /// OUTPUT the pad's MODE.
     pub drum: bool,
+    /// PRISM's tone pages: the tone `SelectedTone` edits. The UI's
+    /// (`UiState::ctx`), tone A elsewhere.
+    pub prism: crate::ui::prism::PrismView,
 }
 
 impl SlotCtx {
@@ -184,6 +187,7 @@ impl SlotCtx {
                 }),
             route: RouteId::ALL[0],
             drum: false,
+            prism: crate::ui::prism::PrismView::NEW,
         }
     }
 
