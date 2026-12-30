@@ -1,24 +1,26 @@
 <!-- Copyright (C) 2026 Joe Giralt -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# The bootloader: 1.09 and 1.10
+# The bootloader: 1.09, 1.10 and 1.11
 
-The bootloader is the small program that starts first every time you turn the PreenFM3 on. It is Ixox's, from the stock PreenFM3 firmware, and Chimera never changes it. Chimera runs behind **bootloader 1.09** and **bootloader 1.10** (the one Ixox's PreenFM3 V2 brings).
+The bootloader is the small program that starts first every time you turn the PreenFM3 on. It is Ixox's, from the stock PreenFM3 firmware, and Chimera never changes it. Chimera runs behind **bootloader 1.09**, **bootloader 1.10** and **bootloader 1.11**. Ixox's PreenFM3 V2 upgrade brings the newer ones: today it puts on 1.11 (it used to put on 1.10).
+
+Chimera doesn't run on a PreenFM3 with a **V3 mainboard** yet. Behind 1.11 such a unit shows **No valid firmware** instead of starting Chimera.
 
 ## Which one do I have?
 
 1. Turn the PreenFM3 off.
 2. Hold down **MENU** and turn it back on. Keep holding until the screen lights up.
-3. The top line says `pfm3 BootLoader 1.09` or `pfm3 BootLoader 1.10`.
+3. The top line says `pfm3 BootLoader 1.09`, `pfm3 BootLoader 1.10` or `pfm3 BootLoader 1.11`.
 4. Turn the PreenFM3 off and on again to play.
 
-## Do I need 1.10?
+## Do I need a newer one?
 
-No. Chimera plays and updates the same behind 1.09. Move to 1.10 only if you want Ixox's V2 firmware, or want the newest stock bootloader.
+No. Chimera plays and updates the same behind 1.09, 1.10 and 1.11. Move on from 1.09 only if you want Ixox's V2 firmware, or want the newest stock bootloader.
 
-## Moving to bootloader 1.10
+## Moving to Ixox's newer bootloader
 
-Ixox's V2 upgrade puts bootloader 1.10 on the unit together with his V2 firmware, and his firmware takes Chimera's place. Afterwards you put Chimera back from the card. Your projects and Sounds stay on the card the whole time.
+Ixox's V2 upgrade ("Upgrade V1 to V2" on his web console) puts bootloader 1.11 on the unit together with his V2 firmware, and his firmware takes Chimera's place. Afterwards you put Chimera back from the card. Your projects and Sounds stay on the card the whole time.
 
 **You need:** a USB cable, a computer with Chrome or Edge (for Ixox's upgrade page), and this release's `CHIMERA.BIN` and `CHIMERA.BK2`.
 
@@ -39,7 +41,7 @@ When the upgrade is done, the PreenFM3 starts Ixox's V2 firmware.
 
 ### Step 3: Check the bootloader
 
-Turn the PreenFM3 off, hold **MENU**, and turn it on. The top line now says `pfm3 BootLoader 1.10`. Stay in this menu for the next step.
+Turn the PreenFM3 off, hold **MENU**, and turn it on. The top line now says `pfm3 BootLoader 1.11` (or `1.10`, from an older upgrade). Stay in this menu for the next step.
 
 ### Step 4: Put Chimera back
 
@@ -52,11 +54,11 @@ Turn the PreenFM3 off, hold **MENU**, and turn it on. The top line now says `pfm
 
 That's it: Chimera is back, with your projects and Sounds.
 
-## Updating Chimera behind 1.10
+## Updating Chimera behind 1.10 or 1.11
 
 Everything works as behind 1.09 from Chimera 0.4.2 on, **SETTINGS › SYSTEM › OS UPGRADE** included.
 
-Chimera 0.4.1 and older behind 1.10: **OS UPGRADE** only restarts the synth. Update from the card instead (Step 4 above), or enter DFU mode from the bootloader menu (hold **MENU** while turning on, then **button 2**).
+Chimera 0.4.1 and older behind 1.10 or 1.11: **OS UPGRADE** only restarts the synth. Update from the card instead (Step 4 above), or enter DFU mode from the bootloader menu (hold **MENU** while turning on, then **button 2**).
 
 ## Going back to bootloader 1.09
 

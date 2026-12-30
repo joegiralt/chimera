@@ -20,9 +20,11 @@ Ixox's own update mechanism and instructions, and Chimera rides on it (ADR
   `bootloader/`. Follow Ixox's instructions there to install or restore it.
 - **The versions Chimera runs behind:** bootloader 1.09, `p3_boot_1_09.bin`,
   inside the stock v1.03 release's `pfm3_firmware_1_03.zip`
-  (https://github.com/Ixox/preenfm3/releases/tag/v1.03), and 1.10, which
-  Ixox's PreenFM3 V2 upgrade installs. `docs/guide/BOOTLOADER.md` walks a
-  player through moving to 1.10 and back.
+  (https://github.com/Ixox/preenfm3/releases/tag/v1.03), and 1.10 and
+  1.11, which Ixox's PreenFM3 V2 upgrade installs (his web console's
+  "Upgrade V1 to V2" writes `p3_boot_1_11.bin` today; it wrote 1.10
+  before). `docs/guide/BOOTLOADER.md` walks a player through moving to it
+  and back.
 - `just backup-bootloader` takes a local copy, read off your own unit, into
   `~/chimera-backups/`.
 
@@ -46,14 +48,15 @@ version apart: compare a known file padded with 0xFF to 131072 bytes.
 tested behind; `CHIMERA_UNTESTED_BOOTLOADER=1` goes on anyway. Firmware
 before 0.4.2 prints no line.
 
-## Behind bootloader 1.10
+## Behind bootloader 1.10 and 1.11
 
 1.10 reads and zeroes RTC_BKP0R and BKP1R on every boot, before it starts
 Chimera: BKP0R = `PFM3` flashes `FIRMWARE.BIN` from the card, BKP1R =
 `DFU1` enters the ROM loader. Chimera's `to-dfu` and OS UPGRADE write
 both its own marker (BKP0R) and 1.10's `DFU1` (BKP1R), so 1.10 enters
 DFU itself and 1.09 leaves the pair to Chimera's boot; Chimera never
-writes `PFM3`. Firmware before 0.4.2 behind 1.10 can't enter DFU itself:
+writes `PFM3`. 1.11 keeps the same two registers, DFU entry, menu buttons
+and app address. Firmware before 0.4.2 behind 1.10 or 1.11 can't enter DFU itself:
 its `to-dfu` restarts the synth. There, hold MENU at power-on and press
 button 2 (DFU Mode); the self-update (`bank1 install`) works as it is.
 
@@ -61,6 +64,18 @@ A full flash of Ixox's V2 firmware erases 0x08020000–0x0817FFFF, which
 takes bank 2's first half with bank 1: reinstall both
 (`docs/guide/BOOTLOADER.md`, Step 4). V2 keeps nothing of its own in
 internal flash.
+
+## Board marker (1.11)
+
+1.11 reads the word at the app's offset 0x1C, the vector table's reserved
+word (Ixox's `PFM3_BOARD_MARKER_OFFSET`). On a V3 mainboard it boots and
+flashes only an image holding `P3V3` (0x33563350) there; on an older board
+only an image that doesn't. Otherwise it shows "No valid firmware" at boot
+or "Wrong board" when flashing from the card. Chimera's word is 0, so it
+boots behind 1.11 on every board before V3. Chimera doesn't run on V3
+mainboards: their SD card and backlight sit on other pins.
+`chimera-utils bank2-seal` refuses a `.bin` holding `P3V3`, both when it
+seals a build and on `--check`.
 
 ## Taking a backup
 

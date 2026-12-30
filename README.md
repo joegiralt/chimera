@@ -121,8 +121,10 @@ outgrows its line.
 `tools/chimera-usb.py update`: bank 2's `.bk2` goes onto the SD card over
 USB, then the `.bin` goes to `0x08020000` over DFU. It needs `dfu-util`
 and Python 3 (plus `pyserial` on macOS and Windows). The stock PreenFM3
-bootloader (1.09 or 1.10) stays in place and is never written. `docs/recovery.md`
-covers backing it up and restoring it.
+bootloader (1.09, 1.10 or 1.11) stays in place and is never written.
+`docs/recovery.md` covers backing it up and restoring it. Chimera doesn't
+run on PreenFM3 V3 mainboards yet: behind 1.11 they show "No valid
+firmware".
 
 To install a release instead, follow the guide in
 [chimera-releases](https://github.com/joegiralt/chimera-releases).
