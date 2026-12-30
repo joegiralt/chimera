@@ -1140,23 +1140,26 @@ class Update(unittest.TestCase):
         return self.status(self.open_line()).replace(b"protocol 1\n", b"protocol 1\nbootloader " + word + b" crc=81164d20\n")
 
     def test_an_untested_bootloader_stops_the_update_before_anything(self):
-        for word, said in ((b"1.10", "bootloader 1.10"), (b"1.11", "bootloader 1.11"), (b"unknown", "an unknown bootloader")):
+        for word, said in ((b"1.12", "bootloader 1.12"), (b"1.08", "bootloader 1.08"), (b"unknown", "an unknown bootloader")):
             self.events.clear()
             with PutUnit(answers={b"status": self.bootloader_status(word)}) as u:
                 rc, out, err = self.update(u, self.package())
             self.assertEqual(rc, 1, err)
             self.assertIn("the unit runs %s" % said, err)
-            self.assertIn("tested behind 1.09 only: nothing flashed", err)
+            self.assertIn("tested behind 1.09, 1.10, 1.11 only: nothing flashed", err)
             self.assertEqual(self.sent("put ") + self.sent("to-dfu") + self.sent("dfu-util"), [], self.events)
 
     def test_a_tested_bootloader_goes_on(self):
-        with PutUnit(answers={b"status": self.bootloader_status(b"1.09")}) as u:
-            rc, out, err = self.update(u, self.package())
-        self.assertEqual(rc, 0, err)
-        self.assertEqual(len(self.sent("dfu-util")), 1)
+        # chimera#146: 1.10 and 1.11 tested on the unit 2026-12-30.
+        for word in (b"1.09", b"1.10", b"1.11"):
+            self.events.clear()
+            with PutUnit(answers={b"status": self.bootloader_status(word)}) as u:
+                rc, out, err = self.update(u, self.package())
+            self.assertEqual(rc, 0, err)
+            self.assertEqual(len(self.sent("dfu-util")), 1, word)
 
     def test_the_override_goes_on_behind_an_untested_one(self):
-        with PutUnit(answers={b"status": self.bootloader_status(b"1.10")}) as u:
+        with PutUnit(answers={b"status": self.bootloader_status(b"1.12")}) as u:
             rc, out, err = self.update(u, self.package(), {"CHIMERA_UNTESTED_BOOTLOADER": "1"})
         self.assertEqual(rc, 0, err)
         self.assertIn("OK updated 0.2.0 02e440e2", out)

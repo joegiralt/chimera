@@ -107,7 +107,7 @@ OLD_PUT_REFUSALS = (
 # Stock bootloaders `update` has been checked behind on a unit (chimera#146
 # adds 1.10). `status`'s `bootloader` line names the unit's (firmware 0.4.2
 # on); CHIMERA_UNTESTED_BOOTLOADER=1 goes on behind any other.
-TESTED_BOOTLOADERS = ("1.09",)
+TESTED_BOOTLOADERS = ("1.09", "1.10", "1.11")
 OLD_DFU_HINT = (
     "\nStock bootloader 1.10 and later clear the DFU request of Chimera before 0.4.2, so the unit just restarts."
     " Enter DFU from the front panel: hold MENU while powering on, press button 2 (DFU Mode), then run the same command again."
