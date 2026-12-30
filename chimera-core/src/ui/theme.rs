@@ -7,7 +7,7 @@
 use embedded_graphics::pixelcolor::Rgb565;
 use u8g2_fonts::{FontRenderer, fonts};
 
-// --- Palette (mockup hex → RGB565) ---
+// Palette (mockup hex → RGB565)
 
 /// Ground `#0a0b0d`.
 pub const BG: Rgb565 = Rgb565::new(1, 2, 1);
@@ -37,7 +37,7 @@ pub const ALERT: Rgb565 = Rgb565::new(31, 0, 0);
 /// The current Part's dot: bright green whatever the accent (`#29ff29`).
 pub const PART_LIVE: Rgb565 = Rgb565::new(5, 63, 5);
 
-// --- Fonts (u8g2; only these are linked) ---
+// Fonts (u8g2; only these are linked)
 
 /// Focus value: Logisoso 42 px, ASCII (choices show as text: POLY, P1).
 pub static FONT_FOCUS: FontRenderer =
@@ -57,7 +57,7 @@ pub static FONT_LABEL_BOLD: FontRenderer =
 /// Extra advance between uppercase label letters.
 pub const LABEL_TRACKING: i32 = 1;
 
-// --- TEXT SIZE (ADR 0154) ---
+// TEXT SIZE (ADR 0154)
 
 pub use chimera_engine::theme_settings::TextSize;
 
@@ -130,7 +130,7 @@ pub const fn cell_lines(size: TextSize) -> CellLines {
     }
 }
 
-// --- Layout (240×320) ---
+// Layout (240×320)
 
 pub const SCREEN_W: i32 = 240;
 pub const SCREEN_H: i32 = 320;

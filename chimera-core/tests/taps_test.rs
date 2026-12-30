@@ -258,7 +258,7 @@ fn tap_routes_moving_and_wanted() {
     assert_eq!(chimera_core::taps::from_tap_amount(100), 40);
 }
 
-// ---- Task 14: capture and the four per-sample destinations (spec § 6) ----
+// Task 14: capture and the four per-sample destinations (spec § 6)
 
 use chimera_core::dsp::algo::env::{EnvCoefs, EnvRates, OpEnv};
 use chimera_core::dsp::algo::kernel::{Kernel, KernelBlock, KindBlock, OpBlock, SAMPLE_SCALE};

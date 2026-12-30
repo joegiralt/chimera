@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- refusals over the protocol: `refused <ADDR> "<reason>"` in since ----
+// refusals over the protocol: `refused <ADDR> "<reason>"` in since
 
 /// `since`'s `refused` lines, each a line of its own (no other line says
 /// the word), and the last answer's number (`answers`).

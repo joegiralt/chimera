@@ -91,7 +91,7 @@ impl Circuit {
     }
 }
 
-// ---------------------------------------------------------------- ngspice
+// ngspice
 
 const SPICE_UP: usize = 4;
 

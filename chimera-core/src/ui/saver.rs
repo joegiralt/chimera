@@ -88,7 +88,7 @@ impl Default for Idle {
     }
 }
 
-// --- Naming ---
+// Naming
 
 const NAMES: [&str; 12] = [
     "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
@@ -188,7 +188,7 @@ pub fn chord_name(b: &mut FmtBuf, keys: &[u8]) {
     }
 }
 
-// --- Measuring ---
+// Measuring
 
 /// The scope's window is 5 ms at 48 kHz: the correlation compares 79
 /// samples with themselves `TAU_MAX` later, so the lowest pitch is
@@ -292,7 +292,7 @@ pub fn trusted(hz: f32, out: Option<NoteOut>, held: usize) -> bool {
     (total - o.total_cents() as f32).abs() < 100.0
 }
 
-// --- Drawing ---
+// Drawing
 
 /// Up to this many held keys are named.
 const SHOWN: usize = 6;

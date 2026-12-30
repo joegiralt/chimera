@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- AM (private #603) ----
+// AM (private #603)
 
 fn am(amount: f32) -> VaParams {
     VaParams {

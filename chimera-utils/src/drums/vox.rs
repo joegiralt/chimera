@@ -52,7 +52,7 @@ mod renders;
 
 pub use renders::run;
 
-// --------------------------------------------------------------- parts
+// parts
 
 /// A gesture's level a sample: silent for `delay`, a linear rise over
 /// `att`, a `hold`, then an exponential fall (`t60`).
@@ -221,7 +221,7 @@ impl Soft {
     }
 }
 
-// ---------------------------------------------------------------- kick
+// kick
 
 /// The lips flapping: a flow pulse (`Puff` of `tau`) every period, the
 /// period and sizes jittered, each flap `shrink` times the last (1 holds);
@@ -381,7 +381,7 @@ impl Machine for Kick {
     }
 }
 
-// --------------------------------------------------------------- snare
+// snare
 
 /// VOX SNARE, "Pf" / "Psh" / inward K. Outward: a labial burst and a small
 /// pop, then the fricative right behind it: "f" flat (~1.5–9 kHz, TRACT
@@ -471,7 +471,7 @@ impl Machine for Snare {
     }
 }
 
-// ----------------------------------------------------------------- hat
+// hat
 
 /// VOX HAT, "T" / "Ts" / "Ch" / open "tsss": the tongue tip's release, an
 /// alveolar burst (noise over ~2.8 kHz, peaked ~4.2 kHz: diffuse-rising)
@@ -545,7 +545,7 @@ impl Machine for Hat {
     }
 }
 
-// --------------------------------------------------------------- click
+// click
 
 /// VOX CLICK: a tongue click and a "K". The click: suction between the
 /// tongue's two closures breaks, one impulse rings that cavity (PITCH:
@@ -622,7 +622,7 @@ impl Machine for Click {
     }
 }
 
-// ---------------------------------------------------------------- roll
+// roll
 
 /// VOX ROLL, "brrr": a lip trill as a bass. The lips flap at PITCH (a
 /// trill's ~20–35 Hz up to a tensed ~80 Hz); every opening a flow pulse
@@ -702,7 +702,7 @@ impl Machine for Roll {
     }
 }
 
-// ------------------------------------------------------------ builder
+// builder
 
 /// Which knob is TRACT, the mod destination.
 pub fn tract_knob(id: Id) -> usize {

@@ -105,7 +105,7 @@ fn ed_watch_is_unknown() {
     }
 }
 
-// ---- describe ----
+// describe
 
 use chimera_core::console::{
     ed_pages, env_variant, filter_variant, fx_variant, lfo_variant, op_variant,
@@ -148,7 +148,7 @@ fn addrs(texts: &[String]) -> BTreeSet<String> {
         .collect()
 }
 
-// ---- get ----
+// get
 
 use chimera_core::project::PartId;
 use chimera_core::ui::block_def::slot_addr;
@@ -179,7 +179,7 @@ fn parse_val(got: &str) -> (f32, f32, String) {
 use chimera_core::ui::fmt::{FmtBuf, fmt_val};
 use chimera_core::ui::page::ValFmt;
 
-// ---- set ----
+// set
 
 use chimera_core::console::EdState;
 use chimera_engine::block::ParamKind;
@@ -195,7 +195,7 @@ fn word(v: f32) -> String {
     format!("{v:.6}")
 }
 
-// ---- since ----
+// since
 
 use chimera_core::midi_in::{Cc, CcEvent};
 use chimera_core::midi_map::{Input as MapInput, Mappable};

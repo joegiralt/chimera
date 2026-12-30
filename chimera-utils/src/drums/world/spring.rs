@@ -8,7 +8,7 @@ use chimera_core::dsp::fast_sin_turns;
 use chimera_core::dsp::filter::FilterMode;
 use chimera_core::dsp::modal::Allpass1;
 
-// --------------------------------------------------------------- SPRING
+// SPRING
 
 const STAGES: usize = 32;
 const LINE: usize = 4096;

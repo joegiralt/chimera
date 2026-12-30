@@ -17,7 +17,7 @@ fn s(f: impl FnOnce(&mut FmtBuf)) -> String {
     b.as_str().to_string()
 }
 
-// --- Idle ---
+// Idle
 
 #[test]
 fn sleeps_after_the_timeout_and_off_never_does() {
@@ -63,7 +63,7 @@ fn a_quiet_frame_asleep_stays_asleep() {
     assert!(i.asleep());
 }
 
-// --- Naming ---
+// Naming
 
 #[test]
 fn nearest_note_and_cents() {
@@ -134,7 +134,7 @@ fn heard_is_cents_off_the_out_note_or_a_note_of_its_own() {
     );
 }
 
-// --- Chords: lowest note tried as the root first, then the other tones
+// Chords: lowest note tried as the root first, then the other tones
 // rising; slash chords name the lowest note; "?" when nothing fits ---
 
 fn chord(keys: &[u8]) -> String {
@@ -206,7 +206,7 @@ fn unrecognised_sets_are_a_question_mark() {
     assert_eq!(chord(&[60, 61, 62, 63, 64, 65, 66]), "?");
 }
 
-// --- Measuring ---
+// Measuring
 
 const FS: f32 = chimera_hal::SAMPLE_RATE as f32;
 
@@ -294,7 +294,7 @@ fn silence_dc_and_noise_measure_nothing() {
     }
 }
 
-// --- Screens ---
+// Screens
 
 fn readout(keys: &[u8], heard: Option<f32>) -> Readout {
     use chimera_core::played::{NoteIn, NoteOut};
@@ -353,7 +353,7 @@ fn screen_goldens() {
     }
 }
 
-// --- In the UI ---
+// In the UI
 
 use chimera_core::ui::UiState;
 use chimera_core::ui::perf::PerfStats;
@@ -425,7 +425,7 @@ fn card_work_is_not_idle_time() {
     assert_eq!(fb.hash(), saver_fb.hash());
 }
 
-// --- Heard is shown only when trustworthy ---
+// Heard is shown only when trustworthy
 
 fn out(note: u8, cents: i16) -> Option<chimera_core::played::NoteOut> {
     Some(chimera_core::played::NoteOut { note, cents })

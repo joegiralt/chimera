@@ -11,9 +11,7 @@ use crate::dsp::modal::{ModalPage, ModalParams};
 use crate::ui::block_def::{BlockDef, ChainBlock, ChainDef2, ParamSlot, VizType};
 use crate::ui::page::PageLayout;
 
-// ---------------------------------------------------------------------------
 // Modal engine pages
-// ---------------------------------------------------------------------------
 
 /// EXC: the model's exciter; its cells follow MODEL.
 pub static MODAL_EXC: BlockDef = BlockDef {

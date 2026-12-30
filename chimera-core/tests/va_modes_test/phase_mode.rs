@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- PHASE (private #602) ----
+// PHASE (private #602)
 
 fn phase(amount: f32) -> VaParams {
     VaParams {

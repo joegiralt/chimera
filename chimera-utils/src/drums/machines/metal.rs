@@ -7,7 +7,7 @@ use chimera_core::dsp::filter::FilterMode;
 use super::{Knobs, Machine, Swept, drive, fm_at};
 use crate::drums::parts::*;
 
-// ---------------------------------------------------------------- metal
+// metal
 
 /// The 808-style six square frequencies (the circuit's published values),
 /// and SPREAD's own detune away from them.

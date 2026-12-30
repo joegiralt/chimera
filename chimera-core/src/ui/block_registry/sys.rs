@@ -9,9 +9,7 @@ use crate::ui::midi_settings::MidiSettings;
 use crate::ui::page::{PageLayout, ValFmt};
 use crate::ui::theme_settings::ThemeSettings;
 
-// ---------------------------------------------------------------------------
 // SETTINGS leaf pages (`ui::settings::leaves` chains them)
-// ---------------------------------------------------------------------------
 
 pub static SYS_TUNING: BlockDef = BlockDef {
     id: 32,

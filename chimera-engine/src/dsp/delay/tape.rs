@@ -256,14 +256,12 @@ pub(super) fn span<const FADE: bool, const RAMP: bool, const GLIDE: bool>(
 // Apache-2.0), from musl, from FreeBSD's msun `s_tanhf.c` and
 // `s_expm1f.c`:
 //
-// ====================================================
 // Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
 //
 // Developed at SunPro, a Sun Microsystems, Inc. business.
 // Permission to use, copy, modify, and distribute this
 // software is freely granted, provided that this notice
 // is preserved.
-// ====================================================
 //
 // Conversion to float by Ian Lance Taylor, Cygnus Support, ian@cygnus.com.
 //

@@ -296,7 +296,7 @@ pub(crate) fn any_button_down(pins: Hc165Pins, cpu_hz: u32) -> bool {
     BTN_BITS.iter().any(|&m| bits & m == 0)
 }
 
-// --- Main-thread interface ---
+// Main-thread interface
 
 /// The console's hand for this lap: its switches into the next scans, its
 /// detents where the quadrature decode puts a hand's. Before `snapshot`.

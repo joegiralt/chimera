@@ -82,7 +82,7 @@ fn leaves() -> Vec<(&'static str, &'static Row)> {
     out
 }
 
-// ---- describe ----
+// describe
 
 /// The pages are the tree's editable leaves in tree order, but DEMO's: the
 /// shared ones, then TUNING and LIVE SNAP once a Part; each page names
@@ -238,7 +238,7 @@ fn ed_schema_settings_has_its_pages_and_hash() {
     assert!(a.ends_with("OK\n"));
 }
 
-// ---- sets ----
+// sets
 
 fn set(f: &mut Fake, addr: &str, v: &str) {
     assert_eq!(
@@ -300,7 +300,7 @@ fn a_random_set_on_a_part_the_box_left_writes_nothing() {
     assert_eq!(sound(&f, P1), p1);
 }
 
-// ---- since ----
+// since
 
 fn since(f: &mut Fake, n: u32) -> String {
     ask(f, &format!("ed since {n}\n"))
@@ -457,7 +457,7 @@ fn a_whole_settings_answer_fits_the_bound() {
     assert!(s.len() + listing < ANSWER_BYTES_MAX / 4, "{}", s.len());
 }
 
-// ---- project commands ----
+// project commands
 
 struct Rig {
     f: Fake,

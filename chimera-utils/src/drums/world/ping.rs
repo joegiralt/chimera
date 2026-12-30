@@ -7,7 +7,7 @@ use crate::drums::parts::*;
 use chimera_core::dsp::fast_sin_turns;
 use chimera_core::dsp::filter::{FilterKind, FilterMode};
 
-// ----------------------------------------------------------- FILTER PING
+// FILTER PING
 
 /// FILTER PING: PITCH · DECAY · SWEEP · DRIVE · NOISE · TYPE | SWEEP TIME
 /// · WIDTH. A short pulse (and a breath of noise) strikes one of our

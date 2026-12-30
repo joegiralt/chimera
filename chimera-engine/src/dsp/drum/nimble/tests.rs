@@ -83,7 +83,6 @@ fn shape(x: &[f32]) -> (f32, f32, usize) {
     (db(peak), db(rms), last * 5)
 }
 
-// ---------------------------------------------------------------------
 // The prototypes the owner heard (drum-lines, 2026-12-04), as they ran:
 // 48 kHz, knobs 0..1, the same expressions in the same order.
 

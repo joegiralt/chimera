@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- get: every cell the box shows, read as the box reads it ----
+// get: every cell the box shows, read as the box reads it
 
 /// Every page of the Part's chain, every pad and route the box can select:
 /// each cell's address is described and `ed get` reads the box's text.

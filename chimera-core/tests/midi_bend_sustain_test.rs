@@ -61,7 +61,7 @@ fn rev_v() -> InstRig {
     rig
 }
 
-// ---- BEND, the range ----
+// BEND, the range
 
 #[test]
 fn bend_defaults_to_two_semitones_and_clamps_to_its_range() {
@@ -109,7 +109,7 @@ fn a_wheel_bends_only_the_parts_on_its_channel() {
     assert!((rig.inst.bend_of(1) - 2.0).abs() < 1e-3);
 }
 
-// ---- smoothing ----
+// smoothing
 
 #[test]
 fn the_bend_glides_no_faster_than_a_knob() {
@@ -144,7 +144,7 @@ fn a_silent_part_lands_its_bend() {
     assert!((rig.inst.bend_of(0) - 2.0).abs() < 1e-6);
 }
 
-// ---- every engine follows ----
+// every engine follows
 
 #[test]
 fn the_bend_moves_the_pitch_of_every_engine() {
@@ -212,7 +212,7 @@ fn the_wheel_bends_a_note_through_the_instrument() {
     assert!((ratio - 2.0).abs() < 0.03, "x{ratio}");
 }
 
-// ---- sustain ----
+// sustain
 
 #[test]
 fn the_pedal_holds_a_released_note_until_it_is_up() {
@@ -345,7 +345,7 @@ fn orbit_played_notes_ignore_the_pedal() {
     assert_eq!(held(&rig), 0, "a ring's note ends on its own");
 }
 
-// ---- storage ----
+// storage
 
 #[test]
 fn bend_round_trips_through_a_project_and_an_old_file_reads_the_default() {
@@ -372,7 +372,7 @@ fn bend_round_trips_through_a_project_and_an_old_file_reads_the_default() {
     }
 }
 
-// ---- channel mode: CC 120, 121, 123 (private #501) ----
+// channel mode: CC 120, 121, 123 (private #501)
 
 use chimera_core::note_queue::{ChannelMode, ChannelModeEvent, InEvent};
 

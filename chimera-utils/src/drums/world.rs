@@ -107,7 +107,7 @@ fn glide<const M: usize>(sets: &[[f32; M]], x: f32) -> [f32; M] {
     core::array::from_fn(|n| sets[i][n] + t * (sets[j][n] - sets[i][n]))
 }
 
-// ------------------------------------------------------------ the bank
+// the bank
 
 /// DRUM's two-pole modes (as `parts::Modes`: impulse-normalised, each at
 /// its law's amplitude) whose coefficients ramp a sample at a time to
@@ -239,7 +239,7 @@ impl Mallet {
     }
 }
 
-// ---------------------------------------------------------- BODY (modes)
+// BODY (modes)
 
 /// Pitch motion, semitones over the note, as a function of the time since
 /// the hit: a static press, a strike bend falling away, a swoop rising in,
@@ -465,7 +465,7 @@ impl<const N: usize> Machine for Body<N> {
     }
 }
 
-// ---------------------------------------------------------------- build
+// build
 
 /// A hit; `lane` is TABLA's PRESS as a mod route (semitones a sample).
 pub fn build(id: Id, k: Knobs, vel: f32, seed: u32, lane: Option<Vec<f32>>) -> Box<dyn Machine> {

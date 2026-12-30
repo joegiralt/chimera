@@ -3,7 +3,7 @@
 
 use super::*;
 
-// ---- set ----
+// set
 
 /// The machine knobs each pad's machine shows now: the params under the
 /// `PADn_MCH <variant>` panel `since` reports.

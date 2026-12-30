@@ -6,7 +6,7 @@ use chimera_core::dsp::filter::FilterMode;
 use super::{Knobs, Machine, Swept, fm_at};
 use crate::drums::parts::*;
 
-// ---------------------------------------------------------------- plain
+// plain
 
 pub(super) struct Plain {
     body: Option<Swept>,

@@ -307,7 +307,7 @@ pub fn render(args: &[String]) -> Result<(), String> {
     })
 }
 
-// ---- measures ----
+// measures
 
 fn db(p: f64) -> f64 {
     10.0 * p.max(1e-30).log10()

@@ -745,11 +745,9 @@ fn a_glide_bills_admission_but_never_sheds() {
     assert!(a.sounding_cost().0 > budget.as_cost().0, "but it is billed");
 }
 
-// ---------------------------------------------------------------------------
 // A DRUM hit's voice (ADR 0280): a pad with live voices of its own, a
 // STACK pad, ends its own oldest tail when it needs room, never another
 // pad's; a pad with none steals as rule 3 does.
-// ---------------------------------------------------------------------------
 
 use chimera_core::voice_alloc::{Steal, VoiceIdx, VoiceSet};
 

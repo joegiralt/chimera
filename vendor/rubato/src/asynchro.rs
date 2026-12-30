@@ -1286,7 +1286,7 @@ mod tests {
         compare_1ch_4ch_sinc_output(interp, ratio, fixed);
     }
 
-    // --- avg_t_ratio unit tests ---
+    // avg_t_ratio unit tests
 
     #[test_log::test]
     fn avg_t_ratio_equal_ratios() {
@@ -1338,7 +1338,7 @@ mod tests {
         );
     }
 
-    // --- Regression tests for issue #136 ---
+    // Regression tests for issue #136
 
     /// Helper: fill one block through `resampler`, returning (frames_in, frames_out).
     fn process_one_block(resampler: &mut Async<f64>, channels: usize) -> (usize, usize) {
@@ -1566,7 +1566,7 @@ mod tests {
         );
     }
 
-    // --- compute_t_ratio_increment unit tests ---
+    // compute_t_ratio_increment unit tests
 
     /// `compute_t_ratio_increment` must produce a ramp that reaches exactly
     /// `1/target_ratio` after `n` increments from `1/resample_ratio`.
@@ -1603,7 +1603,7 @@ mod tests {
         }
     }
 
-    // --- advance_index unit tests ---
+    // advance_index unit tests
 
     /// The index advance produced by the exact loop must equal the closed-form
     /// prediction `n * avg_t_ratio + ramp_overshoot` to within floating-point

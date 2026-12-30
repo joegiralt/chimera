@@ -13,9 +13,7 @@ use crate::ui::block_def::{
 };
 use crate::ui::page::PageLayout;
 
-// ---------------------------------------------------------------------------
 // Mixer channel strip
-// ---------------------------------------------------------------------------
 
 /// A Part's MIDI channel, mode, output, level, pan and pitch-bend range (spec § UI).
 pub static PART: BlockDef = BlockDef {

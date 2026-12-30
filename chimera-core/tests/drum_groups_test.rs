@@ -57,9 +57,7 @@ fn all_off() -> Kit {
     k
 }
 
-// ---------------------------------------------------------------------------
 // The count
-// ---------------------------------------------------------------------------
 
 #[test]
 fn init_drum_has_exactly_eight_groups() {
@@ -129,9 +127,7 @@ fn an_old_kit_over_eight_may_only_come_down() {
     );
 }
 
-// ---------------------------------------------------------------------------
 // The allocator
-// ---------------------------------------------------------------------------
 
 /// The MIDI key INIT DRUM's pad `p` answers to.
 fn key(p: PadId) -> u8 {
@@ -303,9 +299,7 @@ fn eight_groups_play_without_taking_each_others_voices() {
     assert_eq!(r.inst.allocator().refused(), 0);
 }
 
-// ---------------------------------------------------------------------------
 // An old kit over 8
-// ---------------------------------------------------------------------------
 
 /// A project whose Part 1 kit has every choke OFF saves and loads as it
 /// is, Saved, its count 12.
@@ -341,9 +335,7 @@ fn an_old_kit_over_eight_plays_every_hit() {
     assert_eq!(r.inst.allocator().refused(), 0);
 }
 
-// ---------------------------------------------------------------------------
 // The KEYS page
-// ---------------------------------------------------------------------------
 
 fn choke_addr() -> ParamAddr {
     ParamAddr::new(BlockRef::Pad, PadParams::CHOKE)

@@ -105,7 +105,7 @@ fn the_gate_at_zero_is_todays_vca_bit_for_bit() {
     assert_eq!(h, 0x05fa_2323_38b4_855d, "hash {h:#018x}");
 }
 
-// ============================================================ Plaits
+// Plaits
 
 use chimera_core::dsp::algo::params::AlgoParams;
 use chimera_core::dsp::algo::waves::WaveId;
@@ -288,7 +288,7 @@ fn strike_at_one_is_plaits_ping() {
     }
 }
 
-// ============================================================ gate checks
+// gate checks
 
 /// SuperCollider's Env.perc(1 ms, 10 ms), curve −4: the lab's ping.
 fn perc(n: usize) -> Vec<f32> {
@@ -575,7 +575,7 @@ fn algo_strike_plucks_over_the_carrier_level() {
     assert!(long > short + 1.0, "{short} {long}");
 }
 
-// ============================================================ the voice
+// the voice
 
 fn saw_sound() -> Sound {
     let mut s = Sound::init(EngineType::Algo);
@@ -775,7 +775,7 @@ fn the_gate_recovers_from_nan() {
     assert!(run(&mut g, 0.3, &one).iter().any(|v| *v != 0.0), "plays on");
 }
 
-// ============================================================ Sounds
+// Sounds
 
 /// An old Sound (no LPG, DECAY or STRIKE record) loads with all three at
 /// 0, a plain VCA; a Sound with them round-trips; INIT stores none of

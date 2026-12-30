@@ -351,7 +351,7 @@ static SPECS: [MachineSpec; Machine::SLICE_1] = [
     },
 ];
 
-// ------------------------------------------------------------- params
+// params
 
 /// A swept sine's pitch: from `pitch` × 2^(`depth`/12) down to `pitch`,
 /// falling to 1/e in `time`.
@@ -674,7 +674,7 @@ impl KernelParams {
     }
 }
 
-// ------------------------------------------------------------- resolve
+// resolve
 
 /// A machine's knobs as its laws read them.
 struct Read<'a> {

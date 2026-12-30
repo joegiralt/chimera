@@ -12,9 +12,7 @@ use crate::params::OutParams;
 use crate::ui::block_def::{BlockDef, ChainBlock, ChainDef2, MachineSlot, ParamSlot, VizType};
 use crate::ui::page::PageLayout;
 
-// ---------------------------------------------------------------------------
 // TAPE engine pages (spec § 3): SRC · DECK, the model page under DECK
-// ---------------------------------------------------------------------------
 
 /// SRC: the source and the window it plays. Ids 93–95: POOL took 92.
 pub static TAPE_SRC: BlockDef = BlockDef {

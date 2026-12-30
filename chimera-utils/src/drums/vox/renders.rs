@@ -5,7 +5,7 @@ use super::build;
 use crate::drums::machines::{Id, spec};
 use crate::drums::parts::*;
 
-// ------------------------------------------------------------ renders
+// renders
 
 use crate::drums::vox_formant;
 use crate::drums::{Out, add_at, knob_map, knobs, run_hit, settings};

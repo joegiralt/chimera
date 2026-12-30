@@ -170,7 +170,7 @@ impl Parts {
     }
 }
 
-// ----------------------------------------------------------------- devices
+// devices
 
 /// An op-amp's output limit `x/(1 + (x/r)^24)^(1/24)` and its slope:
 /// linear to within ~1 % until half a volt from the swing (a 741's or
@@ -295,7 +295,7 @@ pub fn diodes(p: &Parts, v: f64) -> (f64, f64) {
     (p.is_d * (ep - en), p.is_d * (dp + dn) / nvt)
 }
 
-// ------------------------------------------------------------------ nodes
+// nodes
 
 pub const N: usize = 15;
 const S: usize = 0; // A12's inverting input

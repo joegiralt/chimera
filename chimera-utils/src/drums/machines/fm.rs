@@ -7,7 +7,7 @@ use chimera_core::dsp::filter::FilterMode;
 use super::{Knobs, Machine, NoiseLayer};
 use crate::drums::parts::*;
 
-// ---------------------------------------------------------------- fm
+// fm
 
 /// ALGO's operators: op 1 → op 0 (KICK, SNARE) or 2 → 1 → 0 with 2's
 /// feedback (HAT). DRUM's own loop (`FmOps`) moves the pitch a sample;

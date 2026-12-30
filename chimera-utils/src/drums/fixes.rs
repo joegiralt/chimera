@@ -40,7 +40,7 @@ pub fn run(out: &mut Out) -> Result<Value, String> {
     }))
 }
 
-// ------------------------------------------------------------------ fm
+// fm
 
 /// The analytic signal's instantaneous frequency, Hz a sample.
 fn inst_freq(x: &[f32]) -> Vec<f64> {
@@ -200,7 +200,7 @@ fn fm(out: &mut Out) -> Result<Value, String> {
     }))
 }
 
-// ---------------------------------------------------------------- body
+// body
 
 /// The first 0.5 s's spectrum (Hann): centroid, the strongest partial, and
 /// the energy within ±15 % of `f0` against all of it.
@@ -291,7 +291,7 @@ fn body(out: &mut Out) -> Result<Value, String> {
     }))
 }
 
-// --------------------------------------------------------------- adpcm
+// adpcm
 
 fn adpcm(out: &mut Out) -> Result<Value, String> {
     let snare = hit(Id::ToneSnare, settings(Id::ToneSnare)[0].1, 1.0, 3, 0.5);
@@ -340,7 +340,7 @@ fn adpcm(out: &mut Out) -> Result<Value, String> {
     }))
 }
 
-// ---------------------------------------------------------------- hand
+// hand
 
 /// The first 20 ms's centroid and its 1–5 kHz share (the skin's band), and
 /// the peak.

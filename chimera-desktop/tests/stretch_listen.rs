@@ -53,7 +53,6 @@ fn classic_to(s: &Sound, len: f32, secs: f32) -> Sound {
     s.params.tape.set(P::MOTION, (15.0 * sp + 1.0).log2() / 8.0);
     s
 }
-// ───────────────────────────────────────────────────────────────────────
 
 fn set() -> (chimera_desktop::factory_tapes::Recipes, Vec<Option<Built>>) {
     let path = concat!(

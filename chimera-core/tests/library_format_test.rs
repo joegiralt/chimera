@@ -454,7 +454,7 @@ fn every_retired_model_loads_and_translates_to_play() {
     }
 }
 
-// ---- Note (showcase spec § 1, ADR 0133) ----
+// Note (showcase spec § 1, ADR 0133)
 
 const NOTE: u16 = 0x001D;
 const TEXT: &str = "PLAY SOFT FOR PAD, HARD FOR BRASS";
