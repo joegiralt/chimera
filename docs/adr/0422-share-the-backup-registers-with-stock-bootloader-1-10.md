@@ -3,10 +3,10 @@
 
 # 0422. Share the backup registers with stock bootloader 1.10
 
-- **Status:** Proposed (2026-12-29)
+- **Status:** Accepted (2026-12-31)
 - **Deciders:** owner (stay in step with Ixox's bootloaders, 2026-12-24); firmware
 - **Applies to:** `chimera-image/src/backup.rs`, `chimera-image/src/bootloader.rs`, `chimera-board/src/sector0.rs`, `chimera-engine/src/boot.rs` (`after_reset`, `StockDfu`), `chimera-board/src/dfu.rs`, `chimera-stm32/build.rs` (the S6 group), `tools/chimera-usb.py` (`TESTED_BOOTLOADERS`)
-- **Would supersede in part:** [0068](0068-usb-console.md): the DFU request in BKP0R alone, `after_reset(marker, readback, cause)`, and the boot count in BKP1R
+- **Supersedes in part:** [0068](0068-usb-console.md): the DFU request in BKP0R alone, `after_reset(marker, readback, cause)`, and the boot count in BKP1R
 
 ## Context
 Ixox's PreenFM3 V2 shipped stock bootloader 1.10; since df8f485 (2026-12-22) his web console's "Upgrade V1 to V2" writes 1.11 (`p3_boot_1_11.bin`). Both keep the handling below, and 1.11 adds V3 mainboard support and a board check. Read in Ixox/preenfm3 V2.00 at df8f485 (`bootloader/src/main.c`, `preen_lib/include/FirmwareUpdate.h`), it reads and zeroes RTC_BKP0R and BKP1R on every boot, before it starts the app: `0x50464D33` ("PFM3") in BKP0R flashes `0:/FIRMWARE.BIN`, `0x44465531` ("DFU1") in BKP1R jumps to ROM DFU. BKP2R–31R are never touched. 1.09 touches no backup register.
