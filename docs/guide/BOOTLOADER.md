@@ -22,7 +22,11 @@ No. Chimera plays and updates the same behind 1.09, 1.10 and 1.11. Move on from 
 
 Ixox's V2 upgrade ("Upgrade V1 to V2" on his web console) puts bootloader 1.11 on the unit together with his V2 firmware, and his firmware takes Chimera's place. Afterwards you put Chimera back from the card. Your projects and Sounds stay on the card the whole time.
 
-**You need:** a USB cable, a computer with Chrome or Edge (for Ixox's upgrade page), and this release's `CHIMERA.BIN` and `CHIMERA.BK2`.
+**You need:**
+
+- a USB cable between the PreenFM3 and a computer;
+- Chrome or Edge on that computer (Ixox's upgrade page needs one of them; Firefox and Safari can't reach the PreenFM3);
+- this release's `CHIMERA.BIN` and `CHIMERA.BK2`: open https://github.com/joegiralt/chimera-releases/releases, click the newest release, and under **Assets** click each file to download it.
 
 ### Step 1: Copy your CHIMERA folder to the computer
 
@@ -33,11 +37,19 @@ Ixox's V2 upgrade ("Upgrade V1 to V2" on his web console) puts bootloader 1.11 o
 
 ### Step 2: Run Ixox's V2 upgrade
 
-Follow Ixox's own instructions in his PreenFM3 V2 announcement: https://ixox.fr/forum/index.php?topic=70043.0. Chimera doesn't carry the bootloader; get it only from Ixox.
+This puts Ixox's bootloader 1.11 on the PreenFM3, together with a small version of his V2 firmware. Chimera doesn't carry the bootloader; it comes only from Ixox's page.
 
-If his upgrade asks for the PreenFM3 in **DFU mode**: turn it off, hold **MENU**, turn it on, and press **button 2 (DFU Mode)**. The screen goes dark: that is DFU mode.
+1. On the computer, open Chrome or Edge and go to **https://preen-console.ixox.fr**.
+2. Click the **menu button** (three lines, top right of the page).
+3. Click **Upgrade V1 to V2**. A window titled **Upgrade V1 to V2** opens. Leave it open.
+4. Put the PreenFM3 in **DFU mode**: turn it off, hold **MENU**, turn it on, and press **button 2 (DFU Mode)**. The screen goes dark: that is DFU mode.
+5. In the window, click **Go!**.
+6. Click **Select DFU**. Chrome (or Edge) opens a small box listing USB devices.
+7. In that box, click the one with **DFU** or **STM32** in its name, then click **Connect**. If the box is empty, check the USB cable and that the screen is dark (step 4), then click **Select DFU** again.
+8. Wait while it writes. **Don't unplug the cable or turn the PreenFM3 off until the PreenFM3 starts Ixox's V2 firmware on its own.** This is the one moment it must stay powered.
+9. Close the window on the computer.
 
-When the upgrade is done, the PreenFM3 starts Ixox's V2 firmware.
+**On Linux**, the browser needs permission to use the PreenFM3 in DFU mode (USB ID `0483:df11`). Installing the `dfu-util` package gives it on most distributions.
 
 ### Step 3: Check the bootloader
 
@@ -46,7 +58,7 @@ Turn the PreenFM3 off, hold **MENU**, and turn it on. The top line now says `pfm
 ### Step 4: Put Chimera back
 
 1. Press **button 3 (SD card access)**.
-2. Copy `CHIMERA.BIN` and `CHIMERA.BK2` onto the card, next to the CHIMERA folder (not inside it).
+2. The card shows up on your computer as a drive. Drag the `CHIMERA.BIN` and `CHIMERA.BK2` you downloaded onto it, next to the **CHIMERA** folder (not inside it). If the computer asks to replace older copies, say yes.
 3. Eject the card on your computer, then press **MENU** on the PreenFM3.
 4. Turn **−** / **+** until the menu shows `CHIMERA.BIN`. Ixox's `FIRMWARE.BIN` may be on the list too: check the name before you go on.
 5. Press **button 1 (flash)** and wait for it to finish.
