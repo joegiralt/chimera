@@ -9,8 +9,8 @@ Six Parts play at once, each on its own MIDI channel. Each Part plays one
 engine through a voice chain: drive, a filter, an FX slot and a VCA with a
 low-pass gate.
 
-Chimera is in alpha: Sounds, projects and the card layout can still
-change.
+Until 1.0, a new version can still change how Sounds, projects and
+the card are laid out.
 
 **Screenshots, the user guide, downloads and the browser editor are in
 [chimera-releases](https://github.com/joegiralt/chimera-releases).**
