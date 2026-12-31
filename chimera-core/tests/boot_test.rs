@@ -2,17 +2,53 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use chimera_core::boot::{
-    BootAction, BootSeen, BootStage, DFU_MAGIC, FROM_CONSOLE, FROM_MENU, ROM_DFU_BASE,
-    USB_RETRY_MS, USB_TRIES, UsbOff, UsbRegs, UsbRetry, UsbState, UsbStep, after_reset, wait_until,
+    BootAction, BootSeen, BootStage, DFU_MAGIC, FROM_CONSOLE, FROM_MENU, ROM_DFU_BASE, StockDfu,
+    StockRequest, USB_RETRY_MS, USB_TRIES, UsbOff, UsbRegs, UsbRetry, UsbState, UsbStep,
+    after_reset, wait_until,
 };
 use chimera_core::reset::ResetCause;
 use chimera_hal::Ms;
 
 const SOFT: ResetCause = ResetCause::Software;
+/// Behind 1.09: nothing reads BKP1R, so `enter`'s stock request is left.
+const LEFT: StockDfu = StockDfu::Left;
+
+/// Behind 1.10+ the bootloader took BKP1R and served DFU itself; the
+/// ROM's leave then jumps to Chimera with `DFU_MAGIC` still in BKP0R.
+/// Entering again would bring the unit straight back into DFU.
+#[test]
+fn a_request_stock_took_boots_the_synth() {
+    for cause in [SOFT, ResetCause::Unknown] {
+        assert_eq!(
+            after_reset(DFU_MAGIC, StockDfu::Taken, 0, cause),
+            BootAction::Synth
+        );
+    }
+}
+
+#[test]
+fn only_the_stock_dfu_word_reads_left() {
+    assert_eq!(StockDfu::read(0x4446_5531), StockDfu::Left);
+    for word in [0, DFU_MAGIC, StockRequest::FlashFromCard.word(), u32::MAX] {
+        assert_eq!(StockDfu::read(word), StockDfu::Taken, "{word:#010x}");
+    }
+}
+
+/// Ixox/preenfm3 V2.00 FirmwareUpdate.h: PFM3_DFU_REQUEST_MAGIC and
+/// PFM3_FIRMWARE_UPDATE_MAGIC. Chimera's own word is neither, so 1.10+
+/// never flashes the card's FIRMWARE.BIN on Chimera's request.
+#[test]
+fn chimeras_magic_is_neither_of_the_stock_words() {
+    assert_eq!(StockRequest::Dfu.word(), 0x4446_5531);
+    assert_eq!(StockRequest::FlashFromCard.word(), 0x5046_4D33);
+    for stock in [StockRequest::Dfu, StockRequest::FlashFromCard] {
+        assert_ne!(DFU_MAGIC, stock.word(), "{stock:?}");
+    }
+}
 
 #[test]
 fn only_the_magic_enters_dfu() {
-    assert_eq!(after_reset(DFU_MAGIC, 0, SOFT), BootAction::RomDfu);
+    assert_eq!(after_reset(DFU_MAGIC, LEFT, 0, SOFT), BootAction::RomDfu);
     for m in [
         0,
         u32::MAX,
@@ -20,7 +56,11 @@ fn only_the_magic_enters_dfu() {
         DFU_MAGIC.swap_bytes(),
         DFU_MAGIC.rotate_left(8),
     ] {
-        assert_eq!(after_reset(m, 0, SOFT), BootAction::Synth, "{m:#010x}");
+        assert_eq!(
+            after_reset(m, LEFT, 0, SOFT),
+            BootAction::Synth,
+            "{m:#010x}"
+        );
     }
 }
 
@@ -32,7 +72,11 @@ fn a_random_marker_boots_the_synth() {
         x ^= x >> 17;
         x ^= x << 5;
         if x != DFU_MAGIC {
-            assert_eq!(after_reset(x, 0, SOFT), BootAction::Synth, "{x:#010x}");
+            assert_eq!(
+                after_reset(x, LEFT, 0, SOFT),
+                BootAction::Synth,
+                "{x:#010x}"
+            );
         }
     }
 }
@@ -46,7 +90,7 @@ fn the_rom_loader_is_an2606s() {
 fn a_marker_that_would_not_clear_boots_the_synth() {
     for readback in [DFU_MAGIC, 1, u32::MAX] {
         assert_eq!(
-            after_reset(DFU_MAGIC, readback, SOFT),
+            after_reset(DFU_MAGIC, LEFT, readback, SOFT),
             BootAction::Synth,
             "{readback:#010x}"
         );
@@ -63,7 +107,7 @@ fn only_a_software_reset_honours_the_marker() {
         ResetCause::Watchdog,
     ] {
         assert_eq!(
-            after_reset(DFU_MAGIC, 0, cause),
+            after_reset(DFU_MAGIC, LEFT, 0, cause),
             BootAction::Synth,
             "{cause:?}"
         );
@@ -75,11 +119,11 @@ fn only_a_software_reset_honours_the_marker() {
 #[test]
 fn an_rsr_cleared_by_the_bootloader_honours_the_marker() {
     assert_eq!(
-        after_reset(DFU_MAGIC, 0, ResetCause::from_rsr(0)),
+        after_reset(DFU_MAGIC, LEFT, 0, ResetCause::from_rsr(0)),
         BootAction::RomDfu
     );
     assert_eq!(
-        after_reset(0, 0, ResetCause::from_rsr(0)),
+        after_reset(0, LEFT, 0, ResetCause::from_rsr(0)),
         BootAction::Synth
     );
 }
@@ -93,7 +137,7 @@ fn the_reset_flags_decide() {
     const POR: u32 = 1 << 23;
     const SFT: u32 = 1 << 24;
     const IWDG1: u32 = 1 << 26;
-    let act = |rsr| after_reset(DFU_MAGIC, 0, ResetCause::from_rsr(rsr));
+    let act = |rsr| after_reset(DFU_MAGIC, LEFT, 0, ResetCause::from_rsr(rsr));
     assert_eq!(act(POR | BOR | PIN), BootAction::Synth);
     assert_eq!(act(BOR | PIN), BootAction::Synth);
     assert_eq!(act(PIN), BootAction::Synth);

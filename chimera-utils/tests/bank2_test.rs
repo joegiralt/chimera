@@ -201,3 +201,20 @@ fn a_bank2_sealed_for_another_door_layout_is_stale_both_ways() {
         Verdict::Good(_)
     ));
 }
+
+/// Stock bootloader 1.11 boots a "P3V3" image only on a V3 mainboard, which
+/// Chimera doesn't run on: neither the seal nor its check takes one.
+#[test]
+fn a_v3_marked_bin_is_refused() {
+    let (mut bin, mut bk2) = fake();
+    bin[0x1C..0x20].copy_from_slice(b"P3V3");
+    let err = bank2::seal_images(&mut bin, 100, &mut bk2, 256, "v").unwrap_err();
+    assert!(err.contains("not V3 firmware"), "{err}");
+    assert_eq!(bin[100..108], *b"UNSEALED");
+
+    let (mut bin, mut bk2) = fake();
+    bank2::seal_images(&mut bin, 100, &mut bk2, 256, "v").unwrap();
+    bin[0x1C..0x20].copy_from_slice(b"P3V3");
+    let err = bank2::check_pair(&bin, &bk2).unwrap_err();
+    assert!(err.contains("not V3 firmware"), "{err}");
+}

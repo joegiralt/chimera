@@ -9,8 +9,8 @@ Six Parts play at once, each on its own MIDI channel. Each Part plays one
 engine through a voice chain: drive, a filter, an FX slot and a VCA with a
 low-pass gate.
 
-Chimera is in alpha: Sounds, projects and the card layout can still
-change.
+Until 1.0, a new version can still change how Sounds, projects and
+the card are laid out.
 
 **Screenshots, the user guide, downloads and the browser editor are in
 [chimera-releases](https://github.com/joegiralt/chimera-releases).**
@@ -121,8 +121,10 @@ outgrows its line.
 `tools/chimera-usb.py update`: bank 2's `.bk2` goes onto the SD card over
 USB, then the `.bin` goes to `0x08020000` over DFU. It needs `dfu-util`
 and Python 3 (plus `pyserial` on macOS and Windows). The stock PreenFM3
-bootloader (1.09) stays in place and is never written. `docs/recovery.md`
-covers backing it up and restoring it.
+bootloader (1.09, 1.10 or 1.11) stays in place and is never written.
+`docs/recovery.md` covers backing it up and restoring it. Chimera doesn't
+run on PreenFM3 V3 mainboards yet: behind 1.11 they show "No valid
+firmware".
 
 To install a release instead, follow the guide in
 [chimera-releases](https://github.com/joegiralt/chimera-releases).

@@ -10,8 +10,10 @@ use core::fmt;
 use chimera_hal::Ms;
 
 use crate::reset::ResetCause;
+pub use chimera_image::backup::StockRequest;
 
-/// "DFU!". 0 and every other value boot the synth.
+/// "DFU!" in RTC_BKP0R: Chimera's own DFU request. 0 and every other
+/// value boot the synth. Never either of `StockRequest`'s words.
 pub const DFU_MAGIC: u32 = 0x4446_5521;
 
 /// ST AN2606, STM32H74x/75x: the system memory bootloader's vector table.
@@ -23,20 +25,51 @@ pub enum BootAction {
     RomDfu,
 }
 
-/// `marker`, read after a reset; `readback`, the marker read again after
-/// the shell cleared it; `cause`, RCC_RSR's reset. Only `DFU_MAGIC` that
-/// cleared to 0, after a software reset, enters the ROM loader. A
+/// RTC_BKP1R as Chimera's boot reads it, the stock bootloader's own
+/// DFU request (`StockRequest::Dfu`) that `enter` writes beside
+/// `DFU_MAGIC` (ADR 0422).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StockDfu {
+    /// Still there: no bootloader took it (1.09 never reads it), so
+    /// Chimera's boot enters DFU itself.
+    Left,
+    /// Gone: 1.10+ took it and ran the ROM loader before Chimera, and the
+    /// ROM's leave jumped here with `DFU_MAGIC` still set. Or no request.
+    Taken,
+}
+
+impl StockDfu {
+    pub const fn read(word: u32) -> Self {
+        if word == StockRequest::Dfu.word() {
+            StockDfu::Left
+        } else {
+            StockDfu::Taken
+        }
+    }
+}
+
+/// `marker`, read after a reset; `stock`, the stock request beside it;
+/// `readback`, the marker read again after the shell cleared it; `cause`,
+/// RCC_RSR's reset. Only `DFU_MAGIC` that cleared to 0, with the stock
+/// request left, after a software reset, enters the ROM loader. A
 /// power-on, brown-out, pin or watchdog reset always boots the synth, so a
 /// marker that outlived a power-off (a backup domain on VBAT) can't trap a
 /// cold boot in DFU. A read-back that isn't 0 is stuck (DBP never set, or
-/// the write didn't land) and boots the synth too.
+/// the write didn't land) and boots the synth too. A request stock 1.10+
+/// took was served before Chimera ran: entering again would loop.
 ///
 /// An empty RCC_RSR (`Unknown`) counts as software: stock bootloader 1.09
 /// clears the flags before it jumps to us, so every reset reads empty
 /// behind it. A VBAT-kept marker then costs one boot into DFU at most: it
 /// was cleared before the jump, so the next power-on plays.
-pub const fn after_reset(marker: u32, readback: u32, cause: ResetCause) -> BootAction {
+pub const fn after_reset(
+    marker: u32,
+    stock: StockDfu,
+    readback: u32,
+    cause: ResetCause,
+) -> BootAction {
     if marker == DFU_MAGIC
+        && matches!(stock, StockDfu::Left)
         && readback == 0
         && matches!(cause, ResetCause::Software | ResetCause::Unknown)
     {
@@ -365,7 +398,7 @@ pub struct BootSeen {
     pub rsr: u32,
     /// PWR_CR1.DBP on entry, before the shell set it.
     pub dbp: bool,
-    /// RTC_BKP1R, counted up every boot: it counts on through a power-off
+    /// RTC_BKP18R, counted up every boot: it counts on through a power-off
     /// only if the backup domain kept power.
     pub boots: u32,
     /// RTC_BKP2R: `FROM_MENU`, `FROM_CONSOLE`, or 0 if nothing wrote one.

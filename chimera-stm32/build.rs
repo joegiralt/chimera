@@ -528,6 +528,14 @@ ASSERT(__bank2_ui_door == 0x08100300, \"the UI's table at its slot\");",
       .bank2_nimble .bank2_nimble.*);
     *(.text.*12chimera_core2ui11source_cell4card*10SourceCell4list .text.*12chimera_core2ui11source_cell4card*10SourceCell6relist
       .text.*12chimera_core2ui11source_cell4card*10SourceCell9turn_pool);\n";
+    // `status`'s bootloader line (ADR 0422): `bootloader`'s reading of
+    // sector 0 and its words, and the board's `sector0` that prints it
+    // (`.bank2_boot.*`, each function its own section, so none is outlined
+    // into bank 1); reached from the self-update's `status`. An S6 group (S4-S5
+    // is full on ORBIT).
+    let boot_line =
+        "    *(.text.*13chimera_image10bootloader* .rodata.*13chimera_image10bootloader*
+      .bank2_boot .bank2_boot.*);\n";
     let s4 = format!(
         "{ed}{groups}{voices}{feel}{pointing}{notes}{meters}{duck}{dump}{delay_sync}{panel}{kit_library}{maps}{open_top}{tron}{room}{kernel}{fill}{self_update}"
     );
@@ -659,7 +667,7 @@ ASSERT(__bank2_door == 0x08100100, "the door follows the 256-byte header");
         .replace("    /* MIDI UI SLOT */\n", midi_ui_slot)
         .replace("/* MIDI UI ASSERT */", midi_ui_assert)
         .replace("    /* S4 GROUPS */\n", &s4)
-        .replace("    /* S6 GROUPS */\n", nimble)
+        .replace("    /* S6 GROUPS */\n", &format!("{nimble}{boot_line}"))
         .replace("    /* ED SLOT */\n", ed_slot)
         .replace("/* ED ASSERT */", ed_assert),
     )

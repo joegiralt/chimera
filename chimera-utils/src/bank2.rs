@@ -4,6 +4,7 @@
 //! Bank 2's seal and door check (ADR 0137): the build's two halves are tied
 //! by one 8-byte seal, and nothing in bank 1 may reach bank 2 but the door.
 
+use chimera_image::board::Board;
 use chimera_image::crc::Crc32;
 use chimera_image::slot::{RESERVE, code_word, end_marker, tag_word};
 use chimera_image::{BANK2_BASE, BANK2_LEN, HEADER_LEN, Header, MAGIC, Seal, Slot, Version};
@@ -11,6 +12,19 @@ use object::elf::{SHF_ALLOC, SHT_REL, SHT_RELA};
 use object::read::elf::{ElfFile32, SectionHeader};
 use object::{Endianness, Object, ObjectSection, ObjectSymbol, RelocationTarget, SymbolSection};
 use sha2::{Digest, Sha256};
+
+/// Bank 1 is for the boards Chimera runs on: stock bootloader 1.11 boots
+/// a "P3V3" image only on a V3 mainboard.
+fn check_board(bin: &[u8]) -> Result<(), String> {
+    match Board::of_image(bin) {
+        Some(Board::PreV3) => Ok(()),
+        Some(Board::V3) => Err(
+            "the .bin holds the PreenFM3 V3 board marker P3V3 at 0x1C: Chimera is not V3 firmware"
+                .into(),
+        ),
+        None => Err("the .bin ends inside its vector table".into()),
+    }
+}
 
 /// Fill `bk2`'s header from its body and patch the same seal into `bin`.
 /// Nothing is written unless every check passes.
@@ -30,6 +44,7 @@ pub fn seal_images(
             "version `{version}` is not 32 printable ASCII bytes"
         ));
     }
+    check_board(bin)?;
     let slot = bin
         .get(seal_off..seal_off + 8)
         .ok_or("BANK2_SEAL is outside the .bin")?;
@@ -107,6 +122,7 @@ pub fn check_pair(bin: &[u8], bk2: &[u8]) -> Result<Seal, String> {
         .ok_or("the .bk2 is shorter than its header")?;
     let h = Header::parse(hb).map_err(|v| format!("the .bk2 header judges {v:?}"))?;
     let seal = Seal::new(h.seal).ok_or("the .bk2 seal is a reserved value")?;
+    check_board(bin)?;
     check_slots(bk2)?;
     let body = &bk2[HEADER_LEN as usize..];
     if body.len() != h.body_len as usize {

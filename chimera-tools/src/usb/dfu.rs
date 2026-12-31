@@ -15,6 +15,8 @@ const CARD_POLL_SECS: f64 = 10.0;
 
 /// How to finish by hand from the ROM loader, when its screen may say so.
 const IN_DFU_UNSEEN: &str = "\nIf the screen is blank, the unit is waiting in its USB loader. Flash the .bin by hand:\n    dfu-util -a0 -d 0x0483:0xdf11 -s 0x8020000:leave -D '<file.bin>'\nthen it restarts (a .bk2 staged on the card installs as it boots).";
+/// Behind stock bootloader 1.10 and later, Chimera before 0.4.2 just restarts on `dfu`.
+const OLD_DFU_HINT: &str = "\nStock bootloader 1.10 and later clear the DFU request of Chimera before 0.4.2, so the unit just restarts. Enter DFU from the front panel: hold MENU while powering on, press button 2 (DFU Mode), then run the same command again.";
 
 fn devices_have(io: &mut Io<'_>, bus: &dyn Bus, id: super::bus::UsbId) -> Result<bool, Exit> {
     bus.devices()
@@ -82,9 +84,15 @@ pub fn to_dfu(io: &mut Io<'_>, env: &Env, bus: &dyn Bus, target: &Target) -> Exi
         }
         bus.sleep(BUS_POLL);
     }
-    io.fail(&format!(
-        "no DFU device after dfu: marker clobbered? re-plug and try again{IN_DFU_UNSEEN}"
-    ))
+    match devices_have(io, bus, CONSOLE_ID) {
+        Ok(true) => io.fail(&format!(
+            "no DFU device after dfu: the unit restarted as Chimera{OLD_DFU_HINT}"
+        )),
+        Ok(false) => io.fail(&format!(
+            "no DFU device after dfu: marker clobbered? re-plug and try again{IN_DFU_UNSEEN}"
+        )),
+        Err(exit) => exit,
+    }
 }
 
 /// `card dma <verbs>`, then its report every `CHIMERA_POLL_S` s until the

@@ -74,7 +74,7 @@ New ADRs use [`0000-template.md`](0000-template.md) and take the next number.
 | [0065](0065-steal-cut-or-glide.md) | A Part's own steal cuts, or glides the ring to the new note | Proposed |
 | [0066](0066-settings-menu.md) | MENU opens a SETTINGS menu (amends 0044, supersedes 0057 through it) | Proposed |
 | [0067](0067-focus-glyphs.md) | Focus glyphs: hand-assigned per parameter, ARC by default; composites draw from set values only | Proposed |
-| [0068](0068-usb-console.md) | Read the unit over a polled USB CDC-ACM console | Proposed; amended by [0092](0092-put-files-over-the-usb-console.md); polling superseded by [0222](0222-usb-is-serviced-from-its-interrupt.md) (Proposed) |
+| [0068](0068-usb-console.md) | Read the unit over a polled USB CDC-ACM console | Proposed; amended by [0092](0092-put-files-over-the-usb-console.md); polling superseded by [0222](0222-usb-is-serviced-from-its-interrupt.md) (Proposed); superseded in part by [0422](0422-share-the-backup-registers-with-stock-bootloader-1-10.md) |
 | [0069](0069-transpose-staff-glyph.md) | TRANSPOSE takes STAFF: a note on a three-line staff (amends 0067) | Proposed |
 | [0070](0070-wave-scope-glyph.md) | WAVE takes a scope traced from its own table (amends 0067) | Proposed |
 | [0071](0071-orbit-runs-on-the-audio-thread.md) | ORBIT runs on the audio thread, block-accurate; the engine owns the drift, transport acts on edges | Proposed; edge rule amended by [0080](0080-sync-int-or-ext-a-daw-drives-orbits-transport.md); superseded in part by [0082](0082-orbit-command-channel.md) |
@@ -381,3 +381,4 @@ New ADRs use [`0000-template.md`](0000-template.md) and take the next number.
 | [0408](0408-fit-va-start-to-the-0-4-1-unit-115.md) | `VA_START` is 115, fitted to the 0.4.1 unit's VA bursts of one to eight keys at ADR 0404's and 0405's bills (70 read up to 4 under and shed a voice); supersedes in part 0366 | Accepted (2026-12-15) |
 | [0409](0409-bound-the-boot-sweep-and-finish-a-cut-off-read.md) | A boot's sweep stops between blocks at 11 s and, on a card too big for it, runs again only when asked; a re-init lets a cut-off read finish, so a good card never reads NO CARD | Accepted (2026-12-15); superseded in part by [0410](0410-give-a-boots-sweep-15-s.md) |
 | [0410](0410-give-a-boots-sweep-15-s.md) | A boot's own sweep may look for 15 s, so a 32 GB card finishes at the speed 0.4.1 reads the owner's card; supersedes in part 0409 | Accepted (2026-12-16) |
+| [0422](0422-share-the-backup-registers-with-stock-bootloader-1-10.md) | Chimera asks for DFU in stock 1.10's BKP1R beside its BKP0R marker, keeps its boot count in BKP18R and names every backup register in one map; `status` names the bootloader | Accepted (2026-12-31) |

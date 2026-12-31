@@ -63,8 +63,30 @@ fn to_dfu_refused_stops_the_flash() {
 }
 
 #[test]
+fn to_dfu_back_as_chimera_names_the_front_panel_route() {
+    // Behind stock bootloader 1.10 and later, Chimera before 0.4.2 just restarts.
+    let sysfs = FakeSysfs::new("usb-dfu-back-as-chimera", CONSOLE);
+    let unit = answers(&[("dfu", b"OK\n")]);
+    let ran = run_tool(
+        &["to-dfu"],
+        &unit.target,
+        &[("CHIMERA_SYSFS", &sysfs.root()), ("CHIMERA_DFU_WAIT", "1")],
+    );
+    assert_eq!(ran.exit, Exit::Failed, "no ROM");
+    let said = ran.err_text();
+    assert!(said.contains("the unit restarted as Chimera"), "{said}");
+    assert!(
+        said.contains("hold MENU while powering on, press button 2"),
+        "{said}"
+    );
+    assert!(!said.contains("marker clobbered"), "{said}");
+}
+
+#[test]
 fn to_dfu_times_out_when_the_rom_never_comes() {
     let sysfs = FakeSysfs::new("usb-dfu-never", CONSOLE);
+    // The console leaves and nothing arrives: neither Chimera nor the ROM loader.
+    sysfs.replace(&[], std::time::Duration::from_millis(200));
     let unit = answers(&[("dfu", b"OK\n")]);
     let ran = run_tool(
         &["to-dfu"],
